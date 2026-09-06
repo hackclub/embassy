@@ -4,11 +4,12 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { resolveAPIKeyContext, verifyYSWSAccess } from "@/lib/ysws-context";
+import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
 const createOrderSchema = z.object({
-  recipientEmail: z.string().email("Enter a valid recipient email").optional().or(z.literal("")),
+  recipientEmail: z.string().email("Enter a valid recipient email"),
   recipientName: z.string().min(2, "Enter the recipient's name").max(80, "Name is too long"),
   note: z.string().max(300).optional(),
 });
@@ -29,6 +30,11 @@ const ORDER_FIELDS = {
 } as const;
 
 export async function POST(req: Request) {
+  const rl = await rateLimit(req, RATE_LIMITS.orders);
+  if (!rl.allowed) {
+    return createRateLimitResponse(rl, RATE_LIMITS.orders.windowMs);
+  }
+
   const context = await resolveAPIKeyContext(req);
   if (!context) {
     return NextResponse.json(
@@ -46,7 +52,6 @@ export async function POST(req: Request) {
     );
   }
 
-  // For API key users, the API key is scoped to a YSWS
   if (context.actorType === "api") {
     if (!context.yswsId) {
       return NextResponse.json(
@@ -54,9 +59,7 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    // API key already validates YSWS access in resolveAPIKeyContext
   } else {
-    // For session users, verify they have access to the YSWS
     if (!context.yswsId) {
       return NextResponse.json(
         { error: "No active YSWS found for your organization" },
@@ -72,9 +75,12 @@ export async function POST(req: Request) {
     }
   }
 
-  const rawEmail = parsed.data.recipientEmail?.toLowerCase().trim();
-  const email = rawEmail || null;
-  const linkedUser = email ? await prisma.user.findUnique({ where: { email } }) : null;
+  const email = parsed.data.recipientEmail.toLowerCase().trim();
+  const linkedUser = await prisma.user.findUnique({ where: { email } });
+
+  const recipientToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("");
 
   const order = await prisma.passportOrder.create({
     data: {
@@ -84,13 +90,11 @@ export async function POST(req: Request) {
       currentState: "AWAITING_RECIPIENT_DETAILS",
       status: "PENDING",
       note: parsed.data.note ?? null,
-      createdBy: context.actorId,
       createdFrom: context.actorType === "api" ? "api" : "dashboard",
       recipientName: parsed.data.recipientName,
       recipientEmail: email,
-      recipientToken: crypto.randomUUID().substring(0, 16),
+      recipientToken,
       createdByUserId: linkedUser?.id ?? null,
-      // Create the recipient record (one order = one recipient)
       recipients: email ? {
         create: {
           email,
@@ -106,6 +110,12 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
+  // Rate limiting
+  const rl = await rateLimit(req, RATE_LIMITS.orders);
+  if (!rl.allowed) {
+    return createRateLimitResponse(rl, RATE_LIMITS.orders.windowMs);
+  }
+
   const context = await resolveAPIKeyContext(req);
   if (!context) {
     return NextResponse.json(

@@ -28,7 +28,11 @@ export type YSWSMinAggregateOutputType = {
   id: string | null
   name: string | null
   slug: string | null
-  apiKey: string | null
+  apiKeyHash: string | null
+  apiKeyPrefix: string | null
+  apiKeyDisplay: string | null
+  apiKeyExpiresAt: Date | null
+  apiKeyLastUsed: Date | null
   isActive: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -39,7 +43,11 @@ export type YSWSMaxAggregateOutputType = {
   id: string | null
   name: string | null
   slug: string | null
-  apiKey: string | null
+  apiKeyHash: string | null
+  apiKeyPrefix: string | null
+  apiKeyDisplay: string | null
+  apiKeyExpiresAt: Date | null
+  apiKeyLastUsed: Date | null
   isActive: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -50,7 +58,12 @@ export type YSWSCountAggregateOutputType = {
   id: number
   name: number
   slug: number
-  apiKey: number
+  apiKeyHash: number
+  apiKeyPrefix: number
+  apiKeyDisplay: number
+  apiKeyExpiresAt: number
+  apiKeyScopes: number
+  apiKeyLastUsed: number
   isActive: number
   createdAt: number
   updatedAt: number
@@ -63,7 +76,11 @@ export type YSWSMinAggregateInputType = {
   id?: true
   name?: true
   slug?: true
-  apiKey?: true
+  apiKeyHash?: true
+  apiKeyPrefix?: true
+  apiKeyDisplay?: true
+  apiKeyExpiresAt?: true
+  apiKeyLastUsed?: true
   isActive?: true
   createdAt?: true
   updatedAt?: true
@@ -74,7 +91,11 @@ export type YSWSMaxAggregateInputType = {
   id?: true
   name?: true
   slug?: true
-  apiKey?: true
+  apiKeyHash?: true
+  apiKeyPrefix?: true
+  apiKeyDisplay?: true
+  apiKeyExpiresAt?: true
+  apiKeyLastUsed?: true
   isActive?: true
   createdAt?: true
   updatedAt?: true
@@ -85,7 +106,12 @@ export type YSWSCountAggregateInputType = {
   id?: true
   name?: true
   slug?: true
-  apiKey?: true
+  apiKeyHash?: true
+  apiKeyPrefix?: true
+  apiKeyDisplay?: true
+  apiKeyExpiresAt?: true
+  apiKeyScopes?: true
+  apiKeyLastUsed?: true
   isActive?: true
   createdAt?: true
   updatedAt?: true
@@ -169,11 +195,16 @@ export type YSWSGroupByOutputType = {
   id: string
   name: string
   slug: string
-  apiKey: string | null
+  apiKeyHash: string | null
+  apiKeyPrefix: string | null
+  apiKeyDisplay: string | null
+  apiKeyExpiresAt: Date | null
+  apiKeyScopes: string[]
+  apiKeyLastUsed: Date | null
   isActive: boolean
   createdAt: Date
   updatedAt: Date
-  orgId: string | null
+  orgId: string
   _count: YSWSCountAggregateOutputType | null
   _min: YSWSMinAggregateOutputType | null
   _max: YSWSMaxAggregateOutputType | null
@@ -201,12 +232,17 @@ export type YSWSWhereInput = {
   id?: Prisma.StringFilter<"YSWS"> | string
   name?: Prisma.StringFilter<"YSWS"> | string
   slug?: Prisma.StringFilter<"YSWS"> | string
-  apiKey?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  apiKeyHash?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  apiKeyPrefix?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  apiKeyDisplay?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  apiKeyExpiresAt?: Prisma.DateTimeNullableFilter<"YSWS"> | Date | string | null
+  apiKeyScopes?: Prisma.StringNullableListFilter<"YSWS">
+  apiKeyLastUsed?: Prisma.DateTimeNullableFilter<"YSWS"> | Date | string | null
   isActive?: Prisma.BoolFilter<"YSWS"> | boolean
   createdAt?: Prisma.DateTimeFilter<"YSWS"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"YSWS"> | Date | string
-  orgId?: Prisma.StringNullableFilter<"YSWS"> | string | null
-  org?: Prisma.XOR<Prisma.OrgNullableScalarRelationFilter, Prisma.OrgWhereInput> | null
+  orgId?: Prisma.StringFilter<"YSWS"> | string
+  org?: Prisma.XOR<Prisma.OrgScalarRelationFilter, Prisma.OrgWhereInput>
   organizerMemberships?: Prisma.OrganizerYSWSMembershipListRelationFilter
   orders?: Prisma.PassportOrderListRelationFilter
 }
@@ -215,11 +251,16 @@ export type YSWSOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   slug?: Prisma.SortOrder
-  apiKey?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyPrefix?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyDisplay?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyScopes?: Prisma.SortOrder
+  apiKeyLastUsed?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
-  orgId?: Prisma.SortOrderInput | Prisma.SortOrder
+  orgId?: Prisma.SortOrder
   org?: Prisma.OrgOrderByWithRelationInput
   organizerMemberships?: Prisma.OrganizerYSWSMembershipOrderByRelationAggregateInput
   orders?: Prisma.PassportOrderOrderByRelationAggregateInput
@@ -228,29 +269,39 @@ export type YSWSOrderByWithRelationInput = {
 export type YSWSWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   slug?: string
-  apiKey?: string
+  apiKeyHash?: string
+  apiKeyPrefix?: string
   AND?: Prisma.YSWSWhereInput | Prisma.YSWSWhereInput[]
   OR?: Prisma.YSWSWhereInput[]
   NOT?: Prisma.YSWSWhereInput | Prisma.YSWSWhereInput[]
   name?: Prisma.StringFilter<"YSWS"> | string
+  apiKeyDisplay?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  apiKeyExpiresAt?: Prisma.DateTimeNullableFilter<"YSWS"> | Date | string | null
+  apiKeyScopes?: Prisma.StringNullableListFilter<"YSWS">
+  apiKeyLastUsed?: Prisma.DateTimeNullableFilter<"YSWS"> | Date | string | null
   isActive?: Prisma.BoolFilter<"YSWS"> | boolean
   createdAt?: Prisma.DateTimeFilter<"YSWS"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"YSWS"> | Date | string
-  orgId?: Prisma.StringNullableFilter<"YSWS"> | string | null
-  org?: Prisma.XOR<Prisma.OrgNullableScalarRelationFilter, Prisma.OrgWhereInput> | null
+  orgId?: Prisma.StringFilter<"YSWS"> | string
+  org?: Prisma.XOR<Prisma.OrgScalarRelationFilter, Prisma.OrgWhereInput>
   organizerMemberships?: Prisma.OrganizerYSWSMembershipListRelationFilter
   orders?: Prisma.PassportOrderListRelationFilter
-}, "id" | "slug" | "apiKey">
+}, "id" | "slug" | "apiKeyHash" | "apiKeyPrefix">
 
 export type YSWSOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   slug?: Prisma.SortOrder
-  apiKey?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyPrefix?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyDisplay?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  apiKeyScopes?: Prisma.SortOrder
+  apiKeyLastUsed?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
-  orgId?: Prisma.SortOrderInput | Prisma.SortOrder
+  orgId?: Prisma.SortOrder
   _count?: Prisma.YSWSCountOrderByAggregateInput
   _max?: Prisma.YSWSMaxOrderByAggregateInput
   _min?: Prisma.YSWSMinOrderByAggregateInput
@@ -263,22 +314,32 @@ export type YSWSScalarWhereWithAggregatesInput = {
   id?: Prisma.StringWithAggregatesFilter<"YSWS"> | string
   name?: Prisma.StringWithAggregatesFilter<"YSWS"> | string
   slug?: Prisma.StringWithAggregatesFilter<"YSWS"> | string
-  apiKey?: Prisma.StringNullableWithAggregatesFilter<"YSWS"> | string | null
+  apiKeyHash?: Prisma.StringNullableWithAggregatesFilter<"YSWS"> | string | null
+  apiKeyPrefix?: Prisma.StringNullableWithAggregatesFilter<"YSWS"> | string | null
+  apiKeyDisplay?: Prisma.StringNullableWithAggregatesFilter<"YSWS"> | string | null
+  apiKeyExpiresAt?: Prisma.DateTimeNullableWithAggregatesFilter<"YSWS"> | Date | string | null
+  apiKeyScopes?: Prisma.StringNullableListFilter<"YSWS">
+  apiKeyLastUsed?: Prisma.DateTimeNullableWithAggregatesFilter<"YSWS"> | Date | string | null
   isActive?: Prisma.BoolWithAggregatesFilter<"YSWS"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"YSWS"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"YSWS"> | Date | string
-  orgId?: Prisma.StringNullableWithAggregatesFilter<"YSWS"> | string | null
+  orgId?: Prisma.StringWithAggregatesFilter<"YSWS"> | string
 }
 
 export type YSWSCreateInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  org?: Prisma.OrgCreateNestedOneWithoutYswsInput
+  org: Prisma.OrgCreateNestedOneWithoutYswsInput
   organizerMemberships?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutYswsInput
   orders?: Prisma.PassportOrderCreateNestedManyWithoutYswsInput
 }
@@ -287,11 +348,16 @@ export type YSWSUncheckedCreateInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  orgId?: string | null
+  orgId: string
   organizerMemberships?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutYswsInput
   orders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutYswsInput
 }
@@ -300,11 +366,16 @@ export type YSWSUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  org?: Prisma.OrgUpdateOneWithoutYswsNestedInput
+  org?: Prisma.OrgUpdateOneRequiredWithoutYswsNestedInput
   organizerMemberships?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutYswsNestedInput
   orders?: Prisma.PassportOrderUpdateManyWithoutYswsNestedInput
 }
@@ -313,11 +384,16 @@ export type YSWSUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  orgId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orgId?: Prisma.StringFieldUpdateOperationsInput | string
   organizerMemberships?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutYswsNestedInput
   orders?: Prisma.PassportOrderUncheckedUpdateManyWithoutYswsNestedInput
 }
@@ -326,18 +402,28 @@ export type YSWSCreateManyInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  orgId?: string | null
+  orgId: string
 }
 
 export type YSWSUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -347,11 +433,16 @@ export type YSWSUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  orgId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orgId?: Prisma.StringFieldUpdateOperationsInput | string
 }
 
 export type YSWSListRelationFilter = {
@@ -369,11 +460,24 @@ export type YSWSScalarRelationFilter = {
   isNot?: Prisma.YSWSWhereInput
 }
 
+export type StringNullableListFilter<$PrismaModel = never> = {
+  equals?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  has?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
+  hasEvery?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  hasSome?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  isEmpty?: boolean
+}
+
 export type YSWSCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   slug?: Prisma.SortOrder
-  apiKey?: Prisma.SortOrder
+  apiKeyHash?: Prisma.SortOrder
+  apiKeyPrefix?: Prisma.SortOrder
+  apiKeyDisplay?: Prisma.SortOrder
+  apiKeyExpiresAt?: Prisma.SortOrder
+  apiKeyScopes?: Prisma.SortOrder
+  apiKeyLastUsed?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -384,7 +488,11 @@ export type YSWSMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   slug?: Prisma.SortOrder
-  apiKey?: Prisma.SortOrder
+  apiKeyHash?: Prisma.SortOrder
+  apiKeyPrefix?: Prisma.SortOrder
+  apiKeyDisplay?: Prisma.SortOrder
+  apiKeyExpiresAt?: Prisma.SortOrder
+  apiKeyLastUsed?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -395,16 +503,15 @@ export type YSWSMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   slug?: Prisma.SortOrder
-  apiKey?: Prisma.SortOrder
+  apiKeyHash?: Prisma.SortOrder
+  apiKeyPrefix?: Prisma.SortOrder
+  apiKeyDisplay?: Prisma.SortOrder
+  apiKeyExpiresAt?: Prisma.SortOrder
+  apiKeyLastUsed?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   orgId?: Prisma.SortOrder
-}
-
-export type YSWSNullableScalarRelationFilter = {
-  is?: Prisma.YSWSWhereInput | null
-  isNot?: Prisma.YSWSWhereInput | null
 }
 
 export type YSWSCreateNestedManyWithoutOrgInput = {
@@ -463,6 +570,15 @@ export type YSWSUpdateOneRequiredWithoutOrganizerMembershipsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.YSWSUpdateToOneWithWhereWithoutOrganizerMembershipsInput, Prisma.YSWSUpdateWithoutOrganizerMembershipsInput>, Prisma.YSWSUncheckedUpdateWithoutOrganizerMembershipsInput>
 }
 
+export type YSWSCreateapiKeyScopesInput = {
+  set: string[]
+}
+
+export type YSWSUpdateapiKeyScopesInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
 export type BoolFieldUpdateOperationsInput = {
   set?: boolean
 }
@@ -473,12 +589,10 @@ export type YSWSCreateNestedOneWithoutOrdersInput = {
   connect?: Prisma.YSWSWhereUniqueInput
 }
 
-export type YSWSUpdateOneWithoutOrdersNestedInput = {
+export type YSWSUpdateOneRequiredWithoutOrdersNestedInput = {
   create?: Prisma.XOR<Prisma.YSWSCreateWithoutOrdersInput, Prisma.YSWSUncheckedCreateWithoutOrdersInput>
   connectOrCreate?: Prisma.YSWSCreateOrConnectWithoutOrdersInput
   upsert?: Prisma.YSWSUpsertWithoutOrdersInput
-  disconnect?: Prisma.YSWSWhereInput | boolean
-  delete?: Prisma.YSWSWhereInput | boolean
   connect?: Prisma.YSWSWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.YSWSUpdateToOneWithWhereWithoutOrdersInput, Prisma.YSWSUpdateWithoutOrdersInput>, Prisma.YSWSUncheckedUpdateWithoutOrdersInput>
 }
@@ -487,7 +601,12 @@ export type YSWSCreateWithoutOrgInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -499,7 +618,12 @@ export type YSWSUncheckedCreateWithoutOrgInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -540,22 +664,32 @@ export type YSWSScalarWhereInput = {
   id?: Prisma.StringFilter<"YSWS"> | string
   name?: Prisma.StringFilter<"YSWS"> | string
   slug?: Prisma.StringFilter<"YSWS"> | string
-  apiKey?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  apiKeyHash?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  apiKeyPrefix?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  apiKeyDisplay?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  apiKeyExpiresAt?: Prisma.DateTimeNullableFilter<"YSWS"> | Date | string | null
+  apiKeyScopes?: Prisma.StringNullableListFilter<"YSWS">
+  apiKeyLastUsed?: Prisma.DateTimeNullableFilter<"YSWS"> | Date | string | null
   isActive?: Prisma.BoolFilter<"YSWS"> | boolean
   createdAt?: Prisma.DateTimeFilter<"YSWS"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"YSWS"> | Date | string
-  orgId?: Prisma.StringNullableFilter<"YSWS"> | string | null
+  orgId?: Prisma.StringFilter<"YSWS"> | string
 }
 
 export type YSWSCreateWithoutOrganizerMembershipsInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  org?: Prisma.OrgCreateNestedOneWithoutYswsInput
+  org: Prisma.OrgCreateNestedOneWithoutYswsInput
   orders?: Prisma.PassportOrderCreateNestedManyWithoutYswsInput
 }
 
@@ -563,11 +697,16 @@ export type YSWSUncheckedCreateWithoutOrganizerMembershipsInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  orgId?: string | null
+  orgId: string
   orders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutYswsInput
 }
 
@@ -591,11 +730,16 @@ export type YSWSUpdateWithoutOrganizerMembershipsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  org?: Prisma.OrgUpdateOneWithoutYswsNestedInput
+  org?: Prisma.OrgUpdateOneRequiredWithoutYswsNestedInput
   orders?: Prisma.PassportOrderUpdateManyWithoutYswsNestedInput
 }
 
@@ -603,11 +747,16 @@ export type YSWSUncheckedUpdateWithoutOrganizerMembershipsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  orgId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orgId?: Prisma.StringFieldUpdateOperationsInput | string
   orders?: Prisma.PassportOrderUncheckedUpdateManyWithoutYswsNestedInput
 }
 
@@ -615,11 +764,16 @@ export type YSWSCreateWithoutOrdersInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  org?: Prisma.OrgCreateNestedOneWithoutYswsInput
+  org: Prisma.OrgCreateNestedOneWithoutYswsInput
   organizerMemberships?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutYswsInput
 }
 
@@ -627,11 +781,16 @@ export type YSWSUncheckedCreateWithoutOrdersInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  orgId?: string | null
+  orgId: string
   organizerMemberships?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutYswsInput
 }
 
@@ -655,11 +814,16 @@ export type YSWSUpdateWithoutOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  org?: Prisma.OrgUpdateOneWithoutYswsNestedInput
+  org?: Prisma.OrgUpdateOneRequiredWithoutYswsNestedInput
   organizerMemberships?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutYswsNestedInput
 }
 
@@ -667,11 +831,16 @@ export type YSWSUncheckedUpdateWithoutOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  orgId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orgId?: Prisma.StringFieldUpdateOperationsInput | string
   organizerMemberships?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutYswsNestedInput
 }
 
@@ -679,7 +848,12 @@ export type YSWSCreateManyOrgInput = {
   id?: string
   name: string
   slug: string
-  apiKey?: string | null
+  apiKeyHash?: string | null
+  apiKeyPrefix?: string | null
+  apiKeyDisplay?: string | null
+  apiKeyExpiresAt?: Date | string | null
+  apiKeyScopes?: Prisma.YSWSCreateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -689,7 +863,12 @@ export type YSWSUpdateWithoutOrgInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -701,7 +880,12 @@ export type YSWSUncheckedUpdateWithoutOrgInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -713,7 +897,12 @@ export type YSWSUncheckedUpdateManyWithoutOrgInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   slug?: Prisma.StringFieldUpdateOperationsInput | string
-  apiKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyPrefix?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyDisplay?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  apiKeyExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  apiKeyScopes?: Prisma.YSWSUpdateapiKeyScopesInput | string[]
+  apiKeyLastUsed?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -763,12 +952,17 @@ export type YSWSSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   id?: boolean
   name?: boolean
   slug?: boolean
-  apiKey?: boolean
+  apiKeyHash?: boolean
+  apiKeyPrefix?: boolean
+  apiKeyDisplay?: boolean
+  apiKeyExpiresAt?: boolean
+  apiKeyScopes?: boolean
+  apiKeyLastUsed?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   orgId?: boolean
-  org?: boolean | Prisma.YSWS$orgArgs<ExtArgs>
+  org?: boolean | Prisma.OrgDefaultArgs<ExtArgs>
   organizerMemberships?: boolean | Prisma.YSWS$organizerMembershipsArgs<ExtArgs>
   orders?: boolean | Prisma.YSWS$ordersArgs<ExtArgs>
   _count?: boolean | Prisma.YSWSCountOutputTypeDefaultArgs<ExtArgs>
@@ -778,55 +972,70 @@ export type YSWSSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   id?: boolean
   name?: boolean
   slug?: boolean
-  apiKey?: boolean
+  apiKeyHash?: boolean
+  apiKeyPrefix?: boolean
+  apiKeyDisplay?: boolean
+  apiKeyExpiresAt?: boolean
+  apiKeyScopes?: boolean
+  apiKeyLastUsed?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   orgId?: boolean
-  org?: boolean | Prisma.YSWS$orgArgs<ExtArgs>
+  org?: boolean | Prisma.OrgDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["ySWS"]>
 
 export type YSWSSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
   slug?: boolean
-  apiKey?: boolean
+  apiKeyHash?: boolean
+  apiKeyPrefix?: boolean
+  apiKeyDisplay?: boolean
+  apiKeyExpiresAt?: boolean
+  apiKeyScopes?: boolean
+  apiKeyLastUsed?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   orgId?: boolean
-  org?: boolean | Prisma.YSWS$orgArgs<ExtArgs>
+  org?: boolean | Prisma.OrgDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["ySWS"]>
 
 export type YSWSSelectScalar = {
   id?: boolean
   name?: boolean
   slug?: boolean
-  apiKey?: boolean
+  apiKeyHash?: boolean
+  apiKeyPrefix?: boolean
+  apiKeyDisplay?: boolean
+  apiKeyExpiresAt?: boolean
+  apiKeyScopes?: boolean
+  apiKeyLastUsed?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   orgId?: boolean
 }
 
-export type YSWSOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "apiKey" | "isActive" | "createdAt" | "updatedAt" | "orgId", ExtArgs["result"]["ySWS"]>
+export type YSWSOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "apiKeyHash" | "apiKeyPrefix" | "apiKeyDisplay" | "apiKeyExpiresAt" | "apiKeyScopes" | "apiKeyLastUsed" | "isActive" | "createdAt" | "updatedAt" | "orgId", ExtArgs["result"]["ySWS"]>
 export type YSWSInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  org?: boolean | Prisma.YSWS$orgArgs<ExtArgs>
+  org?: boolean | Prisma.OrgDefaultArgs<ExtArgs>
   organizerMemberships?: boolean | Prisma.YSWS$organizerMembershipsArgs<ExtArgs>
   orders?: boolean | Prisma.YSWS$ordersArgs<ExtArgs>
   _count?: boolean | Prisma.YSWSCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type YSWSIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  org?: boolean | Prisma.YSWS$orgArgs<ExtArgs>
+  org?: boolean | Prisma.OrgDefaultArgs<ExtArgs>
 }
 export type YSWSIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  org?: boolean | Prisma.YSWS$orgArgs<ExtArgs>
+  org?: boolean | Prisma.OrgDefaultArgs<ExtArgs>
 }
 
 export type $YSWSPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "YSWS"
   objects: {
-    org: Prisma.$OrgPayload<ExtArgs> | null
+    org: Prisma.$OrgPayload<ExtArgs>
     organizerMemberships: Prisma.$OrganizerYSWSMembershipPayload<ExtArgs>[]
     orders: Prisma.$PassportOrderPayload<ExtArgs>[]
   }
@@ -834,11 +1043,16 @@ export type $YSWSPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     id: string
     name: string
     slug: string
-    apiKey: string | null
+    apiKeyHash: string | null
+    apiKeyPrefix: string | null
+    apiKeyDisplay: string | null
+    apiKeyExpiresAt: Date | null
+    apiKeyScopes: string[]
+    apiKeyLastUsed: Date | null
     isActive: boolean
     createdAt: Date
     updatedAt: Date
-    orgId: string | null
+    orgId: string
   }, ExtArgs["result"]["ySWS"]>
   composites: {}
 }
@@ -1233,7 +1447,7 @@ readonly fields: YSWSFieldRefs;
  */
 export interface Prisma__YSWSClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
-  org<T extends Prisma.YSWS$orgArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.YSWS$orgArgs<ExtArgs>>): Prisma.Prisma__OrgClient<runtime.Types.Result.GetResult<Prisma.$OrgPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  org<T extends Prisma.OrgDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.OrgDefaultArgs<ExtArgs>>): Prisma.Prisma__OrgClient<runtime.Types.Result.GetResult<Prisma.$OrgPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   organizerMemberships<T extends Prisma.YSWS$organizerMembershipsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.YSWS$organizerMembershipsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrganizerYSWSMembershipPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   orders<T extends Prisma.YSWS$ordersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.YSWS$ordersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PassportOrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
@@ -1268,7 +1482,12 @@ export interface YSWSFieldRefs {
   readonly id: Prisma.FieldRef<"YSWS", 'String'>
   readonly name: Prisma.FieldRef<"YSWS", 'String'>
   readonly slug: Prisma.FieldRef<"YSWS", 'String'>
-  readonly apiKey: Prisma.FieldRef<"YSWS", 'String'>
+  readonly apiKeyHash: Prisma.FieldRef<"YSWS", 'String'>
+  readonly apiKeyPrefix: Prisma.FieldRef<"YSWS", 'String'>
+  readonly apiKeyDisplay: Prisma.FieldRef<"YSWS", 'String'>
+  readonly apiKeyExpiresAt: Prisma.FieldRef<"YSWS", 'DateTime'>
+  readonly apiKeyScopes: Prisma.FieldRef<"YSWS", 'String[]'>
+  readonly apiKeyLastUsed: Prisma.FieldRef<"YSWS", 'DateTime'>
   readonly isActive: Prisma.FieldRef<"YSWS", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"YSWS", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"YSWS", 'DateTime'>
@@ -1671,25 +1890,6 @@ export type YSWSDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
    * Limit how many YSWS to delete.
    */
   limit?: number
-}
-
-/**
- * YSWS.org
- */
-export type YSWS$orgArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  /**
-   * Select specific fields to fetch from the Org
-   */
-  select?: Prisma.OrgSelect<ExtArgs> | null
-  /**
-   * Omit specific fields from the Org
-   */
-  omit?: Prisma.OrgOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.OrgInclude<ExtArgs> | null
-  where?: Prisma.OrgWhereInput
 }
 
 /**
