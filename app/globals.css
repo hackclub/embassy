@@ -1557,7 +1557,7 @@ body.menu-open .header-glider {
   color: var(--color-pix-purple) !important;
 }
 .header-over-dark .mobile-menu-btn__line {
-  background-color: var(--color-pix-ink);
+  background-color: #ffffff;
 }
 
 /* mobile hanburger */
@@ -1581,7 +1581,7 @@ body.menu-open .header-glider {
   transform: translateY(-8px) rotate(-45deg);
 }
 body.menu-open .mobile-menu-btn {
-  color: var(--color-pix-ink);
+  color: #ffffff;
 }
 
 /* mobile menu overlay: slide down from top */
@@ -2001,8 +2001,8 @@ body.menu-open .mobile-menu-btn {
   position: sticky;
   top: 0;
   width: 100%;
-  height: 75vh;
-  max-height: none;
+  height: 55vh;
+  max-height: 480px;
   transform: none;
 }
 .photo-collage--mobile .photo-collage__piece--1 { z-index: 1; }

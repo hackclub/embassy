@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentUserWithRole, hasRole, ROLE_LABEL } from "@/lib/org";

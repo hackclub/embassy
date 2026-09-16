@@ -15,10 +15,15 @@ export default function HeaderBehavior() {
     if (header) {
       const siteHeader = header;
       function updateHeader() {
-        const darkSection = document.querySelector("[data-header-dark]");
-        if (!(darkSection instanceof HTMLElement)) return;
-        const rect = darkSection.getBoundingClientRect();
-        siteHeader.classList.toggle("header-over-dark", rect.top <= 80);
+        const anchors = document.querySelectorAll("[data-header-dark]");
+        let overDark = false;
+        anchors.forEach((el) => {
+          if (!(el instanceof HTMLElement)) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.width === 0 && rect.height === 0) return;
+          if (rect.top <= 80 && rect.bottom >= 80) overDark = true;
+        });
+        siteHeader.classList.toggle("header-over-dark", overDark);
       }
       window.addEventListener("scroll", updateHeader, { passive: true });
       window.addEventListener("resize", updateHeader, { passive: true });

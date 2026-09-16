@@ -75,6 +75,7 @@ services:
       HOSTNAME: 0.0.0.0
       DATABASE_URL: postgresql://whoami:whoami@whoami-postgres:5432/whoami?schema=public
       AUTH_URL: ${APP_BASE_URL:-http://localhost:3000}
+      LANDING_CTA_MODE: ${LANDING_CTA_MODE:-login}
       # Behind the fronting Caddy proxy → trust the appended XFF hop for
       # client-IP (rate limiting + audit). Off elsewhere so XFF can't be spoofed.
       TRUST_PROXY: "true"

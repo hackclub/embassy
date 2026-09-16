@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { redirect } from "next/navigation";
 import { getCurrentUserWithRole } from "@/lib/org";
 import PixelTrail from "@/app/components/PixelTrail";

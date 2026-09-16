@@ -3,7 +3,6 @@ import GliderHero from "./me/skin/GliderHero";
 import PixelButton from "./me/skin/PixelButton";
 import DitherFilters from "./landing/DitherFilters";
 import PhotoCollageItems from "./landing/PhotoCollageItems";
-import ShipCard from "./landing/ShipCard";
 import EmailCapture from "./landing/EmailCapture";
 import PixelTrail from "@/app/components/PixelTrail";
 
@@ -15,7 +14,7 @@ export default function Home() {
     <main className="landing -mt-[72px] md:-mt-[80px]">
       <DitherFilters />
       <PixelTrail />
-      <GliderHero className="flex items-start gap-16 px-4 pt-64 sm:px-10 md:px-40 md:pt-32">
+      <GliderHero className="flex items-start gap-16 px-4 pt-36 sm:px-10 md:px-40 md:pt-32">
         <div className="relative z-10 flex flex-col gap-6">
           <h1 className="font-pixel-hackers noselect shrink-0 pb-2 leading-[0.85] text-black">
             <span className="block text-3xl text-black/45 sm:text-4xl md:text-5xl">
@@ -58,15 +57,15 @@ export default function Home() {
         </div>
       </GliderHero>
 
-      <div
-        data-header-dark
-        className="photo-collage photo-collage--desktop relative z-[3] hidden overflow-visible bg-black md:block"
-      >
+      <div className="photo-collage photo-collage--desktop relative z-[3] hidden overflow-visible bg-black md:block">
         <PhotoCollageItems />
       </div>
 
-      <section className="photo-collage-after relative z-[2] flex min-h-screen flex-col items-center overflow-hidden bg-black px-8 pb-16 text-center text-[var(--color-pix-ink)]">
-        <div id="how-it-works" className="relative mb-72">
+      <section
+        data-header-dark
+        className="photo-collage-after relative z-[2] flex min-h-screen flex-col items-center overflow-hidden bg-black px-8 pb-16 text-center text-[var(--color-pix-ink)]"
+      >
+        <div id="how-it-works" className="relative mb-40 md:mb-72">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
@@ -97,7 +96,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div id="community" className="relative mb-72">
+        <div id="community" className="relative mb-40 md:mb-72">
           <svg
             width="24"
             height="24"
@@ -142,32 +141,9 @@ export default function Home() {
           </PixelButton>
         </div>
 
-        <div className="mb-72 flex w-full max-w-2xl flex-col gap-4 md:hidden">
-          <p className="photo-collage__section-label">Latest Ship</p>
-          <Link
-            href="/submit"
-            className="photo-collage__card photo-collage__card--ships"
-          >
-            <ShipCard />
-          </Link>
-          <p className="photo-collage__section-label" style={{ marginTop: "0.5rem" }}>
-            Passport
-          </p>
-          <Link
-            href="/submit"
-            className="photo-collage__card photo-collage__card--blog"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/passport.png" alt="Passport" loading="lazy" />
-          </Link>
-        </div>
-
       </section>
 
-      <div
-        data-header-dark
-        className="photo-collage photo-collage--mobile relative z-[2] w-full md:hidden"
-      >
+      <div className="photo-collage photo-collage--mobile relative z-[2] w-full md:hidden">
         <PhotoCollageItems />
       </div>
     </main>

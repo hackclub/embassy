@@ -37,10 +37,10 @@ const PIECES: CollagePiece[] = [
   {
     piece: "photo-collage__piece--4",
     kind: "photo",
-    src: "/slack.png",
-    alt: "Slack community",
-    title: "Slack community",
-    desc: "Get help and share what you've made",
+    src: "/heidi.png",
+    alt: "Heidi",
+    title: "Heidi",
+    desc: "The Embassy mascot",
   },
   {
     piece: "photo-collage__piece--5",
