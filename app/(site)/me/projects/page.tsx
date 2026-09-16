@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
+import { isAriEnabled } from "@/lib/ari";
 import ProjectCard from "../ProjectCard";
 import NewProjectButton from "../NewProjectButton";
 import MeSection from "../skin/MeSection";
@@ -20,12 +21,21 @@ export default async function ProjectsPage() {
       submissions: {
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: { status: true, reviewReason: true, hackatimeHours: true },
+        select: {
+          status: true,
+          reviewReason: true,
+          hackatimeHours: true,
+          ariPhase: true,
+          ariSendError: true,
+        },
       },
     },
   });
 
-  const projectCards = await attachGithubMeta(projects.map(toProjectCardData));
+  const ariEnabled = isAriEnabled();
+  const projectCards = (await attachGithubMeta(projects.map(toProjectCardData))).map(
+    (c) => ({ ...c, ariEnabled }),
+  );
 
   return (
     <MeSection>

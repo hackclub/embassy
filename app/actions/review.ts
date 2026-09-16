@@ -52,6 +52,9 @@ export async function reviewSubmissionAction(
     where: { id: submissionId },
   });
   if (!submission) return { error: "Submission not found." };
+  if (submission.ariSubmissionId) {
+    return { error: "This submission is managed by Ari — decisions arrive via webhook." };
+  }
 
   try {
     if (decision === "ACCEPTED") {

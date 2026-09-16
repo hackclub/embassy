@@ -145,7 +145,13 @@ export default async function MeHome({
       submissions: {
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: { status: true, reviewReason: true, hackatimeHours: true },
+        select: {
+          status: true,
+          reviewReason: true,
+          hackatimeHours: true,
+          ariPhase: true,
+          ariSendError: true,
+        },
       },
     },
   });

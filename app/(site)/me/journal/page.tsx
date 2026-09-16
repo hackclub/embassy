@@ -13,7 +13,15 @@ export default async function JournalPage() {
     prisma.journalEntry.findMany({
       where: { userId: user.id },
       orderBy: { entryDate: "desc" },
-      include: { project: { select: { id: true, title: true } } },
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        entryDate: true,
+        projectId: true,
+        imageUrls: true,
+        project: { select: { id: true, title: true } },
+      },
     }),
     prisma.project.findMany({
       where: { userId: user.id },
@@ -29,6 +37,7 @@ export default async function JournalPage() {
     entryDate: e.entryDate.toISOString(),
     projectId: e.projectId,
     project: e.project ? { id: e.project.id, title: e.project.title } : null,
+    imageUrls: e.imageUrls,
   }));
 
   return (

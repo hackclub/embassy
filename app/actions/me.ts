@@ -52,7 +52,13 @@ const projectSchema = z.object({
     .trim()
     .max(1000, "AI declaration is too long (maximum 1000 characters)")
     .optional(),
+  thumbnailUrl: httpUrl.optional(),
 });
+
+const imageUrlList = z
+  .array(httpUrl)
+  .max(4, "Attach at most 4 images")
+  .default([]);
 
 const journalTitleFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -74,6 +80,7 @@ const journalSchema = z.object({
     .trim()
     .min(10, "Write at least 10 characters")
     .max(5000, "Entry is too long (maximum 5000 characters)"),
+  imageUrls: imageUrlList.optional().default([]),
 });
 
 async function createProjectData(formData: FormData) {
@@ -84,6 +91,7 @@ async function createProjectData(formData: FormData) {
     demoUrl: optionalString(formData.get("demoUrl")),
     hackatimeProject: optionalString(formData.get("hackatimeProject")),
     aiDeclaration: optionalString(formData.get("aiDeclaration")),
+    thumbnailUrl: optionalString(formData.get("thumbnailUrl")),
   });
   if (!parsed.success) {
     return {
@@ -98,6 +106,7 @@ async function createProjectData(formData: FormData) {
       demoUrl: parsed.data.demoUrl ?? null,
       hackatimeProject: parsed.data.hackatimeProject ?? null,
       aiDeclaration: parsed.data.aiDeclaration ?? null,
+      thumbnailUrl: parsed.data.thumbnailUrl ?? null,
     },
   } as const;
 }
@@ -174,6 +183,7 @@ async function createJournalData(formData: FormData) {
     projectId: formData.get("projectId"),
     title: formData.get("title"),
     content: formData.get("content"),
+    imageUrls: formData.getAll("imageUrls").filter((v) => typeof v === "string" && v.length > 0),
   });
   if (!parsed.success) {
     return {
@@ -194,6 +204,7 @@ async function createJournalData(formData: FormData) {
       title: parsed.data.title || fallbackJournalTitle(),
       content: parsed.data.content,
       entryDate: new Date(),
+      imageUrls: parsed.data.imageUrls,
     },
   } as const;
 }
@@ -237,6 +248,7 @@ export async function updateJournalAction(
     projectId: formData.get("projectId"),
     title: formData.get("title"),
     content: formData.get("content"),
+    imageUrls: formData.getAll("imageUrls").filter((v) => typeof v === "string" && v.length > 0),
   });
   if (!parsed.success) {
     return {
@@ -256,6 +268,7 @@ export async function updateJournalAction(
       projectId: project.id,
       title: parsed.data.title || fallbackJournalTitle(),
       content: parsed.data.content,
+      imageUrls: parsed.data.imageUrls,
     },
   });
 

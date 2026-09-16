@@ -25,9 +25,13 @@ export type ProjectCardData = {
   demoUrl: string | null;
   hackatimeProject: string | null;
   aiDeclaration: string | null;
+  thumbnailUrl: string | null;
   submissionStatus: SubmissionStatus | null;
   reviewReason: string | null;
   hackatimeHours: number | null;
+  ariPhase: string | null;
+  ariSendError: string | null;
+  ariEnabled?: boolean;
   topLanguage?: string | null;
   journalEntries: {
     id: string;
@@ -62,7 +66,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
     ? TAG_STYLES[project.submissionStatus]
     : null;
   const canRescind = project.submissionStatus === "SUBMITTED";
-  const modern = dialog === "journal" || dialog === "edit";
+  const modern = dialog !== null;
 
   return (
     <div className="pix-card relative transition-colors hover:border-[rgba(255,251,241,0.45)]">
@@ -143,7 +147,11 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
             role="presentation"
           >
             <div
-              className={modern ? "gl-modal" : "pix-popup"}
+              className={
+                modern
+                  ? `gl-modal${dialog === "journal" ? " gl-modal--wide" : ""}`
+                  : "pix-popup"
+              }
               role="dialog"
               aria-modal="true"
               aria-label={
@@ -215,6 +223,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       demoUrl: project.demoUrl ?? undefined,
                       hackatimeProject: project.hackatimeProject,
                       aiDeclaration: project.aiDeclaration ?? undefined,
+                      thumbnailUrl: project.thumbnailUrl,
                     }}
                     onSuccess={() => setDialog(null)}
                   />
@@ -256,7 +265,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                 />
               ) : (
                 <div className={modern ? "mt-5" : ""}>
-                  <LogComposer projectId={project.id} />
+                  <LogComposer projectId={project.id} tall />
                 </div>
               )}
 

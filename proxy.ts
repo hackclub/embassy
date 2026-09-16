@@ -9,6 +9,7 @@ const PUBLIC_PATHS = [
   "/api/health",
   "/api/feedback",
   "/api/orders",
+  "/api/webhooks/ari",
   // Public pages
   "/submit",
   "/vote",

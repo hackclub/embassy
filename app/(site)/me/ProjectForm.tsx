@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import PixelButton from "./skin/PixelButton";
+import ImageUpload from "./ImageUpload";
 import {
   createProjectAction,
   updateProjectAction,
@@ -18,6 +19,7 @@ interface ProjectFormProps {
     demoUrl?: string;
     hackatimeProject?: string | null;
     aiDeclaration?: string;
+    thumbnailUrl?: string | null;
   };
   onSuccess?: () => void;
 }
@@ -34,6 +36,9 @@ export default function ProjectForm({
   );
 
   const [title, setTitle] = useState(defaultValues?.title ?? "");
+  const [thumbnail, setThumbnail] = useState<string[]>(
+    defaultValues?.thumbnailUrl ? [defaultValues.thumbnailUrl] : [],
+  );
   const [linkedHackatime, setLinkedHackatime] = useState(
     defaultValues?.hackatimeProject ?? null,
   );
@@ -197,6 +202,22 @@ export default function ProjectForm({
           defaultValue={defaultValues?.demoUrl}
           className={textCls}
         />
+      </div>
+
+      <div className={modern ? "gl-field" : undefined}>
+        <ImageUpload
+          prefix="thumbnails"
+          label="Thumbnail"
+          hint="required to submit for review"
+          max={1}
+          value={thumbnail}
+          onChange={setThumbnail}
+          fieldClass={textCls}
+          labelClass={labelCls}
+        />
+        {thumbnail[0] && (
+          <input type="hidden" name="thumbnailUrl" value={thumbnail[0]} />
+        )}
       </div>
 
       <div className={modern ? "gl-field" : undefined}>

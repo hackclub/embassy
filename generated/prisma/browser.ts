@@ -13,10 +13,10 @@
  * 🟢 You can import this file directly.
  */
 
-import * as Prisma from './internal/prismaNamespaceBrowser'
+import * as Prisma from './internal/prismaNamespaceBrowser.ts'
 export { Prisma }
-export * as $Enums from './enums'
-export * from './enums';
+export * as $Enums from './enums.ts'
+export * from './enums.ts';
 /**
  * Model User
  * 
@@ -127,3 +127,13 @@ export type ShopItem = Prisma.ShopItemModel
  * 
  */
 export type ShopOrder = Prisma.ShopOrderModel
+/**
+ * Model AriWebhookDelivery
+ * 
+ */
+export type AriWebhookDelivery = Prisma.AriWebhookDeliveryModel
+/**
+ * Model WaitlistSignup
+ * 
+ */
+export type WaitlistSignup = Prisma.WaitlistSignupModel

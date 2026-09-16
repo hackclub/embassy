@@ -397,6 +397,12 @@ model Submission {
   reviewedAt   DateTime?
   reviewReason String?
 
+  ariSubmissionId String?   @unique
+  ariPhase        String?
+  ariDecision     String?
+  ariLastSyncAt   DateTime?
+  ariSendError    String?
+
   reviewer           User?               @relation("ReviewedSubmissions", fields: [reviewedById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
 
@@ -432,6 +438,7 @@ model Project {
   demoUrl          String?
   hackatimeProject String?
   aiDeclaration    String?
+  thumbnailUrl     String?
 
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   journalEntries JournalEntry[]
@@ -451,6 +458,7 @@ model JournalEntry {
   content   String
   entryDate DateTime
   projectId String?
+  imageUrls String[] @default([])
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -526,6 +534,11 @@ model ShopOrder {
 
   @@index([userId])
   @@index([itemId])
+}
+
+model AriWebhookDelivery {
+  deliveryId String   @id
+  receivedAt DateTime @default(now())
 }
 
 model WaitlistSignup {

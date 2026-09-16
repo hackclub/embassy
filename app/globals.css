@@ -740,6 +740,12 @@ details[open] .faq-answer {
   margin: 0.5rem 0;
   line-height: 1.625;
 }
+.journal-markdown img {
+  max-width: 100%;
+  height: auto;
+  border: 2px solid rgba(10, 10, 10, 0.2);
+  margin: 0.5rem 0;
+}
 .journal-markdown a {
   color: var(--govuk-blue);
   text-decoration: underline;
@@ -1160,6 +1166,9 @@ details[open] .faq-answer {
   scrollbar-width: thin;
   animation: popup-in 0.2s ease-out;
 }
+.gl-modal--wide {
+  max-width: 56rem;
+}
 .gl-head {
   display: flex;
   align-items: flex-start;
@@ -1243,6 +1252,20 @@ details[open] .faq-answer {
   font-family: var(--font-inconsolata), monospace;
   resize: vertical;
 }
+.gl-preview {
+  width: 100%;
+  min-height: 132px;
+  background: #17171b;
+  color: rgba(255, 251, 241, 0.92);
+  border: 1px solid rgba(255, 251, 241, 0.1);
+  border-radius: 6px;
+  padding: 12px 14px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.gl-preview--tall {
+  min-height: 288px;
+}
 .gl-input::placeholder,
 .gl-textarea::placeholder {
   color: rgba(255, 251, 241, 0.6);
@@ -1283,6 +1306,20 @@ details[open] .faq-answer {
   font-size: 0.875rem;
   line-height: 1.5;
   color: rgba(255, 251, 241, 0.85);
+}
+
+.gl-note {
+  background: rgba(255, 251, 241, 0.04);
+  border: 1px solid rgba(255, 251, 241, 0.12);
+  border-left: 3px solid var(--color-pix-purple);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: rgba(255, 251, 241, 0.8);
+}
+.gl-note--warn {
+  border-left-color: var(--color-pix-yellow);
 }
 
 .gl-footer {

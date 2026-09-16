@@ -15,6 +15,7 @@ export type LogEntry = {
   entryDate: string;
   projectId: string | null;
   project: { id: string; title: string } | null;
+  imageUrls: string[];
 };
 
 export default function JournalEntryRow({
@@ -87,6 +88,7 @@ export default function JournalEntryRow({
               content: entry.content,
               entryDate: entry.entryDate.slice(0, 10),
               projectId: entry.projectId,
+              imageUrls: entry.imageUrls,
             }}
             projects={projects}
             onCancelled={() => setEditing(false)}
@@ -111,6 +113,22 @@ export default function JournalEntryRow({
             read more
           </button>
         </div>
+      )}
+
+      {entry.imageUrls.length > 0 && !editing && (
+        <ul className="mt-3 flex flex-wrap gap-2" role="list">
+          {entry.imageUrls.map((url) => (
+            <li key={url}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={url}
+                alt="Journal entry attachment"
+                loading="lazy"
+                className="h-28 border-2 border-pix-ink/20 object-cover"
+              />
+            </li>
+          ))}
+        </ul>
       )}
 
       <p className="mt-3 flex flex-wrap items-baseline gap-x-2 font-inconsolata text-[0.62rem] uppercase tracking-[0.14em] text-pix-ink/50">

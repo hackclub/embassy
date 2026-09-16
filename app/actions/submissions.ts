@@ -10,6 +10,11 @@ import {
   MAX_PENDING_SUBMISSIONS_PER_USER,
   YSWS_START_DATE,
 } from "@/lib/constants";
+import {
+  isAriEnabled,
+  sendSubmissionToAri,
+  withdrawSubmissionFromAri,
+} from "@/lib/ari";
 
 const submitSchema = z.object({
   projectId: z.string().min(1, "Choose a project to submit."),
@@ -48,20 +53,40 @@ export async function submitProjectAction(
       githubUrl: true,
       demoUrl: true,
       hackatimeProject: true,
+      thumbnailUrl: true,
     },
   });
   if (!project) return { error: "Project not found." };
+
+  const ariOn = isAriEnabled();
 
   const missing = [
     project.description ? null : "a description",
     project.githubUrl ? null : "a code (GitHub) URL",
     project.demoUrl ? null : "a demo URL",
     project.hackatimeProject ? null : "the Hackatime project link",
+    ariOn && !project.thumbnailUrl ? "a thumbnail image" : null,
   ].filter(Boolean);
   if (missing.length > 0) {
     return {
       error: `Add ${missing.join(", ")} before submitting.`,
     };
+  }
+
+  if (ariOn) {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { email: true, slackId: true },
+    });
+    const identityMissing = [
+      dbUser?.email ? null : "your email",
+      dbUser?.slackId ? null : "your linked Slack account",
+    ].filter(Boolean);
+    if (identityMissing.length > 0) {
+      return {
+        error: `Add ${identityMissing.join(" and ")} to your profile before submitting.`,
+      };
+    }
   }
 
   const existing = await prisma.submission.findFirst({
@@ -97,7 +122,7 @@ export async function submitProjectAction(
     YSWS_START_DATE,
   );
 
-  await prisma.submission.create({
+  const submission = await prisma.submission.create({
     data: {
       userId: user.id,
       orgId: membership?.orgId ?? null,
@@ -110,10 +135,52 @@ export async function submitProjectAction(
     },
   });
 
+  if (ariOn) {
+    const sent = await sendSubmissionToAri(submission.id);
+    if (!sent.ok) {
+      revalidatePath("/me");
+      revalidatePath("/me/projects");
+      revalidatePath("/me/leaderboard");
+      return {
+        error: `Saved, but Ari couldn't take it yet (${sent.error}). Retry from your project card.`,
+      };
+    }
+  }
+
   revalidatePath("/me");
   revalidatePath("/me/projects");
   revalidatePath("/me/leaderboard");
-  return { ok: "Submitted. Your project is now in the gallery." };
+  return {
+    ok: ariOn
+      ? "Submitted. Ari is now reviewing your project."
+      : "Submitted. Your project is now in the gallery.",
+  };
+}
+
+export async function retryAriSendAction(
+  _prev: SubmitFormState,
+  formData: FormData,
+): Promise<SubmitFormState> {
+  const user = await getCurrentUser();
+  if (!user) redirect(SIGNIN_URL);
+  if (!isAriEnabled()) return { error: "Ari review is not enabled." };
+
+  const projectId = String(formData.get("projectId") ?? "");
+  if (!projectId) return { error: "Missing project." };
+
+  const submission = await prisma.submission.findFirst({
+    where: { projectId, userId: user.id, status: "SUBMITTED" },
+    select: { id: true, ariSubmissionId: true },
+  });
+  if (!submission) return { error: "No pending submission found." };
+  if (submission.ariSubmissionId) return { ok: "Already with Ari." };
+
+  const sent = await sendSubmissionToAri(submission.id);
+  revalidatePath("/me");
+  revalidatePath("/me/projects");
+  return sent.ok
+    ? { ok: "Sent to Ari. Review is underway." }
+    : { error: `Ari still can't take it (${sent.error}).` };
 }
 
 export async function rescindSubmissionAction(
@@ -128,6 +195,11 @@ export async function rescindSubmissionAction(
   });
   if (!submission) return;
 
+  try {
+    await withdrawSubmissionFromAri(submission.id);
+  } catch {
+    // withdrawing locally anyway; a missed withdraw surfaces via status sync
+  }
   await prisma.submission.delete({ where: { id: submission.id } });
 
   revalidatePath("/me");

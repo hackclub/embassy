@@ -91,6 +91,15 @@ services:
       FEATURE_AIRTABLE: ${FEATURE_AIRTABLE:-false}
       AIRTABLE_API_KEY: ${AIRTABLE_API_KEY:-}
       AIRTABLE_BASE_ID: ${AIRTABLE_BASE_ID:-}
+      FEATURE_ARI: ${FEATURE_ARI:-false}
+      ARI_PROGRAM_ID: ${ARI_PROGRAM_ID:-}
+      ARI_SIGNING_SECRET: ${ARI_SIGNING_SECRET:-}
+      ARI_WEBHOOK_SECRET: ${ARI_WEBHOOK_SECRET:-}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
     command: >
       sh -c "bun node_modules/prisma/build/index.js migrate deploy &&
         exec bun server.js"

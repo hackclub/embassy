@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { updateJournalAction, type MeFormState } from "@/app/actions/me";
 import { cleanLogTitle } from "./logFormat";
+import InlineImageButton from "./InlineImageButton";
+import { useImagePaste } from "./useImagePaste";
 
 const inputClass = "pix-field";
 
@@ -12,6 +14,7 @@ type JournalEntryData = {
   content: string;
   entryDate: string;
   projectId: string | null;
+  imageUrls: string[];
 };
 
 export default function JournalEntryEditForm({
@@ -31,12 +34,32 @@ export default function JournalEntryEditForm({
   );
   const [content, setContent] = useState(entry.content);
   const [touched, setTouched] = useState(false);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
   const contentLength = content.trim().length;
   const tooShort = touched && contentLength < 10;
 
   useEffect(() => {
     if (state?.ok) onSaved();
   }, [state, onSaved]);
+
+  function insertAtCursor(markdown: string) {
+    const el = areaRef.current;
+    if (!el) {
+      setContent((c) => (c ? `${c}\n\n${markdown}\n` : `${markdown}\n`));
+      return;
+    }
+    const start = el.selectionStart ?? content.length;
+    const end = el.selectionEnd ?? content.length;
+    const next = `${content.slice(0, start)}\n\n${markdown}\n${content.slice(end)}`;
+    setContent(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + markdown.length + 3;
+      el.setSelectionRange(pos, pos);
+    });
+  }
+
+  const { onPaste, pasting, pasteError } = useImagePaste(insertAtCursor);
 
   return (
     <form action={formAction} className="space-y-4" noValidate>
@@ -89,19 +112,34 @@ export default function JournalEntryEditForm({
       </div>
 
       <div>
-        <label htmlFor={`journal-entry-content-${entry.id}`} className="pix-label">
-          What did you work on?
-        </label>
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor={`journal-entry-content-${entry.id}`} className="pix-label">
+            What did you work on?
+          </label>
+          <InlineImageButton onInsert={insertAtCursor} />
+        </div>
         <textarea
+          ref={areaRef}
           id={`journal-entry-content-${entry.id}`}
           name="content"
           rows={8}
           required
           value={content}
           onChange={(e) => setContent(e.target.value)}
+          onPaste={(e) => void onPaste(e)}
           onBlur={() => setTouched(true)}
           className={`${inputClass} ${tooShort ? "border-4 border-pix-magenta" : ""}`}
         />
+        {pasting && (
+          <p className="mt-1 text-sm font-semibold text-pix-ink/50" aria-live="polite">
+            Uploading pasted image…
+          </p>
+        )}
+        {pasteError && (
+          <p role="alert" className="mt-1 text-sm font-semibold text-pix-magenta">
+            {pasteError}
+          </p>
+        )}
         {contentLength > 0 && contentLength < 10 && (
           <p className="mt-2 text-sm font-semibold text-pix-magenta">
             {10 - contentLength} more character{10 - contentLength === 1 ? "" : "s"} needed
