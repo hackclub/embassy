@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { addCredits } from "@/lib/services/credits.service";
+import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 
@@ -100,6 +101,16 @@ export async function reviewSubmissionAction(
     }
     return { error: "Couldn't save the review. Try again." };
   }
+
+  await auditLog({
+    entityType: "Submission",
+    entityId: submission.id,
+    action: decision === "ACCEPTED" ? "SUBMISSION_ACCEPTED" : "SUBMISSION_REJECTED",
+    actor: reviewer.id,
+    actorType: "ADMIN",
+    afterValue: { decision, reviewReason },
+    description: `${decision === "ACCEPTED" ? "Accepted" : "Rejected"} submission "${submission.title}"`,
+  });
 
   revalidatePath("/admin/submissions");
   revalidatePath("/admin/submissions/" + submission.id);

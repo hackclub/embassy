@@ -6,6 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { refundOrder, ShopError } from "@/lib/services/shop.service";
+import { auditLog } from "@/lib/audit";
 
 export type ShopAdminFormState = { error?: string; ok?: string } | undefined;
 
@@ -13,6 +14,14 @@ async function requireAdmin(): Promise<{ id: string } | null> {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin/shop");
   if (!hasRole(actor.role, "ADMIN")) return null;
+  return actor;
+}
+
+// destructive shop changes (delete, cancel & refund) are superadmin-only
+async function requireSuperadmin(): Promise<{ id: string } | null> {
+  const actor = await getCurrentUserWithRole();
+  if (!actor) redirect("/api/auth/signin?callbackUrl=/admin/shop");
+  if (!hasRole(actor.role, "SUPERADMIN")) return null;
   return actor;
 }
 
@@ -115,6 +124,16 @@ export async function upsertShopItemAction(
     return { error: "Couldn't save the item. Try again." };
   }
 
+  await auditLog({
+    entityType: "ShopItem",
+    entityId: itemId ?? "new",
+    action: itemId ? "SHOP_ITEM_UPDATED" : "SHOP_ITEM_CREATED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    afterValue: data,
+    description: `${itemId ? "Updated" : "Created"} shop item "${data.name}" (${data.price} credits)`,
+  });
+
   revalidatePath("/admin/shop");
   return { ok: itemId ? "Item updated." : "Item created." };
 }
@@ -139,22 +158,49 @@ export async function toggleShopItemActiveAction(
     data: { isActive: !item.isActive },
   });
 
+  await auditLog({
+    entityType: "ShopItem",
+    entityId: itemId,
+    action: "SHOP_ITEM_VISIBILITY_CHANGED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { isActive: item.isActive },
+    afterValue: { isActive: !item.isActive },
+    description: `${item.isActive ? "Hid" : "Showed"} shop item`,
+  });
+
   revalidatePath("/admin/shop");
   revalidatePath("/me/shop");
 }
 
 export async function deleteShopItemAction(formData: FormData): Promise<void> {
-  const actor = await requireAdmin();
+  const actor = await requireSuperadmin();
   if (!actor) return;
 
   const itemId = optional(formData.get("itemId"));
   if (!itemId) return;
+
+  const existing = await prisma.shopItem.findUnique({
+    where: { id: itemId },
+    select: { name: true },
+  });
+  if (!existing) return;
 
   try {
     await prisma.shopItem.delete({ where: { id: itemId } });
   } catch {
     return;
   }
+
+  await auditLog({
+    entityType: "ShopItem",
+    entityId: itemId,
+    action: "SHOP_ITEM_DELETED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: existing,
+    description: `Deleted shop item "${existing.name}"`,
+  });
 
   revalidatePath("/admin/shop");
   revalidatePath("/me/shop");
@@ -164,8 +210,18 @@ async function setShopOrderStatus(
   formData: FormData,
   status: "FULFILLED" | "CANCELLED",
 ): Promise<{ error?: string } | undefined> {
-  const actor = await requireAdmin();
-  if (!actor) return { error: "You need admin access." };
+  const actor =
+    status === "CANCELLED"
+      ? await requireSuperadmin()
+      : await requireAdmin();
+  if (!actor) {
+    return {
+      error:
+        status === "CANCELLED"
+          ? "Only superadmins can cancel and refund shop orders."
+          : "You need admin access.",
+    };
+  }
 
   const orderId = optional(formData.get("orderId"));
   if (!orderId) return { error: "Missing order." };
@@ -183,6 +239,19 @@ async function setShopOrderStatus(
     if (err instanceof ShopError) return { error: err.message };
     return { error: "Couldn't update the order. Try again." };
   }
+
+  await auditLog({
+    entityType: "ShopOrder",
+    entityId: orderId,
+    action: status === "CANCELLED" ? "SHOP_ORDER_CANCELLED" : "SHOP_ORDER_FULFILLED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    afterValue: { status },
+    description:
+      status === "CANCELLED"
+        ? "Cancelled shop order and refunded credits"
+        : "Marked shop order as fulfilled",
+  });
 
   revalidatePath("/admin/shop");
   revalidatePath("/me/shop");

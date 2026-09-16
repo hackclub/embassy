@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { syncMirrorTable, type MirrorTableConfig } from "./airtable-sync";
+import { enabledMirrorTables, syncMirrorTable, type MirrorTableConfig } from "./airtable-sync";
 
 process.env.FEATURE_AIRTABLE = "true";
 process.env.AIRTABLE_API_KEY = "key_test";
@@ -90,5 +90,29 @@ describe("syncMirrorTable", () => {
     globalThis.fetch = (async () => new Response("boom", { status: 500 })) as unknown as typeof fetch;
     const result = await syncMirrorTable(cfg);
     expect(result.error).toContain("Airtable 500");
+  });
+});
+
+describe("enabledMirrorTables PII policy", () => {
+  const original = process.env.AIRTABLE_MIRROR_PII;
+  afterEach(() => {
+    process.env.AIRTABLE_MIRROR_PII = original;
+  });
+
+  it("drops email/name columns by default", () => {
+    process.env.AIRTABLE_MIRROR_PII = "";
+    const users = enabledMirrorTables().find((t) => t.table === "Users")!;
+    const names = users.fields.map((f) => f.name);
+    expect(names).not.toContain("email");
+    expect(names).not.toContain("name");
+    expect(names).toContain("role"); // operational column kept
+  });
+
+  it("keeps PII columns when explicitly opted in", () => {
+    process.env.AIRTABLE_MIRROR_PII = "true";
+    const users = enabledMirrorTables().find((t) => t.table === "Users")!;
+    const names = users.fields.map((f) => f.name);
+    expect(names).toContain("email");
+    expect(names).toContain("name");
   });
 });

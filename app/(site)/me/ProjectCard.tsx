@@ -1,21 +1,15 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import SubmitForm from "./SubmitForm";
-import JournalMarkdown from "./JournalMarkdown";
+import LogComposer from "./LogComposer";
 import { useBodyScrollLock } from "./useBodyScrollLock";
-import {
-  createJournalAction,
-  deleteJournalAction,
-  deleteProjectAction,
-  type MeFormState,
-} from "@/app/actions/me";
+import { fmtCount } from "./logFormat";
+import { deleteProjectAction } from "@/app/actions/me";
 import { rescindSubmissionAction } from "@/app/actions/submissions";
-
-const inputClass =
-  "w-full rounded-sm border-2 border-govuk-black px-3 py-2 text-base";
+import type { RepoMeta } from "@/lib/github";
 
 export type SubmissionStatus =
   | "DRAFT"
@@ -33,26 +27,25 @@ export type ProjectCardData = {
   aiDeclaration: string | null;
   submissionStatus: SubmissionStatus | null;
   reviewReason: string | null;
+  hackatimeHours: number | null;
+  topLanguage?: string | null;
   journalEntries: {
     id: string;
     title: string;
     content: string;
     entryDate: string;
   }[];
+  github?: RepoMeta;
 };
 
 type Dialog = "journal" | "edit" | "submit" | null;
 
-function SubmissionTag({ status }: { status: SubmissionStatus }) {
-  const map: Record<SubmissionStatus, { cls: string; label: string }> = {
-    DRAFT: { cls: "govuk-tag--grey", label: "Draft" },
-    SUBMITTED: { cls: "govuk-tag--blue", label: "Under review" },
-    ACCEPTED: { cls: "govuk-tag--green", label: "Accepted" },
-    REJECTED: { cls: "govuk-tag--grey", label: "Rejected" },
-  };
-  const t = map[status];
-  return <span className={`govuk-tag ${t.cls}`}>{t.label}</span>;
-}
+const TAG_STYLES: Record<SubmissionStatus, { cls: string; label: string }> = {
+  DRAFT: { cls: "text-pix-ink/40", label: "draft" },
+  SUBMITTED: { cls: "text-pix-lilac", label: "under review" },
+  ACCEPTED: { cls: "text-pix-yellow", label: "accepted" },
+  REJECTED: { cls: "text-pix-magenta", label: "rejected" },
+};
 
 export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -62,88 +55,83 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
     project.submissionStatus === "SUBMITTED" ||
     project.submissionStatus === "ACCEPTED";
 
+  const gh = project.github;
+  const blurb = project.description ?? gh?.description ?? null;
+  const entryCount = project.journalEntries.length;
+  const status = project.submissionStatus
+    ? TAG_STYLES[project.submissionStatus]
+    : null;
+  const canRescind = project.submissionStatus === "SUBMITTED";
+  const modern = dialog === "journal" || dialog === "edit";
+
   return (
-    <div className="project-card project-card-clickable relative">
+    <div className="pix-card relative transition-colors hover:border-[rgba(255,251,241,0.45)]">
       <button
         type="button"
         onClick={() => setDialog("journal")}
-        className="absolute inset-0 z-0"
+        className="absolute inset-0 z-0 cursor-pointer"
         aria-haspopup="dialog"
-        aria-label={`Open journal for ${project.title}`}
+        aria-label={`Open build log for ${project.title}`}
       />
-      <div className="pointer-events-none relative z-10 p-4">
-        <h3 className="text-base leading-tight">{project.title}</h3>
-        {project.description && (
-          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-govuk-grey-4">
-            {project.description}
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p className="text-xs text-govuk-grey-4">
-            {project.journalEntries.length}{" "}
-            {project.journalEntries.length === 1 ? "entry" : "entries"} · tap to
-            journal
-          </p>
-          {project.submissionStatus && (
-            <SubmissionTag status={project.submissionStatus} />
-          )}
-        </div>
-        {project.reviewReason &&
-          (project.submissionStatus === "REJECTED" ||
-            project.submissionStatus === "ACCEPTED") && (
-            <p className="mt-2 line-clamp-2 rounded-md border-l-4 border-govuk-green bg-govuk-grey-1 px-3 py-2 text-xs leading-relaxed">
-              <span className="font-bold">
-                {project.submissionStatus === "REJECTED"
-                  ? "Rejected"
-                  : "Accepted"}
-                :
-              </span>{" "}
-              {project.reviewReason}
-            </p>
-          )}
-        <div className="mt-3 flex items-center gap-3 text-xs">
-          {project.githubUrl ? (
-            <a
-              href={project.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pointer-events-auto text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
-            >
-              Code
-            </a>
-          ) : (
-            <span className="text-govuk-grey-4">No code link yet</span>
-          )}
-          {project.demoUrl && (
-            <a
-              href={project.demoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pointer-events-auto text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
-            >
-              Demo
-            </a>
-          )}
-          {project.submissionStatus === "SUBMITTED" ? (
-            <RescindButton projectId={project.id} title={project.title} />
-          ) : !submitted ? (
-            <button
-              type="button"
-              onClick={() => setDialog("submit")}
-              className="pointer-events-auto ml-auto font-semibold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
-            >
-              Submit
-            </button>
-          ) : null}
-          {!submitted && (
-            <button
-              type="button"
-              onClick={() => setDialog("edit")}
-              className="pointer-events-auto font-semibold text-govuk-grey-4 underline underline-offset-4 hover:text-govuk-black"
-            >
-              Edit
-            </button>
-          )}
+      <div className="pointer-events-none relative z-10">
+        <div className="flex min-h-[9rem] flex-col p-4 sm:p-5">
+          <div className="flex min-w-0 items-start justify-between gap-2">
+            <h3 className="truncate font-polysans text-[1.05rem] font-semibold leading-tight text-pix-ink">
+              {project.title}
+            </h3>
+            {project.hackatimeHours !== null && (
+              <span className="shrink-0 font-polysans text-[0.72rem] font-medium text-pix-ink/50">
+                {project.hackatimeHours}h
+              </span>
+            )}
+          </div>
+
+          <div className="mt-2.5 min-w-0 flex-1">
+            {blurb ? (
+              <p className="font-polysans text-sm font-normal leading-relaxed text-pix-ink/60">
+                {blurb}
+              </p>
+            ) : (
+              <p className="font-polysans text-sm font-normal leading-relaxed text-pix-ink/30">
+                No description yet.
+              </p>
+            )}
+            {gh && (
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-polysans text-[0.62rem] tracking-wide text-pix-ink/35">
+                <span className="lowercase">
+                  {gh.owner}/{gh.repo}
+                </span>
+                <span className="text-pix-ink/55">★ {fmtCount(gh.stars)}</span>
+                {gh.languages.length > 0 && (
+                  <span>{gh.languages.map((l) => l.name).join(" · ")}</span>
+                )}
+              </p>
+            )}
+            {project.reviewReason &&
+              (project.submissionStatus === "REJECTED" ||
+                project.submissionStatus === "ACCEPTED") && (
+                <p className="mt-2 text-xs leading-relaxed text-pix-ink/55">
+                  <span className="font-bold text-pix-ink/80">
+                    {status?.label}:
+                  </span>{" "}
+                  {project.reviewReason}
+                </p>
+              )}
+          </div>
+
+          <div className="mt-3.5 flex min-w-0 items-baseline justify-between gap-2 font-polysans text-[0.72rem] font-medium text-pix-ink/45">
+            <span className="truncate">
+              {entryCount} {entryCount === 1 ? "entry" : "entries"}
+              {status && (
+                <span className={status.cls}> · {status.label}</span>
+              )}
+            </span>
+            {project.topLanguage && (
+              <span className="shrink-0 text-pix-ink/60">
+                {project.topLanguage}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -155,7 +143,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
             role="presentation"
           >
             <div
-              className="game-popup"
+              className={modern ? "gl-modal" : "pix-popup"}
               role="dialog"
               aria-modal="true"
               aria-label={
@@ -163,22 +151,38 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                   ? "Edit project"
                   : dialog === "submit"
                     ? `Submit ${project.title}`
-                    : `${project.title} journal`
+                    : `${project.title} build log`
               }
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mb-4 flex items-center justify-between gap-4">
-                <h2 className="text-xl font-bold">
+              <div
+                className={
+                  modern
+                    ? "gl-head"
+                    : "mb-4 flex items-start justify-between gap-4"
+                }
+              >
+                <h2
+                  className={
+                    modern
+                      ? "gl-title"
+                      : "font-pixel-hackers text-2xl leading-tight"
+                  }
+                >
                   {dialog === "edit"
                     ? "Edit project"
                     : dialog === "submit"
-                      ? `Submit — ${project.title}`
-                      : `${project.title} — journal`}
+                      ? `Submit ${project.title}`
+                      : `${project.title} build log`}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setDialog(null)}
-                  className="text-2xl leading-none text-govuk-grey-4 hover:text-govuk-black"
+                  className={
+                    modern
+                      ? "gl-close"
+                      : "font-inconsolata text-2xl leading-none text-pix-ink/50 hover:text-pix-yellow"
+                  }
                   aria-label="Close"
                 >
                   ×
@@ -186,17 +190,24 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               </div>
 
               {submitted && (
-                <p className="mb-4 rounded-md border-l-4 border-govuk-blue bg-govuk-grey-1 px-3 py-2 text-sm font-semibold text-govuk-black">
+                <p
+                  className={
+                    modern
+                      ? "mt-5 rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-pix-ink/70"
+                      : "mb-4 border-l-4 border-pix-blue bg-pix-ink/5 px-3 py-2 text-sm font-semibold"
+                  }
+                >
                   {project.submissionStatus === "ACCEPTED"
-                    ? "This project was accepted — its details are locked."
-                    : "This project is under review — its details are locked."}
+                    ? "This project was accepted. Its details are locked."
+                    : "This project is under review. Its details are locked."}
                 </p>
               )}
 
               {dialog === "edit" ? (
-                <>
+                <div className={modern ? "mt-5" : undefined}>
                   <ProjectForm
                     projectId={project.id}
+                    modern={modern}
                     defaultValues={{
                       title: project.title,
                       description: project.description ?? undefined,
@@ -219,39 +230,108 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       await deleteProjectAction(formData);
                       setDialog(null);
                     }}
-                    className="mt-4 border-t-2 border-dashed border-govuk-grey-2 pt-3"
+                    className={
+                      modern
+                        ? "gl-footer mt-5"
+                        : "mt-4 border-t-2 border-dashed border-pix-ink/15 pt-3"
+                    }
                   >
                     <input type="hidden" name="projectId" value={project.id} />
                     <button
                       type="submit"
-                      className="text-sm font-semibold text-hc-red underline underline-offset-4 hover:opacity-80"
+                      className={
+                        modern
+                          ? "gl-btn-danger"
+                          : "font-inconsolata text-sm font-bold uppercase text-pix-magenta underline underline-offset-4 hover:opacity-80"
+                      }
                     >
                       Delete project
                     </button>
                   </form>
-                </>
+                </div>
               ) : dialog === "submit" ? (
                 <SubmitForm
                   project={project}
                   onSuccess={() => setDialog(null)}
                 />
               ) : (
-                <JournalPanel project={project} />
+                <div className={modern ? "mt-5" : ""}>
+                  <LogComposer projectId={project.id} />
+                </div>
               )}
 
-              {dialog !== "submit" && !submitted && (
-                <div className="mt-4 border-t-2 border-dashed border-govuk-grey-2 pt-3">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDialog(dialog === "edit" ? "journal" : "edit")
-                    }
-                    className="text-sm font-semibold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
-                  >
-                    {dialog === "edit"
-                      ? "Back to journal"
-                      : "Edit project details"}
-                  </button>
+              {dialog !== "submit" && (
+                <div
+                  className={
+                    modern
+                      ? "gl-footer mt-5"
+                      : "mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t-2 border-dashed border-pix-ink/15 pt-3"
+                  }
+                >
+                  {!submitted && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDialog(dialog === "edit" ? "journal" : "edit")
+                      }
+                      className={
+                        modern
+                          ? "gl-btn-ghost"
+                          : "font-inconsolata text-sm font-bold uppercase text-pix-lilac underline underline-offset-4 hover:text-pix-ink"
+                      }
+                    >
+                      {dialog === "edit"
+                        ? "back to the log"
+                        : "edit project details"}
+                    </button>
+                  )}
+                  {!submitted && dialog !== "edit" && (
+                    <button
+                      type="button"
+                      onClick={() => setDialog("submit")}
+                      className={
+                        modern
+                          ? "gl-btn-ghost"
+                          : "font-inconsolata text-sm font-bold uppercase text-pix-purple underline underline-offset-4 hover:text-pix-ink"
+                      }
+                    >
+                      submit for review
+                    </button>
+                  )}
+                  {canRescind && dialog === "journal" && (
+                    <RescindButton
+                      projectId={project.id}
+                      title={project.title}
+                    />
+                  )}
+                  {project.githubUrl && (
+                    <a
+                      href={project.githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={
+                        modern
+                          ? "gl-btn-quiet ml-auto"
+                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-pix-ink/60 underline underline-offset-4 hover:text-pix-ink ml-auto"
+                      }
+                    >
+                      code
+                    </a>
+                  )}
+                  {project.demoUrl && (
+                    <a
+                      href={project.demoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={
+                        modern
+                          ? "gl-btn-quiet"
+                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-pix-ink/60 underline underline-offset-4 hover:text-pix-ink"
+                      }
+                    >
+                      demo
+                    </a>
+                  )}
                 </div>
               )}
             </div>
@@ -261,6 +341,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
     </div>
   );
 }
+
 
 function RescindButton({
   projectId,
@@ -289,146 +370,10 @@ function RescindButton({
       <button
         type="submit"
         disabled={busy}
-        className="font-semibold text-hc-red underline underline-offset-4 hover:opacity-80 disabled:opacity-50"
+        className="gl-btn-ghost disabled:opacity-50"
       >
-        {busy ? "Rescinding..." : "Rescind"}
+        {busy ? "Rescinding…" : "Rescind"}
       </button>
     </form>
-  );
-}
-
-function JournalPanel({ project }: { project: ProjectCardData }) {
-  return (
-    <div>
-      {project.journalEntries.length === 0 ? (
-        <p className="text-govuk-grey-4">
-          No entries yet. Write the first devlog for this project below.
-        </p>
-      ) : (
-        <ul className="space-y-4" role="list">
-          {project.journalEntries.map((entry) => (
-            <li
-              key={entry.id}
-              className="border-b-2 border-dashed border-govuk-grey-2 pb-4 last:border-0 last:pb-0"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="font-bold leading-tight">{entry.title}</h3>
-                <span className="shrink-0 text-sm text-govuk-grey-4">
-                  {new Intl.DateTimeFormat("en-GB", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  }).format(new Date(entry.entryDate))}
-                </span>
-              </div>
-              <JournalMarkdown content={entry.content} />
-              <DeleteEntryButton entryId={entry.id} />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <NewEntryForm project={project} />
-    </div>
-  );
-}
-
-function DeleteEntryButton({ entryId }: { entryId: string }) {
-  const [deleting, setDeleting] = useState(false);
-
-  return (
-    <form
-      action={async (formData) => {
-        setDeleting(true);
-        await deleteJournalAction(formData);
-      }}
-      className="mt-1"
-    >
-      <input type="hidden" name="journalId" value={entryId} />
-      <button
-        type="submit"
-        disabled={deleting}
-        className="text-sm font-semibold text-hc-red underline underline-offset-4 hover:opacity-80"
-      >
-        {deleting ? "Deleting..." : "Delete entry"}
-      </button>
-    </form>
-  );
-}
-
-function NewEntryForm({ project }: { project: ProjectCardData }) {
-  const [state, formAction, pending] = useActionState<MeFormState, FormData>(
-    createJournalAction,
-    undefined,
-  );
-  const [content, setContent] = useState("");
-  const [touched, setTouched] = useState(false);
-  const contentLength = content.trim().length;
-  const tooShort = touched && contentLength < 10;
-
-  return (
-    <div className="mt-6 border-t-2 border-dashed border-govuk-grey-2 pt-4">
-      <h3 className="mb-2 font-bold">New entry</h3>
-      <form action={formAction} className="space-y-3" noValidate>
-        <input type="hidden" name="projectId" value={project.id} />
-        <input
-          type="hidden"
-          name="title"
-          value={`Devlog — ${new Date().toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          })}`}
-        />
-        <div>
-          <label
-            htmlFor={`entry-content-${project.id}`}
-            className="mb-2 block font-bold"
-          >
-            What did you build today?{" "}
-            <span className="font-normal text-govuk-grey-4">
-              (markdown supported)
-            </span>
-          </label>
-          <textarea
-            id={`entry-content-${project.id}`}
-            name="content"
-            rows={5}
-            required
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            onBlur={() => setTouched(true)}
-            placeholder={"- shipped the login flow\n- fixed **two** bugs"}
-            className={`${inputClass} font-mono text-sm ${
-              tooShort ? "border-hc-red border-4" : ""
-            }`}
-          />
-          {contentLength > 0 && contentLength < 10 && (
-            <p
-              id={`entry-content-error-${project.id}`}
-              className="mt-2 text-sm font-semibold text-hc-red"
-            >
-              {10 - contentLength} more character
-              {10 - contentLength === 1 ? "" : "s"} needed
-            </p>
-          )}
-        </div>
-        {state?.error && (
-          <p
-            role="alert"
-            className="border-l-4 border-hc-red px-3 py-2 font-semibold"
-          >
-            {state.error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={pending || contentLength < 10}
-          className="govuk-button"
-        >
-          {pending ? "Adding..." : "Add entry"}
-        </button>
-      </form>
-    </div>
   );
 }

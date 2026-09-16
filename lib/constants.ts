@@ -13,13 +13,6 @@ export const JWT_MAX_AGE_DAYS = 30;
 
 export const CREDITS_PER_HOUR = 10 as const;
 
-export const RATE_LIMITS = {
-  auth: { windowMs: 15 * 60 * 1000, maxRequests: 10 },
-  orders: { windowMs: 60 * 1000, maxRequests: 30 },
-  recipient: { windowMs: 60 * 1000, maxRequests: 20 },
-  feedback: { windowMs: 60 * 60 * 1000, maxRequests: 5 },
-} as const;
-
 export const PAGINATION = {
   defaultPageSize: 25,
   maxPageSize: 100,

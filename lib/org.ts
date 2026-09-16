@@ -1,8 +1,9 @@
 import { auth } from "@/auth";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { Role, OrgRole } from "../generated/prisma/client";
 import { auditLog } from "./audit";
-import { isAuthBypassEnabled, BYPASS_USER } from "./bypass";
+import { isAuthBypassEnabled, bypassRole, BYPASS_USER } from "./bypass";
 import { setSentryUserContext } from "./sentry";
 import { hash, verify } from "@node-rs/argon2";
 
@@ -36,20 +37,50 @@ export function isSuperadminEmail(email: string | null | undefined): boolean {
   return SUPERADMIN_EMAILS.includes(email.toLowerCase().trim());
 }
 
+// Defense-in-depth for ADMIN_BYPASS: the synthetic superadmin identity is only
+// honored for requests that actually arrive on the local interface. A dev
+// server that (mis)binds to a LAN address, or a preview deploy with the flag
+// left on, then can't be driven as SUPERADMIN by remote clients — the request
+// Host has to be loopback.
+async function isLocalRequest(): Promise<boolean> {
+  try {
+    const h = await headers();
+    const host = (h.get("host") ?? "").trim().toLowerCase();
+    const hostname = host.replace(/^\[|\]$/g, "").split(":")[0];
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]" ||
+      hostname === ""
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function getCurrentUser() {
-  const session = await auth();
+  // A stale or un-decryptable session cookie makes auth() throw
+  // (JWTSessionError). Treat that the same as "signed out" instead of 500ing
+  // the whole page — layout and Header both call this.
+  let session;
+  try {
+    session = await auth();
+  } catch {
+    session = null;
+  }
   if (session?.user?.id) return session.user;
 
   // upsert the synthetic bypass user so FKs keep working
-  if (isAuthBypassEnabled()) {
+  if (isAuthBypassEnabled() && (await isLocalRequest())) {
     await prisma.user.upsert({
       where: { id: BYPASS_USER.id },
-      update: { role: "SUPERADMIN" },
+      update: { role: bypassRole() },
       create: {
         id: BYPASS_USER.id,
         name: BYPASS_USER.name,
         email: BYPASS_USER.email,
-        role: "SUPERADMIN",
+        role: bypassRole(),
       },
     });
     return BYPASS_USER;
@@ -127,12 +158,6 @@ export async function isOrgMember(userId: string, orgId: string): Promise<boolea
 }
 
 export const API_KEY_PREFIX_LEN = 8;
-
-export function generateRecipientToken(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
-}
 
 function randomApiKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));

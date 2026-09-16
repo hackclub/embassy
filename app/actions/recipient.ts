@@ -10,8 +10,10 @@ import { getRequestId } from "@/lib/request-id";
 import { encryptPII } from "@/lib/encryption";
 import { recipientDetailsEnabled } from "@/lib/flags";
 import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { findOrderIdByRecipientToken } from "@/lib/recipient-token";
 import { deliverOrderEmail } from "@/lib/services/email.service";
 import { MAX_FILE_SIZE, ALLOWED_IMAGE_TYPES } from "@/lib/constants";
+import { detectImageMime } from "@/lib/image-signature";
 
 const nameSchema = z.object({
   recipientName: z.string().trim().min(2, "Enter your full name").max(80, "Name is too long"),
@@ -36,9 +38,11 @@ const emergencySchema = z.object({
 
 export type RecipientFormState = { error?: string; ok?: boolean; nextStep?: string } | undefined;
 
-function getOrderByToken(token: string) {
+async function getOrderByToken(token: string) {
+  const orderId = await findOrderIdByRecipientToken(token);
+  if (!orderId) return null;
   return prisma.passportOrder.findUnique({
-    where: { recipientToken: token },
+    where: { id: orderId },
     include: { recipients: true },
   });
 }
@@ -231,9 +235,14 @@ export async function submitRecipientPhotoAction(
     if (!parsed.success) {
       return { error: parsed.error.issues[0]?.message ?? "Invalid photo" };
     }
-    // no object storage: keep the photo encrypted in the row
-    const bytes = Buffer.from(await photo.arrayBuffer());
-    const dataUrl = `data:${photo.type};base64,${bytes.toString("base64")}`;
+    // no object storage: keep the photo encrypted in the row. Trust the bytes,
+    // not the client-declared MIME — sniff the signature and re-label with it.
+    const bytes = new Uint8Array(await photo.arrayBuffer());
+    const detected = detectImageMime(bytes);
+    if (!detected) {
+      return { error: "Invalid photo — the file contents are not a supported image." };
+    }
+    const dataUrl = `data:${detected};base64,${Buffer.from(bytes).toString("base64")}`;
     photoUrl = await encryptPII(dataUrl);
   }
 

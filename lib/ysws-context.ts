@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole, hasRole, verifyApiKeyHash, API_KEY_PREFIX_LEN } from "@/lib/org";
@@ -35,7 +36,7 @@ export interface APIKeyContext {
 
 export type ApiScope = "orders:read" | "orders:write";
 
-export async function getYSWSContext(): Promise<YSWSContext | null> {
+export const getYSWSContext = cache(async (): Promise<YSWSContext | null> => {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
@@ -123,7 +124,7 @@ export async function getYSWSContext(): Promise<YSWSContext | null> {
     activeYSWSId: accessibleYSWSes[0]?.yswsId ?? null,
     activeYSWS: accessibleYSWSes[0] ?? null,
   };
-}
+});
 
 export async function verifyYSWSAccess(
   userId: string,
@@ -220,19 +221,12 @@ export async function resolveAPIKeyContext(
       return null;
     }
 
-    // match the stored prefix first so we only argon2-verify actual candidates
+    // match the stored prefix so we only argon2-verify actual candidates
     const prefix = apiKey.slice(0, API_KEY_PREFIX_LEN);
-    let candidates = await prisma.ySWS.findMany({
+    const candidates = await prisma.ySWS.findMany({
       where: { isActive: true, apiKeyPrefix: prefix },
       include: { org: true },
     });
-    // legacy rows from before prefixes were stored
-    if (candidates.length === 0) {
-      candidates = await prisma.ySWS.findMany({
-        where: { isActive: true, apiKeyPrefix: null, apiKeyHash: { not: null } },
-        include: { org: true },
-      });
-    }
 
     for (const ysws of candidates) {
       if (!ysws.apiKeyHash || !ysws.orgId) continue;
@@ -240,8 +234,9 @@ export async function resolveAPIKeyContext(
       if (ysws.apiKeyExpiresAt && ysws.apiKeyExpiresAt.getTime() < Date.now()) {
         return null; // valid key, but expired — do not fall through
       }
-      if (requiredScope && ysws.apiKeyScopes.length > 0 && !ysws.apiKeyScopes.includes(requiredScope)) {
-        return null; // valid key, but lacks scope
+      // fail closed: a key must carry the required scope (empty scopes = none)
+      if (requiredScope && !ysws.apiKeyScopes.includes(requiredScope)) {
+        return null;
       }
       await touchApiKeyLastUsed(ysws.id, ysws.apiKeyLastUsed);
       return { orgId: ysws.orgId, yswsId: ysws.id, actorId: "api", actorType: "api" };

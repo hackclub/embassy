@@ -1,5 +1,8 @@
-// One-way Postgres -> Airtable mirror. Secrets and PII (tokens, API key
-// hashes, encrypted addresses, NextAuth tables, audit logs) are never mirrored.
+// One-way Postgres -> Airtable mirror. Secrets (tokens, API-key hashes) and the
+// NextAuth/audit tables are never mirrored. By default the mirror is scoped to
+// operational columns and internal ids: personal data (user names/emails,
+// recipient names/emails) is REDACTED unless the operator opts in by setting
+// AIRTABLE_MIRROR_PII=true (an explicit ops tradeoff — review before enabling).
 
 import { prisma } from "@/lib/prisma";
 import {
@@ -18,6 +21,21 @@ export interface MirrorTableConfig {
   fields: AirtableFieldSpec[];
   rows: () => Promise<Array<Record<string, unknown>>>;
 }
+
+// Columns that carry personal data, per mirrored table.
+const PII_COLUMNS: Record<string, string[]> = {
+  Users: ["name", "email"],
+  Orders: ["recipientName", "recipientEmail"],
+  "Shop Orders": ["user"],
+  Submissions: ["user"],
+  "Credit Transactions": ["user", "description"],
+};
+
+function mirrorPiiEnabled(): boolean {
+  const v = (process.env.AIRTABLE_MIRROR_PII ?? "").trim().toLowerCase();
+  return v === "true" || v === "1";
+}
+
 
 const id: AirtableFieldSpec = { name: "id", type: "string" };
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
@@ -333,10 +351,33 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
   return result;
 }
 
+// Tables as they will actually be mirrored this run: PII columns (and their
+// values) are dropped unless AIRTABLE_MIRROR_PII is enabled.
+export function enabledMirrorTables(): MirrorTableConfig[] {
+  if (mirrorPiiEnabled()) return MIRROR_TABLES;
+  return MIRROR_TABLES.map((cfg) => {
+    const drop = PII_COLUMNS[cfg.table];
+    if (!drop || drop.length === 0) return cfg;
+    const dropSet = new Set(drop);
+    return {
+      table: cfg.table,
+      fields: cfg.fields.filter((f) => !dropSet.has(f.name)),
+      rows: async () => {
+        const rows = await cfg.rows();
+        return rows.map((r) => {
+          const c = { ...r };
+          for (const key of dropSet) delete c[key];
+          return c;
+        });
+      },
+    };
+  });
+}
+
 export async function syncAllToAirtable(): Promise<TableSyncResult[]> {
   if (!isAirtableConfigured()) return [];
   const results: TableSyncResult[] = [];
-  for (const cfg of MIRROR_TABLES) {
+  for (const cfg of enabledMirrorTables()) {
     results.push(await syncMirrorTable(cfg));
   }
   return results;

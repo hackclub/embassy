@@ -98,6 +98,22 @@ export function validateEnv(): EnvValidation {
     issues.push("FEATURE_EMAIL=true but no email provider is configured (LOOPS_API_KEY or MAILPIT_URL).");
   }
 
+  // #14: with trustHost:true, Auth.js derives the redirect origin from the
+  // request Host. In production the configured origin must be https so a
+  // spoofed Host / direct exposure can't drive an insecure signin redirect.
+  if (isProduction) {
+    const authUrl = (process.env.AUTH_URL ?? "").trim();
+    let isHttps = false;
+    try {
+      isHttps = new URL(authUrl).protocol === "https:";
+    } catch {
+      isHttps = false;
+    }
+    if (!isHttps) {
+      issues.push("AUTH_URL must be an absolute https:// URL in production (trustHost is enabled).");
+    }
+  }
+
   return { ok: issues.length === 0, issues };
 }
 

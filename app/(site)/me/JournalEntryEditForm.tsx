@@ -2,8 +2,9 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { updateJournalAction, type MeFormState } from "@/app/actions/me";
+import { cleanLogTitle } from "./logFormat";
 
-const inputClass = "w-full border-2 border-govuk-black px-3 py-2 text-base";
+const inputClass = "pix-field";
 
 type JournalEntryData = {
   id: string;
@@ -42,7 +43,7 @@ export default function JournalEntryEditForm({
       <input type="hidden" name="journalId" value={entry.id} />
 
       <div>
-        <label htmlFor={`journal-entry-project-${entry.id}`} className="mb-2 block font-bold">
+        <label htmlFor={`journal-entry-project-${entry.id}`} className="pix-label">
           Project
         </label>
         <select
@@ -61,21 +62,20 @@ export default function JournalEntryEditForm({
       </div>
 
       <div>
-        <label htmlFor={`journal-entry-title-${entry.id}`} className="mb-2 block font-bold">
-          Title
+        <label htmlFor={`journal-entry-title-${entry.id}`} className="pix-label">
+          Header <span className="font-normal normal-case tracking-normal opacity-50">(optional)</span>
         </label>
         <input
           id={`journal-entry-title-${entry.id}`}
           name="title"
           type="text"
-          required
-          defaultValue={entry.title}
+          defaultValue={cleanLogTitle(entry.title)}
           className={inputClass}
         />
       </div>
 
       <div>
-        <label htmlFor={`journal-entry-date-${entry.id}`} className="mb-2 block font-bold">
+        <label htmlFor={`journal-entry-date-${entry.id}`} className="pix-label">
           Entry date
         </label>
         <input
@@ -89,7 +89,7 @@ export default function JournalEntryEditForm({
       </div>
 
       <div>
-        <label htmlFor={`journal-entry-content-${entry.id}`} className="mb-2 block font-bold">
+        <label htmlFor={`journal-entry-content-${entry.id}`} className="pix-label">
           What did you work on?
         </label>
         <textarea
@@ -100,17 +100,17 @@ export default function JournalEntryEditForm({
           value={content}
           onChange={(e) => setContent(e.target.value)}
           onBlur={() => setTouched(true)}
-          className={`${inputClass} ${tooShort ? "border-hc-red border-4" : ""}`}
+          className={`${inputClass} ${tooShort ? "border-4 border-pix-magenta" : ""}`}
         />
         {contentLength > 0 && contentLength < 10 && (
-          <p className="mt-2 text-sm font-semibold text-hc-red">
+          <p className="mt-2 text-sm font-semibold text-pix-magenta">
             {10 - contentLength} more character{10 - contentLength === 1 ? "" : "s"} needed
           </p>
         )}
       </div>
 
       {state?.error && (
-        <p role="alert" className="border-l-4 border-hc-red px-3 py-2 font-semibold">
+        <p role="alert" className="border-l-4 border-pix-magenta bg-pix-magenta/10 px-3 py-2 font-semibold text-pix-magenta">
           {state.error}
         </p>
       )}
@@ -119,15 +119,17 @@ export default function JournalEntryEditForm({
         <button
           type="submit"
           disabled={pending || contentLength < 10}
-          className="govuk-button"
+          className="pix-btn pix-btn--sm"
         >
-          {pending ? "Saving..." : "Save changes"}
+          <span className="pix-btn__label">
+            {pending ? "Saving..." : "Save changes"}
+          </span>
         </button>
         <button
           type="button"
           disabled={pending}
           onClick={onCancelled}
-          className="text-sm font-semibold text-govuk-grey-4 underline underline-offset-4 hover:text-govuk-black"
+          className="font-inconsolata text-sm font-semibold text-pix-ink/50 underline underline-offset-4 hover:text-black"
         >
           Cancel
         </button>

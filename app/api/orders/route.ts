@@ -5,6 +5,7 @@ import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { resolveAPIKeyContext, verifyYSWSAccess } from "@/lib/ysws-context";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 import { deliverOrderEmail } from "@/lib/services/email.service";
+import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
 
 export const runtime = "nodejs";
 
@@ -24,7 +25,6 @@ const ORDER_FIELDS = {
   note: true,
   recipientName: true,
   recipientEmail: true,
-  recipientToken: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -78,9 +78,7 @@ export async function POST(req: Request) {
   const email = parsed.data.recipientEmail.toLowerCase().trim();
   const linkedUser = await prisma.user.findUnique({ where: { email } });
 
-  const recipientToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
+  const token = await newRecipientToken();
 
   const order = await prisma.passportOrder.create({
     data: {
@@ -93,7 +91,6 @@ export async function POST(req: Request) {
       createdFrom: context.actorType === "api" ? "api" : "dashboard",
       recipientName: parsed.data.recipientName,
       recipientEmail: email,
-      recipientToken,
       createdByUserId: linkedUser?.id ?? null,
       recipients: email ? {
         create: {
@@ -105,6 +102,7 @@ export async function POST(req: Request) {
     },
     select: ORDER_FIELDS,
   });
+  await storeRecipientToken(order.id, token);
 
   await deliverOrderEmail(order.id, "created");
 

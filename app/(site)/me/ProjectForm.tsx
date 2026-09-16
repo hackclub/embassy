@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import PixelButton from "./skin/PixelButton";
 import {
   createProjectAction,
   updateProjectAction,
@@ -9,6 +10,7 @@ import {
 
 interface ProjectFormProps {
   projectId?: string;
+  modern?: boolean;
   defaultValues?: {
     title?: string;
     description?: string;
@@ -20,11 +22,9 @@ interface ProjectFormProps {
   onSuccess?: () => void;
 }
 
-const inputClass =
-  "w-full rounded-sm border-2 border-govuk-black px-3 py-2 text-base";
-
 export default function ProjectForm({
   projectId,
+  modern = false,
   defaultValues,
   onSuccess,
 }: ProjectFormProps) {
@@ -66,14 +66,24 @@ export default function ProjectForm({
       ? [linkedHackatime, ...hackatimeProjects]
       : hackatimeProjects;
 
+  const labelCls = modern ? "gl-label" : "pix-label";
+  const textCls = modern ? "gl-input" : "pix-field";
+  const areaCls = modern ? "gl-textarea" : "pix-field";
+  const selCls = modern ? "gl-select" : "pix-field";
+  const muted = "(optional)";
+
   return (
-    <form action={formAction} className="text-left space-y-4" noValidate>
+    <form
+      action={formAction}
+      className={modern ? "gl-form" : "text-left space-y-4"}
+      noValidate
+    >
       {projectId && <input type="hidden" name="projectId" value={projectId} />}
 
-      <div>
+      <div className={modern ? "gl-field" : undefined}>
         <label
           htmlFor={`project-title-${projectId ?? "new"}`}
-          className="mb-2 block font-bold"
+          className={labelCls}
         >
           Project title
         </label>
@@ -84,17 +94,17 @@ export default function ProjectForm({
           required
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className={inputClass}
+          className={textCls}
         />
       </div>
 
-      <div>
+      <div className={modern ? "gl-field" : undefined}>
         <label
           htmlFor={`project-description-${projectId ?? "new"}`}
-          className="mb-2 block font-bold"
+          className={labelCls}
         >
           Description{" "}
-          <span className="font-normal text-govuk-grey-4">
+          <span className="font-normal text-pix-ink/50">
             (you can add one later)
           </span>
         </label>
@@ -103,22 +113,23 @@ export default function ProjectForm({
           name="description"
           rows={4}
           defaultValue={defaultValues?.description}
-          className={inputClass}
+          className={areaCls}
         />
       </div>
 
-      <div>
-        <span className="mb-2 block font-bold">
+      <div className={modern ? "gl-field" : undefined}>
+        <label htmlFor={`project-hackatime-${projectId ?? "new"}`} className={labelCls}>
           Hackatime project{" "}
-          <span className="font-normal text-govuk-grey-4">
+          <span className="font-normal text-pix-ink/50">
             (you can link one later)
           </span>
-        </span>
+        </label>
         {loadingProjects ? (
           <select
             disabled
             aria-busy="true"
-            className={`${inputClass} text-govuk-grey-4`}
+            className={selCls}
+            style={{ opacity: 0.6 }}
           >
             <option value="">Loading hackatime projects...</option>
           </select>
@@ -132,7 +143,7 @@ export default function ProjectForm({
               setLinkedHackatime(value || null);
               if (value) setTitle(value);
             }}
-            className={inputClass}
+            className={selCls}
           >
             <option value="">-- None Selected --</option>
             {options.map((name) => (
@@ -142,19 +153,19 @@ export default function ProjectForm({
             ))}
           </select>
         ) : (
-          <select disabled className={`${inputClass} text-govuk-grey-4`}>
+          <select disabled className={selCls} style={{ opacity: 0.6 }}>
             <option value="">Hackatime not connected...</option>
           </select>
         )}
       </div>
 
-      <div>
+      <div className={modern ? "gl-field" : undefined}>
         <label
           htmlFor={`project-github-${projectId ?? "new"}`}
-          className="mb-2 block font-bold"
+          className={labelCls}
         >
           Code URL{" "}
-          <span className="font-normal text-govuk-grey-4">
+          <span className="font-normal text-pix-ink/50">
             (a git repository link; you can add it later)
           </span>
         </label>
@@ -164,17 +175,17 @@ export default function ProjectForm({
           type="url"
           placeholder="https://github.com/you/your-project"
           defaultValue={defaultValues?.githubUrl}
-          className={inputClass}
+          className={textCls}
         />
       </div>
 
-      <div>
+      <div className={modern ? "gl-field" : undefined}>
         <label
           htmlFor={`project-demo-${projectId ?? "new"}`}
-          className="mb-2 block font-bold"
+          className={labelCls}
         >
           Demo URL{" "}
-          <span className="font-normal text-govuk-grey-4">
+          <span className="font-normal text-pix-ink/50">
             (you can add one later)
           </span>
         </label>
@@ -184,17 +195,13 @@ export default function ProjectForm({
           type="url"
           placeholder="https://your-project.demo.dev"
           defaultValue={defaultValues?.demoUrl}
-          className={inputClass}
+          className={textCls}
         />
       </div>
 
-      <div>
-        <label
-          htmlFor={`project-ai-${projectId ?? "new"}`}
-          className="mb-2 block font-bold"
-        >
-          AI declaration{" "}
-          <span className="font-normal text-govuk-grey-4">(optional)</span>
+      <div className={modern ? "gl-field" : undefined}>
+        <label htmlFor={`project-ai-${projectId ?? "new"}`} className={labelCls}>
+          AI declaration <span className="font-normal text-pix-ink/50">{muted}</span>
         </label>
         <textarea
           id={`project-ai-${projectId ?? "new"}`}
@@ -202,22 +209,38 @@ export default function ProjectForm({
           rows={3}
           defaultValue={defaultValues?.aiDeclaration}
           placeholder="If you used AI to help build this, say how here (e.g. which tools, for what)."
-          className={inputClass}
+          className={areaCls}
         />
       </div>
 
-      {state?.error && (
-        <p
-          role="alert"
-          className="border-l-4 border-hc-red px-3 py-2 font-semibold"
-        >
-          {state.error}
-        </p>
-      )}
+      {state?.error &&
+        (modern ? (
+          <p role="alert" className="gl-error">
+            <span aria-hidden="true">▲</span>
+            <span>{state.error}</span>
+          </p>
+        ) : (
+          <p
+            role="alert"
+            className="border-l-4 border-pix-magenta bg-pix-magenta/10 px-3 py-2 font-semibold text-pix-magenta"
+          >
+            {state.error}
+          </p>
+        ))}
 
-      <button type="submit" disabled={pending} className="govuk-button">
-        {pending ? "Saving..." : projectId ? "Save changes" : "Create project"}
-      </button>
+      {modern ? (
+        <button
+          type="submit"
+          className="gl-btn-primary self-start"
+          disabled={pending}
+        >
+          {pending ? "Saving…" : projectId ? "Save changes" : "Create project"}
+        </button>
+      ) : (
+        <PixelButton type="submit" disabled={pending} cols={8} count={32}>
+          {pending ? "Saving..." : projectId ? "Save changes" : "Create project"}
+        </PixelButton>
+      )}
     </form>
   );
 }

@@ -2,9 +2,29 @@ import path from "node:path";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
-// security headers (CSP etc.) are set by Caddy in production, not here
+// Defense-in-depth baseline headers. Caddy still fronts the app and can add
+// more, but these ship however it's reached. CSP is only frame-ancestors: a
+// full script-src would break Next's inline runtime without nonces.
+const BASE_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "same-origin",
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+};
+
 const nextConfig: NextConfig = {
   output: "standalone",
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: Object.entries(BASE_HEADERS).map(([key, value]) => ({ key, value })),
+      },
+    ];
+  },
   turbopack: {
     root: path.join(__dirname),
   },

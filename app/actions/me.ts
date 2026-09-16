@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { generateRecipientToken, getCurrentUserWithRole } from "@/lib/org";
+import { getCurrentUserWithRole } from "@/lib/org";
+import { newRecipientToken } from "@/lib/recipient-token";
 import { buyItemInTx, lockUserPurchases, ShopError } from "@/lib/services/shop.service";
 
 export type MeFormState = { error?: string; ok?: string } | undefined;
@@ -53,13 +54,21 @@ const projectSchema = z.object({
     .optional(),
 });
 
+const journalTitleFmt = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const fallbackJournalTitle = () => `Devlog ${journalTitleFmt.format(new Date())}`;
+
 const journalSchema = z.object({
   projectId: z.string().min(1, "Choose a project"),
   title: z
     .string()
     .trim()
-    .min(2, "Enter a title (at least 2 characters)")
-    .max(120, "Title is too long (maximum 120 characters)"),
+    .max(120, "Title is too long (maximum 120 characters)")
+    .optional()
+    .default(""),
   content: z
     .string()
     .trim()
@@ -182,7 +191,7 @@ async function createJournalData(formData: FormData) {
   return {
     data: {
       projectId: project.id,
-      title: parsed.data.title,
+      title: parsed.data.title || fallbackJournalTitle(),
       content: parsed.data.content,
       entryDate: new Date(),
     },
@@ -245,7 +254,7 @@ export async function updateJournalAction(
     where: { id: existing.id },
     data: {
       projectId: project.id,
-      title: parsed.data.title,
+      title: parsed.data.title || fallbackJournalTitle(),
       content: parsed.data.content,
     },
   });
@@ -361,7 +370,7 @@ export async function buyShopItemAction(
 
         const { orgId, yswsId } = await ensureShopOrg(tx);
 
-        const recipientToken = generateRecipientToken();
+        const token = await newRecipientToken();
         const order = await tx.passportOrder.create({
           data: {
             orgId,
@@ -374,7 +383,6 @@ export async function buyShopItemAction(
             recipientUserId: user.id,
             recipientName: user.name ?? user.email ?? "Embassy user",
             recipientEmail: user.email ?? "",
-            recipientToken,
             recipients: {
               create: {
                 email: user.email ?? "",
@@ -386,6 +394,12 @@ export async function buyShopItemAction(
           },
           select: { id: true },
         });
+        await tx.$executeRawUnsafe(
+          `UPDATE "PassportOrder" SET "recipientToken" = $1, "recipientTokenHash" = $2 WHERE "id" = $3`,
+          token.enc,
+          token.hash,
+          order.id,
+        );
         await tx.orderEvent.create({
           data: {
             orderId: order.id,
@@ -397,7 +411,7 @@ export async function buyShopItemAction(
             description: `${item.name} purchased from the Embassy shop`,
           },
         });
-        passport = { orderId: order.id, recipientToken };
+        passport = { orderId: order.id, recipientToken: token.raw };
       }
 
       const shop = await buyItemInTx(

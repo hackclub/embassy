@@ -4,6 +4,7 @@ import { getRequestId } from "../request-id";
 import { getProvider, sendEmail } from "../email/send";
 import { getBaseUrl } from "../hackatime";
 import { captureEmailError } from "../sentry";
+import { revealRecipientToken } from "../recipient-token";
 import type { EventType } from "../../generated/prisma/enums";
 
 export interface EmailTemplate {
@@ -236,9 +237,9 @@ export async function deliverOrderEmail(
         shipments: { orderBy: { createdAt: "desc" }, take: 1 },
       },
     });
-    if (!order || !order.recipientEmail || !order.recipientToken) return;
-
-    const shipment = order.shipments[0];
+    const shipment = order?.shipments[0];
+    const rawToken = await revealRecipientToken(order?.recipientToken);
+    if (!order || !order.recipientEmail || !rawToken) return;
     const eventType: EventType =
       kind === "created"
         ? "ORDER_CREATED"
@@ -273,7 +274,7 @@ export async function deliverOrderEmail(
         ? generateOrderCreatedEmail({
             id: order.id,
             recipientName: order.recipientName,
-            recipientToken: order.recipientToken,
+            recipientToken: rawToken,
             yswsName,
             orgName: order.org?.name ?? "",
           })
@@ -281,14 +282,14 @@ export async function deliverOrderEmail(
           ? generateDetailsReceivedEmail({
               id: order.id,
               recipientName: order.recipientName,
-              recipientToken: order.recipientToken,
+              recipientToken: rawToken,
               yswsName,
             })
           : kind === "shipped" && shipment
             ? generateShippedEmail({
                 id: order.id,
                 recipientName: order.recipientName,
-                recipientToken: order.recipientToken,
+                recipientToken: rawToken,
                 trackingNumber: shipment.trackingNumber ?? "n/a",
                 carrier: shipment.carrier ?? "the courier",
               })
@@ -296,7 +297,7 @@ export async function deliverOrderEmail(
               ? generateDeliveredEmail({
                   id: order.id,
                   recipientName: order.recipientName,
-                  recipientToken: order.recipientToken,
+                  recipientToken: rawToken,
                 })
               : null;
 
@@ -343,14 +344,15 @@ export async function processEmailQueue(): Promise<{ sent: number; failed: numbe
           })
         : null;
 
+      const rawToken = await revealRecipientToken(order?.recipientToken);
       let tpl: EmailTemplate | null = null;
-      if (order?.recipientToken) {
+      if (order?.recipientEmail && rawToken) {
         const yswsName = order.ysws?.name ?? order.org?.name ?? "Hack Club";
         if (email.eventType === "ORDER_CREATED") {
           tpl = generateOrderCreatedEmail({
             id: order.id,
             recipientName: order.recipientName,
-            recipientToken: order.recipientToken,
+            recipientToken: rawToken,
             yswsName,
             orgName: order.org?.name ?? "",
           });
@@ -358,7 +360,7 @@ export async function processEmailQueue(): Promise<{ sent: number; failed: numbe
           tpl = generateDetailsReceivedEmail({
             id: order.id,
             recipientName: order.recipientName,
-            recipientToken: order.recipientToken,
+            recipientToken: rawToken,
             yswsName,
           });
         } else if (email.eventType === "SHIPMENT_CREATED" && order.shipments[0]) {
@@ -366,7 +368,7 @@ export async function processEmailQueue(): Promise<{ sent: number; failed: numbe
           tpl = generateShippedEmail({
             id: order.id,
             recipientName: order.recipientName,
-            recipientToken: order.recipientToken,
+            recipientToken: rawToken,
             trackingNumber: shipment.trackingNumber ?? "n/a",
             carrier: shipment.carrier ?? "the courier",
           });
@@ -374,7 +376,7 @@ export async function processEmailQueue(): Promise<{ sent: number; failed: numbe
           tpl = generateDeliveredEmail({
             id: order.id,
             recipientName: order.recipientName,
-            recipientToken: order.recipientToken,
+            recipientToken: rawToken,
           });
         }
       }

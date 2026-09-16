@@ -178,7 +178,7 @@ model YSWS {
   apiKeyPrefix    String?   @unique // First 8 chars for fast lookup
   apiKeyDisplay   String? // Last 4 chars for display only
   apiKeyExpiresAt DateTime?
-  apiKeyScopes    String[]  @default(["orders:write"])
+  apiKeyScopes    String[]  @default(["orders:read", "orders:write"])
   apiKeyLastUsed  DateTime?
   isActive        Boolean   @default(true)
   createdAt       DateTime  @default(now())
@@ -224,8 +224,12 @@ model PassportOrder {
 
   recipientName  String?
   recipientEmail String?
-  recipientToken String?   @unique
-  archivedAt     DateTime?
+  // magic-link token: `recipientToken` holds the AES-GCM ciphertext (needed to
+  // rebuild /track & /recipient URLs at email time); lookups go through
+  // `recipientTokenHash` (SHA-256) so a DB dump yields no working link.
+  recipientToken     String?
+  recipientTokenHash String?   @unique
+  archivedAt         DateTime?
 
   org        Org                 @relation(fields: [orgId], references: [id], onDelete: Cascade)
   ysws       YSWS                @relation(fields: [yswsId], references: [id], onDelete: Cascade)
@@ -244,7 +248,6 @@ model PassportOrder {
   @@index([createdByUserId])
   @@index([recipientUserId])
   @@index([recipientEmail])
-  @@index([recipientToken])
   @@index([archivedAt])
   @@index([orgId, currentState])
   @@index([yswsId, currentState])
@@ -523,4 +526,12 @@ model ShopOrder {
 
   @@index([userId])
   @@index([itemId])
+}
+
+model WaitlistSignup {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

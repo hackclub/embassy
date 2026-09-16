@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // usage: bun run sync:airtable [<table>]   (no arg = all tables)
 
-import { MIRROR_TABLES, syncMirrorTable, type TableSyncResult } from "../lib/airtable-sync";
+import { enabledMirrorTables, syncMirrorTable, type TableSyncResult } from "../lib/airtable-sync";
 import { isAirtableConfigured } from "../lib/airtable";
 import { prisma } from "../lib/prisma";
 
@@ -13,9 +13,10 @@ async function main() {
     process.exit(1);
   }
 
-  const targets = arg ? MIRROR_TABLES.filter((t) => t.table.toLowerCase() === arg.toLowerCase()) : MIRROR_TABLES;
+  const tables = enabledMirrorTables();
+  const targets = arg ? tables.filter((t) => t.table.toLowerCase() === arg.toLowerCase()) : tables;
   if (targets.length === 0) {
-    console.error(`Unknown mirror table "${arg}". Known: ${MIRROR_TABLES.map((t) => t.table).join(", ")}`);
+    console.error(`Unknown mirror table "${arg}". Known: ${tables.map((t) => t.table).join(", ")}`);
     process.exit(1);
   }
 

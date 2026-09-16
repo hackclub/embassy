@@ -8,6 +8,7 @@ import { generateApiKeyWithExpiry, getCurrentUser, getCurrentUserWithRole, hasRo
 import { verifyYSWSAccess } from "@/lib/ysws-context";
 import { auditLog } from "@/lib/audit";
 import { deliverOrderEmail } from "@/lib/services/email.service";
+import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
 
 const createOrderSchema = z.object({
   recipientEmail: z.string().email("Enter a valid email"),
@@ -67,9 +68,7 @@ export async function createOrderAction(
   const email = parsed.data.recipientEmail.toLowerCase().trim();
   const linkedUser = await prisma.user.findUnique({ where: { email } });
 
-  const recipientToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
+  const token = await newRecipientToken();
 
   const order = await prisma.passportOrder.create({
     data: {
@@ -82,7 +81,6 @@ export async function createOrderAction(
       createdFrom: "dashboard",
       recipientName: parsed.data.recipientName,
       recipientEmail: email,
-      recipientToken,
       createdByUserId: linkedUser?.id ?? null,
       recipients: {
         create: {
@@ -93,8 +91,19 @@ export async function createOrderAction(
       },
     },
   });
+  await storeRecipientToken(order.id, token);
 
   await deliverOrderEmail(order.id, "created");
+
+  await auditLog({
+    entityType: "PassportOrder",
+    entityId: order.id,
+    action: "ORDER_CREATED",
+    actor: user.id,
+    actorType: "ORGANIZER",
+    afterValue: { recipientName: parsed.data.recipientName, recipientEmail: email },
+    description: `Order created from dashboard for ${parsed.data.recipientName}`,
+  });
 
   revalidatePath("/dashboard");
   return { ok: true };
@@ -119,9 +128,12 @@ export async function regenerateApiKeyAction(
     return { error: "Missing org." };
   }
 
-  const membership = await prisma.orgMember.findUnique({
-    where: { orgId_userId: { orgId, userId: user.id } },
-  });
+  const isAdmin = hasRole(user.role, "ADMIN");
+  const membership = isAdmin
+    ? true
+    : await prisma.orgMember.findUnique({
+        where: { orgId_userId: { orgId, userId: user.id } },
+      });
   if (!membership) return { error: "You are not a member of this org." };
 
   const yswsIdStr = typeof yswsId === "string" ? yswsId : null;
@@ -148,6 +160,16 @@ export async function regenerateApiKeyAction(
       apiKeyExpiresAt: apiKeyData.expiresAt,
       apiKeyScopes: apiKeyData.scopes,
     },
+  });
+
+  await auditLog({
+    entityType: "YSWS",
+    entityId: ysws.id,
+    action: "API_KEY_REGENERATED",
+    actor: user.id,
+    actorType: "ORGANIZER",
+    afterValue: { apiKeyDisplay: apiKeyData.display },
+    description: `API key rotated for ${ysws.name}`,
   });
 
   revalidatePath("/dashboard");
@@ -195,9 +217,7 @@ export async function issuePassportAction(
   });
   if (!ysws) return { error: "No YSWS found for this org." };
 
-  const recipientToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
+  const token = await newRecipientToken();
 
   const order = await prisma.passportOrder.create({
     data: {
@@ -211,7 +231,6 @@ export async function issuePassportAction(
       createdFrom: "dashboard",
       recipientName: parsed.data.recipientName,
       recipientEmail: email,
-      recipientToken,
       recipients: {
         create: {
           email,
@@ -221,6 +240,7 @@ export async function issuePassportAction(
       },
     },
   });
+  await storeRecipientToken(order.id, token);
 
   await prisma.orderEvent.create({
     data: {
@@ -360,15 +380,10 @@ export async function regenerateTrackingTokenAction(
     return { error: "You do not have access to this order." };
   }
 
-  const newToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
-
-  await prisma.passportOrder.update({
-    where: { id: orderId },
-    data: { recipientToken: newToken },
-  });
+  const token = await newRecipientToken();
+  await storeRecipientToken(orderId, token);
 
   revalidatePath("/dashboard");
-  return { ok: `Tracking token regenerated: ${newToken}` };
+  // raw token returned only here, to the organizer who just rotated it
+  return { ok: `Tracking token regenerated: ${token.raw}` };
 }

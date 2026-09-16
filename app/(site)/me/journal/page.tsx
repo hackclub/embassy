@@ -1,7 +1,9 @@
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
-import JournalEntryCard from "../JournalEntryCard";
+import JournalEntryRow from "../JournalEntryRow";
+import LogComposer from "../LogComposer";
+import MeSection from "../skin/MeSection";
+import PixelButton from "../skin/PixelButton";
 
 export default async function JournalPage() {
   const user = await getCurrentUserWithRole();
@@ -20,51 +22,63 @@ export default async function JournalPage() {
     }),
   ]);
 
-  const projectCount = projects.length;
-
   const entryData = entries.map((e) => ({
     id: e.id,
     title: e.title,
     content: e.content,
-    entryDate: e.entryDate.toISOString().slice(0, 10),
+    entryDate: e.entryDate.toISOString(),
     projectId: e.projectId,
     project: e.project ? { id: e.project.id, title: e.project.title } : null,
   }));
 
   return (
-    <div>
-      <h1 className="mb-6 text-2xl font-bold">Your journal</h1>
-
-      {projectCount === 0 ? (
-        <div className="game-box text-center">
-          <p className="mb-4 text-govuk-grey-4">
-            Journals live on projects. Add a project first, then tap its card to
-            write entries.
+    <MeSection>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-pixel-hackers text-3xl leading-tight sm:text-4xl">
+            Build log
+          </h1>
+          <p className="mt-2 font-inconsolata text-xs font-bold uppercase tracking-[0.15em] text-pix-ink/65">
+            {entries.length}{" "}
+            {entries.length === 1 ? "entry" : "entries"} across{" "}
+            {projects.length}{" "}
+            {projects.length === 1 ? "project" : "projects"}
           </p>
-          <Link
-            href="/me/projects"
-            className="govuk-button !bg-[#ff902f] !shadow-none"
-          >
-            Go to projects
-          </Link>
         </div>
-      ) : entries.length === 0 ? (
-        <div className="game-box text-center">
-          <p className="text-govuk-grey-4">
-            No journals yet, tap a project card to write your first devlog.
+      </div>
+
+      {projects.length === 0 ? (
+        <div className="pix-card px-4 py-12 text-center">
+          <p className="mx-auto mb-5 max-w-md text-pix-ink/60">
+            Logs live on projects. Add a project first, then document it right
+            here.
           </p>
+          <PixelButton href="/me/projects">go to projects</PixelButton>
         </div>
       ) : (
-        <ul className="space-y-6" role="list">
-          {entryData.map((entry) => (
-            <JournalEntryCard
-              key={entry.id}
-              entry={entry}
-              projects={projects}
-            />
-          ))}
-        </ul>
+        <>
+          <div className="mb-6">
+            <LogComposer projects={projects} />
+          </div>
+          {entryData.length === 0 ? (
+          <div className="pix-card px-4 py-12 text-center">
+            <p className="text-pix-ink/60">
+              Nothing logged yet. Your first devlog goes in above.
+            </p>
+          </div>
+          ) : (
+            <ul className="space-y-4" role="list">
+              {entryData.map((entry) => (
+                <JournalEntryRow
+                  key={entry.id}
+                  entry={entry}
+                  projects={projects}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
-    </div>
+    </MeSection>
   );
 }

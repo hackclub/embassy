@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 :root {
   color-scheme: light;
@@ -30,6 +34,38 @@
   --dashboard-sidebar-sticky-offset: calc(
     var(--dashboard-header-height) + 1rem
   );
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 @theme inline {
@@ -51,6 +87,103 @@
   --color-govuk-text-muted: var(--govuk-grey-4);
 
   --font-gds: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --font-heading: var(--font-sans);
+
+  --font-sans: var(--font-sans);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-sidebar-border: var(--sidebar-border);
+
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+
+  --color-sidebar-accent: var(--sidebar-accent);
+
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+
+  --color-sidebar-primary: var(--sidebar-primary);
+
+  --color-sidebar-foreground: var(--sidebar-foreground);
+
+  --color-sidebar: var(--sidebar);
+
+  --color-chart-5: var(--chart-5);
+
+  --color-chart-4: var(--chart-4);
+
+  --color-chart-3: var(--chart-3);
+
+  --color-chart-2: var(--chart-2);
+
+  --color-chart-1: var(--chart-1);
+
+  --color-ring: var(--ring);
+
+  --color-input: var(--input);
+
+  --color-border: var(--border);
+
+  --color-destructive: var(--destructive);
+
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-accent: var(--accent);
+
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-muted: var(--muted);
+
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-secondary: var(--secondary);
+
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-primary: var(--primary);
+
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-popover: var(--popover);
+
+  --color-card-foreground: var(--card-foreground);
+
+  --color-card: var(--card);
+
+  --color-foreground: var(--foreground);
+
+  --color-background: var(--background);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+
+  --radius-md: calc(var(--radius) * 0.8);
+
+  --radius-lg: var(--radius);
+
+  --radius-xl: calc(var(--radius) * 1.4);
+
+  --radius-2xl: calc(var(--radius) * 1.8);
+
+  --radius-3xl: calc(var(--radius) * 2.2);
+
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* ---- Embassy Pixel theme (the /me section, ported from site2026) ---- */
+@theme inline {
+  --color-pix-ink: #fffbf1;
+  --color-pix-void: #000000;
+  --color-pix-purple: #7d3bff;
+  --color-pix-yellow: #ffee00;
+  --color-pix-blue: #0084ff;
+  --color-pix-magenta: #ff00cc;
+  --color-pix-lilac: #efb9ff;
+  --color-pix-line: rgba(0, 0, 0, 0.07);
+
+  --font-pixel-hackers: var(--font-pixel-hackers), fantasy;
+  --font-inconsolata: var(--font-inconsolata), monospace;
+  --font-silkscreen: var(--font-silkscreen), monospace;
+  --font-polysans: var(--font-polysans), sans-serif;
 }
 
 html {
@@ -88,28 +221,6 @@ body {
 }
 .text-hc {
   color: var(--hc-red);
-}
-
-/* ---- Diagonal stripe pattern for header ---- */
-.header-stripes {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 10px,
-    rgba(255, 255, 255, 0.08) 10px,
-    rgba(255, 255, 255, 0.08) 12px
-  );
-}
-
-/* ---- Nav hover card stripes ---- */
-.nav-card-stripes .bg-white {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 8px,
-    rgba(0, 0, 0, 0.03) 8px,
-    rgba(0, 0, 0, 0.03) 10px
-  );
 }
 
 /* ---- GOV.UK Start now button (flat, sharp, hard shadow) ---- */
@@ -763,53 +874,6 @@ details[open] .faq-answer {
   padding: 1.25rem;
 }
 
-/* Quiet card for project lists */
-.project-card {
-  background: #ffffff;
-  border: 1px solid var(--govuk-grey-2);
-  border-radius: 12px;
-  transition: background-color 150ms ease;
-}
-.project-card-clickable:hover {
-  background: #faf9f6;
-}
-.project-card-clickable:has(:focus-visible) {
-  outline: 2px dotted #f59e0b;
-  outline-offset: 2px;
-}
-
-/* "Add" slot: same language as project cards, dashed to read as empty */
-.project-card-add {
-  background: #ffffff;
-  border: 1px dashed var(--govuk-grey-2);
-  border-radius: 12px;
-  transition: background-color 150ms ease;
-}
-.project-card-add:hover {
-  background: #faf9f6;
-}
-.project-card-add:focus-visible {
-  outline: 2px dotted #f59e0b;
-  outline-offset: 2px;
-}
-
-/* Round plus button */
-.game-box__plus {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
-  background: #00d875;
-  color: #293500;
-  font-size: 1.5rem;
-  font-weight: 800;
-  border: 4px solid #ffffff;
-  box-shadow: 0 3px 0 0 #00a85d;
-  line-height: 1;
-}
-
 /* Game modal */
 .game-popup-backdrop {
   position: fixed;
@@ -866,15 +930,1313 @@ details[open] .faq-answer {
   }
 }
 
-.nav-checker {
-  background-color: var(--govuk-blue);
+/* ==========================================================================
+   Embassy Pixel — the /me skin (ported from the Purdue Hackers 2026 site)
+   Sharp corners, 1-bit energy, cream paper above / black terminal below.
+   ========================================================================== */
+
+/* polaroid artifact frame: cream paper mat under the black window */
+.pix-artifact {
+  background: var(--color-pix-ink);
+}
+
+/* glider sim wrapper: full-bleed layer inside the hero */
+.pix-glider-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.pix-glider-wrap canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.noselect {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* pixel button: a grid of colored cells over the label; on hover each cell's
+   overlay turns on with a staggered per-pixel delay (--i is shuffled in JS) */
+.pix-btn {
+  position: relative;
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--color-pix-void);
+  font-family: var(--font-inconsolata), monospace;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 0.75rem 1.5rem;
+  text-decoration: none;
+}
+.pix-btn--lg {
+  font-size: 1.25rem;
+}
+.pix-btn--sm {
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+}
+/* light variant: cream chip with dark label (on dark backgrounds) */
+.pix-btn--ink {
+  background: var(--color-pix-ink);
+}
+.pix-btn__pixels {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--pixel-cols, 10), 1fr);
+  align-content: center;
+  pointer-events: none;
+}
+.pix-btn__pixel {
+  aspect-ratio: 1;
+  background: var(--pixel-color, var(--color-pix-purple));
+  position: relative;
+}
+.pix-btn__pixel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pixel-color-hover, var(--color-pix-void));
+  opacity: 0;
+  transition: opacity 0s calc(var(--i) * 18ms);
+}
+.pix-btn:hover .pix-btn__pixel::after,
+.pix-btn:focus-visible .pix-btn__pixel::after {
+  opacity: 1;
+}
+.pix-btn__label {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  color: var(--label-color, var(--color-pix-ink));
+}
+.pix-btn--ink .pix-btn__label {
+  color: var(--label-color, var(--color-pix-void));
+}
+.pix-btn:hover .pix-btn__label,
+.pix-btn:focus-visible .pix-btn__label {
+  color: var(--label-color-hover, var(--color-pix-ink));
+}
+.pix-btn--ink:hover .pix-btn__label,
+.pix-btn--ink:focus-visible .pix-btn__label {
+  color: var(--label-color-hover, var(--color-pix-void));
+}
+.pix-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.pix-btn:focus-visible {
+  outline: 3px solid var(--color-pix-yellow);
+  outline-offset: 3px;
+}
+
+/* cards on the dark side: hard 2px cream borders, no rounding */
+.pix-card {
+  background: #161318;
+  color: var(--color-pix-ink);
+  border: 2px solid rgba(255, 251, 241, 0.22);
+}
+/* a void-black button vanishes on a near-black card — flip to a cream chip */
+.pix-card .pix-btn {
+  background: var(--color-pix-ink);
+}
+.pix-card .pix-btn .pix-btn__label {
+  color: var(--color-pix-void);
+}
+.pix-card .pix-btn:hover .pix-btn__label,
+.pix-card .pix-btn:focus-visible .pix-btn__label {
+  color: var(--color-pix-void);
+}
+.pix-card .pix-btn__pixel {
+  background: var(--pixel-color, var(--color-pix-yellow));
+}
+/* empty-grid-slot variant: same card system, dashed = unfilled */
+.pix-card--dashed {
+  border-style: dashed;
+  border-color: rgba(255, 251, 241, 0.35);
+}
+
+/* pixel checkbox for task rows */
+.pix-check {
+  display: inline-flex;
+  height: 1.25rem;
+  width: 1.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid rgba(255, 251, 241, 0.35);
+  font-size: 0.7rem;
+  line-height: 1;
+  color: transparent;
+}
+.pix-check--done {
+  border-color: var(--color-pix-yellow);
+  background: var(--color-pix-yellow);
+  color: var(--color-pix-void);
+}
+
+/* status tags */
+.pix-tag {
+  display: inline-block;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.2rem 0.55rem;
+  border: 2px solid currentColor;
+  line-height: 1.2;
+}
+
+/* form fields */
+.pix-field {
+  width: 100%;
+  background: #000;
+  border: 2px solid rgba(255, 251, 241, 0.35);
+  border-radius: 0;
+  color: var(--color-pix-ink);
+  font-family: var(--font-inconsolata), monospace;
+  padding: 0.6rem 0.75rem;
+}
+.pix-field::placeholder {
+  color: rgba(255, 251, 241, 0.4);
+}
+.pix-field:focus {
+  outline: 3px solid var(--color-pix-yellow);
+  outline-offset: 0;
+  border-color: var(--color-pix-ink);
+}
+.pix-label {
+  display: block;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-pix-yellow);
+  margin-bottom: 0.35rem;
+}
+
+/* pixel popup: dark panel, thick cream mount, hard offset shadow */
+.pix-popup {
+  background: #0b0b0b;
+  color: var(--color-pix-ink);
+  border: 2px solid var(--color-pix-ink);
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.55);
+  max-width: 52rem;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.75rem;
+  scrollbar-width: thin;
+}
+
+/* Cloudglide build-log modal — modern surface, scoped to .gl-* (does not touch .pix-*).
+   One accent (--color-pix-purple) for interactive/emphasis; the rest is grayscale. */
+.gl-modal {
+  background: #101014;
+  color: var(--color-pix-ink);
+  font-family: var(--font-polysans), sans-serif;
+  border: 1px solid rgba(255, 251, 241, 0.09);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8);
+  max-width: 34rem;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  scrollbar-width: thin;
+  animation: popup-in 0.2s ease-out;
+}
+.gl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.gl-title {
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: rgba(255, 251, 241, 0.95);
+}
+.gl-subtitle {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: rgba(255, 251, 241, 0.7);
+}
+.gl-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px 0 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 251, 241, 0.7);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.gl-close:hover {
+  background: rgba(255, 251, 241, 0.08);
+  color: rgba(255, 251, 241, 0.92);
+}
+.gl-close:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(125, 59, 255, 0.6);
+}
+
+.gl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.gl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gl-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgba(255, 251, 241, 0.8);
+}
+.gl-input,
+.gl-textarea,
+.gl-select {
+  width: 100%;
+  background: #17171b;
+  color: rgba(255, 251, 241, 0.92);
+  border: 1px solid rgba(255, 251, 241, 0.1);
+  border-radius: 6px;
+  padding: 12px 14px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.gl-textarea {
+  font-family: var(--font-inconsolata), monospace;
+  resize: vertical;
+}
+.gl-input::placeholder,
+.gl-textarea::placeholder {
+  color: rgba(255, 251, 241, 0.6);
+}
+.gl-input:hover,
+.gl-textarea:hover,
+.gl-select:hover {
+  border-color: rgba(255, 251, 241, 0.18);
+}
+.gl-input:focus,
+.gl-textarea:focus,
+.gl-select:focus {
+  outline: none;
+  border-color: var(--color-pix-purple);
+  box-shadow: 0 0 0 3px rgba(125, 59, 255, 0.25);
+}
+
+.gl-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gl-hint {
+  font-size: 0.75rem;
+  color: rgba(255, 251, 241, 0.65);
+}
+
+.gl-error {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: rgba(255, 90, 90, 0.08);
+  border: 1px solid rgba(255, 90, 90, 0.22);
+  border-left: 3px solid #ff5a5a;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: rgba(255, 251, 241, 0.85);
+}
+
+.gl-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 251, 241, 0.1);
+}
+
+.gl-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--color-pix-purple);
+  color: #ffffff;
+  border: 1px solid var(--color-pix-purple);
+  border-radius: 6px;
+  padding: 12px 20px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.gl-btn-primary:hover {
+  filter: brightness(1.08);
+}
+.gl-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(125, 59, 255, 0.4);
+}
+.gl-btn-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.gl-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  color: rgba(255, 251, 241, 0.75);
+  border: 1px solid rgba(255, 251, 241, 0.16);
+  border-radius: 6px;
+  padding: 11px 16px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+.gl-btn-ghost:hover {
+  color: rgba(255, 251, 241, 0.95);
+  border-color: rgba(255, 251, 241, 0.3);
+  background: rgba(255, 251, 241, 0.04);
+}
+.gl-btn-ghost:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(125, 59, 255, 0.4);
+}
+
+.gl-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  color: #ff7a7a;
+  border: 1px solid rgba(255, 90, 90, 0.28);
+  border-radius: 6px;
+  padding: 11px 16px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.gl-btn-danger:hover {
+  background: rgba(255, 90, 90, 0.08);
+  border-color: rgba(255, 90, 90, 0.5);
+}
+.gl-btn-danger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 90, 90, 0.35);
+}
+
+.gl-btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: rgba(255, 251, 241, 0.5);
+  padding: 8px 10px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.gl-btn-quiet:hover {
+  color: rgba(255, 251, 241, 0.9);
+}
+.gl-btn-quiet:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(125, 59, 255, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gl-modal {
+    animation: none;
+  }
+  .gl-btn-primary,
+  .gl-btn-ghost,
+  .gl-btn-danger,
+  .gl-btn-quiet,
+  .gl-input,
+  .gl-textarea,
+  .gl-select,
+  .gl-close {
+    transition: none;
+  }
+}
+
+/* pixel tabs */
+.pix-tab {
+  font-family: var(--font-inconsolata), monospace;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.85rem;
+  color: rgba(255, 251, 241, 0.78);
+  padding: 0.65rem 1.1rem;
+  border: 2px solid transparent;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+.pix-tab:hover {
+  color: var(--color-pix-ink);
+  background: rgba(255, 251, 241, 0.08);
+}
+.pix-tab[aria-current="page"] {
+  color: var(--color-pix-void);
+  background: var(--color-pix-yellow);
+}
+.pix-tab:focus-visible {
+  outline: 3px solid var(--color-pix-yellow);
+  outline-offset: -3px;
+}
+
+/* inline links on the dark side */
+.pix-link {
+  color: var(--color-pix-yellow);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pix-link:hover {
+  color: var(--color-pix-ink);
+}
+
+/* inline markdown (journals) on the dark side; inside cream popups links
+   flip to purple */
+.pix-md {
+  font-family: var(--font-polysans), sans-serif;
+  line-height: 1.65;
+}
+.pix-md a {
+  color: var(--color-pix-yellow);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pix-md a:hover {
+  color: var(--color-pix-ink);
+}
+.pix-md code {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.9em;
+  background: rgba(255, 251, 241, 0.08);
+  border: 1px solid rgba(255, 251, 241, 0.15);
+  padding: 0.05em 0.3em;
+}
+.pix-md h1,
+.pix-md h2,
+.pix-md h3 {
+  font-weight: 800;
+  margin-top: 1.25em;
+}
+.pix-md ul,
+.pix-md ol {
+  padding-left: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pix-btn__pixel::after {
+    transition: none;
+  }
+  .pix-card,
+  .pix-tab {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Site2026 header (ported verbatim from BaseLayout.astro \3c style is:global>
+   + src/styles/global.css; --color-bg → pix-ink, --color-secondary →
+   pix-yellow, literal #7d3bff → pix-purple)
+   ========================================================================== */
+.nav-link {
+  @apply px-2 py-1 transition-colors duration-150;
+  position: relative;
+  z-index: 1;
+}
+.nav-link:hover,
+.nav-link.nav-link-hover {
+  color: var(--color-pix-yellow);
+}
+
+/* single sliding hover indicator behind the nav links (see HeaderBehavior) */
+.header-links {
+  position: relative;
+}
+.nav-hover-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  background: #000000;
+  pointer-events: none;
+  transition:
+    transform 140ms cubic-bezier(0.2, 0, 0, 1),
+    width 140ms cubic-bezier(0.2, 0, 0, 1),
+    height 140ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 90ms ease-out;
+}
+.header-over-dark .nav-hover-indicator {
+  /* !important: the JS sets a black background inline so the block works
+     even without this stylesheet's class rule; only the dark-side recolor
+     needs to win over the inline value */
+  background: var(--color-pix-ink) !important;
+}
+
+.header-over-dark .nav-link {
+  color: var(--color-pix-ink) !important;
+}
+.header-over-dark .header-glider {
+  color: var(--color-pix-ink);
+}
+body.menu-open .header-glider {
+  color: var(--color-pix-ink);
+}
+.header-over-dark .nav-link:hover,
+.header-over-dark .nav-link.nav-link-hover {
+  color: var(--color-pix-purple) !important;
+}
+.header-over-dark .mobile-menu-btn__line {
+  background-color: var(--color-pix-ink);
+}
+
+/* mobile hanburger */
+.mobile-menu-btn__line {
+  display: block;
+  width: 28px;
+  height: 4px;
+  background-color: currentColor;
+  border-radius: 0px;
+  transition:
+    transform 0.3s ease,
+    opacity 0.3s ease;
+}
+.mobile-menu-btn[aria-expanded="true"] .mobile-menu-btn__line:nth-child(1) {
+  transform: translateY(12px) rotate(45deg);
+}
+.mobile-menu-btn[aria-expanded="true"] .mobile-menu-btn__line:nth-child(2) {
+  opacity: 0;
+}
+.mobile-menu-btn[aria-expanded="true"] .mobile-menu-btn__line:nth-child(3) {
+  transform: translateY(-8px) rotate(-45deg);
+}
+body.menu-open .mobile-menu-btn {
+  color: var(--color-pix-ink);
+}
+
+/* mobile menu overlay: slide down from top */
+.mobile-menu {
+  visibility: hidden;
+  transform: translateY(-100%);
+  transition:
+    transform 0.7s cubic-bezier(0.12, 0.85, 0.25, 1),
+    visibility 0.7s;
+}
+.mobile-menu.is-open {
+  visibility: visible;
+  transform: translateY(0);
+}
+.mobile-menu__link {
+  @apply text-[var(--color-pix-ink)] text-5xl font-semibold tracking-wide py-5 transition-colors duration-200;
+}
+.mobile-menu__link:hover,
+.mobile-menu__link:focus {
+  color: var(--color-pix-yellow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link,
+  .nav-hover-indicator,
+  .mobile-menu-btn__line,
+  .mobile-menu,
+  .mobile-menu__link {
+    transition: none;
+  }
+}
+
+/* cream-side overrides: components whose default styling assumes the black
+   half, when they sit directly on the graph-paper profile surface. Content
+   panels (pix-card) stay dark — black slabs on cream is the house style. */
+.pix-on-cream .pix-link {
+  color: var(--color-pix-purple);
+}
+.pix-on-cream .pix-link:hover {
+  color: #000000;
+}
+.pix-on-cream .pix-tab {
+  color: rgba(0, 0, 0, 0.78);
+}
+.pix-on-cream .pix-tab:hover {
+  color: #000000;
+  background: rgba(0, 0, 0, 0.06);
+}
+.pix-on-cream .pix-tab:focus-visible {
+  outline-color: var(--color-pix-purple);
+}
+.pix-on-cream .pix-check {
+  border-color: rgba(0, 0, 0, 0.5);
+  background: #ffffff;
+}
+.pix-on-cream .pix-tag {
+  color: rgba(0, 0, 0, 0.7);
+}
+
+/* …except inside dark pix-card panels, which keep the void-side styles */
+.pix-on-cream .pix-card .pix-link {
+  color: var(--color-pix-yellow);
+}
+.pix-on-cream .pix-card .pix-link:hover {
+  color: var(--color-pix-ink);
+}
+.pix-on-cream .pix-card .pix-check {
+  border-color: rgba(255, 251, 241, 0.35);
+  background: transparent;
+}
+.pix-on-cream .pix-card .pix-tag {
+  color: inherit;
+}
+.pix-on-cream .pix-card.pix-check--done,
+.pix-on-cream .pix-card .pix-check--done {
+  border-color: var(--color-pix-yellow);
+  background: var(--color-pix-yellow);
+}
+
+/* compact variant for the getting-started status panel */
+.pix-check--sm {
+  height: 0.95rem;
+  width: 0.95rem;
+  border-width: 2px;
+  font-size: 0.55rem;
+}
+
+/* stacking contract for the cursor effect (fixed, z-14):
+   card backgrounds are normal in-flow paint → the trail crosses them;
+   direct card content and every button lift above the trail so text,
+   checkboxes and controls always stay crisp. Positioned children
+   (absolute overlays etc.) keep their own geometry. */
+.pix-card > :not([class*="absolute"]),
+.pix-btn {
+  position: relative;
+  z-index: 15;
+}
+
+/* bracketed action chips — the language of clickable verbs on dark panels
+   (project cards, rescind, etc). Border is always currentColor so each
+   variant reads as one pixel element; hover inverts fill, never glows. */
+.pix-action {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  padding: 0.3rem 0.6rem;
+  border: 2px solid currentColor;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.pix-action--yellow {
+  color: var(--color-pix-yellow);
+}
+.pix-action--yellow:hover {
+  background: var(--color-pix-yellow);
+  color: var(--color-pix-void);
+}
+/* solid variant = the one primary verb on a card (CODE), brand purple */
+.pix-action--solid {
+  color: var(--color-pix-ink);
+  background: var(--color-pix-purple);
+  border-color: var(--color-pix-purple);
+}
+.pix-action--solid:hover {
+  background: var(--color-pix-ink);
+  border-color: var(--color-pix-ink);
+  color: var(--color-pix-void);
+}
+.pix-action--magenta {
+  color: var(--color-pix-magenta);
+}
+.pix-action--magenta:hover {
+  background: var(--color-pix-magenta);
+  color: var(--color-pix-ink);
+}
+.pix-action--muted {
+  color: rgba(255, 251, 241, 0.7);
+}
+.pix-action--muted:hover {
+  color: var(--color-pix-ink);
+  border-color: var(--color-pix-ink);
+}
+.pix-action:focus-visible {
+  outline: 3px solid var(--color-pix-yellow);
+  outline-offset: 2px;
+}
+
+/* one consistent keyboard-focus language for the pixel system */
+.pix-link:focus-visible {
+  outline: 3px solid var(--color-pix-yellow);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pix-action,
+  .pix-tab {
+    transition: none;
+  }
+}
+
+/* 1-bit ordered dither fill — the same checker family as the hero band, at
+   chip scale. Used for empty meter cells (time not yet logged). */
+.pix-dither {
+  background-color: var(--color-pix-ink);
   background-image:
-    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.12) 75%),
-    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.12) 75%);
+    linear-gradient(45deg, rgba(0, 0, 0, 0.55) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.55) 75%),
+    linear-gradient(45deg, rgba(0, 0, 0, 0.55) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.55) 75%);
   background-size:
-    20px 20px,
-    20px 20px;
+    4px 4px,
+    4px 4px;
   background-position:
     0 0,
-    10px 10px;
+    2px 2px;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+/* ==========================================================================
+   Ported site2026 landing (app/(site)/page.tsx) — hero grid, photo collage,
+   dithered photos, ship/blog cards, sprite, caption, logo-soup.
+   ========================================================================== */
+
+/* Landing-only color/font tokens, scoped so they never override the shadcn
+   --color-primary/secondary/accent used by the admin + dashboard UI. */
+.landing {
+  --color-bg: #fffbf1;
+  --color-primary: #7d3bff;
+  --color-secondary: #ffee00;
+  --color-secondary-l: #ffb700;
+  --color-accent: #0084ff;
+  --color-accent-2: #ff00cc;
+  --color-accent-3: #efb9ff;
+  --font-discord: var(--font-inconsolata), ui-rounded, system-ui, sans-serif;
+}
+
+.highlight {
+  font-weight: bold;
+}
+.image-rendering-pixelated {
+  image-rendering: pixelated;
+}
+
+/* hero conway grid overlay; cell size + phase set from JS to match the shader */
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  --hero-grid-cell: 10px;
+  --hero-grid-line: rgba(0, 0, 0, 0.07);
+  background-image:
+    linear-gradient(to right, var(--hero-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--hero-grid-line) 1px, transparent 1px);
+  background-size: var(--hero-grid-cell) var(--hero-grid-cell);
+}
+
+/* photo collage — shared */
+.photo-collage {
+  position: relative;
+  width: 100%;
+  background-color: #000;
+  transform: translateZ(0);
+}
+.photo-collage--desktop {
+  height: 540px;
+  overflow: visible;
+  margin-bottom: -4px;
+  padding-bottom: 4px;
+}
+.photo-collage--mobile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  transform: none;
+}
+@media (min-width: 768px) {
+  .photo-collage--mobile {
+    display: none;
+  }
+}
+.photo-collage-after {
+  background-color: #000;
+  margin-top: -3px;
+  padding-top: calc(6rem + 3px);
+}
+@media (max-width: 768px) {
+  .photo-collage-after {
+    margin-top: -5px;
+    padding-top: calc(6rem + 5px);
+  }
+}
+.photo-collage__piece {
+  border: 3px solid rgba(255, 251, 241, 0.12);
+  border-radius: 0;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease;
+}
+@media (hover: hover) {
+  .photo-collage__piece:hover {
+    border-color: var(--color-primary);
+  }
+}
+.photo-collage--desktop .photo-collage__piece {
+  position: absolute;
+  cursor: pointer;
+  pointer-events: auto;
+  will-change: transform;
+}
+.photo-collage--mobile .photo-collage__piece {
+  position: relative;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  width: 100% !important;
+  max-width: 100%;
+  cursor: default;
+  will-change: auto;
+}
+.photo-collage--mobile .photo-collage__piece--3,
+.photo-collage--mobile .photo-collage__piece--4 {
+  display: none;
+}
+.photo-collage__section-label {
+  font-family: var(--font-inconsolata);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  color: var(--color-bg);
+  letter-spacing: 0.05em;
+}
+.photo-collage__piece--photo {
+  display: block;
+  text-decoration: none;
+  overflow: hidden;
+}
+
+/* dithered photos: colour layer defines the box, B&W layer fades out on hover */
+.dphoto {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.dphoto__layer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dphoto__layer--color {
+  position: relative;
+  filter: url(#ph-dither-color);
+}
+.dphoto__layer--bw {
+  position: absolute;
+  inset: 0;
+  filter: url(#ph-dither-bw);
+  opacity: 1;
+  transition: opacity 0.22s ease-out;
+  will-change: opacity;
+}
+@media (hover: hover) and (pointer: fine) {
+  .photo-collage__piece--photo:hover .dphoto__layer--bw {
+    opacity: 0;
+  }
+}
+
+/* polaroid mounts (desktop collage) */
+.photo-collage--desktop .photo-collage__piece--photo {
+  border: none;
+  background: #fcfbf4;
+  padding: 12px 12px 38px;
+  overflow: visible;
+  height: auto;
+  box-shadow:
+    0 16px 30px rgba(0, 0, 0, 0.42),
+    0 4px 10px rgba(0, 0, 0, 0.3);
+  transition: box-shadow 0.22s ease-out;
+}
+.photo-collage--desktop .dphoto__layer--color {
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background: #000;
+}
+@media (hover: hover) and (pointer: fine) {
+  .photo-collage--desktop .photo-collage__piece--photo:hover {
+    box-shadow:
+      0 22px 40px rgba(0, 0, 0, 0.45),
+      0 6px 14px rgba(0, 0, 0, 0.32);
+  }
+}
+.photo-collage--mobile .dphoto {
+  height: 100%;
+}
+.photo-collage--mobile .dphoto__layer--bw {
+  display: none;
+}
+.photo-collage--mobile .dphoto__layer--color {
+  height: 100%;
+}
+.photo-collage--mobile .photo-collage__piece--photo {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 75vh;
+  max-height: none;
+  transform: none;
+}
+.photo-collage--mobile .photo-collage__piece--1 { z-index: 1; }
+.photo-collage--mobile .photo-collage__piece--2 { z-index: 2; }
+.photo-collage--mobile .photo-collage__piece--5 { z-index: 3; }
+.photo-collage--mobile .photo-collage__piece--6 { z-index: 4; }
+.photo-collage--mobile .photo-collage__piece--7 { z-index: 5; }
+
+.photo-collage__card {
+  padding: 10px 12px;
+  text-align: left;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  display: block;
+}
+.photo-collage__card--ships {
+  background: #313338;
+  color: #dbdee1;
+  padding: 0;
+}
+.ship-channel-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 12px;
+  background: #313338;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+}
+.ship-channel-header__icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: #5865f2;
+  color: #fff;
+  flex-shrink: 0;
+}
+.ship-channel-header__icon svg {
+  width: 13px;
+  height: auto;
+  display: block;
+}
+.ship-channel-header__name {
+  font-family: var(--font-discord);
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #f2f3f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ship-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  font-family: var(--font-discord);
+}
+.ship-message__avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  object-fit: cover;
+  background: #1e1f22;
+}
+.ship-message__main {
+  flex: 1;
+  min-width: 0;
+}
+.ship-message__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.ship-message__user {
+  font-family: var(--font-discord);
+  font-weight: 600;
+  font-size: 0.9rem;
+  line-height: 1.375;
+}
+.ship-message__time {
+  font-family: var(--font-discord);
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: #949ba4;
+  flex-shrink: 0;
+}
+.ship-message__body {
+  font-family: var(--font-discord);
+  font-size: 0.78rem;
+  line-height: 1.375;
+  color: #dbdee1;
+  max-height: 8.5em;
+  overflow: hidden;
+  word-break: break-word;
+}
+.ship-message__body p { margin: 0 0 0.25em; }
+.ship-message__body p:last-child { margin-bottom: 0; }
+.ship-message__body code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  background: #1e1f22;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 0.85em;
+  color: #dbdee1;
+}
+.ship-message__image {
+  display: block;
+  margin-top: 8px;
+  max-width: 100%;
+  max-height: 160px;
+  width: auto;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.photo-collage__card--blog {
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1200 / 630;
+  background: #000;
+}
+.photo-collage__card--blog img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* scattered polaroid positions (desktop) */
+.photo-collage--desktop .photo-collage__piece--1 { width: 320px; left: 4%; top: -50px; transform: translate3d(0, var(--py, 0px), 0) rotate(-3deg); z-index: 3; }
+.photo-collage--desktop .photo-collage__piece--2 { width: 270px; right: 6%; top: -30px; transform: translate3d(0, var(--py, 0px), 0) rotate(2.5deg); z-index: 4; }
+.photo-collage--desktop .photo-collage__piece--3 { width: 300px; left: 8%; top: 300px; transform: translate3d(0, var(--py, 0px), 0) rotate(2deg); z-index: 2; }
+.photo-collage--desktop .photo-collage__piece--4 { width: 300px; min-height: 140px; left: 28%; top: 0px; transform: translate3d(0, var(--py, 0px), 0) rotate(-1.5deg); z-index: 5; }
+.photo-collage--desktop .photo-collage__piece--5 { width: 300px; left: 40%; top: 300px; transform: translate3d(0, var(--py, 0px), 0) rotate(1deg); z-index: 1; }
+.photo-collage--desktop .photo-collage__piece--6 { width: 330px; right: 12%; top: 220px; transform: translate3d(0, var(--py, 0px), 0) rotate(-2deg); z-index: 2; }
+.photo-collage--desktop .photo-collage__piece--7 { width: 340px; left: 52%; top: -45px; transform: translate3d(0, var(--py, 0px), 0) rotate(1.8deg); z-index: 6; }
+.photo-collage--mobile .photo-collage__card { display: none; }
+
+/* photo caption tooltip */
+.photo-caption {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  background: var(--color-primary);
+  color: var(--color-bg);
+  padding: 10px 14px;
+  max-width: 240px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.photo-caption.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.photo-caption__title {
+  font-family: var(--font-inconsolata);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+}
+.photo-caption__desc {
+  font-family: var(--font-polysans);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  margin-top: 3px;
+  opacity: 0.9;
+}
+
+/* logo soup */
+.logo-soup {
+  --logo-base: 30px;
+  font-size: var(--logo-base);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9em 1.2em;
+}
+@media (min-width: 768px) {
+  .logo-soup {
+    --logo-base: 44px;
+    gap: 1em 1.75em;
+  }
+}
+.logo-grid-cell {
+  position: relative;
+  flex: none;
+  display: block;
+}
+.logo-grid-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.logo-grid-img--wash {
+  filter: brightness(0) invert(1);
+}
+.logo-grid-img--brand {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.logo-grid-cell:hover .logo-grid-img--brand,
+.logo-grid-cell:focus-visible .logo-grid-img--brand {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-collage__piece {
+    will-change: auto;
+    transition: none;
+  }
+  .dphoto__layer--bw {
+    transition: none;
+  }
+  .logo-grid-img {
+    transition: none;
+  }
 }

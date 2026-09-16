@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getCurrentUserWithRole } from "@/lib/org";
+import MeSection from "../skin/MeSection";
+import PixelButton from "../skin/PixelButton";
 import {
   getLeaderboard,
   type LeaderboardBucket,
@@ -42,7 +44,7 @@ function RankCell({ rank }: { rank: number }) {
     );
   }
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center text-sm font-extrabold text-govuk-grey-4">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center text-sm font-extrabold text-pix-ink/45">
       {rank}
     </span>
   );
@@ -57,14 +59,14 @@ function Avatar({ name, image }: { name: string; image: string | null }) {
         alt=""
         width={40}
         height={40}
-        className="h-10 w-10 shrink-0 rounded-full border-2 border-govuk-grey-2 bg-govuk-grey-1 object-cover"
+        className="h-10 w-10 shrink-0 border-2 border-pix-ink/30 bg-pix-ink/10 object-cover"
       />
     );
   }
   return (
     <span
       aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-govuk-grey-2 bg-govuk-blue text-xs font-bold text-white"
+      className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-pix-purple bg-pix-purple/20 font-inconsolata text-xs font-bold text-pix-ink"
     >
       {initials(name)}
     </span>
@@ -81,7 +83,7 @@ function Row({
   return (
     <li
       className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 ${
-        isYou ? "border-l-4 border-[#f59e0b] bg-[#fff7e6]" : "border-l-4 border-transparent"
+        isYou ? "border-l-4 border-pix-yellow bg-pix-yellow/10" : "border-l-4 border-transparent"
       }`}
     >
       <span className="w-9 shrink-0 text-center">
@@ -91,13 +93,13 @@ function Row({
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 font-bold leading-tight">
           <span className="truncate">{entry.name}</span>
-          {isYou && <span className="govuk-tag govuk-tag--grey">You</span>}
+          {isYou && <span className="pix-tag border-pix-yellow text-pix-yellow">You</span>}
         </p>
-        <p className="text-xs text-govuk-grey-4">
+        <p className="font-inconsolata text-xs uppercase tracking-wide text-pix-ink/45">
           {entry.projectCount} {entry.projectCount === 1 ? "project" : "projects"}
         </p>
       </div>
-      <p className="shrink-0 text-sm font-extrabold tabular-nums text-govuk-black">
+      <p className="shrink-0 font-inconsolata text-sm font-bold tabular-nums text-pix-ink">
         {formatDuration(entry.seconds)}
       </p>
     </li>
@@ -123,10 +125,12 @@ export default async function LeaderboardPage({
   ];
 
   return (
-    <div>
+    <MeSection>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">Leaderboard</h1>
-        <p className="mt-1 text-sm text-govuk-grey-4">
+        <h1 className="font-pixel-hackers text-3xl leading-tight sm:text-4xl">
+          Leaderboard
+        </h1>
+        <p className="mt-2 text-sm text-pix-ink/55">
           Code time tracked on Hackatime for your accepted submissions.
         </p>
       </div>
@@ -134,7 +138,7 @@ export default async function LeaderboardPage({
       <div
         role="group"
         aria-label="Leaderboard time period"
-        className="mb-6 inline-flex rounded-lg border-2 border-govuk-grey-2 bg-white p-1"
+        className="mb-6 inline-flex border-2 border-pix-ink/25"
       >
         {buckets.map((b) => {
           const active = b.value === activeBucket;
@@ -143,10 +147,10 @@ export default async function LeaderboardPage({
               key={b.value}
               href={bucketLink(b.value)}
               aria-current={active ? "page" : undefined}
-              className={`rounded-md px-4 py-1.5 text-sm font-semibold no-underline transition-colors ${
+              className={`px-4 py-2 text-sm no-underline ${
                 active
-                  ? "bg-govuk-blue text-white"
-                  : "text-govuk-blue hover:bg-govuk-grey-1 hover:text-govuk-blue-hover"
+                  ? "bg-pix-yellow font-bold text-pix-void"
+                  : "font-inconsolata font-bold uppercase text-pix-ink/60 hover:bg-pix-ink/10 hover:text-pix-ink"
               }`}
             >
               {b.label}
@@ -156,23 +160,15 @@ export default async function LeaderboardPage({
       </div>
 
       {entries.length === 0 ? (
-        <div className="game-box text-center">
-          <p className="mb-4 text-govuk-grey-4">
+        <div className="pix-card px-4 py-12 text-center">
+          <p className="mx-auto mb-5 max-w-md text-pix-ink/60">
             No accepted submissions yet. Submit your project and link Hackatime
             to start climbing the board.
           </p>
-          <Link
-            href="/me/projects"
-            className="govuk-button !bg-[#ff902f] !shadow-none"
-          >
-            Go to projects
-          </Link>
+          <PixelButton href="/me/projects">go to projects</PixelButton>
         </div>
       ) : (
-        <ol
-          className="divide-y divide-govuk-grey-2 rounded-xl border border-govuk-grey-2 bg-white"
-          role="list"
-        >
+        <ol className="pix-card divide-y divide-pix-ink/10" role="list">
           {entries.map((entry) => (
             <Row
               key={entry.userId}
@@ -182,6 +178,6 @@ export default async function LeaderboardPage({
           ))}
         </ol>
       )}
-    </div>
+    </MeSection>
   );
 }

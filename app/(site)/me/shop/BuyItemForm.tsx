@@ -35,11 +35,13 @@ export default function BuyItemForm({
 
   if (state?.ok && state.trackUrl) {
     return (
-      <div className="govuk-notification-banner govuk-notification-banner--success" role="alert">
-        <p className="font-bold">Your order is in!</p>
-        <p>{state.ok}</p>
-        <Link href={state.trackUrl} className="govuk-button mt-3">
-          Track
+      <div className="border-2 border-pix-yellow bg-pix-yellow/10 px-4 py-3" role="alert">
+        <p className="font-inconsolata font-bold uppercase text-pix-yellow">
+          Your order is in!
+        </p>
+        <p className="text-sm text-pix-ink/80">{state.ok}</p>
+        <Link href={state.trackUrl} className="pix-link mt-2 inline-block font-inconsolata text-sm font-bold uppercase">
+          Track →
         </Link>
       </div>
     );
@@ -58,13 +60,17 @@ export default function BuyItemForm({
   return (
     <div>
       {state?.error && (
-        <div className="govuk-notification-banner govuk-notification-banner--error mb-4" role="alert">
-          <p className="font-bold">{state.error}</p>
+        <div className="mb-3 border-2 border-pix-magenta bg-pix-magenta/10 px-3 py-2" role="alert">
+          <p className="font-inconsolata text-sm font-bold uppercase text-pix-magenta">
+            {state.error}
+          </p>
         </div>
       )}
       {state?.ok && !state.trackUrl && (
-        <div className="govuk-notification-banner govuk-notification-banner--success" role="alert">
-          <p className="font-bold">{state.ok}</p>
+        <div className="mb-3 border-2 border-pix-yellow bg-pix-yellow/10 px-3 py-2">
+          <p className="font-inconsolata text-sm font-bold uppercase text-pix-yellow">
+            {state.ok}
+          </p>
         </div>
       )}
       <form action={action} className="flex items-end gap-2">
@@ -72,7 +78,7 @@ export default function BuyItemForm({
         <div>
           <label
             htmlFor={`qty-${itemId}`}
-            className="mb-1 block text-xs font-semibold text-govuk-grey-4"
+            className="mb-1 block font-inconsolata text-xs font-bold uppercase text-pix-ink/50"
           >
             Qty
           </label>
@@ -82,7 +88,7 @@ export default function BuyItemForm({
             value={qty}
             onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
             disabled={pending || requiresPassport || atLimit || !inStock}
-            className="border-2 border-govuk-black bg-white px-2 py-1.5 text-sm"
+            className="pix-field w-auto px-2 py-1 text-sm"
           >
             {[...Array(maxQty)].map((_, i) => (
               <option key={i + 1} value={i + 1}>
@@ -91,25 +97,27 @@ export default function BuyItemForm({
             ))}
           </select>
         </div>
-        <button type="submit" className="govuk-button" disabled={!canBuy}>
-          {pending ? "Buying..." : `Buy for ${total} credits`}
+        <button type="submit" className="pix-btn pix-btn--sm" disabled={!canBuy}>
+          <span className="pix-btn__label">
+            {pending ? "Buying..." : `Buy for ${total} credits`}
+          </span>
         </button>
       </form>
       {!pending && (
         <>
-          {!inStock && <p className="mt-2 text-sm text-govuk-grey-4">{itemName} is out of stock.</p>}
+          {!inStock && <p className="mt-2 text-sm text-pix-ink/50">{itemName} is out of stock.</p>}
           {inStock && atLimit && (
-            <p className="mt-2 text-sm text-govuk-grey-4">
+            <p className="mt-2 text-sm text-pix-ink/50">
               You&apos;ve reached the limit for {itemName}.
             </p>
           )}
           {inStock && !atLimit && !hasActiveOrder && balance < total && (
-            <p className="mt-2 text-sm text-govuk-grey-4">
+            <p className="mt-2 text-sm text-pix-ink/50">
               You need {total - balance} more credit{total - balance === 1 ? "" : "s"}.
             </p>
           )}
           {requiresPassport && hasActiveOrder && (
-            <p className="mt-2 text-sm text-govuk-grey-4">
+            <p className="mt-2 text-sm text-pix-ink/50">
               You already have a passport on the way.
             </p>
           )}

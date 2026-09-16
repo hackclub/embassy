@@ -1,11 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore, useState } from "react";
+import {
+  getAnalyticsConsent,
+  setAnalyticsConsent,
+  type AnalyticsConsent,
+} from "@/lib/analytics-consent";
+
+const subscribe = () => () => {};
 
 export default function CookieBanner() {
-  const [visible, setVisible] = useState(true);
+  // cookie is browser-only: server snapshot stays "undecided" so the banner is
+  // prerendered, then the client snapshot hides it if a choice already exists
+  const consent = useSyncExternalStore(
+    subscribe,
+    () => getAnalyticsConsent(),
+    () => null,
+  );
+  const [dismissed, setDismissed] = useState(false);
 
-  if (!visible) return null;
+  if (dismissed || consent !== null) return null;
+
+  const choose = (value: AnalyticsConsent) => {
+    setAnalyticsConsent(value);
+    setDismissed(true);
+  };
 
   return (
     <div
@@ -23,14 +42,11 @@ export default function CookieBanner() {
           you use this service and make improvements.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
-          <button
-            onClick={() => setVisible(false)}
-            className="govuk-button"
-          >
+          <button onClick={() => choose("granted")} className="govuk-button">
             Accept analytics cookies
           </button>
           <button
-            onClick={() => setVisible(false)}
+            onClick={() => choose("denied")}
             className="govuk-button govuk-button--secondary"
           >
             Reject analytics cookies

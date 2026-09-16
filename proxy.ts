@@ -3,7 +3,6 @@ import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { isAuthBypassEnabled } from "@/lib/bypass";
 
-// matched per path segment (not raw prefix), so "/track" won't match "/trackable-admin"
 const PUBLIC_PATHS = [
   // APIs do their own auth (keys, 401 JSON, rate limits)
   "/api/auth",
@@ -11,8 +10,6 @@ const PUBLIC_PATHS = [
   "/api/feedback",
   "/api/orders",
   // Public pages
-  "/faq",
-  "/how-it-works",
   "/submit",
   "/vote",
   "/track",
@@ -23,7 +20,6 @@ const PUBLIC_PATHS = [
   "/sitemap.xml",
 ];
 
-// static assets in /public are meant to be public
 const STATIC_ASSET_PATTERN = /\.(png|jpe?g|gif|svg|ico|webp|avif|css|js|map|txt|xml|json|woff2?|otf|ttf|eot)$/i;
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;

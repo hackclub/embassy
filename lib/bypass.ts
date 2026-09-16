@@ -27,3 +27,18 @@ export function isAuthBypassEnabled(): boolean {
 export function isBypassUser(userId: string): boolean {
   return isAuthBypassEnabled() && userId === BYPASS_USER_ID;
 }
+
+// Dev-only: ADMIN_BYPASS_ROLE=<PARTICIPANT|ORGANIZER|ADMIN|SUPERADMIN>
+// overrides the synthetic bypass user's role so permission gates can be
+// exercised without a real session. Defaults to SUPERADMIN.
+export function bypassRole(): "PARTICIPANT" | "ORGANIZER" | "ADMIN" | "SUPERADMIN" {
+  const raw = (process.env.ADMIN_BYPASS_ROLE ?? "").trim().toUpperCase();
+  if (
+    raw === "PARTICIPANT" ||
+    raw === "ORGANIZER" ||
+    raw === "ADMIN" ||
+    raw === "SUPERADMIN"
+  )
+    return raw;
+  return "SUPERADMIN";
+}

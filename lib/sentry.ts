@@ -53,6 +53,24 @@ function scrubPII(data: unknown): Record<string, unknown> | string | undefined {
   return undefined;
 }
 
+function scrubEventRequest(request: Record<string, unknown> | undefined) {
+  if (!request) return request;
+  const next = { ...request } as Record<string, unknown>;
+  if (next.headers && typeof next.headers === "object") {
+    const headers = { ...(next.headers as Record<string, unknown>) };
+    for (const h of ["cookie", "authorization", "x-api-key", "x-forwarded-for", "x-real-ip"]) {
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === h) delete headers[key];
+      }
+    }
+    next.headers = scrubPII(headers);
+  }
+  if (typeof next.cookies === "object" && next.cookies) {
+    delete next.cookies;
+  }
+  return next;
+}
+
 export function initSentry() {
   if (!SENTRY_DSN) {
     console.warn("[Sentry] SENTRY_DSN not set, skipping Sentry initialization");
@@ -64,10 +82,16 @@ export function initSentry() {
     environment: ENVIRONMENT,
     tracesSampleRate: ENVIRONMENT === "production" ? 0.1 : 1.0,
     debug: ENVIRONMENT === "development",
+    // Strip credential/PII headers by NAME (not pattern-accident) before the
+    // request object is scrubbed; see security.md #8.
     beforeSend(event) {
-      // Scrub PII from event
       if (event.request) {
-        event.request = scrubPII(event.request) as typeof event.request;
+        event.request = scrubEventRequest(
+          event.request as unknown as Record<string, unknown>,
+        ) as typeof event.request;
+      }
+      if (typeof event.message === "string") {
+        event.message = scrubPII(event.message) as string;
       }
       if (event.extra) {
         event.extra = scrubPII(event.extra) as typeof event.extra;
@@ -81,10 +105,24 @@ export function initSentry() {
       }
       return event;
     },
+    // Auto-generated breadcrumbs (Console/Http/Prisma) can capture raw args,
+    // URLs and log lines, so scrub them too — the custom addSentryBreadcrumb
+    // scrubber alone doesn't cover these.
+    beforeBreadcrumb(breadcrumb) {
+      if (typeof breadcrumb.message === "string") {
+        breadcrumb.message = scrubPII(breadcrumb.message) as string;
+      }
+      if (breadcrumb.data) {
+        breadcrumb.data = scrubPII(breadcrumb.data) as Record<string, unknown>;
+      }
+      return breadcrumb;
+    },
     beforeSendTransaction(transaction) {
       // Scrub PII from transaction
       if (transaction.request) {
-        transaction.request = scrubPII(transaction.request) as typeof transaction.request;
+        transaction.request = scrubEventRequest(
+          transaction.request as unknown as Record<string, unknown>,
+        ) as typeof transaction.request;
       }
       return transaction;
     },

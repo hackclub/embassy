@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { generateApiKeyWithHash, getCurrentUserWithRole, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
+import { auditLog } from "@/lib/audit";
 import { isBypassUser } from "@/lib/bypass";
+import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
 import { adjustCredits } from "@/lib/services/credits.service";
 import { deliverOrderEmail, processEmailQueue } from "@/lib/services/email.service";
 import { isAirtableConfigured } from "@/lib/airtable";
@@ -112,6 +114,15 @@ export async function addOrganizerAction(
     return { error: "Something went wrong registering this organizer." };
   }
 
+  await auditLog({
+    entityType: "Org",
+    entityId: slug,
+    action: "ORGANIZER_REGISTERED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    description: `Registered ${parsed.data.email} as organizer of ${parsed.data.orgName} (${slug})`,
+  });
+
   revalidatePath("/admin");
   return {
     ok: `Registered ${parsed.data.email} as an organizer of ${parsed.data.orgName}.`,
@@ -147,17 +158,49 @@ export async function setRoleAction(
   if (!target) {
     return { error: "No account found with that email." };
   }
-  if (target.id === actor.id) {
-    return { error: "You cannot change your own role." };
+
+  const newRole = parsed.data.role as Role;
+  const previousRole = target.role;
+
+  // Never let the last real superadmin be demoted (lockout guard). An
+  // env-escalated superadmin can be set in the DB because the env var keeps
+  // them an admin regardless.
+  const actorIsEnvSuper = isSuperadminEmail(actor.email);
+  if (
+    previousRole === "SUPERADMIN" &&
+    newRole !== "SUPERADMIN" &&
+    !isSuperadminEmail(target.email)
+  ) {
+    const otherSupers = await prisma.user.count({
+      where: { role: "SUPERADMIN", id: { not: target.id } },
+    });
+    if (otherSupers === 0 && !actorIsEnvSuper) {
+      return {
+        error:
+          "This is the last superadmin — promote another account first so admin access isn't lost.",
+      };
+    }
   }
 
   await prisma.user.update({
     where: { id: target.id },
-    data: { role: parsed.data.role as Role },
+    data: { role: newRole },
+  });
+
+  await auditLog({
+    entityType: "User",
+    entityId: target.id,
+    action: "ROLE_CHANGED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { role: previousRole },
+    afterValue: { role: newRole },
+    description: `Role changed: ${previousRole} → ${newRole} for ${parsed.data.email}`,
   });
 
   revalidatePath("/admin");
-  return { ok: `Set ${parsed.data.email} to ${parsed.data.role}.` };
+  revalidatePath(`/admin/users/${target.id}`);
+  return { ok: `Set ${parsed.data.email} to ${newRole}.` };
 }
 
 const issuePassportSchema = z.object({
@@ -209,9 +252,7 @@ export async function issuePassportAdminAction(
   });
   if (!ysws) return { error: "No YSWS found for this org." };
 
-  const recipientToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
+  const token = await newRecipientToken();
 
   const order = await prisma.passportOrder.create({
     data: {
@@ -225,7 +266,6 @@ export async function issuePassportAdminAction(
       createdByUserId: linkedUser?.id ?? null,
       recipientName: parsed.data.recipientName.trim(),
       recipientEmail: email,
-      recipientToken,
       recipients: {
         create: {
           email,
@@ -235,8 +275,19 @@ export async function issuePassportAdminAction(
       },
     },
   });
+  await storeRecipientToken(order.id, token);
 
   await deliverOrderEmail(order.id, "created");
+
+  await auditLog({
+    entityType: "PassportOrder",
+    entityId: order.id,
+    action: "ORDER_CREATED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    afterValue: { recipientName: parsed.data.recipientName, recipientEmail: email },
+    description: `Passport order created for ${parsed.data.recipientName}`,
+  });
 
   revalidatePath("/admin");
   revalidatePath("/dashboard");
@@ -305,7 +356,18 @@ export async function adjustCreditsAction(
     return { error: "Something went wrong adjusting credits." };
   }
 
+  await auditLog({
+    entityType: "User",
+    entityId: target.id,
+    action: "CREDITS_ADJUSTED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    afterValue: { amount, reason: parsed.data.description },
+    description: `${sign}${amount} credits to ${target.name ?? target.email}: ${parsed.data.description}`,
+  });
+
   revalidatePath(`/admin/users/${target.id}`);
+  revalidatePath("/admin/activity");
   return {
     ok: `${sign}${amount} credits applied to ${target.name ?? target.email}.`,
   };

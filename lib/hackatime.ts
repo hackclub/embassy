@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { isBypassUser } from "@/lib/bypass";
 import { encryptPII, decryptPII } from "@/lib/encryption";
+import { redis } from "@/lib/redis";
 
 const HACKATIME = {
   authorizeUrl: "https://hackatime.hackclub.com/oauth/authorize",
@@ -8,6 +9,7 @@ const HACKATIME = {
   meUrl: "https://hackatime.hackclub.com/api/v1/authenticated/me",
   hoursUrl: "https://hackatime.hackclub.com/api/v1/authenticated/hours",
   projectsUrl: "https://hackatime.hackclub.com/api/v1/authenticated/projects",
+  statsUrl: "https://hackatime.hackclub.com/api/v1/users/{username}/stats",
 } as const;
 
 export const HACKATIME_STATE_COOKIE = "hackatime_oauth_state";
@@ -132,6 +134,29 @@ export async function fetchTotalHours(token: string): Promise<number | null> {
     const seconds = Number(data.total_seconds);
     if (!Number.isFinite(seconds)) return null;
     return Math.floor((seconds / 3600) * 100) / 100;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchDayHours(
+  token: string,
+  date: string,
+): Promise<number | null> {
+  try {
+    const url = `${HACKATIME.hoursUrl}?${new URLSearchParams({
+      start_date: date,
+      end_date: date,
+    })}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { total_seconds?: unknown };
+    const seconds = Number(data.total_seconds);
+    if (!Number.isFinite(seconds)) return null;
+    return seconds;
   } catch {
     return null;
   }
@@ -327,6 +352,117 @@ export async function getHackatimeHours(
   } catch {
     return null;
   }
+}
+
+export type ProjectStat = { totalSeconds: number; topLanguage: string };
+
+export async function getProjectStatsMap(
+  hackatimeUid: string,
+  token: string,
+  hackatimeProjects: string[],
+): Promise<Map<string, ProjectStat> | null> {
+  const names = [...new Set(hackatimeProjects.filter(Boolean))];
+  if (names.length === 0) return null;
+  const results = await Promise.all(
+    names.map((name) => getSingleProjectStats(hackatimeUid, token, name)),
+  );
+  const map = new Map<string, ProjectStat>();
+  results.forEach((r, i) => {
+    const name = names[i];
+    if (r && name) map.set(name, r);
+  });
+  return map.size > 0 ? map : null;
+}
+
+async function getSingleProjectStats(
+  hackatimeUid: string,
+  token: string,
+  project: string,
+): Promise<ProjectStat | null> {
+  const cacheKey = `hackatime:stat:${hashString(hackatimeUid)}:${hashString(project)}`;
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed.totalSeconds === "number") {
+          return {
+            totalSeconds: parsed.totalSeconds,
+            topLanguage: String(parsed.topLanguage ?? ""),
+          };
+        }
+      } catch {
+        // fall through
+      }
+    }
+  } catch {
+    // ignore redis errors
+  }
+
+  try {
+    const params = new URLSearchParams({
+      features: "languages,projects",
+      filter_by_project: project,
+    });
+    const url =
+      HACKATIME.statsUrl.replace("{username}", encodeURIComponent(hackatimeUid)) +
+      `?${params.toString()}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as Record<string, unknown>;
+    const summary = ((json.data as Record<string, unknown>) ??
+      json) as Record<string, unknown>;
+
+    const projects = Array.isArray(summary.projects)
+      ? (summary.projects as Array<Record<string, unknown>>)
+      : [];
+    const entry = projects.find(
+      (p) => p.name === project && typeof p.total_seconds === "number",
+    );
+    const totalSeconds =
+      typeof entry?.total_seconds === "number"
+        ? entry.total_seconds
+        : typeof summary.unique_total_seconds === "number"
+          ? summary.unique_total_seconds
+          : 0;
+
+    const langs = Array.isArray(summary.languages)
+      ? (summary.languages as Array<Record<string, unknown>>)
+          .filter(
+            (l) =>
+              typeof l.name === "string" &&
+              typeof l.total_seconds === "number",
+          )
+          .sort(
+            (a, b) =>
+              (b.total_seconds as number) - (a.total_seconds as number),
+          )
+      : [];
+    const topLanguage = (langs[0]?.name as string) ?? "";
+
+    const result: ProjectStat = { totalSeconds, topLanguage };
+    try {
+      await redis.set(cacheKey, JSON.stringify(result), "EX", 300);
+    } catch {
+      // ignore redis errors
+    }
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+function hashString(s: string): string {
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) {
+    const char = s.charCodeAt(i);
+    hash = (hash << 5) - hash + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash).toString(36);
 }
 
 export async function getProjectHackatimeHours(
