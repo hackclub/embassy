@@ -1049,6 +1049,91 @@ details[open] .faq-answer {
   outline-offset: 3px;
 }
 
+/* GOV.UK green for /me's primary actions; retain the staggered pixel effect. */
+.me-primary-actions .pix-btn {
+  --pixel-color: #00703c;
+  --pixel-color-hover: #005a30;
+  --label-color: #fff;
+  --label-color-hover: #fff;
+  background: #00703c;
+}
+
+/* GOV.UK-at-rest tabs for /me: plain blue links with no boxes or rules;
+   the underline appears only on hover/focus (with the pixel wash), the
+   active page keeps a heavier black bar. Rest-state palette is pure
+   GOV.UK: black text, #1d70b8 links, yellow focus. */
+.me-tabs .pix-tab {
+  --pixel-color: rgba(0, 0, 0, 0.06);
+  --pixel-color-hover: rgba(0, 0, 0, 0.1);
+  position: relative;
+  font-family: var(--font-polysans), sans-serif;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  color: #1d70b8;
+  padding: 0.375rem 0.125rem;
+  border: 0;
+  border-bottom: 0.25rem solid transparent;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.me-tabs .pix-tab:hover,
+.me-tabs .pix-tab:focus-visible {
+  color: #0b0c0c;
+  text-decoration: underline;
+  text-decoration-thickness: 0.0625rem;
+  text-underline-offset: 0.25rem;
+}
+/* current page never re-gains the underline, even hovered */
+.me-tabs .pix-tab-active:hover,
+.me-tabs .pix-tab-active:focus-visible {
+  text-decoration: none;
+}
+.me-tabs .pix-tab-active,
+.me-tabs .pix-tab[aria-current="page"] {
+  color: #0b0c0c;
+  background: transparent;
+  text-decoration: none;
+  border-bottom-color: #0b0c0c;
+}
+.me-tabs .pix-tab:focus-visible {
+  outline: 3px solid #fd0;
+  outline-offset: 0;
+}
+
+/* …restoring the Embassy half: the staggered pixel wash on hover. The
+   overlay is pixel-driven (same engine as .pix-btn), CSS-only here. */
+.me-tabs .pix-tab[data-pixel-wash="on"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(
+    var(--pixel-color) 0% 25%,
+    transparent 0% 50%
+  );
+  background-size: 12px 12px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: -1;
+  pointer-events: none;
+}
+.me-tabs .pix-tab[data-pixel-wash="on"]:hover::after,
+.me-tabs .pix-tab[data-pixel-wash="on"]:focus-visible::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me-tabs .pix-tab {
+    transition: none;
+  }
+  .me-tabs .pix-tab[data-pixel-wash="on"]::after {
+    transition: none;
+  }
+}
+
 /* cards on the dark side: hard 2px cream borders, no rounding */
 .pix-card {
   background: #161318;
@@ -1191,6 +1276,204 @@ details[open] .faq-answer {
 .gl-modal--journal .gl-close:focus-visible {
   box-shadow: 0 0 0 2px rgba(36, 26, 14, 0.5);
 }
+/* …the edit dialog rides the same paper sheet: transparent ink-on-cream
+   fields, hard dashed rules, sheet-language buttons. No markup change —
+   the dark-chrome gl-* controls are restyled inside the journal variant. */
+.gl-modal--journal .gl-field {
+  gap: 4px;
+}
+.gl-modal--journal .gl-label {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6b5d4a;
+}
+.gl-modal--journal .gl-input,
+.gl-modal--journal .gl-textarea,
+.gl-modal--journal .gl-select {
+  background: transparent;
+  color: #241a0e;
+  border: none;
+  border-bottom: 2px solid rgba(36, 26, 14, 0.3);
+  border-radius: 0;
+  padding: 6px 0;
+}
+.gl-modal--journal .gl-input::placeholder,
+.gl-modal--journal .gl-textarea::placeholder {
+  color: rgba(36, 26, 14, 0.35);
+}
+.gl-modal--journal .gl-input:hover,
+.gl-modal--journal .gl-textarea:hover,
+.gl-modal--journal .gl-select:hover {
+  border-bottom-color: rgba(36, 26, 14, 0.55);
+}
+.gl-modal--journal .gl-input:focus,
+.gl-modal--journal .gl-textarea:focus,
+.gl-modal--journal .gl-select:focus {
+  border-bottom-color: var(--color-pix-void);
+  box-shadow: none;
+}
+.gl-modal--journal .gl-hint {
+  color: rgba(36, 26, 14, 0.55);
+}
+.gl-modal--journal .gl-footer {
+  border-top: 2px dashed rgba(36, 26, 14, 0.35);
+  padding-top: 14px;
+}
+.gl-modal--journal .gl-btn-primary,
+.gl-modal--journal .gl-btn-ghost,
+.gl-modal--journal .gl-btn-quiet,
+.gl-modal--journal .gl-btn-danger {
+  border-radius: 0;
+  font-family: var(--font-inconsolata), monospace;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.gl-modal--journal .gl-btn-primary {
+  background: var(--color-pix-void);
+  color: var(--color-pix-ink);
+  border: 2px solid var(--color-pix-void);
+}
+.gl-modal--journal .gl-btn-primary:hover {
+  background: var(--color-pix-purple);
+  border-color: var(--color-pix-purple);
+}
+.gl-modal--journal .gl-btn-ghost,
+.gl-modal--journal .gl-btn-quiet {
+  background: transparent;
+  color: rgba(36, 26, 14, 0.7);
+  border: none;
+}
+.gl-modal--journal .gl-btn-ghost:hover,
+.gl-modal--journal .gl-btn-quiet:hover {
+  color: var(--color-pix-purple);
+}
+.gl-modal--journal .gl-btn-danger {
+  background: transparent;
+  color: var(--color-pix-magenta);
+  border: none;
+}
+.gl-modal--journal .gl-btn-danger:hover {
+  opacity: 0.75;
+}
+.gl-modal--journal .gl-error {
+  color: var(--color-pix-magenta);
+}
+/* Edit-project receipt. Scoped separately so journal and boarding cards stay intact. */
+.gl-modal.gl-modal--ticket {
+  max-width: 38rem;
+  padding: 32px clamp(20px, 5vw, 36px);
+  background: #fffbf1;
+  font-family: var(--font-inconsolata), monospace;
+  /* Punched paper edges; generous padding keeps controls clear of the mask. */
+  mask:
+    radial-gradient(circle at 6px 0, transparent 4px, #000 4.5px)
+      top / 12px 51% repeat-x,
+    radial-gradient(circle at 6px 100%, transparent 4px, #000 4.5px)
+      bottom / 12px 51% repeat-x;
+}
+.project-ticket-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding-bottom: 16px;
+  margin-bottom: 20px;
+  border-bottom: 2px dashed #6b5d4a;
+  color: #6b5d4a;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.project-ticket-reference {
+  overflow-wrap: anywhere;
+}
+.gl-modal--ticket .gl-title {
+  font-family: var(--font-pixel-hackers), monospace;
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  line-height: 1.2;
+}
+.gl-modal--ticket .gl-form {
+  gap: 20px;
+}
+.gl-modal--ticket .gl-input,
+.gl-modal--ticket .gl-textarea,
+.gl-modal--ticket .gl-select {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.gl-modal--ticket input[name="title"] {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.gl-modal--ticket .gl-label span,
+.gl-modal--ticket .gl-form .text-pix-ink\/50 {
+  color: #6b5d4a;
+  opacity: 1;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.gl-modal--ticket .gl-btn-primary {
+  margin-top: 8px;
+  width: 100%;
+  justify-content: center;
+}
+.gl-modal--ticket .gl-btn-danger,
+.gl-modal--ticket .gl-error,
+.gl-modal--ticket .gl-form [role="alert"] {
+  color: #a12622;
+}
+.gl-modal--ticket button[aria-label="Remove image"] {
+  background: #a12622;
+}
+.gl-modal--ticket :is(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid #241a0e;
+  outline-offset: 3px;
+}
+
+/* Larger reading and writing type in the journal and edit-project popups only. */
+.gl-modal--journal :is(.jrnl-body, .jrnl-md, .jrnl-project),
+.gl-modal--ticket :is(.gl-input, .gl-textarea, .gl-select) {
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+.gl-modal--ticket input[name="title"] {
+  font-size: 1.5rem;
+}
+.gl-modal--journal :is(.jrnl-meta-label, .jrnl-for .jrnl-meta-label, .jrnl-tab),
+.gl-modal--ticket :is(.gl-label, .project-ticket-meta) {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+}
+.gl-modal--journal :is(.jrnl-tools-note, .jrnl-count, .jrnl-empty, .jrnl-error),
+.gl-modal--ticket :is(.gl-hint, .gl-error, .gl-label span, .text-pix-ink\/50) {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.gl-modal--journal :is(.jrnl-tools-note, .jrnl-count, .jrnl-empty) {
+  color: #6b5d4a;
+}
+.gl-modal--journal .jrnl-count[data-ready="true"] {
+  color: #0f6a3d;
+}
+.gl-modal--journal :is(.jrnl-submit, .jrnl-tools button),
+.gl-modal--ticket :is(.gl-btn-primary, .gl-btn-ghost, .gl-btn-quiet, .gl-btn-danger) {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.gl-modal--journal .jrnl-tools button {
+  color: #241a0e;
+}
+.gl-modal--journal .jrnl-tools button:hover {
+  color: #00703c;
+}
+
 .gl-head {
   display: flex;
   align-items: flex-start;
@@ -1681,16 +1964,6 @@ body.menu-open .mobile-menu-btn {
 }
 .pix-on-cream .pix-link:hover {
   color: #000000;
-}
-.pix-on-cream .pix-tab {
-  color: rgba(0, 0, 0, 0.78);
-}
-.pix-on-cream .pix-tab:hover {
-  color: #000000;
-  background: rgba(0, 0, 0, 0.06);
-}
-.pix-on-cream .pix-tab:focus-visible {
-  outline-color: var(--color-pix-purple);
 }
 .pix-on-cream .pix-check {
   border-color: rgba(0, 0, 0, 0.5);
@@ -2487,6 +2760,143 @@ body.menu-open .mobile-menu-btn {
 }
 .jrnl-tools [role="alert"] {
   color: #b3005e;
+}
+
+.jrnl-lapse {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.jrnl-lapse button {
+  font-family: var(--font-inconsolata), monospace;
+}
+
+.jrnl-lapse-selected {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jrnl-lapse-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid #241a0e;
+  background: #241a0e;
+  color: #fffbf1;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 6px;
+}
+
+.jrnl-lapse-chip button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.jrnl-lapse-panel {
+  flex-basis: 100%;
+  border: 2px dashed rgba(36, 26, 14, 0.35);
+  background: rgba(255, 251, 241, 0.6);
+  padding: 10px;
+}
+
+.jrnl-lapse-note {
+  margin: 0;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #241a0e;
+}
+
+.jrnl-lapse-note a {
+  color: #00703c;
+  font-weight: 700;
+}
+
+.jrnl-lapse-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+}
+
+.jrnl-lapse-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  border: 2px solid rgba(36, 26, 14, 0.35);
+  background: #fffbf1;
+  padding: 6px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jrnl-lapse-card img,
+.jrnl-lapse-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #241a0e;
+  color: #fffbf1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+
+.jrnl-lapse-card--on {
+  border-color: #00703c;
+  box-shadow: 3px 3px 0 rgba(0, 112, 60, 0.9);
+}
+
+.jrnl-lapse-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #241a0e;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.jrnl-lapse-meta {
+  font-size: 0.65rem;
+  color: rgba(36, 26, 14, 0.6);
+}
+
+.jrnl-lapse-more {
+  margin-top: 8px;
+  border: 2px solid #241a0e;
+  background: transparent;
+  padding: 6px 12px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.jrnl-lapse-card:focus-visible,
+.jrnl-lapse-more:focus-visible {
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
 }
 
 .jrnl-count {

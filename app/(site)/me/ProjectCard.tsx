@@ -142,7 +142,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
             <div
               className={
                 modern
-                  ? `gl-modal${dialog === "journal" ? " gl-modal--wide gl-modal--journal" : ""}`
+                  ? `gl-modal${dialog !== "submit" ? " gl-modal--wide gl-modal--journal" : ""}${dialog === "edit" ? " gl-modal--ticket" : ""}`
                   : "pix-popup"
               }
               role="dialog"
@@ -156,6 +156,11 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               }
               onClick={(e) => e.stopPropagation()}
             >
+              {dialog === "edit" && (
+                <div className="project-ticket-meta">
+                  <span className="project-ticket-reference">Project no. {project.id.slice(-6).toUpperCase()}</span>
+                </div>
+              )}
               {dialog !== "journal" && (
                 <div
                   className={

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import PixelButton from "./skin/PixelButton";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
 import {
   createProjectAction,
@@ -113,7 +114,7 @@ export default function ProjectForm({
             (you can add one later)
           </span>
         </label>
-        <textarea
+        <AutoGrowTextarea
           id={`project-description-${projectId ?? "new"}`}
           name="description"
           rows={4}
@@ -224,7 +225,7 @@ export default function ProjectForm({
         <label htmlFor={`project-ai-${projectId ?? "new"}`} className={labelCls}>
           AI declaration <span className="font-normal text-pix-ink/50">{muted}</span>
         </label>
-        <textarea
+        <AutoGrowTextarea
           id={`project-ai-${projectId ?? "new"}`}
           name="aiDeclaration"
           rows={3}

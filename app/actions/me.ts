@@ -6,6 +6,13 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { newRecipientToken } from "@/lib/recipient-token";
+import type { Prisma } from "@/generated/prisma/client";
+import { resolveLapseEvidence } from "@/lib/journal-lapse";
+import {
+  saveJournalWithTime,
+  type JournalClaimStatus,
+} from "@/lib/journal-time";
+import { SubmissionAccountingError } from "@/lib/submission-accounting";
 import { buyItemInTx, lockUserPurchases, ShopError } from "@/lib/services/shop.service";
 
 export type MeFormState = { error?: string; ok?: string } | undefined;
@@ -60,6 +67,23 @@ const imageUrlList = z
   .max(4, "Attach at most 4 images")
   .default([]);
 
+// Lapse attachments arrive either as one comma-joined hidden field (the
+// picker) or as repeated fields. IDs are opaque to us; the shape is all we
+// validate here, and only resolved IDs become review evidence.
+const selectedLapseIds = z
+  .union([z.string(), z.array(z.string())])
+  .nullish()
+  .transform((v) => {
+    if (v === null || v === undefined) return [] as string[];
+    const raw = Array.isArray(v) ? v : v.split(",");
+    return [...new Set(raw.map((id) => id.trim()).filter(Boolean))];
+  })
+  .refine((ids) => ids.length <= 8, "Attach at most 8 lapses")
+  .refine(
+    (ids) => ids.every((id) => id.length <= 64 && /^[A-Za-z0-9_-]+$/.test(id)),
+    "Invalid Lapse selection.",
+  );
+
 const journalTitleFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -81,6 +105,7 @@ const journalSchema = z.object({
     .min(10, "Write at least 10 characters")
     .max(5000, "Entry is too long (maximum 5000 characters)"),
   imageUrls: imageUrlList.optional().default([]),
+  lapseIds: selectedLapseIds,
 });
 
 async function createProjectData(formData: FormData) {
@@ -184,6 +209,7 @@ async function createJournalData(formData: FormData) {
     title: formData.get("title"),
     content: formData.get("content"),
     imageUrls: formData.getAll("imageUrls").filter((v) => typeof v === "string" && v.length > 0),
+    lapseIds: formData.get("lapseIds") ?? formData.getAll("lapseIds"),
   });
   if (!parsed.success) {
     return {
@@ -205,8 +231,28 @@ async function createJournalData(formData: FormData) {
       content: parsed.data.content,
       entryDate: new Date(),
       imageUrls: parsed.data.imageUrls,
+      lapseIds: parsed.data.lapseIds,
     },
   } as const;
+}
+
+function claimMessage(capturedSeconds: number | null, status: JournalClaimStatus): string {
+  switch (status) {
+    case "claimed": {
+      const minutes = Math.floor((capturedSeconds ?? 0) / 60);
+      return minutes > 0
+        ? `${minutes} ${minutes === 1 ? "minute" : "minutes"} claimed from Hackatime.`
+        : "under a minute claimed from Hackatime.";
+    }
+    case "nothing-new":
+      return "no new tracked time to claim.";
+    case "no-project":
+      return "link a Hackatime project to start claiming tracked time.";
+    case "unlinked":
+      return "link Hackatime to start claiming tracked time.";
+    case "unavailable":
+      return "Hackatime couldn't be read, so nothing was claimed — your next entry picks it up.";
+  }
 }
 
 export async function createJournalAction(
@@ -219,13 +265,24 @@ export async function createJournalAction(
   const parsed = await createJournalData(formData);
   if ("error" in parsed) return { error: parsed.error };
 
-  await prisma.journalEntry.create({
-    data: { userId: user.id, ...parsed.data },
-  });
+  // Lapse is additive evidence: resolve a frozen snapshot, but never block
+  // the journal on Lapse availability — IDs alone still save.
+  const { evidence } = await resolveLapseEvidence(user.id, parsed.data.lapseIds);
+
+  let entry;
+  try {
+    entry = await saveJournalWithTime(user.id, {
+      ...parsed.data,
+      lapseEvidence: evidence,
+    });
+  } catch (error) {
+    return { error: error instanceof SubmissionAccountingError ? error.message : "Couldn't save your journal. Your time was not claimed; please retry." };
+  }
 
   revalidatePath("/me/journal");
+  revalidatePath("/me/projects");
   revalidatePath("/me");
-  return { ok: "Journal entry added." };
+  return { ok: `Journal saved · ${claimMessage(entry.capturedSeconds, entry.claimStatus)}` };
 }
 
 export async function updateJournalAction(
@@ -240,7 +297,7 @@ export async function updateJournalAction(
 
   const existing = await prisma.journalEntry.findFirst({
     where: { id: journalId, userId: user.id },
-    select: { id: true },
+    select: { id: true, projectId: true },
   });
   if (!existing) return { error: "Journal entry not found." };
 
@@ -249,6 +306,7 @@ export async function updateJournalAction(
     title: formData.get("title"),
     content: formData.get("content"),
     imageUrls: formData.getAll("imageUrls").filter((v) => typeof v === "string" && v.length > 0),
+    lapseIds: formData.get("lapseIds") ?? formData.getAll("lapseIds"),
   });
   if (!parsed.success) {
     return {
@@ -262,6 +320,14 @@ export async function updateJournalAction(
   });
   if (!project) return { error: "Project not found." };
 
+  const { evidence } = await resolveLapseEvidence(user.id, parsed.data.lapseIds);
+
+  // Editing never claims time again, and it never moves a claim between
+  // projects: a claim belongs to the project whose Hackatime total produced it.
+  // Moving an entry releases its claim so the original project's next entry
+  // re-claims it — otherwise the same hours could be claimed twice.
+  const moved = existing.projectId !== project.id;
+
   await prisma.journalEntry.update({
     where: { id: existing.id },
     data: {
@@ -269,12 +335,19 @@ export async function updateJournalAction(
       title: parsed.data.title || fallbackJournalTitle(),
       content: parsed.data.content,
       imageUrls: parsed.data.imageUrls,
+      lapseIds: parsed.data.lapseIds,
+      lapseEvidence: evidence as unknown as Prisma.InputJsonValue,
+      ...(moved ? { capturedSeconds: null } : {}),
     },
   });
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
-  return { ok: "Journal entry updated." };
+  return {
+    ok: moved
+      ? "Journal entry updated · project changed, so its claimed time was released to your original project."
+      : "Journal entry updated.",
+  };
 }
 
 export async function deleteJournalAction(formData: FormData): Promise<void> {

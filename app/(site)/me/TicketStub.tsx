@@ -17,6 +17,7 @@ export default function TicketStub({
   const [progress, setProgress] = useState<number | null>(null);
   const [torn, setTorn] = useState(false);
   const dragging = useRef(false);
+  const progressRef = useRef<number | null>(null);
   const cutting = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -38,13 +39,14 @@ export default function TicketStub({
       }
       setProgress(null);
       cutting.current = false;
-    }, 280);
+    }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 420);
   }
 
   return (
     <div
       className="boarding-stub"
       data-torn={torn}
+      data-cutting={progress !== null && !torn}
       data-pending={pending}
       style={{ "--cut-progress": progress ?? 0 } as React.CSSProperties}
     >
@@ -52,24 +54,36 @@ export default function TicketStub({
         className="boarding-seam"
         aria-hidden="true"
         onPointerDown={(event) => {
-          if (cutting.current || pending || event.pointerType !== "mouse") return;
+          if (cutting.current || pending || !event.isPrimary || event.button !== 0) return;
+          event.preventDefault();
           const bounds = event.currentTarget.getBoundingClientRect();
           const y = (event.clientY - bounds.top) / bounds.height;
           if (y > 0.15) return; // cuts only start at the top of the perforation
           dragging.current = true;
-          setProgress(Math.max(0, y));
+          progressRef.current = Math.max(0, y);
+          setProgress(progressRef.current);
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
           if (!dragging.current) return;
           const bounds = event.currentTarget.getBoundingClientRect();
-          const next = advanceTicketCut(progress, (event.clientY - bounds.top) / bounds.height);
+          const next = advanceTicketCut(progressRef.current, (event.clientY - bounds.top) / bounds.height);
+          progressRef.current = next;
           setProgress(next);
           if (next === 1) void completeCut();
         }}
+        onPointerCancel={() => {
+          dragging.current = false;
+          if (!cutting.current) setProgress(null);
+        }}
+        onLostPointerCapture={() => {
+          dragging.current = false;
+          if (!cutting.current) setProgress(null);
+        }}
         onPointerUp={() => {
-          if (dragging.current && progress !== null && progress < 1) {
+          if (dragging.current && !cutting.current) {
             dragging.current = false;
+            progressRef.current = null;
             setProgress(null);
           }
         }}

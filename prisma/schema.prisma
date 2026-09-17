@@ -79,6 +79,10 @@ model User {
   hackatimeLinkedAt       DateTime?
   hackatimeTokenEncrypted String?
 
+  lapseUid            String?   @unique
+  lapseLinkedAt       DateTime?
+  lapseTokenEncrypted String?
+
   creditsBalance Int @default(0)
 
   accounts        Account[]
@@ -412,6 +416,7 @@ model Submission {
   hackatimeSourceProject   String?
   hackatimeSourceStartDate String?
   hackatimeHours Float?
+  journalEvidence Json?
   creditsAwarded Int?
   project        Project? @relation(fields: [projectId], references: [id])
 
@@ -446,6 +451,12 @@ model Project {
   aiDeclaration    String?
   thumbnailUrl     String?
 
+  // Immutable source and high-water mark for journal-gated time capture.
+  journalSourceUid       String?
+  journalSourceProject   String?
+  journalSourceStartDate String?
+  journalCheckpointSeconds Int @default(0)
+
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   journalEntries JournalEntry[]
 
@@ -465,7 +476,15 @@ model JournalEntry {
   entryDate DateTime
   projectId String?
   imageUrls String[] @default([])
-
+  // Attached Lapse timelapse IDs + frozen review snapshot (URLs/thumbnails).
+  lapseIds String[] @default([])
+  // Seconds of Hackatime time this entry claimed: the delta between the
+  // project's tracked total and the sum of earlier claims on that project.
+  // Null means no measurement was possible (legacy entry, unlinked Hackatime,
+  // or a failed read); never infer a duration from it, and never let it
+  // subtract from a later claim.
+  capturedSeconds Int?
+  lapseEvidence Json?
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
 

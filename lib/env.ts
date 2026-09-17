@@ -40,6 +40,10 @@ const envSchema = z.object({
   AUTH_HACKATIME_CLIENT_ID: z.string().min(1).optional(),
   AUTH_HACKATIME_CLIENT_SECRET: z.string().min(1).optional(),
 
+  // Lapse OAuth (Authorization Code + PKCE, Embassy as third-party client)
+  AUTH_LAPSE_CLIENT_ID: z.string().min(1).optional(),
+  AUTH_LAPSE_CLIENT_SECRET: z.string().min(1).optional(),
+
   // Email
   EMAIL_PROVIDER: z.enum(["mailpit", "loops"]).default("mailpit"),
   MAILPIT_URL: z.string().url().default("http://127.0.0.1:8025"),

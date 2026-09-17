@@ -2,8 +2,10 @@
 
 import { useId, useRef, useState, useActionState } from "react";
 import { createJournalAction, type MeFormState } from "@/app/actions/me";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import InlineImageButton from "./InlineImageButton";
 import JournalMarkdown from "./JournalMarkdown";
+import LapsePicker from "./LapsePicker";
 import { useImagePaste } from "./useImagePaste";
 
 export default function LogComposer({
@@ -135,7 +137,7 @@ function ComposerForm({
 
         <div className="jrnl-page">
           {tab === "write" ? (
-            <textarea
+            <AutoGrowTextarea
               ref={areaRef}
               id={contentId}
               name="content"
@@ -165,6 +167,7 @@ function ComposerForm({
 
         <div className="jrnl-tools">
           <InlineImageButton ghost onInsert={insertAtCursor} />
+          <LapsePicker />
           <span className="jrnl-tools-note" aria-live="polite">
             {pasting
               ? "uploading pasted image…"

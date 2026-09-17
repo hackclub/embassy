@@ -14,7 +14,7 @@ export default function FooterDither() {
       cleanup = initPixelBlast(root, {
         variant: "square",
         pixelSize: 2,
-        color: "#7d3bff",
+        color: "#fffbf1",
         patternScale: 4.5,
         patternDensity: 1.5,
         pixelSizeJitter: 0,

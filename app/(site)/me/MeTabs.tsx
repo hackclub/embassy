@@ -22,10 +22,13 @@ export default function MeTabs({
   )?.href;
 
   return (
-    <nav aria-label="Your account" className="mb-8">
+    <nav
+      aria-label="Your account"
+      className={`mb-8 ${tone === "cream" ? "me-tabs" : ""}`}
+    >
       <ul
-        className={`flex flex-wrap gap-1 border-b-2 pb-3 ${
-          tone === "cream" ? "border-black/15" : "border-pix-ink/20"
+        className={`flex flex-wrap pb-3 ${
+          tone === "cream" ? "gap-3" : "gap-1 border-b-2 border-pix-ink/20"
         }`}
         role="list"
       >
@@ -36,7 +39,8 @@ export default function MeTabs({
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className="pix-tab"
+                className={`pix-tab${active ? " pix-tab-active" : ""}`}
+                data-pixel-wash="on"
               >
                 {tab.label}
               </Link>

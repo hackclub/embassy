@@ -1,17 +1,14 @@
-import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { isHackatimeConfigured } from "@/lib/hackatime";
-import { getBalance } from "@/lib/services/credits.service";
+import { isLapseConfigured } from "@/lib/lapse";
 import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
 import MeTabs from "./MeTabs";
 import GliderHero from "./skin/GliderHero";
 import PixelButton from "./skin/PixelButton";
-import StreakMeter from "./skin/StreakMeter";
 import { pickGreeting } from "@/lib/pixel/greeting";
-import { getDailyStreak } from "@/lib/streak";
 import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
 import {
   MoonIcon,
@@ -87,35 +84,43 @@ function TaskRow({
   );
 }
 
-function Stat({ value, label }: { value: number | string; label: string }) {
-  return (
-    <span className="pix-card inline-flex items-baseline gap-1.5 px-2.5 py-1.5">
-      <b className="font-pixel-hackers text-base leading-none text-pix-yellow">
-        {value}
-      </b>
-      <span className="font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.15em] text-pix-ink/60">
-        {label}
-      </span>
-    </span>
-  );
+// The Lapse callback reports failures through ?lapse=<status>; every one of
+// them needs to say something, otherwise a failed link looks like a no-op.
+function lapseNotice(status: string): string {
+  switch (status) {
+    case "denied":
+      return "You cancelled the Lapse connection. Nothing was changed.";
+    case "state_mismatch":
+      return "That Lapse link expired before it finished. Try connecting again.";
+    case "token_error":
+      return "Lapse didn't complete the sign-in. Try connecting again.";
+    case "already_linked":
+      return "That Lapse account is already linked to another maker.";
+    case "unconfigured":
+      return "Lapse linking is not set up in this environment yet — the keys are still placeholders.";
+    default:
+      return "Try connecting Lapse again.";
+  }
 }
 
 export default async function MeHome({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string }>;
+  searchParams: Promise<{ hackatime?: string; lapse?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime } = await searchParams;
+  const { hackatime, lapse } = await searchParams;
 
   const configured = isHackatimeConfigured();
+  const lapseConfigured = isLapseConfigured();
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { hackatimeUid: true, name: true },
+    select: { hackatimeUid: true, lapseUid: true, name: true },
   });
   const linked = Boolean(dbUser?.hackatimeUid);
+  const lapseLinked = Boolean(dbUser?.lapseUid);
 
   const projects = await prisma.project.findMany({
     where: { userId: user.id },
@@ -139,17 +144,7 @@ export default async function MeHome({
     },
   });
 
-  const [balance, streak] = await Promise.all([
-    getBalance(user.id),
-    getDailyStreak(user.id),
-  ]);
-
   const projectCount = projects.length;
-
-  const journalCount = projects.reduce(
-    (n, p) => n + p.journalEntries.length,
-    0,
-  );
 
   const projectCards = await attachHackatimeStats(
     await attachGithubMeta(projects.map(toProjectCardData)),
@@ -168,18 +163,16 @@ export default async function MeHome({
 
   return (
     <>
-      <GliderHero className="px-4 pt-24 sm:px-10 md:px-24 lg:px-40 md:pt-28">
+      <GliderHero
+        className="px-4 pt-24 sm:px-10 md:px-24 lg:px-40 md:pt-28"
+        tone="govuk"
+        dither={false}
+      >
         <div className="pix-on-cream mx-auto max-w-6xl">
           <header className="mb-6 flex flex-col items-start gap-3">
           <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-black sm:text-5xl lg:text-6xl">
             {pickGreeting(new Date(), firstName)}
           </h1>
-          <StreakMeter linked={streak.linked} days={streak.days} streak={streak.streak} />
-            <div className="flex flex-wrap gap-3">
-              <Stat value={projectCount} label="projects" />
-              <Stat value={journalCount} label="journal entries" />
-              <Stat value={balance} label="credits" />
-            </div>
           </header>
 
           <MeTabs tone="cream" />
@@ -195,6 +188,43 @@ export default async function MeHome({
               <p className="text-sm text-black/70">
                 Your credits are ready to spend in the shop.
               </p>
+            </div>
+          )}
+          {lapse === "linked" && (
+            <div
+              className="mb-6 border-2 border-pix-purple bg-pix-purple/10 px-4 py-3"
+              role="alert"
+            >
+              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-purple">
+                Lapse linked
+              </p>
+              <p className="text-sm text-black/70">
+                Your timelapses are ready to attach to journals.
+              </p>
+            </div>
+          )}
+          {lapse === "unlinked" && (
+            <div
+              className="mb-6 border-2 border-pix-magenta bg-pix-magenta/10 px-4 py-3"
+              role="alert"
+            >
+              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-magenta">
+                Lapse unlinked
+              </p>
+              <p className="text-sm text-black/70">
+                Your Lapse account has been disconnected.
+              </p>
+            </div>
+          )}
+          {lapse && lapse !== "linked" && lapse !== "unlinked" && (
+            <div
+              className="mb-6 border-2 border-pix-magenta bg-pix-magenta/10 px-4 py-3"
+              role="alert"
+            >
+              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-magenta">
+                Lapse not connected
+              </p>
+              <p className="text-sm text-black/70">{lapseNotice(lapse)}</p>
             </div>
           )}
           {hackatime === "unlinked" && (
@@ -216,7 +246,7 @@ export default async function MeHome({
               <h2 className="font-pixel-hackers text-3xl leading-none text-black sm:text-4xl">
                 Your projects
               </h2>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="me-primary-actions flex flex-wrap items-center gap-3">
                 {!linked && (
                   <PixelButton
                     href="/api/hackatime/authorize"
@@ -270,6 +300,14 @@ export default async function MeHome({
                       iconInk="text-[#ffee00]"
                     />
                     <TaskRow
+                      done={lapseLinked}
+                      href={lapseLinked || !lapseConfigured ? undefined : "/api/lapse/authorize"}
+                      title="Link Lapse"
+                      desc={lapseConfigured ? "Attach timelapses to journals" : "Available once Lapse keys are set"}
+                      icon={<GliderIcon className="h-[11px] w-[11px]" />}
+                      iconInk="text-[#ffee00]"
+                    />
+                    <TaskRow
                       done={tasksDone.project}
                       title="Add a project"
                       desc="Start building something"
@@ -310,34 +348,6 @@ export default async function MeHome({
           </div>
         </div>
       </GliderHero>
-
-      <section
-        id="pix-dark"
-        data-header-dark
-        aria-label="Personal space"
-        className="bg-pix-void"
-      >
-        <div className="mx-auto grid min-h-[85vh] max-w-6xl items-center gap-x-12 gap-y-10 px-6 py-20 md:grid-cols-[520px_minmax(0,1fr)]">
-          <Image
-            src="/heidi.png"
-            alt="Heidi"
-            width={952}
-            height={610}
-            className="h-auto w-full max-w-[520px] justify-self-start"
-          />
-          <div className="max-w-lg font-polysans font-semibold text-pix-ink/85 md:justify-self-start">
-            <p className="text-lg leading-relaxed">
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do
-              eiusmod tempor incididunt ut labore et dolore magna aliqua.
-            </p>
-            <p className="mt-5 text-base leading-relaxed text-pix-ink/60">
-              Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris
-              nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in
-              reprehenderit in voluptate velit esse cillum dolore.
-            </p>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

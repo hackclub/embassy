@@ -33,6 +33,39 @@ export function getAriClient(): Ari | null {
 
 export type AriSendResult = { ok: true; ariId: string } | { ok: false; error: string };
 
+const LAPSE_LINK_LIMIT = 50;
+const LAPSE_FALLBACK_BASE = "https://lapse.hackclub.com/timelapse/";
+
+/**
+ * Reviewer-facing Lapse links, frozen onto journal entries at attach time.
+ * Ari has no Lapse input field — only `justification.lapse_links`, which
+ * reviewers fill in themselves — so these travel in `meta`: reviewers can open
+ * the recordings, and meta is informational, never part of the time math.
+ */
+export function lapseLinksFromJournals(
+  journals: ReadonlyArray<{ lapseEvidence: unknown }>,
+): string[] {
+  const links = new Set<string>();
+  for (const entry of journals) {
+    const evidence = entry?.lapseEvidence;
+    if (!Array.isArray(evidence)) continue;
+    for (const raw of evidence) {
+      if (!raw || typeof raw !== "object") continue;
+      const item = raw as { id?: unknown; playbackUrl?: unknown };
+      const playback =
+        typeof item.playbackUrl === "string" && item.playbackUrl.startsWith("http")
+          ? item.playbackUrl
+          : null;
+      const id = typeof item.id === "string" && item.id.length > 0 ? item.id : null;
+      const link = playback ?? (id ? `${LAPSE_FALLBACK_BASE}${id}` : null);
+      if (!link) continue;
+      links.add(link);
+      if (links.size >= LAPSE_LINK_LIMIT) return [...links];
+    }
+  }
+  return [...links];
+}
+
 export async function sendSubmissionToAri(
   submissionId: string,
 ): Promise<AriSendResult> {
@@ -52,6 +85,12 @@ export async function sendSubmissionToAri(
           hackatimeProject: true,
           thumbnailUrl: true,
           aiDeclaration: true,
+          // Frozen Lapse evidence for reviewer links; never used for minutes.
+          journalEntries: {
+            orderBy: { entryDate: "asc" },
+            take: 200,
+            select: { lapseEvidence: true },
+          },
         },
       },
     },
@@ -96,6 +135,8 @@ export async function sendSubmissionToAri(
       ? Math.min(1000, Math.round(submission.hackatimeHours * 10) / 10)
       : undefined;
 
+  const lapseLinks = lapseLinksFromJournals(project.journalEntries ?? []);
+
   try {
     const result = await client.ships.create({
       external_id: submission.id,
@@ -112,6 +153,13 @@ export async function sendSubmissionToAri(
       demo_url: project.demoUrl,
       thumbnail_url: thumbnailUrl,
       hackatime_projects: [submission.hackatimeSourceProject],
+      // Ari weighs evidence types explicitly; a repo is mandatory in our flow,
+      // so commits always exist. 'devlog' stays off until the submission's
+      // program_hours are derived from journaled claims — sending both today
+      // would let a reviewer count the same time twice. Lapse links travel in
+      // meta meanwhile, where they cannot affect minutes.
+      evidence: ["commits"],
+      shipped_at: submission.createdAt,
       meta: {
         embassy_user_id: submission.userId,
         ...(submission.noteForReviewer
@@ -120,6 +168,7 @@ export async function sendSubmissionToAri(
         ...(project.aiDeclaration
           ? { ai_declaration: project.aiDeclaration.slice(0, 500) }
           : {}),
+        ...(lapseLinks.length > 0 ? { lapse_links: lapseLinks } : {}),
       },
     });
 

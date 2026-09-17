@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { updateJournalAction, type MeFormState } from "@/app/actions/me";
 import { cleanLogTitle } from "./logFormat";
 import InlineImageButton from "./InlineImageButton";
+import LapsePicker from "./LapsePicker";
 import { useImagePaste } from "./useImagePaste";
 
 const inputClass = "pix-field";
@@ -15,6 +16,8 @@ type JournalEntryData = {
   entryDate: string;
   projectId: string | null;
   imageUrls: string[];
+  lapseIds: string[];
+  lapseEvidence: { id: string; title: string }[];
 };
 
 export default function JournalEntryEditForm({
@@ -60,6 +63,16 @@ export default function JournalEntryEditForm({
   }
 
   const { onPaste, pasting, pasteError } = useImagePaste(insertAtCursor);
+
+  // Attachments resolved to evidence keep their real titles; IDs that could not
+  // be resolved (Lapse was down at save time) are kept as plain chips so saving
+  // an edit can never silently drop them.
+  const lapseInitial = [
+    ...entry.lapseEvidence.map((l) => ({ id: l.id, title: l.title })),
+    ...entry.lapseIds
+      .filter((id) => !entry.lapseEvidence.some((l) => l.id === id))
+      .map((id) => ({ id, title: `Lapse ${id.slice(0, 6)}` })),
+  ];
 
   return (
     <form action={formAction} className="space-y-4" noValidate>
@@ -145,6 +158,14 @@ export default function JournalEntryEditForm({
             {10 - contentLength} more character{10 - contentLength === 1 ? "" : "s"} needed
           </p>
         )}
+      </div>
+
+      <div>
+        <span className="pix-label">Evidence</span>
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <InlineImageButton onInsert={insertAtCursor} />
+          <LapsePicker initialItems={lapseInitial} />
+        </div>
       </div>
 
       {state?.error && (

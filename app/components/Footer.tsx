@@ -48,7 +48,7 @@ export default function Footer() {
   return (
     <footer
       data-header-dark
-      className="relative isolate flex min-h-[55vh] flex-col overflow-hidden bg-[#0d0018] text-pix-ink"
+      className="relative isolate flex min-h-[55vh] flex-col overflow-hidden bg-[#006B3F] text-[#fffbf1]"
     >
       <FooterDither />
       <div className="pointer-events-none relative z-10 mt-auto flex flex-col-reverse flex-wrap items-start justify-between gap-8 px-6 pb-8 pt-20 md:flex-row md:items-end md:px-12">
@@ -73,7 +73,7 @@ export default function Footer() {
           </p>
         </div>
         <div className="text-right font-inconsolata">
-          <p className="text-[0.7rem] font-bold uppercase tracking-[0.22em] text-pix-yellow">
+          <p className="text-[0.7rem] font-bold uppercase tracking-[0.22em] text-[#fffbf1]/70">
             more from us
           </p>
           <p className="mt-4 text-base font-semibold uppercase leading-[2.2]">

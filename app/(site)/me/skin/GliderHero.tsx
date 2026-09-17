@@ -13,12 +13,24 @@ const bandPx = DITHER_BAND_ROWS * GLIDER_CELL_SIZE;
 export default function GliderHero({
   children,
   className = "",
+  tone = "ink",
+  dither = true,
 }: {
   children: React.ReactNode;
   className?: string;
+  /** "govuk" recolours the pixellated areas (band ink + glider cells) to
+      GOV.UK green; "ink" keeps the original black. */
+  tone?: "ink" | "govuk";
+  /** Set false to run the sim without the dither band (gliders fall off the
+      hero's bottom edge instead of landing in the ramp). */
+  dither?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);
+  const govuk = tone === "govuk";
+  const sectionStyle = {
+    paddingBottom: dither ? `calc(${bandPx}px + 2.5rem)` : "2.5rem",
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -30,8 +42,9 @@ export default function GliderHero({
       cleanup = initGliderShader(canvas, {
         cellSize: GLIDER_CELL_SIZE,
         speedMs: 100,
-        ditherRows: DITHER_BAND_ROWS,
-        cellColor: [0, 0, 0],
+        ditherRows: dither ? DITHER_BAND_ROWS : 0,
+        // #00703c: the dither band ink and the glider cells share this colour.
+        cellColor: govuk ? [0, 112 / 255, 60 / 255] : undefined,
       });
     } catch {
       return;
@@ -42,12 +55,12 @@ export default function GliderHero({
     return () => {
       cleanup?.();
     };
-  }, []);
+  }, [govuk]);
 
   return (
     <section
       className={`relative isolate overflow-hidden bg-pix-ink ${className}`}
-      style={{ paddingBottom: `calc(${bandPx}px + 2.5rem)` }}
+      style={sectionStyle}
       data-glider-hero
     >
       <div className="hero-grid" aria-hidden="true" />
@@ -63,7 +76,7 @@ export default function GliderHero({
         className="absolute inset-x-0 bottom-0 z-[1]"
         aria-hidden="true"
       >
-        <DitherBand />
+        {dither && <DitherBand tone={tone} />}
       </div>
       <div className="relative z-10">{children}</div>
     </section>

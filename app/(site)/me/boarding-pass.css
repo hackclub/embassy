@@ -140,7 +140,11 @@
     radial-gradient(circle at 0 100%, transparent 9px, var(--ticket-paper) 9.5px) bottom / 100% 51% no-repeat;
   color: var(--ticket-text);
   transform-origin: bottom left;
-  transition: transform 260ms ease, opacity 260ms ease;
+  transition: transform 180ms ease-out, filter 180ms ease-out, opacity 180ms ease-out;
+}
+.boarding-stub[data-cutting="true"] .boarding-stub-paper {
+  /* Keep the paper and cut track aligned until the cut completes. */
+  transform: none;
 }
 .boarding-stub-action { cursor: pointer; }
 .boarding-stub-action:hover { color: var(--color-pix-purple); }
@@ -161,6 +165,9 @@
   width: 28px;
   z-index: 2;
   cursor: url("/cursor-scissors.svg") 12 19, crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .boarding-seam::before {
   content: "";
@@ -192,8 +199,17 @@
   transform: rotate(90deg);
 }
 .boarding-stub[data-torn="true"] .boarding-stub-paper {
-  transform: translate(14px, 10px) rotate(7deg);
-  opacity: 0;
+  animation: boarding-stub-detach 420ms cubic-bezier(0.4, 0, 0.8, 0.5) forwards;
+  pointer-events: none;
+}
+@keyframes boarding-stub-detach {
+  0% { transform: rotate(2deg); opacity: 1; }
+  35% { transform: translate(8px, 4px) rotate(6deg); opacity: 1; }
+  100% { transform: translate(24px, 36px) rotate(16deg); opacity: 0; }
+}
+.boarding-stub[data-torn="true"] .boarding-seam {
+  visibility: hidden;
+  pointer-events: none;
 }
 .boarding-stub[data-locked="true"] .boarding-seam { pointer-events: none; }.boarding-stub-edge {
   display: flex;
@@ -225,5 +241,13 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .boarding-stub-paper { transition: none; }
-  .boarding-stub[data-torn="true"] .boarding-stub-paper { transform: none; }
+  .boarding-stub[data-cutting="true"] .boarding-stub-paper {
+    transform: none;
+    filter: none;
+  }
+  .boarding-stub[data-torn="true"] .boarding-stub-paper {
+    animation: none;
+    transform: none;
+    opacity: 0;
+  }
 }
