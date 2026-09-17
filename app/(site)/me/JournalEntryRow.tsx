@@ -86,7 +86,6 @@ export default function JournalEntryRow({
               id: entry.id,
               title: entry.title,
               content: entry.content,
-              entryDate: entry.entryDate.slice(0, 10),
               projectId: entry.projectId,
               imageUrls: entry.imageUrls,
             }}

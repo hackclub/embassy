@@ -273,6 +273,7 @@ export async function updateJournalAction(
   });
 
   revalidatePath("/me/journal");
+  revalidatePath("/me/projects");
   revalidatePath("/me");
   return { ok: "Journal entry updated." };
 }
@@ -293,6 +294,7 @@ export async function deleteJournalAction(formData: FormData): Promise<void> {
   await prisma.journalEntry.delete({ where: { id: existing.id } });
 
   revalidatePath("/me/journal");
+  revalidatePath("/me/projects");
   revalidatePath("/me");
 }
 

@@ -12,7 +12,6 @@ type JournalEntryData = {
   id: string;
   title: string;
   content: string;
-  entryDate: string;
   projectId: string | null;
   imageUrls: string[];
 };
@@ -93,20 +92,6 @@ export default function JournalEntryEditForm({
           name="title"
           type="text"
           defaultValue={cleanLogTitle(entry.title)}
-          className={inputClass}
-        />
-      </div>
-
-      <div>
-        <label htmlFor={`journal-entry-date-${entry.id}`} className="pix-label">
-          Entry date
-        </label>
-        <input
-          id={`journal-entry-date-${entry.id}`}
-          name="entryDate"
-          type="date"
-          required
-          defaultValue={entry.entryDate}
           className={inputClass}
         />
       </div>

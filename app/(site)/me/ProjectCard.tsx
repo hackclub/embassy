@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import LogComposer from "./LogComposer";
+import PreviousLogs from "./PreviousLogs";
 import TicketStub from "./TicketStub";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { fmtCount } from "./logFormat";
@@ -39,6 +40,7 @@ export type ProjectCardData = {
     title: string;
     content: string;
     entryDate: string;
+    imageUrls: string[];
   }[];
   github?: RepoMeta;
 };
@@ -52,7 +54,13 @@ const STATUS_LABELS: Record<SubmissionStatus, string> = {
   REJECTED: "rejected",
 };
 
-export default function ProjectCard({ project }: { project: ProjectCardData }) {
+export default function ProjectCard({
+  project,
+  projects,
+}: {
+  project: ProjectCardData;
+  projects?: { id: string; title: string }[];
+}) {
   const [dialog, setDialog] = useState<Dialog>(null);
   useBodyScrollLock(dialog !== null);
 
@@ -269,6 +277,11 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               ) : (
                 <div className={modern ? "mt-5" : ""}>
                   <LogComposer projectId={project.id} tall />
+                  <PreviousLogs
+                    projectId={project.id}
+                    projects={projects ?? [{ id: project.id, title: project.title }]}
+                    logs={project.journalEntries}
+                  />
                 </div>
               )}
 

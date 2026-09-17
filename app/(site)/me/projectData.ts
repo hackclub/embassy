@@ -22,6 +22,7 @@ export type ProjectRow = {
     title: string;
     content: string;
     entryDate: Date;
+    imageUrls: string[];
   }[];
   submissions: {
     status: SubmissionStatus;
@@ -52,6 +53,7 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
       title: e.title,
       content: e.content,
       entryDate: e.entryDate.toISOString(),
+      imageUrls: e.imageUrls,
     })),
   };
 }

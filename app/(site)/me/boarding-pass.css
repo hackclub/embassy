@@ -227,3 +227,150 @@
   .boarding-stub-paper { transition: none; }
   .boarding-stub[data-torn="true"] .boarding-stub-paper { transform: none; }
 }
+
+/* Global default for the ticket paper so portaled popups can reuse the colour
+   (the per-ticket value set on .boarding-pass still wins for the card). */
+:root {
+  --ticket-paper: #e8dfcc;
+}
+
+/* ==========================================================================
+   Previous devlogs inside the per-project log dialog — each entry is printed
+   on the same ticket paper as the project cards so the history visually
+   reads as a stack of boarding passes under the writing sheet.
+   ========================================================================== */
+
+.jrnl-prev {
+  margin-top: 20px;
+  border-top: 2px dashed rgba(36, 26, 14, 0.35);
+  padding-top: 14px;
+  color: #241a0e;
+}
+.jrnl-prev--empty {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: #6b5d4a;
+}
+.jrnl-prev-list {
+  display: grid;
+  gap: 12px;
+  max-height: 42vh;
+  overflow-y: auto;
+  margin-top: 12px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+.jrnl-prev-card {
+  background: var(--ticket-paper);
+  border: 1px solid rgba(36, 26, 14, 0.14);
+  padding: 12px 14px 10px;
+}
+.jrnl-prev-card--editing {
+  padding: 16px 16px 8px;
+}
+/* The edit pane sits on ticket paper, so its pix controls flip to the
+   cream/ink palette instead of the black-on-dark default. */
+.jrnl-prev-card--editing .pix-label {
+  color: #6b5d4a;
+}
+.jrnl-prev-card--editing .pix-field {
+  background: var(--color-pix-ink);
+  border-color: rgba(36, 26, 14, 0.35);
+  color: #241a0e;
+  color-scheme: light;
+}
+.jrnl-prev-card--editing .pix-field::placeholder {
+  color: rgba(36, 26, 14, 0.4);
+}
+.jrnl-prev-card--editing .pix-field:focus {
+  outline-color: var(--color-pix-purple);
+  border-color: #241a0e;
+}
+.jrnl-prev-card--editing .pix-field option {
+  background: var(--color-pix-ink);
+  color: #241a0e;
+}
+.jrnl-prev-card--editing .pix-btn {
+  background: #241a0e;
+}
+.jrnl-prev-card--editing .pix-btn .pix-btn__label {
+  color: var(--color-pix-ink);
+}
+.jrnl-prev-card--editing .text-pix-ink\/50 {
+  color: #6b5d4a;
+}
+.jrnl-prev-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.jrnl-prev-title {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.jrnl-prev-title.is-auto {
+  color: #6b5d4a;
+}
+.jrnl-prev-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.jrnl-prev-actions form {
+  display: flex;
+  align-items: center;
+}
+.jrnl-prev-btn {
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b5d4a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.jrnl-prev-btn:hover {
+  color: var(--color-pix-purple);
+}
+.jrnl-prev-btn--danger {
+  color: #a3261e;
+}
+.jrnl-prev-btn--danger:hover {
+  color: var(--color-pix-magenta);
+}
+.jrnl-prev-meta {
+  margin-top: 3px;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6b5d4a;
+}
+.jrnl-prev-body {
+  margin-top: 10px;
+}
+.jrnl-prev-preview {
+  margin-top: 10px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: #3d3222;
+}
+.jrnl-prev-link {
+  font-size: 0.65rem;
+  margin-left: 2px;
+}

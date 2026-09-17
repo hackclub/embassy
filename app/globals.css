@@ -1177,6 +1177,7 @@ details[open] .faq-answer {
   border: none;
   border-radius: 0;
   box-shadow: none;
+  color-scheme: light;
 }
 .gl-modal--journal .gl-title {
   color: #241a0e;

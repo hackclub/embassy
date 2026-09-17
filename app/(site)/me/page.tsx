@@ -123,7 +123,7 @@ export default async function MeHome({
     include: {
       journalEntries: {
         orderBy: { entryDate: "desc" },
-        select: { id: true, title: true, content: true, entryDate: true },
+        select: { id: true, title: true, content: true, entryDate: true, imageUrls: true },
       },
       submissions: {
         orderBy: { createdAt: "desc" },
@@ -155,6 +155,7 @@ export default async function MeHome({
     await attachGithubMeta(projects.map(toProjectCardData)),
     user.id,
   );
+  const projectOptions = projects.map((p) => ({ id: p.id, title: p.title }));
   const hasJournalEntries = projectCards.some((p) => p.journalEntries.length > 0);
 
   const tasksDone = {
@@ -249,7 +250,11 @@ export default async function MeHome({
               ) : (
                 <div className="grid min-w-0 gap-5 sm:grid-cols-2">
                   {projectCards.map((project) => (
-                    <ProjectCard key={project.id} project={project} />
+                    <ProjectCard
+              key={project.id}
+              project={project}
+              projects={projectOptions}
+            />
                   ))}
                 </div>
               )}

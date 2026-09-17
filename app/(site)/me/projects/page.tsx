@@ -16,7 +16,7 @@ export default async function ProjectsPage() {
     include: {
       journalEntries: {
         orderBy: { entryDate: "desc" },
-        select: { id: true, title: true, content: true, entryDate: true },
+        select: { id: true, title: true, content: true, entryDate: true, imageUrls: true },
       },
       submissions: {
         orderBy: { createdAt: "desc" },
@@ -36,6 +36,7 @@ export default async function ProjectsPage() {
   const projectCards = (await attachGithubMeta(projects.map(toProjectCardData))).map(
     (c) => ({ ...c, ariEnabled }),
   );
+  const projectOptions = projects.map((p) => ({ id: p.id, title: p.title }));
 
   return (
     <MeSection>
@@ -56,7 +57,11 @@ export default async function ProjectsPage() {
       ) : (
         <div className="grid gap-5 sm:grid-cols-2">
           {projectCards.map((project) => (
-            <ProjectCard key={project.id} project={project} />
+            <ProjectCard
+              key={project.id}
+              project={project}
+              projects={projectOptions}
+            />
           ))}
         </div>
       )}
