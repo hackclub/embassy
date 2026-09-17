@@ -6,6 +6,7 @@
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
+    "postinstall": "prisma generate",
     "lint": "eslint",
     "sync:airtable": "bun scripts/sync-airtable.ts",
     "email:queue": "bun scripts/email-queue.ts",
