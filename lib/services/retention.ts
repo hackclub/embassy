@@ -26,54 +26,67 @@ export async function runRetentionPurge(): Promise<RetentionResult> {
   const emailCutoff = monthsAgo(months("RETENTION_EMAIL_MONTHS", 12));
   const shipCutoff = monthsAgo(months("RETENTION_RECIPIENT_PII_MONTHS", 6));
 
-  const DONE_STATES = ["DELIVERED", "CANCELLED", "ERROR"] as const;
-
-  // closed shipments don't need the delivery PII — scrub it, keep the row
-  const closedOrders = await prisma.passportOrder.findMany({
-    where: {
-      currentState: { in: [...DONE_STATES] },
-      updatedAt: { lt: shipCutoff },
-      OR: [
-        { recipientName: { not: null } },
-        { recipientEmail: { not: null } },
-        { recipientToken: { not: null } },
-      ],
-    },
-    select: { id: true },
-    take: 1000,
-  });
-  const orderIds = closedOrders.map((o) => o.id);
-
-  if (orderIds.length > 0) {
-    await prisma.$transaction([
-      prisma.passportOrder.updateMany({
-        where: { id: { in: orderIds } },
-        data: { recipientName: null, recipientEmail: null, recipientToken: null },
-      }),
-      prisma.passportRecipient.updateMany({
-        where: { orderId: { in: orderIds } },
-        data: {
-          name: null,
-          addressLine1: null,
-          addressLine2: null,
-          city: null,
-          stateProvince: null,
-          postalCode: null,
-          country: null,
-          dateOfBirth: null,
-          emergencyContact: null,
-          photoUrl: null,
-        },
-      }),
-    ]);
-    // magic-link hash column isn't on the generated client — clear via raw SQL
-    for (const id of orderIds) {
-      await prisma.$executeRawUnsafe(
-        `UPDATE "PassportOrder" SET "recipientTokenHash" = NULL WHERE "id" = $1`,
-        id,
-      );
-    }
-  }
+  // One statement is an atomic transaction, including ciphertext AND lookup
+  // hash. Lock eligible parents before touching children: an order being reopened
+  // cannot slip between a findMany and an unconditional update. Concurrent sweeps
+  // skip locked rows rather than competing for the same batch.
+  // Include child-only/hash-only/link-only leftovers from incomplete sweeps.
+  // createdByUserId can identify the recipient (org/API order entry points),
+  // not just an operator, so it belongs to the same terminal-order PII purge.
+  const [scrubbed] = await prisma.$queryRaw<{ count: number }[]>`
+    WITH eligible AS MATERIALIZED (
+      SELECT o."id" FROM "PassportOrder" o
+      WHERE o."currentState" IN ('DELIVERED', 'CANCELLED', 'ERROR')
+        AND o."updatedAt" < ${shipCutoff}
+        AND (
+          o."recipientName" IS NOT NULL OR o."recipientEmail" IS NOT NULL
+          OR o."recipientToken" IS NOT NULL OR o."recipientTokenHash" IS NOT NULL
+          OR o."recipientUserId" IS NOT NULL OR o."createdByUserId" IS NOT NULL
+          OR EXISTS (
+            SELECT 1 FROM "PassportRecipient" r WHERE r."orderId" = o."id"
+              AND (
+                r."email" IS DISTINCT FROM ('purged-' || r."id" || '@retention.invalid')
+                OR r."name" IS NOT NULL OR r."userId" IS NOT NULL
+                OR r."addressLine1" IS NOT NULL OR r."addressLine2" IS NOT NULL
+                OR r."city" IS NOT NULL OR r."stateProvince" IS NOT NULL
+                OR r."postalCode" IS NOT NULL OR r."country" IS NOT NULL
+                OR r."dateOfBirth" IS NOT NULL OR r."emergencyContact" IS NOT NULL
+                OR r."photoUrl" IS NOT NULL
+              )
+          )
+          OR EXISTS (
+            SELECT 1 FROM "Shipment" s WHERE s."orderId" = o."id"
+              AND s."recipientEmail" IS NOT NULL
+          )
+        )
+      ORDER BY o."updatedAt", o."id"
+      LIMIT 1000
+      FOR UPDATE OF o SKIP LOCKED
+    ), orders AS (
+      UPDATE "PassportOrder" o SET
+        "recipientName" = NULL, "recipientEmail" = NULL,
+        "recipientToken" = NULL, "recipientTokenHash" = NULL,
+        "recipientUserId" = NULL, "createdByUserId" = NULL
+      FROM eligible e WHERE o."id" = e."id"
+      RETURNING o."id"
+    ), recipients AS (
+      UPDATE "PassportRecipient" r SET
+        "email" = 'purged-' || r."id" || '@retention.invalid',
+        "name" = NULL, "userId" = NULL,
+        "addressLine1" = NULL, "addressLine2" = NULL,
+        "city" = NULL, "stateProvince" = NULL, "postalCode" = NULL,
+        "country" = NULL, "dateOfBirth" = NULL, "emergencyContact" = NULL, "photoUrl" = NULL
+      FROM eligible e WHERE r."orderId" = e."id"
+      RETURNING r."id"
+    ), shipments AS (
+      UPDATE "Shipment" s SET "recipientEmail" = NULL
+      FROM eligible e WHERE s."orderId" = e."id"
+      RETURNING s."id"
+    )
+    SELECT COUNT(*)::integer AS count FROM orders
+  `;
+  // Intentionally preserve updatedAt: anonymisation is not order activity, and
+  // must not postpone another sweep of legacy/late-arriving child PII.
 
   const audit = await prisma.auditLog.deleteMany({
     where: { createdAt: { lt: auditCutoff } },
@@ -85,6 +98,6 @@ export async function runRetentionPurge(): Promise<RetentionResult> {
   return {
     auditPurged: audit.count,
     emailPurged: email.count,
-    recipientPiiScrubbed: orderIds.length,
+    recipientPiiScrubbed: scrubbed?.count ?? 0,
   };
 }

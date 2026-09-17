@@ -42,19 +42,8 @@ export async function createOrderAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid order." };
   }
 
-  // org is taken from the verified ysws, not the membership row, so an
-  // org/ysws pair from different orgs can't be mixed
-  let finalYswsId: string | undefined;
-  let orgId = membership.orgId;
-
-  if (parsed.data.yswsId) {
-    const access = await verifyYSWSAccess(user.id, parsed.data.yswsId);
-    if (!access) {
-      return { error: "You do not have access to this YSWS." };
-    }
-    finalYswsId = access.yswsId;
-    orgId = access.orgId;
-  } else {
+  let yswsId = parsed.data.yswsId;
+  if (!yswsId) {
     const ysws = await prisma.ySWS.findFirst({
       where: { orgId: membership.orgId, isActive: true },
       orderBy: { createdAt: "asc" },
@@ -62,8 +51,14 @@ export async function createOrderAction(
     if (!ysws) {
       return { error: "No YSWS found for this organization" };
     }
-    finalYswsId = ysws.id;
+    yswsId = ysws.id;
   }
+
+  // Selecting a fallback is not authorization. Both paths must verify access,
+  // and the order's org/YSWS pair must come from that verified context.
+  const access = await verifyYSWSAccess(user.id, yswsId);
+  if (!access) return { error: "You do not have access to this YSWS." };
+  const { orgId, yswsId: finalYswsId } = access;
 
   const email = parsed.data.recipientEmail.toLowerCase().trim();
   const linkedUser = await prisma.user.findUnique({ where: { email } });
@@ -213,16 +208,20 @@ export async function issuePassportAction(
   const linkedUser = await prisma.user.findUnique({ where: { email } });
 
   const ysws = await prisma.ySWS.findFirst({
-    where: { orgId: membership.orgId },
+    where: { orgId: membership.orgId, isActive: true },
   });
   if (!ysws) return { error: "No YSWS found for this org." };
+
+  // Selecting a fallback is not authorization.
+  const access = await verifyYSWSAccess(user.id, ysws.id);
+  if (!access) return { error: "You do not have access to this YSWS." };
 
   const token = await newRecipientToken();
 
   const order = await prisma.passportOrder.create({
     data: {
-      orgId: membership.orgId,
-      yswsId: ysws.id,
+      orgId: access.orgId,
+      yswsId: access.yswsId,
       totalQuantity: 1,
       currentState: "AWAITING_RECIPIENT_DETAILS",
       status: "PENDING",
@@ -280,8 +279,8 @@ export async function submitRecipientDetailsAction(
   const user = await getCurrentUserWithRole();
   if (!user) return { error: "You must be signed in." };
 
-  const orderId = formData.get("orderId") as string;
-  if (!orderId) return { error: "Missing order ID." };
+  const orderId = formData.get("orderId");
+  if (typeof orderId !== "string" || !orderId) return { error: "Missing order ID." };
 
   const order = await prisma.passportOrder.findUnique({
     where: { id: orderId },
@@ -289,10 +288,8 @@ export async function submitRecipientDetailsAction(
   });
   if (!order) return { error: "Order not found." };
 
-  const membership = await prisma.organizerYSWSMembership.findFirst({
-    where: { userId: user.id, yswsId: order.yswsId },
-  });
-  if (!membership && !hasRole(user.role, "ADMIN")) {
+  const access = await verifyYSWSAccess(user.id, order.yswsId);
+  if (!access || access.orgId !== order.orgId) {
     await auditLog({
       entityType: "PassportOrder",
       entityId: orderId,
@@ -316,28 +313,48 @@ export async function submitRecipientDetailsAction(
   const email = parsed.data.recipientEmail?.toLowerCase().trim() || order.recipientEmail;
   const name = parsed.data.recipientName || order.recipientName;
 
-  await prisma.passportOrder.update({
-    where: { id: orderId },
-    data: {
-      recipientName: name,
-      recipientEmail: email,
-      currentState: "RECIPIENT_DETAILS_RECEIVED" as const,
-      status: email ? "CONFIRMED" : "PENDING",
-    },
-  });
+  if (order.currentState !== "AWAITING_RECIPIENT_DETAILS") {
+    return { error: "This order is no longer awaiting recipient details." };
+  }
 
-  await prisma.orderEvent.create({
-    data: {
-      orderId: orderId,
-      eventType: "RECIPIENT_DETAILS_SUBMITTED" as const,
-      status: order.status,
-      previousState: "AWAITING_RECIPIENT_DETAILS" as const,
-      newState: "RECIPIENT_DETAILS_RECEIVED" as const,
-      actor: user.id,
-      actorType: "ORGANIZER" as const,
-      description: `Recipient details submitted for order ${orderId}`,
-    },
+  const status = email ? "CONFIRMED" : "PENDING";
+  const updated = await prisma.$transaction(async (tx) => {
+    // The state guard must be part of the write, not just the earlier read.
+    // Keep the verified tenant and observed status in the condition as well.
+    const result = await tx.passportOrder.updateMany({
+      where: {
+        id: orderId,
+        orgId: access.orgId,
+        yswsId: access.yswsId,
+        currentState: "AWAITING_RECIPIENT_DETAILS",
+        status: order.status,
+      },
+      data: {
+        recipientName: name,
+        recipientEmail: email,
+        currentState: "RECIPIENT_DETAILS_RECEIVED",
+        status,
+      },
+    });
+    if (result.count !== 1) return false;
+
+    await tx.orderEvent.create({
+      data: {
+        orderId,
+        eventType: "RECIPIENT_DETAILS_SUBMITTED",
+        status,
+        previousState: "AWAITING_RECIPIENT_DETAILS",
+        newState: "RECIPIENT_DETAILS_RECEIVED",
+        actor: user.id,
+        actorType: "ORGANIZER",
+        description: `Recipient details submitted for order ${orderId}`,
+      },
+    });
+    return true;
   });
+  if (!updated) {
+    return { error: "This order changed while submitting details. Refresh and try again." };
+  }
 
   if (email) {
     await deliverOrderEmail(orderId, "details");
@@ -356,8 +373,8 @@ export async function regenerateTrackingTokenAction(
   const user = await getCurrentUserWithRole();
   if (!user) return { error: "You must be signed in." };
 
-  const orderId = formData.get("orderId") as string;
-  if (!orderId) return { error: "Missing order ID." };
+  const orderId = formData.get("orderId");
+  if (typeof orderId !== "string" || !orderId) return { error: "Missing order ID." };
 
   const order = await prisma.passportOrder.findUnique({
     where: { id: orderId },
@@ -365,10 +382,8 @@ export async function regenerateTrackingTokenAction(
   });
   if (!order) return { error: "Order not found." };
 
-  const membership = await prisma.organizerYSWSMembership.findFirst({
-    where: { userId: user.id, yswsId: order.yswsId },
-  });
-  if (!membership && !hasRole(user.role, "ADMIN")) {
+  const access = await verifyYSWSAccess(user.id, order.yswsId);
+  if (!access || access.orgId !== order.orgId) {
     await auditLog({
       entityType: "PassportOrder",
       entityId: orderId,

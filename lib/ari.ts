@@ -7,6 +7,8 @@ function flagOn(value: string | undefined): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
 }
 
+const isProduction = process.env.NODE_ENV === "production";
+
 export function isAriEnabled(): boolean {
   return (
     flagOn(process.env.FEATURE_ARI) &&
@@ -58,10 +60,13 @@ export async function sendSubmissionToAri(
   if (submission.ariSubmissionId) {
     return { ok: true, ariId: submission.ariSubmissionId };
   }
+  if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) {
+    return { ok: false, error: "This submission is no longer pending." };
+  }
 
   const fail = async (error: string): Promise<AriSendResult> => {
-    await prisma.submission.update({
-      where: { id: submission.id },
+    await prisma.submission.updateMany({
+      where: { id: submission.id, status: "SUBMITTED", ariSubmissionId: null },
       data: { ariSendError: error },
     });
     return { ok: false, error };
@@ -71,11 +76,19 @@ export async function sendSubmissionToAri(
   if (!user.email || !user.slackId) {
     return fail("Link your Slack account and email before submitting.");
   }
-  if (!project?.githubUrl || !project?.demoUrl || !project?.thumbnailUrl) {
-    return fail("Add a code URL, demo URL, and thumbnail before submitting.");
+  if (!project?.githubUrl || !project?.demoUrl) {
+    return fail("Add a code URL and demo URL before submitting.");
   }
-  if (!project.hackatimeProject) {
-    return fail("Link a Hackatime project before submitting.");
+  // Ari's SDK requires a thumbnail_url. In non-production, submit with a
+  // placeholder instead of blocking makers on artwork; production keeps
+  // thumbnail mandatory.
+  const thumbnailUrl = project.thumbnailUrl ??
+    (isProduction ? null : "https://avatars.githubusercontent.com/u/0?v=4");
+  if (!thumbnailUrl) {
+    return fail("Add a thumbnail image before submitting.");
+  }
+  if (!submission.hackatimeSourceUid || !submission.hackatimeSourceProject || !submission.hackatimeSourceStartDate) {
+    return fail("An admin must verify this legacy submission's original Hackatime source before sending.");
   }
 
   const programHours =
@@ -92,13 +105,13 @@ export async function sendSubmissionToAri(
         email: user.email,
         name: user.name ?? user.email,
         slack_id: user.slackId,
-        ...(user.hackatimeUid ? { hackatime_id: user.hackatimeUid } : {}),
+        hackatime_id: submission.hackatimeSourceUid,
         ...(programHours !== undefined ? { program_hours: programHours } : {}),
       },
       repo_url: project.githubUrl,
       demo_url: project.demoUrl,
-      thumbnail_url: project.thumbnailUrl,
-      hackatime_projects: [project.hackatimeProject],
+      thumbnail_url: thumbnailUrl,
+      hackatime_projects: [submission.hackatimeSourceProject],
       meta: {
         embassy_user_id: submission.userId,
         ...(submission.noteForReviewer
@@ -110,11 +123,14 @@ export async function sendSubmissionToAri(
       },
     });
 
-    await prisma.submission.update({
-      where: { id: submission.id },
+    // A webhook may arrive before create returns. Never overwrite its phase.
+    // The initial phase comes from Ari's own status read, not an assumption.
+    const created = await client.ships.status({ external_id: submission.id }).catch(() => null);
+    await prisma.submission.updateMany({
+      where: { id: submission.id, status: "SUBMITTED", ariSubmissionId: null },
       data: {
         ariSubmissionId: result.id,
-        ariPhase: "review",
+        ...(created ? { ariPhase: created.phase } : {}),
         ariLastSyncAt: new Date(),
         ariSendError: null,
       },
@@ -124,8 +140,8 @@ export async function sendSubmissionToAri(
     if (e instanceof AriApiError && e.code === "already_queued") {
       try {
         const status = await client.ships.status({ external_id: submission.id });
-        await prisma.submission.update({
-          where: { id: submission.id },
+        await prisma.submission.updateMany({
+          where: { id: submission.id, status: "SUBMITTED", ariSubmissionId: null },
           data: {
             ariSubmissionId: status.id,
             ariPhase: status.phase,

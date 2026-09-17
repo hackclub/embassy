@@ -13,6 +13,8 @@ export const BYPASS_USER = {
 let warned = false;
 
 export function isAuthBypassEnabled(): boolean {
+  // Enforce this at the point of use too; startup validation is not a security boundary.
+  if (process.env.NODE_ENV === "production") return false;
   const value = (process.env.ADMIN_BYPASS ?? "").trim().toLowerCase();
   const enabled = value === "true" || value === "1" || value === "yes";
   if (enabled && !warned) {

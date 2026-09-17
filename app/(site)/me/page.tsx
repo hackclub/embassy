@@ -13,7 +13,6 @@ import StreakMeter from "./skin/StreakMeter";
 import { pickGreeting } from "@/lib/pixel/greeting";
 import { getDailyStreak } from "@/lib/streak";
 import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
-import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import {
   MoonIcon,
   PeopleIcon,
@@ -88,16 +87,6 @@ function TaskRow({
   );
 }
 
-function StatusTag({ status }: { status: string }) {
-  const cls =
-    status === "ACCEPTED"
-      ? "text-pix-yellow"
-      : status === "SUBMITTED"
-        ? "text-pix-lilac"
-        : "text-pix-ink/50";
-  return <span className={`pix-tag ${cls}`}>{status}</span>;
-}
-
 function Stat({ value, label }: { value: number | string; label: string }) {
   return (
     <span className="pix-card inline-flex items-baseline gap-1.5 px-2.5 py-1.5">
@@ -110,12 +99,6 @@ function Stat({ value, label }: { value: number | string; label: string }) {
     </span>
   );
 }
-
-const dateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
 
 export default async function MeHome({
   searchParams,
@@ -156,31 +139,12 @@ export default async function MeHome({
     },
   });
 
-  const [submissions, balance, streak] = await Promise.all([
-    prisma.submission.findMany({
-      where: { userId: user.id },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        title: true,
-        status: true,
-        hackatimeHours: true,
-        creditsAwarded: true,
-        createdAt: true,
-      },
-    }),
+  const [balance, streak] = await Promise.all([
     getBalance(user.id),
     getDailyStreak(user.id),
   ]);
 
   const projectCount = projects.length;
-
-  const recentEntries = projects
-    .flatMap((p) =>
-      p.journalEntries.map((e) => ({ ...e, projectTitle: p.title })),
-    )
-    .sort((a, b) => b.entryDate.getTime() - a.entryDate.getTime())
-    .slice(0, 4);
 
   const journalCount = projects.reduce(
     (n, p) => n + p.journalEntries.length,
@@ -191,7 +155,6 @@ export default async function MeHome({
     await attachGithubMeta(projects.map(toProjectCardData)),
     user.id,
   );
-
   const hasJournalEntries = projectCards.some((p) => p.journalEntries.length > 0);
 
   const tasksDone = {
@@ -288,7 +251,6 @@ export default async function MeHome({
                   {projectCards.map((project) => (
                     <ProjectCard key={project.id} project={project} />
                   ))}
-                  <NewProjectButton variant="tile" />
                 </div>
               )}
 
@@ -344,73 +306,6 @@ export default async function MeHome({
 
           <div className="mt-14">
             <div className="min-w-0">
-              {recentEntries.length > 0 && (
-                <section aria-label="Recent journal entries">
-                  <div className="mb-4 flex items-end justify-between gap-4">
-                    <h2 className="font-pixel-hackers text-xl leading-tight text-black sm:text-2xl">
-                      Recent journal entries
-                    </h2>
-                    <Link
-                      href="/me/journal"
-                      className="pix-link font-inconsolata text-sm font-bold uppercase"
-                    >
-                      View all
-                    </Link>
-                  </div>
-                  <ul className="grid gap-4 sm:grid-cols-2" role="list">
-                    {recentEntries.map((entry) => (
-                  <li
-                    key={entry.id}
-                    className="pix-card p-5"
-                  >
-                    <p className="font-inconsolata text-xs font-bold uppercase tracking-wide text-pix-yellow">
-                      {entry.projectTitle}
-                    </p>
-                    <h3 className="mt-1 text-lg font-extrabold leading-tight">
-                      {displayLogTitle(entry.title).title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-pix-ink/60">
-                      {previewLog(entry.content, 30).text}
-                      {previewLog(entry.content, 30).truncated && (
-                        <span className="text-pix-ink/35">…</span>
-                      )}
-                    </p>
-                    <p className="mt-3 font-inconsolata text-[0.62rem] uppercase tracking-[0.14em] text-pix-ink/25">
-                      {logDateLabel(entry.entryDate.toISOString())}
-                    </p>
-                  </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              {submissions.length > 0 && (
-                <section className="mt-12">
-                  <h2 className="mb-4 font-pixel-hackers text-xl leading-tight text-black sm:text-2xl">
-                    Your submissions
-                  </h2>
-                  <div className="pix-card px-5 py-1">
-                    <ul role="list">
-                      {submissions.map((s) => (
-                        <li
-                          key={s.id}
-                          className="flex flex-wrap items-center justify-between gap-3 border-b border-pix-ink/15 py-4 last:border-b-0"
-                        >
-                          <div>
-                            <p className="font-semibold">{s.title}</p>
-                            <p className="font-inconsolata text-sm text-pix-ink/50">
-                              {dateFmt.format(s.createdAt)}
-                              {s.creditsAwarded !== null &&
-                                ` · earned ${s.creditsAwarded} credits`}
-                            </p>
-                          </div>
-                          <StatusTag status={s.status} />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </section>
-              )}
             </div>
           </div>
         </div>

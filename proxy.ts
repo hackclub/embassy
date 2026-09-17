@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { isAuthBypassEnabled } from "@/lib/bypass";
+import { contentSecurityPolicy } from "@/lib/security-headers";
 
 const PUBLIC_PATHS = [
   // APIs do their own auth (keys, 401 JSON, rate limits)
@@ -10,6 +11,8 @@ const PUBLIC_PATHS = [
   "/api/feedback",
   "/api/orders",
   "/api/webhooks/ari",
+  // Public image delivery (unguessable server-generated keys; route validates strictly)
+  "/api/images",
   // Public pages
   "/submit",
   "/vote",
@@ -38,8 +41,17 @@ function isPublicPath(pathname: string): boolean {
 export async function proxy(request: NextRequest) {
   const inbound = request.headers.get("x-request-id");
   const requestId = inbound && REQUEST_ID_PATTERN.test(inbound) ? inbound : crypto.randomUUID();
-  const response = NextResponse.next();
-  response.headers.set("x-request-id", requestId);
+  // Per-request nonce for the layout's rendered scripts; static files excluded
+  // by the matcher must never receive a cached CSP.
+  const nonce = crypto.randomUUID();
+  const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", {
+    imageUrl: process.env.R2_PUBLIC_URL,
+    sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+  });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
 
   const { pathname } = request.nextUrl;
 
@@ -48,10 +60,16 @@ export async function proxy(request: NextRequest) {
     if (!session?.user) {
       const signInUrl = new URL("/api/auth/signin", request.url);
       signInUrl.searchParams.set("callbackUrl", pathname);
-      return NextResponse.redirect(signInUrl);
+      response = NextResponse.redirect(signInUrl);
     }
   }
 
+  response.headers.set("x-request-id", requestId);
+  // Keep frame protection enforced, including redirects. The full nonce policy
+  // is report-only until representative production flows have been audited.
+  // No reporting endpoint is configured: violations are visible in devtools.
+  response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  response.headers.set("Content-Security-Policy-Report-Only", csp);
   return response;
 }
 

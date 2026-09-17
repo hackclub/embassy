@@ -1,16 +1,9 @@
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { normalizeImage, type UploadPrefix } from "./image-upload";
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-]);
+export { MAX_IMAGE_BYTES } from "./image-upload";
 
-type R2Config = {
+export type R2Config = {
   accountId: string;
   accessKeyId: string;
   secretAccessKey: string;
@@ -34,7 +27,7 @@ export function isR2Enabled(): boolean {
   return getR2Config() !== null;
 }
 
-function r2Client(config: R2Config): S3Client {
+export function r2Client(config: R2Config): S3Client {
   return new S3Client({
     region: "auto",
     endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
@@ -45,63 +38,34 @@ function r2Client(config: R2Config): S3Client {
   });
 }
 
-function extensionFor(contentType: string): string {
-  switch (contentType) {
-    case "image/png":
-      return "png";
-    case "image/jpeg":
-      return "jpg";
-    case "image/webp":
-      return "webp";
-    case "image/gif":
-      return "gif";
-    case "image/avif":
-      return "avif";
-    default:
-      return "bin";
-  }
-}
-
-export type ImageUploadSlot = {
-  uploadUrl: string;
-  publicUrl: string;
-};
-
-export async function createImageUpload(input: {
+/** Called only after authentication and atomic quota reservation in /api/uploads. */
+export async function storeImageUpload(input: {
   userId: string;
-  contentType: string;
-  sizeBytes: number;
-  prefix: "thumbnails" | "journals";
-}): Promise<ImageUploadSlot> {
+  prefix: UploadPrefix;
+  body: Buffer;
+}): Promise<string> {
   const config = getR2Config();
   if (!config) throw new Error("R2_NOT_CONFIGURED");
-  if (!ALLOWED_IMAGE_TYPES.has(input.contentType)) {
-    throw new Error("INVALID_IMAGE_TYPE");
+  if (!/^[a-zA-Z0-9_-]+$/.test(input.userId) || !["thumbnails", "journals"].includes(input.prefix)) {
+    throw new Error("INVALID_IMAGE");
   }
-  if (
-    !Number.isFinite(input.sizeBytes) ||
-    input.sizeBytes <= 0 ||
-    input.sizeBytes > MAX_IMAGE_BYTES
-  ) {
-    throw new Error("INVALID_IMAGE_SIZE");
-  }
-
+  const body = await normalizeImage(input.body);
   const random = crypto.randomUUID().replace(/-/g, "");
-  const key = `${input.prefix}/${input.userId}/${random}.${extensionFor(input.contentType)}`;
-
-  const uploadUrl = await getSignedUrl(
-    r2Client(config),
-    new PutObjectCommand({
+  const key = `${input.prefix}/${input.userId}/${random}.webp`;
+  const client = r2Client(config);
+  try {
+    await client.send(new PutObjectCommand({
       Bucket: config.bucket,
       Key: key,
-      ContentType: input.contentType,
-      ContentLength: input.sizeBytes,
-    }),
-    { expiresIn: 300 },
-  );
-
-  return {
-    uploadUrl,
-    publicUrl: `${config.publicUrl.replace(/\/$/, "")}/${key}`,
-  };
+      Body: body,
+      ContentType: "image/webp",
+      ContentLength: body.length,
+      ContentDisposition: "inline",
+      CacheControl: "public, max-age=31536000, immutable",
+      IfNoneMatch: "*",
+    }), { abortSignal: AbortSignal.timeout(15_000) });
+  } finally {
+    client.destroy();
+  }
+  return `${config.publicUrl.replace(/\/$/, "")}/${key}`;
 }

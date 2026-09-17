@@ -34,6 +34,10 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "*.hackclub-assets.com" }, // cdn and stuff
       { protocol: "https", hostname: "avatars.githubusercontent.com" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
+      // dev-only: app-served R2 objects at localhost (no-ops in production builds)
+      ...(process.env.NODE_ENV === "production"
+        ? []
+        : [{ protocol: "http" as const, hostname: "localhost" }, { protocol: "http" as const, hostname: "127.0.0.1" }]),
     ],
   },
 };

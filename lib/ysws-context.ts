@@ -177,7 +177,8 @@ export async function verifyYSWSAccess(
     },
   });
 
-  if (!membership || !membership.ysws?.isActive) return null;
+  if (!membership || !membership.ysws?.isActive ||
+      !membership.ysws.orgId || membership.orgId !== membership.ysws.orgId) return null;
 
   return {
     yswsId: membership.ysws.id,

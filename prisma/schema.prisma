@@ -406,6 +406,11 @@ model Submission {
   reviewer           User?               @relation("ReviewedSubmissions", fields: [reviewedById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
 
+  // Immutable accounting identity. Null means legacy/unknown; never infer it
+  // from a mutable Project when deciding whether time can be rewarded.
+  hackatimeSourceUid       String?
+  hackatimeSourceProject   String?
+  hackatimeSourceStartDate String?
   hackatimeHours Float?
   creditsAwarded Int?
   project        Project? @relation(fields: [projectId], references: [id])
@@ -413,6 +418,7 @@ model Submission {
   @@index([userId])
   @@index([orgId])
   @@index([projectId])
+  @@index([hackatimeSourceUid, hackatimeSourceProject])
 }
 
 model Vote {

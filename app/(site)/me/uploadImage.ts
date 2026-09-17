@@ -13,30 +13,22 @@ export async function uploadImageFile(
     throw new Error("Image is too large (maximum 5 MB).");
   }
 
-  const mintRes = await fetch("/api/uploads/mint", {
+  const response = await fetch("/api/uploads", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contentType: file.type,
-      sizeBytes: file.size,
-      prefix,
-    }),
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "X-Upload-Prefix": prefix,
+    },
+    body: file,
   });
-  const mint = (await mintRes.json()) as {
-    uploadUrl?: string;
+  const result = (await response.json()) as {
     publicUrl?: string;
     error?: string;
   };
-  if (!mintRes.ok || !mint.uploadUrl || !mint.publicUrl) {
-    throw new Error(mint.error ?? "Couldn't prepare the upload.");
+  if (!response.ok || !result.publicUrl) {
+    throw new Error(result.error ?? "Upload failed. Try again.");
   }
-  const putRes = await fetch(mint.uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": file.type },
-    body: file,
-  });
-  if (!putRes.ok) throw new Error("Upload failed. Try again.");
-  return mint.publicUrl;
+  return result.publicUrl;
 }
 
 export function markdownFor(url: string, filename: string): string {

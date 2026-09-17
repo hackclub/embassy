@@ -11,6 +11,15 @@ describe("getClientIdentifier", () => {
     process.env.TRUST_PROXY = original;
   });
 
+  it("keeps the same bucket when User-Agent changes", () => {
+    const request = (agent: string) => new Request("https://x.test/api", {
+      headers: { "x-forwarded-for": "192.0.2.1", "user-agent": agent },
+    });
+    expect(getClientIdentifier(request("browser-one"))).toBe(
+      getClientIdentifier(request("browser-two")),
+    );
+  });
+
   it("uses the rightmost x-forwarded-for hop behind a trusted proxy", () => {
     const req = new Request("https://x.test/api", {
       headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8", "user-agent": "UA" },

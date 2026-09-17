@@ -5,15 +5,16 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/org";
-import { getProjectHackatimeHours } from "@/lib/hackatime";
+import { fetchTrackedTime, getLinkedAccount } from "@/lib/hackatime";
+import { YSWS_START_DATE } from "@/lib/constants";
 import {
-  MAX_PENDING_SUBMISSIONS_PER_USER,
-  YSWS_START_DATE,
-} from "@/lib/constants";
+  assertSubmissionCanBeCreated,
+  lockSubmissionUser,
+  SubmissionAccountingError,
+} from "@/lib/submission-accounting";
 import {
   isAriEnabled,
   sendSubmissionToAri,
-  withdrawSubmissionFromAri,
 } from "@/lib/ari";
 
 const submitSchema = z.object({
@@ -59,13 +60,14 @@ export async function submitProjectAction(
   if (!project) return { error: "Project not found." };
 
   const ariOn = isAriEnabled();
+  const isProduction = process.env.NODE_ENV === "production";
 
   const missing = [
     project.description ? null : "a description",
     project.githubUrl ? null : "a code (GitHub) URL",
     project.demoUrl ? null : "a demo URL",
     project.hackatimeProject ? null : "the Hackatime project link",
-    ariOn && !project.thumbnailUrl ? "a thumbnail image" : null,
+    ariOn && isProduction && !project.thumbnailUrl ? "a thumbnail image" : null,
   ].filter(Boolean);
   if (missing.length > 0) {
     return {
@@ -89,51 +91,56 @@ export async function submitProjectAction(
     }
   }
 
-  const existing = await prisma.submission.findFirst({
-    where: { projectId: project.id, status: { not: "REJECTED" } },
-    select: { status: true },
-  });
-  if (existing) {
-    return {
-      error:
-        existing.status === "ACCEPTED"
-          ? "This project was already accepted."
-          : "This project is already under review.",
-    };
+  // Fetch outside the transaction, using one linked account for both the
+  // measured hours and the immutable source identity. No remote I/O in locks.
+  const linked = await getLinkedAccount(user.id);
+  if (!linked) return { error: "Link your Hackatime account before submitting." };
+  const sourceProject = project.hackatimeProject!;
+  const tracked = await fetchTrackedTime(linked.accessToken, [sourceProject], YSWS_START_DATE);
+  const seconds = tracked?.get(sourceProject);
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
+    return { error: "Couldn't verify Hackatime hours. Try again later." };
   }
+  const source = {
+    hackatimeSourceUid: linked.hackatimeUid,
+    hackatimeSourceProject: sourceProject,
+    hackatimeSourceStartDate: YSWS_START_DATE,
+  };
 
-  const pendingCount = await prisma.submission.count({
-    where: { userId: user.id, status: "SUBMITTED" },
-  });
-  if (pendingCount >= MAX_PENDING_SUBMISSIONS_PER_USER) {
-    return {
-      error: `You already have ${pendingCount} submissions awaiting review. Wait for a decision before submitting more.`,
-    };
+  let submission;
+  try {
+    submission = await prisma.$transaction(async (tx) => {
+      await lockSubmissionUser(tx, user.id);
+      // Project updates do not take our user lock. Lock the row before reading
+      // it to ensure its source cannot change between revalidation and create.
+      await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
+      const current = await tx.project.findFirst({ where: { id: project.id, userId: user.id } });
+      const currentUser = await tx.user.findUnique({ where: { id: user.id } });
+      if (!current || current.hackatimeProject !== sourceProject || currentUser?.hackatimeUid !== linked.hackatimeUid) {
+        throw new SubmissionAccountingError("Your project or Hackatime link changed. Refresh and submit again.");
+      }
+      if (!current.description || !current.githubUrl || !current.demoUrl ||
+          (ariOn && isProduction && !current.thumbnailUrl) ||
+          (!currentUser?.email || !currentUser?.slackId)) {
+        throw new SubmissionAccountingError("Complete your project and profile before submitting.");
+      }
+      await assertSubmissionCanBeCreated(tx, user.id, current.id, source);
+      const membership = await tx.orgMember.findFirst({ where: { userId: user.id }, orderBy: { id: "asc" } });
+      return tx.submission.create({ data: {
+        userId: user.id,
+        orgId: membership?.orgId ?? null,
+        projectId: current.id,
+        title: current.title,
+        description: current.description,
+        url: current.githubUrl ?? current.demoUrl,
+        noteForReviewer: parsed.data.noteForReviewer,
+        hackatimeHours: Math.round((seconds / 3600) * 100) / 100,
+        ...source,
+      } });
+    }, { isolationLevel: "ReadCommitted" });
+  } catch (error) {
+    return { error: error instanceof SubmissionAccountingError ? error.message : "Couldn't save your submission. Try again." };
   }
-
-  const membership = await prisma.orgMember.findFirst({
-    where: { userId: user.id },
-    orderBy: { id: "asc" },
-  });
-
-  const hackatimeHours = await getProjectHackatimeHours(
-    user.id,
-    project.hackatimeProject ?? "",
-    YSWS_START_DATE,
-  );
-
-  const submission = await prisma.submission.create({
-    data: {
-      userId: user.id,
-      orgId: membership?.orgId ?? null,
-      projectId: project.id,
-      title: project.title,
-      description: project.description,
-      url: project.githubUrl ?? project.demoUrl,
-      noteForReviewer: parsed.data.noteForReviewer,
-      hackatimeHours,
-    },
-  });
 
   if (ariOn) {
     const sent = await sendSubmissionToAri(submission.id);
@@ -181,28 +188,4 @@ export async function retryAriSendAction(
   return sent.ok
     ? { ok: "Sent to Ari. Review is underway." }
     : { error: `Ari still can't take it (${sent.error}).` };
-}
-
-export async function rescindSubmissionAction(
-  projectId: string,
-): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) return;
-
-  const submission = await prisma.submission.findFirst({
-    where: { projectId, userId: user.id, status: "SUBMITTED" },
-    select: { id: true },
-  });
-  if (!submission) return;
-
-  try {
-    await withdrawSubmissionFromAri(submission.id);
-  } catch {
-    // withdrawing locally anyway; a missed withdraw surfaces via status sync
-  }
-  await prisma.submission.delete({ where: { id: submission.id } });
-
-  revalidatePath("/me");
-  revalidatePath("/me/projects");
-  revalidatePath("/me/leaderboard");
 }

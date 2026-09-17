@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
-import SubmitForm from "./SubmitForm";
 import LogComposer from "./LogComposer";
+import TicketStub from "./TicketStub";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { fmtCount } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
-import { rescindSubmissionAction } from "@/app/actions/submissions";
+import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
+
 import type { RepoMeta } from "@/lib/github";
 
 export type SubmissionStatus =
@@ -44,11 +45,11 @@ export type ProjectCardData = {
 
 type Dialog = "journal" | "edit" | "submit" | null;
 
-const TAG_STYLES: Record<SubmissionStatus, { cls: string; label: string }> = {
-  DRAFT: { cls: "text-pix-ink/40", label: "draft" },
-  SUBMITTED: { cls: "text-pix-lilac", label: "under review" },
-  ACCEPTED: { cls: "text-pix-yellow", label: "accepted" },
-  REJECTED: { cls: "text-pix-magenta", label: "rejected" },
+const STATUS_LABELS: Record<SubmissionStatus, string> = {
+  DRAFT: "draft",
+  SUBMITTED: "under review",
+  ACCEPTED: "accepted",
+  REJECTED: "rejected",
 };
 
 export default function ProjectCard({ project }: { project: ProjectCardData }) {
@@ -63,81 +64,73 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const blurb = project.description ?? gh?.description ?? null;
   const entryCount = project.journalEntries.length;
   const status = project.submissionStatus
-    ? TAG_STYLES[project.submissionStatus]
-    : null;
-  const canRescind = project.submissionStatus === "SUBMITTED";
+    ? STATUS_LABELS[project.submissionStatus]
+    : "draft";
   const modern = dialog !== null;
 
+  const [cutPending, setCutPending] = useState(false);
+  const [cutError, setCutError] = useState<string | null>(null);
+
+  async function cutAndSubmit(): Promise<SubmitFormState> {
+    setCutPending(true);
+    setCutError(null);
+    try {
+      const formData = new FormData();
+      formData.set("projectId", project.id);
+      return await submitProjectAction(undefined, formData);
+    } finally {
+      setCutPending(false);
+    }
+  }
+
   return (
-    <div className="pix-card relative transition-colors hover:border-[rgba(255,251,241,0.45)]">
-      <button
-        type="button"
-        onClick={() => setDialog("journal")}
-        className="absolute inset-0 z-0 cursor-pointer"
-        aria-haspopup="dialog"
-        aria-label={`Open build log for ${project.title}`}
-      />
-      <div className="pointer-events-none relative z-10">
-        <div className="flex min-h-[9rem] flex-col p-4 sm:p-5">
-          <div className="flex min-w-0 items-start justify-between gap-2">
-            <h3 className="truncate font-polysans text-[1.05rem] font-semibold leading-tight text-pix-ink">
-              {project.title}
-            </h3>
-            {project.hackatimeHours !== null && (
-              <span className="shrink-0 font-polysans text-[0.72rem] font-medium text-pix-ink/50">
-                {project.hackatimeHours}h
-              </span>
-            )}
+    <div className="boarding-pass" data-status={project.submissionStatus ?? "DRAFT"}>
+      <div className="boarding-main">
+        <button
+          type="button"
+          onClick={() => setDialog("journal")}
+          className="boarding-open"
+          aria-haspopup="dialog"
+          aria-label={`Open build log for ${project.title}`}
+        />
+        <div className="boarding-content">
+          <div className="boarding-heading">
+            <span className="boarding-label">Project boarding pass</span>
+            <span className="boarding-label">{status}</span>
           </div>
-
-          <div className="mt-2.5 min-w-0 flex-1">
-            {blurb ? (
-              <p className="font-polysans text-sm font-normal leading-relaxed text-pix-ink/60">
-                {blurb}
-              </p>
-            ) : (
-              <p className="font-polysans text-sm font-normal leading-relaxed text-pix-ink/30">
-                No description yet.
-              </p>
+          <h3 className="boarding-title">{project.title}</h3>
+          <p className="boarding-description">{blurb || "No description yet."}</p>
+          {gh && (
+            <p className="boarding-repo">
+              {gh.owner}/{gh.repo} · ★ {fmtCount(gh.stars)}
+              {gh.languages.length > 0 && ` · ${gh.languages.map((language) => language.name).join(" · ")}`}
+            </p>
+          )}
+          {project.reviewReason &&
+            (project.submissionStatus === "REJECTED" || project.submissionStatus === "ACCEPTED") && (
+              <p className="boarding-review"><strong>{status}:</strong> {project.reviewReason}</p>
             )}
-            {gh && (
-              <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-polysans text-[0.62rem] tracking-wide text-pix-ink/35">
-                <span className="lowercase">
-                  {gh.owner}/{gh.repo}
-                </span>
-                <span className="text-pix-ink/55">★ {fmtCount(gh.stars)}</span>
-                {gh.languages.length > 0 && (
-                  <span>{gh.languages.map((l) => l.name).join(" · ")}</span>
-                )}
-              </p>
-            )}
-            {project.reviewReason &&
-              (project.submissionStatus === "REJECTED" ||
-                project.submissionStatus === "ACCEPTED") && (
-                <p className="mt-2 text-xs leading-relaxed text-pix-ink/55">
-                  <span className="font-bold text-pix-ink/80">
-                    {status?.label}:
-                  </span>{" "}
-                  {project.reviewReason}
-                </p>
-              )}
-          </div>
-
-          <div className="mt-3.5 flex min-w-0 items-baseline justify-between gap-2 font-polysans text-[0.72rem] font-medium text-pix-ink/45">
-            <span className="truncate">
-              {entryCount} {entryCount === 1 ? "entry" : "entries"}
-              {status && (
-                <span className={status.cls}> · {status.label}</span>
-              )}
-            </span>
-            {project.topLanguage && (
-              <span className="shrink-0 text-pix-ink/60">
-                {project.topLanguage}
-              </span>
-            )}
+          <div className="boarding-data">
+            <span><span className="boarding-label">Build time</span><strong>{project.hackatimeHours === null ? "—" : `${project.hackatimeHours}h`}</strong></span>
+            <span><span className="boarding-label">Log entries</span><strong>{entryCount}</strong></span>
+            {project.topLanguage && <span><span className="boarding-label">Language</span><strong>{project.topLanguage}</strong></span>}
           </div>
         </div>
+        <div className="boarding-links">
+          <span className="boarding-label">Open build log ↗</span>
+          {!submitted && <button type="button" onClick={() => setDialog("edit")}>Edit</button>}
+          {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer">Code</a>}
+          {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">Demo</a>}
+        </div>
       </div>
+      {!submitted && (
+        <TicketStub
+          title={project.title}
+          status={status}
+          pending={cutPending}
+          onCut={cutAndSubmit}
+        />
+      )}
 
       {dialog &&
         createPortal(
@@ -149,7 +142,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
             <div
               className={
                 modern
-                  ? `gl-modal${dialog === "journal" ? " gl-modal--wide" : ""}`
+                  ? `gl-modal${dialog === "journal" ? " gl-modal--wide gl-modal--journal" : ""}`
                   : "pix-popup"
               }
               role="dialog"
@@ -163,52 +156,38 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               }
               onClick={(e) => e.stopPropagation()}
             >
-              <div
-                className={
-                  modern
-                    ? "gl-head"
-                    : "mb-4 flex items-start justify-between gap-4"
-                }
-              >
-                <h2
+              {dialog !== "journal" && (
+                <div
                   className={
                     modern
-                      ? "gl-title"
-                      : "font-pixel-hackers text-2xl leading-tight"
+                      ? "gl-head"
+                      : "mb-4 flex items-start justify-between gap-4"
                   }
                 >
-                  {dialog === "edit"
-                    ? "Edit project"
-                    : dialog === "submit"
-                      ? `Submit ${project.title}`
-                      : `${project.title} build log`}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setDialog(null)}
-                  className={
-                    modern
-                      ? "gl-close"
-                      : "font-inconsolata text-2xl leading-none text-pix-ink/50 hover:text-pix-yellow"
-                  }
-                  aria-label="Close"
-                >
-                  ×
-                </button>
-              </div>
-
-              {submitted && (
-                <p
-                  className={
-                    modern
-                      ? "mt-5 rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-pix-ink/70"
-                      : "mb-4 border-l-4 border-pix-blue bg-pix-ink/5 px-3 py-2 text-sm font-semibold"
-                  }
-                >
-                  {project.submissionStatus === "ACCEPTED"
-                    ? "This project was accepted. Its details are locked."
-                    : "This project is under review. Its details are locked."}
-                </p>
+                  <h2
+                    className={
+                      modern
+                        ? "gl-title"
+                        : "font-pixel-hackers text-2xl leading-tight"
+                    }
+                  >
+                    {dialog === "edit"
+                      ? "Edit project"
+                      : `Submit ${project.title}`}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setDialog(null)}
+                    className={
+                      modern
+                        ? "gl-close"
+                        : "font-inconsolata text-2xl leading-none text-pix-ink/50 hover:text-pix-yellow"
+                    }
+                    aria-label="Close"
+                  >
+                    ×
+                  </button>
+                </div>
               )}
 
               {dialog === "edit" ? (
@@ -259,17 +238,41 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                   </form>
                 </div>
               ) : dialog === "submit" ? (
-                <SubmitForm
-                  project={project}
-                  onSuccess={() => setDialog(null)}
-                />
+                <div className="gl-form">
+                  {cutError && (
+                    <p role="alert" className="gl-error">
+                      <span aria-hidden="true">▲</span>
+                      <span>{cutError}</span>
+                    </p>
+                  )}
+                  <p className="gl-note">
+                    The stub is torn — confirm below and this ticket is
+                    submitted for review.
+                  </p>
+                  <form
+                    action={async () => {
+                      const result = await cutAndSubmit();
+                      if (result?.error) setCutError(result.error);
+                      else setDialog(null);
+                    }}
+                    className="gl-footer"
+                  >
+                    <button
+                      type="submit"
+                      className="gl-btn-primary"
+                      disabled={cutPending}
+                    >
+                      {cutPending ? "Submitting…" : "Confirm submission"}
+                    </button>
+                  </form>
+                </div>
               ) : (
                 <div className={modern ? "mt-5" : ""}>
                   <LogComposer projectId={project.id} tall />
                 </div>
               )}
 
-              {dialog !== "submit" && (
+              {dialog === "edit" && (
                 <div
                   className={
                     modern
@@ -280,38 +283,15 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                   {!submitted && (
                     <button
                       type="button"
-                      onClick={() =>
-                        setDialog(dialog === "edit" ? "journal" : "edit")
-                      }
+                      onClick={() => setDialog("journal")}
                       className={
                         modern
                           ? "gl-btn-ghost"
                           : "font-inconsolata text-sm font-bold uppercase text-pix-lilac underline underline-offset-4 hover:text-pix-ink"
                       }
                     >
-                      {dialog === "edit"
-                        ? "back to the log"
-                        : "edit project details"}
+                      back to the log
                     </button>
-                  )}
-                  {!submitted && dialog !== "edit" && (
-                    <button
-                      type="button"
-                      onClick={() => setDialog("submit")}
-                      className={
-                        modern
-                          ? "gl-btn-ghost"
-                          : "font-inconsolata text-sm font-bold uppercase text-pix-purple underline underline-offset-4 hover:text-pix-ink"
-                      }
-                    >
-                      submit for review
-                    </button>
-                  )}
-                  {canRescind && dialog === "journal" && (
-                    <RescindButton
-                      projectId={project.id}
-                      title={project.title}
-                    />
                   )}
                   {project.githubUrl && (
                     <a
@@ -351,38 +331,3 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   );
 }
 
-
-function RescindButton({
-  projectId,
-  title,
-}: {
-  projectId: string;
-  title: string;
-}) {
-  const [busy, setBusy] = useState(false);
-
-  return (
-    <form
-      action={async () => {
-        if (
-          !window.confirm(
-            `Rescind "${title}"? Reviewers will no longer see this submission and you'll be able to edit and resubmit.`,
-          )
-        ) {
-          return;
-        }
-        setBusy(true);
-        await rescindSubmissionAction(projectId);
-      }}
-      className="pointer-events-auto ml-auto"
-    >
-      <button
-        type="submit"
-        disabled={busy}
-        className="gl-btn-ghost disabled:opacity-50"
-      >
-        {busy ? "Rescinding…" : "Rescind"}
-      </button>
-    </form>
-  );
-}

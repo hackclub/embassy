@@ -39,9 +39,12 @@ export default async function ProjectsPage() {
 
   return (
     <MeSection>
-      <h1 className="mb-6 font-pixel-hackers text-3xl leading-tight sm:text-4xl">
-        Your projects
-      </h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-pixel-hackers text-3xl leading-tight sm:text-4xl">
+          Your projects
+        </h1>
+        {projectCards.length > 0 && <NewProjectButton />}
+      </div>
 
       {projectCards.length === 0 ? (
         <div className="pix-card flex flex-col items-center gap-5 px-4 py-12 text-center">
@@ -55,7 +58,6 @@ export default async function ProjectsPage() {
           {projectCards.map((project) => (
             <ProjectCard key={project.id} project={project} />
           ))}
-          <NewProjectButton variant="tile" />
         </div>
       )}
     </MeSection>

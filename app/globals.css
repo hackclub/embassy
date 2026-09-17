@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./(site)/me/boarding-pass.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -1167,7 +1168,28 @@ details[open] .faq-answer {
   animation: popup-in 0.2s ease-out;
 }
 .gl-modal--wide {
-  max-width: 56rem;
+  max-width: 48rem;
+}
+/* journal dialog variant: the paper sheet IS the popup — no dark chrome */
+.gl-modal--journal {
+  background: var(--color-pix-ink);
+  color: #241a0e;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.gl-modal--journal .gl-title {
+  color: #241a0e;
+}
+.gl-modal--journal .gl-close {
+  color: rgba(36, 26, 14, 0.55);
+}
+.gl-modal--journal .gl-close:hover {
+  background: rgba(36, 26, 14, 0.08);
+  color: #241a0e;
+}
+.gl-modal--journal .gl-close:focus-visible {
+  box-shadow: 0 0 0 2px rgba(36, 26, 14, 0.5);
 }
 .gl-head {
   display: flex;
@@ -2274,6 +2296,285 @@ body.menu-open .mobile-menu-btn {
     transition: none;
   }
   .logo-grid-img {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Journal sheet — the build-log composer as an Embassy archive page.
+   Cream paper mat, hard borders, mono metadata; the writing surface blends
+   into the sheet instead of floating as a white box.
+   ========================================================================== */
+
+.jrnl-sheet {
+  background: var(--color-pix-ink);
+  color: #241a0e;
+}
+
+.jrnl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border-bottom: 2px dashed rgba(36, 26, 14, 0.35);
+}
+
+.jrnl-meta-label,
+.jrnl-for .jrnl-meta-label {
+  display: block;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6b5d4a;
+}
+
+.jrnl-for {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.jrnl-project {
+  appearance: none;
+  max-width: 16rem;
+  border: none;
+  border-bottom: 2px dotted rgba(36, 26, 14, 0.5);
+  background: transparent;
+  color: #241a0e;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 0 0 1px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.jrnl-project:hover {
+  border-bottom-color: var(--color-pix-purple);
+}
+.jrnl-project:focus-visible {
+  outline: 2px solid var(--color-pix-void);
+  outline-offset: 2px;
+}
+
+.jrnl-tabs {
+  display: inline-flex;
+  gap: 10px;
+}
+
+.jrnl-tab {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6b5d4a;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.jrnl-tab:hover {
+  color: #241a0e;
+}
+.jrnl-tab--on {
+  color: var(--color-pix-void);
+  border-bottom-color: var(--color-pix-purple);
+}
+.jrnl-tab:focus-visible {
+  outline: 2px solid var(--color-pix-void);
+  outline-offset: 2px;
+}
+
+.jrnl-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.jrnl-doc {
+  padding: 18px 16px 0;
+}
+
+.jrnl-title {
+  width: 100%;
+  border: none;
+  border-bottom: 2px solid rgba(36, 26, 14, 0.3);
+  background: transparent;
+  color: #241a0e;
+  font-family: var(--font-pixel-hackers), monospace;
+  font-size: clamp(1.4rem, 3.5vw, 2rem);
+  line-height: 1.15;
+  padding: 4px 0 10px;
+}
+.jrnl-title::placeholder {
+  color: rgba(36, 26, 14, 0.35);
+}
+.jrnl-title:focus-visible {
+  outline: none;
+  border-bottom-color: var(--color-pix-void);
+}
+
+.jrnl-page {
+  padding: 6px 16px 0;
+}
+
+.jrnl-body {
+  display: block;
+  width: 100%;
+  min-height: 168px;
+  border: none;
+  background: transparent;
+  color: #2b2114;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  resize: vertical;
+  padding: 10px 0 14px;
+}
+.jrnl-body::placeholder {
+  color: rgba(36, 26, 14, 0.4);
+}
+.jrnl-body:focus-visible {
+  outline: none;
+}
+.jrnl-body--read {
+  min-height: 168px;
+}
+
+.jrnl-empty {
+  color: rgba(36, 26, 14, 0.4);
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.875rem;
+  padding: 12px 0;
+}
+
+.jrnl-md {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: #2b2114;
+}
+.jrnl-md a {
+  color: var(--color-pix-purple);
+  text-underline-offset: 3px;
+}
+.jrnl-md img {
+  max-width: 100%;
+  border: 2px solid var(--color-pix-void);
+}
+.jrnl-md code {
+  font-family: var(--font-inconsolata), monospace;
+  background: rgba(36, 26, 14, 0.08);
+  padding: 0 4px;
+}
+
+.jrnl-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 0 16px 14px;
+}
+.jrnl-tools-note {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: rgba(36, 26, 14, 0.45);
+}
+.jrnl-tools [role="alert"] {
+  color: #b3005e;
+}
+
+.jrnl-count {
+  margin-left: auto;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(36, 26, 14, 0.45);
+}
+.jrnl-count[data-ready="true"] {
+  color: #0f6a3d;
+}
+
+.jrnl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 16px;
+  padding: 12px 16px 14px;
+  border-top: 2px dashed rgba(36, 26, 14, 0.35);
+}
+
+.jrnl-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-pix-void);
+  color: var(--color-pix-ink);
+  border: 2px solid var(--color-pix-void);
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 10px 20px;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 rgba(125, 59, 255, 0.9);
+  transition: transform 0.05s ease, box-shadow 0.05s ease;
+}
+.jrnl-submit:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 rgba(125, 59, 255, 0.9);
+}
+.jrnl-submit:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 rgba(125, 59, 255, 0.9);
+}
+.jrnl-submit:focus-visible {
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+}
+.jrnl-submit:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.jrnl-error {
+  display: flex;
+  gap: 8px;
+  margin: 0 16px 14px;
+  padding: 9px 12px;
+  border: 1.5px solid #b3005e;
+  background: rgba(255, 0, 204, 0.07);
+  color: #8a0049;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 560px) {
+  .jrnl-meta,
+  .jrnl-title,
+  .jrnl-page,
+  .jrnl-tools {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .jrnl-count {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jrnl-submit {
     transition: none;
   }
 }

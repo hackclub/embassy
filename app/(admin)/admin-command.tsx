@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ClipboardCheckIcon,
   FlagIcon,
   HistoryIcon,
   LayoutDashboardIcon,
@@ -25,7 +24,6 @@ export default function AdminCommand({ canAudit }: { canAudit: boolean }) {
             { label: "Overview", href: "/admin", icon: LayoutDashboardIcon },
             { label: "Passport orders", href: "/admin/orders", icon: PackageIcon },
             { label: "Shop", href: "/admin/shop", icon: StoreIcon },
-            { label: "Submissions", href: "/admin/submissions", icon: ClipboardCheckIcon },
             { label: "YSWSes", href: "/admin/yswses", icon: FlagIcon },
             { label: "Organizers", href: "/admin/organizers", icon: UsersRoundIcon },
             { label: "Users & roles", href: "/admin/users", icon: UsersIcon },

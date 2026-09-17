@@ -18,6 +18,6 @@ if (process.env.NODE_ENV !== "production") globalThis.__redis = redis;
 // lib/client-ip.ts). The identifier is stable even when no proxy is present.
 export function getClientIdentifier(req: Request): string {
   const ip = clientIpFrom(req.headers.get("x-forwarded-for"));
-  const ua = (req.headers.get("user-agent") || "unknown").slice(0, 256);
-  return `${ip}:${Buffer.from(ua).toString("base64").slice(0, 32)}`;
+  // User-Agent is client-controlled and must never create a fresh bucket.
+  return `${ip}:ip`;
 }

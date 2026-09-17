@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { Inter, Geist } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -118,11 +119,15 @@ export const viewport: Viewport = {
   themeColor: "#0b0c0c",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Nonces are request-specific: a prerendered shell cannot carry the proxy's
+  // nonce. This opts every page into dynamic rendering (no static/ISR cache).
+  await connection();
+
   return (
     <html
       lang="en"

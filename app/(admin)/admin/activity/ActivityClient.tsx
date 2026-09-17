@@ -32,7 +32,6 @@ function datetimeLabel(d: string) {
 const ENTITY_HREF: Record<string, (id: string) => string> = {
   PassportOrder: (id) => `/admin/orders/${id}`,
   User: (id) => `/admin/users/${id}`,
-  Submission: (id) => `/admin/submissions/${id}`,
 };
 
 export default function AdminActivityClient({

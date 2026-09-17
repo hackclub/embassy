@@ -4,7 +4,7 @@ services:
     container_name: whoami-postgres
     environment:
       POSTGRES_USER: whoami
-      POSTGRES_PASSWORD: whoami
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD to a URL-safe random secret}
       POSTGRES_DB: whoami
       PGDATA: /var/lib/postgresql/data/pgdata
     expose:
@@ -33,7 +33,9 @@ services:
   redis:
     image: redis:7-alpine
     container_name: whoami-redis
-    command: redis-server --appendonly yes
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD to a URL-safe random secret}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 192mb --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
     volumes:
       - redis-data:/data
     expose:
@@ -41,7 +43,7 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -73,7 +75,7 @@ services:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: 0.0.0.0
-      DATABASE_URL: postgresql://whoami:whoami@whoami-postgres:5432/whoami?schema=public
+      DATABASE_URL: postgresql://whoami:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@whoami-postgres:5432/whoami?schema=public
       AUTH_URL: ${APP_BASE_URL:-http://localhost:3000}
       LANDING_CTA_MODE: ${LANDING_CTA_MODE:-login}
       # Behind the fronting Caddy proxy → trust the appended XFF hop for
@@ -86,7 +88,7 @@ services:
       AUTH_HACKATIME_CLIENT_ID: ${AUTH_HACKATIME_CLIENT_ID:-}
       AUTH_HACKATIME_CLIENT_SECRET: ${AUTH_HACKATIME_CLIENT_SECRET:-}
       SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
-      REDIS_URL: redis://whoami-redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@whoami-redis:6379
       SENTRY_DSN: ${SENTRY_DSN:-}
       FEATURE_AIRTABLE: ${FEATURE_AIRTABLE:-false}
       AIRTABLE_API_KEY: ${AIRTABLE_API_KEY:-}

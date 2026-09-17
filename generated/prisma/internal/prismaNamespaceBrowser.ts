@@ -17,8 +17,8 @@
 
 import * as runtime from "@prisma/client/runtime/index-browser"
 
-export type * from '../models.ts'
-export type * from './prismaNamespace.ts'
+export type * from '../models'
+export type * from './prismaNamespace'
 
 export const Decimal = runtime.Decimal
 
@@ -351,6 +351,9 @@ export const SubmissionScalarFieldEnum = {
   ariDecision: 'ariDecision',
   ariLastSyncAt: 'ariLastSyncAt',
   ariSendError: 'ariSendError',
+  hackatimeSourceUid: 'hackatimeSourceUid',
+  hackatimeSourceProject: 'hackatimeSourceProject',
+  hackatimeSourceStartDate: 'hackatimeSourceStartDate',
   hackatimeHours: 'hackatimeHours',
   creditsAwarded: 'creditsAwarded'
 } as const

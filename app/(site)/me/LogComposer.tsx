@@ -77,42 +77,19 @@ function ComposerForm({
   const { onPaste, pasting, pasteError } = useImagePaste(insertAtCursor);
 
   return (
-    <div className="gl-form">
-      <div className="-mt-1 flex items-center justify-between gap-3">
-        <p className="gl-subtitle">What did you build today?</p>
-        <div className="flex gap-1" role="tablist" aria-label="Composer view">
-          {(["write", "preview"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-              className={`font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] underline underline-offset-4 ${
-                tab === t
-                  ? "text-pix-yellow"
-                  : "text-pix-ink/50 hover:text-pix-ink"
-              }`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <form action={action} className="gl-form" noValidate>
-        {projectId && <input type="hidden" name="projectId" value={projectId} />}
+    <section className="jrnl-sheet" aria-label="Build journal entry">
+      <div className="jrnl-meta">
+        {projectId ? (
+          <input type="hidden" name="projectId" value={projectId} />
+        ) : null}
         {projects && projects.length > 0 && (
-          <div className="gl-field">
-            <label htmlFor={`${contentId}-project`} className="gl-label">
-              Project
-            </label>
+          <label className="jrnl-for">
+            <span className="jrnl-meta-label">Journaling for</span>
             <select
-              id={`${contentId}-project`}
               name="projectId"
               required
               defaultValue={projects[0]!.id}
-              className="gl-select"
+              className="jrnl-project"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -120,11 +97,28 @@ function ComposerForm({
                 </option>
               ))}
             </select>
-          </div>
+          </label>
         )}
-        <div className="gl-field">
-          <label htmlFor={`${contentId}-header`} className="gl-label">
-            Title
+        <div className="jrnl-tabs" role="tablist" aria-label="Composer view">
+          {(["write", "preview"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={tab === t ? "jrnl-tab jrnl-tab--on" : "jrnl-tab"}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <form action={action} className="jrnl-form" noValidate>
+        <div className="jrnl-doc">
+          <label htmlFor={`${contentId}-header`} className="jrnl-meta-label">
+            Entry title
           </label>
           <input
             id={`${contentId}-header`}
@@ -135,81 +129,71 @@ function ComposerForm({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Shipped the login flow"
-            className="gl-input"
+            className="jrnl-title"
           />
         </div>
-        <div className="gl-field">
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor={contentId} className="gl-label">
-              What happened
-            </label>
-            <InlineImageButton ghost onInsert={insertAtCursor} />
-          </div>
+
+        <div className="jrnl-page">
           {tab === "write" ? (
-            <>
-              <textarea
-                ref={areaRef}
-                id={contentId}
-                name="content"
-                required
-                rows={tall ? 12 : 5}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                onPaste={(e) => void onPaste(e)}
-                placeholder={
-                  "- shipped the login flow\n- fixed two bugs\n- broke staging (again)"
-                }
-                className="gl-textarea"
-              />
-              {pasting && (
-                <p className="gl-hint" aria-live="polite">
-                  Uploading pasted image…
-                </p>
-              )}
-              {pasteError && (
-                <p role="alert" className="text-sm font-semibold text-pix-magenta">
-                  {pasteError}
-                </p>
-              )}
-            </>
+            <textarea
+              ref={areaRef}
+              id={contentId}
+              name="content"
+              required
+              rows={tall ? 12 : 5}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              onPaste={(e) => void onPaste(e)}
+              placeholder={
+                "- shipped the login flow\n- fixed two bugs\n- broke staging (again)"
+              }
+              className="jrnl-body"
+              aria-label="Journal entry, markdown supported"
+            />
           ) : (
-            <div
-              className={`gl-preview${tall ? " gl-preview--tall" : ""}`}
-              aria-live="polite"
-            >
+            <div className="jrnl-body jrnl-body--read" aria-live="polite">
               {len === 0 ? (
-                <p className="text-pix-ink/40">Nothing to preview yet.</p>
+                <p className="jrnl-empty">Nothing to preview yet.</p>
               ) : (
-                <div className="pix-md text-sm text-pix-ink/75">
+                <div className="jrnl-md">
                   <JournalMarkdown content={content} />
                 </div>
               )}
             </div>
           )}
         </div>
-        <div className="gl-row">
-          <p className="gl-hint">
+
+        <div className="jrnl-tools">
+          <InlineImageButton ghost onInsert={insertAtCursor} />
+          <span className="jrnl-tools-note" aria-live="polite">
+            {pasting
+              ? "uploading pasted image…"
+              : pasteError
+                ? pasteError
+                : "drag, paste, or attach screenshots"}
+          </span>
+          <span className="jrnl-count" data-ready={ready}>
             {len === 0
-              ? "Markdown welcome · 10 characters minimum"
+              ? "markdown · 10 characters min"
               : ready
                 ? `${len} characters`
                 : `${10 - len} more to log`}
-          </p>
-          <button
-            type="submit"
-            className="gl-btn-primary"
-            disabled={pending || !ready}
-          >
+          </span>
+        </div>
+
+        <div className="jrnl-foot">
+          <button type="submit" className="jrnl-submit" disabled={pending || !ready}>
             {pending ? "Logging…" : "Log entry"}
           </button>
         </div>
+
         {error && (
-          <p role="alert" className="gl-error">
+          <p role="alert" className="jrnl-error">
             <span aria-hidden="true">▲</span>
             <span>{error}</span>
           </p>
         )}
       </form>
-    </div>
+    </section>
   );
 }

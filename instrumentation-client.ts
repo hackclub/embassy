@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
 import { hasAnalyticsConsent } from "./lib/analytics-consent";
+import { redactTelemetry } from "./lib/sentry-redaction";
 
 // Browser tracing only runs after the visitor accepts the analytics cookie
 // banner. Without consent, Sentry stays initialized-but-disabled (enabled:false)
@@ -12,13 +13,10 @@ Sentry.init({
   enabled: consented,
   tracesSampleRate: consented ? 0.1 : 0,
   sendDefaultPii: false,
-  beforeSend(event) {
-    if (event.request?.headers) {
-      delete event.request.headers.cookie;
-      delete event.request.headers.authorization;
-    }
-    return event;
-  },
+  beforeSend: redactTelemetry,
+  beforeSendTransaction: redactTelemetry,
+  beforeSendSpan: redactTelemetry,
+  beforeBreadcrumb: redactTelemetry,
 });
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ClipboardCheckIcon,
   FlagIcon,
   HistoryIcon,
   LayoutDashboardIcon,
@@ -37,7 +36,6 @@ const NAV_ITEMS: NavItem[] = [
   },
   { href: "/admin/orders", label: "Passport orders", icon: PackageIcon },
   { href: "/admin/shop", label: "Shop", icon: StoreIcon },
-  { href: "/admin/submissions", label: "Submissions", icon: ClipboardCheckIcon },
   { href: "/admin/yswses", label: "YSWSes", icon: FlagIcon },
   { href: "/admin/organizers", label: "Organizers", icon: UsersRoundIcon },
   { href: "/admin/users", label: "Users & roles", icon: UsersIcon },
