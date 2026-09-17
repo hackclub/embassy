@@ -418,9 +418,7 @@ export const ModelName = {
   JournalEntry: 'JournalEntry',
   CreditTransaction: 'CreditTransaction',
   ShopItem: 'ShopItem',
-  ShopOrder: 'ShopOrder',
-  AriWebhookDelivery: 'AriWebhookDelivery',
-  WaitlistSignup: 'WaitlistSignup'
+  ShopOrder: 'ShopOrder'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -436,7 +434,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "account" | "session" | "verificationToken" | "org" | "organizerYSWSMembership" | "ySWS" | "orgMember" | "passportOrder" | "passportRecipient" | "passportVersion" | "shipment" | "orderEvent" | "auditLog" | "emailDelivery" | "submission" | "vote" | "project" | "journalEntry" | "creditTransaction" | "shopItem" | "shopOrder" | "ariWebhookDelivery" | "waitlistSignup"
+    modelProps: "user" | "account" | "session" | "verificationToken" | "org" | "organizerYSWSMembership" | "ySWS" | "orgMember" | "passportOrder" | "passportRecipient" | "passportVersion" | "shipment" | "orderEvent" | "auditLog" | "emailDelivery" | "submission" | "vote" | "project" | "journalEntry" | "creditTransaction" | "shopItem" | "shopOrder"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2068,154 +2066,6 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
-    AriWebhookDelivery: {
-      payload: Prisma.$AriWebhookDeliveryPayload<ExtArgs>
-      fields: Prisma.AriWebhookDeliveryFieldRefs
-      operations: {
-        findUnique: {
-          args: Prisma.AriWebhookDeliveryFindUniqueArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload> | null
-        }
-        findUniqueOrThrow: {
-          args: Prisma.AriWebhookDeliveryFindUniqueOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload>
-        }
-        findFirst: {
-          args: Prisma.AriWebhookDeliveryFindFirstArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload> | null
-        }
-        findFirstOrThrow: {
-          args: Prisma.AriWebhookDeliveryFindFirstOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload>
-        }
-        findMany: {
-          args: Prisma.AriWebhookDeliveryFindManyArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload>[]
-        }
-        create: {
-          args: Prisma.AriWebhookDeliveryCreateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload>
-        }
-        createMany: {
-          args: Prisma.AriWebhookDeliveryCreateManyArgs<ExtArgs>
-          result: BatchPayload
-        }
-        createManyAndReturn: {
-          args: Prisma.AriWebhookDeliveryCreateManyAndReturnArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload>[]
-        }
-        delete: {
-          args: Prisma.AriWebhookDeliveryDeleteArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload>
-        }
-        update: {
-          args: Prisma.AriWebhookDeliveryUpdateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload>
-        }
-        deleteMany: {
-          args: Prisma.AriWebhookDeliveryDeleteManyArgs<ExtArgs>
-          result: BatchPayload
-        }
-        updateMany: {
-          args: Prisma.AriWebhookDeliveryUpdateManyArgs<ExtArgs>
-          result: BatchPayload
-        }
-        updateManyAndReturn: {
-          args: Prisma.AriWebhookDeliveryUpdateManyAndReturnArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload>[]
-        }
-        upsert: {
-          args: Prisma.AriWebhookDeliveryUpsertArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$AriWebhookDeliveryPayload>
-        }
-        aggregate: {
-          args: Prisma.AriWebhookDeliveryAggregateArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.AggregateAriWebhookDelivery>
-        }
-        groupBy: {
-          args: Prisma.AriWebhookDeliveryGroupByArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.AriWebhookDeliveryGroupByOutputType>[]
-        }
-        count: {
-          args: Prisma.AriWebhookDeliveryCountArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.AriWebhookDeliveryCountAggregateOutputType> | number
-        }
-      }
-    }
-    WaitlistSignup: {
-      payload: Prisma.$WaitlistSignupPayload<ExtArgs>
-      fields: Prisma.WaitlistSignupFieldRefs
-      operations: {
-        findUnique: {
-          args: Prisma.WaitlistSignupFindUniqueArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload> | null
-        }
-        findUniqueOrThrow: {
-          args: Prisma.WaitlistSignupFindUniqueOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload>
-        }
-        findFirst: {
-          args: Prisma.WaitlistSignupFindFirstArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload> | null
-        }
-        findFirstOrThrow: {
-          args: Prisma.WaitlistSignupFindFirstOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload>
-        }
-        findMany: {
-          args: Prisma.WaitlistSignupFindManyArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload>[]
-        }
-        create: {
-          args: Prisma.WaitlistSignupCreateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload>
-        }
-        createMany: {
-          args: Prisma.WaitlistSignupCreateManyArgs<ExtArgs>
-          result: BatchPayload
-        }
-        createManyAndReturn: {
-          args: Prisma.WaitlistSignupCreateManyAndReturnArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload>[]
-        }
-        delete: {
-          args: Prisma.WaitlistSignupDeleteArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload>
-        }
-        update: {
-          args: Prisma.WaitlistSignupUpdateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload>
-        }
-        deleteMany: {
-          args: Prisma.WaitlistSignupDeleteManyArgs<ExtArgs>
-          result: BatchPayload
-        }
-        updateMany: {
-          args: Prisma.WaitlistSignupUpdateManyArgs<ExtArgs>
-          result: BatchPayload
-        }
-        updateManyAndReturn: {
-          args: Prisma.WaitlistSignupUpdateManyAndReturnArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload>[]
-        }
-        upsert: {
-          args: Prisma.WaitlistSignupUpsertArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$WaitlistSignupPayload>
-        }
-        aggregate: {
-          args: Prisma.WaitlistSignupAggregateArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.AggregateWaitlistSignup>
-        }
-        groupBy: {
-          args: Prisma.WaitlistSignupGroupByArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.WaitlistSignupGroupByOutputType>[]
-        }
-        count: {
-          args: Prisma.WaitlistSignupCountArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.WaitlistSignupCountAggregateOutputType> | number
-        }
-      }
-    }
   }
 } & {
   other: {
@@ -2378,7 +2228,6 @@ export const PassportOrderScalarFieldEnum = {
   recipientName: 'recipientName',
   recipientEmail: 'recipientEmail',
   recipientToken: 'recipientToken',
-  recipientTokenHash: 'recipientTokenHash',
   archivedAt: 'archivedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -2508,14 +2357,6 @@ export const SubmissionScalarFieldEnum = {
   reviewedById: 'reviewedById',
   reviewedAt: 'reviewedAt',
   reviewReason: 'reviewReason',
-  ariSubmissionId: 'ariSubmissionId',
-  ariPhase: 'ariPhase',
-  ariDecision: 'ariDecision',
-  ariLastSyncAt: 'ariLastSyncAt',
-  ariSendError: 'ariSendError',
-  hackatimeSourceUid: 'hackatimeSourceUid',
-  hackatimeSourceProject: 'hackatimeSourceProject',
-  hackatimeSourceStartDate: 'hackatimeSourceStartDate',
   hackatimeHours: 'hackatimeHours',
   creditsAwarded: 'creditsAwarded'
 } as const
@@ -2542,7 +2383,6 @@ export const ProjectScalarFieldEnum = {
   demoUrl: 'demoUrl',
   hackatimeProject: 'hackatimeProject',
   aiDeclaration: 'aiDeclaration',
-  thumbnailUrl: 'thumbnailUrl',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2557,7 +2397,6 @@ export const JournalEntryScalarFieldEnum = {
   content: 'content',
   entryDate: 'entryDate',
   projectId: 'projectId',
-  imageUrls: 'imageUrls',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2609,23 +2448,6 @@ export const ShopOrderScalarFieldEnum = {
 } as const
 
 export type ShopOrderScalarFieldEnum = (typeof ShopOrderScalarFieldEnum)[keyof typeof ShopOrderScalarFieldEnum]
-
-
-export const AriWebhookDeliveryScalarFieldEnum = {
-  deliveryId: 'deliveryId',
-  receivedAt: 'receivedAt'
-} as const
-
-export type AriWebhookDeliveryScalarFieldEnum = (typeof AriWebhookDeliveryScalarFieldEnum)[keyof typeof AriWebhookDeliveryScalarFieldEnum]
-
-
-export const WaitlistSignupScalarFieldEnum = {
-  id: 'id',
-  email: 'email',
-  createdAt: 'createdAt'
-} as const
-
-export type WaitlistSignupScalarFieldEnum = (typeof WaitlistSignupScalarFieldEnum)[keyof typeof WaitlistSignupScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -3050,8 +2872,6 @@ export type GlobalOmitConfig = {
   creditTransaction?: Prisma.CreditTransactionOmit
   shopItem?: Prisma.ShopItemOmit
   shopOrder?: Prisma.ShopOrderOmit
-  ariWebhookDelivery?: Prisma.AriWebhookDeliveryOmit
-  waitlistSignup?: Prisma.WaitlistSignupOmit
 }
 
 /* Types for Logging */

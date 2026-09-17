@@ -4,7 +4,7 @@ services:
     container_name: whoami-postgres
     environment:
       POSTGRES_USER: whoami
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD to a URL-safe random secret}
+      POSTGRES_PASSWORD: whoami
       POSTGRES_DB: whoami
       PGDATA: /var/lib/postgresql/data/pgdata
     expose:
@@ -33,9 +33,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: whoami-redis
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD to a URL-safe random secret}
-    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 192mb --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
+    command: redis-server --appendonly yes
     volumes:
       - redis-data:/data
     expose:
@@ -43,7 +41,7 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
-      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -75,12 +73,8 @@ services:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: 0.0.0.0
-      DATABASE_URL: postgresql://whoami:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@whoami-postgres:5432/whoami?schema=public
+      DATABASE_URL: postgresql://whoami:whoami@whoami-postgres:5432/whoami?schema=public
       AUTH_URL: ${APP_BASE_URL:-http://localhost:3000}
-      LANDING_CTA_MODE: ${LANDING_CTA_MODE:-login}
-      # Behind the fronting Caddy proxy → trust the appended XFF hop for
-      # client-IP (rate limiting + audit). Off elsewhere so XFF can't be spoofed.
-      TRUST_PROXY: "true"
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (openssl rand -base64 32)}
       AUTH_HCA_CLIENT_ID: ${AUTH_HCA_CLIENT_ID:-}
       AUTH_HCA_CLIENT_SECRET: ${AUTH_HCA_CLIENT_SECRET:-}
@@ -88,20 +82,11 @@ services:
       AUTH_HACKATIME_CLIENT_ID: ${AUTH_HACKATIME_CLIENT_ID:-}
       AUTH_HACKATIME_CLIENT_SECRET: ${AUTH_HACKATIME_CLIENT_SECRET:-}
       SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
-      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@whoami-redis:6379
+      REDIS_URL: redis://whoami-redis:6379
       SENTRY_DSN: ${SENTRY_DSN:-}
       FEATURE_AIRTABLE: ${FEATURE_AIRTABLE:-false}
       AIRTABLE_API_KEY: ${AIRTABLE_API_KEY:-}
       AIRTABLE_BASE_ID: ${AIRTABLE_BASE_ID:-}
-      FEATURE_ARI: ${FEATURE_ARI:-false}
-      ARI_PROGRAM_ID: ${ARI_PROGRAM_ID:-}
-      ARI_SIGNING_SECRET: ${ARI_SIGNING_SECRET:-}
-      ARI_WEBHOOK_SECRET: ${ARI_WEBHOOK_SECRET:-}
-      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
-      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
-      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
-      R2_BUCKET: ${R2_BUCKET:-}
-      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
     command: >
       sh -c "bun node_modules/prisma/build/index.js migrate deploy &&
         exec bun server.js"

@@ -49,46 +49,38 @@ export class InvalidOrderTransitionError extends Error {
 }
 
 export async function updateOrderState(input: UpdateOrderStateInput) {
-  return prisma.$transaction(async (tx) => {
-    const order = await tx.passportOrder.findUnique({
-      where: { id: input.orderId },
-      select: { currentState: true, status: true },
-    });
-
-    if (!order) throw new Error("Order not found");
-    if (!isValidOrderTransition(order.currentState, input.newState)) {
-      throw new InvalidOrderTransitionError(order.currentState, input.newState);
-    }
-
-    const previousState = order.currentState;
-    const status = input.status ?? order.status;
-
-    // Compare-and-set: another writer must not invalidate the transition we
-    // just checked or have its status silently overwritten.
-    const updated = await tx.passportOrder.updateMany({
-      where: { id: input.orderId, currentState: previousState, status: order.status },
-      data: { currentState: input.newState, status },
-    });
-    if (updated.count !== 1) {
-      throw new Error("Order changed while updating its state. Try again.");
-    }
-
-    await tx.orderEvent.create({
-      data: {
-        orderId: input.orderId,
-        eventType: "STATUS_CHANGED",
-        status,
-        previousState,
-        newState: input.newState,
-        actor: input.actor,
-        actorType: input.actorType,
-        description: input.description ?? `State changed from ${previousState} to ${input.newState}`,
-        metadata: Prisma.JsonNull,
-      },
-    });
-
-    return { previousState, newState: input.newState };
+  const order = await prisma.passportOrder.findUnique({
+    where: { id: input.orderId },
+    select: { currentState: true, status: true },
   });
+
+  if (!order) throw new Error("Order not found");
+  if (!isValidOrderTransition(order.currentState, input.newState)) {
+    throw new InvalidOrderTransitionError(order.currentState, input.newState);
+  }
+
+  const previousState = order.currentState;
+
+  await prisma.passportOrder.update({
+    where: { id: input.orderId },
+    data: {
+      currentState: input.newState,
+      status: input.status ?? order.status,
+    },
+  });
+
+  await createOrderEvent({
+    orderId: input.orderId,
+    eventType: "STATUS_CHANGED",
+    status: input.status ?? order.status,
+    previousState,
+    newState: input.newState,
+    actor: input.actor,
+    actorType: input.actorType,
+    description: input.description ?? `State changed from ${previousState} to ${input.newState}`,
+  });
+
+  return { previousState, newState: input.newState };
 }
 
 export async function createOrderEvent(input: {

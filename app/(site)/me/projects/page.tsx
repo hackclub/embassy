@@ -1,10 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
-import { isAriEnabled } from "@/lib/ari";
 import ProjectCard from "../ProjectCard";
 import NewProjectButton from "../NewProjectButton";
-import MeSection from "../skin/MeSection";
-import { toProjectCardData, attachGithubMeta } from "../projectData";
+import type { ProjectCardData } from "../ProjectCard";
 
 export default async function ProjectsPage() {
   const user = await getCurrentUserWithRole();
@@ -21,34 +19,36 @@ export default async function ProjectsPage() {
       submissions: {
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: {
-          status: true,
-          reviewReason: true,
-          hackatimeHours: true,
-          ariPhase: true,
-          ariSendError: true,
-        },
+        select: { status: true, reviewReason: true },
       },
     },
   });
 
-  const ariEnabled = isAriEnabled();
-  const projectCards = (await attachGithubMeta(projects.map(toProjectCardData))).map(
-    (c) => ({ ...c, ariEnabled }),
-  );
+  const projectCards: ProjectCardData[] = projects.map((p) => ({
+    id: p.id,
+    title: p.title,
+    description: p.description,
+    githubUrl: p.githubUrl,
+    demoUrl: p.demoUrl,
+    hackatimeProject: p.hackatimeProject,
+    aiDeclaration: p.aiDeclaration,
+    submissionStatus: p.submissions[0]?.status ?? null,
+    reviewReason: p.submissions[0]?.reviewReason ?? null,
+    journalEntries: p.journalEntries.map((e) => ({
+      id: e.id,
+      title: e.title,
+      content: e.content,
+      entryDate: e.entryDate.toISOString(),
+    })),
+  }));
 
   return (
-    <MeSection>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-pixel-hackers text-3xl leading-tight sm:text-4xl">
-          Your projects
-        </h1>
-        {projectCards.length > 0 && <NewProjectButton />}
-      </div>
+    <div>
+      <h1 className="mb-6 text-2xl font-bold">Your projects</h1>
 
       {projectCards.length === 0 ? (
-        <div className="pix-card flex flex-col items-center gap-5 px-4 py-12 text-center">
-          <p className="max-w-sm text-base font-semibold text-pix-ink/60">
+        <div className="game-box flex flex-col items-center gap-4 py-12 text-center">
+          <p className="max-w-sm text-base font-semibold text-govuk-grey-4">
             No projects yet. Add one to start keeping a build journal.
           </p>
           <NewProjectButton />
@@ -60,6 +60,6 @@ export default async function ProjectsPage() {
           ))}
         </div>
       )}
-    </MeSection>
+    </div>
   );
 }

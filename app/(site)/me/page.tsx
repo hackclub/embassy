@@ -2,125 +2,74 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { isHackatimeConfigured } from "@/lib/hackatime";
-import { isLapseConfigured } from "@/lib/lapse";
+import { getTransactionHistory } from "@/lib/services/credits.service";
 import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
-import MeTabs from "./MeTabs";
-import GliderHero from "./skin/GliderHero";
-import PixelButton from "./skin/PixelButton";
-import { pickGreeting } from "@/lib/pixel/greeting";
-import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
-import {
-  MoonIcon,
-  PeopleIcon,
-  SparkleIcon,
-  GliderIcon,
-} from "./skin/PixelIcons";
+import type { ProjectCardData } from "./ProjectCard";
 
 function TaskRow({
   done,
   href,
-  title,
-  desc,
-  icon,
-  iconInk = "text-pix-purple",
+  children,
+  hint,
 }: {
   done: boolean;
   href?: string;
-  title: string;
-  desc: string;
-  icon: React.ReactNode;
-  iconInk?: string;
+  children: React.ReactNode;
+  hint?: string;
 }) {
-  const box = (
-    <span
-      aria-hidden="true"
-      className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center border-2 text-[0.55rem] leading-none transition-colors ${
-        done
-          ? "border-pix-yellow bg-pix-yellow text-pix-void"
-          : `border-current ${iconInk}`
-      }`}
-    >
-      {done ? "✓" : icon}
-    </span>
-  );
-  const head = (
-    <span
-      className={`font-inconsolata text-xs font-bold uppercase tracking-[0.12em] ${
-        done
-          ? "text-pix-ink/55"
-          : "text-pix-ink group-hover:text-pix-yellow"
-      }`}
-    >
-      {title}
-    </span>
-  );
-  const meta = (
-    <span className="ml-[28px] mt-1 block text-[0.7rem] leading-snug text-pix-ink/40">
-      {desc}
+  const label = (
+    <span className="flex items-center gap-2.5">
+      <span
+        aria-hidden="true"
+        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[3px] text-xs font-extrabold ${
+          done
+            ? "border-[#f59e0b] bg-[#f59e0b] text-white"
+            : "border-govuk-grey-2 bg-white text-transparent"
+        }`}
+      >
+        ✓
+      </span>
+      <span
+        className={`text-sm leading-snug ${done ? "text-govuk-grey-4 line-through" : "font-semibold"}`}
+      >
+        {children}
+      </span>
     </span>
   );
 
   return (
-    <li className="py-2 first:pt-1.5 last:pb-0">
+    <li className="py-1.5">
       {href && !done ? (
-        <Link href={href} className="group block">
-          <span className="flex items-center gap-2.5">
-            {box}
-            {head}
-          </span>
-          {meta}
+        <Link href={href} className="block rounded-sm px-1 py-1 hover:bg-govuk-grey-4/10">
+          {label}
         </Link>
       ) : (
-        <>
-          <span className="flex items-center gap-2.5">
-            {box}
-            {head}
-          </span>
-          {meta}
-        </>
+        <div className="px-1 py-1">{label}</div>
+      )}
+      {hint && !done && (
+        <p className="ml-9 text-xs text-govuk-grey-4">{hint}</p>
       )}
     </li>
   );
 }
 
-// The Lapse callback reports failures through ?lapse=<status>; every one of
-// them needs to say something, otherwise a failed link looks like a no-op.
-function lapseNotice(status: string): string {
-  switch (status) {
-    case "denied":
-      return "You cancelled the Lapse connection. Nothing was changed.";
-    case "state_mismatch":
-      return "That Lapse link expired before it finished. Try connecting again.";
-    case "token_error":
-      return "Lapse didn't complete the sign-in. Try connecting again.";
-    case "already_linked":
-      return "That Lapse account is already linked to another maker.";
-    case "unconfigured":
-      return "Lapse linking is not set up in this environment yet — the keys are still placeholders.";
-    default:
-      return "Try connecting Lapse again.";
-  }
-}
-
 export default async function MeHome({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string; lapse?: string }>;
+  searchParams: Promise<{ hackatime?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime, lapse } = await searchParams;
+  const { hackatime } = await searchParams;
 
   const configured = isHackatimeConfigured();
-  const lapseConfigured = isLapseConfigured();
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { hackatimeUid: true, lapseUid: true, name: true },
+    select: { hackatimeUid: true, name: true },
   });
   const linked = Boolean(dbUser?.hackatimeUid);
-  const lapseLinked = Boolean(dbUser?.lapseUid);
 
   const projects = await prisma.project.findMany({
     where: { userId: user.id },
@@ -133,221 +82,270 @@ export default async function MeHome({
       submissions: {
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: {
-          status: true,
-          reviewReason: true,
-          hackatimeHours: true,
-          ariPhase: true,
-          ariSendError: true,
-        },
+        select: { status: true, reviewReason: true },
       },
     },
   });
 
+  const [submissions, transactions] = await Promise.all([
+    prisma.submission.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        hackatimeHours: true,
+        creditsAwarded: true,
+        createdAt: true,
+      },
+    }),
+    getTransactionHistory(user.id, 10),
+  ]);
+
   const projectCount = projects.length;
 
-  const projectCards = await attachHackatimeStats(
-    await attachGithubMeta(projects.map(toProjectCardData)),
-    user.id,
-  );
-  const hasJournalEntries = projectCards.some((p) => p.journalEntries.length > 0);
+  const recentEntries = projects
+    .flatMap((p) =>
+      p.journalEntries.map((e) => ({ ...e, projectTitle: p.title })),
+    )
+    .sort((a, b) => b.entryDate.getTime() - a.entryDate.getTime())
+    .slice(0, 4);
+
+  const projectCards: ProjectCardData[] = projects.map((p) => ({
+    id: p.id,
+    title: p.title,
+    description: p.description,
+    githubUrl: p.githubUrl,
+    demoUrl: p.demoUrl,
+    hackatimeProject: p.hackatimeProject,
+    aiDeclaration: p.aiDeclaration,
+    submissionStatus: p.submissions[0]?.status ?? null,
+    reviewReason: p.submissions[0]?.reviewReason ?? null,
+    journalEntries: p.journalEntries.map((e) => ({
+      id: e.id,
+      title: e.title,
+      content: e.content,
+      entryDate: e.entryDate.toISOString(),
+    })),
+  }));
 
   const tasksDone = {
     hackatime: linked,
     project: projectCount > 0,
   };
 
-  const onboardingDone = linked && projectCount > 0 && hasJournalEntries;
-
-  const firstName = dbUser?.name ? (dbUser.name.split(" ")[0] ?? null) : null;
-
   return (
     <>
-      <GliderHero
-        className="px-4 pt-24 sm:px-10 md:px-24 lg:px-40 md:pt-28"
-        tone="govuk"
-        dither={false}
-      >
-        <div className="pix-on-cream mx-auto max-w-6xl">
-          <header className="mb-6 flex flex-col items-start gap-3">
-          <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-black sm:text-5xl lg:text-6xl">
-            {pickGreeting(new Date(), firstName)}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold leading-tight tracking-tight">
+            {dbUser?.name ? `Hey ${dbUser.name.split(" ")[0]}` : "Your profile"}
           </h1>
-          </header>
+          <p className="mt-1 text-govuk-grey-4">{user.email}</p>
+        </div>
+      </div>
 
-          <MeTabs tone="cream" />
+      {hackatime === "linked" && (
+        <div
+          className="govuk-notification-banner govuk-notification-banner--success mb-6"
+          role="alert"
+        >
+          <p className="font-bold">Hackatime linked</p>
+          <p>Your credits are ready to spend in the shop.</p>
+        </div>
+      )}
+      {hackatime === "unlinked" && (
+        <div
+          className="govuk-notification-banner govuk-notification-banner--success mb-6"
+          role="alert"
+        >
+          <p className="font-bold">Hackatime unlinked</p>
+          <p>Your Hackatime account has been disconnected.</p>
+        </div>
+      )}
 
-          {hackatime === "linked" && (
-            <div
-              className="mb-6 border-2 border-pix-purple bg-pix-purple/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-purple">
-                Hackatime linked
+      <div className="grid gap-x-4 gap-y-8 lg:grid-cols-[1fr_300px]">
+        <section aria-label="Your projects">
+          {projectCount === 0 ? (
+            <div className="game-box flex flex-col items-center gap-4 py-12 text-center">
+              <p className="max-w-sm text-base font-semibold text-govuk-grey-4">
+                Get started by adding a project!
               </p>
-              <p className="text-sm text-black/70">
-                Your credits are ready to spend in the shop.
-              </p>
+              <NewProjectButton />
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {projectCards.map((project) => (
+                <ProjectCard key={project.id} project={project} />
+              ))}
+              <NewProjectButton variant="tile" />
             </div>
           )}
-          {lapse === "linked" && (
-            <div
-              className="mb-6 border-2 border-pix-purple bg-pix-purple/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-purple">
-                Lapse linked
-              </p>
-              <p className="text-sm text-black/70">
-                Your timelapses are ready to attach to journals.
-              </p>
-            </div>
-          )}
-          {lapse === "unlinked" && (
-            <div
-              className="mb-6 border-2 border-pix-magenta bg-pix-magenta/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-magenta">
-                Lapse unlinked
-              </p>
-              <p className="text-sm text-black/70">
-                Your Lapse account has been disconnected.
-              </p>
-            </div>
-          )}
-          {lapse && lapse !== "linked" && lapse !== "unlinked" && (
-            <div
-              className="mb-6 border-2 border-pix-magenta bg-pix-magenta/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-magenta">
-                Lapse not connected
-              </p>
-              <p className="text-sm text-black/70">{lapseNotice(lapse)}</p>
-            </div>
-          )}
-          {hackatime === "unlinked" && (
-            <div
-              className="mb-6 border-2 border-pix-magenta bg-pix-magenta/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-magenta">
-                Hackatime unlinked
-              </p>
-              <p className="text-sm text-black/70">
-                Your Hackatime account has been disconnected.
-              </p>
-            </div>
-          )}
+        </section>
 
-          <section aria-label="Your projects" className="relative mt-2">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-              <h2 className="font-pixel-hackers text-3xl leading-none text-black sm:text-4xl">
-                Your projects
-              </h2>
-              <div className="me-primary-actions flex flex-wrap items-center gap-3">
-                {!linked && (
-                  <PixelButton
-                    href="/api/hackatime/authorize"
-                    cols={8}
-                    count={28}
-                  >
-                    link hackatime
-                  </PixelButton>
-                )}
-                <NewProjectButton />
-              </div>
-            </div>
-            <div
-              className={`grid items-start gap-5 ${
-                onboardingDone ? "" : "lg:grid-cols-[minmax(0,1fr)_320px]"
-              }`}
+        <aside aria-label="Getting started" className="self-start">
+          <div className="rounded-xl border border-govuk-grey-2 bg-white p-4">
+            <h2 className="mb-2 font-extrabold uppercase tracking-wide text-govuk-grey-4">
+              Getting started
+            </h2>
+            <ul
+              className="divide-y divide-govuk-grey-2"
+              role="list"
             >
-              {projectCount === 0 ? (
-                <div className="pix-card flex min-h-[240px] flex-col items-center justify-center px-6 py-14 text-center">
-                  <SparkleIcon className="mb-3 h-5 w-5 text-pix-yellow" />
-                  <h3 className="font-pixel-hackers text-3xl leading-tight text-pix-ink sm:text-4xl">
-                    nothing built yet
-                  </h3>
-                  <p className="mx-auto mt-4 max-w-sm text-base font-semibold leading-relaxed text-pix-ink/70">
-                    This is where everything you make shows up. Hit{" "}
-                    <span className="text-pix-yellow">+ new project</span> to
-                    start keeping a build journal.
+              <TaskRow
+                done={tasksDone.hackatime}
+                href={linked ? undefined : "/api/hackatime/authorize"}
+                hint={linked ? undefined : configured ? "" : undefined}
+              >
+                <span
+                  className={
+                    linked
+                      ? undefined
+                      : "text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
+                  }
+                >
+                  Link Hackatime
+                </span>
+              </TaskRow>
+              <TaskRow
+                done={tasksDone.project}
+                hint={
+                  tasksDone.project ? undefined : "Use the New project button."
+                }
+              >
+                Add a project
+              </TaskRow>
+              <TaskRow
+                done={projectCards.some((p) => p.journalEntries.length > 0)}
+                href={tasksDone.project ? "/me/projects" : undefined}
+                hint={
+                  projectCards.some((p) => p.journalEntries.length > 0)
+                    ? undefined
+                    : "Tap a project card to journal."
+                }
+              >
+                Write a journal entry
+              </TaskRow>
+            </ul>
+          </div>
+
+          {!configured && (
+            <p className="mt-3 text-xs text-govuk-grey-4">
+              Hackatime linking is not available on this deployment.
+            </p>
+          )}
+        </aside>
+      </div>
+
+      {recentEntries.length > 0 && (
+        <section className="mt-6" aria-label="Recent journal entries">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h2 className="text-xl font-bold">Recent journal entries</h2>
+            <Link
+              href="/me/journal"
+              className="text-sm font-semibold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
+            >
+              View all
+            </Link>
+          </div>
+          <ul className="grid gap-4 sm:grid-cols-2" role="list">
+            {recentEntries.map((entry) => (
+              <li key={entry.id} className="project-card p-5">
+                <p className="text-xs font-bold uppercase tracking-wide text-govuk-grey-4">
+                  {entry.projectTitle}
+                </p>
+                <h3 className="mt-1 font-bold leading-tight">{entry.title}</h3>
+                <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-govuk-grey-4">
+                  {entry.content.replace(/[#*_>`~\[\]()]/g, "").slice(0, 160)}
+                  {entry.content.length > 160 ? "…" : ""}
+                </p>
+                <p className="mt-3 text-xs text-govuk-grey-4">
+                  {new Intl.DateTimeFormat("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  }).format(entry.entryDate)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {submissions.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-4 text-xl font-bold">Your submissions</h2>
+          <ul className="space-y-0" role="list">
+            {submissions.map((s) => (
+              <li
+                key={s.id}
+                className="flex flex-wrap items-center justify-between gap-3 border-t border-govuk-grey-2 py-3 last:border-b"
+              >
+                <div>
+                  <p className="font-semibold">{s.title}</p>
+                  <p className="text-sm text-govuk-grey-4">
+                    {new Intl.DateTimeFormat("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    }).format(s.createdAt)}
+                    {s.creditsAwarded !== null &&
+                      ` · earned ${s.creditsAwarded} credits`}
                   </p>
                 </div>
-              ) : (
-                <div className="grid min-w-0 gap-5 sm:grid-cols-2">
-                  {projectCards.map((project) => (
-                    <ProjectCard key={project.id} project={project} />
-                  ))}
-                </div>
-              )}
+                <span
+                  className={`govuk-tag ${
+                    s.status === "ACCEPTED"
+                      ? "govuk-tag--green"
+                      : s.status === "REJECTED"
+                        ? "govuk-tag--grey"
+                        : "govuk-tag--blue"
+                  }`}
+                >
+                  {s.status}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-              {!onboardingDone && (
-              <aside aria-label="Getting started" className="min-w-0">
-                <div className="pix-card p-4">
-                  <h2 className="mb-1 border-b-2 border-pix-ink/15 pb-2.5 font-polysans text-sm font-semibold uppercase tracking-[0.18em] text-pix-yellow">
-                    Getting started
-                  </h2>
-                  <ul className="divide-y divide-pix-ink/10" role="list">
-                    <TaskRow
-                      done={tasksDone.hackatime}
-                      href={linked ? undefined : "/api/hackatime/authorize"}
-                      title="Link Hackatime"
-                      desc="Connect your Hackatime account"
-                      icon={<GliderIcon className="h-[11px] w-[11px]" />}
-                      iconInk="text-[#ffee00]"
-                    />
-                    <TaskRow
-                      done={lapseLinked}
-                      href={lapseLinked || !lapseConfigured ? undefined : "/api/lapse/authorize"}
-                      title="Link Lapse"
-                      desc={lapseConfigured ? "Attach timelapses to journals" : "Available once Lapse keys are set"}
-                      icon={<GliderIcon className="h-[11px] w-[11px]" />}
-                      iconInk="text-[#ffee00]"
-                    />
-                    <TaskRow
-                      done={tasksDone.project}
-                      title="Add a project"
-                      desc="Start building something"
-                      icon={<MoonIcon className="h-[11px] w-[11px]" />}
-                      iconInk="text-pix-purple"
-                    />
-                    <TaskRow
-                      done={hasJournalEntries}
-                      href={tasksDone.project ? "/me/projects" : undefined}
-                      title="Write a journal entry"
-                      desc="Document your work"
-                      icon={<PeopleIcon className="h-[11px] w-[11px]" />}
-                      iconInk="text-pix-magenta"
-                    />
-                  </ul>
-                  {!configured && (
-                    <div className="mt-3 border-t-2 border-pix-ink/15 pt-2.5">
-                      <p className="font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.18em] text-pix-ink/40">
-                        <span aria-hidden="true" className="text-pix-magenta">
-                          ●
-                        </span>{" "}
-                        Hackatime unavailable
-                      </p>
-                      <p className="mt-1 ml-[0.9em] text-[0.7rem] leading-snug text-pix-ink/45">
-                        Linking isn&apos;t available on this deployment.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </aside>
-              )}
-            </div>
-          </section>
-
-          <div className="mt-14">
-            <div className="min-w-0">
-            </div>
+      {transactions.length > 0 ? (
+        <section className="mt-8" aria-label="Recent activity">
+          <div className="project-card p-5">
+            <h2 className="mb-2 font-extrabold uppercase tracking-wide text-govuk-grey-4">
+              Recent activity
+            </h2>
+            <ul
+              className="divide-y divide-govuk-grey-2"
+              role="list"
+            >
+              {transactions.map((t) => (
+                <li
+                  key={t.id}
+                  className="flex items-center justify-between gap-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">
+                      {t.description ?? "Credits"}
+                    </p>
+                    <p className="text-xs text-govuk-grey-4">{t.type}</p>
+                  </div>
+                  <span
+                    className={`shrink-0 text-sm font-extrabold ${
+                      t.amount > 0 ? "text-[#00a85d]" : "text-hc-red"
+                    }`}
+                  >
+                    {t.amount > 0 ? "+" : ""}
+                    {t.amount}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-      </GliderHero>
+        </section>
+      ) : null}
     </>
   );
 }

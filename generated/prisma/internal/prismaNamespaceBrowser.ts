@@ -72,9 +72,7 @@ export const ModelName = {
   JournalEntry: 'JournalEntry',
   CreditTransaction: 'CreditTransaction',
   ShopItem: 'ShopItem',
-  ShopOrder: 'ShopOrder',
-  AriWebhookDelivery: 'AriWebhookDelivery',
-  WaitlistSignup: 'WaitlistSignup'
+  ShopOrder: 'ShopOrder'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -216,7 +214,6 @@ export const PassportOrderScalarFieldEnum = {
   recipientName: 'recipientName',
   recipientEmail: 'recipientEmail',
   recipientToken: 'recipientToken',
-  recipientTokenHash: 'recipientTokenHash',
   archivedAt: 'archivedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -346,14 +343,6 @@ export const SubmissionScalarFieldEnum = {
   reviewedById: 'reviewedById',
   reviewedAt: 'reviewedAt',
   reviewReason: 'reviewReason',
-  ariSubmissionId: 'ariSubmissionId',
-  ariPhase: 'ariPhase',
-  ariDecision: 'ariDecision',
-  ariLastSyncAt: 'ariLastSyncAt',
-  ariSendError: 'ariSendError',
-  hackatimeSourceUid: 'hackatimeSourceUid',
-  hackatimeSourceProject: 'hackatimeSourceProject',
-  hackatimeSourceStartDate: 'hackatimeSourceStartDate',
   hackatimeHours: 'hackatimeHours',
   creditsAwarded: 'creditsAwarded'
 } as const
@@ -380,7 +369,6 @@ export const ProjectScalarFieldEnum = {
   demoUrl: 'demoUrl',
   hackatimeProject: 'hackatimeProject',
   aiDeclaration: 'aiDeclaration',
-  thumbnailUrl: 'thumbnailUrl',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -395,7 +383,6 @@ export const JournalEntryScalarFieldEnum = {
   content: 'content',
   entryDate: 'entryDate',
   projectId: 'projectId',
-  imageUrls: 'imageUrls',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -447,23 +434,6 @@ export const ShopOrderScalarFieldEnum = {
 } as const
 
 export type ShopOrderScalarFieldEnum = (typeof ShopOrderScalarFieldEnum)[keyof typeof ShopOrderScalarFieldEnum]
-
-
-export const AriWebhookDeliveryScalarFieldEnum = {
-  deliveryId: 'deliveryId',
-  receivedAt: 'receivedAt'
-} as const
-
-export type AriWebhookDeliveryScalarFieldEnum = (typeof AriWebhookDeliveryScalarFieldEnum)[keyof typeof AriWebhookDeliveryScalarFieldEnum]
-
-
-export const WaitlistSignupScalarFieldEnum = {
-  id: 'id',
-  email: 'email',
-  createdAt: 'createdAt'
-} as const
-
-export type WaitlistSignupScalarFieldEnum = (typeof WaitlistSignupScalarFieldEnum)[keyof typeof WaitlistSignupScalarFieldEnum]
 
 
 export const SortOrder = {

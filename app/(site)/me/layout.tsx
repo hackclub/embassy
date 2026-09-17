@@ -1,16 +1,14 @@
-export const dynamic = "force-dynamic";
-
 import { redirect } from "next/navigation";
 import { getCurrentUserWithRole } from "@/lib/org";
-import PixelTrail from "@/app/components/PixelTrail";
+import MeTabs from "./MeTabs";
 
 export default async function MeLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUserWithRole();
   if (!user) redirect("/api/auth/signin?callbackUrl=/me");
 
   return (
-    <div className="-mt-[72px] min-h-full bg-pix-void md:-mt-[80px]">
-      <PixelTrail />
+    <div className="font-runde mx-auto max-w-6xl px-6 py-8">
+      <MeTabs />
       {children}
     </div>
   );

@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import Section from "../../components/Section";
 import StatusBadge from "../../components/StatusBadge";
 import { mapOrderStateToVariant } from "../../components/status-variant";
-import { findOrderIdByRecipientToken } from "@/lib/recipient-token";
 import Link from "next/link";
 
 export const metadata: Metadata = {
@@ -50,18 +49,15 @@ export default async function TrackPage({
 }) {
   const { token } = await params;
 
-  const orderId = await findOrderIdByRecipientToken(token);
-  const order = orderId
-    ? await prisma.passportOrder.findUnique({
-        where: { id: orderId },
-        include: {
-          org: { select: { name: true } },
-          ysws: { select: { name: true } },
-          shipments: { orderBy: { createdAt: "desc" } },
-          events: { orderBy: { createdAt: "desc" } },
-        },
-      })
-    : null;
+  const order = await prisma.passportOrder.findUnique({
+    where: { recipientToken: token },
+    include: {
+      org: { select: { name: true } },
+      ysws: { select: { name: true } },
+      shipments: { orderBy: { createdAt: "desc" } },
+      events: { orderBy: { createdAt: "desc" } },
+    },
+  });
 
   if (!order) {
     notFound();

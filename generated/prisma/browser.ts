@@ -127,13 +127,3 @@ export type ShopItem = Prisma.ShopItemModel
  * 
  */
 export type ShopOrder = Prisma.ShopOrderModel
-/**
- * Model AriWebhookDelivery
- * 
- */
-export type AriWebhookDelivery = Prisma.AriWebhookDeliveryModel
-/**
- * Model WaitlistSignup
- * 
- */
-export type WaitlistSignup = Prisma.WaitlistSignupModel

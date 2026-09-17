@@ -5,8 +5,6 @@ export interface RateLimitConfig {
   windowMs: number;
   maxRequests: number;
   keyPrefix: string;
-  /** reject instead of allowing when the quota store is unreachable */
-  failClosed?: boolean;
 }
 
 export interface RateLimitResult {
@@ -14,86 +12,48 @@ export interface RateLimitResult {
   remaining: number;
   resetTime: number;
   totalRequests: number;
-  /** set when the quota store was unavailable */
+  /** set when Redis was unreachable and the check failed open */
   degraded?: boolean;
 }
 
-// One round-trip: INCR + PEXPIRE on first hit; returns [count, resetAtMs].
-// Atomic, bounded-memory fixed window. User-Agent is excluded from identity.
-const QUOTA_LUA = `
-local count = redis.call('INCR', KEYS[1])
-if count == 1 then
-  redis.call('PEXPIRE', KEYS[1], ARGV[1])
-end
-local ttl = redis.call('PTTL', KEYS[1])
-return {count, ttl}
-`;
-
-function quotaKey(keyPrefix: string, identifier: string): string {
-  return `ratelimit:${keyPrefix}:${identifier}`;
-}
-
-async function consumeQuota(
-  key: string,
-  windowMs: number,
-): Promise<{ count: number; resetTime: number }> {
-  const [count, ttl] = (await redis.eval(
-    QUOTA_LUA,
-    1,
-    key,
-    String(windowMs),
-  )) as [number, number];
-  if (typeof count !== "number" || typeof ttl !== "number" || ttl < 0) {
-    throw new Error("quota_store_unavailable");
-  }
-  return { count, resetTime: Date.now() + Math.max(ttl, 0) };
-}
-
-function evaluate(
-  { count, resetTime }: { count: number; resetTime: number },
-  config: RateLimitConfig,
-): RateLimitResult {
-  const allowed = count <= config.maxRequests;
-  return {
-    allowed,
-    remaining: Math.max(0, config.maxRequests - count),
-    resetTime,
-    totalRequests: count,
-  };
-}
-
-// Stable identity for caller-supplied IDs (user ids, api key ids, tokens).
-export async function rateLimitIdentifier(
-  identifier: string,
-  config: RateLimitConfig,
+// fail open: a Redis outage shouldn't take the API down
+export async function rateLimit(
+  req: Request,
+  config: RateLimitConfig
 ): Promise<RateLimitResult> {
-  const key = quotaKey(config.keyPrefix, identifier);
+  const identifier = getClientIdentifier(req);
+  const key = `ratelimit:${config.keyPrefix}:${identifier}`;
+  const now = Date.now();
+  const windowStart = now - config.windowMs;
+
   try {
-    return evaluate(
-      await consumeQuota(key, config.windowMs),
-      config,
-    );
+    const results = await redis
+      .multi()
+      .zremrangebyscore(key, 0, windowStart)
+      .zadd(key, now, `${now}-${Math.random()}`)
+      .zcard(key)
+      .pexpire(key, config.windowMs)
+      .exec();
+
+    const current = (results?.[2]?.[1] as number) ?? 0;
+    const allowed = current <= config.maxRequests;
+    const remaining = Math.max(0, config.maxRequests - current);
+    const resetTime = now + config.windowMs;
+
+    return { allowed, remaining, resetTime, totalRequests: current };
   } catch (e) {
     logger.error(
       { err: e instanceof Error ? e.message : String(e), keyPrefix: config.keyPrefix },
-      "rate_limit_degraded",
+      "rate_limit_degraded_fail_open",
     );
     return {
-      allowed: config.failClosed !== true,
-      remaining: config.failClosed === true ? 0 : config.maxRequests,
-      resetTime: Date.now() + config.windowMs,
+      allowed: true,
+      remaining: config.maxRequests,
+      resetTime: now + config.windowMs,
       totalRequests: 0,
       degraded: true,
     };
   }
-}
-
-// Convenience wrapper: rate-limit by request (IP-derived identity).
-export async function rateLimit(
-  req: Request,
-  config: RateLimitConfig,
-): Promise<RateLimitResult> {
-  return rateLimitIdentifier(getClientIdentifier(req), config);
 }
 
 export function getRateLimitHeaders(result: RateLimitResult): HeadersInit {
@@ -121,7 +81,4 @@ export const RATE_LIMITS = {
   orders: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "orders" },
   recipient: { windowMs: 60 * 1000, maxRequests: 20, keyPrefix: "recipient" },
   feedback: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "feedback" },
-  waitlist: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "waitlist", failClosed: true },
-  uploads: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "uploads", failClosed: true },
-  uploadUser: { windowMs: 24 * 60 * 60 * 1000, maxRequests: 20, keyPrefix: "upload-user", failClosed: true },
 } as const;

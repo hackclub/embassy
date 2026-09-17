@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { decryptPII, decryptPIIFields, PII_FIELDS } from "@/lib/encryption";
 import { recipientDetailsEnabled } from "@/lib/flags";
-import { findOrderIdByRecipientToken } from "@/lib/recipient-token";
 import RecipientLayout from "./_components/RecipientLayout";
 import RecipientProgressTracker from "./_components/RecipientProgressTracker";
 import RecipientStep from "./_components/RecipientStep";
@@ -49,10 +48,8 @@ interface OrderWithRelations {
 }
 
 async function getOrder(token: string): Promise<OrderWithRelations | null> {
-  const orderId = await findOrderIdByRecipientToken(token);
-  if (!orderId) return null;
   const order = await prisma.passportOrder.findUnique({
-    where: { id: orderId },
+    where: { recipientToken: token },
     include: { org: true, ysws: true, recipients: true },
   });
   return order as OrderWithRelations | null;

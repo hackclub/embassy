@@ -1,53 +1,11 @@
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import type { AdapterUser, AdapterAccount } from "@auth/core/adapters";
+import type { AdapterUser } from "@auth/core/adapters";
 import type { OIDCConfig } from "@auth/core/providers/oauth";
 import { prisma } from "@/lib/prisma";
 import { JWT_MAX_AGE_DAYS } from "@/lib/constants";
 
 const prismaAdapter = PrismaAdapter(prisma);
-
-const providers = [
-  {
-    id: "hackclub",
-    name: "Hack Club",
-    type: "oidc",
-    issuer: "https://auth.hackclub.com",
-    // safe ONLY while hackclub is the sole provider and emails are verified in
-    // profile(); the guard below enforces the sole-provider assumption.
-    allowDangerousEmailAccountLinking: true,
-    clientId: process.env.AUTH_HCA_CLIENT_ID,
-    clientSecret: process.env.AUTH_HCA_CLIENT_SECRET,
-    authorization: {
-      params: { scope: "openid profile email name slack_id" },
-    },
-    token: "https://auth.hackclub.com/oauth/token",
-    userinfo: "https://auth.hackclub.com/api/v1/me",
-    profile(profile) {
-      const p = profile as Record<string, unknown>;
-      const sub = typeof p.sub === "string" && p.sub ? p.sub : null;
-      if (!sub) {
-        throw new Error("OIDC profile missing subject claim (sub)");
-      }
-      const emailVerified = p.email_verified === true;
-      return {
-        id: sub,
-        name: (p.name as string) ?? null,
-        email: emailVerified ? ((p.email as string) ?? null) : null,
-        emailVerified: emailVerified ? new Date() : null,
-        image: (p.avatar as string) ?? (p.picture as string) ?? null,
-        slackId: (p.slack_id as string) ?? null,
-        hcaId: sub,
-      };
-    },
-  } satisfies OIDCConfig<Record<string, unknown>>,
-];
-
-if (providers.length !== 1 || providers[0]?.id !== "hackclub") {
-  throw new Error(
-    "allowDangerousEmailAccountLinking is unsafe: hackclub must be the only auth provider.",
-  );
-}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: {
@@ -79,18 +37,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         data,
       })) as unknown as AdapterUser;
     },
-    // JWT sessions never read these back, so don't persist provider tokens at
-    // rest (a DB dump can't leak live Hack Club tokens). Hackatime's token is
-    // written+encrypted directly in lib/hackatime, not here.
-    async linkAccount(account) {
-      const stripped = {
-        ...account,
-        access_token: null,
-        refresh_token: null,
-        id_token: null,
-      } as unknown as AdapterAccount;
-      await prismaAdapter.linkAccount!(stripped);
-    },
   },
   session: {
     strategy: "jwt",
@@ -98,7 +44,40 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   // Behind Caddy in production; remove if ever exposed directly.
   trustHost: true,
-  providers,
+  providers: [
+    {
+      id: "hackclub",
+      name: "Hack Club",
+      type: "oidc",
+      issuer: "https://auth.hackclub.com",
+      // safe only while hackclub is the sole provider and emails are verified below
+      allowDangerousEmailAccountLinking: true,
+      clientId: process.env.AUTH_HCA_CLIENT_ID,
+      clientSecret: process.env.AUTH_HCA_CLIENT_SECRET,
+      authorization: {
+        params: { scope: "openid profile email name slack_id" },
+      },
+      token: "https://auth.hackclub.com/oauth/token",
+      userinfo: "https://auth.hackclub.com/api/v1/me",
+      profile(profile) {
+        const p = profile as Record<string, unknown>;
+        const sub = typeof p.sub === "string" && p.sub ? p.sub : null;
+        if (!sub) {
+          throw new Error("OIDC profile missing subject claim (sub)");
+        }
+        const emailVerified = p.email_verified === true;
+        return {
+          id: sub,
+          name: (p.name as string) ?? null,
+          email: emailVerified ? ((p.email as string) ?? null) : null,
+          emailVerified: emailVerified ? new Date() : null,
+          image: (p.avatar as string) ?? (p.picture as string) ?? null,
+          slackId: (p.slack_id as string) ?? null,
+          hcaId: sub,
+        };
+      },
+    } satisfies OIDCConfig<Record<string, unknown>>,
+  ],
   callbacks: {
     jwt({ token, user }) {
       if (user) {

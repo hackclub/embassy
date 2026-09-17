@@ -1,13 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { connection } from "next/server";
-import { Inter, Geist } from "next/font/google";
+import { Inter } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import home from "../content/home.json";
 import { BRAND } from "@/lib/brand";
-import { cn } from "@/lib/utils";
-
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const zarathustra = localFont({
   variable: "--font-zarathustra",
@@ -43,65 +39,6 @@ const inter = Inter({
   display: "swap",
 });
 
-const pixelHackers = localFont({
-  variable: "--font-pixel-hackers",
-  src: "./fonts/PixelHackers.woff2",
-  display: "swap",
-  adjustFontFallback: false,
-});
-
-const inconsolata = localFont({
-  variable: "--font-inconsolata",
-  src: [
-    {
-      path: "../node_modules/@fontsource/inconsolata/files/inconsolata-latin-400-normal.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../node_modules/@fontsource/inconsolata/files/inconsolata-latin-700-normal.woff2",
-      weight: "700",
-      style: "normal",
-    },
-  ],
-  display: "swap",
-});
-
-const silkscreen = localFont({
-  variable: "--font-silkscreen",
-  src: [
-    {
-      path: "../node_modules/@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../node_modules/@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2",
-      weight: "700",
-      style: "normal",
-    },
-  ],
-  display: "swap",
-  adjustFontFallback: false,
-});
-
-const polysans = localFont({
-  variable: "--font-polysans",
-  src: [
-    {
-      path: "./fonts/PolySans-Neutral.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "./fonts/PolySans-Median.woff2",
-      weight: "600",
-      style: "normal",
-    },
-  ],
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: {
     default: home.metaTitle,
@@ -119,19 +56,15 @@ export const viewport: Viewport = {
   themeColor: "#0b0c0c",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Nonces are request-specific: a prerendered shell cannot carry the proxy's
-  // nonce. This opts every page into dynamic rendering (no static/ISR cache).
-  await connection();
-
   return (
     <html
       lang="en"
-      className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, "font-sans", geist.variable)}
+      className={`${inter.variable} ${zarathustra.variable} ${runde.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-govuk-white text-govuk-text">
         {children}

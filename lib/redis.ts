@@ -1,5 +1,4 @@
 import Redis from "ioredis";
-import { clientIpFrom } from "@/lib/client-ip";
 
 declare global {
   var __redis: Redis | undefined;
@@ -14,10 +13,17 @@ export const redis: Redis =
 
 if (process.env.NODE_ENV !== "production") globalThis.__redis = redis;
 
-// Real client IP is derived via the shared, proxy-gated helper (see
-// lib/client-ip.ts). The identifier is stable even when no proxy is present.
+// rightmost x-forwarded-for hop = the real client (appended by our fronting
+// proxy); earlier ones are client-controllable, so only trust it behind Caddy
 export function getClientIdentifier(req: Request): string {
-  const ip = clientIpFrom(req.headers.get("x-forwarded-for"));
-  // User-Agent is client-controlled and must never create a fresh bucket.
-  return `${ip}:ip`;
+  const forwarded = req.headers.get("x-forwarded-for");
+  const hops = forwarded
+    ? forwarded
+        .split(",")
+        .map((h) => h.trim())
+        .filter(Boolean)
+    : [];
+  const ip = (hops[hops.length - 1] ?? "unknown").slice(0, 64);
+  const ua = (req.headers.get("user-agent") || "unknown").slice(0, 256);
+  return `${ip}:${Buffer.from(ua).toString("base64").slice(0, 32)}`;
 }

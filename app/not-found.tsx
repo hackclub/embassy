@@ -11,11 +11,7 @@ export default function NotFound() {
   return (
     <>
       <Header />
-      {/* clearance for the fixed ported header (see (site)/layout.tsx) */}
-      <main
-        id="main-content"
-        className="flex flex-1 items-center justify-center px-6 pb-16 pt-[calc(4rem+72px)] md:pt-[calc(4rem+80px)]"
-      >
+      <main id="main-content" className="flex-1 flex items-center justify-center px-6 py-16">
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="mb-4 text-6xl font-bold font-hc text-hc tracking-tight">
             404
