@@ -123,6 +123,7 @@ export type SubmissionCountAggregateOutputType = {
   hackatimeSourceProject: number
   hackatimeSourceStartDate: number
   hackatimeHours: number
+  journalEvidence: number
   creditsAwarded: number
   _all: number
 }
@@ -225,6 +226,7 @@ export type SubmissionCountAggregateInputType = {
   hackatimeSourceProject?: true
   hackatimeSourceStartDate?: true
   hackatimeHours?: true
+  journalEvidence?: true
   creditsAwarded?: true
   _all?: true
 }
@@ -342,6 +344,7 @@ export type SubmissionGroupByOutputType = {
   hackatimeSourceProject: string | null
   hackatimeSourceStartDate: string | null
   hackatimeHours: number | null
+  journalEvidence: runtime.JsonValue | null
   creditsAwarded: number | null
   _count: SubmissionCountAggregateOutputType | null
   _avg: SubmissionAvgAggregateOutputType | null
@@ -395,6 +398,7 @@ export type SubmissionWhereInput = {
   hackatimeSourceProject?: Prisma.StringNullableFilter<"Submission"> | string | null
   hackatimeSourceStartDate?: Prisma.StringNullableFilter<"Submission"> | string | null
   hackatimeHours?: Prisma.FloatNullableFilter<"Submission"> | number | null
+  journalEvidence?: Prisma.JsonNullableFilter<"Submission">
   creditsAwarded?: Prisma.IntNullableFilter<"Submission"> | number | null
   votes?: Prisma.VoteListRelationFilter
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -431,6 +435,7 @@ export type SubmissionOrderByWithRelationInput = {
   hackatimeSourceProject?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeSourceStartDate?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeHours?: Prisma.SortOrderInput | Prisma.SortOrder
+  journalEvidence?: Prisma.SortOrderInput | Prisma.SortOrder
   creditsAwarded?: Prisma.SortOrderInput | Prisma.SortOrder
   votes?: Prisma.VoteOrderByRelationAggregateInput
   user?: Prisma.UserOrderByWithRelationInput
@@ -470,6 +475,7 @@ export type SubmissionWhereUniqueInput = Prisma.AtLeast<{
   hackatimeSourceProject?: Prisma.StringNullableFilter<"Submission"> | string | null
   hackatimeSourceStartDate?: Prisma.StringNullableFilter<"Submission"> | string | null
   hackatimeHours?: Prisma.FloatNullableFilter<"Submission"> | number | null
+  journalEvidence?: Prisma.JsonNullableFilter<"Submission">
   creditsAwarded?: Prisma.IntNullableFilter<"Submission"> | number | null
   votes?: Prisma.VoteListRelationFilter
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -506,6 +512,7 @@ export type SubmissionOrderByWithAggregationInput = {
   hackatimeSourceProject?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeSourceStartDate?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeHours?: Prisma.SortOrderInput | Prisma.SortOrder
+  journalEvidence?: Prisma.SortOrderInput | Prisma.SortOrder
   creditsAwarded?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.SubmissionCountOrderByAggregateInput
   _avg?: Prisma.SubmissionAvgOrderByAggregateInput
@@ -544,6 +551,7 @@ export type SubmissionScalarWhereWithAggregatesInput = {
   hackatimeSourceProject?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
   hackatimeSourceStartDate?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
   hackatimeHours?: Prisma.FloatNullableWithAggregatesFilter<"Submission"> | number | null
+  journalEvidence?: Prisma.JsonNullableWithAggregatesFilter<"Submission">
   creditsAwarded?: Prisma.IntNullableWithAggregatesFilter<"Submission"> | number | null
 }
 
@@ -570,6 +578,7 @@ export type SubmissionCreateInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
   user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
@@ -606,6 +615,7 @@ export type SubmissionUncheckedCreateInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
@@ -634,6 +644,7 @@ export type SubmissionUpdateInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
@@ -670,6 +681,7 @@ export type SubmissionUncheckedUpdateInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
@@ -702,6 +714,7 @@ export type SubmissionCreateManyInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
 }
 
@@ -728,6 +741,7 @@ export type SubmissionUpdateManyMutationInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
@@ -758,6 +772,7 @@ export type SubmissionUncheckedUpdateManyInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
@@ -798,6 +813,7 @@ export type SubmissionCountOrderByAggregateInput = {
   hackatimeSourceProject?: Prisma.SortOrder
   hackatimeSourceStartDate?: Prisma.SortOrder
   hackatimeHours?: Prisma.SortOrder
+  journalEvidence?: Prisma.SortOrder
   creditsAwarded?: Prisma.SortOrder
 }
 
@@ -1118,6 +1134,7 @@ export type SubmissionCreateWithoutReviewerInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
   user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
@@ -1152,6 +1169,7 @@ export type SubmissionUncheckedCreateWithoutReviewerInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
@@ -1190,6 +1208,7 @@ export type SubmissionCreateWithoutUserInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
   org?: Prisma.OrgCreateNestedOneWithoutSubmissionsInput
@@ -1224,6 +1243,7 @@ export type SubmissionUncheckedCreateWithoutUserInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
@@ -1285,6 +1305,7 @@ export type SubmissionScalarWhereInput = {
   hackatimeSourceProject?: Prisma.StringNullableFilter<"Submission"> | string | null
   hackatimeSourceStartDate?: Prisma.StringNullableFilter<"Submission"> | string | null
   hackatimeHours?: Prisma.FloatNullableFilter<"Submission"> | number | null
+  journalEvidence?: Prisma.JsonNullableFilter<"Submission">
   creditsAwarded?: Prisma.IntNullableFilter<"Submission"> | number | null
 }
 
@@ -1327,6 +1348,7 @@ export type SubmissionCreateWithoutOrgInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
   user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
@@ -1361,6 +1383,7 @@ export type SubmissionUncheckedCreateWithoutOrgInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
@@ -1415,6 +1438,7 @@ export type SubmissionCreateWithoutVotesInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
   org?: Prisma.OrgCreateNestedOneWithoutSubmissionsInput
@@ -1450,6 +1474,7 @@ export type SubmissionUncheckedCreateWithoutVotesInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
 }
@@ -1493,6 +1518,7 @@ export type SubmissionUpdateWithoutVotesInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
   org?: Prisma.OrgUpdateOneWithoutSubmissionsNestedInput
@@ -1528,6 +1554,7 @@ export type SubmissionUncheckedUpdateWithoutVotesInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
 }
@@ -1555,6 +1582,7 @@ export type SubmissionCreateWithoutProjectInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
   user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
@@ -1589,6 +1617,7 @@ export type SubmissionUncheckedCreateWithoutProjectInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
@@ -1643,6 +1672,7 @@ export type SubmissionCreateWithoutCreditTransactionsInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
   user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
@@ -1678,6 +1708,7 @@ export type SubmissionUncheckedCreateWithoutCreditTransactionsInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
 }
@@ -1721,6 +1752,7 @@ export type SubmissionUpdateWithoutCreditTransactionsInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
@@ -1756,6 +1788,7 @@ export type SubmissionUncheckedUpdateWithoutCreditTransactionsInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
 }
@@ -1786,6 +1819,7 @@ export type SubmissionCreateManyReviewerInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
 }
 
@@ -1815,6 +1849,7 @@ export type SubmissionCreateManyUserInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
 }
 
@@ -1841,6 +1876,7 @@ export type SubmissionUpdateWithoutReviewerInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
@@ -1875,6 +1911,7 @@ export type SubmissionUncheckedUpdateWithoutReviewerInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
@@ -1906,6 +1943,7 @@ export type SubmissionUncheckedUpdateManyWithoutReviewerInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
@@ -1932,6 +1970,7 @@ export type SubmissionUpdateWithoutUserInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
   org?: Prisma.OrgUpdateOneWithoutSubmissionsNestedInput
@@ -1966,6 +2005,7 @@ export type SubmissionUncheckedUpdateWithoutUserInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
@@ -1997,6 +2037,7 @@ export type SubmissionUncheckedUpdateManyWithoutUserInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
@@ -2026,6 +2067,7 @@ export type SubmissionCreateManyOrgInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
 }
 
@@ -2052,6 +2094,7 @@ export type SubmissionUpdateWithoutOrgInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
@@ -2086,6 +2129,7 @@ export type SubmissionUncheckedUpdateWithoutOrgInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
@@ -2117,6 +2161,7 @@ export type SubmissionUncheckedUpdateManyWithoutOrgInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
@@ -2146,6 +2191,7 @@ export type SubmissionCreateManyProjectInput = {
   hackatimeSourceProject?: string | null
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: number | null
 }
 
@@ -2172,6 +2218,7 @@ export type SubmissionUpdateWithoutProjectInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
@@ -2206,6 +2253,7 @@ export type SubmissionUncheckedUpdateWithoutProjectInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
@@ -2237,6 +2285,7 @@ export type SubmissionUncheckedUpdateManyWithoutProjectInput = {
   hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
@@ -2307,6 +2356,7 @@ export type SubmissionSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   hackatimeSourceProject?: boolean
   hackatimeSourceStartDate?: boolean
   hackatimeHours?: boolean
+  journalEvidence?: boolean
   creditsAwarded?: boolean
   votes?: boolean | Prisma.Submission$votesArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -2344,6 +2394,7 @@ export type SubmissionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   hackatimeSourceProject?: boolean
   hackatimeSourceStartDate?: boolean
   hackatimeHours?: boolean
+  journalEvidence?: boolean
   creditsAwarded?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   org?: boolean | Prisma.Submission$orgArgs<ExtArgs>
@@ -2378,6 +2429,7 @@ export type SubmissionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   hackatimeSourceProject?: boolean
   hackatimeSourceStartDate?: boolean
   hackatimeHours?: boolean
+  journalEvidence?: boolean
   creditsAwarded?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   org?: boolean | Prisma.Submission$orgArgs<ExtArgs>
@@ -2412,10 +2464,11 @@ export type SubmissionSelectScalar = {
   hackatimeSourceProject?: boolean
   hackatimeSourceStartDate?: boolean
   hackatimeHours?: boolean
+  journalEvidence?: boolean
   creditsAwarded?: boolean
 }
 
-export type SubmissionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "orgId" | "title" | "description" | "url" | "image" | "status" | "aiUseDeclaration" | "aiUsed" | "noteForReviewer" | "projectId" | "createdAt" | "updatedAt" | "reviewedById" | "reviewedAt" | "reviewReason" | "ariSubmissionId" | "ariPhase" | "ariDecision" | "ariLastSyncAt" | "ariSendError" | "hackatimeSourceUid" | "hackatimeSourceProject" | "hackatimeSourceStartDate" | "hackatimeHours" | "creditsAwarded", ExtArgs["result"]["submission"]>
+export type SubmissionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "orgId" | "title" | "description" | "url" | "image" | "status" | "aiUseDeclaration" | "aiUsed" | "noteForReviewer" | "projectId" | "createdAt" | "updatedAt" | "reviewedById" | "reviewedAt" | "reviewReason" | "ariSubmissionId" | "ariPhase" | "ariDecision" | "ariLastSyncAt" | "ariSendError" | "hackatimeSourceUid" | "hackatimeSourceProject" | "hackatimeSourceStartDate" | "hackatimeHours" | "journalEvidence" | "creditsAwarded", ExtArgs["result"]["submission"]>
 export type SubmissionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   votes?: boolean | Prisma.Submission$votesArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -2475,6 +2528,7 @@ export type $SubmissionPayload<ExtArgs extends runtime.Types.Extensions.Internal
     hackatimeSourceProject: string | null
     hackatimeSourceStartDate: string | null
     hackatimeHours: number | null
+    journalEvidence: runtime.JsonValue | null
     creditsAwarded: number | null
   }, ExtArgs["result"]["submission"]>
   composites: {}
@@ -2931,6 +2985,7 @@ export interface SubmissionFieldRefs {
   readonly hackatimeSourceProject: Prisma.FieldRef<"Submission", 'String'>
   readonly hackatimeSourceStartDate: Prisma.FieldRef<"Submission", 'String'>
   readonly hackatimeHours: Prisma.FieldRef<"Submission", 'Float'>
+  readonly journalEvidence: Prisma.FieldRef<"Submission", 'Json'>
   readonly creditsAwarded: Prisma.FieldRef<"Submission", 'Int'>
 }
     

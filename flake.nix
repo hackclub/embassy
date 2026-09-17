@@ -58,7 +58,7 @@
             export PRISMA_CLIENT_ENGINE_TYPE="binary"
 
             # Database configuration
-            export DATABASE_URL="postgresql://whoami:whoami@localhost:5432/whoami?schema=public"
+            export DATABASE_URL="postgresql://whoami:whoami@localhost:5566/whoami?schema=public"
 
             # Prisma CLI shortcuts
             alias db:push="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 npx prisma db push"

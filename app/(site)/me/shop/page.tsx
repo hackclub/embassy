@@ -6,7 +6,7 @@ import { getBalance } from "@/lib/services/credits.service";
 import { revealRecipientToken } from "@/lib/recipient-token";
 import type { StatusVariant } from "@/app/components/status-variant";
 import { mapOrderStateToVariant } from "@/app/components/status-variant";
-import MeSection from "../skin/MeSection";
+import MeTabs from "../MeTabs";
 import BuyItemForm from "./BuyItemForm";
 
 const ACTIVE_STATES = ["DELIVERED", "CANCELLED", "ERROR"];
@@ -112,43 +112,44 @@ export default async function ShopPage({
   const hasActiveOrder = orders.some((o) => !ACTIVE_STATES.includes(o.currentState));
 
   return (
-    <MeSection>
+    <>
+      <MeTabs tone="cream" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-pixel-hackers text-3xl leading-tight sm:text-4xl">
+          <h1 className="font-pixel-hackers text-3xl leading-tight text-black sm:text-4xl">
             Shop
           </h1>
-          <p className="mt-2 text-sm text-pix-ink/55">
+          <p className="mt-2 text-sm text-black/60">
             Spend your credits on real things.
           </p>
         </div>
-        <p className="font-inconsolata text-lg font-bold uppercase text-pix-yellow">
+        <p className="font-inconsolata text-lg font-bold uppercase text-[#00703c]">
           ⛁ {balance} credits
         </p>
       </div>
 
       {banner && (
         <div
-          className={`mb-6 border-2 px-4 py-3 ${
+          className={`mb-6 border-2 bg-white/60 px-4 py-3 ${
             banner.variant === "success"
-              ? "border-pix-yellow bg-pix-yellow/10"
+              ? "border-pix-yellow"
               : banner.variant === "warning"
-                ? "border-pix-lilac bg-pix-lilac/10"
-                : "border-pix-magenta bg-pix-magenta/10"
+                ? "border-pix-lilac"
+                : "border-pix-magenta"
           }`}
           role="alert"
         >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide">
+          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-black">
             {banner.title}
           </p>
-          <p className="text-sm text-pix-ink/80">{banner.text}</p>
+          <p className="text-sm text-black/80">{banner.text}</p>
         </div>
       )}
 
       {items.length === 0 ? (
-        <div className="pix-card py-12 text-center">
-          <p className="text-pix-ink/60">
-            Nothing in the shop right now — check back soon.
+        <div className="border-2 border-dashed border-black/25 bg-white/60 py-12 text-center">
+          <p className="text-black/60">
+            uh this seems empty
           </p>
         </div>
       ) : (
@@ -223,16 +224,16 @@ export default async function ShopPage({
 
       {orders.length > 0 && (
         <section className="mt-12">
-          <h2 className="mb-4 font-pixel-hackers text-2xl leading-tight sm:text-3xl">
+          <h2 className="mb-4 font-pixel-hackers text-2xl leading-tight text-black sm:text-3xl">
             Your passport orders
           </h2>
           <ul role="list">
             {orders.map((order) => (
               <li
                 key={order.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-pix-ink/15 py-4 first:border-t"
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-black/15 py-4 first:border-t"
               >
-                <span className="font-inconsolata text-sm text-pix-ink/50">
+                <span className="font-inconsolata text-sm text-black/50">
                   {new Intl.DateTimeFormat("en-GB", {
                     day: "numeric",
                     month: "short",
@@ -253,6 +254,6 @@ export default async function ShopPage({
           </ul>
         </section>
       )}
-    </MeSection>
+    </>
   );
 }

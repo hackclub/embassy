@@ -1,26 +1,36 @@
 "use client";
 
-import { useId, useRef, useState, useActionState } from "react";
+import { useEffect, useId, useRef, useState, useActionState } from "react";
 import { createJournalAction, type MeFormState } from "@/app/actions/me";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import InlineImageButton from "./InlineImageButton";
 import JournalMarkdown from "./JournalMarkdown";
 import LapsePicker from "./LapsePicker";
+import PixelButton from "./skin/PixelButton";
 import { useImagePaste } from "./useImagePaste";
 
 export default function LogComposer({
   projectId,
   projects,
   tall = false,
+  takenLapseIds = [],
+  onSuccess,
 }: {
   projectId?: string;
   projects?: { id: string; title: string }[];
   tall?: boolean;
+  /** Lapse IDs already attached to other journals — offered as taken in the picker. */
+  takenLapseIds?: string[];
+  onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState<MeFormState, FormData>(
     createJournalAction,
     undefined,
   );
+
+  useEffect(() => {
+    if (state?.ok) onSuccess?.();
+  }, [state, onSuccess]);
 
   return (
     <div key={state?.ok ?? "idle"}>
@@ -31,6 +41,7 @@ export default function LogComposer({
         projectId={projectId}
         projects={projects}
         tall={tall}
+        takenLapseIds={takenLapseIds}
       />
     </div>
   );
@@ -43,6 +54,7 @@ function ComposerForm({
   projectId,
   projects,
   tall,
+  takenLapseIds,
 }: {
   action: (formData: FormData) => void;
   pending: boolean;
@@ -50,6 +62,7 @@ function ComposerForm({
   projectId?: string;
   projects?: { id: string; title: string }[];
   tall: boolean;
+  takenLapseIds: string[];
 }) {
   const [content, setContent] = useState("");
   const [title, setTitle] = useState("");
@@ -80,44 +93,44 @@ function ComposerForm({
 
   return (
     <section className="jrnl-sheet" aria-label="Build journal entry">
-      <div className="jrnl-meta">
-        {projectId ? (
-          <input type="hidden" name="projectId" value={projectId} />
-        ) : null}
-        {projects && projects.length > 0 && (
-          <label className="jrnl-for">
-            <span className="jrnl-meta-label">Journaling for</span>
-            <select
-              name="projectId"
-              required
-              defaultValue={projects[0]!.id}
-              className="jrnl-project"
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <div className="jrnl-tabs" role="tablist" aria-label="Composer view">
-          {(["write", "preview"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-              className={tab === t ? "jrnl-tab jrnl-tab--on" : "jrnl-tab"}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <form action={action} className="jrnl-form" noValidate>
+        <div className="jrnl-meta">
+          {projectId ? (
+            <input type="hidden" name="projectId" value={projectId} />
+          ) : null}
+          {projects && projects.length > 0 && (
+            <label className="jrnl-for">
+              <span className="jrnl-meta-label">Journaling for</span>
+              <select
+                name="projectId"
+                required
+                defaultValue={projects[0]!.id}
+                className="jrnl-project"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="jrnl-tabs" role="tablist" aria-label="Composer view">
+            {(["write", "preview"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={tab === t ? "jrnl-tab jrnl-tab--on" : "jrnl-tab"}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="jrnl-doc">
           <label htmlFor={`${contentId}-header`} className="jrnl-meta-label">
             Entry title
@@ -167,7 +180,7 @@ function ComposerForm({
 
         <div className="jrnl-tools">
           <InlineImageButton ghost onInsert={insertAtCursor} />
-          <LapsePicker />
+          <LapsePicker takenIds={takenLapseIds} />
           <span className="jrnl-tools-note" aria-live="polite">
             {pasting
               ? "uploading pasted image…"
@@ -185,9 +198,11 @@ function ComposerForm({
         </div>
 
         <div className="jrnl-foot">
-          <button type="submit" className="jrnl-submit" disabled={pending || !ready}>
-            {pending ? "Logging…" : "Log entry"}
-          </button>
+          <span className="me-primary-actions inline-flex">
+            <PixelButton type="submit" disabled={pending || !ready}>
+              {pending ? "Logging…" : "Log entry"}
+            </PixelButton>
+          </span>
         </div>
 
         {error && (

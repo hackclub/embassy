@@ -150,7 +150,6 @@ export async function createProjectAction(
     data: { userId: user.id, ...parsed.data },
   });
 
-  revalidatePath("/me/projects");
   revalidatePath("/me");
   return { ok: "Project added." };
 }
@@ -179,7 +178,6 @@ export async function updateProjectAction(
     data: parsed.data,
   });
 
-  revalidatePath("/me/projects");
   revalidatePath("/me");
   return { ok: "Project updated." };
 }
@@ -199,7 +197,6 @@ export async function deleteProjectAction(formData: FormData): Promise<void> {
 
   await prisma.project.delete({ where: { id: existing.id } });
 
-  revalidatePath("/me/projects");
   revalidatePath("/me");
 }
 
@@ -280,7 +277,6 @@ export async function createJournalAction(
   }
 
   revalidatePath("/me/journal");
-  revalidatePath("/me/projects");
   revalidatePath("/me");
   return { ok: `Journal saved · ${claimMessage(entry.capturedSeconds, entry.claimStatus)}` };
 }

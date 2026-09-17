@@ -27,10 +27,12 @@ export default function JournalEntryRow({
   entry,
   projects,
   showProject = true,
+  takenLapseIds = [],
 }: {
   entry: LogEntry;
   projects: { id: string; title: string }[];
   showProject?: boolean;
+  takenLapseIds?: string[];
 }) {
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
@@ -55,7 +57,7 @@ export default function JournalEntryRow({
           </h3>
           {showProject && entry.project && (
             <Link
-              href="/me/projects"
+              href="/me"
               className="mt-1 inline-block font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.1em] text-pix-yellow underline decoration-pix-yellow/40 underline-offset-4 hover:text-pix-ink hover:decoration-pix-ink/40"
             >
               {entry.project.title}
@@ -98,6 +100,7 @@ export default function JournalEntryRow({
               lapseEvidence: entry.lapseEvidence.map((l) => ({ id: l.id, title: l.title })),
             }}
             projects={projects}
+            takenIds={takenLapseIds}
             onCancelled={() => setEditing(false)}
             onSaved={() => setEditing(false)}
           />

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCurrentUserWithRole } from "@/lib/org";
-import MeSection from "../skin/MeSection";
+import MeTabs from "../MeTabs";
 import PixelButton from "../skin/PixelButton";
 import {
   getLeaderboard,
@@ -125,12 +125,13 @@ export default async function LeaderboardPage({
   ];
 
   return (
-    <MeSection>
+    <>
+      <MeTabs tone="cream" />
       <div className="mb-6">
-        <h1 className="font-pixel-hackers text-3xl leading-tight sm:text-4xl">
+        <h1 className="font-pixel-hackers text-3xl leading-tight text-black sm:text-4xl">
           Leaderboard
         </h1>
-        <p className="mt-2 text-sm text-pix-ink/55">
+        <p className="mt-2 text-sm text-black/60">
           Code time tracked on Hackatime for your accepted submissions.
         </p>
       </div>
@@ -138,7 +139,7 @@ export default async function LeaderboardPage({
       <div
         role="group"
         aria-label="Leaderboard time period"
-        className="mb-6 inline-flex border-2 border-pix-ink/25"
+        className="mb-6 inline-flex border-2 border-black/25"
       >
         {buckets.map((b) => {
           const active = b.value === activeBucket;
@@ -150,7 +151,7 @@ export default async function LeaderboardPage({
               className={`px-4 py-2 text-sm no-underline ${
                 active
                   ? "bg-pix-yellow font-bold text-pix-void"
-                  : "font-inconsolata font-bold uppercase text-pix-ink/60 hover:bg-pix-ink/10 hover:text-pix-ink"
+                  : "font-inconsolata font-bold uppercase text-black/60 hover:bg-black/10 hover:text-black"
               }`}
             >
               {b.label}
@@ -160,12 +161,14 @@ export default async function LeaderboardPage({
       </div>
 
       {entries.length === 0 ? (
-        <div className="pix-card px-4 py-12 text-center">
-          <p className="mx-auto mb-5 max-w-md text-pix-ink/60">
+        <div className="border-2 border-dashed border-black/25 bg-white/60 px-4 py-12 text-center">
+          <p className="mx-auto mb-5 max-w-md text-black/60">
             No accepted submissions yet. Submit your project and link Hackatime
             to start climbing the board.
           </p>
-          <PixelButton href="/me/projects">go to projects</PixelButton>
+          <span className="me-primary-actions inline-flex">
+            <PixelButton href="/me">go to projects</PixelButton>
+          </span>
         </div>
       ) : (
         <ol className="pix-card divide-y divide-pix-ink/10" role="list">
@@ -178,6 +181,6 @@ export default async function LeaderboardPage({
           ))}
         </ol>
       )}
-    </MeSection>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import PixelButton from "./skin/PixelButton";
@@ -41,36 +42,41 @@ export default function NewProjectButton({
         </PixelButton>
       )}
 
-      {open && (
-        <div
-          className="game-popup-backdrop"
-          onClick={() => setOpen(false)}
-          role="presentation"
-        >
+      {open &&
+        createPortal(
           <div
-            className="gl-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="New project"
-            onClick={(e) => e.stopPropagation()}
+            className="game-popup-backdrop"
+            onClick={() => setOpen(false)}
+            role="presentation"
           >
-            <div className="gl-head">
-              <h2 className="gl-title">New project</h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="gl-close"
-                aria-label="Close"
-              >
-                ×
-              </button>
+            <div
+              className="gl-modal gl-modal--wide gl-modal--journal gl-modal--ticket"
+              role="dialog"
+              aria-modal="true"
+              aria-label="New project"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="project-ticket-meta">
+                <span className="project-ticket-reference">New project</span>
+              </div>
+              <div className="gl-head">
+                <h2 className="gl-title">New project</h2>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="gl-close"
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+              </div>
+              <div className="mt-5">
+                <ProjectForm modern onSuccess={() => setOpen(false)} />
+              </div>
             </div>
-            <div className="mt-5">
-              <ProjectForm modern onSuccess={() => setOpen(false)} />
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

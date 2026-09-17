@@ -4,7 +4,7 @@ import { isLapseConfigured } from "@/lib/lapse";
 import { asLapseEvidence } from "@/lib/journal-lapse";
 import JournalEntryRow from "../JournalEntryRow";
 import LogComposer from "../LogComposer";
-import MeSection from "../skin/MeSection";
+import MeTabs from "../MeTabs";
 import PixelButton from "../skin/PixelButton";
 
 export default async function JournalPage() {
@@ -54,15 +54,17 @@ export default async function JournalPage() {
 
   const lapseConnected = Boolean(dbUser?.lapseUid);
   const lapseAvailable = isLapseConfigured();
+  const allAttachedLapseIds = entryData.flatMap((e) => e.lapseIds);
 
   return (
-    <MeSection>
+    <>
+      <MeTabs tone="cream" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-pixel-hackers text-3xl leading-tight sm:text-4xl">
+          <h1 className="font-pixel-hackers text-3xl leading-tight text-black sm:text-4xl">
             Build log
           </h1>
-          <p className="mt-2 font-inconsolata text-xs font-bold uppercase tracking-[0.15em] text-pix-ink/65">
+          <p className="mt-2 font-inconsolata text-xs font-bold uppercase tracking-[0.15em] text-black/60">
             {entries.length}{" "}
             {entries.length === 1 ? "entry" : "entries"} across{" "}
             {projects.length}{" "}
@@ -77,16 +79,16 @@ export default async function JournalPage() {
             Logs live on projects. Add a project first, then document it right
             here.
           </p>
-          <PixelButton href="/me/projects">go to projects</PixelButton>
+          <PixelButton href="/me">go to projects</PixelButton>
         </div>
       ) : (
         <>
           {lapseConnected ? (
-            <div className="mb-6 border-2 border-dashed border-pix-ink/25 px-4 py-3">
-              <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-pix-ink">
+            <div className="mb-6 border-2 border-dashed border-black/25 px-4 py-3">
+              <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-black">
                 Lapse connected
               </p>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-pix-ink/70">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-black/70">
                 <span>Attach timelapses as proof on any entry below.</span>
                 <form method="post" action="/api/lapse/unlink">
                   <button type="submit" className="font-bold underline underline-offset-4">
@@ -96,7 +98,7 @@ export default async function JournalPage() {
               </div>
             </div>
           ) : (
-            <div className="mb-6 border-2 border-dashed border-pix-ink/25 bg-pix-ink px-4 py-3">
+            <div className="mb-6 border-2 border-dashed border-black/25 bg-pix-void px-4 py-3">
               <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-pix-ink">
                 Attach lapses to your journals
               </p>
@@ -113,11 +115,11 @@ export default async function JournalPage() {
             </div>
           )}
           <div className="mb-6">
-            <LogComposer projects={projects} />
+            <LogComposer projects={projects} takenLapseIds={allAttachedLapseIds} />
           </div>
           {entryData.length === 0 ? (
-          <div className="pix-card px-4 py-12 text-center">
-            <p className="text-pix-ink/60">
+          <div className="border-2 border-dashed border-black/25 bg-white/60 px-4 py-12 text-center">
+            <p className="text-black/60">
               Nothing logged yet. Your first devlog goes in above.
             </p>
           </div>
@@ -128,12 +130,15 @@ export default async function JournalPage() {
                   key={entry.id}
                   entry={entry}
                   projects={projects}
+                  takenLapseIds={allAttachedLapseIds.filter(
+                    (id) => !entry.lapseIds.includes(id),
+                  )}
                 />
               ))}
             </ul>
           )}
         </>
       )}
-    </MeSection>
+    </>
   );
 }

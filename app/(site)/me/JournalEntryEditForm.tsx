@@ -23,11 +23,13 @@ type JournalEntryData = {
 export default function JournalEntryEditForm({
   entry,
   projects,
+  takenIds = [],
   onCancelled,
   onSaved,
 }: {
   entry: JournalEntryData;
   projects: { id: string; title: string }[];
+  takenIds?: string[];
   onCancelled: () => void;
   onSaved: () => void;
 }) {
@@ -164,7 +166,7 @@ export default function JournalEntryEditForm({
         <span className="pix-label">Evidence</span>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <InlineImageButton onInsert={insertAtCursor} />
-          <LapsePicker initialItems={lapseInitial} />
+          <LapsePicker initialItems={lapseInitial} takenIds={takenIds} />
         </div>
       </div>
 

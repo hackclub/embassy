@@ -105,6 +105,9 @@ export const UserScalarFieldEnum = {
   hackatimeUid: 'hackatimeUid',
   hackatimeLinkedAt: 'hackatimeLinkedAt',
   hackatimeTokenEncrypted: 'hackatimeTokenEncrypted',
+  lapseUid: 'lapseUid',
+  lapseLinkedAt: 'lapseLinkedAt',
+  lapseTokenEncrypted: 'lapseTokenEncrypted',
   creditsBalance: 'creditsBalance',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -355,6 +358,7 @@ export const SubmissionScalarFieldEnum = {
   hackatimeSourceProject: 'hackatimeSourceProject',
   hackatimeSourceStartDate: 'hackatimeSourceStartDate',
   hackatimeHours: 'hackatimeHours',
+  journalEvidence: 'journalEvidence',
   creditsAwarded: 'creditsAwarded'
 } as const
 
@@ -381,6 +385,10 @@ export const ProjectScalarFieldEnum = {
   hackatimeProject: 'hackatimeProject',
   aiDeclaration: 'aiDeclaration',
   thumbnailUrl: 'thumbnailUrl',
+  journalSourceUid: 'journalSourceUid',
+  journalSourceProject: 'journalSourceProject',
+  journalSourceStartDate: 'journalSourceStartDate',
+  journalCheckpointSeconds: 'journalCheckpointSeconds',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -396,6 +404,9 @@ export const JournalEntryScalarFieldEnum = {
   entryDate: 'entryDate',
   projectId: 'projectId',
   imageUrls: 'imageUrls',
+  lapseIds: 'lapseIds',
+  capturedSeconds: 'capturedSeconds',
+  lapseEvidence: 'lapseEvidence',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

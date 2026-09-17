@@ -28,7 +28,7 @@ const submitSchema = z.object({
 
 export type SubmitFormState = { error?: string; ok?: string } | undefined;
 
-const SIGNIN_URL = "/api/auth/signin?callbackUrl=/me/projects";
+const SIGNIN_URL = "/api/auth/signin?callbackUrl=/me";
 
 export async function submitProjectAction(
   _prev: SubmitFormState,
@@ -146,7 +146,6 @@ export async function submitProjectAction(
     const sent = await sendSubmissionToAri(submission.id);
     if (!sent.ok) {
       revalidatePath("/me");
-      revalidatePath("/me/projects");
       revalidatePath("/me/leaderboard");
       return {
         error: `Saved, but Ari couldn't take it yet (${sent.error}). Retry from your project card.`,
@@ -155,7 +154,6 @@ export async function submitProjectAction(
   }
 
   revalidatePath("/me");
-  revalidatePath("/me/projects");
   revalidatePath("/me/leaderboard");
   return {
     ok: ariOn
@@ -184,7 +182,6 @@ export async function retryAriSendAction(
 
   const sent = await sendSubmissionToAri(submission.id);
   revalidatePath("/me");
-  revalidatePath("/me/projects");
   return sent.ok
     ? { ok: "Sent to Ari. Review is underway." }
     : { error: `Ari still can't take it (${sent.error}).` };

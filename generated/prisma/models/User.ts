@@ -46,6 +46,9 @@ export type UserMinAggregateOutputType = {
   hackatimeUid: string | null
   hackatimeLinkedAt: Date | null
   hackatimeTokenEncrypted: string | null
+  lapseUid: string | null
+  lapseLinkedAt: Date | null
+  lapseTokenEncrypted: string | null
   creditsBalance: number | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -63,6 +66,9 @@ export type UserMaxAggregateOutputType = {
   hackatimeUid: string | null
   hackatimeLinkedAt: Date | null
   hackatimeTokenEncrypted: string | null
+  lapseUid: string | null
+  lapseLinkedAt: Date | null
+  lapseTokenEncrypted: string | null
   creditsBalance: number | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -80,6 +86,9 @@ export type UserCountAggregateOutputType = {
   hackatimeUid: number
   hackatimeLinkedAt: number
   hackatimeTokenEncrypted: number
+  lapseUid: number
+  lapseLinkedAt: number
+  lapseTokenEncrypted: number
   creditsBalance: number
   createdAt: number
   updatedAt: number
@@ -107,6 +116,9 @@ export type UserMinAggregateInputType = {
   hackatimeUid?: true
   hackatimeLinkedAt?: true
   hackatimeTokenEncrypted?: true
+  lapseUid?: true
+  lapseLinkedAt?: true
+  lapseTokenEncrypted?: true
   creditsBalance?: true
   createdAt?: true
   updatedAt?: true
@@ -124,6 +136,9 @@ export type UserMaxAggregateInputType = {
   hackatimeUid?: true
   hackatimeLinkedAt?: true
   hackatimeTokenEncrypted?: true
+  lapseUid?: true
+  lapseLinkedAt?: true
+  lapseTokenEncrypted?: true
   creditsBalance?: true
   createdAt?: true
   updatedAt?: true
@@ -141,6 +156,9 @@ export type UserCountAggregateInputType = {
   hackatimeUid?: true
   hackatimeLinkedAt?: true
   hackatimeTokenEncrypted?: true
+  lapseUid?: true
+  lapseLinkedAt?: true
+  lapseTokenEncrypted?: true
   creditsBalance?: true
   createdAt?: true
   updatedAt?: true
@@ -245,6 +263,9 @@ export type UserGroupByOutputType = {
   hackatimeUid: string | null
   hackatimeLinkedAt: Date | null
   hackatimeTokenEncrypted: string | null
+  lapseUid: string | null
+  lapseLinkedAt: Date | null
+  lapseTokenEncrypted: string | null
   creditsBalance: number
   createdAt: Date
   updatedAt: Date
@@ -285,6 +306,9 @@ export type UserWhereInput = {
   hackatimeUid?: Prisma.StringNullableFilter<"User"> | string | null
   hackatimeLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   hackatimeTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
+  lapseUid?: Prisma.StringNullableFilter<"User"> | string | null
+  lapseLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  lapseTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
   creditsBalance?: Prisma.IntFilter<"User"> | number
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
@@ -315,6 +339,9 @@ export type UserOrderByWithRelationInput = {
   hackatimeUid?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
+  lapseUid?: Prisma.SortOrderInput | Prisma.SortOrder
+  lapseLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  lapseTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -339,6 +366,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   slackId?: string
   hcaId?: string
   hackatimeUid?: string
+  lapseUid?: string
   AND?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   OR?: Prisma.UserWhereInput[]
   NOT?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
@@ -348,6 +376,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
   hackatimeLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   hackatimeTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
+  lapseLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  lapseTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
   creditsBalance?: Prisma.IntFilter<"User"> | number
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
@@ -364,7 +394,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   votes?: Prisma.VoteListRelationFilter
   projects?: Prisma.ProjectListRelationFilter
   journalEntries?: Prisma.JournalEntryListRelationFilter
-}, "id" | "email" | "slackId" | "hcaId" | "hackatimeUid">
+}, "id" | "email" | "slackId" | "hcaId" | "hackatimeUid" | "lapseUid">
 
 export type UserOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -378,6 +408,9 @@ export type UserOrderByWithAggregationInput = {
   hackatimeUid?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
+  lapseUid?: Prisma.SortOrderInput | Prisma.SortOrder
+  lapseLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  lapseTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -403,6 +436,9 @@ export type UserScalarWhereWithAggregatesInput = {
   hackatimeUid?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   hackatimeLinkedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   hackatimeTokenEncrypted?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  lapseUid?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  lapseLinkedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+  lapseTokenEncrypted?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   creditsBalance?: Prisma.IntWithAggregatesFilter<"User"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
@@ -420,6 +456,9 @@ export type UserCreateInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -450,6 +489,9 @@ export type UserUncheckedCreateInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -480,6 +522,9 @@ export type UserUpdateInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -510,6 +555,9 @@ export type UserUncheckedUpdateInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -540,6 +588,9 @@ export type UserCreateManyInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -557,6 +608,9 @@ export type UserUpdateManyMutationInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -574,6 +628,9 @@ export type UserUncheckedUpdateManyInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -591,6 +648,9 @@ export type UserCountOrderByAggregateInput = {
   hackatimeUid?: Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrder
+  lapseUid?: Prisma.SortOrder
+  lapseLinkedAt?: Prisma.SortOrder
+  lapseTokenEncrypted?: Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -612,6 +672,9 @@ export type UserMaxOrderByAggregateInput = {
   hackatimeUid?: Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrder
+  lapseUid?: Prisma.SortOrder
+  lapseLinkedAt?: Prisma.SortOrder
+  lapseTokenEncrypted?: Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -629,6 +692,9 @@ export type UserMinOrderByAggregateInput = {
   hackatimeUid?: Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrder
+  lapseUid?: Prisma.SortOrder
+  lapseLinkedAt?: Prisma.SortOrder
+  lapseTokenEncrypted?: Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -876,6 +942,9 @@ export type UserCreateWithoutAccountsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -905,6 +974,9 @@ export type UserUncheckedCreateWithoutAccountsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -950,6 +1022,9 @@ export type UserUpdateWithoutAccountsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -979,6 +1054,9 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1008,6 +1086,9 @@ export type UserCreateWithoutSessionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1037,6 +1118,9 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1082,6 +1166,9 @@ export type UserUpdateWithoutSessionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1111,6 +1198,9 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1140,6 +1230,9 @@ export type UserCreateWithoutOrganizerYSWSesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1169,6 +1262,9 @@ export type UserUncheckedCreateWithoutOrganizerYSWSesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1214,6 +1310,9 @@ export type UserUpdateWithoutOrganizerYSWSesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1243,6 +1342,9 @@ export type UserUncheckedUpdateWithoutOrganizerYSWSesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1272,6 +1374,9 @@ export type UserCreateWithoutOrgsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1301,6 +1406,9 @@ export type UserUncheckedCreateWithoutOrgsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1346,6 +1454,9 @@ export type UserUpdateWithoutOrgsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1375,6 +1486,9 @@ export type UserUncheckedUpdateWithoutOrgsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1404,6 +1518,9 @@ export type UserCreateWithoutCreatedOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1433,6 +1550,9 @@ export type UserUncheckedCreateWithoutCreatedOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1467,6 +1587,9 @@ export type UserCreateWithoutReceivedOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1496,6 +1619,9 @@ export type UserUncheckedCreateWithoutReceivedOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1541,6 +1667,9 @@ export type UserUpdateWithoutCreatedOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1570,6 +1699,9 @@ export type UserUncheckedUpdateWithoutCreatedOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1610,6 +1742,9 @@ export type UserUpdateWithoutReceivedOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1639,6 +1774,9 @@ export type UserUncheckedUpdateWithoutReceivedOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1668,6 +1806,9 @@ export type UserCreateWithoutSubmissionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1697,6 +1838,9 @@ export type UserUncheckedCreateWithoutSubmissionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1731,6 +1875,9 @@ export type UserCreateWithoutReviewedSubmissionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1760,6 +1907,9 @@ export type UserUncheckedCreateWithoutReviewedSubmissionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1805,6 +1955,9 @@ export type UserUpdateWithoutSubmissionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1834,6 +1987,9 @@ export type UserUncheckedUpdateWithoutSubmissionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1874,6 +2030,9 @@ export type UserUpdateWithoutReviewedSubmissionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1903,6 +2062,9 @@ export type UserUncheckedUpdateWithoutReviewedSubmissionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1932,6 +2094,9 @@ export type UserCreateWithoutVotesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1961,6 +2126,9 @@ export type UserUncheckedCreateWithoutVotesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2006,6 +2174,9 @@ export type UserUpdateWithoutVotesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2035,6 +2206,9 @@ export type UserUncheckedUpdateWithoutVotesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2064,6 +2238,9 @@ export type UserCreateWithoutProjectsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2093,6 +2270,9 @@ export type UserUncheckedCreateWithoutProjectsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2138,6 +2318,9 @@ export type UserUpdateWithoutProjectsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2167,6 +2350,9 @@ export type UserUncheckedUpdateWithoutProjectsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2196,6 +2382,9 @@ export type UserCreateWithoutJournalEntriesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2225,6 +2414,9 @@ export type UserUncheckedCreateWithoutJournalEntriesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2270,6 +2462,9 @@ export type UserUpdateWithoutJournalEntriesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2299,6 +2494,9 @@ export type UserUncheckedUpdateWithoutJournalEntriesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2328,6 +2526,9 @@ export type UserCreateWithoutCreditTransactionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2357,6 +2558,9 @@ export type UserUncheckedCreateWithoutCreditTransactionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2402,6 +2606,9 @@ export type UserUpdateWithoutCreditTransactionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2431,6 +2638,9 @@ export type UserUncheckedUpdateWithoutCreditTransactionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2460,6 +2670,9 @@ export type UserCreateWithoutShopOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2489,6 +2702,9 @@ export type UserUncheckedCreateWithoutShopOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
   creditsBalance?: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2534,6 +2750,9 @@ export type UserUpdateWithoutShopOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2563,6 +2782,9 @@ export type UserUncheckedUpdateWithoutShopOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2731,6 +2953,9 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   hackatimeUid?: boolean
   hackatimeLinkedAt?: boolean
   hackatimeTokenEncrypted?: boolean
+  lapseUid?: boolean
+  lapseLinkedAt?: boolean
+  lapseTokenEncrypted?: boolean
   creditsBalance?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -2762,6 +2987,9 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   hackatimeUid?: boolean
   hackatimeLinkedAt?: boolean
   hackatimeTokenEncrypted?: boolean
+  lapseUid?: boolean
+  lapseLinkedAt?: boolean
+  lapseTokenEncrypted?: boolean
   creditsBalance?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -2779,6 +3007,9 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   hackatimeUid?: boolean
   hackatimeLinkedAt?: boolean
   hackatimeTokenEncrypted?: boolean
+  lapseUid?: boolean
+  lapseLinkedAt?: boolean
+  lapseTokenEncrypted?: boolean
   creditsBalance?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -2796,12 +3027,15 @@ export type UserSelectScalar = {
   hackatimeUid?: boolean
   hackatimeLinkedAt?: boolean
   hackatimeTokenEncrypted?: boolean
+  lapseUid?: boolean
+  lapseLinkedAt?: boolean
+  lapseTokenEncrypted?: boolean
   creditsBalance?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "slackId" | "hcaId" | "role" | "hackatimeUid" | "hackatimeLinkedAt" | "hackatimeTokenEncrypted" | "creditsBalance" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "slackId" | "hcaId" | "role" | "hackatimeUid" | "hackatimeLinkedAt" | "hackatimeTokenEncrypted" | "lapseUid" | "lapseLinkedAt" | "lapseTokenEncrypted" | "creditsBalance" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   accounts?: boolean | Prisma.User$accountsArgs<ExtArgs>
   sessions?: boolean | Prisma.User$sessionsArgs<ExtArgs>
@@ -2850,6 +3084,9 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     hackatimeUid: string | null
     hackatimeLinkedAt: Date | null
     hackatimeTokenEncrypted: string | null
+    lapseUid: string | null
+    lapseLinkedAt: Date | null
+    lapseTokenEncrypted: string | null
     creditsBalance: number
     createdAt: Date
     updatedAt: Date
@@ -3300,6 +3537,9 @@ export interface UserFieldRefs {
   readonly hackatimeUid: Prisma.FieldRef<"User", 'String'>
   readonly hackatimeLinkedAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly hackatimeTokenEncrypted: Prisma.FieldRef<"User", 'String'>
+  readonly lapseUid: Prisma.FieldRef<"User", 'String'>
+  readonly lapseLinkedAt: Prisma.FieldRef<"User", 'DateTime'>
+  readonly lapseTokenEncrypted: Prisma.FieldRef<"User", 'String'>
   readonly creditsBalance: Prisma.FieldRef<"User", 'Int'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"User", 'DateTime'>

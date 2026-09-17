@@ -5,8 +5,9 @@ import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import LogComposer from "./LogComposer";
 import TicketStub from "./TicketStub";
+import PixelButton from "./skin/PixelButton";
 import { useBodyScrollLock } from "./useBodyScrollLock";
-import { fmtCount } from "./logFormat";
+import { fmtCount, displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
 import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
 
@@ -39,6 +40,8 @@ export type ProjectCardData = {
     title: string;
     content: string;
     entryDate: string;
+    lapseIds: string[];
+    lapseEvidence: { id: string; title: string; playbackUrl: string | null }[];
   }[];
   github?: RepoMeta;
 };
@@ -70,6 +73,12 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
 
   const [cutPending, setCutPending] = useState(false);
   const [cutError, setCutError] = useState<string | null>(null);
+  const [journalView, setJournalView] = useState<"list" | "write">("list");
+
+  function openJournal() {
+    setJournalView(project.journalEntries.length > 0 ? "list" : "write");
+    setDialog("journal");
+  }
 
   async function cutAndSubmit(): Promise<SubmitFormState> {
     setCutPending(true);
@@ -77,7 +86,9 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
     try {
       const formData = new FormData();
       formData.set("projectId", project.id);
-      return await submitProjectAction(undefined, formData);
+      const result = await submitProjectAction(undefined, formData);
+      if (result?.error) setCutError(result.error);
+      return result;
     } finally {
       setCutPending(false);
     }
@@ -88,7 +99,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
       <div className="boarding-main">
         <button
           type="button"
-          onClick={() => setDialog("journal")}
+          onClick={openJournal}
           className="boarding-open"
           aria-haspopup="dialog"
           aria-label={`Open build log for ${project.title}`}
@@ -124,12 +135,19 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
         </div>
       </div>
       {!submitted && (
-        <TicketStub
-          title={project.title}
-          status={status}
-          pending={cutPending}
-          onCut={cutAndSubmit}
-        />
+        <>
+          <TicketStub
+            title={project.title}
+            status={status}
+            pending={cutPending}
+            onCut={cutAndSubmit}
+          />
+          {cutError && (
+            <p role="alert" className="boarding-review">
+              <strong>Not submitted:</strong> {cutError}
+            </p>
+          )}
+        </>
       )}
 
       {dialog &&
@@ -271,9 +289,101 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                     </button>
                   </form>
                 </div>
+              ) : journalView === "list" && project.journalEntries.length > 0 ? (
+                <div className={modern ? "mt-5" : ""}>
+                  <section className="jrnl-sheet" aria-label="Previous journals">
+                    <div className="jrnl-meta">
+                      <span className="jrnl-meta-label">
+                        {project.journalEntries.length}{" "}
+                        {project.journalEntries.length === 1 ? "entry" : "entries"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDialog(null)}
+                        className="jrnl-tab"
+                        aria-label="Close"
+                      >
+                        close ×
+                      </button>
+                    </div>
+                    <ul role="list">
+                      {project.journalEntries.map((entry) => {
+                        const { title } = displayLogTitle(entry.title);
+                        const iso = entry.entryDate.length <= 10 ? `${entry.entryDate}T12:00:00Z` : entry.entryDate;
+                        const { text, truncated } = previewLog(entry.content, 24);
+                        const attached = [
+                          ...entry.lapseEvidence.map((l) => ({
+                            id: l.id,
+                            title: l.title,
+                            href: l.playbackUrl ?? `https://lapse.hackclub.com/timelapse/${l.id}`,
+                          })),
+                          ...entry.lapseIds
+                            .filter((id) => !entry.lapseEvidence.some((l) => l.id === id))
+                            .map((id) => ({
+                              id,
+                              title: `Lapse ${id.slice(0, 6)}`,
+                              href: `https://lapse.hackclub.com/timelapse/${id}`,
+                            })),
+                        ];
+                        return (
+                          <li
+                            key={entry.id}
+                            className="border-b-2 border-dashed border-[#241a0e]/25 px-4 py-3 last:border-0"
+                          >
+                            <p className="jrnl-meta-label">{logDateLabel(iso)}</p>
+                            <p className="mt-1 font-inconsolata text-base font-bold text-[#241a0e]">
+                              {title}
+                            </p>
+                            <p className="mt-1 font-inconsolata text-[0.9375rem] leading-[1.75] text-[#2b2114]">
+                              {text}
+                              {truncated && "…"}
+                            </p>
+                            {attached.length > 0 && (
+                              <ul className="mt-2 flex flex-wrap gap-2" role="list" aria-label="Attached lapses">
+                                {attached.map((lapse) => (
+                                  <li key={lapse.id}>
+                                    <a
+                                      href={lapse.href}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-block border border-[#241a0e]/30 bg-[#241a0e]/5 px-2 py-1 font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.08em] text-[#241a0e] underline-offset-4 hover:underline"
+                                    >
+                                      ⏳ {lapse.title}
+                                    </a>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="jrnl-foot">
+                      <span className="me-primary-actions inline-flex">
+                        <PixelButton type="button" onClick={() => setJournalView("write")}>
+                          Write new journal
+                        </PixelButton>
+                      </span>
+                    </div>
+                  </section>
+                </div>
               ) : (
                 <div className={modern ? "mt-5" : ""}>
-                  <LogComposer projectId={project.id} tall />
+                  {project.journalEntries.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setJournalView("list")}
+                      className={modern ? "gl-btn-ghost mb-4" : "mb-4 font-inconsolata text-sm font-bold uppercase underline underline-offset-4"}
+                    >
+                      ← back to entries
+                    </button>
+                  )}
+                  <LogComposer
+                    projectId={project.id}
+                    tall
+                    takenLapseIds={project.journalEntries.flatMap((e) => e.lapseIds)}
+                    onSuccess={() => setDialog(null)}
+                  />
                 </div>
               )}
 
@@ -288,7 +398,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                   {!submitted && (
                     <button
                       type="button"
-                      onClick={() => setDialog("journal")}
+                      onClick={openJournal}
                       className={
                         modern
                           ? "gl-btn-ghost"

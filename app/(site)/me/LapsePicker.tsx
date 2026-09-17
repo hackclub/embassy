@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 /** Structural shape of one row from /api/lapse/timelapses (a Lapse timelapse). */
 export type LapsePickerItem = {
@@ -26,9 +26,12 @@ function formatDuration(totalSeconds: number): string {
 export default function LapsePicker({
   fieldName = "lapseIds",
   initialItems = [],
+  takenIds = [],
 }: {
   fieldName?: string;
   initialItems?: LapseSelection[];
+  /** IDs already attached to other journals — shown but not selectable. */
+  takenIds?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<LapsePickerItem[]>([]);
@@ -81,7 +84,10 @@ export default function LapsePicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  const taken = useMemo(() => new Set(takenIds), [takenIds]);
+
   function toggle(item: LapseSelection) {
+    if (taken.has(item.id) && !selected.some((s) => s.id === item.id)) return;
     setSelected((prev) => {
       if (prev.some((s) => s.id === item.id)) return prev.filter((s) => s.id !== item.id);
       if (prev.length >= 8) return prev;
@@ -144,13 +150,17 @@ export default function LapsePicker({
               <ul className="jrnl-lapse-grid" role="list">
                 {items.map((item) => {
                   const active = selected.some((s) => s.id === item.id);
+                  const isTaken = taken.has(item.id) && !active;
                   return (
                     <li key={item.id}>
                       <button
                         type="button"
                         onClick={() => toggle(item)}
                         aria-pressed={active}
+                        disabled={isTaken}
+                        title={isTaken ? "Already attached to another journal" : undefined}
                         className={active ? "jrnl-lapse-card jrnl-lapse-card--on" : "jrnl-lapse-card"}
+                        style={isTaken ? { opacity: 0.45 } : undefined}
                       >
                         {item.thumbnailUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -160,9 +170,15 @@ export default function LapsePicker({
                         )}
                         <span className="jrnl-lapse-title">{item.title}</span>
                         <span className="jrnl-lapse-meta">
-                          {new Date(item.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                          {" · "}
-                          {formatDuration(item.duration)}
+                          {isTaken ? (
+                            "attached elsewhere"
+                          ) : (
+                            <>
+                              {new Date(item.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                              {" · "}
+                              {formatDuration(item.duration)}
+                            </>
+                          )}
                         </span>
                       </button>
                     </li>
