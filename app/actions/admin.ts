@@ -4,8 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { generateApiKey, generateApiKeyWithHash, getCurrentUserWithRole, hasRole, isSuperadminEmail } from "@/lib/org";
-import { verifyYSWSAccess } from "@/lib/ysws-context";
+import { generateApiKeyWithHash, getCurrentUserWithRole, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
+import { auditLog } from "@/lib/audit";
+import { isBypassUser } from "@/lib/bypass";
+import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
+import { adjustCredits } from "@/lib/services/credits.service";
+import { deliverOrderEmail, processEmailQueue } from "@/lib/services/email.service";
+import { isAirtableConfigured } from "@/lib/airtable";
+import { syncAllToAirtable } from "@/lib/airtable-sync";
+import { captureAPIError } from "@/lib/sentry";
+import { MAX_CREDIT_ADJUSTMENT } from "@/lib/constants";
 import type { Role } from "../../generated/prisma/client";
 
 const addOrganizerSchema = z.object({
@@ -70,7 +78,10 @@ export async function addOrganizerAction(
           name: org.name,
           slug: org.slug,
           apiKeyHash: apiKeyData.hash,
-          apiKeyDisplay: apiKeyData.key.slice(-4),
+          apiKeyPrefix: apiKeyData.prefix,
+          apiKeyDisplay: apiKeyData.display,
+          apiKeyExpiresAt: apiKeyData.expiresAt,
+          apiKeyScopes: apiKeyData.scopes,
           isActive: true,
           orgId: org.id,
         },
@@ -82,16 +93,13 @@ export async function addOrganizerAction(
         create: { orgId: org.id, userId: user.id, role: "OWNER" },
         update: { role: "OWNER" },
       });
-      // Only upgrade global role if user is currently PARTICIPANT
-      // YSWS membership and global roles are separate dimensions
-      // Don't downgrade superadmins (from env var) to organizer
+      // don't downgrade env superadmins
       const currentUser = await tx.user.findUnique({
         where: { id: user.id },
         select: { role: true, email: true },
       });
       const isSuperadmin = currentUser?.email ? isSuperadminEmail(currentUser.email) : false;
       const currentRole = currentUser?.role;
-      // Only upgrade if user is PARTICIPANT and not a superadmin via env var
       if (currentRole === "PARTICIPANT" && !isSuperadmin) {
         await tx.user.update({
           where: { id: user.id },
@@ -105,6 +113,15 @@ export async function addOrganizerAction(
     }
     return { error: "Something went wrong registering this organizer." };
   }
+
+  await auditLog({
+    entityType: "Org",
+    entityId: slug,
+    action: "ORGANIZER_REGISTERED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    description: `Registered ${parsed.data.email} as organizer of ${parsed.data.orgName} (${slug})`,
+  });
 
   revalidatePath("/admin");
   return {
@@ -142,13 +159,48 @@ export async function setRoleAction(
     return { error: "No account found with that email." };
   }
 
+  const newRole = parsed.data.role as Role;
+  const previousRole = target.role;
+
+  // Never let the last real superadmin be demoted (lockout guard). An
+  // env-escalated superadmin can be set in the DB because the env var keeps
+  // them an admin regardless.
+  const actorIsEnvSuper = isSuperadminEmail(actor.email);
+  if (
+    previousRole === "SUPERADMIN" &&
+    newRole !== "SUPERADMIN" &&
+    !isSuperadminEmail(target.email)
+  ) {
+    const otherSupers = await prisma.user.count({
+      where: { role: "SUPERADMIN", id: { not: target.id } },
+    });
+    if (otherSupers === 0 && !actorIsEnvSuper) {
+      return {
+        error:
+          "This is the last superadmin — promote another account first so admin access isn't lost.",
+      };
+    }
+  }
+
   await prisma.user.update({
     where: { id: target.id },
-    data: { role: parsed.data.role as Role },
+    data: { role: newRole },
+  });
+
+  await auditLog({
+    entityType: "User",
+    entityId: target.id,
+    action: "ROLE_CHANGED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { role: previousRole },
+    afterValue: { role: newRole },
+    description: `Role changed: ${previousRole} → ${newRole} for ${parsed.data.email}`,
   });
 
   revalidatePath("/admin");
-  return { ok: `Set ${parsed.data.email} to ${parsed.data.role}.` };
+  revalidatePath(`/admin/users/${target.id}`);
+  return { ok: `Set ${parsed.data.email} to ${newRole}.` };
 }
 
 const issuePassportSchema = z.object({
@@ -183,11 +235,12 @@ export async function issuePassportAdminAction(
   });
   if (!org) return { error: "That org does not exist." };
 
-  // Check actor has access to this org using unified context
-  const access = await verifyYSWSAccess(actor.id, org.id);
-  // Admin has broader access, but still verify
-  if (!access && actor.role !== "SUPERADMIN") {
-    return { error: "You do not have access to this org." };
+  // admins can only issue into orgs they belong to
+  if (actor.role !== "SUPERADMIN" && !isBypassUser(actor.id)) {
+    const member = await isOrgMember(actor.id, org.id);
+    if (!member) {
+      return { error: "You do not have access to this org." };
+    }
   }
 
   const email = parsed.data.recipientEmail.toLowerCase().trim();
@@ -199,11 +252,9 @@ export async function issuePassportAdminAction(
   });
   if (!ysws) return { error: "No YSWS found for this org." };
 
-  const recipientToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
+  const token = await newRecipientToken();
 
-  await prisma.passportOrder.create({
+  const order = await prisma.passportOrder.create({
     data: {
       orgId: org.id,
       yswsId: ysws.id,
@@ -215,8 +266,6 @@ export async function issuePassportAdminAction(
       createdByUserId: linkedUser?.id ?? null,
       recipientName: parsed.data.recipientName.trim(),
       recipientEmail: email,
-      recipientToken,
-      // Create the recipient record (one order = one recipient)
       recipients: {
         create: {
           email,
@@ -226,6 +275,19 @@ export async function issuePassportAdminAction(
       },
     },
   });
+  await storeRecipientToken(order.id, token);
+
+  await deliverOrderEmail(order.id, "created");
+
+  await auditLog({
+    entityType: "PassportOrder",
+    entityId: order.id,
+    action: "ORDER_CREATED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    afterValue: { recipientName: parsed.data.recipientName, recipientEmail: email },
+    description: `Passport order created for ${parsed.data.recipientName}`,
+  });
 
   revalidatePath("/admin");
   revalidatePath("/dashboard");
@@ -234,4 +296,123 @@ export async function issuePassportAdminAction(
       ? `Order created for ${linkedUser.name ?? email}.`
       : `Order created for ${parsed.data.recipientName} (${email}).`,
   };
+}
+
+const adjustCreditsSchema = z.object({
+  userId: z.string().min(1, "Missing user"),
+  amount: z
+    .string()
+    .trim()
+    .regex(/^-?\d+$/, "Enter a whole number (positive to add, negative to remove)")
+    .transform(Number)
+    .refine(
+      (n) => Math.abs(n) <= MAX_CREDIT_ADJUSTMENT,
+      `Adjustments are capped at ${MAX_CREDIT_ADJUSTMENT} credits`
+    ),
+  description: z
+    .string()
+    .trim()
+    .min(2, "Add a short note for the credit history")
+    .max(200, "Note is too long"),
+});
+
+export async function adjustCreditsAction(
+  _prev: AdminFormState,
+  formData: FormData
+): Promise<AdminFormState> {
+  const actor = await getCurrentUserWithRole();
+  if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
+  if (!hasRole(actor.role, "ADMIN")) {
+    return { error: "Admins and superadmins can adjust credits." };
+  }
+
+  const parsed = adjustCreditsSchema.safeParse({
+    userId: formData.get("userId"),
+    amount: formData.get("amount"),
+    description: formData.get("description"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid details." };
+  }
+
+  const target = await prisma.user.findUnique({
+    where: { id: parsed.data.userId },
+    select: { id: true, name: true, email: true },
+  });
+  if (!target) return { error: "No account found with that id." };
+
+  const { amount } = parsed.data;
+  if (amount === 0) return { error: "Amount cannot be zero." };
+
+  const sign = amount > 0 ? "+" : "";
+  const note = `${actor.name ?? actor.email ?? "admin"}: ${parsed.data.description}`;
+
+  try {
+    await adjustCredits(target.id, amount, note);
+  } catch (e) {
+    if ((e as { code?: string } | null)?.code === "INSUFFICIENT_CREDITS") {
+      return { error: "That would take the balance below zero." };
+    }
+    return { error: "Something went wrong adjusting credits." };
+  }
+
+  await auditLog({
+    entityType: "User",
+    entityId: target.id,
+    action: "CREDITS_ADJUSTED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    afterValue: { amount, reason: parsed.data.description },
+    description: `${sign}${amount} credits to ${target.name ?? target.email}: ${parsed.data.description}`,
+  });
+
+  revalidatePath(`/admin/users/${target.id}`);
+  revalidatePath("/admin/activity");
+  return {
+    ok: `${sign}${amount} credits applied to ${target.name ?? target.email}.`,
+  };
+}
+// no params: useActionState calls it with (prev, formData), both unused here
+export async function syncAirtableAction(): Promise<AdminFormState> {
+  const actor = await getCurrentUserWithRole();
+  if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
+  if (!hasRole(actor.role, "ADMIN")) {
+    return { error: "Admins and superadmins can sync Airtable." };
+  }
+  if (!isAirtableConfigured()) {
+    return { error: "Airtable is not configured (FEATURE_AIRTABLE/AIRTABLE_API_KEY/AIRTABLE_BASE_ID)." };
+  }
+
+  const results = await syncAllToAirtable();
+  const failed = results.filter((r) => r.error);
+  for (const f of failed) {
+    captureAPIError(new Error(f.error ?? "sync failed"), {
+      endpoint: "admin/sync-airtable",
+      method: "POST",
+    });
+  }
+
+  const changed = results.reduce((sum, r) => sum + r.created + r.updated + r.deleted, 0);
+  if (failed.length > 0) {
+    return {
+      error: `Synced ${results.length - failed.length}/${results.length} tables, then ${failed.length} failed (${failed[0]?.error}).`,
+    };
+  }
+  return { ok: `Mirrored ${results.length} tables to Airtable (${changed} rows changed).` };
+}
+
+export async function processEmailQueueAction(): Promise<AdminFormState> {
+  const actor = await getCurrentUserWithRole();
+  if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
+  if (!hasRole(actor.role, "ADMIN")) {
+    return { error: "Admins and superadmins can run the email queue." };
+  }
+  if ((process.env.FEATURE_EMAIL ?? "false") !== "true") {
+    return { error: "Email sending is disabled (FEATURE_EMAIL=true to enable)." };
+  }
+  const { sent, failed } = await processEmailQueue();
+  if (sent === 0 && failed === 0) {
+    return { ok: "Email queue is empty." };
+  }
+  return { ok: `Email queue: ${sent} sent, ${failed} failed.` };
 }

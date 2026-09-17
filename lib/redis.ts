@@ -1,7 +1,7 @@
 import Redis from "ioredis";
+import { clientIpFrom } from "@/lib/client-ip";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __redis: Redis | undefined;
 }
 
@@ -14,9 +14,10 @@ export const redis: Redis =
 
 if (process.env.NODE_ENV !== "production") globalThis.__redis = redis;
 
+// Real client IP is derived via the shared, proxy-gated helper (see
+// lib/client-ip.ts). The identifier is stable even when no proxy is present.
 export function getClientIdentifier(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  const ip = forwarded ? (forwarded.split(",")[0] ?? "").trim() : "unknown";
-  const ua = req.headers.get("user-agent") || "unknown";
-  return `${ip}:${Buffer.from(ua).toString("base64").slice(0, 32)}`;
+  const ip = clientIpFrom(req.headers.get("x-forwarded-for"));
+  // User-Agent is client-controlled and must never create a fresh bucket.
+  return `${ip}:ip`;
 }

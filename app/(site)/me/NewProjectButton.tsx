@@ -1,56 +1,82 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
+import { useBodyScrollLock } from "./useBodyScrollLock";
+import PixelButton from "./skin/PixelButton";
 
-export default function NewProjectButton() {
+export default function NewProjectButton({
+  variant = "pill",
+}: {
+  variant?: "pill" | "tile";
+}) {
   const [open, setOpen] = useState(false);
+  useBodyScrollLock(open);
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn-game" aria-haspopup="dialog">
-        <svg viewBox="0 0 96 96" fill="none" aria-hidden="true" className="h-10 w-10">
-          <circle cx="38" cy="28" r="14" fill="#F7F9E8" stroke="#293500" strokeWidth="8" />
-          <path
-            d="M16 76c0-13 9.8-22 22-22s22 9 22 22"
-            fill="#F7F9E8"
-            stroke="#293500"
-            strokeWidth="8"
-            strokeLinecap="round"
-          />
-          <path d="M74 44v24M62 56h24" stroke="#293500" strokeWidth="8" strokeLinecap="round" />
-        </svg>
-        New project
-      </button>
-
-      {open && (
-        <div
-          className="game-popup-backdrop"
-          onClick={() => setOpen(false)}
-          role="presentation"
+      {variant === "tile" ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          className="pix-card pix-card--dashed hover:border-pix-ink/60 flex flex-col items-center justify-center gap-2.5 p-4 text-center sm:min-h-[210px]"
         >
-          <div
-            className="game-popup"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Add a project"
-            onClick={(e) => e.stopPropagation()}
+          <span
+            aria-hidden="true"
+            className="inline-flex h-12 w-12 items-center justify-center bg-pix-yellow text-3xl font-black leading-none text-pix-void"
           >
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <h2 className="text-xl font-bold">Add a project</h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="text-2xl leading-none text-govuk-grey-4 hover:text-govuk-black"
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-            <ProjectForm onSuccess={() => setOpen(false)} />
-          </div>
-        </div>
+            +
+          </span>
+          <span className="font-inconsolata text-sm font-bold uppercase tracking-[0.12em] text-pix-ink">
+            new project
+          </span>
+          <span className="font-inconsolata text-[0.65rem] uppercase tracking-[0.08em] text-pix-ink/45">
+            link a repo · import from hackatime
+          </span>
+        </button>
+      ) : (
+        <PixelButton size="lg" cols={10} onClick={() => setOpen(true)}>
+          + new project
+        </PixelButton>
       )}
+
+      {open &&
+        createPortal(
+          <div
+            className="game-popup-backdrop"
+            onClick={() => setOpen(false)}
+            role="presentation"
+          >
+            <div
+              className="gl-modal gl-modal--wide gl-modal--journal gl-modal--ticket"
+              role="dialog"
+              aria-modal="true"
+              aria-label="New project"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="project-ticket-meta">
+                <span className="project-ticket-reference">New project</span>
+              </div>
+              <div className="gl-head">
+                <h2 className="gl-title">New project</h2>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="gl-close"
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+              </div>
+              <div className="mt-5">
+                <ProjectForm modern onSuccess={() => setOpen(false)} />
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

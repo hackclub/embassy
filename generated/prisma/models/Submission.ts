@@ -20,8 +20,20 @@ export type SubmissionModel = runtime.Types.Result.DefaultSelection<Prisma.$Subm
 
 export type AggregateSubmission = {
   _count: SubmissionCountAggregateOutputType | null
+  _avg: SubmissionAvgAggregateOutputType | null
+  _sum: SubmissionSumAggregateOutputType | null
   _min: SubmissionMinAggregateOutputType | null
   _max: SubmissionMaxAggregateOutputType | null
+}
+
+export type SubmissionAvgAggregateOutputType = {
+  hackatimeHours: number | null
+  creditsAwarded: number | null
+}
+
+export type SubmissionSumAggregateOutputType = {
+  hackatimeHours: number | null
+  creditsAwarded: number | null
 }
 
 export type SubmissionMinAggregateOutputType = {
@@ -33,8 +45,25 @@ export type SubmissionMinAggregateOutputType = {
   url: string | null
   image: string | null
   status: $Enums.SubmissionStatus | null
+  aiUseDeclaration: string | null
+  aiUsed: boolean | null
+  noteForReviewer: string | null
+  projectId: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  reviewedById: string | null
+  reviewedAt: Date | null
+  reviewReason: string | null
+  ariSubmissionId: string | null
+  ariPhase: string | null
+  ariDecision: string | null
+  ariLastSyncAt: Date | null
+  ariSendError: string | null
+  hackatimeSourceUid: string | null
+  hackatimeSourceProject: string | null
+  hackatimeSourceStartDate: string | null
+  hackatimeHours: number | null
+  creditsAwarded: number | null
 }
 
 export type SubmissionMaxAggregateOutputType = {
@@ -46,8 +75,25 @@ export type SubmissionMaxAggregateOutputType = {
   url: string | null
   image: string | null
   status: $Enums.SubmissionStatus | null
+  aiUseDeclaration: string | null
+  aiUsed: boolean | null
+  noteForReviewer: string | null
+  projectId: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  reviewedById: string | null
+  reviewedAt: Date | null
+  reviewReason: string | null
+  ariSubmissionId: string | null
+  ariPhase: string | null
+  ariDecision: string | null
+  ariLastSyncAt: Date | null
+  ariSendError: string | null
+  hackatimeSourceUid: string | null
+  hackatimeSourceProject: string | null
+  hackatimeSourceStartDate: string | null
+  hackatimeHours: number | null
+  creditsAwarded: number | null
 }
 
 export type SubmissionCountAggregateOutputType = {
@@ -59,11 +105,39 @@ export type SubmissionCountAggregateOutputType = {
   url: number
   image: number
   status: number
+  aiUseDeclaration: number
+  aiUsed: number
+  noteForReviewer: number
+  projectId: number
   createdAt: number
   updatedAt: number
+  reviewedById: number
+  reviewedAt: number
+  reviewReason: number
+  ariSubmissionId: number
+  ariPhase: number
+  ariDecision: number
+  ariLastSyncAt: number
+  ariSendError: number
+  hackatimeSourceUid: number
+  hackatimeSourceProject: number
+  hackatimeSourceStartDate: number
+  hackatimeHours: number
+  journalEvidence: number
+  creditsAwarded: number
   _all: number
 }
 
+
+export type SubmissionAvgAggregateInputType = {
+  hackatimeHours?: true
+  creditsAwarded?: true
+}
+
+export type SubmissionSumAggregateInputType = {
+  hackatimeHours?: true
+  creditsAwarded?: true
+}
 
 export type SubmissionMinAggregateInputType = {
   id?: true
@@ -74,8 +148,25 @@ export type SubmissionMinAggregateInputType = {
   url?: true
   image?: true
   status?: true
+  aiUseDeclaration?: true
+  aiUsed?: true
+  noteForReviewer?: true
+  projectId?: true
   createdAt?: true
   updatedAt?: true
+  reviewedById?: true
+  reviewedAt?: true
+  reviewReason?: true
+  ariSubmissionId?: true
+  ariPhase?: true
+  ariDecision?: true
+  ariLastSyncAt?: true
+  ariSendError?: true
+  hackatimeSourceUid?: true
+  hackatimeSourceProject?: true
+  hackatimeSourceStartDate?: true
+  hackatimeHours?: true
+  creditsAwarded?: true
 }
 
 export type SubmissionMaxAggregateInputType = {
@@ -87,8 +178,25 @@ export type SubmissionMaxAggregateInputType = {
   url?: true
   image?: true
   status?: true
+  aiUseDeclaration?: true
+  aiUsed?: true
+  noteForReviewer?: true
+  projectId?: true
   createdAt?: true
   updatedAt?: true
+  reviewedById?: true
+  reviewedAt?: true
+  reviewReason?: true
+  ariSubmissionId?: true
+  ariPhase?: true
+  ariDecision?: true
+  ariLastSyncAt?: true
+  ariSendError?: true
+  hackatimeSourceUid?: true
+  hackatimeSourceProject?: true
+  hackatimeSourceStartDate?: true
+  hackatimeHours?: true
+  creditsAwarded?: true
 }
 
 export type SubmissionCountAggregateInputType = {
@@ -100,8 +208,26 @@ export type SubmissionCountAggregateInputType = {
   url?: true
   image?: true
   status?: true
+  aiUseDeclaration?: true
+  aiUsed?: true
+  noteForReviewer?: true
+  projectId?: true
   createdAt?: true
   updatedAt?: true
+  reviewedById?: true
+  reviewedAt?: true
+  reviewReason?: true
+  ariSubmissionId?: true
+  ariPhase?: true
+  ariDecision?: true
+  ariLastSyncAt?: true
+  ariSendError?: true
+  hackatimeSourceUid?: true
+  hackatimeSourceProject?: true
+  hackatimeSourceStartDate?: true
+  hackatimeHours?: true
+  journalEvidence?: true
+  creditsAwarded?: true
   _all?: true
 }
 
@@ -143,6 +269,18 @@ export type SubmissionAggregateArgs<ExtArgs extends runtime.Types.Extensions.Int
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: SubmissionAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: SubmissionSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: SubmissionMinAggregateInputType
@@ -173,6 +311,8 @@ export type SubmissionGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inter
   take?: number
   skip?: number
   _count?: SubmissionCountAggregateInputType | true
+  _avg?: SubmissionAvgAggregateInputType
+  _sum?: SubmissionSumAggregateInputType
   _min?: SubmissionMinAggregateInputType
   _max?: SubmissionMaxAggregateInputType
 }
@@ -186,9 +326,29 @@ export type SubmissionGroupByOutputType = {
   url: string | null
   image: string | null
   status: $Enums.SubmissionStatus
+  aiUseDeclaration: string | null
+  aiUsed: boolean | null
+  noteForReviewer: string | null
+  projectId: string | null
   createdAt: Date
   updatedAt: Date
+  reviewedById: string | null
+  reviewedAt: Date | null
+  reviewReason: string | null
+  ariSubmissionId: string | null
+  ariPhase: string | null
+  ariDecision: string | null
+  ariLastSyncAt: Date | null
+  ariSendError: string | null
+  hackatimeSourceUid: string | null
+  hackatimeSourceProject: string | null
+  hackatimeSourceStartDate: string | null
+  hackatimeHours: number | null
+  journalEvidence: runtime.JsonValue | null
+  creditsAwarded: number | null
   _count: SubmissionCountAggregateOutputType | null
+  _avg: SubmissionAvgAggregateOutputType | null
+  _sum: SubmissionSumAggregateOutputType | null
   _min: SubmissionMinAggregateOutputType | null
   _max: SubmissionMaxAggregateOutputType | null
 }
@@ -220,11 +380,32 @@ export type SubmissionWhereInput = {
   url?: Prisma.StringNullableFilter<"Submission"> | string | null
   image?: Prisma.StringNullableFilter<"Submission"> | string | null
   status?: Prisma.EnumSubmissionStatusFilter<"Submission"> | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.StringNullableFilter<"Submission"> | string | null
+  aiUsed?: Prisma.BoolNullableFilter<"Submission"> | boolean | null
+  noteForReviewer?: Prisma.StringNullableFilter<"Submission"> | string | null
+  projectId?: Prisma.StringNullableFilter<"Submission"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Submission"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Submission"> | Date | string
+  reviewedById?: Prisma.StringNullableFilter<"Submission"> | string | null
+  reviewedAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
+  reviewReason?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariSubmissionId?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariPhase?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariDecision?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariLastSyncAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
+  ariSendError?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceUid?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceProject?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceStartDate?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeHours?: Prisma.FloatNullableFilter<"Submission"> | number | null
+  journalEvidence?: Prisma.JsonNullableFilter<"Submission">
+  creditsAwarded?: Prisma.IntNullableFilter<"Submission"> | number | null
   votes?: Prisma.VoteListRelationFilter
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   org?: Prisma.XOR<Prisma.OrgNullableScalarRelationFilter, Prisma.OrgWhereInput> | null
+  reviewer?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
+  creditTransactions?: Prisma.CreditTransactionListRelationFilter
+  project?: Prisma.XOR<Prisma.ProjectNullableScalarRelationFilter, Prisma.ProjectWhereInput> | null
 }
 
 export type SubmissionOrderByWithRelationInput = {
@@ -236,15 +417,37 @@ export type SubmissionOrderByWithRelationInput = {
   url?: Prisma.SortOrderInput | Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
+  aiUseDeclaration?: Prisma.SortOrderInput | Prisma.SortOrder
+  aiUsed?: Prisma.SortOrderInput | Prisma.SortOrder
+  noteForReviewer?: Prisma.SortOrderInput | Prisma.SortOrder
+  projectId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  reviewedById?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewReason?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariSubmissionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariPhase?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariDecision?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariLastSyncAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariSendError?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeSourceUid?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeSourceProject?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeSourceStartDate?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeHours?: Prisma.SortOrderInput | Prisma.SortOrder
+  journalEvidence?: Prisma.SortOrderInput | Prisma.SortOrder
+  creditsAwarded?: Prisma.SortOrderInput | Prisma.SortOrder
   votes?: Prisma.VoteOrderByRelationAggregateInput
   user?: Prisma.UserOrderByWithRelationInput
   org?: Prisma.OrgOrderByWithRelationInput
+  reviewer?: Prisma.UserOrderByWithRelationInput
+  creditTransactions?: Prisma.CreditTransactionOrderByRelationAggregateInput
+  project?: Prisma.ProjectOrderByWithRelationInput
 }
 
 export type SubmissionWhereUniqueInput = Prisma.AtLeast<{
   id?: string
+  ariSubmissionId?: string
   AND?: Prisma.SubmissionWhereInput | Prisma.SubmissionWhereInput[]
   OR?: Prisma.SubmissionWhereInput[]
   NOT?: Prisma.SubmissionWhereInput | Prisma.SubmissionWhereInput[]
@@ -255,12 +458,32 @@ export type SubmissionWhereUniqueInput = Prisma.AtLeast<{
   url?: Prisma.StringNullableFilter<"Submission"> | string | null
   image?: Prisma.StringNullableFilter<"Submission"> | string | null
   status?: Prisma.EnumSubmissionStatusFilter<"Submission"> | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.StringNullableFilter<"Submission"> | string | null
+  aiUsed?: Prisma.BoolNullableFilter<"Submission"> | boolean | null
+  noteForReviewer?: Prisma.StringNullableFilter<"Submission"> | string | null
+  projectId?: Prisma.StringNullableFilter<"Submission"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Submission"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Submission"> | Date | string
+  reviewedById?: Prisma.StringNullableFilter<"Submission"> | string | null
+  reviewedAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
+  reviewReason?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariPhase?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariDecision?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariLastSyncAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
+  ariSendError?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceUid?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceProject?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceStartDate?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeHours?: Prisma.FloatNullableFilter<"Submission"> | number | null
+  journalEvidence?: Prisma.JsonNullableFilter<"Submission">
+  creditsAwarded?: Prisma.IntNullableFilter<"Submission"> | number | null
   votes?: Prisma.VoteListRelationFilter
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   org?: Prisma.XOR<Prisma.OrgNullableScalarRelationFilter, Prisma.OrgWhereInput> | null
-}, "id">
+  reviewer?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
+  creditTransactions?: Prisma.CreditTransactionListRelationFilter
+  project?: Prisma.XOR<Prisma.ProjectNullableScalarRelationFilter, Prisma.ProjectWhereInput> | null
+}, "id" | "ariSubmissionId">
 
 export type SubmissionOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -271,11 +494,31 @@ export type SubmissionOrderByWithAggregationInput = {
   url?: Prisma.SortOrderInput | Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
+  aiUseDeclaration?: Prisma.SortOrderInput | Prisma.SortOrder
+  aiUsed?: Prisma.SortOrderInput | Prisma.SortOrder
+  noteForReviewer?: Prisma.SortOrderInput | Prisma.SortOrder
+  projectId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  reviewedById?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewReason?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariSubmissionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariPhase?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariDecision?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariLastSyncAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  ariSendError?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeSourceUid?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeSourceProject?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeSourceStartDate?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeHours?: Prisma.SortOrderInput | Prisma.SortOrder
+  journalEvidence?: Prisma.SortOrderInput | Prisma.SortOrder
+  creditsAwarded?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.SubmissionCountOrderByAggregateInput
+  _avg?: Prisma.SubmissionAvgOrderByAggregateInput
   _max?: Prisma.SubmissionMaxOrderByAggregateInput
   _min?: Prisma.SubmissionMinOrderByAggregateInput
+  _sum?: Prisma.SubmissionSumOrderByAggregateInput
 }
 
 export type SubmissionScalarWhereWithAggregatesInput = {
@@ -290,8 +533,26 @@ export type SubmissionScalarWhereWithAggregatesInput = {
   url?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
   image?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
   status?: Prisma.EnumSubmissionStatusWithAggregatesFilter<"Submission"> | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  aiUsed?: Prisma.BoolNullableWithAggregatesFilter<"Submission"> | boolean | null
+  noteForReviewer?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  projectId?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Submission"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Submission"> | Date | string
+  reviewedById?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  reviewedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Submission"> | Date | string | null
+  reviewReason?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  ariSubmissionId?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  ariPhase?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  ariDecision?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  ariLastSyncAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Submission"> | Date | string | null
+  ariSendError?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  hackatimeSourceUid?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  hackatimeSourceProject?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  hackatimeSourceStartDate?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  hackatimeHours?: Prisma.FloatNullableWithAggregatesFilter<"Submission"> | number | null
+  journalEvidence?: Prisma.JsonNullableWithAggregatesFilter<"Submission">
+  creditsAwarded?: Prisma.IntNullableWithAggregatesFilter<"Submission"> | number | null
 }
 
 export type SubmissionCreateInput = {
@@ -301,11 +562,30 @@ export type SubmissionCreateInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
   votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
   user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
   org?: Prisma.OrgCreateNestedOneWithoutSubmissionsInput
+  reviewer?: Prisma.UserCreateNestedOneWithoutReviewedSubmissionsInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutSubmissionInput
+  project?: Prisma.ProjectCreateNestedOneWithoutSubmissionsInput
 }
 
 export type SubmissionUncheckedCreateInput = {
@@ -317,9 +597,28 @@ export type SubmissionUncheckedCreateInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
 }
 
 export type SubmissionUpdateInput = {
@@ -329,11 +628,30 @@ export type SubmissionUpdateInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
   org?: Prisma.OrgUpdateOneWithoutSubmissionsNestedInput
+  reviewer?: Prisma.UserUpdateOneWithoutReviewedSubmissionsNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutSubmissionNestedInput
+  project?: Prisma.ProjectUpdateOneWithoutSubmissionsNestedInput
 }
 
 export type SubmissionUncheckedUpdateInput = {
@@ -345,9 +663,28 @@ export type SubmissionUncheckedUpdateInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
 }
 
 export type SubmissionCreateManyInput = {
@@ -359,8 +696,26 @@ export type SubmissionCreateManyInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
 }
 
 export type SubmissionUpdateManyMutationInput = {
@@ -370,8 +725,24 @@ export type SubmissionUpdateManyMutationInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type SubmissionUncheckedUpdateManyInput = {
@@ -383,8 +754,26 @@ export type SubmissionUncheckedUpdateManyInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type SubmissionListRelationFilter = {
@@ -406,8 +795,31 @@ export type SubmissionCountOrderByAggregateInput = {
   url?: Prisma.SortOrder
   image?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  aiUseDeclaration?: Prisma.SortOrder
+  aiUsed?: Prisma.SortOrder
+  noteForReviewer?: Prisma.SortOrder
+  projectId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  reviewedById?: Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrder
+  reviewReason?: Prisma.SortOrder
+  ariSubmissionId?: Prisma.SortOrder
+  ariPhase?: Prisma.SortOrder
+  ariDecision?: Prisma.SortOrder
+  ariLastSyncAt?: Prisma.SortOrder
+  ariSendError?: Prisma.SortOrder
+  hackatimeSourceUid?: Prisma.SortOrder
+  hackatimeSourceProject?: Prisma.SortOrder
+  hackatimeSourceStartDate?: Prisma.SortOrder
+  hackatimeHours?: Prisma.SortOrder
+  journalEvidence?: Prisma.SortOrder
+  creditsAwarded?: Prisma.SortOrder
+}
+
+export type SubmissionAvgOrderByAggregateInput = {
+  hackatimeHours?: Prisma.SortOrder
+  creditsAwarded?: Prisma.SortOrder
 }
 
 export type SubmissionMaxOrderByAggregateInput = {
@@ -419,8 +831,25 @@ export type SubmissionMaxOrderByAggregateInput = {
   url?: Prisma.SortOrder
   image?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  aiUseDeclaration?: Prisma.SortOrder
+  aiUsed?: Prisma.SortOrder
+  noteForReviewer?: Prisma.SortOrder
+  projectId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  reviewedById?: Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrder
+  reviewReason?: Prisma.SortOrder
+  ariSubmissionId?: Prisma.SortOrder
+  ariPhase?: Prisma.SortOrder
+  ariDecision?: Prisma.SortOrder
+  ariLastSyncAt?: Prisma.SortOrder
+  ariSendError?: Prisma.SortOrder
+  hackatimeSourceUid?: Prisma.SortOrder
+  hackatimeSourceProject?: Prisma.SortOrder
+  hackatimeSourceStartDate?: Prisma.SortOrder
+  hackatimeHours?: Prisma.SortOrder
+  creditsAwarded?: Prisma.SortOrder
 }
 
 export type SubmissionMinOrderByAggregateInput = {
@@ -432,13 +861,47 @@ export type SubmissionMinOrderByAggregateInput = {
   url?: Prisma.SortOrder
   image?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  aiUseDeclaration?: Prisma.SortOrder
+  aiUsed?: Prisma.SortOrder
+  noteForReviewer?: Prisma.SortOrder
+  projectId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  reviewedById?: Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrder
+  reviewReason?: Prisma.SortOrder
+  ariSubmissionId?: Prisma.SortOrder
+  ariPhase?: Prisma.SortOrder
+  ariDecision?: Prisma.SortOrder
+  ariLastSyncAt?: Prisma.SortOrder
+  ariSendError?: Prisma.SortOrder
+  hackatimeSourceUid?: Prisma.SortOrder
+  hackatimeSourceProject?: Prisma.SortOrder
+  hackatimeSourceStartDate?: Prisma.SortOrder
+  hackatimeHours?: Prisma.SortOrder
+  creditsAwarded?: Prisma.SortOrder
+}
+
+export type SubmissionSumOrderByAggregateInput = {
+  hackatimeHours?: Prisma.SortOrder
+  creditsAwarded?: Prisma.SortOrder
 }
 
 export type SubmissionScalarRelationFilter = {
   is?: Prisma.SubmissionWhereInput
   isNot?: Prisma.SubmissionWhereInput
+}
+
+export type SubmissionNullableScalarRelationFilter = {
+  is?: Prisma.SubmissionWhereInput | null
+  isNot?: Prisma.SubmissionWhereInput | null
+}
+
+export type SubmissionCreateNestedManyWithoutReviewerInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutReviewerInput, Prisma.SubmissionUncheckedCreateWithoutReviewerInput> | Prisma.SubmissionCreateWithoutReviewerInput[] | Prisma.SubmissionUncheckedCreateWithoutReviewerInput[]
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutReviewerInput | Prisma.SubmissionCreateOrConnectWithoutReviewerInput[]
+  createMany?: Prisma.SubmissionCreateManyReviewerInputEnvelope
+  connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
 }
 
 export type SubmissionCreateNestedManyWithoutUserInput = {
@@ -448,11 +911,32 @@ export type SubmissionCreateNestedManyWithoutUserInput = {
   connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
 }
 
+export type SubmissionUncheckedCreateNestedManyWithoutReviewerInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutReviewerInput, Prisma.SubmissionUncheckedCreateWithoutReviewerInput> | Prisma.SubmissionCreateWithoutReviewerInput[] | Prisma.SubmissionUncheckedCreateWithoutReviewerInput[]
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutReviewerInput | Prisma.SubmissionCreateOrConnectWithoutReviewerInput[]
+  createMany?: Prisma.SubmissionCreateManyReviewerInputEnvelope
+  connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+}
+
 export type SubmissionUncheckedCreateNestedManyWithoutUserInput = {
   create?: Prisma.XOR<Prisma.SubmissionCreateWithoutUserInput, Prisma.SubmissionUncheckedCreateWithoutUserInput> | Prisma.SubmissionCreateWithoutUserInput[] | Prisma.SubmissionUncheckedCreateWithoutUserInput[]
   connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutUserInput | Prisma.SubmissionCreateOrConnectWithoutUserInput[]
   createMany?: Prisma.SubmissionCreateManyUserInputEnvelope
   connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+}
+
+export type SubmissionUpdateManyWithoutReviewerNestedInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutReviewerInput, Prisma.SubmissionUncheckedCreateWithoutReviewerInput> | Prisma.SubmissionCreateWithoutReviewerInput[] | Prisma.SubmissionUncheckedCreateWithoutReviewerInput[]
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutReviewerInput | Prisma.SubmissionCreateOrConnectWithoutReviewerInput[]
+  upsert?: Prisma.SubmissionUpsertWithWhereUniqueWithoutReviewerInput | Prisma.SubmissionUpsertWithWhereUniqueWithoutReviewerInput[]
+  createMany?: Prisma.SubmissionCreateManyReviewerInputEnvelope
+  set?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  disconnect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  delete?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  update?: Prisma.SubmissionUpdateWithWhereUniqueWithoutReviewerInput | Prisma.SubmissionUpdateWithWhereUniqueWithoutReviewerInput[]
+  updateMany?: Prisma.SubmissionUpdateManyWithWhereWithoutReviewerInput | Prisma.SubmissionUpdateManyWithWhereWithoutReviewerInput[]
+  deleteMany?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
 }
 
 export type SubmissionUpdateManyWithoutUserNestedInput = {
@@ -466,6 +950,20 @@ export type SubmissionUpdateManyWithoutUserNestedInput = {
   connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
   update?: Prisma.SubmissionUpdateWithWhereUniqueWithoutUserInput | Prisma.SubmissionUpdateWithWhereUniqueWithoutUserInput[]
   updateMany?: Prisma.SubmissionUpdateManyWithWhereWithoutUserInput | Prisma.SubmissionUpdateManyWithWhereWithoutUserInput[]
+  deleteMany?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
+}
+
+export type SubmissionUncheckedUpdateManyWithoutReviewerNestedInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutReviewerInput, Prisma.SubmissionUncheckedCreateWithoutReviewerInput> | Prisma.SubmissionCreateWithoutReviewerInput[] | Prisma.SubmissionUncheckedCreateWithoutReviewerInput[]
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutReviewerInput | Prisma.SubmissionCreateOrConnectWithoutReviewerInput[]
+  upsert?: Prisma.SubmissionUpsertWithWhereUniqueWithoutReviewerInput | Prisma.SubmissionUpsertWithWhereUniqueWithoutReviewerInput[]
+  createMany?: Prisma.SubmissionCreateManyReviewerInputEnvelope
+  set?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  disconnect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  delete?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  update?: Prisma.SubmissionUpdateWithWhereUniqueWithoutReviewerInput | Prisma.SubmissionUpdateWithWhereUniqueWithoutReviewerInput[]
+  updateMany?: Prisma.SubmissionUpdateManyWithWhereWithoutReviewerInput | Prisma.SubmissionUpdateManyWithWhereWithoutReviewerInput[]
   deleteMany?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
 }
 
@@ -529,6 +1027,18 @@ export type EnumSubmissionStatusFieldUpdateOperationsInput = {
   set?: $Enums.SubmissionStatus
 }
 
+export type NullableBoolFieldUpdateOperationsInput = {
+  set?: boolean | null
+}
+
+export type NullableFloatFieldUpdateOperationsInput = {
+  set?: number | null
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
+}
+
 export type SubmissionCreateNestedOneWithoutVotesInput = {
   create?: Prisma.XOR<Prisma.SubmissionCreateWithoutVotesInput, Prisma.SubmissionUncheckedCreateWithoutVotesInput>
   connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutVotesInput
@@ -543,6 +1053,138 @@ export type SubmissionUpdateOneRequiredWithoutVotesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.SubmissionUpdateToOneWithWhereWithoutVotesInput, Prisma.SubmissionUpdateWithoutVotesInput>, Prisma.SubmissionUncheckedUpdateWithoutVotesInput>
 }
 
+export type SubmissionCreateNestedManyWithoutProjectInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutProjectInput, Prisma.SubmissionUncheckedCreateWithoutProjectInput> | Prisma.SubmissionCreateWithoutProjectInput[] | Prisma.SubmissionUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutProjectInput | Prisma.SubmissionCreateOrConnectWithoutProjectInput[]
+  createMany?: Prisma.SubmissionCreateManyProjectInputEnvelope
+  connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+}
+
+export type SubmissionUncheckedCreateNestedManyWithoutProjectInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutProjectInput, Prisma.SubmissionUncheckedCreateWithoutProjectInput> | Prisma.SubmissionCreateWithoutProjectInput[] | Prisma.SubmissionUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutProjectInput | Prisma.SubmissionCreateOrConnectWithoutProjectInput[]
+  createMany?: Prisma.SubmissionCreateManyProjectInputEnvelope
+  connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+}
+
+export type SubmissionUpdateManyWithoutProjectNestedInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutProjectInput, Prisma.SubmissionUncheckedCreateWithoutProjectInput> | Prisma.SubmissionCreateWithoutProjectInput[] | Prisma.SubmissionUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutProjectInput | Prisma.SubmissionCreateOrConnectWithoutProjectInput[]
+  upsert?: Prisma.SubmissionUpsertWithWhereUniqueWithoutProjectInput | Prisma.SubmissionUpsertWithWhereUniqueWithoutProjectInput[]
+  createMany?: Prisma.SubmissionCreateManyProjectInputEnvelope
+  set?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  disconnect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  delete?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  update?: Prisma.SubmissionUpdateWithWhereUniqueWithoutProjectInput | Prisma.SubmissionUpdateWithWhereUniqueWithoutProjectInput[]
+  updateMany?: Prisma.SubmissionUpdateManyWithWhereWithoutProjectInput | Prisma.SubmissionUpdateManyWithWhereWithoutProjectInput[]
+  deleteMany?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
+}
+
+export type SubmissionUncheckedUpdateManyWithoutProjectNestedInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutProjectInput, Prisma.SubmissionUncheckedCreateWithoutProjectInput> | Prisma.SubmissionCreateWithoutProjectInput[] | Prisma.SubmissionUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutProjectInput | Prisma.SubmissionCreateOrConnectWithoutProjectInput[]
+  upsert?: Prisma.SubmissionUpsertWithWhereUniqueWithoutProjectInput | Prisma.SubmissionUpsertWithWhereUniqueWithoutProjectInput[]
+  createMany?: Prisma.SubmissionCreateManyProjectInputEnvelope
+  set?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  disconnect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  delete?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  connect?: Prisma.SubmissionWhereUniqueInput | Prisma.SubmissionWhereUniqueInput[]
+  update?: Prisma.SubmissionUpdateWithWhereUniqueWithoutProjectInput | Prisma.SubmissionUpdateWithWhereUniqueWithoutProjectInput[]
+  updateMany?: Prisma.SubmissionUpdateManyWithWhereWithoutProjectInput | Prisma.SubmissionUpdateManyWithWhereWithoutProjectInput[]
+  deleteMany?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
+}
+
+export type SubmissionCreateNestedOneWithoutCreditTransactionsInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutCreditTransactionsInput, Prisma.SubmissionUncheckedCreateWithoutCreditTransactionsInput>
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutCreditTransactionsInput
+  connect?: Prisma.SubmissionWhereUniqueInput
+}
+
+export type SubmissionUpdateOneWithoutCreditTransactionsNestedInput = {
+  create?: Prisma.XOR<Prisma.SubmissionCreateWithoutCreditTransactionsInput, Prisma.SubmissionUncheckedCreateWithoutCreditTransactionsInput>
+  connectOrCreate?: Prisma.SubmissionCreateOrConnectWithoutCreditTransactionsInput
+  upsert?: Prisma.SubmissionUpsertWithoutCreditTransactionsInput
+  disconnect?: Prisma.SubmissionWhereInput | boolean
+  delete?: Prisma.SubmissionWhereInput | boolean
+  connect?: Prisma.SubmissionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.SubmissionUpdateToOneWithWhereWithoutCreditTransactionsInput, Prisma.SubmissionUpdateWithoutCreditTransactionsInput>, Prisma.SubmissionUncheckedUpdateWithoutCreditTransactionsInput>
+}
+
+export type SubmissionCreateWithoutReviewerInput = {
+  id?: string
+  title: string
+  description?: string | null
+  url?: string | null
+  image?: string | null
+  status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
+  votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
+  user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
+  org?: Prisma.OrgCreateNestedOneWithoutSubmissionsInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutSubmissionInput
+  project?: Prisma.ProjectCreateNestedOneWithoutSubmissionsInput
+}
+
+export type SubmissionUncheckedCreateWithoutReviewerInput = {
+  id?: string
+  userId: string
+  orgId?: string | null
+  title: string
+  description?: string | null
+  url?: string | null
+  image?: string | null
+  status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
+  votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
+}
+
+export type SubmissionCreateOrConnectWithoutReviewerInput = {
+  where: Prisma.SubmissionWhereUniqueInput
+  create: Prisma.XOR<Prisma.SubmissionCreateWithoutReviewerInput, Prisma.SubmissionUncheckedCreateWithoutReviewerInput>
+}
+
+export type SubmissionCreateManyReviewerInputEnvelope = {
+  data: Prisma.SubmissionCreateManyReviewerInput | Prisma.SubmissionCreateManyReviewerInput[]
+  skipDuplicates?: boolean
+}
+
 export type SubmissionCreateWithoutUserInput = {
   id?: string
   title: string
@@ -550,10 +1192,29 @@ export type SubmissionCreateWithoutUserInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
   votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
   org?: Prisma.OrgCreateNestedOneWithoutSubmissionsInput
+  reviewer?: Prisma.UserCreateNestedOneWithoutReviewedSubmissionsInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutSubmissionInput
+  project?: Prisma.ProjectCreateNestedOneWithoutSubmissionsInput
 }
 
 export type SubmissionUncheckedCreateWithoutUserInput = {
@@ -564,9 +1225,28 @@ export type SubmissionUncheckedCreateWithoutUserInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
 }
 
 export type SubmissionCreateOrConnectWithoutUserInput = {
@@ -577,6 +1257,56 @@ export type SubmissionCreateOrConnectWithoutUserInput = {
 export type SubmissionCreateManyUserInputEnvelope = {
   data: Prisma.SubmissionCreateManyUserInput | Prisma.SubmissionCreateManyUserInput[]
   skipDuplicates?: boolean
+}
+
+export type SubmissionUpsertWithWhereUniqueWithoutReviewerInput = {
+  where: Prisma.SubmissionWhereUniqueInput
+  update: Prisma.XOR<Prisma.SubmissionUpdateWithoutReviewerInput, Prisma.SubmissionUncheckedUpdateWithoutReviewerInput>
+  create: Prisma.XOR<Prisma.SubmissionCreateWithoutReviewerInput, Prisma.SubmissionUncheckedCreateWithoutReviewerInput>
+}
+
+export type SubmissionUpdateWithWhereUniqueWithoutReviewerInput = {
+  where: Prisma.SubmissionWhereUniqueInput
+  data: Prisma.XOR<Prisma.SubmissionUpdateWithoutReviewerInput, Prisma.SubmissionUncheckedUpdateWithoutReviewerInput>
+}
+
+export type SubmissionUpdateManyWithWhereWithoutReviewerInput = {
+  where: Prisma.SubmissionScalarWhereInput
+  data: Prisma.XOR<Prisma.SubmissionUpdateManyMutationInput, Prisma.SubmissionUncheckedUpdateManyWithoutReviewerInput>
+}
+
+export type SubmissionScalarWhereInput = {
+  AND?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
+  OR?: Prisma.SubmissionScalarWhereInput[]
+  NOT?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
+  id?: Prisma.StringFilter<"Submission"> | string
+  userId?: Prisma.StringFilter<"Submission"> | string
+  orgId?: Prisma.StringNullableFilter<"Submission"> | string | null
+  title?: Prisma.StringFilter<"Submission"> | string
+  description?: Prisma.StringNullableFilter<"Submission"> | string | null
+  url?: Prisma.StringNullableFilter<"Submission"> | string | null
+  image?: Prisma.StringNullableFilter<"Submission"> | string | null
+  status?: Prisma.EnumSubmissionStatusFilter<"Submission"> | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.StringNullableFilter<"Submission"> | string | null
+  aiUsed?: Prisma.BoolNullableFilter<"Submission"> | boolean | null
+  noteForReviewer?: Prisma.StringNullableFilter<"Submission"> | string | null
+  projectId?: Prisma.StringNullableFilter<"Submission"> | string | null
+  createdAt?: Prisma.DateTimeFilter<"Submission"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Submission"> | Date | string
+  reviewedById?: Prisma.StringNullableFilter<"Submission"> | string | null
+  reviewedAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
+  reviewReason?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariSubmissionId?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariPhase?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariDecision?: Prisma.StringNullableFilter<"Submission"> | string | null
+  ariLastSyncAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
+  ariSendError?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceUid?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceProject?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceStartDate?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeHours?: Prisma.FloatNullableFilter<"Submission"> | number | null
+  journalEvidence?: Prisma.JsonNullableFilter<"Submission">
+  creditsAwarded?: Prisma.IntNullableFilter<"Submission"> | number | null
 }
 
 export type SubmissionUpsertWithWhereUniqueWithoutUserInput = {
@@ -595,22 +1325,6 @@ export type SubmissionUpdateManyWithWhereWithoutUserInput = {
   data: Prisma.XOR<Prisma.SubmissionUpdateManyMutationInput, Prisma.SubmissionUncheckedUpdateManyWithoutUserInput>
 }
 
-export type SubmissionScalarWhereInput = {
-  AND?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
-  OR?: Prisma.SubmissionScalarWhereInput[]
-  NOT?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
-  id?: Prisma.StringFilter<"Submission"> | string
-  userId?: Prisma.StringFilter<"Submission"> | string
-  orgId?: Prisma.StringNullableFilter<"Submission"> | string | null
-  title?: Prisma.StringFilter<"Submission"> | string
-  description?: Prisma.StringNullableFilter<"Submission"> | string | null
-  url?: Prisma.StringNullableFilter<"Submission"> | string | null
-  image?: Prisma.StringNullableFilter<"Submission"> | string | null
-  status?: Prisma.EnumSubmissionStatusFilter<"Submission"> | $Enums.SubmissionStatus
-  createdAt?: Prisma.DateTimeFilter<"Submission"> | Date | string
-  updatedAt?: Prisma.DateTimeFilter<"Submission"> | Date | string
-}
-
 export type SubmissionCreateWithoutOrgInput = {
   id?: string
   title: string
@@ -618,10 +1332,29 @@ export type SubmissionCreateWithoutOrgInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
   votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
   user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
+  reviewer?: Prisma.UserCreateNestedOneWithoutReviewedSubmissionsInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutSubmissionInput
+  project?: Prisma.ProjectCreateNestedOneWithoutSubmissionsInput
 }
 
 export type SubmissionUncheckedCreateWithoutOrgInput = {
@@ -632,9 +1365,28 @@ export type SubmissionUncheckedCreateWithoutOrgInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
 }
 
 export type SubmissionCreateOrConnectWithoutOrgInput = {
@@ -670,10 +1422,29 @@ export type SubmissionCreateWithoutVotesInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
   user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
   org?: Prisma.OrgCreateNestedOneWithoutSubmissionsInput
+  reviewer?: Prisma.UserCreateNestedOneWithoutReviewedSubmissionsInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutSubmissionInput
+  project?: Prisma.ProjectCreateNestedOneWithoutSubmissionsInput
 }
 
 export type SubmissionUncheckedCreateWithoutVotesInput = {
@@ -685,8 +1456,27 @@ export type SubmissionUncheckedCreateWithoutVotesInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
 }
 
 export type SubmissionCreateOrConnectWithoutVotesInput = {
@@ -712,10 +1502,29 @@ export type SubmissionUpdateWithoutVotesInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
   org?: Prisma.OrgUpdateOneWithoutSubmissionsNestedInput
+  reviewer?: Prisma.UserUpdateOneWithoutReviewedSubmissionsNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutSubmissionNestedInput
+  project?: Prisma.ProjectUpdateOneWithoutSubmissionsNestedInput
 }
 
 export type SubmissionUncheckedUpdateWithoutVotesInput = {
@@ -727,8 +1536,291 @@ export type SubmissionUncheckedUpdateWithoutVotesInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
+}
+
+export type SubmissionCreateWithoutProjectInput = {
+  id?: string
+  title: string
+  description?: string | null
+  url?: string | null
+  image?: string | null
+  status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
+  votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
+  user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
+  org?: Prisma.OrgCreateNestedOneWithoutSubmissionsInput
+  reviewer?: Prisma.UserCreateNestedOneWithoutReviewedSubmissionsInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutSubmissionInput
+}
+
+export type SubmissionUncheckedCreateWithoutProjectInput = {
+  id?: string
+  userId: string
+  orgId?: string | null
+  title: string
+  description?: string | null
+  url?: string | null
+  image?: string | null
+  status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
+  votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutSubmissionInput
+}
+
+export type SubmissionCreateOrConnectWithoutProjectInput = {
+  where: Prisma.SubmissionWhereUniqueInput
+  create: Prisma.XOR<Prisma.SubmissionCreateWithoutProjectInput, Prisma.SubmissionUncheckedCreateWithoutProjectInput>
+}
+
+export type SubmissionCreateManyProjectInputEnvelope = {
+  data: Prisma.SubmissionCreateManyProjectInput | Prisma.SubmissionCreateManyProjectInput[]
+  skipDuplicates?: boolean
+}
+
+export type SubmissionUpsertWithWhereUniqueWithoutProjectInput = {
+  where: Prisma.SubmissionWhereUniqueInput
+  update: Prisma.XOR<Prisma.SubmissionUpdateWithoutProjectInput, Prisma.SubmissionUncheckedUpdateWithoutProjectInput>
+  create: Prisma.XOR<Prisma.SubmissionCreateWithoutProjectInput, Prisma.SubmissionUncheckedCreateWithoutProjectInput>
+}
+
+export type SubmissionUpdateWithWhereUniqueWithoutProjectInput = {
+  where: Prisma.SubmissionWhereUniqueInput
+  data: Prisma.XOR<Prisma.SubmissionUpdateWithoutProjectInput, Prisma.SubmissionUncheckedUpdateWithoutProjectInput>
+}
+
+export type SubmissionUpdateManyWithWhereWithoutProjectInput = {
+  where: Prisma.SubmissionScalarWhereInput
+  data: Prisma.XOR<Prisma.SubmissionUpdateManyMutationInput, Prisma.SubmissionUncheckedUpdateManyWithoutProjectInput>
+}
+
+export type SubmissionCreateWithoutCreditTransactionsInput = {
+  id?: string
+  title: string
+  description?: string | null
+  url?: string | null
+  image?: string | null
+  status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
+  votes?: Prisma.VoteCreateNestedManyWithoutSubmissionInput
+  user: Prisma.UserCreateNestedOneWithoutSubmissionsInput
+  org?: Prisma.OrgCreateNestedOneWithoutSubmissionsInput
+  reviewer?: Prisma.UserCreateNestedOneWithoutReviewedSubmissionsInput
+  project?: Prisma.ProjectCreateNestedOneWithoutSubmissionsInput
+}
+
+export type SubmissionUncheckedCreateWithoutCreditTransactionsInput = {
+  id?: string
+  userId: string
+  orgId?: string | null
+  title: string
+  description?: string | null
+  url?: string | null
+  image?: string | null
+  status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
+  votes?: Prisma.VoteUncheckedCreateNestedManyWithoutSubmissionInput
+}
+
+export type SubmissionCreateOrConnectWithoutCreditTransactionsInput = {
+  where: Prisma.SubmissionWhereUniqueInput
+  create: Prisma.XOR<Prisma.SubmissionCreateWithoutCreditTransactionsInput, Prisma.SubmissionUncheckedCreateWithoutCreditTransactionsInput>
+}
+
+export type SubmissionUpsertWithoutCreditTransactionsInput = {
+  update: Prisma.XOR<Prisma.SubmissionUpdateWithoutCreditTransactionsInput, Prisma.SubmissionUncheckedUpdateWithoutCreditTransactionsInput>
+  create: Prisma.XOR<Prisma.SubmissionCreateWithoutCreditTransactionsInput, Prisma.SubmissionUncheckedCreateWithoutCreditTransactionsInput>
+  where?: Prisma.SubmissionWhereInput
+}
+
+export type SubmissionUpdateToOneWithWhereWithoutCreditTransactionsInput = {
+  where?: Prisma.SubmissionWhereInput
+  data: Prisma.XOR<Prisma.SubmissionUpdateWithoutCreditTransactionsInput, Prisma.SubmissionUncheckedUpdateWithoutCreditTransactionsInput>
+}
+
+export type SubmissionUpdateWithoutCreditTransactionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
+  user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
+  org?: Prisma.OrgUpdateOneWithoutSubmissionsNestedInput
+  reviewer?: Prisma.UserUpdateOneWithoutReviewedSubmissionsNestedInput
+  project?: Prisma.ProjectUpdateOneWithoutSubmissionsNestedInput
+}
+
+export type SubmissionUncheckedUpdateWithoutCreditTransactionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  orgId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
+}
+
+export type SubmissionCreateManyReviewerInput = {
+  id?: string
+  userId: string
+  orgId?: string | null
+  title: string
+  description?: string | null
+  url?: string | null
+  image?: string | null
+  status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
 }
 
 export type SubmissionCreateManyUserInput = {
@@ -739,8 +1831,120 @@ export type SubmissionCreateManyUserInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
+}
+
+export type SubmissionUpdateWithoutReviewerInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
+  user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
+  org?: Prisma.OrgUpdateOneWithoutSubmissionsNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutSubmissionNestedInput
+  project?: Prisma.ProjectUpdateOneWithoutSubmissionsNestedInput
+}
+
+export type SubmissionUncheckedUpdateWithoutReviewerInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  orgId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
+}
+
+export type SubmissionUncheckedUpdateManyWithoutReviewerInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  orgId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type SubmissionUpdateWithoutUserInput = {
@@ -750,10 +1954,29 @@ export type SubmissionUpdateWithoutUserInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
   org?: Prisma.OrgUpdateOneWithoutSubmissionsNestedInput
+  reviewer?: Prisma.UserUpdateOneWithoutReviewedSubmissionsNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutSubmissionNestedInput
+  project?: Prisma.ProjectUpdateOneWithoutSubmissionsNestedInput
 }
 
 export type SubmissionUncheckedUpdateWithoutUserInput = {
@@ -764,9 +1987,28 @@ export type SubmissionUncheckedUpdateWithoutUserInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
 }
 
 export type SubmissionUncheckedUpdateManyWithoutUserInput = {
@@ -777,8 +2019,26 @@ export type SubmissionUncheckedUpdateManyWithoutUserInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type SubmissionCreateManyOrgInput = {
@@ -789,8 +2049,26 @@ export type SubmissionCreateManyOrgInput = {
   url?: string | null
   image?: string | null
   status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  projectId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
 }
 
 export type SubmissionUpdateWithoutOrgInput = {
@@ -800,10 +2078,29 @@ export type SubmissionUpdateWithoutOrgInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
   user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
+  reviewer?: Prisma.UserUpdateOneWithoutReviewedSubmissionsNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutSubmissionNestedInput
+  project?: Prisma.ProjectUpdateOneWithoutSubmissionsNestedInput
 }
 
 export type SubmissionUncheckedUpdateWithoutOrgInput = {
@@ -814,9 +2111,28 @@ export type SubmissionUncheckedUpdateWithoutOrgInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
 }
 
 export type SubmissionUncheckedUpdateManyWithoutOrgInput = {
@@ -827,8 +2143,150 @@ export type SubmissionUncheckedUpdateManyWithoutOrgInput = {
   url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+}
+
+export type SubmissionCreateManyProjectInput = {
+  id?: string
+  userId: string
+  orgId?: string | null
+  title: string
+  description?: string | null
+  url?: string | null
+  image?: string | null
+  status?: $Enums.SubmissionStatus
+  aiUseDeclaration?: string | null
+  aiUsed?: boolean | null
+  noteForReviewer?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  reviewedById?: string | null
+  reviewedAt?: Date | string | null
+  reviewReason?: string | null
+  ariSubmissionId?: string | null
+  ariPhase?: string | null
+  ariDecision?: string | null
+  ariLastSyncAt?: Date | string | null
+  ariSendError?: string | null
+  hackatimeSourceUid?: string | null
+  hackatimeSourceProject?: string | null
+  hackatimeSourceStartDate?: string | null
+  hackatimeHours?: number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: number | null
+}
+
+export type SubmissionUpdateWithoutProjectInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  votes?: Prisma.VoteUpdateManyWithoutSubmissionNestedInput
+  user?: Prisma.UserUpdateOneRequiredWithoutSubmissionsNestedInput
+  org?: Prisma.OrgUpdateOneWithoutSubmissionsNestedInput
+  reviewer?: Prisma.UserUpdateOneWithoutReviewedSubmissionsNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutSubmissionNestedInput
+}
+
+export type SubmissionUncheckedUpdateWithoutProjectInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  orgId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  votes?: Prisma.VoteUncheckedUpdateManyWithoutSubmissionNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutSubmissionNestedInput
+}
+
+export type SubmissionUncheckedUpdateManyWithoutProjectInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  orgId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumSubmissionStatusFieldUpdateOperationsInput | $Enums.SubmissionStatus
+  aiUseDeclaration?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  aiUsed?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  noteForReviewer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviewedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariSubmissionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariPhase?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  creditsAwarded?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 
@@ -838,10 +2296,12 @@ export type SubmissionUncheckedUpdateManyWithoutOrgInput = {
 
 export type SubmissionCountOutputType = {
   votes: number
+  creditTransactions: number
 }
 
 export type SubmissionCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   votes?: boolean | SubmissionCountOutputTypeCountVotesArgs
+  creditTransactions?: boolean | SubmissionCountOutputTypeCountCreditTransactionsArgs
 }
 
 /**
@@ -861,6 +2321,13 @@ export type SubmissionCountOutputTypeCountVotesArgs<ExtArgs extends runtime.Type
   where?: Prisma.VoteWhereInput
 }
 
+/**
+ * SubmissionCountOutputType without action
+ */
+export type SubmissionCountOutputTypeCountCreditTransactionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CreditTransactionWhereInput
+}
+
 
 export type SubmissionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -871,11 +2338,32 @@ export type SubmissionSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   url?: boolean
   image?: boolean
   status?: boolean
+  aiUseDeclaration?: boolean
+  aiUsed?: boolean
+  noteForReviewer?: boolean
+  projectId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  reviewedById?: boolean
+  reviewedAt?: boolean
+  reviewReason?: boolean
+  ariSubmissionId?: boolean
+  ariPhase?: boolean
+  ariDecision?: boolean
+  ariLastSyncAt?: boolean
+  ariSendError?: boolean
+  hackatimeSourceUid?: boolean
+  hackatimeSourceProject?: boolean
+  hackatimeSourceStartDate?: boolean
+  hackatimeHours?: boolean
+  journalEvidence?: boolean
+  creditsAwarded?: boolean
   votes?: boolean | Prisma.Submission$votesArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   org?: boolean | Prisma.Submission$orgArgs<ExtArgs>
+  reviewer?: boolean | Prisma.Submission$reviewerArgs<ExtArgs>
+  creditTransactions?: boolean | Prisma.Submission$creditTransactionsArgs<ExtArgs>
+  project?: boolean | Prisma.Submission$projectArgs<ExtArgs>
   _count?: boolean | Prisma.SubmissionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["submission"]>
 
@@ -888,10 +2376,30 @@ export type SubmissionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   url?: boolean
   image?: boolean
   status?: boolean
+  aiUseDeclaration?: boolean
+  aiUsed?: boolean
+  noteForReviewer?: boolean
+  projectId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  reviewedById?: boolean
+  reviewedAt?: boolean
+  reviewReason?: boolean
+  ariSubmissionId?: boolean
+  ariPhase?: boolean
+  ariDecision?: boolean
+  ariLastSyncAt?: boolean
+  ariSendError?: boolean
+  hackatimeSourceUid?: boolean
+  hackatimeSourceProject?: boolean
+  hackatimeSourceStartDate?: boolean
+  hackatimeHours?: boolean
+  journalEvidence?: boolean
+  creditsAwarded?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   org?: boolean | Prisma.Submission$orgArgs<ExtArgs>
+  reviewer?: boolean | Prisma.Submission$reviewerArgs<ExtArgs>
+  project?: boolean | Prisma.Submission$projectArgs<ExtArgs>
 }, ExtArgs["result"]["submission"]>
 
 export type SubmissionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -903,10 +2411,30 @@ export type SubmissionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   url?: boolean
   image?: boolean
   status?: boolean
+  aiUseDeclaration?: boolean
+  aiUsed?: boolean
+  noteForReviewer?: boolean
+  projectId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  reviewedById?: boolean
+  reviewedAt?: boolean
+  reviewReason?: boolean
+  ariSubmissionId?: boolean
+  ariPhase?: boolean
+  ariDecision?: boolean
+  ariLastSyncAt?: boolean
+  ariSendError?: boolean
+  hackatimeSourceUid?: boolean
+  hackatimeSourceProject?: boolean
+  hackatimeSourceStartDate?: boolean
+  hackatimeHours?: boolean
+  journalEvidence?: boolean
+  creditsAwarded?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   org?: boolean | Prisma.Submission$orgArgs<ExtArgs>
+  reviewer?: boolean | Prisma.Submission$reviewerArgs<ExtArgs>
+  project?: boolean | Prisma.Submission$projectArgs<ExtArgs>
 }, ExtArgs["result"]["submission"]>
 
 export type SubmissionSelectScalar = {
@@ -918,24 +2446,49 @@ export type SubmissionSelectScalar = {
   url?: boolean
   image?: boolean
   status?: boolean
+  aiUseDeclaration?: boolean
+  aiUsed?: boolean
+  noteForReviewer?: boolean
+  projectId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  reviewedById?: boolean
+  reviewedAt?: boolean
+  reviewReason?: boolean
+  ariSubmissionId?: boolean
+  ariPhase?: boolean
+  ariDecision?: boolean
+  ariLastSyncAt?: boolean
+  ariSendError?: boolean
+  hackatimeSourceUid?: boolean
+  hackatimeSourceProject?: boolean
+  hackatimeSourceStartDate?: boolean
+  hackatimeHours?: boolean
+  journalEvidence?: boolean
+  creditsAwarded?: boolean
 }
 
-export type SubmissionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "orgId" | "title" | "description" | "url" | "image" | "status" | "createdAt" | "updatedAt", ExtArgs["result"]["submission"]>
+export type SubmissionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "orgId" | "title" | "description" | "url" | "image" | "status" | "aiUseDeclaration" | "aiUsed" | "noteForReviewer" | "projectId" | "createdAt" | "updatedAt" | "reviewedById" | "reviewedAt" | "reviewReason" | "ariSubmissionId" | "ariPhase" | "ariDecision" | "ariLastSyncAt" | "ariSendError" | "hackatimeSourceUid" | "hackatimeSourceProject" | "hackatimeSourceStartDate" | "hackatimeHours" | "journalEvidence" | "creditsAwarded", ExtArgs["result"]["submission"]>
 export type SubmissionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   votes?: boolean | Prisma.Submission$votesArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   org?: boolean | Prisma.Submission$orgArgs<ExtArgs>
+  reviewer?: boolean | Prisma.Submission$reviewerArgs<ExtArgs>
+  creditTransactions?: boolean | Prisma.Submission$creditTransactionsArgs<ExtArgs>
+  project?: boolean | Prisma.Submission$projectArgs<ExtArgs>
   _count?: boolean | Prisma.SubmissionCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type SubmissionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   org?: boolean | Prisma.Submission$orgArgs<ExtArgs>
+  reviewer?: boolean | Prisma.Submission$reviewerArgs<ExtArgs>
+  project?: boolean | Prisma.Submission$projectArgs<ExtArgs>
 }
 export type SubmissionIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   org?: boolean | Prisma.Submission$orgArgs<ExtArgs>
+  reviewer?: boolean | Prisma.Submission$reviewerArgs<ExtArgs>
+  project?: boolean | Prisma.Submission$projectArgs<ExtArgs>
 }
 
 export type $SubmissionPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -944,6 +2497,9 @@ export type $SubmissionPayload<ExtArgs extends runtime.Types.Extensions.Internal
     votes: Prisma.$VotePayload<ExtArgs>[]
     user: Prisma.$UserPayload<ExtArgs>
     org: Prisma.$OrgPayload<ExtArgs> | null
+    reviewer: Prisma.$UserPayload<ExtArgs> | null
+    creditTransactions: Prisma.$CreditTransactionPayload<ExtArgs>[]
+    project: Prisma.$ProjectPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -954,8 +2510,26 @@ export type $SubmissionPayload<ExtArgs extends runtime.Types.Extensions.Internal
     url: string | null
     image: string | null
     status: $Enums.SubmissionStatus
+    aiUseDeclaration: string | null
+    aiUsed: boolean | null
+    noteForReviewer: string | null
+    projectId: string | null
     createdAt: Date
     updatedAt: Date
+    reviewedById: string | null
+    reviewedAt: Date | null
+    reviewReason: string | null
+    ariSubmissionId: string | null
+    ariPhase: string | null
+    ariDecision: string | null
+    ariLastSyncAt: Date | null
+    ariSendError: string | null
+    hackatimeSourceUid: string | null
+    hackatimeSourceProject: string | null
+    hackatimeSourceStartDate: string | null
+    hackatimeHours: number | null
+    journalEvidence: runtime.JsonValue | null
+    creditsAwarded: number | null
   }, ExtArgs["result"]["submission"]>
   composites: {}
 }
@@ -1353,6 +2927,9 @@ export interface Prisma__SubmissionClient<T, Null = never, ExtArgs extends runti
   votes<T extends Prisma.Submission$votesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Submission$votesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$VotePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   user<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   org<T extends Prisma.Submission$orgArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Submission$orgArgs<ExtArgs>>): Prisma.Prisma__OrgClient<runtime.Types.Result.GetResult<Prisma.$OrgPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  reviewer<T extends Prisma.Submission$reviewerArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Submission$reviewerArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  creditTransactions<T extends Prisma.Submission$creditTransactionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Submission$creditTransactionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CreditTransactionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  project<T extends Prisma.Submission$projectArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Submission$projectArgs<ExtArgs>>): Prisma.Prisma__ProjectClient<runtime.Types.Result.GetResult<Prisma.$ProjectPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1390,8 +2967,26 @@ export interface SubmissionFieldRefs {
   readonly url: Prisma.FieldRef<"Submission", 'String'>
   readonly image: Prisma.FieldRef<"Submission", 'String'>
   readonly status: Prisma.FieldRef<"Submission", 'SubmissionStatus'>
+  readonly aiUseDeclaration: Prisma.FieldRef<"Submission", 'String'>
+  readonly aiUsed: Prisma.FieldRef<"Submission", 'Boolean'>
+  readonly noteForReviewer: Prisma.FieldRef<"Submission", 'String'>
+  readonly projectId: Prisma.FieldRef<"Submission", 'String'>
   readonly createdAt: Prisma.FieldRef<"Submission", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Submission", 'DateTime'>
+  readonly reviewedById: Prisma.FieldRef<"Submission", 'String'>
+  readonly reviewedAt: Prisma.FieldRef<"Submission", 'DateTime'>
+  readonly reviewReason: Prisma.FieldRef<"Submission", 'String'>
+  readonly ariSubmissionId: Prisma.FieldRef<"Submission", 'String'>
+  readonly ariPhase: Prisma.FieldRef<"Submission", 'String'>
+  readonly ariDecision: Prisma.FieldRef<"Submission", 'String'>
+  readonly ariLastSyncAt: Prisma.FieldRef<"Submission", 'DateTime'>
+  readonly ariSendError: Prisma.FieldRef<"Submission", 'String'>
+  readonly hackatimeSourceUid: Prisma.FieldRef<"Submission", 'String'>
+  readonly hackatimeSourceProject: Prisma.FieldRef<"Submission", 'String'>
+  readonly hackatimeSourceStartDate: Prisma.FieldRef<"Submission", 'String'>
+  readonly hackatimeHours: Prisma.FieldRef<"Submission", 'Float'>
+  readonly journalEvidence: Prisma.FieldRef<"Submission", 'Json'>
+  readonly creditsAwarded: Prisma.FieldRef<"Submission", 'Int'>
 }
     
 
@@ -1833,6 +3428,68 @@ export type Submission$orgArgs<ExtArgs extends runtime.Types.Extensions.Internal
    */
   include?: Prisma.OrgInclude<ExtArgs> | null
   where?: Prisma.OrgWhereInput
+}
+
+/**
+ * Submission.reviewer
+ */
+export type Submission$reviewerArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the User
+   */
+  select?: Prisma.UserSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the User
+   */
+  omit?: Prisma.UserOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserInclude<ExtArgs> | null
+  where?: Prisma.UserWhereInput
+}
+
+/**
+ * Submission.creditTransactions
+ */
+export type Submission$creditTransactionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CreditTransaction
+   */
+  select?: Prisma.CreditTransactionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CreditTransaction
+   */
+  omit?: Prisma.CreditTransactionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CreditTransactionInclude<ExtArgs> | null
+  where?: Prisma.CreditTransactionWhereInput
+  orderBy?: Prisma.CreditTransactionOrderByWithRelationInput | Prisma.CreditTransactionOrderByWithRelationInput[]
+  cursor?: Prisma.CreditTransactionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CreditTransactionScalarFieldEnum | Prisma.CreditTransactionScalarFieldEnum[]
+}
+
+/**
+ * Submission.project
+ */
+export type Submission$projectArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Project
+   */
+  select?: Prisma.ProjectSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Project
+   */
+  omit?: Prisma.ProjectOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ProjectInclude<ExtArgs> | null
+  where?: Prisma.ProjectWhereInput
 }
 
 /**

@@ -48,6 +48,7 @@ export type PassportOrderMinAggregateOutputType = {
   recipientName: string | null
   recipientEmail: string | null
   recipientToken: string | null
+  recipientTokenHash: string | null
   archivedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -67,6 +68,7 @@ export type PassportOrderMaxAggregateOutputType = {
   recipientName: string | null
   recipientEmail: string | null
   recipientToken: string | null
+  recipientTokenHash: string | null
   archivedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -86,6 +88,7 @@ export type PassportOrderCountAggregateOutputType = {
   recipientName: number
   recipientEmail: number
   recipientToken: number
+  recipientTokenHash: number
   archivedAt: number
   createdAt: number
   updatedAt: number
@@ -115,6 +118,7 @@ export type PassportOrderMinAggregateInputType = {
   recipientName?: true
   recipientEmail?: true
   recipientToken?: true
+  recipientTokenHash?: true
   archivedAt?: true
   createdAt?: true
   updatedAt?: true
@@ -134,6 +138,7 @@ export type PassportOrderMaxAggregateInputType = {
   recipientName?: true
   recipientEmail?: true
   recipientToken?: true
+  recipientTokenHash?: true
   archivedAt?: true
   createdAt?: true
   updatedAt?: true
@@ -153,6 +158,7 @@ export type PassportOrderCountAggregateInputType = {
   recipientName?: true
   recipientEmail?: true
   recipientToken?: true
+  recipientTokenHash?: true
   archivedAt?: true
   createdAt?: true
   updatedAt?: true
@@ -259,6 +265,7 @@ export type PassportOrderGroupByOutputType = {
   recipientName: string | null
   recipientEmail: string | null
   recipientToken: string | null
+  recipientTokenHash: string | null
   archivedAt: Date | null
   createdAt: Date
   updatedAt: Date
@@ -301,6 +308,7 @@ export type PassportOrderWhereInput = {
   recipientName?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientEmail?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientToken?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
+  recipientTokenHash?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   archivedAt?: Prisma.DateTimeNullableFilter<"PassportOrder"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"PassportOrder"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"PassportOrder"> | Date | string
@@ -328,6 +336,7 @@ export type PassportOrderOrderByWithRelationInput = {
   recipientName?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientEmail?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  recipientTokenHash?: Prisma.SortOrderInput | Prisma.SortOrder
   archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -343,7 +352,7 @@ export type PassportOrderOrderByWithRelationInput = {
 
 export type PassportOrderWhereUniqueInput = Prisma.AtLeast<{
   id?: string
-  recipientToken?: string
+  recipientTokenHash?: string
   AND?: Prisma.PassportOrderWhereInput | Prisma.PassportOrderWhereInput[]
   OR?: Prisma.PassportOrderWhereInput[]
   NOT?: Prisma.PassportOrderWhereInput | Prisma.PassportOrderWhereInput[]
@@ -358,6 +367,7 @@ export type PassportOrderWhereUniqueInput = Prisma.AtLeast<{
   createdFrom?: Prisma.StringFilter<"PassportOrder"> | string
   recipientName?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientEmail?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
+  recipientToken?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   archivedAt?: Prisma.DateTimeNullableFilter<"PassportOrder"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"PassportOrder"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"PassportOrder"> | Date | string
@@ -369,7 +379,7 @@ export type PassportOrderWhereUniqueInput = Prisma.AtLeast<{
   versions?: Prisma.PassportVersionListRelationFilter
   shipments?: Prisma.ShipmentListRelationFilter
   events?: Prisma.OrderEventListRelationFilter
-}, "id" | "recipientToken">
+}, "id" | "recipientTokenHash">
 
 export type PassportOrderOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -385,6 +395,7 @@ export type PassportOrderOrderByWithAggregationInput = {
   recipientName?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientEmail?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  recipientTokenHash?: Prisma.SortOrderInput | Prisma.SortOrder
   archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -412,6 +423,7 @@ export type PassportOrderScalarWhereWithAggregatesInput = {
   recipientName?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
   recipientEmail?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
   recipientToken?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
+  recipientTokenHash?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
   archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PassportOrder"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"PassportOrder"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"PassportOrder"> | Date | string
@@ -427,6 +439,7 @@ export type PassportOrderCreateInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -454,6 +467,7 @@ export type PassportOrderUncheckedCreateInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -473,6 +487,7 @@ export type PassportOrderUpdateInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -500,6 +515,7 @@ export type PassportOrderUncheckedUpdateInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -523,6 +539,7 @@ export type PassportOrderCreateManyInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -538,6 +555,7 @@ export type PassportOrderUpdateManyMutationInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -557,6 +575,7 @@ export type PassportOrderUncheckedUpdateManyInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -586,6 +605,7 @@ export type PassportOrderCountOrderByAggregateInput = {
   recipientName?: Prisma.SortOrder
   recipientEmail?: Prisma.SortOrder
   recipientToken?: Prisma.SortOrder
+  recipientTokenHash?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -609,6 +629,7 @@ export type PassportOrderMaxOrderByAggregateInput = {
   recipientName?: Prisma.SortOrder
   recipientEmail?: Prisma.SortOrder
   recipientToken?: Prisma.SortOrder
+  recipientTokenHash?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -628,6 +649,7 @@ export type PassportOrderMinOrderByAggregateInput = {
   recipientName?: Prisma.SortOrder
   recipientEmail?: Prisma.SortOrder
   recipientToken?: Prisma.SortOrder
+  recipientTokenHash?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -884,6 +906,7 @@ export type PassportOrderCreateWithoutUserInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -909,6 +932,7 @@ export type PassportOrderUncheckedCreateWithoutUserInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -938,6 +962,7 @@ export type PassportOrderCreateWithoutRecipientInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -963,6 +988,7 @@ export type PassportOrderUncheckedCreateWithoutRecipientInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1015,6 +1041,7 @@ export type PassportOrderScalarWhereInput = {
   recipientName?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientEmail?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientToken?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
+  recipientTokenHash?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   archivedAt?: Prisma.DateTimeNullableFilter<"PassportOrder"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"PassportOrder"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"PassportOrder"> | Date | string
@@ -1046,6 +1073,7 @@ export type PassportOrderCreateWithoutOrgInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1071,6 +1099,7 @@ export type PassportOrderUncheckedCreateWithoutOrgInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1116,6 +1145,7 @@ export type PassportOrderCreateWithoutYswsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1141,6 +1171,7 @@ export type PassportOrderUncheckedCreateWithoutYswsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1186,6 +1217,7 @@ export type PassportOrderCreateWithoutRecipientsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1212,6 +1244,7 @@ export type PassportOrderUncheckedCreateWithoutRecipientsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1246,6 +1279,7 @@ export type PassportOrderUpdateWithoutRecipientsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1272,6 +1306,7 @@ export type PassportOrderUncheckedUpdateWithoutRecipientsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1290,6 +1325,7 @@ export type PassportOrderCreateWithoutVersionsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1316,6 +1352,7 @@ export type PassportOrderUncheckedCreateWithoutVersionsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1350,6 +1387,7 @@ export type PassportOrderUpdateWithoutVersionsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1376,6 +1414,7 @@ export type PassportOrderUncheckedUpdateWithoutVersionsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1394,6 +1433,7 @@ export type PassportOrderCreateWithoutShipmentsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1420,6 +1460,7 @@ export type PassportOrderUncheckedCreateWithoutShipmentsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1454,6 +1495,7 @@ export type PassportOrderUpdateWithoutShipmentsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1480,6 +1522,7 @@ export type PassportOrderUncheckedUpdateWithoutShipmentsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1498,6 +1541,7 @@ export type PassportOrderCreateWithoutEventsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1524,6 +1568,7 @@ export type PassportOrderUncheckedCreateWithoutEventsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1558,6 +1603,7 @@ export type PassportOrderUpdateWithoutEventsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1584,6 +1630,7 @@ export type PassportOrderUncheckedUpdateWithoutEventsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1605,6 +1652,7 @@ export type PassportOrderCreateManyUserInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1623,6 +1671,7 @@ export type PassportOrderCreateManyRecipientInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1638,6 +1687,7 @@ export type PassportOrderUpdateWithoutUserInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1663,6 +1713,7 @@ export type PassportOrderUncheckedUpdateWithoutUserInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1685,6 +1736,7 @@ export type PassportOrderUncheckedUpdateManyWithoutUserInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1700,6 +1752,7 @@ export type PassportOrderUpdateWithoutRecipientInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1725,6 +1778,7 @@ export type PassportOrderUncheckedUpdateWithoutRecipientInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1747,6 +1801,7 @@ export type PassportOrderUncheckedUpdateManyWithoutRecipientInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1765,6 +1820,7 @@ export type PassportOrderCreateManyOrgInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1780,6 +1836,7 @@ export type PassportOrderUpdateWithoutOrgInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1805,6 +1862,7 @@ export type PassportOrderUncheckedUpdateWithoutOrgInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1827,6 +1885,7 @@ export type PassportOrderUncheckedUpdateManyWithoutOrgInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1845,6 +1904,7 @@ export type PassportOrderCreateManyYswsInput = {
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
+  recipientTokenHash?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1860,6 +1920,7 @@ export type PassportOrderUpdateWithoutYswsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1885,6 +1946,7 @@ export type PassportOrderUncheckedUpdateWithoutYswsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1907,6 +1969,7 @@ export type PassportOrderUncheckedUpdateManyWithoutYswsInput = {
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  recipientTokenHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1984,6 +2047,7 @@ export type PassportOrderSelect<ExtArgs extends runtime.Types.Extensions.Interna
   recipientName?: boolean
   recipientEmail?: boolean
   recipientToken?: boolean
+  recipientTokenHash?: boolean
   archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -2012,6 +2076,7 @@ export type PassportOrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   recipientName?: boolean
   recipientEmail?: boolean
   recipientToken?: boolean
+  recipientTokenHash?: boolean
   archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -2035,6 +2100,7 @@ export type PassportOrderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   recipientName?: boolean
   recipientEmail?: boolean
   recipientToken?: boolean
+  recipientTokenHash?: boolean
   archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -2058,12 +2124,13 @@ export type PassportOrderSelectScalar = {
   recipientName?: boolean
   recipientEmail?: boolean
   recipientToken?: boolean
+  recipientTokenHash?: boolean
   archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type PassportOrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orgId" | "yswsId" | "totalQuantity" | "currentState" | "status" | "note" | "createdByUserId" | "recipientUserId" | "createdFrom" | "recipientName" | "recipientEmail" | "recipientToken" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["passportOrder"]>
+export type PassportOrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orgId" | "yswsId" | "totalQuantity" | "currentState" | "status" | "note" | "createdByUserId" | "recipientUserId" | "createdFrom" | "recipientName" | "recipientEmail" | "recipientToken" | "recipientTokenHash" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["passportOrder"]>
 export type PassportOrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   org?: boolean | Prisma.OrgDefaultArgs<ExtArgs>
   ysws?: boolean | Prisma.YSWSDefaultArgs<ExtArgs>
@@ -2114,6 +2181,7 @@ export type $PassportOrderPayload<ExtArgs extends runtime.Types.Extensions.Inter
     recipientName: string | null
     recipientEmail: string | null
     recipientToken: string | null
+    recipientTokenHash: string | null
     archivedAt: Date | null
     createdAt: Date
     updatedAt: Date
@@ -2561,6 +2629,7 @@ export interface PassportOrderFieldRefs {
   readonly recipientName: Prisma.FieldRef<"PassportOrder", 'String'>
   readonly recipientEmail: Prisma.FieldRef<"PassportOrder", 'String'>
   readonly recipientToken: Prisma.FieldRef<"PassportOrder", 'String'>
+  readonly recipientTokenHash: Prisma.FieldRef<"PassportOrder", 'String'>
   readonly archivedAt: Prisma.FieldRef<"PassportOrder", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"PassportOrder", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"PassportOrder", 'DateTime'>

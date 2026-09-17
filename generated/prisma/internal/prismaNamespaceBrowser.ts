@@ -69,7 +69,12 @@ export const ModelName = {
   Submission: 'Submission',
   Vote: 'Vote',
   Project: 'Project',
-  JournalEntry: 'JournalEntry'
+  JournalEntry: 'JournalEntry',
+  CreditTransaction: 'CreditTransaction',
+  ShopItem: 'ShopItem',
+  ShopOrder: 'ShopOrder',
+  AriWebhookDelivery: 'AriWebhookDelivery',
+  WaitlistSignup: 'WaitlistSignup'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -99,7 +104,11 @@ export const UserScalarFieldEnum = {
   role: 'role',
   hackatimeUid: 'hackatimeUid',
   hackatimeLinkedAt: 'hackatimeLinkedAt',
-  creditsSpent: 'creditsSpent',
+  hackatimeTokenEncrypted: 'hackatimeTokenEncrypted',
+  lapseUid: 'lapseUid',
+  lapseLinkedAt: 'lapseLinkedAt',
+  lapseTokenEncrypted: 'lapseTokenEncrypted',
+  creditsBalance: 'creditsBalance',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -210,6 +219,7 @@ export const PassportOrderScalarFieldEnum = {
   recipientName: 'recipientName',
   recipientEmail: 'recipientEmail',
   recipientToken: 'recipientToken',
+  recipientTokenHash: 'recipientTokenHash',
   archivedAt: 'archivedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -330,8 +340,26 @@ export const SubmissionScalarFieldEnum = {
   url: 'url',
   image: 'image',
   status: 'status',
+  aiUseDeclaration: 'aiUseDeclaration',
+  aiUsed: 'aiUsed',
+  noteForReviewer: 'noteForReviewer',
+  projectId: 'projectId',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  reviewedById: 'reviewedById',
+  reviewedAt: 'reviewedAt',
+  reviewReason: 'reviewReason',
+  ariSubmissionId: 'ariSubmissionId',
+  ariPhase: 'ariPhase',
+  ariDecision: 'ariDecision',
+  ariLastSyncAt: 'ariLastSyncAt',
+  ariSendError: 'ariSendError',
+  hackatimeSourceUid: 'hackatimeSourceUid',
+  hackatimeSourceProject: 'hackatimeSourceProject',
+  hackatimeSourceStartDate: 'hackatimeSourceStartDate',
+  hackatimeHours: 'hackatimeHours',
+  journalEvidence: 'journalEvidence',
+  creditsAwarded: 'creditsAwarded'
 } as const
 
 export type SubmissionScalarFieldEnum = (typeof SubmissionScalarFieldEnum)[keyof typeof SubmissionScalarFieldEnum]
@@ -354,6 +382,13 @@ export const ProjectScalarFieldEnum = {
   description: 'description',
   githubUrl: 'githubUrl',
   demoUrl: 'demoUrl',
+  hackatimeProject: 'hackatimeProject',
+  aiDeclaration: 'aiDeclaration',
+  thumbnailUrl: 'thumbnailUrl',
+  journalSourceUid: 'journalSourceUid',
+  journalSourceProject: 'journalSourceProject',
+  journalSourceStartDate: 'journalSourceStartDate',
+  journalCheckpointSeconds: 'journalCheckpointSeconds',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -368,11 +403,78 @@ export const JournalEntryScalarFieldEnum = {
   content: 'content',
   entryDate: 'entryDate',
   projectId: 'projectId',
+  imageUrls: 'imageUrls',
+  lapseIds: 'lapseIds',
+  capturedSeconds: 'capturedSeconds',
+  lapseEvidence: 'lapseEvidence',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type JournalEntryScalarFieldEnum = (typeof JournalEntryScalarFieldEnum)[keyof typeof JournalEntryScalarFieldEnum]
+
+
+export const CreditTransactionScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  amount: 'amount',
+  type: 'type',
+  submissionId: 'submissionId',
+  shopOrderId: 'shopOrderId',
+  description: 'description',
+  createdAt: 'createdAt'
+} as const
+
+export type CreditTransactionScalarFieldEnum = (typeof CreditTransactionScalarFieldEnum)[keyof typeof CreditTransactionScalarFieldEnum]
+
+
+export const ShopItemScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  description: 'description',
+  imageUrl: 'imageUrl',
+  price: 'price',
+  category: 'category',
+  stock: 'stock',
+  maxPerUser: 'maxPerUser',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ShopItemScalarFieldEnum = (typeof ShopItemScalarFieldEnum)[keyof typeof ShopItemScalarFieldEnum]
+
+
+export const ShopOrderScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  itemId: 'itemId',
+  quantity: 'quantity',
+  creditsSpent: 'creditsSpent',
+  status: 'status',
+  note: 'note',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ShopOrderScalarFieldEnum = (typeof ShopOrderScalarFieldEnum)[keyof typeof ShopOrderScalarFieldEnum]
+
+
+export const AriWebhookDeliveryScalarFieldEnum = {
+  deliveryId: 'deliveryId',
+  receivedAt: 'receivedAt'
+} as const
+
+export type AriWebhookDeliveryScalarFieldEnum = (typeof AriWebhookDeliveryScalarFieldEnum)[keyof typeof AriWebhookDeliveryScalarFieldEnum]
+
+
+export const WaitlistSignupScalarFieldEnum = {
+  id: 'id',
+  email: 'email',
+  createdAt: 'createdAt'
+} as const
+
+export type WaitlistSignupScalarFieldEnum = (typeof WaitlistSignupScalarFieldEnum)[keyof typeof WaitlistSignupScalarFieldEnum]
 
 
 export const SortOrder = {

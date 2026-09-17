@@ -1,19 +1,17 @@
 export const MAX_FILE_SIZE = 5_000_000; // 5MB
-export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const;
 export const MAX_NOTE_LENGTH = 300;
 export const MAX_NAME_LENGTH = 80;
 export const MIN_NAME_LENGTH = 2;
 export const FEEDBACK_RETENTION_DAYS = 30;
-export const API_KEY_BYTES = 24;
 export const RECIPIENT_TOKEN_BYTES = 32;
 export const JWT_MAX_AGE_DAYS = 30;
 
-export const RATE_LIMITS = {
-  auth: { windowMs: 15 * 60 * 1000, maxRequests: 10 },
-  orders: { windowMs: 60 * 1000, maxRequests: 30 },
-  recipient: { windowMs: 60 * 1000, maxRequests: 20 },
-  feedback: { windowMs: 60 * 60 * 1000, maxRequests: 5 },
-} as const;
+export const CREDITS_PER_HOUR = 10 as const;
 
 export const PAGINATION = {
   defaultPageSize: 25,
@@ -34,7 +32,11 @@ export const ORDER_TRANSITIONS = [
   "ERROR",
 ] as const;
 
-export const FULFILLMENT_STATUSES = ["PENDING", "CONFIRMED", "SHIPPED"] as const;
+export const FULFILLMENT_STATUSES = [
+  "PENDING",
+  "CONFIRMED",
+  "SHIPPED",
+] as const;
 
 export const EVENT_TYPES = [
   "ORDER_CREATED",
@@ -52,13 +54,24 @@ export const EVENT_TYPES = [
   "ORDER_CANCELLED",
 ] as const;
 
-export const ACTOR_TYPES = ["ORGANIZER", "ADMIN", "SYSTEM", "RECIPIENT", "API"] as const;
+export const ACTOR_TYPES = [
+  "ORGANIZER",
+  "ADMIN",
+  "SYSTEM",
+  "RECIPIENT",
+  "API",
+] as const;
 
 export const SUBMISSION_STATUSES = ["DRAFT", "SUBMITTED", "REJECTED"] as const;
 
 export const ORG_ROLES = ["OWNER", "ORGANIZER"] as const;
 
-export const USER_ROLES = ["PARTICIPANT", "ORGANIZER", "ADMIN", "SUPERADMIN"] as const;
+export const USER_ROLES = [
+  "PARTICIPANT",
+  "ORGANIZER",
+  "ADMIN",
+  "SUPERADMIN",
+] as const;
 
 export const ROLE_RANK = {
   PARTICIPANT: 0,
@@ -130,7 +143,10 @@ export const COUNTRIES = [
 ] as const;
 
 export function hasRole(role: string, minRole: string): boolean {
-  return ROLE_RANK[role as keyof typeof ROLE_RANK] >= ROLE_RANK[minRole as keyof typeof ROLE_RANK];
+  return (
+    ROLE_RANK[role as keyof typeof ROLE_RANK] >=
+    ROLE_RANK[minRole as keyof typeof ROLE_RANK]
+  );
 }
 
 export function getRoleLabel(role: string): string {
@@ -138,9 +154,27 @@ export function getRoleLabel(role: string): string {
 }
 
 export function getTransitionLabel(state: string): string {
-  return ORDER_TRANSITION_LABELS[state as keyof typeof ORDER_TRANSITION_LABELS] ?? state;
+  return (
+    ORDER_TRANSITION_LABELS[state as keyof typeof ORDER_TRANSITION_LABELS] ??
+    state
+  );
 }
 
 export function getFulfillmentLabel(status: string): string {
-  return FULFILLMENT_STATUS_LABELS[status as keyof typeof FULFILLMENT_STATUS_LABELS] ?? status;
+  return (
+    FULFILLMENT_STATUS_LABELS[
+      status as keyof typeof FULFILLMENT_STATUS_LABELS
+    ] ?? status
+  );
 }
+
+export const LEADERBOARD_TOP_N = 20 as const;
+export const LEADERBOARD_TTL_SECONDS = 300 as const;
+export const WEEKLY_LEADERBOARD_DAYS = 7 as const;
+
+// submission hrs count only from this onward
+export const YSWS_START_DATE = process.env.YSWS_START_DATE ?? "2026-09-01";
+// caps for admin-entered numbers
+export const MAX_CREDIT_ADJUSTMENT = 100_000;
+export const MAX_REVIEWABLE_HOURS = 100_000;
+export const MAX_PENDING_SUBMISSIONS_PER_USER = 5;

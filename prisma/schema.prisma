@@ -62,31 +62,44 @@ enum SubmissionStatus {
   DRAFT
   SUBMITTED
   REJECTED
+  ACCEPTED
 }
 
 model User {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   name          String?
-  email         String?  @unique
+  email         String?   @unique
   emailVerified DateTime?
   image         String?
-  slackId       String?  @unique
-  hcaId         String?  @unique
-  role          Role     @default(PARTICIPANT)
-  hackatimeUid  String?  @unique
-  hackatimeLinkedAt DateTime?
-  creditsSpent  Int      @default(0)
+  slackId       String?   @unique
+  hcaId         String?   @unique
+  role          Role      @default(PARTICIPANT)
 
-  accounts           Account[]
-  sessions           Session[]
-  orgs               OrgMember[]
-  organizerYSWSes    OrganizerYSWSMembership[]
-  createdOrders      PassportOrder[] @relation("CreatedOrders")
-  receivedOrders     PassportOrder[] @relation("RecipientOrders")
-  submissions        Submission[]
-  votes              Vote[]
-  projects           Project[]
-  journalEntries     JournalEntry[]
+  hackatimeUid            String?   @unique
+  hackatimeLinkedAt       DateTime?
+  hackatimeTokenEncrypted String?
+
+  lapseUid            String?   @unique
+  lapseLinkedAt       DateTime?
+  lapseTokenEncrypted String?
+
+  creditsBalance Int @default(0)
+
+  accounts        Account[]
+  sessions        Session[]
+  orgs            OrgMember[]
+  organizerYSWSes OrganizerYSWSMembership[]
+
+  createdOrders       PassportOrder[]     @relation("CreatedOrders")
+  receivedOrders      PassportOrder[]     @relation("RecipientOrders")
+  reviewedSubmissions Submission[]        @relation("ReviewedSubmissions")
+  creditTransactions  CreditTransaction[]
+  shopOrders          ShopOrder[]
+
+  submissions    Submission[]
+  votes          Vote[]
+  projects       Project[]
+  journalEntries JournalEntry[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -113,8 +126,8 @@ model Account {
 }
 
 model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique
+  id           String @id @default(cuid())
+  sessionToken String @unique
   userId       String
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -129,32 +142,32 @@ model VerificationToken {
 }
 
 model Org {
-  id          String   @id @default(cuid())
+  id          String      @id @default(cuid())
   name        String
-  slug        String   @unique
+  slug        String      @unique
   description String?
   color       String?
   members     OrgMember[]
 
-  ysws        YSWS[] @relation("OrgYSWS")
-  orders      PassportOrder[]
+  ysws            YSWS[]                    @relation("OrgYSWS")
+  orders          PassportOrder[]
   organizerYSWSes OrganizerYSWSMembership[]
-  submissions Submission[]
+  submissions     Submission[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 model OrganizerYSWSMembership {
-  id          String  @id @default(cuid())
-  orgId       String
-  userId      String
-  yswsId      String
-  role        OrgRole @default(ORGANIZER)
+  id     String  @id @default(cuid())
+  orgId  String
+  userId String
+  yswsId String
+  role   OrgRole @default(ORGANIZER)
 
-  org     Org     @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  user  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ysws  YSWS     @relation(fields: [yswsId], references: [id], onDelete: Cascade)
+  org  Org  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ysws YSWS @relation(fields: [yswsId], references: [id], onDelete: Cascade)
 
   @@unique([orgId, userId, yswsId])
   @@index([userId])
@@ -167,18 +180,18 @@ model YSWS {
   slug            String    @unique
   apiKeyHash      String?   @unique
   apiKeyPrefix    String?   @unique // First 8 chars for fast lookup
-  apiKeyDisplay   String?   // Last 4 chars for display only
+  apiKeyDisplay   String? // Last 4 chars for display only
   apiKeyExpiresAt DateTime?
-  apiKeyScopes    String[]  @default(["orders:write"])
+  apiKeyScopes    String[]  @default(["orders:read", "orders:write"])
   apiKeyLastUsed  DateTime?
   isActive        Boolean   @default(true)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  org                     Org  @relation("OrgYSWS", fields: [orgId], references: [id], onDelete: Cascade)
-  orgId                   String
-  organizerMemberships    OrganizerYSWSMembership[]
-  orders                  PassportOrder[]
+  org                  Org                       @relation("OrgYSWS", fields: [orgId], references: [id], onDelete: Cascade)
+  orgId                String
+  organizerMemberships OrganizerYSWSMembership[]
+  orders               PassportOrder[]
 
   @@index([apiKeyPrefix])
 }
@@ -202,30 +215,34 @@ model OrgMember {
 }
 
 model PassportOrder {
-  id                      String      @id @default(cuid())
-  orgId                   String
-  yswsId                  String
-  totalQuantity           Int
-  currentState            OrderTransition @default(AWAITING_RECIPIENT_DETAILS)
-  status                  OrderStatus     @default(PENDING)
-  note                    String?
-  createdByUserId         String?
-  recipientUserId         String?
-  createdFrom             String
+  id              String          @id @default(cuid())
+  orgId           String
+  yswsId          String
+  totalQuantity   Int
+  currentState    OrderTransition @default(AWAITING_RECIPIENT_DETAILS)
+  status          OrderStatus     @default(PENDING)
+  note            String?
+  createdByUserId String?
+  recipientUserId String?
+  createdFrom     String
 
-  recipientName           String?
-  recipientEmail          String?
-  recipientToken          String?   @unique
-  archivedAt              DateTime?
+  recipientName  String?
+  recipientEmail String?
+  // magic-link token: `recipientToken` holds the AES-GCM ciphertext (needed to
+  // rebuild /track & /recipient URLs at email time); lookups go through
+  // `recipientTokenHash` (SHA-256) so a DB dump yields no working link.
+  recipientToken     String?
+  recipientTokenHash String?   @unique
+  archivedAt         DateTime?
 
-  org           Org                @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  ysws          YSWS               @relation(fields: [yswsId], references: [id], onDelete: Cascade)
-  user          User?              @relation("CreatedOrders", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  recipient     User?              @relation("RecipientOrders", fields: [recipientUserId], references: [id], onDelete: SetNull)
-  recipients    PassportRecipient[]
-  versions      PassportVersion[]
-  shipments     Shipment[]
-  events        OrderEvent[]
+  org        Org                 @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  ysws       YSWS                @relation(fields: [yswsId], references: [id], onDelete: Cascade)
+  user       User?               @relation("CreatedOrders", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  recipient  User?               @relation("RecipientOrders", fields: [recipientUserId], references: [id], onDelete: SetNull)
+  recipients PassportRecipient[]
+  versions   PassportVersion[]
+  shipments  Shipment[]
+  events     OrderEvent[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -235,7 +252,6 @@ model PassportOrder {
   @@index([createdByUserId])
   @@index([recipientUserId])
   @@index([recipientEmail])
-  @@index([recipientToken])
   @@index([archivedAt])
   @@index([orgId, currentState])
   @@index([yswsId, currentState])
@@ -244,35 +260,35 @@ model PassportOrder {
 }
 
 model PassportRecipient {
-  id              String  @id @default(cuid())
-  orderId         String
-  email           String
-  name            String?
-  userId          String?
-  addressLine1    String?
-  addressLine2    String?
-  city            String?
-  stateProvince   String?
-  postalCode      String?
-  country         String?   // ISO 3166-1 alpha-2
-  dateOfBirth     DateTime?
+  id               String    @id @default(cuid())
+  orderId          String
+  email            String
+  name             String?
+  userId           String?
+  addressLine1     String?
+  addressLine2     String?
+  city             String?
+  stateProvince    String?
+  postalCode       String?
+  country          String? // ISO 3166-1 alpha-2
+  dateOfBirth      DateTime?
   emergencyContact String?
-  photoUrl        String?
+  photoUrl         String?
 
-  order  PassportOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order PassportOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([orderId, email])
   @@index([orderId])
   @@index([email])
-  @@unique([orderId, email])
 }
 
 model PassportVersion {
-  id          String  @id @default(cuid())
+  id        String   @id @default(cuid())
   orderId   String
-  version Int
+  version   Int
   data      Json?
   createdBy String
   createdAt DateTime @default(now())
@@ -284,15 +300,15 @@ model PassportVersion {
 }
 
 model Shipment {
-  id              String  @id @default(cuid())
-  orderId         String
+  id             String    @id @default(cuid())
+  orderId        String
   trackingNumber String?
-  carrier         String?
-  status          String?
-  shippedAt       DateTime?
-  deliveredAt     DateTime?
-  recipientEmail  String?
-  note            String?
+  carrier        String?
+  status         String?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  recipientEmail String?
+  note           String?
 
   order PassportOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
@@ -303,17 +319,17 @@ model Shipment {
 }
 
 model OrderEvent {
-  id              String      @id @default(cuid())
-  orderId         String
-  eventType       EventType
-  status          OrderStatus?
-  previousState   OrderTransition?
-  newState        OrderTransition
-  actor           String
-  actorType       ActorType
-  description     String?
-  metadata        Json?
-  createdAt       DateTime   @default(now())
+  id            String           @id @default(cuid())
+  orderId       String
+  eventType     EventType
+  status        OrderStatus?
+  previousState OrderTransition?
+  newState      OrderTransition
+  actor         String
+  actorType     ActorType
+  description   String?
+  metadata      Json?
+  createdAt     DateTime         @default(now())
 
   order PassportOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
@@ -323,34 +339,34 @@ model OrderEvent {
 }
 
 model AuditLog {
-  id              String   @id @default(cuid())
-  entityType      String
-  entityId        String
-  action          String
-  actor           String
-  actorType       ActorType
-  beforeValue     Json?
-  afterValue      Json?
-  ipAddress       String?
-  userAgent       String?
-  requestId       String?
-  description     String?
-  createdAt       DateTime @default(now())
+  id          String    @id @default(cuid())
+  entityType  String
+  entityId    String
+  action      String
+  actor       String
+  actorType   ActorType
+  beforeValue Json?
+  afterValue  Json?
+  ipAddress   String?
+  userAgent   String?
+  requestId   String?
+  description String?
+  createdAt   DateTime  @default(now())
 
   @@index([entityType, entityId, createdAt])
 }
 
 model EmailDelivery {
-  id              String  @id @default(cuid())
-  orderId         String?
-  recipientEmail  String
-  eventType       EventType
-  status          String    // "sent" | "failed" | "retrying" | "pending"
-  attempts        Int      @default(0)
-  lastAttemptAt   DateTime?
-  sentAt          DateTime?
-  errorMessage    String?
-  createdAt       DateTime @default(now())
+  id             String    @id @default(cuid())
+  orderId        String?
+  recipientEmail String
+  eventType      EventType
+  status         String // "sent" | "failed" | "retrying" | "pending"
+  attempts       Int       @default(0)
+  lastAttemptAt  DateTime?
+  sentAt         DateTime?
+  errorMessage   String?
+  createdAt      DateTime  @default(now())
 
   @@index([recipientEmail])
   @@index([eventType])
@@ -359,33 +375,64 @@ model EmailDelivery {
 }
 
 model Submission {
-  id          String             @id @default(cuid())
+  id          String           @id @default(cuid())
   userId      String
   orgId       String?
   title       String
   description String?
   url         String?
   image       String?
-  status      SubmissionStatus   @default(SUBMITTED)
+  status      SubmissionStatus @default(SUBMITTED)
   votes       Vote[]
 
-  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  org         Org?               @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  aiUseDeclaration String?
+  aiUsed           Boolean?
+  noteForReviewer  String?
 
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  projectId String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Org? @relation(fields: [orgId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewReason String?
+
+  ariSubmissionId String?   @unique
+  ariPhase        String?
+  ariDecision     String?
+  ariLastSyncAt   DateTime?
+  ariSendError    String?
+
+  reviewer           User?               @relation("ReviewedSubmissions", fields: [reviewedById], references: [id], onDelete: SetNull)
+  creditTransactions CreditTransaction[]
+
+  // Immutable accounting identity. Null means legacy/unknown; never infer it
+  // from a mutable Project when deciding whether time can be rewarded.
+  hackatimeSourceUid       String?
+  hackatimeSourceProject   String?
+  hackatimeSourceStartDate String?
+  hackatimeHours Float?
+  journalEvidence Json?
+  creditsAwarded Int?
+  project        Project? @relation(fields: [projectId], references: [id])
 
   @@index([userId])
   @@index([orgId])
+  @@index([projectId])
+  @@index([hackatimeSourceUid, hackatimeSourceProject])
 }
 
 model Vote {
-  id           String       @id @default(cuid())
+  id           String @id @default(cuid())
   submissionId String
   userId       String
 
-  submission   Submission   @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
@@ -394,15 +441,26 @@ model Vote {
 }
 
 model Project {
-  id          String   @id @default(cuid())
-  userId      String
-  title       String
-  description String?
-  githubUrl   String?
-  demoUrl     String?
+  id               String  @id @default(cuid())
+  userId           String
+  title            String
+  description      String?
+  githubUrl        String?
+  demoUrl          String?
+  hackatimeProject String?
+  aiDeclaration    String?
+  thumbnailUrl     String?
 
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Immutable source and high-water mark for journal-gated time capture.
+  journalSourceUid       String?
+  journalSourceProject   String?
+  journalSourceStartDate String?
+  journalCheckpointSeconds Int @default(0)
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   journalEntries JournalEntry[]
+
+  submissions Submission[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -417,8 +475,17 @@ model JournalEntry {
   content   String
   entryDate DateTime
   projectId String?
-
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imageUrls String[] @default([])
+  // Attached Lapse timelapse IDs + frozen review snapshot (URLs/thumbnails).
+  lapseIds String[] @default([])
+  // Seconds of Hackatime time this entry claimed: the delta between the
+  // project's tracked total and the sum of earlier claims on that project.
+  // Null means no measurement was possible (legacy entry, unlinked Hackatime,
+  // or a failed read); never infer a duration from it, and never let it
+  // subtract from a later claim.
+  capturedSeconds Int?
+  lapseEvidence Json?
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
@@ -426,4 +493,83 @@ model JournalEntry {
 
   @@index([userId])
   @@index([projectId])
+}
+
+enum CreditTransactionType {
+  EARNED
+  SPENT
+  ADJUSTED
+  REFUNDED
+}
+
+model CreditTransaction {
+  id           String                @id @default(cuid())
+  userId       String
+  amount       Int // + earn, - spend
+  type         CreditTransactionType
+  submissionId String?
+  shopOrderId  String?
+  description  String?
+  createdAt    DateTime              @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  shopOrder  ShopOrder?  @relation(fields: [shopOrderId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([submissionId])
+  @@index([shopOrderId])
+}
+
+model ShopItem {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  imageUrl    String?
+  price       Int
+  category    String?
+  stock       Int? // null or -1 = unlimited
+  maxPerUser  Int         @default(-1) // -1 = unlimited
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  shopOrders  ShopOrder[]
+}
+
+enum ShopOrderStatus {
+  PENDING
+  FULFILLED
+  CANCELLED
+}
+
+model ShopOrder {
+  id           String          @id @default(cuid())
+  userId       String
+  itemId       String
+  quantity     Int             @default(1)
+  creditsSpent Int
+  status       ShopOrderStatus @default(PENDING)
+  note         String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item               ShopItem            @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  creditTransactions CreditTransaction[]
+
+  @@index([userId])
+  @@index([itemId])
+}
+
+model AriWebhookDelivery {
+  deliveryId String   @id
+  receivedAt DateTime @default(now())
+}
+
+model WaitlistSignup {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

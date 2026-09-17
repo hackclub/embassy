@@ -5,74 +5,184 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/org";
+import { fetchTrackedTime, getLinkedAccount } from "@/lib/hackatime";
+import { YSWS_START_DATE } from "@/lib/constants";
+import {
+  assertSubmissionCanBeCreated,
+  lockSubmissionUser,
+  SubmissionAccountingError,
+} from "@/lib/submission-accounting";
+import {
+  isAriEnabled,
+  sendSubmissionToAri,
+} from "@/lib/ari";
 
 const submitSchema = z.object({
-  title: z.string().trim().min(2, "Add a title").max(80, "Title is too long"),
-  description: z.string().trim().max(400, "Description is too long").optional(),
-  url: z
+  projectId: z.string().min(1, "Choose a project to submit."),
+  noteForReviewer: z
     .string()
     .trim()
-    .url("Enter a valid URL (start with https://)")
-    .optional()
-    .or(z.literal("")),
+    .max(2000, "Note to reviewer is too long (maximum 2000 characters)")
+    .optional(),
 });
 
-export type SubmitFormState = { error?: string; ok?: boolean } | undefined;
+export type SubmitFormState = { error?: string; ok?: string } | undefined;
+
+const SIGNIN_URL = "/api/auth/signin?callbackUrl=/me";
 
 export async function submitProjectAction(
   _prev: SubmitFormState,
-  formData: FormData
+  formData: FormData,
 ): Promise<SubmitFormState> {
   const user = await getCurrentUser();
-  if (!user) redirect("/api/auth/signin?callbackUrl=/submit");
+  if (!user) redirect(SIGNIN_URL);
 
   const parsed = submitSchema.safeParse({
-    title: formData.get("title"),
-    description: formData.get("description") || undefined,
-    url: formData.get("url") || "",
+    projectId: formData.get("projectId"),
+    noteForReviewer: (formData.get("noteForReviewer") as string) || undefined,
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Check your details." };
   }
 
-  const membership = await prisma.orgMember.findFirst({
-    where: { userId: user.id },
-  });
-
-  await prisma.submission.create({
-    data: {
-      userId: user.id,
-      orgId: membership?.orgId ?? null,
-      title: parsed.data.title,
-      description: parsed.data.description ?? null,
-      url: parsed.data.url || null,
+  const project = await prisma.project.findFirst({
+    where: { id: parsed.data.projectId, userId: user.id },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      githubUrl: true,
+      demoUrl: true,
+      hackatimeProject: true,
+      thumbnailUrl: true,
     },
   });
+  if (!project) return { error: "Project not found." };
 
-  revalidatePath("/submit");
-  revalidatePath("/vote");
-  return { ok: true };
-}
+  const ariOn = isAriEnabled();
+  const isProduction = process.env.NODE_ENV === "production";
 
-export type VoteFormState = void;
-
-export async function voteAction(formData: FormData): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) redirect("/api/auth/signin?callbackUrl=/vote");
-
-  const submissionId = formData.get("submissionId");
-  if (typeof submissionId !== "string" || !submissionId) {
-    return;
+  const missing = [
+    project.description ? null : "a description",
+    project.githubUrl ? null : "a code (GitHub) URL",
+    project.demoUrl ? null : "a demo URL",
+    project.hackatimeProject ? null : "the Hackatime project link",
+    ariOn && isProduction && !project.thumbnailUrl ? "a thumbnail image" : null,
+  ].filter(Boolean);
+  if (missing.length > 0) {
+    return {
+      error: `Add ${missing.join(", ")} before submitting.`,
+    };
   }
 
-  const existing = await prisma.vote.findUnique({
-    where: { submissionId_userId: { submissionId, userId: user.id } },
-  });
-  if (existing) return;
+  if (ariOn) {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { email: true, slackId: true },
+    });
+    const identityMissing = [
+      dbUser?.email ? null : "your email",
+      dbUser?.slackId ? null : "your linked Slack account",
+    ].filter(Boolean);
+    if (identityMissing.length > 0) {
+      return {
+        error: `Add ${identityMissing.join(" and ")} to your profile before submitting.`,
+      };
+    }
+  }
 
-  await prisma.vote.create({
-    data: { submissionId, userId: user.id },
-  });
+  // Fetch outside the transaction, using one linked account for both the
+  // measured hours and the immutable source identity. No remote I/O in locks.
+  const linked = await getLinkedAccount(user.id);
+  if (!linked) return { error: "Link your Hackatime account before submitting." };
+  const sourceProject = project.hackatimeProject!;
+  const tracked = await fetchTrackedTime(linked.accessToken, [sourceProject], YSWS_START_DATE);
+  const seconds = tracked?.get(sourceProject);
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
+    return { error: "Couldn't verify Hackatime hours. Try again later." };
+  }
+  const source = {
+    hackatimeSourceUid: linked.hackatimeUid,
+    hackatimeSourceProject: sourceProject,
+    hackatimeSourceStartDate: YSWS_START_DATE,
+  };
 
-  revalidatePath("/vote");
+  let submission;
+  try {
+    submission = await prisma.$transaction(async (tx) => {
+      await lockSubmissionUser(tx, user.id);
+      // Project updates do not take our user lock. Lock the row before reading
+      // it to ensure its source cannot change between revalidation and create.
+      await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
+      const current = await tx.project.findFirst({ where: { id: project.id, userId: user.id } });
+      const currentUser = await tx.user.findUnique({ where: { id: user.id } });
+      if (!current || current.hackatimeProject !== sourceProject || currentUser?.hackatimeUid !== linked.hackatimeUid) {
+        throw new SubmissionAccountingError("Your project or Hackatime link changed. Refresh and submit again.");
+      }
+      if (!current.description || !current.githubUrl || !current.demoUrl ||
+          (ariOn && isProduction && !current.thumbnailUrl) ||
+          (!currentUser?.email || !currentUser?.slackId)) {
+        throw new SubmissionAccountingError("Complete your project and profile before submitting.");
+      }
+      await assertSubmissionCanBeCreated(tx, user.id, current.id, source);
+      const membership = await tx.orgMember.findFirst({ where: { userId: user.id }, orderBy: { id: "asc" } });
+      return tx.submission.create({ data: {
+        userId: user.id,
+        orgId: membership?.orgId ?? null,
+        projectId: current.id,
+        title: current.title,
+        description: current.description,
+        url: current.githubUrl ?? current.demoUrl,
+        noteForReviewer: parsed.data.noteForReviewer,
+        hackatimeHours: Math.round((seconds / 3600) * 100) / 100,
+        ...source,
+      } });
+    }, { isolationLevel: "ReadCommitted" });
+  } catch (error) {
+    return { error: error instanceof SubmissionAccountingError ? error.message : "Couldn't save your submission. Try again." };
+  }
+
+  if (ariOn) {
+    const sent = await sendSubmissionToAri(submission.id);
+    if (!sent.ok) {
+      revalidatePath("/me");
+      revalidatePath("/me/leaderboard");
+      return {
+        error: `Saved, but Ari couldn't take it yet (${sent.error}). Retry from your project card.`,
+      };
+    }
+  }
+
+  revalidatePath("/me");
+  revalidatePath("/me/leaderboard");
+  return {
+    ok: ariOn
+      ? "Submitted. Ari is now reviewing your project."
+      : "Submitted. Your project is now in the gallery.",
+  };
+}
+
+export async function retryAriSendAction(
+  _prev: SubmitFormState,
+  formData: FormData,
+): Promise<SubmitFormState> {
+  const user = await getCurrentUser();
+  if (!user) redirect(SIGNIN_URL);
+  if (!isAriEnabled()) return { error: "Ari review is not enabled." };
+
+  const projectId = String(formData.get("projectId") ?? "");
+  if (!projectId) return { error: "Missing project." };
+
+  const submission = await prisma.submission.findFirst({
+    where: { projectId, userId: user.id, status: "SUBMITTED" },
+    select: { id: true, ariSubmissionId: true },
+  });
+  if (!submission) return { error: "No pending submission found." };
+  if (submission.ariSubmissionId) return { ok: "Already with Ari." };
+
+  const sent = await sendSubmissionToAri(submission.id);
+  revalidatePath("/me");
+  return sent.ok
+    ? { ok: "Sent to Ari. Review is underway." }
+    : { error: `Ari still can't take it (${sent.error}).` };
 }

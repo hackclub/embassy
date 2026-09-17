@@ -5,30 +5,41 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "/me", label: "Home" },
-  { href: "/me/projects", label: "Projects" },
-  { href: "/me/journal", label: "Journal" },
   { href: "/me/shop", label: "Shop" },
+  { href: "/me/leaderboard", label: "Leaderboard" },
 ];
 
-export default function MeTabs() {
+export default function MeTabs({
+  tone = "void",
+}: {
+  tone?: "void" | "cream";
+}) {
   const pathname = usePathname();
 
+  const activeHref = TABS.find((tab) =>
+    tab.href === "/me" ? pathname === "/me" : pathname.startsWith(tab.href),
+  )?.href;
+
   return (
-    <nav aria-label="Your account" className="mb-8 border-b border-govuk-grey-2">
-      <ul className="flex flex-wrap gap-x-6 gap-y-2" role="list">
+    <nav
+      aria-label="Your account"
+      className={`mb-8 ${tone === "cream" ? "me-tabs" : ""}`}
+    >
+      <ul
+        className={`flex flex-wrap pb-3 ${
+          tone === "cream" ? "gap-3" : "gap-1 border-b-2 border-pix-ink/20"
+        }`}
+        role="list"
+      >
         {TABS.map((tab) => {
-          const active =
-            tab.href === "/me" ? pathname === "/me" : pathname.startsWith(tab.href);
+          const active = tab.href === activeHref;
           return (
             <li key={tab.href}>
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className={`inline-block border-b-4 px-1 py-2 ${
-                  active
-                    ? "border-b-govuk-blue font-bold text-govuk-black no-underline"
-                    : "border-b-transparent text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
-                }`}
+                className={`pix-tab${active ? " pix-tab-active" : ""}`}
+                data-pixel-wash="on"
               >
                 {tab.label}
               </Link>

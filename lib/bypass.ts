@@ -13,6 +13,8 @@ export const BYPASS_USER = {
 let warned = false;
 
 export function isAuthBypassEnabled(): boolean {
+  // Enforce this at the point of use too; startup validation is not a security boundary.
+  if (process.env.NODE_ENV === "production") return false;
   const value = (process.env.ADMIN_BYPASS ?? "").trim().toLowerCase();
   const enabled = value === "true" || value === "1" || value === "yes";
   if (enabled && !warned) {
@@ -26,4 +28,19 @@ export function isAuthBypassEnabled(): boolean {
 
 export function isBypassUser(userId: string): boolean {
   return isAuthBypassEnabled() && userId === BYPASS_USER_ID;
+}
+
+// Dev-only: ADMIN_BYPASS_ROLE=<PARTICIPANT|ORGANIZER|ADMIN|SUPERADMIN>
+// overrides the synthetic bypass user's role so permission gates can be
+// exercised without a real session. Defaults to SUPERADMIN.
+export function bypassRole(): "PARTICIPANT" | "ORGANIZER" | "ADMIN" | "SUPERADMIN" {
+  const raw = (process.env.ADMIN_BYPASS_ROLE ?? "").trim().toUpperCase();
+  if (
+    raw === "PARTICIPANT" ||
+    raw === "ORGANIZER" ||
+    raw === "ADMIN" ||
+    raw === "SUPERADMIN"
+  )
+    return raw;
+  return "SUPERADMIN";
 }

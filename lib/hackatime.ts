@@ -1,14 +1,25 @@
 import { prisma } from "@/lib/prisma";
 import { isBypassUser } from "@/lib/bypass";
+import { encryptPII, decryptPII } from "@/lib/encryption";
+import { redis } from "@/lib/redis";
 
 const HACKATIME = {
   authorizeUrl: "https://hackatime.hackclub.com/oauth/authorize",
   tokenUrl: "https://hackatime.hackclub.com/oauth/token",
   meUrl: "https://hackatime.hackclub.com/api/v1/authenticated/me",
   hoursUrl: "https://hackatime.hackclub.com/api/v1/authenticated/hours",
+  projectsUrl: "https://hackatime.hackclub.com/api/v1/authenticated/projects",
+  statsUrl: "https://hackatime.hackclub.com/api/v1/users/{username}/stats",
 } as const;
 
 export const HACKATIME_STATE_COOKIE = "hackatime_oauth_state";
+
+// __Host- prefix (https only) keeps other subdomains from planting a state cookie
+export function stateCookieName(): string {
+  return getBaseUrl().startsWith("https://")
+    ? `__Host-${HACKATIME_STATE_COOKIE}`
+    : HACKATIME_STATE_COOKIE;
+}
 
 export type HackatimeMe = {
   id: number;
@@ -18,16 +29,36 @@ export type HackatimeMe = {
 };
 
 export function isHackatimeConfigured(): boolean {
-  return Boolean(
-    process.env.AUTH_HACKATIME_CLIENT_ID && process.env.AUTH_HACKATIME_CLIENT_SECRET
-  );
+  const id = process.env.AUTH_HACKATIME_CLIENT_ID ?? "";
+  const secret = process.env.AUTH_HACKATIME_CLIENT_SECRET ?? "";
+  const placeholder = (v: string) => !v || v.trim().toLowerCase() === "placeholder";
+  return !placeholder(id) && !placeholder(secret);
 }
 
-export function getRedirectUri(origin: string): string {
-  return `${origin}/api/hackatime/callback`;
+export function getBaseUrl(origin?: string): string {
+  const envUrl = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL;
+  if (envUrl) {
+    try {
+      return new URL(envUrl).origin;
+    } catch {
+      // fall through
+    }
+  }
+  if (origin) {
+    try {
+      return new URL(origin).origin;
+    } catch {
+      // fall through
+    }
+  }
+  return "http://localhost:3000";
 }
 
-export function buildAuthorizeUrl(origin: string, state: string): string {
+export function getRedirectUri(origin?: string): string {
+  return `${getBaseUrl(origin)}/api/hackatime/callback`;
+}
+
+export function buildAuthorizeUrl(state: string, origin?: string): string {
   const url = new URL(HACKATIME.authorizeUrl);
   url.searchParams.set("client_id", process.env.AUTH_HACKATIME_CLIENT_ID ?? "");
   url.searchParams.set("redirect_uri", getRedirectUri(origin));
@@ -39,7 +70,7 @@ export function buildAuthorizeUrl(origin: string, state: string): string {
 
 export async function exchangeCodeForToken(
   code: string,
-  origin: string
+  origin?: string,
 ): Promise<{ access_token: string } | null> {
   try {
     const res = await fetch(HACKATIME.tokenUrl, {
@@ -56,7 +87,8 @@ export async function exchangeCodeForToken(
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { access_token?: unknown };
-    if (typeof data.access_token !== "string" || !data.access_token) return null;
+    if (typeof data.access_token !== "string" || !data.access_token)
+      return null;
     return { access_token: data.access_token };
   } catch {
     return null;
@@ -77,7 +109,9 @@ export async function fetchMe(token: string): Promise<HackatimeMe | null> {
       emails: Array.isArray(data.emails) ? (data.emails as string[]) : [],
       slack_id: typeof data.slack_id === "string" ? data.slack_id : undefined,
       github_username:
-        typeof data.github_username === "string" ? data.github_username : undefined,
+        typeof data.github_username === "string"
+          ? data.github_username
+          : undefined,
     };
   } catch {
     return null;
@@ -105,11 +139,104 @@ export async function fetchTotalHours(token: string): Promise<number | null> {
   }
 }
 
+export async function fetchDayHours(
+  token: string,
+  date: string,
+): Promise<number | null> {
+  try {
+    const url = `${HACKATIME.hoursUrl}?${new URLSearchParams({
+      start_date: date,
+      end_date: date,
+    })}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { total_seconds?: unknown };
+    const seconds = Number(data.total_seconds);
+    if (!Number.isFinite(seconds)) return null;
+    return seconds;
+  } catch {
+    return null;
+  }
+}
+
+const IGNORED_PROJECTS = new Set(["<<LAST_PROJECT>>", "Other"]);
+
+export async function fetchProjects(token: string): Promise<string[] | null> {
+  try {
+    const res = await fetch(HACKATIME.projectsUrl, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      projects?: Array<{ name?: unknown; archived?: unknown }>;
+    };
+    if (!Array.isArray(data.projects)) return null;
+    const names = data.projects
+      .filter((p) => !p.archived && typeof p.name === "string")
+      .map((p) => (p.name as string).trim())
+      .filter((n) => n.length > 0 && !IGNORED_PROJECTS.has(n));
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchTrackedTime(
+  token: string,
+  hackatimeProjects: string[],
+  startDate?: string,
+): Promise<Map<string, number> | null> {
+  try {
+    const url = new URL(HACKATIME.projectsUrl);
+    if (startDate) url.searchParams.set("start", startDate);
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      projects?: Array<{
+        name?: unknown;
+        archived?: unknown;
+        total_seconds?: unknown;
+      }>;
+    };
+    if (!Array.isArray(data.projects)) return null;
+
+    const hrs = new Map<string, number>();
+
+    hackatimeProjects.forEach((n: string) => {
+      const project = data.projects?.find(
+        (p) =>
+          !p.archived && p.name === n && typeof p.total_seconds === "number",
+      );
+      hrs.set(n, (project?.total_seconds as number) ?? 0);
+    });
+
+    return hrs;
+  } catch {
+    return null;
+  }
+}
+
+export class HackatimeAlreadyLinkedException extends Error {
+  constructor() {
+    super("This Hackatime account is already linked to another user");
+    this.name = "HackatimeAlreadyLinkedException";
+  }
+}
+
 export async function linkUser(
   userId: string,
   hackatimeUid: string,
-  token: { access_token: string }
+  token: { access_token: string },
 ): Promise<void> {
+  const accessToken = await encryptPII(token.access_token);
   await prisma.$transaction(async (tx) => {
     const existing = await tx.account.findUnique({
       where: {
@@ -119,8 +246,15 @@ export async function linkUser(
         },
       },
     });
-    if (existing && existing.userId !== userId) {
-      await tx.account.delete({ where: { id: existing.id } });
+    const existingUser = await tx.user.findFirst({
+      where: { hackatimeUid },
+      select: { id: true },
+    });
+    if (
+      (existing && existing.userId !== userId) ||
+      (existingUser && existingUser.id !== userId)
+    ) {
+      throw new HackatimeAlreadyLinkedException();
     }
     await tx.account.upsert({
       where: {
@@ -132,7 +266,7 @@ export async function linkUser(
       update: {
         userId,
         type: "oauth",
-        access_token: token.access_token,
+        access_token: accessToken,
         token_type: "Bearer",
         scope: "profile read",
       },
@@ -141,31 +275,31 @@ export async function linkUser(
         type: "oauth",
         provider: "hackatime",
         providerAccountId: hackatimeUid,
-        access_token: token.access_token,
+        access_token: accessToken,
         token_type: "Bearer",
         scope: "profile read",
       },
     });
-    // User.hackatimeUid is unique — release it from any previous owner first.
-    await tx.user.updateMany({
-      where: { hackatimeUid, NOT: { id: userId } },
-      data: { hackatimeUid: null, hackatimeLinkedAt: null },
-    });
     await tx.user.update({
       where: { id: userId },
-      data: { hackatimeUid, hackatimeLinkedAt: new Date() },
+      data: {
+        hackatimeUid,
+        hackatimeLinkedAt: new Date(),
+        hackatimeTokenEncrypted: accessToken,
+      },
     });
   });
 }
 
 export async function getLinkedAccount(
-  userId: string
+  userId: string,
 ): Promise<{ hackatimeUid: string; accessToken: string } | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { hackatimeUid: true },
+    select: { hackatimeUid: true, hackatimeTokenEncrypted: true },
   });
   if (!user?.hackatimeUid) return null;
+
   const account = await prisma.account.findUnique({
     where: {
       provider_providerAccountId: {
@@ -174,8 +308,20 @@ export async function getLinkedAccount(
       },
     },
   });
-  if (!account?.access_token) return null;
-  return { hackatimeUid: user.hackatimeUid, accessToken: account.access_token };
+
+  const stored = user.hackatimeTokenEncrypted || account?.access_token || null;
+  if (!stored) return null;
+
+  let accessToken: string;
+  try {
+    // value may be legacy plaintext, decryptPII falls back to raw
+    const plain = await decryptPII(stored);
+    accessToken = plain || stored;
+  } catch {
+    return null;
+  }
+  if (!accessToken) return null;
+  return { hackatimeUid: user.hackatimeUid, accessToken };
 }
 
 export async function unlinkUser(userId: string): Promise<void> {
@@ -183,12 +329,18 @@ export async function unlinkUser(userId: string): Promise<void> {
     prisma.account.deleteMany({ where: { userId, provider: "hackatime" } }),
     prisma.user.update({
       where: { id: userId },
-      data: { hackatimeUid: null, hackatimeLinkedAt: null },
+      data: {
+        hackatimeUid: null,
+        hackatimeLinkedAt: null,
+        hackatimeTokenEncrypted: null,
+      },
     }),
   ]);
 }
 
-export async function getHackatimeHours(userId: string): Promise<number | null> {
+export async function getHackatimeHours(
+  userId: string,
+): Promise<number | null> {
   if (isBypassUser(userId) && process.env.ADMIN_BYPASS_HOURS) {
     const hours = Number(process.env.ADMIN_BYPASS_HOURS);
     return Number.isFinite(hours) ? hours : null;
@@ -197,6 +349,143 @@ export async function getHackatimeHours(userId: string): Promise<number | null> 
     const linked = await getLinkedAccount(userId);
     if (!linked) return null;
     return await fetchTotalHours(linked.accessToken);
+  } catch {
+    return null;
+  }
+}
+
+export type ProjectStat = { totalSeconds: number; topLanguage: string };
+
+export async function getProjectStatsMap(
+  hackatimeUid: string,
+  token: string,
+  hackatimeProjects: string[],
+): Promise<Map<string, ProjectStat> | null> {
+  const names = [...new Set(hackatimeProjects.filter(Boolean))];
+  if (names.length === 0) return null;
+  const results = await Promise.all(
+    names.map((name) => getSingleProjectStats(hackatimeUid, token, name)),
+  );
+  const map = new Map<string, ProjectStat>();
+  results.forEach((r, i) => {
+    const name = names[i];
+    if (r && name) map.set(name, r);
+  });
+  return map.size > 0 ? map : null;
+}
+
+async function getSingleProjectStats(
+  hackatimeUid: string,
+  token: string,
+  project: string,
+): Promise<ProjectStat | null> {
+  const cacheKey = `hackatime:stat:${hashString(hackatimeUid)}:${hashString(project)}`;
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed.totalSeconds === "number") {
+          return {
+            totalSeconds: parsed.totalSeconds,
+            topLanguage: String(parsed.topLanguage ?? ""),
+          };
+        }
+      } catch {
+        // fall through
+      }
+    }
+  } catch {
+    // ignore redis errors
+  }
+
+  try {
+    const params = new URLSearchParams({
+      features: "languages,projects",
+      filter_by_project: project,
+    });
+    const url =
+      HACKATIME.statsUrl.replace("{username}", encodeURIComponent(hackatimeUid)) +
+      `?${params.toString()}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as Record<string, unknown>;
+    const summary = ((json.data as Record<string, unknown>) ??
+      json) as Record<string, unknown>;
+
+    const projects = Array.isArray(summary.projects)
+      ? (summary.projects as Array<Record<string, unknown>>)
+      : [];
+    const entry = projects.find(
+      (p) => p.name === project && typeof p.total_seconds === "number",
+    );
+    const totalSeconds =
+      typeof entry?.total_seconds === "number"
+        ? entry.total_seconds
+        : typeof summary.unique_total_seconds === "number"
+          ? summary.unique_total_seconds
+          : 0;
+
+    const langs = Array.isArray(summary.languages)
+      ? (summary.languages as Array<Record<string, unknown>>)
+          .filter(
+            (l) =>
+              typeof l.name === "string" &&
+              typeof l.total_seconds === "number",
+          )
+          .sort(
+            (a, b) =>
+              (b.total_seconds as number) - (a.total_seconds as number),
+          )
+      : [];
+    const topLanguage = (langs[0]?.name as string) ?? "";
+
+    const result: ProjectStat = { totalSeconds, topLanguage };
+    try {
+      await redis.set(cacheKey, JSON.stringify(result), "EX", 300);
+    } catch {
+      // ignore redis errors
+    }
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+function hashString(s: string): string {
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) {
+    const char = s.charCodeAt(i);
+    hash = (hash << 5) - hash + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash).toString(36);
+}
+
+export async function getProjectHackatimeHours(
+  userId: string,
+  projectName: string,
+  startDate: string,
+): Promise<number | null> {
+  if (!projectName) return null;
+  if (isBypassUser(userId) && process.env.ADMIN_BYPASS_HOURS) {
+    const hours = Number(process.env.ADMIN_BYPASS_HOURS);
+    return Number.isFinite(hours) ? hours : null;
+  }
+  try {
+    const linked = await getLinkedAccount(userId);
+    if (!linked) return null;
+    const map = await fetchTrackedTime(
+      linked.accessToken,
+      [projectName],
+      startDate,
+    );
+    if (!map) return null;
+    const seconds = map.get(projectName) ?? 0;
+    return Math.round((seconds / 3600) * 100) / 100;
   } catch {
     return null;
   }

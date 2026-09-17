@@ -1,8 +1,41 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: whoami-postgres
+    environment:
+      POSTGRES_USER: whoami
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD to a URL-safe random secret}
+      POSTGRES_DB: whoami
+      PGDATA: /var/lib/postgresql/data/pgdata
+    expose:
+      - "5432"
+    ports:
+      - "127.0.0.1:5566:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U whoami -d whoami"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - whoami-network
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+        reservations:
+          cpus: "0.10"
+          memory: 128M
+
   redis:
     image: redis:7-alpine
     container_name: whoami-redis
-    command: redis-server --appendonly yes
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD to a URL-safe random secret}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 192mb --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
     volumes:
       - redis-data:/data
     expose:
@@ -10,7 +43,7 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -30,21 +63,51 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
     container_name: whoami-app
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: 0.0.0.0
-      AUTH_URL: https://lucky-badger-82.k.hackclub.dev
-      REDIS_URL: redis://whoami-redis:6379
+      DATABASE_URL: postgresql://whoami:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@whoami-postgres:5432/whoami?schema=public
+      AUTH_URL: ${APP_BASE_URL:-http://localhost:3000}
+      LANDING_CTA_MODE: ${LANDING_CTA_MODE:-login}
+      # Behind the fronting Caddy proxy → trust the appended XFF hop for
+      # client-IP (rate limiting + audit). Off elsewhere so XFF can't be spoofed.
+      TRUST_PROXY: "true"
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (openssl rand -base64 32)}
+      AUTH_HCA_CLIENT_ID: ${AUTH_HCA_CLIENT_ID:-}
+      AUTH_HCA_CLIENT_SECRET: ${AUTH_HCA_CLIENT_SECRET:-}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?set PII_ENCRYPTION_KEY (openssl rand -base64 32)}
+      AUTH_HACKATIME_CLIENT_ID: ${AUTH_HACKATIME_CLIENT_ID:-}
+      AUTH_HACKATIME_CLIENT_SECRET: ${AUTH_HACKATIME_CLIENT_SECRET:-}
+      SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@whoami-redis:6379
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      FEATURE_AIRTABLE: ${FEATURE_AIRTABLE:-false}
+      AIRTABLE_API_KEY: ${AIRTABLE_API_KEY:-}
+      AIRTABLE_BASE_ID: ${AIRTABLE_BASE_ID:-}
+      FEATURE_ARI: ${FEATURE_ARI:-false}
+      ARI_PROGRAM_ID: ${ARI_PROGRAM_ID:-}
+      ARI_SIGNING_SECRET: ${ARI_SIGNING_SECRET:-}
+      ARI_WEBHOOK_SECRET: ${ARI_WEBHOOK_SECRET:-}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
     command: >
       sh -c "bun node_modules/prisma/build/index.js migrate deploy &&
-             exec bun server.js"
+        exec bun server.js"
     ports:
-      - "3000:3000"
+      # Localhost only — expose via the fronting proxy (Caddy), never 0.0.0.0.
+      - "127.0.0.1:3000:3000"
     restart: unless-stopped
     networks:
       - whoami-network
@@ -64,6 +127,7 @@ services:
           memory: 256M
 
 volumes:
+  postgres-data:
   redis-data:
 
 networks:

@@ -1,0 +1,253 @@
+/* Embassy project tickets. The perforation is the submission control. */
+.boarding-pass {
+  --ticket-paper: #e8dfcc;
+  --ticket-text: #241a0e;
+  --ticket-muted: #6b5d4a;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  min-width: 0;
+  color: var(--ticket-text);
+  isolation: isolate;
+}
+.boarding-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--ticket-paper);
+}
+/* Reveal the torn edge only after cutting or when the submitted stub is absent. */
+.boarding-pass:has(> .boarding-stub[data-torn="true"]) > .boarding-main,
+.boarding-pass:not(:has(> .boarding-stub)) > .boarding-main {
+  mask:
+    radial-gradient(circle 7px at 100% 14px, transparent 6.5px, #000 7px)
+    right top / 100% 28px repeat-y;
+}
+.boarding-open {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+}
+.boarding-content {
+  position: relative;
+  pointer-events: none;
+  padding: 20px 20px 14px;
+  flex: 1;
+  min-width: 0;
+}
+.boarding-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 16px;
+}
+.boarding-label {
+  display: block;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ticket-muted);
+}
+.boarding-title {
+  font-family: var(--font-pixel-hackers), monospace;
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.boarding-description {
+  margin-top: 8px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--ticket-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.boarding-repo, .boarding-review {
+  margin-top: 10px;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ticket-muted);
+  overflow-wrap: anywhere;
+}
+.boarding-data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin-top: 20px;
+}
+.boarding-data strong {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.boarding-links {
+  position: relative;
+  pointer-events: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 20px;
+  border-top: 1px solid rgba(36, 26, 14, 0.15);
+}
+.boarding-links > span { margin-right: auto; }
+.boarding-links a, .boarding-links button {
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  color: var(--ticket-text);
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.75rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.boarding-links a:hover, .boarding-links button:hover { color: var(--color-pix-purple); }
+.boarding-stub {
+  position: relative;
+  min-height: 228px;
+}
+.boarding-stub-paper {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 228px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 10px 16px 16px;
+  border: 0;
+  /* Paper (with the punched notches) lives on the animated layer so the
+     whole stub tears away, not just its lettering. */
+  background:
+    radial-gradient(circle at 0 0, transparent 9px, var(--ticket-paper) 9.5px) top / 100% 51% no-repeat,
+    radial-gradient(circle at 0 100%, transparent 9px, var(--ticket-paper) 9.5px) bottom / 100% 51% no-repeat;
+  color: var(--ticket-text);
+  transform-origin: bottom left;
+  transition: transform 180ms ease-out, filter 180ms ease-out, opacity 180ms ease-out;
+}
+.boarding-stub[data-cutting="true"] .boarding-stub-paper {
+  /* Keep the paper and cut track aligned until the cut completes. */
+  transform: none;
+}
+.boarding-stub-action { cursor: pointer; }
+.boarding-stub-action:hover { color: var(--color-pix-purple); }
+.boarding-stub-caption {
+  writing-mode: vertical-rl;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.boarding-stub-arrow { font-size: 1.4rem; line-height: 1; }
+.boarding-seam {
+  position: absolute;
+  left: -14px;
+  top: 10px;
+  bottom: 10px;
+  width: 28px;
+  z-index: 2;
+  cursor: url("/cursor-scissors.svg") 12 19, crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.boarding-seam::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 13px;
+  border-left: 2px dashed rgba(36, 26, 14, 0.4);
+}
+.boarding-cut-line {
+  position: absolute;
+  left: 13px;
+  top: 0;
+  width: 2px;
+  height: calc(var(--cut-progress) * 100%);
+  background: var(--color-pix-purple);
+}
+.boarding-scissors {
+  position: absolute;
+  top: clamp(0px, calc(var(--cut-progress) * 100% - 12px), calc(100% - 24px));
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--ticket-paper);
+  color: var(--ticket-text);
+  font-size: 1.1rem;
+  transform: rotate(90deg);
+}
+.boarding-stub[data-torn="true"] .boarding-stub-paper {
+  animation: boarding-stub-detach 420ms cubic-bezier(0.4, 0, 0.8, 0.5) forwards;
+  pointer-events: none;
+}
+@keyframes boarding-stub-detach {
+  0% { transform: rotate(2deg); opacity: 1; }
+  35% { transform: translate(8px, 4px) rotate(6deg); opacity: 1; }
+  100% { transform: translate(24px, 36px) rotate(16deg); opacity: 0; }
+}
+.boarding-stub[data-torn="true"] .boarding-seam {
+  visibility: hidden;
+  pointer-events: none;
+}
+.boarding-stub[data-locked="true"] .boarding-seam { pointer-events: none; }.boarding-stub-edge {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 228px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 10px 16px 16px;
+  border-left: 2px solid var(--ticket-paper);
+  /* Paper background identical to the cuttable stub, minus the notches:
+     the torn edge is what signals "already submitted". */
+  background: var(--ticket-paper);
+}
+.boarding-open:focus-visible,
+.boarding-links a:focus-visible,
+.boarding-links button:focus-visible,
+.boarding-stub-action:focus-visible {
+  outline: 3px solid var(--color-pix-purple);
+  outline-offset: -3px;
+}
+@media (max-width: 400px) {
+  .boarding-pass { grid-template-columns: minmax(0, 1fr) 62px; }
+  .boarding-content { padding: 16px 14px 12px; }
+  .boarding-links { padding: 10px 14px; }
+  .boarding-data { gap: 10px 16px; }
+  .boarding-stub-paper > .boarding-label { font-size: 0.55rem; letter-spacing: 0.04em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boarding-stub-paper { transition: none; }
+  .boarding-stub[data-cutting="true"] .boarding-stub-paper {
+    transform: none;
+    filter: none;
+  }
+  .boarding-stub[data-torn="true"] .boarding-stub-paper {
+    animation: none;
+    transform: none;
+    opacity: 0;
+  }
+}
