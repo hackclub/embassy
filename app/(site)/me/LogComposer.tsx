@@ -52,6 +52,9 @@ function ComposerForm({
   const [content, setContent] = useState("");
   const [title, setTitle] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
+  const [selectedProject, setSelectedProject] = useState(
+    projectId ?? projects?.[0]?.id ?? "",
+  );
   const contentId = useId();
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const len = content.trim().length;
@@ -79,16 +82,14 @@ function ComposerForm({
   return (
     <section className="jrnl-sheet" aria-label="Build journal entry">
       <div className="jrnl-meta">
-        {projectId ? (
-          <input type="hidden" name="projectId" value={projectId} />
-        ) : null}
         {projects && projects.length > 0 && (
           <label className="jrnl-for">
             <span className="jrnl-meta-label">Journaling for</span>
             <select
               name="projectId"
               required
-              defaultValue={projects[0]!.id}
+              value={selectedProject}
+              onChange={(e) => setSelectedProject(e.target.value)}
               className="jrnl-project"
             >
               {projects.map((p) => (
@@ -116,6 +117,7 @@ function ComposerForm({
       </div>
 
       <form action={action} className="jrnl-form" noValidate>
+        <input type="hidden" name="projectId" value={selectedProject} />
         <div className="jrnl-doc">
           <label htmlFor={`${contentId}-header`} className="jrnl-meta-label">
             Entry title
