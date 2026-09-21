@@ -9,5 +9,8 @@ export default function SiteHeaderGate({
 }) {
   const pathname = usePathname() ?? "";
   if (pathname.startsWith("/admin")) return null;
+  // Landing rework: hide header on `/` for now.
+  if (pathname === "/") return null;
   return <>{children}</>;
 }
+
