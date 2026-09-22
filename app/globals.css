@@ -353,6 +353,64 @@ body {
   background: #002d18;
   color: var(--govuk-white);
 }
+
+/* ---- Embassy landing page ---- */
+.embassy-home {
+  --embassy-ink: #17152f;
+  --embassy-purple: #7d3bff;
+  --embassy-lilac: #e9d7ff;
+  --embassy-yellow: #ffee55;
+  position: relative;
+  overflow: hidden;
+  background: var(--embassy-ink);
+  color: var(--embassy-ink);
+  font-family: var(--font-polysans), sans-serif;
+}
+.embassy-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: .1;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+.embassy-hero { min-height: min(920px, 100svh); position: relative; overflow: hidden; padding: 28px 5vw 34px; color: var(--embassy-ink); background: #fffbf1; }
+.embassy-hero::before { content: ""; position: absolute; inset: 0; opacity: .12; background-image: linear-gradient(rgba(23,21,47,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(23,21,47,.12) 1px, transparent 1px); background-size: 34px 34px; mask-image: linear-gradient(90deg, #000, transparent 80%); }
+.embassy-hero__content { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); gap: clamp(24px, 4vw, 60px); align-items: center; max-width: 1220px; margin: 10vh auto 0; }
+.embassy-hero h1 { max-width: 780px; margin: 18px 0 28px; font-family: var(--font-polysans), sans-serif; font-size: clamp(4.7rem, 10.5vw, 9rem); line-height: .82; letter-spacing: -.08em; color: var(--embassy-ink); }
+.embassy-hero__intro { max-width: 620px; margin-top: 20px; color: rgba(23,21,47,.76); font-size: clamp(1.25rem, 2.2vw, 2rem); line-height: 1.08; }
+.embassy-hero__art { position: relative; display: flex; justify-content: flex-end; align-items: center; min-height: 500px; }
+.embassy-hero__art img { position: relative; z-index: 1; width: min(100%, 380px); height: auto; filter: drop-shadow(18px 25px 0 rgba(0,0,0,.3)); }
+.embassy-section { position: relative; padding: clamp(72px, 10vw, 150px) 5vw; }
+.embassy-section__body { max-width: 1080px; margin: auto; }
+.embassy-two-col { display: grid; grid-template-columns: .85fr 1fr; gap: clamp(40px, 10vw, 150px); align-items: start; }
+.embassy-section h2 { margin: 0; font-size: clamp(3.6rem, 8vw, 8rem); line-height: .86; letter-spacing: -.08em; }
+.embassy-section h2 span { color: var(--embassy-purple); }
+.embassy-section p { max-width: 560px; margin: 0 0 20px; font-size: 1.05rem; line-height: 1.55; }
+.embassy-lede { font-size: clamp(1.3rem, 2.2vw, 1.85rem) !important; line-height: 1.1 !important; }
+.embassy-section, .embassy-section--cream, .embassy-section--ink, .embassy-section--yellow, .embassy-section--lavender, .embassy-section--white { color: var(--embassy-ink); background: #fffbf1; }
+.embassy-steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 34px; margin-top: 64px; border-top: 1px solid rgba(23,21,47,.25); }
+.embassy-step { display: grid; grid-template-columns: 45px 1fr; gap: 14px; padding: 23px 0 25px; border-bottom: 1px solid rgba(23,21,47,.25); }
+.embassy-step__number { color: var(--embassy-yellow); font: 700 14px var(--font-inconsolata), monospace; }
+.embassy-step h3 { margin: 0 0 8px; font-size: 1.35rem; }
+.embassy-step p { margin: 0; color: rgba(23,21,47,.7); font-size: .95rem; }
+.embassy-faqs { border-top: 1px solid rgba(23,21,47,.3); }
+.embassy-faqs details { border-bottom: 1px solid rgba(23,21,47,.3); }
+.embassy-faqs summary { display: grid; grid-template-columns: 40px 1fr 24px; gap: 10px; align-items: center; padding: 18px 0; cursor: pointer; list-style: none; font-size: 1.1rem; }
+.embassy-faqs summary::-webkit-details-marker { display: none; }
+.embassy-faqs summary > span { color: var(--embassy-purple); font: 700 12px var(--font-inconsolata), monospace; }
+.embassy-faqs summary b { font-size: 1.4rem; font-weight: 400; text-align: right; transition: transform .2s ease; }
+.embassy-faqs details[open] summary b { transform: rotate(45deg); }
+.embassy-faqs details p { margin: 0 0 22px 50px; max-width: 570px; color: rgba(23,21,47,.7); }
+@media (max-width: 760px) {
+  .embassy-hero { min-height: auto; padding-bottom: 90px; }
+  .embassy-hero__content, .embassy-two-col { grid-template-columns: 1fr; }
+  .embassy-hero__content { margin-top: 75px; }
+  .embassy-hero__art { min-height: 390px; margin-top: 8px; }
+  .embassy-hero__art img { width: min(78vw, 350px); }
+  .embassy-steps { grid-template-columns: 1fr; margin-top: 42px; }
+}
 .start-now--green:focus-visible {
   color: var(--govuk-black);
 }

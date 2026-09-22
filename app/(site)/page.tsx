@@ -1,136 +1,61 @@
 import Image from "next/image";
-import Link from "next/link";
-import FadeIn from "../components/FadeIn";
-import Feedback from "../components/Feedback";
-import home from "../../content/home.json";
 
-const SLACK_URL = "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
+const steps = [
+  ["01", "Get an idea", "An ID, a login screen, an NFC badge, or anything else about identity."],
+  ["02", "Start building", "Sketch it, plan it, or open your editor and make the first thing."],
+  ["03", "Log your hours", "Hackatime keeps track of the time you spend making your project."],
+  ["04", "Ship it", "Submit from your Embassy profile when your project is ready to travel."],
+  ["05", "We review", "Real humans look at every project and send you notes if it needs another pass."],
+  ["06", "Get your papers", "Approved projects earn a Hack Club Passport and/or ID, mailed to your door."],
+] as const;
 
-type FaqItem = { q: string; desc: string };
-type FeaturedItem = { title: string; desc: string; href: string; img: string };
-
-const faqLinks: FaqItem[] = [
-  {
-    q: "What do I have to build?",
-    desc: "Spend 7 hours building something around identity — an ID, a login, an NFC badge, whatever excites you.",
-  },
-  {
-    q: "How do I submit?",
-    desc: "Submit from your Embassy profile (/me). Real humans read every project, so please be patient.",
-  },
-  {
-    q: "What do I get?",
-    desc: "Approved projects earn a real Hack Club Passport and/or ID, mailed to your door. It works with Attend at events.",
-  },
-];
-
-const featuredItems: FeaturedItem[] = [
-  {
-    title: "Your Embassy profile",
-    desc: "Track projects, hours, and submissions from /me.",
-    href: "/me",
-    img: "/passport.png",
-  },
-  {
-    title: "Meet Heidi",
-    desc: "The Embassy mascot — she stamps passports.",
-    href: SLACK_URL,
-    img: "/heidi.png",
-  },
-  {
-    title: "The Passport",
-    desc: "A real Hack Club Passport, mailed to your door.",
-    href: SLACK_URL,
-    img: "/embassy-passport.png",
-  },
-];
+const faqs = [
+  ["What do I have to build?", "Anything that explores identity. Make an ID system, a login flow, a badge reader, a passport generator, or something nobody has thought of yet."],
+  ["How much time do I need?", "Spend 7 hours building. Those hours can be on one project or spread across a few experiments."],
+  ["Can beginners participate?", "Absolutely. Embassy is for learning by making, so your first project is welcome here."],
+  ["How do I submit?", "Create or update your project from your Embassy profile at /me, then submit it for review."],
+  ["What do I get?", "Approved projects earn a real Hack Club Passport and/or ID, mailed to your door. It also works with Attend at Hack Club events."],
+  ["Is this free?", "Yes. Embassy is a Hack Club program, and there is no cost to participate or receive an approved reward."],
+  ["When will my reward arrive?", "After review, we prepare and mail your reward. It may take a little while—this is a tiny operation run by real humans."],
+  ["I have another question…", "Come say hi in the Hack Club Slack or email passports@hackclub.com. We would love to hear from you."],
+] as const;
 
 export default function Home() {
   return (
-    <div className="pb-12">
-      <FadeIn className="mx-auto max-w-5xl px-5 pt-24 md:pt-28">
-        <section>
-          <h1 className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-            Apply for your <span className="font-hc text-hc">hackclub</span> ID
-          </h1>
+    <div className="embassy-home">
+      <div className="embassy-grain" aria-hidden="true" />
+      <header className="embassy-hero" id="top">
+        <div className="embassy-hero__content">
+          <div className="embassy-hero__copy">
+            <h1>your identity, but real</h1>
+            <p className="embassy-hero__intro">Build things around identity, ship them, and earn a physical Hack Club Passport or ID. It works with Attend for checking in at Hack Club events, or you can keep it as a keepsake. Doesn&apos;t hurt :D</p>
+          </div>
+          <div className="embassy-hero__art">
+            <Image src="/embassy-passport.png" alt="A pixel-art Hack Club Passport" width={550} height={590} priority />
+          </div>
+        </div>
+      </header>
 
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-govuk-grey-4">
-            {home.heroIntro}
-          </p>
-
-          <div className="mt-8">
-            <Link
-              href={SLACK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="govuk-button govuk-button--start no-underline"
-            >
-              Start now
-            </Link>
+      <main>
+        <section className="embassy-section embassy-section--cream" id="about">
+          <div className="embassy-section__body embassy-two-col">
+            <h2>what is<br /><span>Embassy?</span></h2>
+            <div><p className="embassy-lede">Embassy is a build-to-earn program for curious hackers. Make something about identity, submit it for review, and earn a real Hack Club Passport and/or ID.</p></div>
           </div>
         </section>
 
-        <hr className="section-rule" />
-
-        <section className="grid grid-cols-1 gap-10 md:grid-cols-3">
-          <div className="md:col-span-2">
-            <h2 className="text-xl font-bold">FAQs</h2>
-            <p className="mt-1 text-sm text-govuk-text-muted">
-              {home.faqSectionIntro}
-            </p>
-            <ul className="mt-4 space-y-5">
-              {faqLinks.map((item) => (
-                <li key={item.q}>
-                  <p className="text-base font-bold text-govuk-blue">
-                    {item.q}
-                  </p>
-                  <p className="mt-1 text-sm text-govuk-text-muted">
-                    {item.desc}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h2 className="text-xl font-bold">Featured</h2>
-            <p className="mt-1 text-sm text-govuk-text-muted">
-              {home.featuredSectionIntro}
-            </p>
-            <div className="mt-4">
-              {featuredItems.map((item) => (
-                <div key={item.title} className="gem-c-image-card">
-                  <div className="gem-c-image-card__image-wrapper">
-                    <Image
-                      src={item.img}
-                      alt=""
-                      width={90}
-                      height={90}
-                      className="gem-c-image-card__image"
-                    />
-                  </div>
-                  <div className="gem-c-image-card__text-wrapper">
-                    <h3 className="gem-c-image-card__title">
-                      <Link
-                        href={item.href}
-                        className="text-base font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
-                      >
-                        {item.title}
-                      </Link>
-                    </h3>
-                    <p className="gem-c-image-card__description">{item.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+        <section className="embassy-section embassy-section--ink" id="how">
+          <div className="embassy-section__body"><h2>how it <span>works</span></h2><div className="embassy-steps">{steps.map(([number, title, body]) => <div className="embassy-step" key={number}><span className="embassy-step__number">{number}</span><div><h3>{title}</h3><p>{body}</p></div></div>)}</div></div>
         </section>
 
-        <hr className="section-rule" />
+        <section className="embassy-section embassy-section--yellow" id="hours">
+          <div className="embassy-section__body embassy-two-col embassy-two-col--wide"><h2><span>7</span><br />hours</h2><div><p className="embassy-lede">Seven hours is enough to make something worth showing someone.</p><p>Code for seven hours, on a single project or across a handful of experiments, and you can submit. Build a game about a philosophical fridge. Make a badge that opens your bedroom door. Design a new way for your friends to sign in.</p><p>The point is not to build the most important thing. It is to build the thing you cannot stop thinking about.</p></div></div>
+        </section>
 
-        <Feedback />
-      </FadeIn>
+        <section className="embassy-section embassy-section--lavender" id="faq">
+          <div className="embassy-section__body embassy-two-col"><h2>questions<span>?</span></h2><div className="embassy-faqs">{faqs.map(([question, answer], index) => <details key={question}><summary><span>{String(index + 1).padStart(2, "0")}</span>{question}<b>+</b></summary><p>{answer}</p></details>)}</div></div>
+        </section>
+      </main>
     </div>
   );
 }
-
