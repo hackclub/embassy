@@ -61,5 +61,28 @@ export default function FooterDither() {
     };
   }, []);
 
-  return <div ref={rootRef} className="absolute inset-0" aria-hidden="true" />;
+  // The dither already fades out toward the bottom (topFade fills the top and
+  // releases as it descends), so clearing the last stretch of it reads as a
+  // continuation of that same gradient rather than as a panel behind the text.
+  //
+  // This is what makes the copy readable: the particles and the footer text are
+  // both #fffbf1, so any speck landing on a glyph erases it. A text-shadow halo
+  // was tried first and does not survive `text-sm` uppercase with wide tracking
+  // at leading-[2] — the halos of neighbouring lines merge into a smudge, and
+  // "NEXT.JS" still lost letters. Clearing the dither is size-independent.
+  return (
+    <div
+      ref={rootRef}
+      className="absolute inset-0"
+      style={{
+        // Fades the texture out across the band the footer copy sits in. Tuned
+        // so the fade completes at 58% of the footer: the copy is pushed to the
+        // bottom by `mt-auto` and starts around half way down, so clearing only
+        // the last 15% left its first lines sitting in the dither.
+        maskImage: "linear-gradient(to bottom, #000 0%, #000 30%, transparent 58%)",
+        WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 30%, transparent 58%)",
+      }}
+      aria-hidden="true"
+    />
+  );
 }
