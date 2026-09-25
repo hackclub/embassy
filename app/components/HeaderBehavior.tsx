@@ -34,86 +34,11 @@ export default function HeaderBehavior() {
       });
     }
 
-    const nav = document.querySelector(".header-links");
-    if (nav instanceof HTMLElement) {
-      const navEl = nav;
-      navEl.style.position = "relative"; // offsetParent for the indicator
-      const reduced = window
-        .matchMedia("(prefers-reduced-motion: reduce)")
-        .matches;
-      const TR = reduced
-        ? "none"
-        : "transform 140ms cubic-bezier(0.2, 0, 0, 1), width 140ms cubic-bezier(0.2, 0, 0, 1), height 140ms cubic-bezier(0.2, 0, 0, 1), opacity 90ms ease-out";
-      const indicator = document.createElement("div");
-      indicator.className = "nav-hover-indicator";
-      indicator.setAttribute("aria-hidden", "true");
-      Object.assign(indicator.style, {
-        position: "absolute",
-        top: "0",
-        left: "0",
-        width: "0",
-        height: "0",
-        opacity: "0",
-        pointerEvents: "none",
-        background: "#000000",
-        transition: TR,
-      } satisfies Partial<CSSStyleDeclaration>);
-      navEl.appendChild(indicator);
-      let shown = false;
-      let current: HTMLElement | null = null;
-
-      const apply = (link: HTMLElement) => {
-        indicator.style.transform = `translate(${link.offsetLeft}px, ${link.offsetTop}px)`;
-        indicator.style.width = `${link.offsetWidth}px`;
-        indicator.style.height = `${link.offsetHeight}px`;
-      };
-
-      const HOVER_CLASS = "nav-link-hover";
-
-      const clearHoverClass = () => {
-        navEl
-          .querySelectorAll<HTMLElement>(`.nav-link.${HOVER_CLASS}`)
-          .forEach((el) => el.classList.remove(HOVER_CLASS));
-      };
-
-      const onOver = (e: Event) => {
-        const t = e.target;
-        const link =
-          t instanceof Element
-            ? (t.closest("a") as HTMLElement | null)
-            : null;
-        if (!link || !navEl.contains(link)) return;
-        if (link === current) return;
-        current = link;
-        clearHoverClass();
-        link.classList.add(HOVER_CLASS);
-        if (!shown) {
-          indicator.style.transition = "none";
-          apply(link);
-          void indicator.offsetWidth;
-          indicator.style.transition = TR;
-          indicator.style.opacity = "1";
-          shown = true;
-        } else {
-          apply(link);
-        }
-      };
-
-      const onLeave = () => {
-        shown = false;
-        current = null;
-        clearHoverClass();
-        indicator.style.opacity = "0";
-      };
-
-      navEl.addEventListener("pointerover", onOver);
-      navEl.addEventListener("pointerleave", onLeave);
-      cleanups.push(() => {
-        navEl.removeEventListener("pointerover", onOver);
-        navEl.removeEventListener("pointerleave", onLeave);
-        indicator.remove();
-      });
-    }
+    // The nav used to run a JS sliding black indicator behind the links and
+    // recolour the hovered label yellow. Both are gone: the indicator was a
+    // large moving block that read as a glitch on the dark header, and the
+    // yellow label sat on the black at a contrast that failed on cream. Hover is
+    // now pure CSS (an underline), so there is nothing to attach listeners for.
 
     if (menuToggle && menu) {
       function openMenu() {

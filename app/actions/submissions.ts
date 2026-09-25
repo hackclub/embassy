@@ -175,14 +175,18 @@ export async function retryAriSendAction(
 
   const submission = await prisma.submission.findFirst({
     where: { projectId, userId: user.id, status: "SUBMITTED" },
-    select: { id: true, ariSubmissionId: true },
+    select: { id: true },
   });
   if (!submission) return { error: "No pending submission found." };
-  if (submission.ariSubmissionId) return { ok: "Already with Ari." };
 
+  // Not a no-op when the ship is already with Ari. A maker whose repo was
+  // private or mistyped gets auto-rejected, and the only fix is to correct the
+  // links — which has to reach Ari or it changes nothing. sendSubmissionToAri
+  // marks it as an update and refuses once a decision is final.
   const sent = await sendSubmissionToAri(submission.id);
   revalidatePath("/me");
-  return sent.ok
-    ? { ok: "Sent to Ari. Review is underway." }
-    : { error: `Ari still can't take it (${sent.error}).` };
+  if (!sent.ok) return { error: `Ari still can't take it (${sent.error}).` };
+  return sent.updated
+    ? { ok: "Sent your updated details to Ari." }
+    : { ok: "Sent to Ari. Review is underway." };
 }

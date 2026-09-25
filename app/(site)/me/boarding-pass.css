@@ -37,13 +37,6 @@
   flex: 1;
   min-width: 0;
 }
-.boarding-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 12px;
-  margin-bottom: 16px;
-}
 .boarding-label {
   display: block;
   font-family: var(--font-inconsolata), monospace;
@@ -72,13 +65,64 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.boarding-repo, .boarding-review {
+.boarding-repo {
   margin-top: 10px;
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.75rem;
   line-height: 1.5;
   color: var(--ticket-muted);
   overflow-wrap: anywhere;
+}
+
+/* Errors and receipts on the card, in the ticket's own idiom: a bordered slip
+   in the same red the cream receipt dialog uses, rather than bare red text
+   floating on the pass. Previously these were unboxed <strong> text, which read
+   as a different component entirely. */
+.boarding-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1.5px solid #a12622;
+  background: rgba(161, 38, 34, 0.06);
+  color: #a12622;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.boarding-error p { margin: 0; }
+.boarding-error strong { font-weight: 700; }
+.boarding-error button {
+  justify-self: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #a12622;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.boarding-error button:hover:not(:disabled) { color: var(--ticket-text); }
+.boarding-error button:disabled { cursor: progress; opacity: 0.6; }
+.boarding-error button:focus-visible {
+  outline: 2px solid #a12622;
+  outline-offset: 2px;
+}
+
+/* The success counterpart: same slip, no alarm colour. */
+.boarding-note {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1.5px dashed var(--ticket-muted);
+  color: var(--ticket-muted);
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 .boarding-data {
   display: flex;
@@ -94,6 +138,21 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+/* The printed barcode at the foot of the pass. Decorative: it encodes nothing,
+   so it is aria-hidden in the markup and never focusable. */
+.boarding-barcode {
+  display: flex;
+  align-items: stretch;
+  height: 28px;
+  /* Bounded so the symbol keeps its proportions and always leaves clear paper
+     to the right, instead of running into the perforation on a narrow card. */
+  max-width: 55%;
+  margin: 0 20px 14px;
+  opacity: 0.9;
+}
+.boarding-bar { background: var(--ticket-text); }
+.boarding-gap { background: none; }
+
 .boarding-links {
   position: relative;
   pointer-events: none;

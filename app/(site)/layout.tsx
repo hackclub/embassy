@@ -3,6 +3,7 @@ import HeaderHeightProbe from "../components/HeaderHeightProbe";
 import Footer from "../components/Footer";
 import SiteHeaderGate from "../components/SiteHeaderGate";
 import SiteMain from "../components/SiteMain";
+import PassportLogoIntro from "../components/PassportLogoIntro";
 
 export default function SiteLayout({
   children,
@@ -28,6 +29,10 @@ export default function SiteLayout({
           hand-copied numbers going stale. */}
       <SiteMain>{children}</SiteMain>
       <Footer />
+      {/* Site-wide, so a refresh plays the same intro everywhere and the header
+          logo is the only resting mark. The landing page used to mount its own
+          copy, which put a second logo in the same corner. */}
+      <PassportLogoIntro />
     </>
   );
 }

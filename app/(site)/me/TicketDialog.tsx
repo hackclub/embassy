@@ -15,20 +15,17 @@
 export default function TicketDialog({
   variant,
   title,
-  reference,
   label,
   onClose,
   children,
 }: {
   /**
-   * project — the standard receipt: new project, submit, edit, reviewer's note
+   * project — the standard receipt: new project, submit, edit
    * paper   — the build-log sheet, which draws its own close and no title
    */
   variant: "project" | "paper";
   /** Omitted for the paper sheet, which supplies its own header. */
   title?: React.ReactNode;
-  /** Receipt strip above the title. Omit to leave it off. */
-  reference?: string;
   label: string;
   onClose: () => void;
   children: React.ReactNode;
@@ -46,11 +43,6 @@ export default function TicketDialog({
       aria-label={label}
       onClick={(e) => e.stopPropagation()}
     >
-      {reference && (
-        <div className="project-ticket-meta">
-          <span className="project-ticket-reference">{reference}</span>
-        </div>
-      )}
       {title && (
         <div className="gl-head">
           <h2 className="gl-title">{title}</h2>

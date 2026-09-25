@@ -22,3 +22,38 @@ export function imagePublicBase(): string | null {
   if (!origin) return null;
   return `${origin.replace(/\/+$/, "")}/api/images`;
 }
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]", "::1"]);
+
+/**
+ * Re-point a stored image URL at the current public base, if it needs it.
+ *
+ * Uploaded URLs bake in whatever origin existed at upload time, so they go stale
+ * the moment the app moves (localhost -> production) and nothing rewrites them.
+ * The result is a ship whose thumbnail only resolves on the machine that made
+ * it — and for Ari, which fetches from elsewhere, it is simply a 404.
+ *
+ * Deliberately narrow: only loopback origins are rewritten. A non-loopback URL
+ * is either already correct or deliberately hosted elsewhere (R2_PUBLIC_URL
+ * pointed at a public domain), and rewriting those would break working images.
+ * Unparseable or non-loopback URLs are returned untouched.
+ */
+export function resolvePublicImageUrl(url: string | null | undefined): string | null | undefined {
+  if (!url) return url;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  if (!LOOPBACK.has(parsed.hostname)) return url;
+
+  const base = imagePublicBase();
+  if (!base) return url;
+
+  // Keep the object key, drop the stale origin. The key is whatever follows
+  // "/api/images", which is the path this app's own proxy serves.
+  const key = parsed.pathname.replace(/^\/+/, "").replace(/^api\/images\/?/, "");
+  return key ? `${base}/${key}` : url;
+}

@@ -163,9 +163,13 @@ export default async function MeHome({
                 <NewProjectButton />
               </div>
             </div>
+            {/* One column until there is genuinely room for two. At the old
+                `sm` breakpoint (640px) a tablet squeezed each pass to ~300px,
+                which broke the boarding-pass layout in half; a stacked card
+                keeps the full width of the screen instead. */}
             <div>
               {projectCount === 0 ? null : (
-                <div className="grid min-w-0 gap-5 sm:grid-cols-2">
+                <div className="grid min-w-0 gap-5 lg:grid-cols-2">
                   {projectCards.map((project) => (
                     <ProjectCard key={project.id} project={project} />
                   ))}

@@ -2,7 +2,7 @@
 // Set ADMIN_BYPASS=true to make every admin page, dashboard and server
 // action accessible without signing in. Never enable in production.
 
-export const BYPASS_USER_ID = "dev-admin-bypass";
+export const BYPASS_USER_ID = "cmu5z5we60000lbgqogqg2cxe";
 export const BYPASS_USER = {
   id: BYPASS_USER_ID,
   name: "Dev Admin",

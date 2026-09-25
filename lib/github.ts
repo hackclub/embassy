@@ -13,16 +13,12 @@
  * resolve to `null` and the card simply renders without GitHub metadata.
  */
 
-export type RepoLanguage = { name: string; share: number };
-
 export type RepoMeta = {
   owner: string;
   repo: string;
-  stars: number;
   description: string | null;
   isPrivate: boolean;
   htmlUrl: string;
-  languages: RepoLanguage[];
 };
 
 const FRESH_MS = 30 * 60 * 1000;
@@ -81,38 +77,22 @@ async function fetchRepo(
   );
   if (!data) return null;
 
-  const stars =
-    typeof data.stargazers_count === "number" ? data.stargazers_count : 0;
   const htmlUrl =
     typeof data.html_url === "string" ? data.html_url : `https://github.com/${owner}/${repo}`;
 
-  let languages: RepoLanguage[] = [];
-  if (typeof data.languages_url === "string") {
-    const langs = await ghFetch<Record<string, number>>(data.languages_url);
-    if (langs) {
-      const total = Object.values(langs).reduce((a, b) => a + b, 0);
-      languages = Object.entries(langs)
-        .sort(([, a], [, b]) => b - a)
-        .slice(0, 3)
-        .filter(([name]) => typeof name === "string")
-        .map(([name, bytes]) => ({
-          name,
-          share: total > 0 ? (bytes / total) * 100 : 0,
-        }));
-    }
-  }
-
+  // One request, not two. Languages used to be read from data.languages_url,
+  // but nothing displayed them, so it was a second rate-limited GitHub call per
+  // uncached repo spent on data we threw away. The repo payload already carries
+  // everything the card uses.
   return {
     owner,
     repo,
-    stars,
     description:
       typeof data.description === "string" && data.description.trim()
         ? data.description.trim()
         : null,
     isPrivate: Boolean(data.private),
     htmlUrl,
-    languages,
   };
 }
 

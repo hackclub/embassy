@@ -2,12 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import HeaderBehavior from "./HeaderBehavior";
-
-type NavLink = { label: string; href: string; external?: boolean };
-
-function linkClasses() {
-  return "nav-link text-base text-black tracking-wide font-semibold";
-}
+import HeaderNav, { type NavLink } from "./HeaderNav";
 
 export default async function Header() {
   const user = await getCurrentUserWithRole();
@@ -35,89 +30,24 @@ export default async function Header() {
             className="header-glider text-black inline-flex items-center transition-opacity hover:opacity-70"
             aria-label="Home"
           >
-            {/* The passport mark, not a wordmark: it stays legible at header
-                size where "Embassy" in the pixel face would not. */}
+            {/* The wordmark, not the passport mark. PassportLogoIntro flies the
+                passport mark into this corner on load and this cross-fades up in
+                its place, so the header slot has to hold the resting mark — and
+                holding it here (rather than as a second fixed overlay) keeps the
+                two aligned without duplicating the header's padding. */}
             <Image
-              src="/embassy-passport.png"
+              src="/embassy-logo.png"
               alt="Embassy"
-              width={650}
-              height={690}
+              width={1510}
+              height={590}
               priority
-              className="h-18 w-auto"
+              className="h-14 w-auto"
             />
           </Link>
 
-          <nav className="hidden md:flex gap-8 header-links">
-            {links.map((link) =>
-              link.external || link.href.startsWith("mailto:") ? (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  {...(link.external
-                    ? { target: "_blank", rel: "noopener noreferrer" }
-                    : {})}
-                  className={linkClasses()}
-                >
-                  {link.label}
-                </a>
-              ) : (
-                <Link
-                  key={link.label}
-                  href={link.href}
-                  className={linkClasses()}
-                >
-                  {link.label}
-                </Link>
-              ),
-            )}
-          </nav>
-
-          <button
-            type="button"
-            id="menu-toggle"
-            className="mobile-menu-btn md:hidden ml-auto flex flex-col justify-center items-center w-10 h-10 gap-1.5 text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-black"
-            aria-expanded="false"
-            aria-label="Open menu"
-            aria-controls="mobile-menu"
-          >
-            <span className="mobile-menu-btn__line" aria-hidden="true"></span>
-            <span className="mobile-menu-btn__line" aria-hidden="true"></span>
-            <span className="mobile-menu-btn__line" aria-hidden="true"></span>
-          </button>
+          <HeaderNav links={links} />
         </div>
       </header>
-      <div
-        id="mobile-menu"
-        className="mobile-menu fixed inset-0 z-20 bg-black font-inconsolata"
-        aria-hidden="true"
-        role="dialog"
-        aria-label="Main menu"
-      >
-        <nav className="mobile-menu__nav flex flex-col justify-center min-h-full px-8 py-24 gap-6">
-          {links.map((link) =>
-            link.external || link.href.startsWith("mailto:") ? (
-              <a
-                key={link.label}
-                href={link.href}
-                {...(link.external
-                  ? { target: "_blank", rel: "noopener noreferrer" }
-                  : {})}
-                className="mobile-menu__link"
-              >
-                {link.label}
-              </a>
-            ) : (
-              <Link
-                key={link.label}
-                href={link.href}
-                className="mobile-menu__link"
-              >
-                {link.label}
-              </Link>
-            ),
-          )}
-        </nav>
-      </div>
       <HeaderBehavior />
     </>
   );

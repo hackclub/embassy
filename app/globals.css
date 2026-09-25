@@ -1531,18 +1531,12 @@ details[open] .faq-answer {
 .gl-modal--journal .gl-error {
   color: var(--color-pix-magenta);
 }
-/* Edit-project receipt. Scoped separately so journal and boarding cards stay intact. */
+/* Project receipt. Scoped separately so journal and boarding cards stay intact. */
 .gl-modal.gl-modal--ticket {
   max-width: 38rem;
   padding: 32px clamp(20px, 5vw, 36px);
   background: #fffbf1;
   font-family: var(--font-inconsolata), monospace;
-  /* Punched paper edges; generous padding keeps controls clear of the mask. */
-  mask:
-    radial-gradient(circle at 6px 0, transparent 4px, #000 4.5px)
-      top / 12px 51% repeat-x,
-    radial-gradient(circle at 6px 100%, transparent 4px, #000 4.5px)
-      bottom / 12px 51% repeat-x;
 }
 .project-ticket-meta {
   display: flex;
@@ -2058,35 +2052,12 @@ details[open] .faq-answer {
   position: relative;
   z-index: 1;
 }
-.nav-link:hover,
-.nav-link.nav-link-hover {
-  color: var(--color-pix-yellow);
-}
-
-/* single sliding hover indicator behind the nav links (see HeaderBehavior) */
-.header-links {
-  position: relative;
-}
-.nav-hover-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  opacity: 0;
-  background: #000000;
-  pointer-events: none;
-  transition:
-    transform 140ms cubic-bezier(0.2, 0, 0, 1),
-    width 140ms cubic-bezier(0.2, 0, 0, 1),
-    height 140ms cubic-bezier(0.2, 0, 0, 1),
-    opacity 90ms ease-out;
-}
-.header-over-dark .nav-hover-indicator {
-  /* !important: the JS sets a black background inline so the block works
-     even without this stylesheet's class rule; only the dark-side recolor
-     needs to win over the inline value */
-  background: var(--color-pix-ink) !important;
+/* Hover is an underline only. The old treatment — a sliding black block plus a
+   yellow label — was unreadable against the dark header and low-contrast on
+   cream. An underline keeps the link obviously interactive without a fill. */
+.nav-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .header-over-dark .nav-link {
@@ -2097,10 +2068,6 @@ details[open] .faq-answer {
 }
 body.menu-open .header-glider {
   color: var(--color-pix-ink);
-}
-.header-over-dark .nav-link:hover,
-.header-over-dark .nav-link.nav-link-hover {
-  color: var(--color-pix-purple) !important;
 }
 .header-over-dark .mobile-menu-btn__line {
   background-color: #ffffff;
@@ -2152,7 +2119,6 @@ body.menu-open .mobile-menu-btn {
 
 @media (prefers-reduced-motion: reduce) {
   .nav-link,
-  .nav-hover-indicator,
   .mobile-menu-btn__line,
   .mobile-menu,
   .mobile-menu__link {

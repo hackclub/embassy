@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import FadeIn from "../components/FadeIn";
 import Feedback from "../components/Feedback";
-import PassportIntro from "./landing/PassportIntro";
 import home from "../../content/home.json";
 
 const SLACK_URL = "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
@@ -49,7 +48,6 @@ const featuredItems: FeaturedItem[] = [
 export default function Home() {
   return (
     <div className="pb-12">
-      <PassportIntro />
       <FadeIn className="mx-auto max-w-5xl px-5 pt-24 md:pt-28">
         <section>
           <h1 className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">

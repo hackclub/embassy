@@ -39,35 +39,82 @@ for (const s of unsent) {
   }
 }
 
-// 2. Ships already with Ari: refresh the phase our webhook may have missed.
+// 2. Ships already with Ari: reconcile our state with theirs.
 //    Least-recently-synced first, so a backlog drains fairly instead of the
 //    same arbitrary 100 rows being re-read on every run.
 const open = await prisma.submission.findMany({
   where: { status: "SUBMITTED", ariSubmissionId: { not: null } },
-  select: { id: true, ariSubmissionId: true, ariPhase: true },
+  select: {
+    id: true,
+    title: true,
+    ariSubmissionId: true,
+    ariPhase: true,
+    ariDecision: true,
+    creditsAwarded: true,
+  },
   orderBy: [{ ariLastSyncAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
   take: BATCH,
 });
 
+// Why this exists at all: the webhook is the fast path, but it only fires for
+// decisions Ari pushes to us, and an automated rejection (e.g. "repo could not
+// be cloned") arrives as a decided ship without one. Reading only the phase left
+// those rows as SUBMITTED forever, so the card kept saying "under review" for a
+// ship Ari had already thrown out. Ari's status is authoritative either way, so
+// we reconcile from it on a schedule.
 let updated = 0;
+let decided = 0;
+let awaitingApproval = 0;
 for (const s of open) {
   try {
     const status = await client.ships.status({ external_id: s.id });
     const changed = status.phase !== s.ariPhase;
-    // Record contact even when nothing moved, so the ordering above can age
-    // rows out of the batch.
-    await prisma.submission.update({
-      where: { id: s.id },
-      data: { ariPhase: status.phase, ariLastSyncAt: new Date() },
-    });
+
+    const data: Record<string, unknown> = {
+      ariPhase: status.phase,
+      ariLastSyncAt: new Date(),
+    };
+
+    if (status.decision && status.decision !== s.ariDecision) {
+      data.ariDecision = status.decision;
+      if (status.decision === "rejected" || status.decision === "changes") {
+        // Withholding is the safe direction: it moves no money, and a ship Ari
+        // has turned down should stop reading as in review. Matches the note the
+        // webhook path writes when Ari sends no note of its own.
+        data.status = "REJECTED";
+        data.reviewedById = null;
+        data.reviewedAt = new Date();
+        data.reviewReason = "Not approved. See Ari for details.";
+        decided++;
+      } else {
+        // Never award from a cron script. Credits are paid on the webhook, which
+        // has a delivery receipt, a user lock and the accounting guards. If a
+        // ship is approved here the webhook is late or lost, and that is worth
+        // shouting about rather than papering over.
+        awaitingApproval++;
+      }
+    }
+
+    await prisma.submission.update({ where: { id: s.id }, data });
     if (changed) {
       updated++;
       console.log(`ari sync: ${s.id} ${s.ariPhase} -> ${status.phase}`);
+    }
+    if (data.status === "REJECTED") {
+      console.log(`ari sync: ${s.id} "${s.title}" rejected by Ari (no webhook arrived)`);
     }
   } catch (e) {
     console.error(`ari sync: ${s.id} failed:`, e instanceof Error ? e.message : e);
   }
 }
 
-console.log(`ari sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}`);
+if (awaitingApproval > 0) {
+  console.warn(
+    `ari sync: ${awaitingApproval} ship(s) approved in Ari but not settled here. ` +
+      `Check the webhook endpoint is publicly reachable — it carries the credit award.`,
+  );
+}
+console.log(
+  `ari sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}, marked rejected ${decided}`,
+);
 await prisma.$disconnect();

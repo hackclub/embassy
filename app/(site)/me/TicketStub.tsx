@@ -5,12 +5,10 @@ import { advanceTicketCut } from "./ticketCut";
 
 export default function TicketStub({
   title,
-  status,
   pending,
   onCut,
 }: {
   title: string;
-  status: string;
   pending: boolean;
   // A completed tear doesn't have to submit — the card opens a confirmation
   // instead — so a void return is a valid outcome and leaves the stub torn.

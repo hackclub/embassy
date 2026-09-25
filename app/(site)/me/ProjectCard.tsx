@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import LogComposer from "./LogComposer";
@@ -9,7 +9,7 @@ import TicketDialog from "./TicketDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import PixelButton from "./skin/PixelButton";
 import { useBodyScrollLock } from "./useBodyScrollLock";
-import { fmtCount, displayLogTitle, logDateLabel, previewLog } from "./logFormat";
+import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
 import { submitProjectAction, retryAriSendAction, type SubmitFormState } from "@/app/actions/submissions";
 
@@ -34,7 +34,6 @@ export type ProjectCardData = {
   reviewReason: string | null;
   hackatimeHours: number | null;
   ariSendError: string | null;
-  topLanguage?: string | null;
   journalEntries: {
     id: string;
     title: string;
@@ -48,12 +47,52 @@ export type ProjectCardData = {
 
 type Dialog = "journal" | "edit" | "submit" | null;
 
-const STATUS_LABELS: Record<SubmissionStatus, string> = {
-  DRAFT: "draft",
-  SUBMITTED: "under review",
-  ACCEPTED: "accepted",
-  REJECTED: "rejected",
-};
+/**
+ * The printed barcode at the foot of a boarding pass.
+ *
+ * Purely decorative: it carries no data a scanner could read, and it is hidden
+ * from assistive tech so it isn't read out as noise. The pattern is seeded from
+ * the project id, so a given project always draws the same bars — a random one
+ * would visibly reshuffle on every render.
+ */
+function BoardingBarcode({ seed }: { seed: string }) {
+  const bars = useMemo(() => {
+    // FNV-1a to spread the seed, then a small LCG for the bar widths. Both are
+    // deterministic; Math.random() would flicker on every re-render.
+    let h = 0x811c9dc5;
+    for (let i = 0; i < seed.length; i++) {
+      h ^= seed.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    const next = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0);
+
+    // Modelled on Code 128 rather than drawn as even stripes: bars run 1–4
+    // modules wide against a single-module gap, which is what gives a barcode
+    // its irregular rhythm. Even-width bars just read as a barcode-shaped
+    // hatch. The first and last bars are widened to stand in for the start and
+    // stop guards.
+    const out: Array<{ bar: boolean; modules: number }> = [];
+    const RUNS = 21;
+    for (let i = 0; i < RUNS; i++) {
+      const guard = i === 0 || i === RUNS - 1;
+      out.push({ bar: true, modules: guard ? 3 : 1 + (next() % 4) });
+      out.push({ bar: false, modules: 1 });
+    }
+    return out;
+  }, [seed]);
+
+  return (
+    <div className="boarding-barcode" aria-hidden="true">
+      {bars.map((b, i) => (
+        <span
+          key={i}
+          className={b.bar ? "boarding-bar" : "boarding-gap"}
+          style={{ width: `${b.modules * 2}px` }}
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -65,10 +104,6 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
 
   const gh = project.github;
   const blurb = project.description ?? gh?.description ?? null;
-  const entryCount = project.journalEntries.length;
-  const status = project.submissionStatus
-    ? STATUS_LABELS[project.submissionStatus]
-    : "draft";
   const modern = dialog !== null;
 
   const [cutPending, setCutPending] = useState(false);
@@ -143,25 +178,15 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           aria-label={`Open build log for ${project.title}`}
         />
         <div className="boarding-content">
-          <div className="boarding-heading">
-            <span className="boarding-label">Project boarding pass</span>
-            <span className="boarding-label">{status}</span>
-          </div>
           <h3 className="boarding-title">{project.title}</h3>
           <p className="boarding-description">{blurb || "No description yet."}</p>
           {gh && (
             <p className="boarding-repo">
-              {gh.owner}/{gh.repo} · ★ {fmtCount(gh.stars)}
-              {gh.languages.length > 0 && ` · ${gh.languages.map((language) => language.name).join(" · ")}`}
-            </p>
-          )}
-          {project.reviewReason && project.submissionStatus !== "DRAFT" && (
-            <p className="boarding-review">
-              <strong>Reviewer:</strong> {project.reviewReason}
+              {gh.owner}/{gh.repo}
             </p>
           )}
           {project.ariSendError && (
-            <div role="alert" className="boarding-review">
+            <div role="alert" className="boarding-error">
               <p>
                 <strong>Not sent for review:</strong> {project.ariSendError}
                 {retryError && <> {retryError}</>}
@@ -174,21 +199,17 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
             </div>
           )}
           {cutError && (
-            <p role="alert" className="boarding-review">
+            <p role="alert" className="boarding-error">
               <strong>Not submitted:</strong> {cutError}
             </p>
           )}
           {cutOk && (
-            <p role="status" className="boarding-review">
+            <p role="status" className="boarding-note">
               {cutOk}
             </p>
           )}
-          <div className="boarding-data">
-            <span><span className="boarding-label">Build time</span><strong>{project.hackatimeHours === null ? "—" : `${project.hackatimeHours}h`}</strong></span>
-            <span><span className="boarding-label">Log entries</span><strong>{entryCount}</strong></span>
-            {project.topLanguage && <span><span className="boarding-label">Language</span><strong>{project.topLanguage}</strong></span>}
-          </div>
         </div>
+        <BoardingBarcode seed={project.id} />
         <div className="boarding-links">
           <span className="boarding-label">Open build log ↗</span>
           {!submitted && <button type="button" onClick={() => setDialog("edit")}>Edit</button>}
@@ -207,7 +228,6 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           // error, so the stub can't restore itself.
           key={tearReset}
           title={project.title}
-          status={status}
           pending={cutPending}
           onCut={() => {
             // The tear is the gesture; the receipt is the confirmation.
@@ -239,11 +259,6 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                         <span className="gl-title-subject">{project.title}</span>
                       </>
                     )
-              }
-              reference={
-                dialog === "journal"
-                  ? undefined
-                  : `Project no. ${project.id.slice(-6).toUpperCase()}`
               }
               label={
                 dialog === "edit"
