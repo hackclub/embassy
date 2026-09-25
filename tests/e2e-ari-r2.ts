@@ -24,7 +24,7 @@ async function main() {
   const { storeImageUpload, isR2Enabled } = await import("../lib/r2");
 
   // 2. config introspection (never print secrets)
-  const missing = ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET", "R2_PUBLIC_URL"]
+  const missing = ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET", "AUTH_URL"]
     .filter((k) => !process.env[k]);
   record("env placeholders", missing.length ? `missing: ${missing.join(", ")}` : "none");
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
+import TicketDialog from "./TicketDialog";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import PixelButton from "./skin/PixelButton";
 
@@ -49,31 +50,17 @@ export default function NewProjectButton({
             onClick={() => setOpen(false)}
             role="presentation"
           >
-            <div
-              className="gl-modal gl-modal--wide gl-modal--journal gl-modal--ticket"
-              role="dialog"
-              aria-modal="true"
-              aria-label="New project"
-              onClick={(e) => e.stopPropagation()}
+            {/* Shared shell — the same receipt submit and the reviewer's note use. */}
+            <TicketDialog
+              variant="project"
+              title="New project"
+              label="New project"
+              onClose={() => setOpen(false)}
             >
-              <div className="project-ticket-meta">
-                <span className="project-ticket-reference">New project</span>
-              </div>
-              <div className="gl-head">
-                <h2 className="gl-title">New project</h2>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="gl-close"
-                  aria-label="Close"
-                >
-                  ×
-                </button>
-              </div>
               <div className="mt-5">
                 <ProjectForm modern onSuccess={() => setOpen(false)} />
               </div>
-            </div>
+            </TicketDialog>
           </div>,
           document.body,
         )}

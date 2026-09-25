@@ -216,14 +216,68 @@
   width: 100%;
   height: 100%;
   min-height: 228px;
+  /* The grid track is a fixed 76px, but a grid item's default min-width:auto
+     would let the note's min-content width push the column wider. */
+  min-width: 0;
+  overflow: hidden;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* Without this the decision and the note run together as one string
+     ("IN REVIEWT he README…") — vertical text needs the separation more
+     than horizontal does. */
+  gap: 6px;
   padding: 20px 10px 16px 16px;
   border-left: 2px solid var(--ticket-paper);
   /* Paper background identical to the cuttable stub, minus the notches:
      the torn edge is what signals "already submitted". */
   background: var(--ticket-paper);
+}
+/* Once submitted the stub is a read-out, not a control. */
+.boarding-stub-caption[data-tone="good"] { color: var(--color-pix-purple); }
+.boarding-stub-caption[data-tone="alert"] { color: var(--color-pix-magenta); }
+.boarding-stub-caption[data-tone="muted"] { color: var(--ticket-muted); }
+/* The decision and the affordance must survive a cramped column; only the
+   note gives way. */
+.boarding-stub-edge > .boarding-stub-caption { flex-shrink: 0; }
+/* The reviewer's note, set as a short vertical run. Clipped rather than
+   wrapped: at 76px wide a second line would eat the decision word above it.
+   Fades out so it reads as "more", not as a cut-off sentence. */
+.boarding-stub-reason {
+  writing-mode: vertical-rl;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.5625rem;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  color: var(--ticket-muted);
+  /* One line, clipped. Without nowrap the note wraps into extra vertical
+     columns, which is what spilled it across the ticket. */
+  white-space: nowrap;
+  max-height: 7.5rem;
+  /* The note is the only elastic part of the stub: on a short ticket it
+     shortens (the mask already fades it out) instead of pushing the "Read"
+     hint out of the column. */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 68%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent);
+}
+/* A failed hand-off and a reviewer note are the only two tappable states, so
+   the whole stub is the target rather than hiding a button in a 76px column. */
+.boarding-stub-edge--action {
+  width: 100%;
+  border: 0;
+  border-left: 2px solid var(--ticket-paper);
+  cursor: pointer;
+  gap: 8px;
+}
+.boarding-stub-edge--action:hover { color: var(--color-pix-purple); }
+.boarding-stub-edge--action:disabled { cursor: progress; }
+.boarding-stub-hint { font-size: 0.5625rem; letter-spacing: 0.1em; }
+.boarding-stub-edge--action:focus-visible {
+  outline: 3px solid var(--color-pix-purple);
+  outline-offset: -3px;
 }
 .boarding-open:focus-visible,
 .boarding-links a:focus-visible,

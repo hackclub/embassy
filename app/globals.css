@@ -1561,10 +1561,27 @@ details[open] .faq-answer {
 .project-ticket-reference {
   overflow-wrap: anywhere;
 }
+/* Dialog title: the action is the headline, the project name is the caption.
+   Set in the receipt's own mono at full weight — every dialog headline ("New
+   project", "Edit project", "Submit …") reads the same way, and running text
+   isn't the pixel face's job. */
 .gl-modal--ticket .gl-title {
-  font-family: var(--font-pixel-hackers), monospace;
+  font-family: var(--font-inconsolata), monospace;
   font-size: clamp(1.6rem, 4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
   line-height: 1.2;
+}
+.gl-modal--ticket .gl-title-subject {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.5em;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: #6b5d4a;
+  margin-left: 0.5em;
+  vertical-align: 0.12em;
+  overflow-wrap: anywhere;
 }
 .gl-modal--ticket .gl-form {
   gap: 20px;
@@ -1596,6 +1613,24 @@ details[open] .faq-answer {
 .gl-modal--ticket .gl-error,
 .gl-modal--ticket .gl-form [role="alert"] {
   color: #a12622;
+}
+/* The note and preview boxes were drawn for the dark popup: a near-transparent
+   white tint with light ink. On cream that tint is invisible and the text has
+   no contrast, so they collapse to a stray coloured bracket. Give them the
+   receipt's own ink-on-paper treatment instead. */
+.gl-modal--ticket .gl-note {
+  color: #241a0e;
+  background: rgba(107, 93, 74, 0.07);
+  border-color: rgba(107, 93, 74, 0.22);
+  border-left-color: #6b5d4a;
+}
+.gl-modal--ticket .gl-preview {
+  color: #241a0e;
+  background: rgba(107, 93, 74, 0.06);
+  border-color: rgba(107, 93, 74, 0.25);
+  /* Reviewer notes run from one line to several; don't leave a tall empty box
+     around a short one. */
+  min-height: 0;
 }
 .gl-modal--ticket button[aria-label="Remove image"] {
   background: #a12622;

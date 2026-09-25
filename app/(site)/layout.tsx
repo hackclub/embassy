@@ -1,4 +1,5 @@
 import Header from "../components/Header";
+import HeaderHeightProbe from "../components/HeaderHeightProbe";
 import Footer from "../components/Footer";
 import SiteHeaderGate from "../components/SiteHeaderGate";
 import SiteMain from "../components/SiteMain";
@@ -18,11 +19,13 @@ export default function SiteLayout({
       </a>
       <SiteHeaderGate>
         <Header />
+        <HeaderHeightProbe />
       </SiteHeaderGate>
-      {/* The ported site2026 header is fixed/transparent; this padding is the
-          clearance its in-flow equivalent used to provide (py-5 + h-8 logo =
-          72px; md: py-6 → 80px). SiteMain keeps it everywhere except `/`,
-          where the header is hidden for the landing rework. */}
+      {/* The ported site2026 header is fixed/transparent, so the page needs
+          clearance for it. SiteMain applies it from --site-header-h, which
+          HeaderHeightProbe measures off the live header — change the header's
+          padding or logo and the clearance follows, instead of three
+          hand-copied numbers going stale. */}
       <SiteMain>{children}</SiteMain>
       <Footer />
     </>

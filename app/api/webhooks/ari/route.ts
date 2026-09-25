@@ -1,4 +1,5 @@
 import { Ari, type AriWebhookEvent } from "@hackclub/ari";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { addCredits } from "@/lib/services/credits.service";
 import { auditLog } from "@/lib/audit";
@@ -69,7 +70,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         const decision = event.event === "review.changes" ? "changes" : "rejected";
         await tx.submission.update({ where: { id: submission.id }, data: {
           ...sync, status: "REJECTED", reviewedById: null, reviewedAt: new Date(),
-          reviewReason: (event.review.note_to_maker || "Not approved. See Ari for details.").slice(0, 2000),
+          reviewReason: (event.review.note_to_maker || "Not approved — the reviewer left no note.").slice(0, 2000),
           ariPhase: "reviewed", ariDecision: decision,
         } });
         return { id: submission.id, action: "SUBMISSION_REJECTED", description: `Ari ${decision} submission "${submission.title}"` };
@@ -116,6 +117,9 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
     actor: "ari", actorType: "SYSTEM", afterValue: { event: event.event, ariId: event.id },
     description: audit.description,
   });
+  // The card is server-rendered from the submission row, so a maker would
+  // otherwise keep seeing the pre-decision state until they hit reload.
+  if (audit) revalidatePath("/me");
 }
 
 const handler = (request: Request): Promise<Response> => {

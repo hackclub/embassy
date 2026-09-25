@@ -52,8 +52,8 @@ export default async function AdminLayout({
           <CardHeader>
             <CardTitle className="font-hc text-2xl text-hc-red">Embassy</CardTitle>
             <CardDescription>
-              Sign in with Hack Club to manage organizers, orders and
-              submissions.
+              Sign in with Hack Club to manage organizers, orders and the
+              shop. Project review happens in Ari.
             </CardDescription>
           </CardHeader>
           <CardContent>

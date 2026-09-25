@@ -123,8 +123,16 @@ export default async function ShopPage({
             Spend your credits on real things.
           </p>
         </div>
-        <p className="font-inconsolata text-lg font-bold uppercase text-[#00703c]">
-          ⛁ {balance} credits
+        <p className="flex items-center gap-2 font-inconsolata text-lg font-bold uppercase text-[#00703c]">
+          <Image
+            src="/embassy-passes.png"
+            alt=""
+            aria-hidden="true"
+            width={44}
+            height={44}
+            className="h-8 w-auto"
+          />
+          {balance} credits
         </p>
       </div>
 
@@ -146,13 +154,7 @@ export default async function ShopPage({
         </div>
       )}
 
-      {items.length === 0 ? (
-        <div className="border-2 border-dashed border-black/25 bg-white/60 py-12 text-center">
-          <p className="text-black/60">
-            uh this seems empty
-          </p>
-        </div>
-      ) : (
+      {items.length === 0 ? null : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => {
             const inStock = item.stock === null || item.stock < 0 || item.stock > 0;

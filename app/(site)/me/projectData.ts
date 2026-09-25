@@ -30,7 +30,6 @@ export type ProjectRow = {
     status: SubmissionStatus;
     reviewReason: string | null;
     hackatimeHours: number | null;
-    ariPhase: string | null;
     ariSendError: string | null;
   }[];
 };
@@ -48,7 +47,6 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
     submissionStatus: p.submissions[0]?.status ?? null,
     reviewReason: p.submissions[0]?.reviewReason ?? null,
     hackatimeHours: p.submissions[0]?.hackatimeHours ?? null,
-    ariPhase: p.submissions[0]?.ariPhase ?? null,
     ariSendError: p.submissions[0]?.ariSendError ?? null,
     journalEntries: p.journalEntries.map((e) => ({
       id: e.id,

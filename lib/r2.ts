@@ -1,5 +1,6 @@
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { normalizeImage, type UploadPrefix } from "./image-upload";
+import { imagePublicBase } from "./r2-public-url";
 
 export { MAX_IMAGE_BYTES } from "./image-upload";
 
@@ -16,7 +17,8 @@ export function getR2Config(): R2Config | null {
   const accessKeyId = process.env.R2_ACCESS_KEY_ID;
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
   const bucket = process.env.R2_BUCKET;
-  const publicUrl = process.env.R2_PUBLIC_URL;
+  // Falls back to AUTH_URL + /api/images; see lib/r2-public-url.ts.
+  const publicUrl = imagePublicBase();
   if (!accountId || !accessKeyId || !secretAccessKey || !bucket || !publicUrl) {
     return null;
   }

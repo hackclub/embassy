@@ -11,7 +11,7 @@ import {
  * just sit at their base state. Ink is black, or GOV.UK green when the hero
  * is in "govuk" tone. The string is pure-derived, so it is cached per tone.
  */
-let cachedSvg: Record<"ink" | "govuk", string | null> = { ink: null, govuk: null };
+const cachedSvg: Record<"ink" | "govuk", string | null> = { ink: null, govuk: null };
 
 function getSvgUrl(tone: "ink" | "govuk"): string {
   if (cachedSvg[tone]) return cachedSvg[tone]!;

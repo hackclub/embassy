@@ -5,11 +5,13 @@ import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import LogComposer from "./LogComposer";
 import TicketStub from "./TicketStub";
+import TicketDialog from "./TicketDialog";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import PixelButton from "./skin/PixelButton";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { fmtCount, displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
-import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
+import { submitProjectAction, retryAriSendAction, type SubmitFormState } from "@/app/actions/submissions";
 
 import type { RepoMeta } from "@/lib/github";
 
@@ -31,9 +33,7 @@ export type ProjectCardData = {
   submissionStatus: SubmissionStatus | null;
   reviewReason: string | null;
   hackatimeHours: number | null;
-  ariPhase: string | null;
   ariSendError: string | null;
-  ariEnabled?: boolean;
   topLanguage?: string | null;
   journalEntries: {
     id: string;
@@ -73,7 +73,36 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
 
   const [cutPending, setCutPending] = useState(false);
   const [cutError, setCutError] = useState<string | null>(null);
+  const [cutOk, setCutOk] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  // Bumped when the confirmation is dismissed so the perforation comes back.
+  const [tearReset, setTearReset] = useState(0);
+  const [retryPending, setRetryPending] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const [journalView, setJournalView] = useState<"list" | "write">("list");
+
+
+  async function retryAri(): Promise<void> {
+    setRetryPending(true);
+    setRetryError(null);
+    try {
+      const formData = new FormData();
+      formData.set("projectId", project.id);
+      const result = await retryAriSendAction(undefined, formData);
+      if (result?.error) setRetryError(result.error);
+    } catch {
+      setRetryError("Couldn't reach the server. Try again in a moment.");
+    } finally {
+      setRetryPending(false);
+    }
+  }
+
+  function closeDialog() {
+    // Dismissing the confirmation must put the stub back, or the maker has cut
+    // the perforation for a submission that never happened.
+    if (dialog === "submit") setTearReset((n) => n + 1);
+    setDialog(null);
+  }
 
   function openJournal() {
     setJournalView(project.journalEntries.length > 0 ? "list" : "write");
@@ -83,12 +112,21 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   async function cutAndSubmit(): Promise<SubmitFormState> {
     setCutPending(true);
     setCutError(null);
+    setCutOk(null);
     try {
       const formData = new FormData();
       formData.set("projectId", project.id);
+      const trimmed = note.trim();
+      if (trimmed) formData.set("noteForReviewer", trimmed);
       const result = await submitProjectAction(undefined, formData);
       if (result?.error) setCutError(result.error);
+      else if (result?.ok) setCutOk(result.ok);
       return result;
+    } catch {
+      // An unexpected throw (Hackatime, network, ...) must not leave the torn
+      // stub looking like a live button.
+      setCutError("Couldn't submit. Check your connection and try again.");
+      return { error: "Couldn't submit. Try again." };
     } finally {
       setCutPending(false);
     }
@@ -117,10 +155,34 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               {gh.languages.length > 0 && ` · ${gh.languages.map((language) => language.name).join(" · ")}`}
             </p>
           )}
-          {project.reviewReason &&
-            (project.submissionStatus === "REJECTED" || project.submissionStatus === "ACCEPTED") && (
-              <p className="boarding-review"><strong>{status}:</strong> {project.reviewReason}</p>
-            )}
+          {project.reviewReason && project.submissionStatus !== "DRAFT" && (
+            <p className="boarding-review">
+              <strong>Reviewer:</strong> {project.reviewReason}
+            </p>
+          )}
+          {project.ariSendError && (
+            <div role="alert" className="boarding-review">
+              <p>
+                <strong>Not sent for review:</strong> {project.ariSendError}
+                {retryError && <> {retryError}</>}
+              </p>
+              <p>
+                <button type="button" onClick={() => void retryAri()} disabled={retryPending}>
+                  {retryPending ? "Sending…" : "Retry sending to Ari"}
+                </button>
+              </p>
+            </div>
+          )}
+          {cutError && (
+            <p role="alert" className="boarding-review">
+              <strong>Not submitted:</strong> {cutError}
+            </p>
+          )}
+          {cutOk && (
+            <p role="status" className="boarding-review">
+              {cutOk}
+            </p>
+          )}
           <div className="boarding-data">
             <span><span className="boarding-label">Build time</span><strong>{project.hackatimeHours === null ? "—" : `${project.hackatimeHours}h`}</strong></span>
             <span><span className="boarding-label">Log entries</span><strong>{entryCount}</strong></span>
@@ -134,86 +196,106 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">Demo</a>}
         </div>
       </div>
+      {/* The tearable stub *is* the submit control, so it only appears while
+          the project can actually be submitted. A ticket already in review
+          gets no right-hand column at all rather than a stub that looks
+          tearable but isn't — its review state reads in the body instead. */}
       {!submitted && (
-        <>
-          <TicketStub
-            title={project.title}
-            status={status}
-            pending={cutPending}
-            onCut={cutAndSubmit}
-          />
-          {cutError && (
-            <p role="alert" className="boarding-review">
-              <strong>Not submitted:</strong> {cutError}
-            </p>
-          )}
-        </>
+        <TicketStub
+          // Re-keying restores the perforation after a cancelled
+          // confirmation: a cut that only opens the dialog never returns an
+          // error, so the stub can't restore itself.
+          key={tearReset}
+          title={project.title}
+          status={status}
+          pending={cutPending}
+          onCut={() => {
+            // The tear is the gesture; the receipt is the confirmation.
+            setCutError(null);
+            setDialog("submit");
+          }}
+        />
       )}
 
       {dialog &&
         createPortal(
           <div
             className="game-popup-backdrop"
-            onClick={() => setDialog(null)}
+            onClick={closeDialog}
             role="presentation"
           >
-            <div
-              className={
-                modern
-                  ? `gl-modal${dialog !== "submit" ? " gl-modal--wide gl-modal--journal" : ""}${dialog === "edit" ? " gl-modal--ticket" : ""}`
-                  : "pix-popup"
+            <TicketDialog
+              // Edit is the same receipt as New project and Submit; it was on
+              // the narrower legacy variant, which read as a different dialog.
+              variant={dialog === "journal" ? "paper" : "project"}
+              title={
+                dialog === "journal"
+                  ? undefined
+                  : dialog === "edit"
+                    ? "Edit project"
+                    : (
+                      <>
+                        Submit{" "}
+                        <span className="gl-title-subject">{project.title}</span>
+                      </>
+                    )
               }
-              role="dialog"
-              aria-modal="true"
-              aria-label={
+              reference={
+                dialog === "journal"
+                  ? undefined
+                  : `Project no. ${project.id.slice(-6).toUpperCase()}`
+              }
+              label={
                 dialog === "edit"
                   ? "Edit project"
                   : dialog === "submit"
                     ? `Submit ${project.title}`
                     : `${project.title} build log`
               }
-              onClick={(e) => e.stopPropagation()}
+              onClose={closeDialog}
             >
-              {dialog === "edit" && (
-                <div className="project-ticket-meta">
-                  <span className="project-ticket-reference">Project no. {project.id.slice(-6).toUpperCase()}</span>
-                </div>
-              )}
-              {dialog !== "journal" && (
-                <div
-                  className={
-                    modern
-                      ? "gl-head"
-                      : "mb-4 flex items-start justify-between gap-4"
-                  }
-                >
-                  <h2
-                    className={
-                      modern
-                        ? "gl-title"
-                        : "font-pixel-hackers text-2xl leading-tight"
-                    }
+              {dialog === "submit" ? (
+                <div className="gl-form">
+                  {cutError && (
+                    <p role="alert" className="gl-error">
+                      <span aria-hidden="true">▲</span>
+                      <span>{cutError}</span>
+                    </p>
+                  )}
+                  <div className="gl-field">
+                    <label htmlFor={`submit-note-${project.id}`} className="gl-label">
+                      Note to reviewer <span className="font-normal opacity-60">(optional)</span>
+                    </label>
+                    <AutoGrowTextarea
+                      id={`submit-note-${project.id}`}
+                      rows={3}
+                      value={note}
+                      maxLength={2000}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="Anything your reviewer should know — where to look, what's demoable."
+                    />
+                  </div>
+                  <form
+                    action={async () => {
+                      const result = await cutAndSubmit();
+                      if (result?.error) setCutError(result.error);
+                      else {
+                        closeDialog();
+                        setNote("");
+                      }
+                    }}
+                    className="gl-footer"
                   >
-                    {dialog === "edit"
-                      ? "Edit project"
-                      : `Submit ${project.title}`}
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setDialog(null)}
-                    className={
-                      modern
-                        ? "gl-close"
-                        : "font-inconsolata text-2xl leading-none text-pix-ink/50 hover:text-pix-yellow"
-                    }
-                    aria-label="Close"
-                  >
-                    ×
-                  </button>
+                    <button
+                      type="submit"
+                      className="gl-btn-primary"
+                      disabled={cutPending}
+                    >
+                      {cutPending ? "Submitting…" : "Confirm submission"}
+                    </button>
+                  </form>
                 </div>
-              )}
-
-              {dialog === "edit" ? (
+              ) : dialog === "edit" ? (
                 <div className={modern ? "mt-5" : undefined}>
                   <ProjectForm
                     projectId={project.id}
@@ -257,35 +339,6 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       }
                     >
                       Delete project
-                    </button>
-                  </form>
-                </div>
-              ) : dialog === "submit" ? (
-                <div className="gl-form">
-                  {cutError && (
-                    <p role="alert" className="gl-error">
-                      <span aria-hidden="true">▲</span>
-                      <span>{cutError}</span>
-                    </p>
-                  )}
-                  <p className="gl-note">
-                    The stub is torn — confirm below and this ticket is
-                    submitted for review.
-                  </p>
-                  <form
-                    action={async () => {
-                      const result = await cutAndSubmit();
-                      if (result?.error) setCutError(result.error);
-                      else setDialog(null);
-                    }}
-                    className="gl-footer"
-                  >
-                    <button
-                      type="submit"
-                      className="gl-btn-primary"
-                      disabled={cutPending}
-                    >
-                      {cutPending ? "Submitting…" : "Confirm submission"}
                     </button>
                   </form>
                 </div>
@@ -438,7 +491,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                   )}
                 </div>
               )}
-            </div>
+            </TicketDialog>
           </div>,
           document.body,
         )}

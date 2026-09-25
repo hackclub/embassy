@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import HeaderBehavior from "./HeaderBehavior";
 
@@ -26,7 +27,7 @@ export default async function Header() {
     <>
       <header
         id="site-header"
-        className="fixed top-0 left-0 right-0 z-30 px-6 py-5 md:px-8 md:py-6 font-inconsolata"
+        className="fixed top-0 left-0 right-0 z-30 px-6 py-1 md:px-8 md:py-4 font-inconsolata"
       >
         <div className="flex items-center justify-between">
           <Link
@@ -34,19 +35,16 @@ export default async function Header() {
             className="header-glider text-black inline-flex items-center transition-opacity hover:opacity-70"
             aria-label="Home"
           >
-            <svg
-              className="h-8 w-8"
-              viewBox="0 0 1815 1816"
-              fill="currentColor"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M723.58 1458.25H357.555V1092.02H723.58V1458.25ZM1089.6 725.795H1455.63V1458.25H1089.6V1092.02H723.58V359.568H1089.6V725.795Z"
-              ></path>
-            </svg>
+            {/* The passport mark, not a wordmark: it stays legible at header
+                size where "Embassy" in the pixel face would not. */}
+            <Image
+              src="/embassy-passport.png"
+              alt="Embassy"
+              width={650}
+              height={690}
+              priority
+              className="h-18 w-auto"
+            />
           </Link>
 
           <nav className="hidden md:flex gap-8 header-links">
@@ -63,7 +61,11 @@ export default async function Header() {
                   {link.label}
                 </a>
               ) : (
-                <Link key={link.label} href={link.href} className={linkClasses()}>
+                <Link
+                  key={link.label}
+                  href={link.href}
+                  className={linkClasses()}
+                >
                   {link.label}
                 </Link>
               ),

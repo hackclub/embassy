@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { isAuthBypassEnabled } from "@/lib/bypass";
 import { contentSecurityPolicy } from "@/lib/security-headers";
+import { imagePublicBase } from "@/lib/r2-public-url";
 
 const PUBLIC_PATHS = [
   // APIs do their own auth (keys, 401 JSON, rate limits)
@@ -45,7 +46,9 @@ export async function proxy(request: NextRequest) {
   // by the matcher must never receive a cached CSP.
   const nonce = crypto.randomUUID();
   const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", {
-    imageUrl: process.env.R2_PUBLIC_URL,
+    // Must be the same base the uploader writes into, or the CSP blocks the
+    // very images the app just stored.
+    imageUrl: imagePublicBase() ?? undefined,
     sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   });
   const requestHeaders = new Headers(request.headers);
