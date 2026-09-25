@@ -1580,6 +1580,21 @@ details[open] .faq-answer {
 .gl-modal--ticket .gl-form {
   gap: 20px;
 }
+
+/* The build log's heading. The paper sheet has no .gl-head of its own, so this
+   borrows the receipt's title treatment to keep the whole dialog family reading
+   as one thing — same face, size and weight as "New project" / "Submit" /
+   "Edit project", just on the cream sheet.
+   Scoped to the journal variant because the base `.gl-title` is declared later
+   in this file at the same specificity, and would otherwise win. */
+.gl-modal--journal .gl-title--sheet {
+  font-family: var(--font-inconsolata), monospace;
+  letter-spacing: -0.015em;
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 16px;
+}
 .gl-modal--ticket .gl-input,
 .gl-modal--ticket .gl-textarea,
 .gl-modal--ticket .gl-select {

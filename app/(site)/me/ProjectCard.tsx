@@ -269,6 +269,14 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               }
               onClose={closeDialog}
             >
+              {/* The paper sheet draws no head of its own — it has its own close
+                  and meta row — so the build log's heading lives here. It sits
+                  outside the list/write ternary so it doesn't jump when you
+                  switch views. */}
+              {dialog === "journal" && (
+                <h2 className="gl-title gl-title--sheet">Build logs</h2>
+              )}
+
               {dialog === "submit" ? (
                 <div className="gl-form">
                   {cutError && (
