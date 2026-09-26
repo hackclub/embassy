@@ -182,22 +182,39 @@ export async function updateProjectAction(
   return { ok: "Project updated." };
 }
 
-export async function deleteProjectAction(formData: FormData): Promise<void> {
+export async function deleteProjectAction(
+  formData: FormData,
+): Promise<MeFormState> {
   const user = await getCurrentUserWithRole();
   if (!user) redirect(SIGNIN_URL);
 
   const projectId = String(formData.get("projectId") ?? "");
-  if (!projectId) return;
+  if (!projectId) return { error: "Missing project." };
 
   const existing = await prisma.project.findFirst({
     where: { id: projectId, userId: user.id },
     select: { id: true },
   });
-  if (!existing) return;
+  if (!existing) return { error: "Project not found." };
+
+  // Submissions reference the project with no ON DELETE rule, so the database
+  // would reject the delete with a foreign-key violation. Fail closed with a
+  // message instead: the submission (and its Ari review state) must survive.
+  const linked = await prisma.submission.findFirst({
+    where: { projectId: existing.id },
+    select: { id: true },
+  });
+  if (linked) {
+    return {
+      error:
+        "This project has submissions and can't be deleted. Contact an organizer if it needs to be retracted.",
+    };
+  }
 
   await prisma.project.delete({ where: { id: existing.id } });
 
   revalidatePath("/me");
+  return { ok: "Project deleted." };
 }
 
 async function createJournalData(formData: FormData) {

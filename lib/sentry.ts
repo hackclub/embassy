@@ -61,7 +61,7 @@ export function captureAPIError(
   });
 }
 
-export function setSentryUserContext(user: { id: string; email?: string; role?: string }) {
+export function setSentryUserContext(user: { id: string; role?: string }) {
   Sentry.setUser({ id: user.id, role: user.role });
 }
 

@@ -1,0 +1,31 @@
+name: Retention Sweep
+
+# Data-minimisation sweep (lib/services/retention.ts, scripts/run-retention.ts):
+# purges old audit/email rows and scrubs PII from delivered orders.
+# Bounded (1000 rows/run) and skips locked rows, so weekly is plenty.
+on:
+  schedule:
+    - cron: "23 3 * * 0"
+  workflow_dispatch:
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+
+      - run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: bunx prisma generate
+
+      - name: Run retention purge
+        run: bun run retention
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

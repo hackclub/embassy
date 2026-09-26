@@ -103,12 +103,12 @@ export async function getCurrentUserWithRole(): Promise<
 
   let role = dbUser.role;
 
-  setSentryUserContext({ id: user.id, email: user.email ?? undefined, role });
+  setSentryUserContext({ id: user.id, role });
 
   const email = user.email?.toLowerCase().trim();
   if (email && SUPERADMIN_EMAILS.includes(email) && role === "PARTICIPANT") {
     console.warn(
-      `[SUPERADMIN_EMAILS] Granting SUPERADMIN via env var for ${email} (DB role: ${role})`
+      `[SUPERADMIN_EMAILS] Granting SUPERADMIN via env var for user ${user.id} (DB role: ${role})`
     );
     await auditLog({
       entityType: "User",

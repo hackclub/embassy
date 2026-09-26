@@ -108,9 +108,7 @@ export default async function AdminOrderDetailPage({
   const currentStateIndex = TIMELINE_STEPS.findIndex(
     (s) => s.state === order.currentState,
   );
-  const yswsLink = order.ysws
-    ? `/admin/yswses/${order.ysws.id}`
-    : `/admin/yswses/${order.org.id}`;
+  const yswsLink = order.ysws ? `/admin/yswses/${order.ysws.id}` : null;
 
   return (
     <>
@@ -135,13 +133,17 @@ export default async function AdminOrderDetailPage({
                 items={[
                   {
                     label: "YSWS",
-                    value: (
+                    value: yswsLink ? (
                       <Link
                         href={yswsLink}
                         className="underline-offset-4 hover:underline"
                       >
                         {order.ysws?.name ?? order.org.name}
                       </Link>
+                    ) : (
+                      // No linked YSWS: show the org name as plain text rather
+                      // than linking an org id into the YSWS detail route.
+                      order.org.name
                     ),
                   },
                   {

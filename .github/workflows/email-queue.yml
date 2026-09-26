@@ -1,0 +1,36 @@
+name: Email Queue
+
+# lib/services/email.service.ts writes EmailDelivery rows as pending and
+# scripts/email-queue.ts drains them. Without a schedule the queue only moves
+# when an admin triggers it, so order/recipient emails would stall.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+
+      - run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: bunx prisma generate
+
+      - name: Drain email queue
+        # Safe no-op until the repo sets the FEATURE_EMAIL variable plus the
+        # provider secrets: with email disabled the script exits 0.
+        run: bun run email:queue
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          FEATURE_EMAIL: ${{ vars.FEATURE_EMAIL }}
+          EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER || 'loops' }}
+          LOOPS_API_KEY: ${{ secrets.LOOPS_API_KEY }}

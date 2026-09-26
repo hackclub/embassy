@@ -451,11 +451,10 @@ model Project {
   aiDeclaration    String?
   thumbnailUrl     String?
 
-  // Immutable source and high-water mark for journal-gated time capture.
+  // Immutable source for journal-gated time capture.
   journalSourceUid       String?
   journalSourceProject   String?
   journalSourceStartDate String?
-  journalCheckpointSeconds Int @default(0)
 
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   journalEntries JournalEntry[]

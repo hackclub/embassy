@@ -72,7 +72,19 @@ export default async function JournalPage() {
         </div>
       </div>
 
-      {projects.length === 0 ? null : (
+      {projects.length === 0 ? (
+        <div className="mb-6 border-2 border-dashed border-black/25 px-4 py-5">
+          <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-black">
+            No projects yet
+          </p>
+          <p className="mt-1 text-sm text-black/70">
+            Create a project first — every build log entry belongs to one.{" "}
+            <a href="/me" className="font-bold underline underline-offset-4">
+              Add your first project
+            </a>
+          </p>
+        </div>
+      ) : (
         <>
           {lapseConnected ? (
             <div className="mb-6 border-2 border-dashed border-black/25 px-4 py-3">

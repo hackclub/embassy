@@ -114,6 +114,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const [tearReset, setTearReset] = useState(0);
   const [retryPending, setRetryPending] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [journalView, setJournalView] = useState<"list" | "write">("list");
 
 
@@ -347,7 +348,12 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       ) {
                         return;
                       }
-                      await deleteProjectAction(formData);
+                      setDeleteError(null);
+                      const result = await deleteProjectAction(formData);
+                      if (result?.error) {
+                        setDeleteError(result.error);
+                        return;
+                      }
                       setDialog(null);
                     }}
                     className={
@@ -357,6 +363,11 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                     }
                   >
                     <input type="hidden" name="projectId" value={project.id} />
+                    {deleteError ? (
+                      <p role="alert" className="mb-2 text-sm font-bold text-pix-magenta">
+                        {deleteError}
+                      </p>
+                    ) : null}
                     <button
                       type="submit"
                       className={
