@@ -29,8 +29,13 @@ jobs:
         run: bun run lint
 
       - name: Unit tests
-        # --isolate: several suites register global Bun module mocks
-        # (see the header of lib/ari-submission.test.ts), so files must not
-        # share a module registry. Without this, pass/fail depends on
-        # filesystem file order, which differs between runners.
-        run: bun test --isolate
+        # These suites register global Bun module mocks (see the header of
+        # lib/ari-submission.test.ts), so each needs its own process: file
+        # discovery order differs per runner, which otherwise flips pass/fail
+        # depending on which mock binds first. (bun test --isolate would do
+        # this, but it segfaults Bun 1.3.13 on TicketDialog.test.tsx.)
+        run: |
+          bun test lib/ari-submission.test.ts
+          bun test lib/submission-accounting.test.ts
+          bun test lib/journal-time.test.ts
+          bun test --path-ignore-patterns '**/ari-submission.test.ts' --path-ignore-patterns '**/submission-accounting.test.ts' --path-ignore-patterns '**/journal-time.test.ts'
