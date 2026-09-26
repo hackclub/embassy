@@ -29,4 +29,8 @@ jobs:
         run: bun run lint
 
       - name: Unit tests
-        run: bun test
+        # --isolate: several suites register global Bun module mocks
+        # (see the header of lib/ari-submission.test.ts), so files must not
+        # share a module registry. Without this, pass/fail depends on
+        # filesystem file order, which differs between runners.
+        run: bun test --isolate
