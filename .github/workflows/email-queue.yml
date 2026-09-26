@@ -11,6 +11,9 @@ on:
 jobs:
   drain:
     runs-on: ubuntu-latest
+    # No-op until the repo opts into email (FEATURE_EMAIL variable); skip the
+    # schedule until then so the runs stay meaningful instead of empty-green.
+    if: ${{ vars.FEATURE_EMAIL == 'true' }}
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
