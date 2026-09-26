@@ -139,16 +139,18 @@
   overflow-wrap: anywhere;
 }
 /* The printed barcode at the foot of the pass. Decorative: it encodes nothing,
-   so it is aria-hidden in the markup and never focusable. */
+   so it is aria-hidden in the markup and never focusable.
+   Full-bleed to both edges and flush to the bottom, so it sits on the card's
+   edge like print on a ticket instead of floating as a bordered element. The
+   faint rule above it continues the divider the links row already draws. */
 .boarding-barcode {
   display: flex;
   align-items: stretch;
-  height: 28px;
-  /* Bounded so the symbol keeps its proportions and always leaves clear paper
-     to the right, instead of running into the perforation on a narrow card. */
-  max-width: 55%;
-  margin: 0 20px 14px;
-  opacity: 0.9;
+  height: 22px;
+  margin: 0;
+  padding: 0 20px;
+  border-top: 1px solid rgba(36, 26, 14, 0.15);
+  opacity: 0.85;
 }
 .boarding-bar { background: var(--ticket-text); }
 .boarding-gap { background: none; }

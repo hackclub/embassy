@@ -1244,7 +1244,10 @@ details[open] .faq-answer {
   color: #1d70b8;
   padding: 0.375rem 0.125rem;
   border: 0;
-  border-bottom: 0.25rem solid transparent;
+  /* 6px, not 4px: the active bar is a 4px block with a 2px notched strip above
+     it, and the space is reserved on every tab so the row never shifts when the
+     active state moves. */
+  border-bottom: 0.375rem solid transparent;
   transition:
     color 0.15s ease,
     border-color 0.15s ease;
@@ -1266,7 +1269,69 @@ details[open] .faq-answer {
   color: #0b0c0c;
   background: transparent;
   text-decoration: none;
-  border-bottom-color: #0b0c0c;
+  /* The marker is a single element that travels between tabs (see MeTabs), so
+     the border stays transparent here and only holds the space it needs. */
+  border-bottom-color: transparent;
+}
+/* The travelling marker. Identical in size and treatment to the per-tab bar it
+   replaces — a solid 4px block with a notched 2px strip along its top, cut on
+   the site's 6px/2px pixel rhythm — so only the movement is new. Sits below the
+   tab text, over the space the transparent border reserves. */
+.me-tabs__indicator {
+  position: absolute;
+  left: 0;
+  /* Sits in the list's bottom padding (pb-6), not on the tab's own border. The
+     0.5rem lift is deliberate: it leaves a clear gap between the descenders and
+     the bar, which at 0.75rem was crowding them. */
+  bottom: 0.5rem;
+  height: 0.375rem;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+        to right,
+        #0b0c0c 0 6px,
+        transparent 6px 8px
+      )
+      no-repeat top / 100% 2px,
+    #0b0c0c;
+  /* Duration only — the timing function is a spring supplied per-move from
+     MeTabs, so it can overshoot. `width` keeps the plain curve: the bar only
+     changes width between tabs of different label lengths and overshooting that
+     would look like a wobble rather than a settle. */
+  transition:
+    transform 0.42s cubic-bezier(0.4, 0, 0.2, 1),
+    width 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* Until the first measured position has been painted there is nothing to travel
+   from, so the transition stays off — otherwise a cold load slides the marker in
+   from the left edge of the page. */
+.me-tabs__indicator[data-armed="false"] {
+  transition: none;
+}
+
+/* The pixel trail shed behind a travelling marker.
+   Hard-edged rectangles on a stepped fade: no blur, no glow, no gradient. The
+   two-step opacity and the two heights are what make it read as dither — a
+   continuous fade would read as a smear. */
+.me-tabs__trail {
+  position: absolute;
+  /* Matches the indicator, so fragments are shed on the bar's own line. */
+  bottom: 0.5rem;
+  width: 4px;
+  z-index: 0;
+  pointer-events: none;
+  background: #0b0c0c;
+  opacity: 0;
+  animation: me-tab-trail 300ms steps(4, end) forwards;
+}
+@keyframes me-tab-trail {
+  0% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .me-tabs .pix-tab:focus-visible {
   outline: 3px solid #fd0;
@@ -1297,6 +1362,12 @@ details[open] .faq-answer {
 @media (prefers-reduced-motion: reduce) {
   .me-tabs .pix-tab {
     transition: none;
+  }
+  .me-tabs__indicator {
+    transition: none;
+  }
+  .me-tabs__trail {
+    display: none;
   }
   .me-tabs .pix-tab[data-pixel-wash="on"]::after {
     transition: none;

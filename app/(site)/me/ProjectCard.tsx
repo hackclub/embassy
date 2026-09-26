@@ -209,13 +209,17 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
             </p>
           )}
         </div>
-        <BoardingBarcode seed={project.id} />
         <div className="boarding-links">
           <span className="boarding-label">Open build log ↗</span>
           {!submitted && <button type="button" onClick={() => setDialog("edit")}>Edit</button>}
           {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer">Code</a>}
           {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">Demo</a>}
         </div>
+        {/* At the foot of the pass, below the links rule, rather than between the
+            copy and the links. Mid-card with margins on every side it read as a
+            widget floating in the layout; printed along the bottom edge it reads
+            as part of the ticket. */}
+        <BoardingBarcode seed={project.id} />
       </div>
       {/* The tearable stub *is* the submit control, so it only appears while
           the project can actually be submitted. A ticket already in review

@@ -41,7 +41,7 @@ export default async function Header() {
               width={1510}
               height={590}
               priority
-              className="h-14 w-auto"
+              className="h-[4.5rem] w-auto"
             />
           </Link>
 
