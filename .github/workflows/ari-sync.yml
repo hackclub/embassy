@@ -3,9 +3,13 @@ name: Ari Sync
 # The webhook is the primary path for review decisions, but a dropped or
 # unreachable delivery leaves a ship's phase stale in our database with nothing
 # to correct it. This is the documented fallback (scripts/sync-ari.ts).
+#
+# DISABLED: prod is not up, so there is nothing to sync. The schedule is
+# commented out; the workflow stays manually triggerable via workflow_dispatch
+# for testing. Re-enable by uncommenting the schedule block below.
 on:
-  schedule:
-    - cron: "17 * * * *"
+  # schedule:
+  #   - cron: "17 * * * *"
   workflow_dispatch:
 
 jobs:
