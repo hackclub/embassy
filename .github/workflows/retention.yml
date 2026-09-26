@@ -11,10 +11,6 @@ on:
 jobs:
   purge:
     runs-on: ubuntu-latest
-    # The purge needs the production database; skip (don't go red) until the
-    # repo configures DATABASE_URL. As soon as the secret exists the schedule
-    # activates on its own.
-    if: ${{ secrets.DATABASE_URL != '' }}
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
@@ -30,6 +26,13 @@ jobs:
         run: bunx prisma generate
 
       - name: Run retention purge
-        run: bun run retention
+        # Skip (don't go red) until the repo configures DATABASE_URL; the
+        # script itself must keep failing loudly on real DB errors.
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DATABASE_URL not configured; skipping purge."
+            exit 0
+          fi
+          bun run retention
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
