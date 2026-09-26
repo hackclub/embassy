@@ -8,6 +8,8 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: "postgresql://placeholder:5432/placeholder"
     steps:
       - uses: actions/checkout@v4
 
@@ -19,8 +21,6 @@ jobs:
 
       - name: Generate Prisma client
         run: bunx prisma generate
-        env:
-          DATABASE_URL: "postgresql://placeholder:5432/placeholder"
 
       - name: Typecheck
         run: bunx tsc --noEmit

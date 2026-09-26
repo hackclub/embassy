@@ -5,11 +5,11 @@ RUN apk add --no-cache openssl libc6-compat libstdc++ ca-certificates
 
 FROM base AS deps
 COPY package.json bun.lock* ./
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --ignore-scripts
 
 FROM base AS runner-deps
 COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile --production
+RUN bun install --frozen-lockfile --production --ignore-scripts
 
 FROM base AS prisma
 COPY --from=deps /app/node_modules ./node_modules
