@@ -17,7 +17,6 @@ export function getR2Config(): R2Config | null {
   const accessKeyId = process.env.R2_ACCESS_KEY_ID;
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
   const bucket = process.env.R2_BUCKET;
-  // Falls back to AUTH_URL + /api/images; see lib/r2-public-url.ts.
   const publicUrl = imagePublicBase();
   if (!accountId || !accessKeyId || !secretAccessKey || !bucket || !publicUrl) {
     return null;

@@ -12,7 +12,6 @@ export async function readImageBody(request: Request): Promise<Buffer> {
   }
   if (!request.body) throw new Error("INVALID_IMAGE");
   const reader = request.body.getReader();
-  // A fixed buffer also bounds overhead for adversarial one-byte/empty chunks.
   const buffer = Buffer.allocUnsafe(MAX_IMAGE_BYTES);
   let size = 0;
   let timedOut = false;
@@ -51,7 +50,6 @@ export async function normalizeImage(input: Buffer): Promise<Buffer> {
       !metadata.width || !metadata.height || metadata.width * metadata.height > MAX_IMAGE_PIXELS) {
       throw new Error("INVALID_IMAGE");
     }
-    // First frame only. Default sharp output drops EXIF, XMP, ICC and comments.
     const output = await image.rotate().webp({ quality: 85, effort: 3 }).timeout({ seconds: 10 }).toBuffer();
     if (output.length > MAX_IMAGE_BYTES) throw new Error("IMAGE_TOO_LARGE");
     return output;

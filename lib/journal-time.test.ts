@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 // Journaled hours are the only claimed hours: each entry claims the delta
 // between the Hackatime project total and the seconds earlier entries already
 // claimed, and time is never lost when a read fails.
-let project: { id: string; hackatimeProject: string | null } | null;
+let project: { id: string; hackatimeProjects: string[] } | null;
 let priorClaims: number[];
 let created: Array<Record<string, unknown>>;
 let linked: { hackatimeUid: string; accessToken: string } | null;
@@ -69,7 +69,7 @@ const lapse = {
 };
 
 beforeEach(() => {
-  project = { id: "p1", hackatimeProject: "embassy" };
+  project = { id: "p1", hackatimeProjects: ["embassy"] };
   priorClaims = [];
   created = [];
   linked = { hackatimeUid: "ht-1", accessToken: "test-only" };
@@ -127,10 +127,18 @@ describe("journal time claims", () => {
   });
 
   test("a project with no Hackatime link never claims", async () => {
-    project = { id: "p1", hackatimeProject: null };
+    project = { id: "p1", hackatimeProjects: [] };
     const result = await saveJournalWithTime("maker", input);
     expect(result.claimStatus).toBe("no-project");
     expect(result.capturedSeconds).toBeNull();
+  });
+
+  test("a journal entry spanning linked projects claims their summed total", async () => {
+    project = { id: "p1", hackatimeProjects: ["embassy", "site"] };
+    total = new Map([["embassy", 3600], ["site", 1800]]);
+    const result = await saveJournalWithTime("maker", input);
+    expect(result.claimStatus).toBe("claimed");
+    expect(result.capturedSeconds).toBe(5400);
   });
 
   test("someone else's project is refused", async () => {

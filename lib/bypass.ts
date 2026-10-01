@@ -1,6 +1,4 @@
-// Authentication bypass for local testing / preview deployments.
-// Set ADMIN_BYPASS=true to make every admin page, dashboard and server
-// action accessible without signing in. Never enable in production.
+// Local/preview auth bypass only — never in production.
 
 export const BYPASS_USER_ID = "cmu5z5we60000lbgqogqg2cxe";
 export const BYPASS_USER = {
@@ -13,7 +11,6 @@ export const BYPASS_USER = {
 let warned = false;
 
 export function isAuthBypassEnabled(): boolean {
-  // Enforce this at the point of use too; startup validation is not a security boundary.
   if (process.env.NODE_ENV === "production") return false;
   const value = (process.env.ADMIN_BYPASS ?? "").trim().toLowerCase();
   const enabled = value === "true" || value === "1" || value === "yes";
@@ -30,9 +27,6 @@ export function isBypassUser(userId: string): boolean {
   return isAuthBypassEnabled() && userId === BYPASS_USER_ID;
 }
 
-// Dev-only: ADMIN_BYPASS_ROLE=<PARTICIPANT|ORGANIZER|ADMIN|SUPERADMIN>
-// overrides the synthetic bypass user's role so permission gates can be
-// exercised without a real session. Defaults to SUPERADMIN.
 export function bypassRole(): "PARTICIPANT" | "ORGANIZER" | "ADMIN" | "SUPERADMIN" {
   const raw = (process.env.ADMIN_BYPASS_ROLE ?? "").trim().toUpperCase();
   if (

@@ -11,6 +11,7 @@ import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
 import { adjustCredits } from "@/lib/services/credits.service";
 import { deliverOrderEmail, processEmailQueue } from "@/lib/services/email.service";
 import { isAirtableConfigured } from "@/lib/airtable";
+import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { syncAllToAirtable } from "@/lib/airtable-sync";
 import { captureAPIError } from "@/lib/sentry";
 import { MAX_CREDIT_ADJUSTMENT } from "@/lib/constants";
@@ -162,9 +163,7 @@ export async function setRoleAction(
   const newRole = parsed.data.role as Role;
   const previousRole = target.role;
 
-  // Never let the last real superadmin be demoted (lockout guard). An
-  // env-escalated superadmin can be set in the DB because the env var keeps
-  // them an admin regardless.
+  // Never demote the last real superadmin.
   const actorIsEnvSuper = isSuperadminEmail(actor.email);
   if (
     previousRole === "SUPERADMIN" &&
@@ -235,7 +234,6 @@ export async function issuePassportAdminAction(
   });
   if (!org) return { error: "That org does not exist." };
 
-  // admins can only issue into orgs they belong to
   if (actor.role !== "SUPERADMIN" && !isBypassUser(actor.id)) {
     const member = await isOrgMember(actor.id, org.id);
     if (!member) {
@@ -246,7 +244,6 @@ export async function issuePassportAdminAction(
   const email = parsed.data.recipientEmail.toLowerCase().trim();
   const linkedUser = await prisma.user.findUnique({ where: { email } });
 
-  // Get the YSWS for this org
   const ysws = await prisma.ySWS.findFirst({
     where: { orgId: org.id },
   });
@@ -285,8 +282,8 @@ export async function issuePassportAdminAction(
     action: "ORDER_CREATED",
     actor: actor.id,
     actorType: "ADMIN",
-    afterValue: { recipientName: parsed.data.recipientName, recipientEmail: email },
-    description: `Passport order created for ${parsed.data.recipientName}`,
+    afterValue: { recipientEmail: email },
+    description: `Passport order created`,
   });
 
   revalidatePath("/admin");
@@ -326,6 +323,9 @@ export async function adjustCreditsAction(
     return { error: "Admins and superadmins can adjust credits." };
   }
 
+  const creditsQuota = await rateLimitIdentifier(`user:${actor.id}`, RATE_LIMITS.adminWrite);
+  if (!creditsQuota.allowed) return { error: "Too many attempts. Try again later." };
+
   const parsed = adjustCreditsSchema.safeParse({
     userId: formData.get("userId"),
     amount: formData.get("amount"),
@@ -345,7 +345,7 @@ export async function adjustCreditsAction(
   if (amount === 0) return { error: "Amount cannot be zero." };
 
   const sign = amount > 0 ? "+" : "";
-  const note = `${actor.name ?? actor.email ?? "admin"}: ${parsed.data.description}`;
+  const note = `${actor.id}: ${parsed.data.description}`;
 
   try {
     await adjustCredits(target.id, amount, note);
@@ -363,7 +363,7 @@ export async function adjustCreditsAction(
     actor: actor.id,
     actorType: "ADMIN",
     afterValue: { amount, reason: parsed.data.description },
-    description: `${sign}${amount} credits to ${target.name ?? target.email}: ${parsed.data.description}`,
+    description: `${sign}${amount} credits to ${target.email}: ${parsed.data.description}`,
   });
 
   revalidatePath(`/admin/users/${target.id}`);
@@ -379,6 +379,8 @@ export async function syncAirtableAction(): Promise<AdminFormState> {
   if (!hasRole(actor.role, "ADMIN")) {
     return { error: "Admins and superadmins can sync Airtable." };
   }
+  const syncQuota = await rateLimitIdentifier(`user:${actor.id}`, RATE_LIMITS.adminWrite);
+  if (!syncQuota.allowed) return { error: "Too many attempts. Try again later." };
   if (!isAirtableConfigured()) {
     return { error: "Airtable is not configured (FEATURE_AIRTABLE/AIRTABLE_API_KEY/AIRTABLE_BASE_ID)." };
   }

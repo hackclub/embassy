@@ -1,8 +1,6 @@
 name: Email Queue
 
-# lib/services/email.service.ts writes EmailDelivery rows as pending and
-# scripts/email-queue.ts drains them. Without a schedule the queue only moves
-# when an admin triggers it, so order/recipient emails would stall.
+# Without this schedule, order/recipient emails would stall.
 on:
   schedule:
     - cron: "7,37 * * * *"
@@ -11,8 +9,6 @@ on:
 jobs:
   drain:
     runs-on: ubuntu-latest
-    # No-op until the repo opts into email (FEATURE_EMAIL variable); skip the
-    # schedule until then so the runs stay meaningful instead of empty-green.
     if: ${{ vars.FEATURE_EMAIL == 'true' }}
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -29,8 +25,6 @@ jobs:
         run: bunx prisma generate
 
       - name: Drain email queue
-        # Safe no-op until the repo sets the FEATURE_EMAIL variable plus the
-        # provider secrets: with email disabled the script exits 0.
         run: bun run email:queue
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -8,9 +8,7 @@ const auditLogger = createLogger({ component: "audit" });
 
 type ActorType = "ORGANIZER" | "ADMIN" | "SYSTEM" | "RECIPIENT" | "API";
 
-// Audit trails copy emails into before/after/diff payloads. Store a one-way
-// hash instead: `sha256:<16>` still lets you correlate the same address across
-// rows without keeping the address (PII) at rest in the log.
+// Hash emails: correlate across rows without storing PII.
 const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 const EMAIL_RE_G = new RegExp(EMAIL_RE.source, "g");
 
@@ -23,7 +21,7 @@ function emailHash(value: string): string {
 
 function redactValue(value: unknown, key?: string): unknown {
   if (typeof value === "string") {
-    if (key && /email/i.test(key)) return emailHash(value);
+    if (key && /email|recipientname/i.test(key)) return emailHash(value);
     return EMAIL_RE.test(value) ? value.replace(EMAIL_RE_G, (m) => emailHash(m)) : value;
   }
   if (Array.isArray(value)) return value.map((v) => redactValue(v));

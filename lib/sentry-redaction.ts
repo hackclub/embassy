@@ -1,10 +1,7 @@
-// Browser/server-safe, side-effect-free final telemetry boundary. Prefer losing
-// request detail to exporting bearer links or arbitrary form/JSON payloads.
 const REDACTED = "[REDACTED]";
 const sensitiveKey = /email|address|token|secret|password|passwd|authorization|cookie|api.?key|phone|postal|zip|date.?of.?birth|birthday|emergency.?contact|photo|recipient.?name|username|full.?name|first.?name|last.?name|^name$|^city$|country|state.?province|payload|body|query|fragment|search.?params|arguments|^args$|statement|parameters|^form$|^vars$|context.?line|pre.?context|post.?context|forwarded|real.?ip|ip.?address/i;
 
 function decode(value: string): string {
-  // Decode nested/percent-encoded route names and separators before matching.
   for (let i = 0; i < 3; i++) {
     try {
       const next = decodeURIComponent(value);
@@ -30,8 +27,7 @@ export function redactTelemetryUrl(value: string): string {
       .replace(/[\w.+-]+@[\w.-]+/g, REDACTED)
       .replace(/\b[a-f\d]{64}\b/gi, REDACTED)
       .replace(/\bwom_[\w-]+/gi, REDACTED);
-    // Rebuild from host rather than href/origin input: username and password can
-    // never survive, including percent-encoded URL userinfo. Drop query/hash.
+    // Drop userinfo, query and hash.
     return `${absolute ? `${url.protocol}//${url.host}` : networkRelative ? `//${url.host}` : ""}${path}`;
   } catch {
     return REDACTED;
@@ -40,7 +36,6 @@ export function redactTelemetryUrl(value: string): string {
 
 function redactText(value: string): string {
   const text = decode(value);
-  // Opaque JSON/form bodies in messages cannot reliably be field-scrubbed.
   if (/^\s*[\[{]/.test(text) || /(?:token|password|secret|code|email|name)\s*[=:]/i.test(text)) return REDACTED;
   return text
     .replace(/(?:[a-z][a-z\d+.-]*:\/\/|\/\/)[^\s<>"']+/gi, redactTelemetryUrl)

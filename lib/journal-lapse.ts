@@ -12,11 +12,6 @@ export type LapseEvidenceInput = {
 
 export type LapseEvidenceItem = LapseEvidenceInput;
 
-/**
- * Read a stored evidence snapshot back into typed items. The column is JSON, so
- * anything at all could be in there (older rows, manual edits); every field is
- * checked and coerced rather than trusted, and unusable rows are dropped.
- */
 export function asLapseEvidence(value: unknown): LapseEvidenceItem[] {
   if (!Array.isArray(value)) return [];
   const out: LapseEvidenceItem[] = [];
@@ -49,13 +44,6 @@ function toEvidence(t: LapseTimelapse): LapseEvidenceItem {
   };
 }
 
-/**
- * Resolve selected IDs to a frozen evidence snapshot. Attachments are
- * additive: a Lapse outage or an expired token never blocks the journal —
- * the entry saves with IDs only and reviewers fall back to public links.
- * Only published timelapses owned by the caller can be resolved; anything
- * else stays an opaque ID (never trusted for review).
- */
 export async function resolveLapseEvidence(
   userId: string,
   ids: string[],

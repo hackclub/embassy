@@ -347,6 +347,43 @@
   outline: 3px solid var(--color-pix-purple);
   outline-offset: -3px;
 }
+.boarding-badge-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+.boarding-badge { border-radius: 4px; }
+.boarding-tip {
+  position: relative;
+  display: inline-flex;
+  pointer-events: auto;
+  min-width: 0;
+}
+.boarding-tip[data-tip]:hover::after,
+.boarding-tip[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 180px;
+  max-width: min(260px, 70vw);
+  padding: 8px 10px;
+  background: var(--ticket-text);
+  color: var(--ticket-paper);
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+}
+.boarding-tip[data-tip]:focus-visible { outline: 2px solid var(--color-pix-purple); outline-offset: 2px; }
+/* Each ticket is its own stacking context, so siblings (later cards, the
+   section header actions) would paint over an open tooltip. Lift the whole
+   hovered ticket above its surroundings while its tooltip is open. */
+.boarding-pass:has(.boarding-tip[data-tip]:hover) { position: relative; z-index: 40; }
 @media (max-width: 400px) {
   .boarding-pass { grid-template-columns: minmax(0, 1fr) 62px; }
   .boarding-content { padding: 16px 14px 12px; }

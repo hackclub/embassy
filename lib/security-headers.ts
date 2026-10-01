@@ -8,8 +8,7 @@ function httpsOrigin(value: string | undefined, allowPublicKey = false): string 
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.password || (!allowPublicKey && url.username)) return;
-    // URL accepts characters (e.g. semicolons) that are CSP directive delimiters.
-    // Only return a serialized HTTPS host, never paths, credentials or raw input.
+    // Host-only: raw values can carry CSP delimiters.
     if (!/^[a-z0-9.-]+$/i.test(url.hostname)) return;
     return url.origin;
   } catch {
@@ -17,9 +16,6 @@ function httpsOrigin(value: string | undefined, allowPublicKey = false): string 
   }
 }
 
-// Report-only rollout: scripts use per-request nonces; styles deliberately keep
-// unsafe-inline for motion, Base UI positioning and existing React style props.
-// Do not combine a style nonce with unsafe-inline: browsers ignore the latter.
 export function contentSecurityPolicy(nonce: string, isDev: boolean, origins: CspOrigins = {}): string {
   const imageOrigin = httpsOrigin(origins.imageUrl);
   const sentryOrigin = httpsOrigin(origins.sentryDsn, true);

@@ -20,8 +20,9 @@ function stubFetch() {
     if (url.includes("/meta/bases/")) {
       return Response.json({ tables: [{ id: "tbl", name: "Things" }] });
     }
-    if (url.includes("/delete")) {
-      return Response.json({ records: (body as string[]).map((id) => ({ id, deleted: true })) });
+    if (method === "DELETE") {
+      const ids = [...new URL(url).searchParams.getAll("records[]")];
+      return Response.json({ records: ids.map((id) => ({ id, deleted: true })) });
     }
     if (method === "GET") {
       return Response.json({ records: airtableRows });
@@ -68,8 +69,9 @@ describe("syncMirrorTable", () => {
     const patch = calls.find((c) => c.method === "PATCH");
     const patched = (patch?.body as { records?: Array<{ id: string }> } | undefined)?.records ?? [];
     expect(patched[0]?.id).toBe("recB");
-    const del = calls.find((c) => c.url.includes("/delete"));
-    expect((del?.body as string[] | undefined) ?? []).toEqual(["recZ"]);
+    const del = calls.find((c) => c.method === "DELETE");
+    const ids = [...new URL(del!.url).searchParams.getAll("records[]")];
+    expect(ids).toEqual(["recZ"]);
   });
 
   it("creates rows that do not exist in Airtable", async () => {
@@ -77,6 +79,12 @@ describe("syncMirrorTable", () => {
     const result = await syncMirrorTable(cfg);
     expect(result.created).toBe(2);
     expect(result.updated).toBe(0);
+    expect(result.deleted).toBe(0);
+  });
+
+  it("never prunes capped windows, only full reads", async () => {
+    airtableRows = [{ id: "recZ", fields: { id: "z", name: "Gone" } }];
+    const result = await syncMirrorTable({ ...cfg, pruneStale: false });
     expect(result.deleted).toBe(0);
   });
 

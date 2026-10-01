@@ -7,10 +7,7 @@ export type CleanupDependencies = {
   remove(object: UploadObject): Promise<void>;
 };
 
-/** One bounded page per call. Persist nextCursor between cron invocations.
- * No attachment schema exists, so apply mode requires a maintenance window:
- * pause ALL content writes before starting and until this sweep has finished.
- */
+/** Apply mode requires writes paused. */
 export async function cleanupUnusedUploads(deps: CleanupDependencies, options: {
   prefix: UploadPrefix;
   cursor?: string;

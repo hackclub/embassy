@@ -22,6 +22,8 @@ const AUTH_MARKERS = [
 // route dir (relative to app/api, without /route.ts) -> why it is public.
 const KNOWN_PUBLIC: Record<string, string> = {
   "auth/[...nextauth]": "Auth.js-owned signin/signout handlers",
+  logout:
+    "ends the caller's own session and reads nothing; POST-only with a same-origin check, and GET defers to Auth.js' CSRF-checked confirm page",
   health: "unauthenticated liveness probe",
   "images/[prefix]/[userId]/[file]":
     "public delivery of unguessable random keys (32-hex filename) with a strict segment whitelist",

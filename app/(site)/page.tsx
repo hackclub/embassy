@@ -1,13 +1,15 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import LandingPixelBackground from "../components/LandingPixelBackground";
+import HeroPassportIntro from "./landing/HeroPassportIntro";
 
 const MVP_GUIDE_URL = "https://en.wikipedia.org/wiki/Minimum_viable_product";
-const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup"
-const SHIPPING_GUIDE_URL = "https://stardance.hackclub.com/resources/what_is_shipping";
+const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup";
+const SHIPPING_GUIDE_URL =
+  "https://stardance.hackclub.com/resources/what_is_shipping";
 
 const SLACK_CODE_URL = "https://app.slack.com/client/E09V59WQY1E/C0EA9S0A0";
-const SLACK_EMBASSY_URL = "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
+const SLACK_EMBASSY_URL =
+  "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
 
 function WhatIs({
   term,
@@ -50,8 +52,7 @@ const steps: { number: string; title: string; body: ReactNode }[] = [
     title: "Start building",
     body: (
       <>
-        Think out how to build your project or dive straight in and make an
-        MVP{" "}
+        Think out how to build your project or dive straight in and make an MVP{" "}
         <WhatIs term="an MVP" href={MVP_GUIDE_URL}>
           A Minimum Viable Product, it is the smallest version of your idea that
           actually works.
@@ -97,6 +98,136 @@ const steps: { number: string; title: string; body: ReactNode }[] = [
     number: "06",
     title: "Get your Passport and ID",
     body: "Approved projects earn a Hack Club Passport and/or ID, mailed to you.",
+  },
+];
+
+/**
+ * The passport/ID spread under the section heading. Each entry is a real image
+ * in `public/stuff`; `width`/`height` are the intrinsic pixel dimensions, which
+ * Next needs to reserve the right aspect box before the file loads (otherwise
+ * the row reflows as each image arrives).
+ *
+ * The scatter is data, not randomness, so server and client agree and the layout
+ * is identical on every load:
+ *   size  — rendered width, px. Deliberately uneven: a row of equal-width tiles
+ *           reads as a grid no matter how it is rotated, so the sizes vary more
+ *           than the eye expects.
+ *   tilt  — resting rotation, degrees
+ *   nudge — resting offset along each axis, px. This is what breaks the row:
+ *           a flex row aligns items on one line by default, and the offsets are
+ *           large enough to push tiles well off that shared baseline.
+ *   drift — amplitude of the bump animation on each axis, px
+ *   dur   — seconds for one full bump cycle. Differing these across tiles stops
+ *           them moving in lockstep, which is what makes the drift read as
+ *           floating rather than as a synchronised pulse.
+ */
+const items: {
+  src: string;
+  alt: string;
+  tip: string;
+  width: number;
+  height: number;
+  size: number;
+  tilt: number;
+  nudge: [number, number];
+  drift: [number, number];
+  dur: number;
+}[] = [
+  {
+    src: "/stuff/passport.png",
+    alt: "A Hack Club passport sticker",
+    tip: "A Hack Club passport sticker",
+    width: 550,
+    height: 590,
+    size: 150,
+    tilt: -6,
+    nudge: [-26, -52],
+    drift: [9, 15],
+    dur: 6.5,
+  },
+  {
+    src: "/stuff/boarding_pass.png",
+    alt: "A boarding pass sticker",
+    tip: "Boarding pass stickers for every project",
+    width: 610,
+    height: 860,
+    size: 128,
+    tilt: 5,
+    nudge: [18, 46],
+    drift: [8, 17],
+    dur: 7.8,
+  },
+  {
+    src: "/stuff/5cnfc-fips-degreetilt_1.png",
+    alt: "A YubiKey",
+    tip: "A YubiKey, for when you want to be extra secure",
+    width: 1000,
+    height: 1000,
+    size: 196,
+    tilt: -3,
+    nudge: [4, -14],
+    drift: [13, 11],
+    dur: 7.1,
+  },
+  {
+    src: "/stuff/neo.png",
+    alt: "A Neo thing",
+    tip: "Neo — say hi to your maker",
+    width: 860,
+    height: 759,
+    size: 162,
+    tilt: 7,
+    nudge: [-14, 62],
+    drift: [10, 14],
+    dur: 8.4,
+  },
+  {
+    src: "/stuff/casio.png",
+    alt: "A Casio something",
+    tip: "Casio, and other things you did not expect",
+    width: 700,
+    height: 700,
+    size: 138,
+    tilt: -7,
+    nudge: [24, 8],
+    drift: [11, 16],
+    dur: 6.9,
+  },
+  {
+    src: "/stuff/HAJ.png",
+    alt: "A HAJ",
+    tip: "HAJ, no further questions asked",
+    width: 779,
+    height: 544,
+    size: 176,
+    tilt: 4,
+    nudge: [-20, 40],
+    drift: [12, 10],
+    dur: 7.5,
+  },
+  {
+    src: "/stuff/Proton.jpg",
+    alt: "A Proton",
+    tip: "Proton — for when your project needs a mail server",
+    width: 800,
+    height: 800,
+    size: 122,
+    tilt: -5,
+    nudge: [16, -44],
+    drift: [9, 14],
+    dur: 8.8,
+  },
+  {
+    src: "/stuff/barnav.png",
+    alt: "Barnav, the POC of Embassy",
+    tip: "* POC of Embassy is @barnav — say hi",
+    width: 192,
+    height: 192,
+    size: 108,
+    tilt: 6,
+    nudge: [-8, 58],
+    drift: [8, 12],
+    dur: 6.2,
   },
 ];
 
@@ -151,54 +282,138 @@ const faqs: { question: string; answer: ReactNode }[] = [
 
 export default function Home() {
   return (
-    <div className="embassy-home embassy-home--shader">
-      <LandingPixelBackground />
-      {/* Legibility scrim so white text keeps contrast over bright dither blobs. */}
-      <div
-        aria-hidden="true"
-        style={{ opacity: 0.25 }}
-        className="landing-pixel-scrim pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-black/40 via-black/25 to-black/40"
-      />
+    <div className="embassy-home">
       <div className="embassy-grain" aria-hidden="true" />
+      {/* Decorative colour band at the very top of the landing page. Purely
+          presentational — no text, no controls — so it is hidden from
+          assistive tech rather than announced as an empty region. */}
+      <div className="embassy-header" aria-hidden="true" />
       <header className="embassy-hero" id="top">
         <div className="embassy-hero__content">
           <div className="embassy-hero__copy">
             <h1>Embassy</h1>
-            <p className="embassy-hero__intro">Build projects related to identity for 7 hours, and earn a physical Hack Club Passport or ID. It works with Attend for checking in at Hack Club events, or you can keep it as a keepsake.</p>
+            <p className="embassy-hero__intro">
+              Build projects, and get a physical Hack Club Passport or ID. It
+              works with Attend for checking in at Hack Club events, or you can
+              keep it as a keepsake.
+            </p>
           </div>
           <div className="embassy-hero__art">
-            <Image src="/embassy-passport.png" alt="A pixel-art Hack Club Passport" width={550} height={590} priority />
+            <HeroPassportIntro />
           </div>
+        </div>
+        <div className="embassy-hero__cta">
+          <a className="start-now start-now--green" href="/submit">
+            Start now
+          </a>
         </div>
       </header>
 
-      <section className="embassy-photos" aria-label="Photos from Hack Club events">
-        <div className="embassy-photos__strip">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <figure className="embassy-photo" key={n}>
-              <div className="embassy-photo__frame">
-                <span className="embassy-photo__label">Photo {n}</span>
-                <span className="embassy-photo__hint">your image here</span>
-              </div>
-            </figure>
-          ))}
-        </div>
-      </section>
-
       <main>
-        <section className="embassy-section embassy-section--cream" id="about">
-          <div className="embassy-section__body embassy-two-col">
-            <h2>What is<br /><span>Embassy?</span></h2>
-            <div><p className="embassy-lede">Embassy is a program by <a href="https://hackclub.com">Hack Club</a> where you build projects related to identity for 7 hours and earn your very own Hack Club ID or Passport :D</p></div>
+        <section className="embassy-section embassy-section--cream" id="how">
+          <div className="embassy-section__body">
+            <h2>
+              How it <span>works</span>
+            </h2>
+            <div className="embassy-steps">
+              {steps.map((step) => (
+                <div className="embassy-step" key={step.number}>
+                  <span className="embassy-step__number">{step.number}</span>
+                  <div>
+                    <h3>{step.title}</h3>
+                    <p>{step.body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
-        <section className="embassy-section embassy-section--ink" id="how">
-          <div className="embassy-section__body"><h2>How it <span>works</span></h2><div className="embassy-steps">{steps.map((step) => <div className="embassy-step" key={step.number}><span className="embassy-step__number">{step.number}</span><div><h3>{step.title}</h3><p>{step.body}</p></div></div>)}</div></div>
+        <section
+          className="embassy-section embassy-section--cream embassy-section--passport"
+          id="passport"
+        >
+          <div className="embassy-section__body">
+            <h2>
+              Get your own
+              <br />
+              <span>passport, ID, stickers and so much other stuff</span>
+            </h2>
+            <div className="embassy-items">
+              {items.map((item, index) => (
+                <span
+                  className="embassy-item"
+                  key={item.src}
+                  // Everything the CSS animates is handed over as a custom
+                  // property, so the keyframe can compose them without the
+                  // component owning any animation state.
+                  // The delay is negative and derived from the index so the tiles
+                  // start already out of phase — see .embassy-item in globals.css.
+                  style={
+                    {
+                      "--size": `${item.size}px`,
+                      "--tilt": `${item.tilt}deg`,
+                      "--nudge-x": `${item.nudge[0]}px`,
+                      "--nudge-y": `${item.nudge[1]}px`,
+                      "--drift-x": `${item.drift[0]}px`,
+                      "--drift-y": `${item.drift[1]}px`,
+                      "--dur": `${item.dur}s`,
+                      "--delay": `${-(index * 1.7).toFixed(2)}s`,
+                    } as React.CSSProperties
+                  }
+                  // tabIndex makes the tile focusable so the tooltip is reachable
+                  // by keyboard, not just by pointer.
+                  tabIndex={0}
+                >
+                  <Image
+                    src={item.src}
+                    alt={item.alt}
+                    width={item.width}
+                    height={item.height}
+                  />
+                  <span className="embassy-item__tip" role="tooltip">
+                    {item.tip}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="embassy-photos" aria-labelledby="check-these-out">
+          <h2 className="embassy-photos__heading" id="check-these-out">
+            Check these <span>out</span>
+          </h2>
+          <div className="embassy-photos__strip">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <figure className="embassy-photo" key={n}>
+                <div className="embassy-photo__frame">
+                  <span className="embassy-photo__label">Photo {n}</span>
+                  <span className="embassy-photo__hint">your image here</span>
+                </div>
+              </figure>
+            ))}
+          </div>
         </section>
 
         <section className="embassy-section embassy-section--lavender" id="faq">
-          <div className="embassy-section__body embassy-two-col"><h2>questions<span>?</span></h2><div className="embassy-faqs">{faqs.map((faq, index) => <details key={faq.question}><summary><span>{String(index + 1).padStart(2, "0")}</span>{faq.question}<b>+</b></summary><p>{faq.answer}</p></details>)}</div></div>
+          <div className="embassy-section__body embassy-two-col">
+            <h2>
+              questions<span>?</span>
+            </h2>
+            <div className="embassy-faqs">
+              {faqs.map((faq, index) => (
+                <details key={faq.question}>
+                  <summary>
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                    {faq.question}
+                    <b>+</b>
+                  </summary>
+                  <p>{faq.answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
         </section>
       </main>
     </div>

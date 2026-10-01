@@ -1,21 +1,6 @@
-/**
- * Daily journal streaks.
- *
- * A day counts toward a streak once the maker has *journaled* at least an hour
- * on it — the time claimed by their journal entries that day, not raw Hackatime
- * totals. Unclaimed time is deliberately not eligible: the rule the board
- * enforces is "show up and write", which is the behaviour being rewarded, and
- * it can be computed from our own rows instead of one Hackatime call per maker.
- *
- * Pure and date-injectable so the streak rules are unit-testable without a
- * database or a clock.
- */
-
-/** Journaled time needed for a day to count. */
 export const STREAK_DAY_SECONDS = 3600;
 
-/** `YYYY-MM-DD` in UTC. Journal days are bucketed in UTC so a streak can't be
- *  shortened or extended by where the server happens to run. */
+/** `YYYY-MM-DD` in UTC. */
 export function dayKeyUTC(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -49,11 +34,7 @@ export function qualifyingDays(
   return out;
 }
 
-/**
- * Consecutive qualifying days ending today — or ending yesterday, when today
- * hasn't been journaled yet. Without that allowance a streak would read as
- * broken every morning until the maker sat down to write.
- */
+/** Consecutive qualifying days through today (yesterday counts if today is empty). */
 export function currentStreak(
   qualifying: ReadonlySet<string>,
   todayKey: string,

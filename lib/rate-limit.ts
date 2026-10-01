@@ -18,8 +18,6 @@ export interface RateLimitResult {
   degraded?: boolean;
 }
 
-// One round-trip: INCR + PEXPIRE on first hit; returns [count, resetAtMs].
-// Atomic, bounded-memory fixed window. User-Agent is excluded from identity.
 const QUOTA_LUA = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then
@@ -62,7 +60,6 @@ function evaluate(
   };
 }
 
-// Stable identity for caller-supplied IDs (user ids, api key ids, tokens).
 export async function rateLimitIdentifier(
   identifier: string,
   config: RateLimitConfig,
@@ -88,7 +85,6 @@ export async function rateLimitIdentifier(
   }
 }
 
-// Convenience wrapper: rate-limit by request (IP-derived identity).
 export async function rateLimit(
   req: Request,
   config: RateLimitConfig,
@@ -124,4 +120,14 @@ export const RATE_LIMITS = {
   waitlist: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "waitlist", failClosed: true },
   uploads: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "uploads", failClosed: true },
   uploadUser: { windowMs: 24 * 60 * 60 * 1000, maxRequests: 20, keyPrefix: "upload-user", failClosed: true },
+  images: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "images" },
+  hackatimeProjects: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "hackatime-projects" },
+  lapseTimelapses: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "lapse-timelapses" },
+  ariWebhook: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "ari-webhook" },
+  feedbackRead: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "feedback-read" },
+  submit: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "submit" },
+  journal: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "journal" },
+  shopBuy: { windowMs: 60 * 60 * 1000, maxRequests: 20, keyPrefix: "shop-buy" },
+  adminWrite: { windowMs: 60 * 60 * 1000, maxRequests: 60, keyPrefix: "admin-write" },
+  keyRotation: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "key-rotation" },
 } as const;

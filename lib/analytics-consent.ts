@@ -1,9 +1,5 @@
 "use client";
 
-// Browser analytics (Sentry tracing) must not run until the visitor explicitly
-// accepts the analytics-cookies banner (security.md #16). Consent is stored in
-// a first-party cookie read synchronously at bundle load.
-
 const CONSENT_COOKIE = "embassy_analytics";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 180; // 180 days
 

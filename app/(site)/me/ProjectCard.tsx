@@ -14,6 +14,7 @@ import { deleteProjectAction } from "@/app/actions/me";
 import { submitProjectAction, retryAriSendAction, type SubmitFormState } from "@/app/actions/submissions";
 
 import type { RepoMeta } from "@/lib/github";
+import { Badge } from "@/components/ui/badge";
 
 export type SubmissionStatus =
   | "DRAFT"
@@ -27,13 +28,14 @@ export type ProjectCardData = {
   description: string | null;
   githubUrl: string | null;
   demoUrl: string | null;
-  hackatimeProject: string | null;
+  hackatimeProjects: string[];
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
   submissionStatus: SubmissionStatus | null;
   reviewReason: string | null;
   hackatimeHours: number | null;
   ariSendError: string | null;
+  ariDecision: string | null;
   journalEntries: {
     id: string;
     title: string;
@@ -101,6 +103,31 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const submitted =
     project.submissionStatus === "SUBMITTED" ||
     project.submissionStatus === "ACCEPTED";
+
+  const outcome =
+    project.submissionStatus === "ACCEPTED"
+      ? "Approved"
+      : project.submissionStatus === "REJECTED"
+        ? project.ariDecision === "changes"
+          ? "Changes requested"
+          : "Rejected"
+        : project.submissionStatus === "SUBMITTED"
+          ? "In review"
+          : null;
+  const outcomeVariant =
+    project.submissionStatus === "ACCEPTED"
+      ? "default"
+      : project.submissionStatus === "REJECTED"
+        ? project.ariDecision === "changes"
+          ? "outline"
+          : "destructive"
+        : "outline";
+  const outcomeClass =
+    project.submissionStatus === "REJECTED" && project.ariDecision === "changes"
+      ? "border-amber-200 bg-amber-100 text-amber-900"
+      : "";
+  const feedback = project.reviewReason?.trim() ? project.reviewReason.trim() : null;
+  const rejectionReason = project.submissionStatus === "REJECTED" ? feedback : null;
 
   const gh = project.github;
   const blurb = project.description ?? gh?.description ?? null;
@@ -179,6 +206,19 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           aria-label={`Open build log for ${project.title}`}
         />
         <div className="boarding-content">
+          {outcome && (
+            <div className="boarding-badge-row">
+              <span
+                className="boarding-tip"
+                data-tip={rejectionReason ?? undefined}
+                tabIndex={rejectionReason ? 0 : undefined}
+              >
+                <Badge variant={outcomeVariant} className={`boarding-badge ${outcomeClass}`}>
+                  {outcome}
+                </Badge>
+              </span>
+            </div>
+          )}
           <h3 className="boarding-title">{project.title}</h3>
           <p className="boarding-description">{blurb || "No description yet."}</p>
           {gh && (
@@ -333,7 +373,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       description: project.description ?? undefined,
                       githubUrl: project.githubUrl ?? undefined,
                       demoUrl: project.demoUrl ?? undefined,
-                      hackatimeProject: project.hackatimeProject,
+                      hackatimeProjects: project.hackatimeProjects,
                       aiDeclaration: project.aiDeclaration ?? undefined,
                       thumbnailUrl: project.thumbnailUrl,
                     }}

@@ -46,7 +46,6 @@ export async function POST(req: NextRequest) {
     const identifier = getClientIdentifier(req);
     const key = `feedback:${identifier}`;
 
-    // NX = atomic set-if-absent, so concurrent duplicates can't both win.
     const created = await redis.set(
       key,
       "1",
@@ -83,11 +82,13 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getCurrentUserWithRole();
   if (!user || !hasRole(user.role, "ADMIN")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const rl = await rateLimit(req, RATE_LIMITS.feedbackRead);
+  if (!rl.allowed) return createRateLimitResponse(rl);
   try {
     const entries = await redis.lrange("feedback:all", 0, 99);
     const parsed = entries

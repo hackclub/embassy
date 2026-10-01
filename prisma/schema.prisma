@@ -85,6 +85,20 @@ model User {
 
   creditsBalance Int @default(0)
 
+  // HCA identity claims captured at sign-in (sessions are JWT; provider
+  // tokens are never persisted). Source of truth for Unified submission.
+  // Null until the user re-authenticates with the widened scopes.
+  firstName           String?
+  lastName            String?
+  birthdate           DateTime?
+  addressLine1        String?
+  addressCity         String?
+  addressState        String?
+  addressPostal       String?
+  addressCountry      String?
+  verificationStatus  String?
+  yswsEligible        Boolean?
+
   accounts        Account[]
   sessions        Session[]
   orgs            OrgMember[]
@@ -407,13 +421,20 @@ model Submission {
   ariLastSyncAt   DateTime?
   ariSendError    String?
 
+  // Unified YSWS handoff: Embassy creates the row in the YSWS Project
+  // Submission table on ACCEPTED; a human-run automation forwards it.
+  // The checkbox is never set by Embassy.
+  unifiedAirtableRecordId String?
+  unifiedError            String?
+  unifiedSentAt           DateTime?
+
   reviewer           User?               @relation("ReviewedSubmissions", fields: [reviewedById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
 
   // Immutable accounting identity. Null means legacy/unknown; never infer it
   // from a mutable Project when deciding whether time can be rewarded.
   hackatimeSourceUid       String?
-  hackatimeSourceProject   String?
+  hackatimeSourceProjects  String[] @default([])
   hackatimeSourceStartDate String?
   hackatimeHours Float?
   journalEvidence Json?
@@ -423,7 +444,8 @@ model Submission {
   @@index([userId])
   @@index([orgId])
   @@index([projectId])
-  @@index([hackatimeSourceUid, hackatimeSourceProject])
+  @@index([hackatimeSourceUid])
+  @@index([hackatimeSourceProjects], type: Gin)
 }
 
 model Vote {
@@ -447,7 +469,7 @@ model Project {
   description      String?
   githubUrl        String?
   demoUrl          String?
-  hackatimeProject String?
+  hackatimeProjects String[] @default([])
   aiDeclaration    String?
   thumbnailUrl     String?
 

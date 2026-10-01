@@ -73,20 +73,6 @@ export const USER_ROLES = [
   "SUPERADMIN",
 ] as const;
 
-export const ROLE_RANK = {
-  PARTICIPANT: 0,
-  ORGANIZER: 1,
-  ADMIN: 2,
-  SUPERADMIN: 3,
-} as const;
-
-export const ROLE_LABELS = {
-  PARTICIPANT: "Participant",
-  ORGANIZER: "Organizer",
-  ADMIN: "Admin",
-  SUPERADMIN: "Superadmin",
-} as const;
-
 export const ORDER_TRANSITION_LABELS = {
   AWAITING_RECIPIENT_DETAILS: "Awaiting details",
   RECIPIENT_DETAILS_RECEIVED: "Details received",
@@ -141,17 +127,6 @@ export const COUNTRIES = [
   { code: "ZA", name: "South Africa" },
   { code: "OTHER", name: "Other" },
 ] as const;
-
-export function hasRole(role: string, minRole: string): boolean {
-  return (
-    ROLE_RANK[role as keyof typeof ROLE_RANK] >=
-    ROLE_RANK[minRole as keyof typeof ROLE_RANK]
-  );
-}
-
-export function getRoleLabel(role: string): string {
-  return ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role;
-}
 
 export function getTransitionLabel(state: string): string {
   return (

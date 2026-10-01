@@ -1,8 +1,5 @@
 name: Retention Sweep
 
-# Data-minimisation sweep (lib/services/retention.ts, scripts/run-retention.ts):
-# purges old audit/email rows and scrubs PII from delivered orders.
-# Bounded (1000 rows/run) and skips locked rows, so weekly is plenty.
 on:
   schedule:
     - cron: "23 3 * * 0"

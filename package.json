@@ -11,6 +11,8 @@
     "sync:airtable": "bun scripts/sync-airtable.ts",
     "email:queue": "bun scripts/email-queue.ts",
     "ari:sync": "bun scripts/sync-ari.ts",
+    "push:unified": "bun scripts/push-unified.ts",
+    "settle:approved": "bun scripts/settle-approved.ts",
     "retention": "bun scripts/run-retention.ts"
   },
   "dependencies": {

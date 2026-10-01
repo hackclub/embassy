@@ -2271,6 +2271,16 @@ export const UserScalarFieldEnum = {
   lapseLinkedAt: 'lapseLinkedAt',
   lapseTokenEncrypted: 'lapseTokenEncrypted',
   creditsBalance: 'creditsBalance',
+  firstName: 'firstName',
+  lastName: 'lastName',
+  birthdate: 'birthdate',
+  addressLine1: 'addressLine1',
+  addressCity: 'addressCity',
+  addressState: 'addressState',
+  addressPostal: 'addressPostal',
+  addressCountry: 'addressCountry',
+  verificationStatus: 'verificationStatus',
+  yswsEligible: 'yswsEligible',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2516,8 +2526,11 @@ export const SubmissionScalarFieldEnum = {
   ariDecision: 'ariDecision',
   ariLastSyncAt: 'ariLastSyncAt',
   ariSendError: 'ariSendError',
+  unifiedAirtableRecordId: 'unifiedAirtableRecordId',
+  unifiedError: 'unifiedError',
+  unifiedSentAt: 'unifiedSentAt',
   hackatimeSourceUid: 'hackatimeSourceUid',
-  hackatimeSourceProject: 'hackatimeSourceProject',
+  hackatimeSourceProjects: 'hackatimeSourceProjects',
   hackatimeSourceStartDate: 'hackatimeSourceStartDate',
   hackatimeHours: 'hackatimeHours',
   journalEvidence: 'journalEvidence',
@@ -2544,13 +2557,12 @@ export const ProjectScalarFieldEnum = {
   description: 'description',
   githubUrl: 'githubUrl',
   demoUrl: 'demoUrl',
-  hackatimeProject: 'hackatimeProject',
+  hackatimeProjects: 'hackatimeProjects',
   aiDeclaration: 'aiDeclaration',
   thumbnailUrl: 'thumbnailUrl',
   journalSourceUid: 'journalSourceUid',
   journalSourceProject: 'journalSourceProject',
   journalSourceStartDate: 'journalSourceStartDate',
-  journalCheckpointSeconds: 'journalCheckpointSeconds',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2743,6 +2755,13 @@ export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+/**
  * Reference to a field of type 'OrgRole'
  */
 export type EnumOrgRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'OrgRole'>
@@ -2753,13 +2772,6 @@ export type EnumOrgRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMo
  * Reference to a field of type 'OrgRole[]'
  */
 export type ListEnumOrgRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'OrgRole[]'>
-    
-
-
-/**
- * Reference to a field of type 'Boolean'
- */
-export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 

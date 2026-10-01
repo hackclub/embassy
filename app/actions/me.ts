@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
+import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { newRecipientToken } from "@/lib/recipient-token";
 import type { Prisma } from "@/generated/prisma/client";
 import { resolveLapseEvidence } from "@/lib/journal-lapse";
@@ -36,6 +37,21 @@ const httpUrl = z
     "Only http(s) links are allowed"
   );
 
+// The picker posts one field per checked box; the legacy single-select posted
+// one plain string. Both land on the same key.
+const hackatimeProjectList = z
+  .union([z.string(), z.array(z.string())])
+  .nullish()
+  .transform((v) => {
+    const raw = v == null ? [] : Array.isArray(v) ? v : [v];
+    return [...new Set(raw.map((n) => n.trim()).filter(Boolean))];
+  })
+  .refine((names) => names.length <= 10, "Link at most 10 Hackatime projects")
+  .refine(
+    (names) => names.every((n) => n.length <= 120),
+    "Hackatime project name is too long",
+  );
+
 const projectSchema = z.object({
   title: z
     .string()
@@ -49,11 +65,7 @@ const projectSchema = z.object({
     .optional(),
   githubUrl: httpUrl.optional(),
   demoUrl: httpUrl.optional(),
-  hackatimeProject: z
-    .string()
-    .trim()
-    .max(120, "Hackatime project name is too long")
-    .optional(),
+  hackatimeProjects: hackatimeProjectList,
   aiDeclaration: z
     .string()
     .trim()
@@ -114,7 +126,7 @@ async function createProjectData(formData: FormData) {
     description: optionalString(formData.get("description")),
     githubUrl: optionalString(formData.get("githubUrl")),
     demoUrl: optionalString(formData.get("demoUrl")),
-    hackatimeProject: optionalString(formData.get("hackatimeProject")),
+    hackatimeProjects: formData.getAll("hackatimeProject"),
     aiDeclaration: optionalString(formData.get("aiDeclaration")),
     thumbnailUrl: optionalString(formData.get("thumbnailUrl")),
   });
@@ -129,7 +141,7 @@ async function createProjectData(formData: FormData) {
       description: parsed.data.description ?? null,
       githubUrl: parsed.data.githubUrl ?? null,
       demoUrl: parsed.data.demoUrl ?? null,
-      hackatimeProject: parsed.data.hackatimeProject ?? null,
+      hackatimeProjects: parsed.data.hackatimeProjects,
       aiDeclaration: parsed.data.aiDeclaration ?? null,
       thumbnailUrl: parsed.data.thumbnailUrl ?? null,
     },
@@ -197,9 +209,6 @@ export async function deleteProjectAction(
   });
   if (!existing) return { error: "Project not found." };
 
-  // Submissions reference the project with no ON DELETE rule, so the database
-  // would reject the delete with a foreign-key violation. Fail closed with a
-  // message instead: the submission (and its Ari review state) must survive.
   const linked = await prisma.submission.findFirst({
     where: { projectId: existing.id },
     select: { id: true },
@@ -276,11 +285,12 @@ export async function createJournalAction(
   const user = await getCurrentUserWithRole();
   if (!user) redirect(SIGNIN_URL);
 
+  const journalQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.journal);
+  if (!journalQuota.allowed) return { error: "Too many attempts. Try again later." };
+
   const parsed = await createJournalData(formData);
   if ("error" in parsed) return { error: parsed.error };
 
-  // Lapse is additive evidence: resolve a frozen snapshot, but never block
-  // the journal on Lapse availability — IDs alone still save.
   const { evidence } = await resolveLapseEvidence(user.id, parsed.data.lapseIds);
 
   let entry;
@@ -304,6 +314,9 @@ export async function updateJournalAction(
 ): Promise<MeFormState> {
   const user = await getCurrentUserWithRole();
   if (!user) redirect(SIGNIN_URL);
+
+  const journalQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.journal);
+  if (!journalQuota.allowed) return { error: "Too many attempts. Try again later." };
 
   const journalId = String(formData.get("journalId") ?? "");
   if (!journalId) return { error: "Missing journal entry." };
@@ -333,12 +346,8 @@ export async function updateJournalAction(
   });
   if (!project) return { error: "Project not found." };
 
-  const { evidence } = await resolveLapseEvidence(user.id, parsed.data.lapseIds);
+  const { evidence, resolvedAll } = await resolveLapseEvidence(user.id, parsed.data.lapseIds);
 
-  // Editing never claims time again, and it never moves a claim between
-  // projects: a claim belongs to the project whose Hackatime total produced it.
-  // Moving an entry releases its claim so the original project's next entry
-  // re-claims it — otherwise the same hours could be claimed twice.
   const moved = existing.projectId !== project.id;
 
   await prisma.journalEntry.update({
@@ -349,7 +358,7 @@ export async function updateJournalAction(
       content: parsed.data.content,
       imageUrls: parsed.data.imageUrls,
       lapseIds: parsed.data.lapseIds,
-      lapseEvidence: evidence as unknown as Prisma.InputJsonValue,
+      ...(resolvedAll ? { lapseEvidence: evidence as unknown as Prisma.InputJsonValue } : {}),
       ...(moved ? { capturedSeconds: null } : {}),
     },
   });
@@ -430,6 +439,9 @@ export async function buyShopItemAction(
 
   const user = await getCurrentUserWithRole();
   if (!user) redirect("/api/auth/signin?callbackUrl=/me/shop");
+
+  const buyQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.shopBuy);
+  if (!buyQuota.allowed) return { error: "Too many attempts. Try again later." };
 
   const item = await prisma.shopItem.findUnique({
     where: { id: rawItemId },

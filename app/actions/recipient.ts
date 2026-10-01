@@ -235,8 +235,7 @@ export async function submitRecipientPhotoAction(
     if (!parsed.success) {
       return { error: parsed.error.issues[0]?.message ?? "Invalid photo" };
     }
-    // no object storage: keep the photo encrypted in the row. Trust the bytes,
-    // not the client-declared MIME — sniff the signature and re-label with it.
+    // Trust sniffed bytes, not client-declared MIME.
     const bytes = new Uint8Array(await photo.arrayBuffer());
     const detected = detectImageMime(bytes);
     if (!detected) {
@@ -388,7 +387,6 @@ export async function skipRecipientStepAction(
   return { ok: true, nextStep };
 }
 
-// FormData wrappers for direct form usage
 export async function submitRecipientNameActionDirect(
   formData: FormData
 ): Promise<RecipientFormState> {

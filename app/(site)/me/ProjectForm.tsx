@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import PixelButton from "./skin/PixelButton";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
@@ -18,7 +18,7 @@ interface ProjectFormProps {
     description?: string;
     githubUrl?: string;
     demoUrl?: string;
-    hackatimeProject?: string | null;
+    hackatimeProjects?: string[];
     aiDeclaration?: string;
     thumbnailUrl?: string | null;
   };
@@ -40,9 +40,11 @@ export default function ProjectForm({
   const [thumbnail, setThumbnail] = useState<string[]>(
     defaultValues?.thumbnailUrl ? [defaultValues.thumbnailUrl] : [],
   );
-  const [linkedHackatime, setLinkedHackatime] = useState(
-    defaultValues?.hackatimeProject ?? null,
+  const [linkedHackatime, setLinkedHackatime] = useState<string[]>(
+    defaultValues?.hackatimeProjects ?? [],
   );
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
   const [hackatimeProjects, setHackatimeProjects] = useState<string[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
 
@@ -67,10 +69,39 @@ export default function ProjectForm({
     if (state?.ok) onSuccess?.();
   }, [state, onSuccess]);
 
-  const options =
-    linkedHackatime && !hackatimeProjects.includes(linkedHackatime)
-      ? [linkedHackatime, ...hackatimeProjects]
-      : hackatimeProjects;
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [pickerOpen]);
+
+  // Already-linked names stay selectable even if Hackatime no longer lists them.
+  const options = [
+    ...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b));
+
+  const MAX_HACKATIME_PROJECTS = 10;
+  const atLimit = linkedHackatime.length >= MAX_HACKATIME_PROJECTS;
+
+  function toggleHackatime(name: string, checked: boolean) {
+    setLinkedHackatime((current) =>
+      checked
+        ? [...current, name]
+        : current.filter((n) => n !== name),
+    );
+  }
 
   const labelCls = modern ? "gl-label" : "pix-label";
   const textCls = modern ? "gl-input" : "pix-field";
@@ -117,51 +148,76 @@ export default function ProjectForm({
         <AutoGrowTextarea
           id={`project-description-${projectId ?? "new"}`}
           name="description"
-          rows={4}
+          rows={2}
           defaultValue={defaultValues?.description}
           className={areaCls}
         />
       </div>
 
       <div className={modern ? "gl-field" : undefined}>
-        <label htmlFor={`project-hackatime-${projectId ?? "new"}`} className={labelCls}>
-          Hackatime project{" "}
+        <span className={labelCls} id={`project-hackatime-${projectId ?? "new"}`}>
+          Hackatime projects{" "}
           <span className="font-normal text-pix-ink/50">
-            (you can link one later)
+            (select all that this project covers)
           </span>
-        </label>
+        </span>
         {loadingProjects ? (
-          <select
-            disabled
-            aria-busy="true"
-            className={selCls}
-            style={{ opacity: 0.6 }}
-          >
-            <option value="">Loading hackatime projects...</option>
-          </select>
-        ) : options.length > 0 || linkedHackatime ? (
-          <select
-            id={`project-hackatime-${projectId ?? "new"}`}
-            name="hackatimeProject"
-            value={linkedHackatime ?? ""}
-            onChange={(e) => {
-              const value = e.target.value;
-              setLinkedHackatime(value || null);
-              if (value) setTitle(value);
-            }}
-            className={selCls}
-          >
-            <option value="">-- None Selected --</option>
-            {options.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+          <p className={selCls} style={{ opacity: 0.6 }} aria-busy="true">
+            Loading hackatime projects...
+          </p>
+        ) : options.length > 0 ? (
+          <>
+            <div ref={pickerRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={pickerOpen}
+                aria-controls={`hackatime-picker-${projectId ?? "new"}`}
+                onClick={() => setPickerOpen((v) => !v)}
+                className={`${selCls} flex w-full items-center justify-between gap-2 text-left`}
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {linkedHackatime.length === 0
+                    ? "Select Hackatime projects..."
+                    : linkedHackatime.join(", ")}
+                </span>
+                <span aria-hidden="true">{pickerOpen ? "▴" : "▾"}</span>
+              </button>
+              {/* Stay mounted while closed so checked boxes still submit. */}
+              <ul
+                id={`hackatime-picker-${projectId ?? "new"}`}
+                hidden={!pickerOpen}
+                className="absolute inset-x-0 top-full z-10 mt-1 flex max-h-48 flex-col gap-1 overflow-y-auto border border-pix-ink/20 bg-white p-2"
+              >
+                {options.map((name) => {
+                  const checked = linkedHackatime.includes(name);
+                  return (
+                    <li key={name}>
+                      <label className="flex items-center gap-2 font-inconsolata text-sm">
+                        <input
+                          type="checkbox"
+                          name="hackatimeProject"
+                          value={name}
+                          checked={checked}
+                          disabled={!checked && atLimit}
+                          onChange={(e) => toggleHackatime(name, e.target.checked)}
+                        />
+                        <span className="overflow-wrap-anywhere">{name}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            {atLimit && (
+              <p className="mt-1 font-inconsolata text-xs text-pix-ink/60">
+                {MAX_HACKATIME_PROJECTS} selected — the maximum.
+              </p>
+            )}
+          </>
         ) : (
-          <select disabled className={selCls} style={{ opacity: 0.6 }}>
-            <option value="">Hackatime not connected...</option>
-          </select>
+          <p className={selCls} style={{ opacity: 0.6 }}>
+            Hackatime not connected...
+          </p>
         )}
       </div>
 

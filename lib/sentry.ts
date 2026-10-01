@@ -16,8 +16,6 @@ export function initSentry() {
     tracesSampleRate: ENVIRONMENT === "production" ? 0.1 : 1.0,
     debug: false,
     sendDefaultPii: false,
-    // Scrub the entire envelope, including exceptions, spans, contexts and
-    // auto-generated breadcrumbs, not only the top-level request/message.
     beforeSend: redactTelemetry,
     beforeBreadcrumb: redactTelemetry,
     beforeSendTransaction: redactTelemetry,

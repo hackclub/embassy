@@ -1,11 +1,8 @@
-// Server-only by convention: holds Lapse OAuth secrets and PII tokens.
-// Never import from client components.
+// Server-only: holds OAuth secrets and PII tokens.
 import { prisma } from "@/lib/prisma";
 import { encryptPII, decryptPII } from "@/lib/encryption";
 import { getBaseUrl } from "@/lib/hackatime";
 
-// The Lapse OAuth routes build absolute redirects and cookie names from this,
-// so it is re-exported here rather than re-imported at each call site.
 export { getBaseUrl };
 
 export const LAPSE_API_BASE = "https://api.lapse.hackclub.com";
@@ -257,9 +254,6 @@ export async function unlinkUser(userId: string): Promise<void> {
 }
 
 async function refreshAccessToken(refreshToken: string): Promise<LapseTokenSet | null> {
-  // Lapse's /auth/token contract only documents authorization_code; a standard
-  // refresh grant is attempted, but absence of a refresh path must not break
-  // existing links — callers fall back to the stored access token.
   try {
     const res = await fetch(`${LAPSE_API_BASE}/api/auth/token`, {
       method: "POST",

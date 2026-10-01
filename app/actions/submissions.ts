@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/org";
+import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { fetchTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
 import {
@@ -37,6 +38,9 @@ export async function submitProjectAction(
   const user = await getCurrentUser();
   if (!user) redirect(SIGNIN_URL);
 
+  const submitQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.submit);
+  if (!submitQuota.allowed) return { error: "Too many attempts. Try again later." };
+
   const parsed = submitSchema.safeParse({
     projectId: formData.get("projectId"),
     noteForReviewer: (formData.get("noteForReviewer") as string) || undefined,
@@ -53,7 +57,7 @@ export async function submitProjectAction(
       description: true,
       githubUrl: true,
       demoUrl: true,
-      hackatimeProject: true,
+      hackatimeProjects: true,
       thumbnailUrl: true,
     },
   });
@@ -66,7 +70,7 @@ export async function submitProjectAction(
     project.description ? null : "a description",
     project.githubUrl ? null : "a code (GitHub) URL",
     project.demoUrl ? null : "a demo URL",
-    project.hackatimeProject ? null : "the Hackatime project link",
+    project.hackatimeProjects.length > 0 ? null : "the Hackatime project link",
     ariOn && isProduction && !project.thumbnailUrl ? "a thumbnail image" : null,
   ].filter(Boolean);
   if (missing.length > 0) {
@@ -91,19 +95,21 @@ export async function submitProjectAction(
     }
   }
 
-  // Fetch outside the transaction, using one linked account for both the
-  // measured hours and the immutable source identity. No remote I/O in locks.
+  // No remote I/O inside locks.
   const linked = await getLinkedAccount(user.id);
   if (!linked) return { error: "Link your Hackatime account before submitting." };
-  const sourceProject = project.hackatimeProject!;
-  const tracked = await fetchTrackedTime(linked.accessToken, [sourceProject], YSWS_START_DATE);
-  const seconds = tracked?.get(sourceProject);
-  if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
+  const sourceProjects = [...new Set(project.hackatimeProjects.filter(Boolean))].sort();
+  const tracked = await fetchTrackedTime(linked.accessToken, sourceProjects, YSWS_START_DATE);
+  if (!tracked || sourceProjects.some((name) => {
+    const seconds = tracked.get(name);
+    return seconds === undefined || !Number.isFinite(seconds) || seconds < 0;
+  })) {
     return { error: "Couldn't verify Hackatime hours. Try again later." };
   }
+  const seconds = sourceProjects.reduce((sum, name) => sum + (tracked.get(name) ?? 0), 0);
   const source = {
     hackatimeSourceUid: linked.hackatimeUid,
-    hackatimeSourceProject: sourceProject,
+    hackatimeSourceProjects: sourceProjects,
     hackatimeSourceStartDate: YSWS_START_DATE,
   };
 
@@ -111,12 +117,17 @@ export async function submitProjectAction(
   try {
     submission = await prisma.$transaction(async (tx) => {
       await lockSubmissionUser(tx, user.id);
-      // Project updates do not take our user lock. Lock the row before reading
-      // it to ensure its source cannot change between revalidation and create.
+      // Lock the row before revalidating its source.
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
       const current = await tx.project.findFirst({ where: { id: project.id, userId: user.id } });
       const currentUser = await tx.user.findUnique({ where: { id: user.id } });
-      if (!current || current.hackatimeProject !== sourceProject || currentUser?.hackatimeUid !== linked.hackatimeUid) {
+      const currentProjects = [...new Set(current?.hackatimeProjects.filter(Boolean) ?? [])].sort();
+      if (
+        !current ||
+        currentProjects.length !== sourceProjects.length ||
+        currentProjects.some((n, i) => n !== sourceProjects[i]) ||
+        currentUser?.hackatimeUid !== linked.hackatimeUid
+      ) {
         throw new SubmissionAccountingError("Your project or Hackatime link changed. Refresh and submit again.");
       }
       if (!current.description || !current.githubUrl || !current.demoUrl ||
@@ -170,6 +181,9 @@ export async function retryAriSendAction(
   if (!user) redirect(SIGNIN_URL);
   if (!isAriEnabled()) return { error: "Ari review is not enabled." };
 
+  const retryQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.submit);
+  if (!retryQuota.allowed) return { error: "Too many attempts. Try again later." };
+
   const projectId = String(formData.get("projectId") ?? "");
   if (!projectId) return { error: "Missing project." };
 
@@ -179,10 +193,6 @@ export async function retryAriSendAction(
   });
   if (!submission) return { error: "No pending submission found." };
 
-  // Not a no-op when the ship is already with Ari. A maker whose repo was
-  // private or mistyped gets auto-rejected, and the only fix is to correct the
-  // links — which has to reach Ari or it changes nothing. sendSubmissionToAri
-  // marks it as an update and refuses once a decision is final.
   const sent = await sendSubmissionToAri(submission.id);
   revalidatePath("/me");
   if (!sent.ok) return { error: `Ari still can't take it (${sent.error}).` };

@@ -61,6 +61,8 @@ const envSchema = z.object({
   // Airtable mirror
   AIRTABLE_API_KEY: z.string().optional(),
   AIRTABLE_BASE_ID: z.string().optional(),
+  // Off by default: when true, name/email columns are mirrored too.
+  AIRTABLE_MIRROR_PII: z.string().optional(),
 
   // Feature flags
   FEATURE_EMAIL: z.string().default("false"),
@@ -78,9 +80,7 @@ const envSchema = z.object({
   R2_ACCESS_KEY_ID: z.string().optional(),
   R2_SECRET_ACCESS_KEY: z.string().optional(),
   R2_BUCKET: z.string().optional(),
-  // Optional: the public base is derived from AUTH_URL when this is absent.
-  // A blank value is the natural way to write "unset", and imagePublicBase()
-  // treats it that way — so the schema must too, or leaving it blank fails boot.
+  // Blank means unset (see imagePublicBase).
   R2_PUBLIC_URL: z.preprocess(
     (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
     z.string().url().optional(),
@@ -134,14 +134,9 @@ export function validateEnv(): EnvValidation {
     for (const key of ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET"] as const) {
       if (!process.env[key]) issues.push(`FEATURE_ARI=true but ${key} is missing.`);
     }
-    // R2_PUBLIC_URL is optional: the public base is derived from AUTH_URL when
-    // unset (see lib/r2-public-url.ts), so only the credentials are required.
     for (const key of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"] as const) {
       if (!process.env[key]) issues.push(`FEATURE_ARI=true but ${key} is missing (R2 hosts thumbnails).`);
     }
-    // Ari fetches thumbnail_url from its own infrastructure during review, so
-    // a loopback host here means every reviewed ship shows a broken image —
-    // and nothing in the app can tell the maker.
     const publicBase = imagePublicBase();
     if (!publicBase) {
       issues.push("FEATURE_ARI=true but no public image base: set R2_PUBLIC_URL or AUTH_URL.");
@@ -154,9 +149,7 @@ export function validateEnv(): EnvValidation {
     }
   }
 
-  // #14: with trustHost:true, Auth.js derives the redirect origin from the
-  // request Host. In production the configured origin must be https so a
-  // spoofed Host / direct exposure can't drive an insecure signin redirect.
+  // trustHost derives the origin from Host: require https in production.
   if (isProduction) {
     const authUrl = (process.env.AUTH_URL ?? "").trim();
     let isHttps = false;

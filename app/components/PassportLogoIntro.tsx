@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 /**
  * The page-load logo intro: the passport mark blooms in the centre of the
@@ -26,14 +27,24 @@ export default function PassportLogoIntro() {
   // appear until the mark has actually left the corner, and the two must never
   // be on screen together.
   const [done, setDone] = useState(false);
+  const pathname = usePathname() ?? "";
+
+  // The animation's last keyframes park the mark in the header's top-left
+  // corner, where the wordmark it hands off to lives. `/` renders no header, so
+  // there is nothing to hand off to and the mark would shrink into an empty
+  // corner and vanish. Skip the intro there and let the hero paint straight
+  // away — it carries its own passport art anyway.
+  const isLanding = pathname === "/";
 
   useEffect(() => {
-    if (done) return;
+    if (done || isLanding) return;
     // Safety net: if animationend never arrives (a throttled background tab at
     // the end of the animation, say) the header logo must still come back.
     const t = setTimeout(() => setDone(true), 2600);
     return () => clearTimeout(t);
-  }, [done]);
+  }, [done, isLanding]);
+
+  if (isLanding) return null;
 
   return (
     <>

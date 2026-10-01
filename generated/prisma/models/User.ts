@@ -50,6 +50,16 @@ export type UserMinAggregateOutputType = {
   lapseLinkedAt: Date | null
   lapseTokenEncrypted: string | null
   creditsBalance: number | null
+  firstName: string | null
+  lastName: string | null
+  birthdate: Date | null
+  addressLine1: string | null
+  addressCity: string | null
+  addressState: string | null
+  addressPostal: string | null
+  addressCountry: string | null
+  verificationStatus: string | null
+  yswsEligible: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -70,6 +80,16 @@ export type UserMaxAggregateOutputType = {
   lapseLinkedAt: Date | null
   lapseTokenEncrypted: string | null
   creditsBalance: number | null
+  firstName: string | null
+  lastName: string | null
+  birthdate: Date | null
+  addressLine1: string | null
+  addressCity: string | null
+  addressState: string | null
+  addressPostal: string | null
+  addressCountry: string | null
+  verificationStatus: string | null
+  yswsEligible: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -90,6 +110,16 @@ export type UserCountAggregateOutputType = {
   lapseLinkedAt: number
   lapseTokenEncrypted: number
   creditsBalance: number
+  firstName: number
+  lastName: number
+  birthdate: number
+  addressLine1: number
+  addressCity: number
+  addressState: number
+  addressPostal: number
+  addressCountry: number
+  verificationStatus: number
+  yswsEligible: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -120,6 +150,16 @@ export type UserMinAggregateInputType = {
   lapseLinkedAt?: true
   lapseTokenEncrypted?: true
   creditsBalance?: true
+  firstName?: true
+  lastName?: true
+  birthdate?: true
+  addressLine1?: true
+  addressCity?: true
+  addressState?: true
+  addressPostal?: true
+  addressCountry?: true
+  verificationStatus?: true
+  yswsEligible?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -140,6 +180,16 @@ export type UserMaxAggregateInputType = {
   lapseLinkedAt?: true
   lapseTokenEncrypted?: true
   creditsBalance?: true
+  firstName?: true
+  lastName?: true
+  birthdate?: true
+  addressLine1?: true
+  addressCity?: true
+  addressState?: true
+  addressPostal?: true
+  addressCountry?: true
+  verificationStatus?: true
+  yswsEligible?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -160,6 +210,16 @@ export type UserCountAggregateInputType = {
   lapseLinkedAt?: true
   lapseTokenEncrypted?: true
   creditsBalance?: true
+  firstName?: true
+  lastName?: true
+  birthdate?: true
+  addressLine1?: true
+  addressCity?: true
+  addressState?: true
+  addressPostal?: true
+  addressCountry?: true
+  verificationStatus?: true
+  yswsEligible?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -267,6 +327,16 @@ export type UserGroupByOutputType = {
   lapseLinkedAt: Date | null
   lapseTokenEncrypted: string | null
   creditsBalance: number
+  firstName: string | null
+  lastName: string | null
+  birthdate: Date | null
+  addressLine1: string | null
+  addressCity: string | null
+  addressState: string | null
+  addressPostal: string | null
+  addressCountry: string | null
+  verificationStatus: string | null
+  yswsEligible: boolean | null
   createdAt: Date
   updatedAt: Date
   _count: UserCountAggregateOutputType | null
@@ -310,6 +380,16 @@ export type UserWhereInput = {
   lapseLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   lapseTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
   creditsBalance?: Prisma.IntFilter<"User"> | number
+  firstName?: Prisma.StringNullableFilter<"User"> | string | null
+  lastName?: Prisma.StringNullableFilter<"User"> | string | null
+  birthdate?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  addressLine1?: Prisma.StringNullableFilter<"User"> | string | null
+  addressCity?: Prisma.StringNullableFilter<"User"> | string | null
+  addressState?: Prisma.StringNullableFilter<"User"> | string | null
+  addressPostal?: Prisma.StringNullableFilter<"User"> | string | null
+  addressCountry?: Prisma.StringNullableFilter<"User"> | string | null
+  verificationStatus?: Prisma.StringNullableFilter<"User"> | string | null
+  yswsEligible?: Prisma.BoolNullableFilter<"User"> | boolean | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   accounts?: Prisma.AccountListRelationFilter
@@ -343,6 +423,16 @@ export type UserOrderByWithRelationInput = {
   lapseLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
+  firstName?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastName?: Prisma.SortOrderInput | Prisma.SortOrder
+  birthdate?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressLine1?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressCity?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressState?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressPostal?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressCountry?: Prisma.SortOrderInput | Prisma.SortOrder
+  verificationStatus?: Prisma.SortOrderInput | Prisma.SortOrder
+  yswsEligible?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   accounts?: Prisma.AccountOrderByRelationAggregateInput
@@ -379,6 +469,16 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   lapseLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   lapseTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
   creditsBalance?: Prisma.IntFilter<"User"> | number
+  firstName?: Prisma.StringNullableFilter<"User"> | string | null
+  lastName?: Prisma.StringNullableFilter<"User"> | string | null
+  birthdate?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  addressLine1?: Prisma.StringNullableFilter<"User"> | string | null
+  addressCity?: Prisma.StringNullableFilter<"User"> | string | null
+  addressState?: Prisma.StringNullableFilter<"User"> | string | null
+  addressPostal?: Prisma.StringNullableFilter<"User"> | string | null
+  addressCountry?: Prisma.StringNullableFilter<"User"> | string | null
+  verificationStatus?: Prisma.StringNullableFilter<"User"> | string | null
+  yswsEligible?: Prisma.BoolNullableFilter<"User"> | boolean | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   accounts?: Prisma.AccountListRelationFilter
@@ -412,6 +512,16 @@ export type UserOrderByWithAggregationInput = {
   lapseLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
+  firstName?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastName?: Prisma.SortOrderInput | Prisma.SortOrder
+  birthdate?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressLine1?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressCity?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressState?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressPostal?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressCountry?: Prisma.SortOrderInput | Prisma.SortOrder
+  verificationStatus?: Prisma.SortOrderInput | Prisma.SortOrder
+  yswsEligible?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
@@ -440,6 +550,16 @@ export type UserScalarWhereWithAggregatesInput = {
   lapseLinkedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   lapseTokenEncrypted?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   creditsBalance?: Prisma.IntWithAggregatesFilter<"User"> | number
+  firstName?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  lastName?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  birthdate?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+  addressLine1?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  addressCity?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  addressState?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  addressPostal?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  addressCountry?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  verificationStatus?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  yswsEligible?: Prisma.BoolNullableWithAggregatesFilter<"User"> | boolean | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
 }
@@ -460,6 +580,16 @@ export type UserCreateInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -493,6 +623,16 @@ export type UserUncheckedCreateInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -526,6 +666,16 @@ export type UserUpdateInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -559,6 +709,16 @@ export type UserUncheckedUpdateInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -592,6 +752,16 @@ export type UserCreateManyInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -612,6 +782,16 @@ export type UserUpdateManyMutationInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -632,6 +812,16 @@ export type UserUncheckedUpdateManyInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -652,6 +842,16 @@ export type UserCountOrderByAggregateInput = {
   lapseLinkedAt?: Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
+  firstName?: Prisma.SortOrder
+  lastName?: Prisma.SortOrder
+  birthdate?: Prisma.SortOrder
+  addressLine1?: Prisma.SortOrder
+  addressCity?: Prisma.SortOrder
+  addressState?: Prisma.SortOrder
+  addressPostal?: Prisma.SortOrder
+  addressCountry?: Prisma.SortOrder
+  verificationStatus?: Prisma.SortOrder
+  yswsEligible?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -676,6 +876,16 @@ export type UserMaxOrderByAggregateInput = {
   lapseLinkedAt?: Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
+  firstName?: Prisma.SortOrder
+  lastName?: Prisma.SortOrder
+  birthdate?: Prisma.SortOrder
+  addressLine1?: Prisma.SortOrder
+  addressCity?: Prisma.SortOrder
+  addressState?: Prisma.SortOrder
+  addressPostal?: Prisma.SortOrder
+  addressCountry?: Prisma.SortOrder
+  verificationStatus?: Prisma.SortOrder
+  yswsEligible?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -696,6 +906,16 @@ export type UserMinOrderByAggregateInput = {
   lapseLinkedAt?: Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrder
   creditsBalance?: Prisma.SortOrder
+  firstName?: Prisma.SortOrder
+  lastName?: Prisma.SortOrder
+  birthdate?: Prisma.SortOrder
+  addressLine1?: Prisma.SortOrder
+  addressCity?: Prisma.SortOrder
+  addressState?: Prisma.SortOrder
+  addressPostal?: Prisma.SortOrder
+  addressCountry?: Prisma.SortOrder
+  verificationStatus?: Prisma.SortOrder
+  yswsEligible?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -736,6 +956,10 @@ export type IntFieldUpdateOperationsInput = {
   decrement?: number
   multiply?: number
   divide?: number
+}
+
+export type NullableBoolFieldUpdateOperationsInput = {
+  set?: boolean | null
 }
 
 export type DateTimeFieldUpdateOperationsInput = {
@@ -946,6 +1170,16 @@ export type UserCreateWithoutAccountsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
@@ -978,6 +1212,16 @@ export type UserUncheckedCreateWithoutAccountsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
@@ -1026,6 +1270,16 @@ export type UserUpdateWithoutAccountsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
@@ -1058,6 +1312,16 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
@@ -1090,6 +1354,16 @@ export type UserCreateWithoutSessionsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -1122,6 +1396,16 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -1170,6 +1454,16 @@ export type UserUpdateWithoutSessionsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -1202,6 +1496,16 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -1234,6 +1538,16 @@ export type UserCreateWithoutOrganizerYSWSesInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -1266,6 +1580,16 @@ export type UserUncheckedCreateWithoutOrganizerYSWSesInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -1314,6 +1638,16 @@ export type UserUpdateWithoutOrganizerYSWSesInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -1346,6 +1680,16 @@ export type UserUncheckedUpdateWithoutOrganizerYSWSesInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -1378,6 +1722,16 @@ export type UserCreateWithoutOrgsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -1410,6 +1764,16 @@ export type UserUncheckedCreateWithoutOrgsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -1458,6 +1822,16 @@ export type UserUpdateWithoutOrgsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -1490,6 +1864,16 @@ export type UserUncheckedUpdateWithoutOrgsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -1522,6 +1906,16 @@ export type UserCreateWithoutCreatedOrdersInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -1554,6 +1948,16 @@ export type UserUncheckedCreateWithoutCreatedOrdersInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -1591,6 +1995,16 @@ export type UserCreateWithoutReceivedOrdersInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -1623,6 +2037,16 @@ export type UserUncheckedCreateWithoutReceivedOrdersInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -1671,6 +2095,16 @@ export type UserUpdateWithoutCreatedOrdersInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -1703,6 +2137,16 @@ export type UserUncheckedUpdateWithoutCreatedOrdersInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -1746,6 +2190,16 @@ export type UserUpdateWithoutReceivedOrdersInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -1778,6 +2232,16 @@ export type UserUncheckedUpdateWithoutReceivedOrdersInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -1810,6 +2274,16 @@ export type UserCreateWithoutSubmissionsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -1842,6 +2316,16 @@ export type UserUncheckedCreateWithoutSubmissionsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -1879,6 +2363,16 @@ export type UserCreateWithoutReviewedSubmissionsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -1911,6 +2405,16 @@ export type UserUncheckedCreateWithoutReviewedSubmissionsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -1959,6 +2463,16 @@ export type UserUpdateWithoutSubmissionsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -1991,6 +2505,16 @@ export type UserUncheckedUpdateWithoutSubmissionsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -2034,6 +2558,16 @@ export type UserUpdateWithoutReviewedSubmissionsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -2066,6 +2600,16 @@ export type UserUncheckedUpdateWithoutReviewedSubmissionsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -2098,6 +2642,16 @@ export type UserCreateWithoutVotesInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -2130,6 +2684,16 @@ export type UserUncheckedCreateWithoutVotesInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -2178,6 +2742,16 @@ export type UserUpdateWithoutVotesInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -2210,6 +2784,16 @@ export type UserUncheckedUpdateWithoutVotesInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -2242,6 +2826,16 @@ export type UserCreateWithoutProjectsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -2274,6 +2868,16 @@ export type UserUncheckedCreateWithoutProjectsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -2322,6 +2926,16 @@ export type UserUpdateWithoutProjectsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -2354,6 +2968,16 @@ export type UserUncheckedUpdateWithoutProjectsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -2386,6 +3010,16 @@ export type UserCreateWithoutJournalEntriesInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -2418,6 +3052,16 @@ export type UserUncheckedCreateWithoutJournalEntriesInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -2466,6 +3110,16 @@ export type UserUpdateWithoutJournalEntriesInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -2498,6 +3152,16 @@ export type UserUncheckedUpdateWithoutJournalEntriesInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -2530,6 +3194,16 @@ export type UserCreateWithoutCreditTransactionsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -2562,6 +3236,16 @@ export type UserUncheckedCreateWithoutCreditTransactionsInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -2610,6 +3294,16 @@ export type UserUpdateWithoutCreditTransactionsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -2642,6 +3336,16 @@ export type UserUncheckedUpdateWithoutCreditTransactionsInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -2674,6 +3378,16 @@ export type UserCreateWithoutShopOrdersInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
@@ -2706,6 +3420,16 @@ export type UserUncheckedCreateWithoutShopOrdersInput = {
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
   creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
   createdAt?: Date | string
   updatedAt?: Date | string
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
@@ -2754,6 +3478,16 @@ export type UserUpdateWithoutShopOrdersInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
@@ -2786,6 +3520,16 @@ export type UserUncheckedUpdateWithoutShopOrdersInput = {
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
@@ -2957,6 +3701,16 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   lapseLinkedAt?: boolean
   lapseTokenEncrypted?: boolean
   creditsBalance?: boolean
+  firstName?: boolean
+  lastName?: boolean
+  birthdate?: boolean
+  addressLine1?: boolean
+  addressCity?: boolean
+  addressState?: boolean
+  addressPostal?: boolean
+  addressCountry?: boolean
+  verificationStatus?: boolean
+  yswsEligible?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   accounts?: boolean | Prisma.User$accountsArgs<ExtArgs>
@@ -2991,6 +3745,16 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   lapseLinkedAt?: boolean
   lapseTokenEncrypted?: boolean
   creditsBalance?: boolean
+  firstName?: boolean
+  lastName?: boolean
+  birthdate?: boolean
+  addressLine1?: boolean
+  addressCity?: boolean
+  addressState?: boolean
+  addressPostal?: boolean
+  addressCountry?: boolean
+  verificationStatus?: boolean
+  yswsEligible?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["user"]>
@@ -3011,6 +3775,16 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   lapseLinkedAt?: boolean
   lapseTokenEncrypted?: boolean
   creditsBalance?: boolean
+  firstName?: boolean
+  lastName?: boolean
+  birthdate?: boolean
+  addressLine1?: boolean
+  addressCity?: boolean
+  addressState?: boolean
+  addressPostal?: boolean
+  addressCountry?: boolean
+  verificationStatus?: boolean
+  yswsEligible?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["user"]>
@@ -3031,11 +3805,21 @@ export type UserSelectScalar = {
   lapseLinkedAt?: boolean
   lapseTokenEncrypted?: boolean
   creditsBalance?: boolean
+  firstName?: boolean
+  lastName?: boolean
+  birthdate?: boolean
+  addressLine1?: boolean
+  addressCity?: boolean
+  addressState?: boolean
+  addressPostal?: boolean
+  addressCountry?: boolean
+  verificationStatus?: boolean
+  yswsEligible?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "slackId" | "hcaId" | "role" | "hackatimeUid" | "hackatimeLinkedAt" | "hackatimeTokenEncrypted" | "lapseUid" | "lapseLinkedAt" | "lapseTokenEncrypted" | "creditsBalance" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "slackId" | "hcaId" | "role" | "hackatimeUid" | "hackatimeLinkedAt" | "hackatimeTokenEncrypted" | "lapseUid" | "lapseLinkedAt" | "lapseTokenEncrypted" | "creditsBalance" | "firstName" | "lastName" | "birthdate" | "addressLine1" | "addressCity" | "addressState" | "addressPostal" | "addressCountry" | "verificationStatus" | "yswsEligible" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   accounts?: boolean | Prisma.User$accountsArgs<ExtArgs>
   sessions?: boolean | Prisma.User$sessionsArgs<ExtArgs>
@@ -3088,6 +3872,16 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     lapseLinkedAt: Date | null
     lapseTokenEncrypted: string | null
     creditsBalance: number
+    firstName: string | null
+    lastName: string | null
+    birthdate: Date | null
+    addressLine1: string | null
+    addressCity: string | null
+    addressState: string | null
+    addressPostal: string | null
+    addressCountry: string | null
+    verificationStatus: string | null
+    yswsEligible: boolean | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["user"]>
@@ -3541,6 +4335,16 @@ export interface UserFieldRefs {
   readonly lapseLinkedAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly lapseTokenEncrypted: Prisma.FieldRef<"User", 'String'>
   readonly creditsBalance: Prisma.FieldRef<"User", 'Int'>
+  readonly firstName: Prisma.FieldRef<"User", 'String'>
+  readonly lastName: Prisma.FieldRef<"User", 'String'>
+  readonly birthdate: Prisma.FieldRef<"User", 'DateTime'>
+  readonly addressLine1: Prisma.FieldRef<"User", 'String'>
+  readonly addressCity: Prisma.FieldRef<"User", 'String'>
+  readonly addressState: Prisma.FieldRef<"User", 'String'>
+  readonly addressPostal: Prisma.FieldRef<"User", 'String'>
+  readonly addressCountry: Prisma.FieldRef<"User", 'String'>
+  readonly verificationStatus: Prisma.FieldRef<"User", 'String'>
+  readonly yswsEligible: Prisma.FieldRef<"User", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"User", 'DateTime'>
 }

@@ -1,6 +1,4 @@
-// Signature (magic-byte) sniffing for the small set of accepted image types.
-// Client-declared MIME types are untrustworthy, so validate actual bytes.
-
+// Validate bytes, not client-declared MIME types.
 export type DetectedImageMime = "image/jpeg" | "image/png" | "image/webp";
 
 export function detectImageMime(b: Uint8Array): DetectedImageMime | null {

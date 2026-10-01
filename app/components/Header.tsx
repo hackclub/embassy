@@ -16,6 +16,7 @@ export default async function Header() {
       : []),
     ...(isAdmin ? [{ label: "ADMIN", href: "/admin" } satisfies NavLink] : []),
     { label: "CONTACT US", href: "mailto:passports@hackclub.com" },
+    ...(user ? [{ label: "LOG OUT", href: "/logout" } satisfies NavLink] : []),
   ];
 
   return (

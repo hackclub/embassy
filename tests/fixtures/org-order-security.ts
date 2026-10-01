@@ -79,6 +79,13 @@ mock.module("../../lib/org", () => ({
 }));
 mock.module("../../lib/ysws-context", () => ({ verifyYSWSAccess: async (...args: string[]) => { accessCalls.push(args); return access; } }));
 mock.module("../../lib/audit", () => ({ auditLog: async () => {} }));
+mock.module("../../lib/rate-limit", () => ({
+  rateLimitIdentifier: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
+  rateLimit: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
+  getRateLimitHeaders: () => ({}),
+  createRateLimitResponse: () => new Response("Rate limit exceeded", { status: 429 }),
+  RATE_LIMITS: { submit: {}, journal: {}, shopBuy: {}, adminWrite: {}, keyRotation: {} },
+}));
 mock.module("../../lib/services/email.service", () => ({ deliverOrderEmail: async () => { emails++; } }));
 mock.module("../../lib/recipient-token", () => ({
   newRecipientToken: async () => ({ raw: "test-token" }),

@@ -29,11 +29,8 @@ jobs:
         run: bun run lint
 
       - name: Unit tests
-        # These suites register global Bun module mocks (see the header of
-        # lib/ari-submission.test.ts), so each needs its own process: file
-        # discovery order differs per runner, which otherwise flips pass/fail
-        # depending on which mock binds first. (bun test --isolate would do
-        # this, but it segfaults Bun 1.3.13 on TicketDialog.test.tsx.)
+        # Bun module mocks are global: these suites need separate processes.
+        # (--isolate segfaults Bun 1.3.13 on TicketDialog.test.tsx.)
         run: |
           bun test lib/ari-submission.test.ts
           bun test lib/submission-accounting.test.ts
