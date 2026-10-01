@@ -5,3 +5,10 @@ node_modules
 .env.*
 !.env.example
 scripts
+# Build-context junk: never part of the image, just slows the context upload.
+*.tsbuildinfo
+.turbo
+coverage
+*.log
+.DS_Store
+.zed
