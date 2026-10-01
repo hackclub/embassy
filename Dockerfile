@@ -41,6 +41,7 @@ RUN mkdir -p /app/prune && \
     node_modules/deepmerge-ts \
     node_modules/defu \
     node_modules/destr \
+    node_modules/dotenv \
     node_modules/effect \
     node_modules/exsolve \
     node_modules/fast-check \
@@ -83,7 +84,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./
 # server runs from .next/standalone's traced modules. So instead of the full
 # ~1.1GB production tree, copy just the prisma CLI require-closure (~260MB,
 # verified by loading `migrate deploy` against exactly this set until it
-# reached engine download). If a future prisma upgrade adds a lazy require,
+# reached engine download, plus a full 28-migration deploy and server boot
+# against a scratch database). If a future prisma upgrade adds a lazy require,
 # the failure mode is a clear "Cannot find package 'x'" at container start,
 # fixed by appending x to the staging list in the builder stage above.
 COPY --from=builder --chown=nextjs:nodejs /app/prune ./node_modules
