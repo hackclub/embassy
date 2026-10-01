@@ -14,7 +14,8 @@
   --govuk-blue: #1d70b8;
   --govuk-blue-hover: #0f385c;
   --govuk-yellow: #ffdd00;
-  --govuk-green: #0f7a52;
+  --govuk-green: #006b3f;
+  --govuk-green-dark: #004e2d;
   --govuk-grey-1: #f3f2f1;
   --govuk-grey-2: #cecece;
   --govuk-grey-4: #484949;
@@ -76,6 +77,7 @@
   --color-govuk-blue-hover: var(--govuk-blue-hover);
   --color-govuk-yellow: var(--govuk-yellow);
   --color-govuk-green: var(--govuk-green);
+  --color-govuk-green-dark: var(--govuk-green-dark);
   --color-govuk-grey-1: var(--govuk-grey-1);
   --color-govuk-grey-2: var(--govuk-grey-2);
   --color-govuk-grey-4: var(--govuk-grey-4);
@@ -174,7 +176,7 @@
 @theme inline {
   --color-pix-ink: #fffbf1;
   --color-pix-void: #000000;
-  --color-pix-purple: #7d3bff;
+  --color-pix-purple: #006b3f;
   --color-pix-yellow: #ffee00;
   --color-pix-blue: #0084ff;
   --color-pix-magenta: #ff00cc;
@@ -288,10 +290,10 @@ body {
 .start-now.start-now--green {
   background-color: var(--govuk-green) !important;
   color: var(--govuk-white) !important;
-  box-shadow: 0 2px 0 #002d18 !important;
+  box-shadow: 0 2px 0 var(--govuk-green-dark) !important;
 }
 .start-now.start-now--green:hover {
-  background-color: #002d18 !important;
+  background-color: var(--govuk-green-dark) !important;
   color: var(--govuk-white) !important;
 }
 .start-now.start-now--green:focus-visible {
@@ -357,7 +359,7 @@ body {
 /* ---- Embassy landing page ---- */
 .embassy-home {
   --embassy-ink: #17152f;
-  --embassy-purple: #7d3bff;
+  --embassy-purple: #006b3f;
   --embassy-lilac: #e9d7ff;
   --embassy-yellow: #ffee55;
   position: relative;
@@ -402,7 +404,7 @@ body {
 .embassy-faqs details { border-bottom: 1px solid rgba(23,21,47,.3); }
 .embassy-faqs summary { display: grid; grid-template-columns: 40px 1fr 24px; gap: 10px; align-items: center; padding: 18px 0; cursor: pointer; list-style: none; font-size: 1.1rem; }
 .embassy-faqs summary::-webkit-details-marker { display: none; }
-.embassy-faqs summary > span { color: #5b21b6; font: 700 12px var(--font-inconsolata), monospace; }
+.embassy-faqs summary > span { color: #006b3f; font: 700 12px var(--font-inconsolata), monospace; }
 .embassy-faqs summary b { font-size: 1.4rem; font-weight: 400; text-align: right; transition: transform .2s ease; }
 .embassy-faqs details[open] summary b { transform: rotate(45deg); }
 .embassy-faqs details p { margin: 0 0 22px 50px; max-width: 570px; color: rgba(23,21,47,.85); }
@@ -436,10 +438,10 @@ body {
 .start-now.start-now--green {
   background-color: var(--govuk-green) !important;
   color: var(--govuk-white) !important;
-  box-shadow: 0 2px 0 #002d18 !important;
+  box-shadow: 0 2px 0 var(--govuk-green-dark) !important;
 }
 .start-now.start-now--green:hover {
-  background-color: #002d18 !important;
+  background-color: var(--govuk-green-dark) !important;
   color: var(--govuk-white) !important;
 }
 .start-now.start-now--green:focus-visible {
@@ -811,7 +813,7 @@ details[open] .faq-answer {
   transition: background 0.15s ease;
 }
 .govuk-button:hover {
-  background: #0c6a46;
+  background: var(--govuk-green-dark);
 }
 .govuk-button:active {
   top: 2px;
@@ -1060,32 +1062,32 @@ details[open] .faq-answer {
   font-weight: 700;
 }
 
-/* Big playful game button — only for important actions */
+/* Big playful game button — only for important actions (footer green) */
 .btn-game {
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
-  background: #00d875;
-  color: #293500;
+  background: var(--govuk-green);
+  color: #fff;
   font-weight: 800;
   font-size: 1rem;
   border: 8px solid #ffffff;
   border-radius: 40px;
   padding: 0.5rem 1.75rem 0.5rem 1.25rem;
   box-shadow:
-    0 6px 0 0 #00a85d,
+    0 6px 0 0 var(--govuk-green-dark),
     0 10px 14px rgba(0, 0, 0, 0.18);
   cursor: pointer;
   text-decoration: none;
   transition: transform 0.1s ease;
 }
 .btn-game:hover {
-  background: #06e580;
+  background: var(--govuk-green-dark);
   transform: translateY(-1px);
 }
 .btn-game:active {
   transform: translateY(4px);
-  box-shadow: 0 2px 0 0 #00a85d;
+  box-shadow: 0 2px 0 0 var(--govuk-green-dark);
 }
 .btn-game:focus-visible {
   outline: 3px solid var(--govuk-focus);
@@ -1288,13 +1290,13 @@ details[open] .faq-answer {
   outline-offset: 3px;
 }
 
-/* GOV.UK green for /me's primary actions; retain the staggered pixel effect. */
+/* Footer green for /me's primary actions; retain the staggered pixel effect. */
 .me-primary-actions .pix-btn {
-  --pixel-color: #00703c;
-  --pixel-color-hover: #005a30;
+  --pixel-color: #006b3f;
+  --pixel-color-hover: #004e2d;
   --label-color: #fff;
   --label-color-hover: #fff;
-  background: #00703c;
+  background: #006b3f;
 }
 
 /* GOV.UK-at-rest tabs for /me: plain blue links with no boxes or rules;
@@ -1814,7 +1816,7 @@ details[open] .faq-answer {
   color: #6b5d4a;
 }
 .gl-modal--journal .jrnl-count[data-ready="true"] {
-  color: #0f6a3d;
+  color: #006b3f;
 }
 .gl-modal--journal :is(.jrnl-submit, .jrnl-tools button),
 .gl-modal--ticket :is(.gl-btn-primary, .gl-btn-ghost, .gl-btn-quiet, .gl-btn-danger) {
@@ -1825,7 +1827,7 @@ details[open] .faq-answer {
   color: #241a0e;
 }
 .gl-modal--journal .jrnl-tools button:hover {
-  color: #00703c;
+  color: #006b3f;
 }
 
 .gl-head {
@@ -1873,7 +1875,7 @@ details[open] .faq-answer {
 }
 .gl-close:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(125, 59, 255, 0.6);
+  box-shadow: 0 0 0 2px rgba(0, 107, 63, 0.6);
 }
 
 .gl-form {
@@ -1939,7 +1941,7 @@ details[open] .faq-answer {
 .gl-select:focus {
   outline: none;
   border-color: var(--color-pix-purple);
-  box-shadow: 0 0 0 3px rgba(125, 59, 255, 0.25);
+  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.25);
 }
 
 .gl-row {
@@ -2013,7 +2015,7 @@ details[open] .faq-answer {
 }
 .gl-btn-primary:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(125, 59, 255, 0.4);
+  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.4);
 }
 .gl-btn-primary:disabled {
   cursor: not-allowed;
@@ -2046,7 +2048,7 @@ details[open] .faq-answer {
 }
 .gl-btn-ghost:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(125, 59, 255, 0.4);
+  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.4);
 }
 
 .gl-btn-danger {
@@ -2097,7 +2099,7 @@ details[open] .faq-answer {
 }
 .gl-btn-quiet:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(125, 59, 255, 0.4);
+  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2478,7 +2480,7 @@ body.menu-open .mobile-menu-btn {
    --color-primary/secondary/accent used by the admin + dashboard UI. */
 .landing {
   --color-bg: #fffbf1;
-  --color-primary: #7d3bff;
+  --color-primary: #006b3f;
   --color-secondary: #ffee00;
   --color-secondary-l: #ffb700;
   --color-accent: #0084ff;
@@ -3146,7 +3148,7 @@ body.menu-open .mobile-menu-btn {
 }
 
 .jrnl-lapse-note a {
-  color: #00703c;
+  color: #006b3f;
   font-weight: 700;
 }
 
@@ -3187,8 +3189,8 @@ body.menu-open .mobile-menu-btn {
 }
 
 .jrnl-lapse-card--on {
-  border-color: #00703c;
-  box-shadow: 3px 3px 0 rgba(0, 112, 60, 0.9);
+  border-color: #006b3f;
+  box-shadow: 3px 3px 0 rgba(0, 107, 63, 0.9);
 }
 
 .jrnl-lapse-title {
@@ -3235,7 +3237,7 @@ body.menu-open .mobile-menu-btn {
   color: rgba(36, 26, 14, 0.45);
 }
 .jrnl-count[data-ready="true"] {
-  color: #0f6a3d;
+  color: #006b3f;
 }
 
 .jrnl-foot {
@@ -3262,16 +3264,16 @@ body.menu-open .mobile-menu-btn {
   text-transform: uppercase;
   padding: 10px 20px;
   cursor: pointer;
-  box-shadow: 3px 3px 0 rgba(125, 59, 255, 0.9);
+  box-shadow: 3px 3px 0 rgba(0, 107, 63, 0.9);
   transition: transform 0.05s ease, box-shadow 0.05s ease;
 }
 .jrnl-submit:hover:not(:disabled) {
   transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 rgba(125, 59, 255, 0.9);
+  box-shadow: 4px 4px 0 rgba(0, 107, 63, 0.9);
 }
 .jrnl-submit:active:not(:disabled) {
   transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 rgba(125, 59, 255, 0.9);
+  box-shadow: 1px 1px 0 rgba(0, 107, 63, 0.9);
 }
 .jrnl-submit:focus-visible {
   outline: 3px solid var(--govuk-focus);

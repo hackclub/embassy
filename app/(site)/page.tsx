@@ -22,13 +22,17 @@ function WhatIs({
       <a
         className="embassy-whatis__trigger"
         href={href}
-        aria-label={`What is ${term}? Learn more`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`What is ${term}? Learn more (opens in a new tab)`}
       >
         (?)
       </a>
       <span className="embassy-whatis__popup" role="tooltip">
         <span className="embassy-whatis__text">{children}</span>{" "}
-        <a href={href}>What is {term}? Learn more →</a>
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          What is {term}? Learn more →
+        </a>
       </span>
     </span>
   );

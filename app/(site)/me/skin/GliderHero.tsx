@@ -43,8 +43,8 @@ export default function GliderHero({
         cellSize: GLIDER_CELL_SIZE,
         speedMs: 100,
         ditherRows: dither ? DITHER_BAND_ROWS : 0,
-        // #00703c: the dither band ink and the glider cells share this colour.
-        cellColor: govuk ? [0, 112 / 255, 60 / 255] : undefined,
+        // #006B3F: the dither band ink and the glider cells share this colour.
+        cellColor: govuk ? [0, 107 / 255, 63 / 255] : undefined,
       });
     } catch {
       return;
