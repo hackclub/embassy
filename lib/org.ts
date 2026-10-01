@@ -37,11 +37,6 @@ export function isSuperadminEmail(email: string | null | undefined): boolean {
   return SUPERADMIN_EMAILS.includes(email.toLowerCase().trim());
 }
 
-// Defense-in-depth for ADMIN_BYPASS: the synthetic superadmin identity is only
-// honored for requests that actually arrive on the local interface. A dev
-// server that (mis)binds to a LAN address, or a preview deploy with the flag
-// left on, then can't be driven as SUPERADMIN by remote clients — the request
-// Host has to be loopback.
 async function isLocalRequest(): Promise<boolean> {
   try {
     const h = await headers();
@@ -60,9 +55,6 @@ async function isLocalRequest(): Promise<boolean> {
 }
 
 export async function getCurrentUser() {
-  // A stale or un-decryptable session cookie makes auth() throw
-  // (JWTSessionError). Treat that the same as "signed out" instead of 500ing
-  // the whole page — layout and Header both call this.
   let session;
   try {
     session = await auth();
@@ -71,7 +63,6 @@ export async function getCurrentUser() {
   }
   if (session?.user?.id) return session.user;
 
-  // upsert the synthetic bypass user so FKs keep working
   if (isAuthBypassEnabled() && (await isLocalRequest())) {
     await prisma.user.upsert({
       where: { id: BYPASS_USER.id },
@@ -103,12 +94,12 @@ export async function getCurrentUserWithRole(): Promise<
 
   let role = dbUser.role;
 
-  setSentryUserContext({ id: user.id, email: user.email ?? undefined, role });
+  setSentryUserContext({ id: user.id, role });
 
   const email = user.email?.toLowerCase().trim();
   if (email && SUPERADMIN_EMAILS.includes(email) && role === "PARTICIPANT") {
     console.warn(
-      `[SUPERADMIN_EMAILS] Granting SUPERADMIN via env var for ${email} (DB role: ${role})`
+      `[SUPERADMIN_EMAILS] Granting SUPERADMIN via env var for user ${user.id} (DB role: ${role})`
     );
     await auditLog({
       entityType: "User",
@@ -124,30 +115,6 @@ export async function getCurrentUserWithRole(): Promise<
   }
 
   return { ...user, role };
-}
-
-export async function getOrgForUser(userId: string) {
-  const membership = await prisma.orgMember.findFirst({
-    where: { userId },
-    orderBy: { id: "asc" },
-    include: {
-      org: {
-        include: {
-          orders: {
-            orderBy: { createdAt: "desc" },
-            include: {
-              user: { select: { name: true, email: true } },
-              ysws: { select: { name: true } },
-            },
-          },
-          ysws: {
-            select: { apiKeyDisplay: true, name: true, slug: true },
-          },
-        },
-      },
-    },
-  });
-  return membership?.org ?? null;
 }
 
 export async function isOrgMember(userId: string, orgId: string): Promise<boolean> {
@@ -197,7 +164,6 @@ export async function generateApiKeyWithExpiry(
   return {
     key,
     hash: await generateApiKeyHash(key),
-    // indexed for fast key lookup; first 8 of 48 random chars
     prefix: key.slice(0, API_KEY_PREFIX_LEN),
     display: key.slice(-4),
     expiresAt: new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000),

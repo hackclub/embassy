@@ -3,52 +3,76 @@ import { MAX_PENDING_SUBMISSIONS_PER_USER } from "@/lib/constants";
 
 export class SubmissionAccountingError extends Error {}
 
-/** Lock order for every submission mutation: User, then accounting source.
- * Use READ COMMITTED so reads after waiting on a lock see the last commit.
- */
+/** Lock User before any source lock. */
 export async function lockSubmissionUser(tx: Prisma.TransactionClient, userId: string) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
 }
 
 export type AccountingSource = {
   hackatimeSourceUid: string;
-  hackatimeSourceProject: string;
+  hackatimeSourceProjects: string[];
   hackatimeSourceStartDate: string;
 };
 
-/** Source locks also serialize reuse after a Hackatime account changes owners.
- * Ignore the start date in the lock/check: cumulative periods can overlap.
- */
+/** Start date excluded from the lock: cumulative periods overlap. */
 export async function assertSubmissionSourceAvailable(
   tx: Prisma.TransactionClient,
   userId: string,
   source: AccountingSource,
   excludeSubmissionId?: string,
 ) {
-  const key = JSON.stringify([source.hackatimeSourceUid, source.hackatimeSourceProject]);
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
-  const conflict = await tx.submission.findFirst({
+  const names = [...new Set(source.hackatimeSourceProjects.filter(Boolean))].sort();
+  if (names.length === 0) {
+    throw new SubmissionAccountingError("Link at least one Hackatime project before submitting.");
+  }
+  for (const name of names) {
+    const key = JSON.stringify([source.hackatimeSourceUid, name]);
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+  }
+  const notExcluded = excludeSubmissionId ? { id: { not: excludeSubmissionId } } : {};
+  // Overlap test runs in SQL (GIN-indexed): any shared project under the same
+  // Hackatime uid on a live or awarded submission blocks.
+  const overlap = await tx.submission.findFirst({
     where: {
-      ...(excludeSubmissionId ? { id: { not: excludeSubmissionId } } : {}),
-      // Include inconsistent legacy rows that still carry an award as well.
-      AND: [
-        { OR: [{ status: { in: ["SUBMITTED", "ACCEPTED"] } }, { creditsAwarded: { not: null } }] },
-        { OR: [
-          { hackatimeSourceUid: source.hackatimeSourceUid, hackatimeSourceProject: source.hackatimeSourceProject },
-          // Never trust mutable Project links to reconstruct legacy identity.
-          { AND: [
-            { OR: [{ userId }, { user: { hackatimeUid: source.hackatimeSourceUid } }] },
-            { OR: [{ hackatimeSourceUid: null }, { hackatimeSourceProject: null }, { hackatimeSourceStartDate: null }] },
-          ] },
-        ] },
+      ...notExcluded,
+      hackatimeSourceUid: source.hackatimeSourceUid,
+      hackatimeSourceProjects: { hasSome: names },
+      OR: [
+        { status: { in: ["SUBMITTED", "ACCEPTED"] } },
+        { creditsAwarded: { not: null } },
       ],
     },
     select: { id: true },
   });
-  if (conflict) {
-    throw new SubmissionAccountingError("This Hackatime time is already reserved or earlier submissions need their source verified. Ask an admin for help.");
-  }
+  if (overlap) throw new SubmissionAccountingError(SOURCE_TAKEN);
+  // Never trust mutable Project links to reconstruct legacy identity.
+  const legacy = await tx.submission.findFirst({
+    where: {
+      ...notExcluded,
+      OR: [{ userId }, { user: { hackatimeUid: source.hackatimeSourceUid } }],
+      AND: [
+        {
+          OR: [
+            { hackatimeSourceUid: null },
+            { hackatimeSourceStartDate: null },
+            { hackatimeSourceProjects: { isEmpty: true } },
+          ],
+        },
+        {
+          OR: [
+            { status: { in: ["SUBMITTED", "ACCEPTED"] } },
+            { creditsAwarded: { not: null } },
+          ],
+        },
+      ],
+    },
+    select: { id: true },
+  });
+  if (legacy) throw new SubmissionAccountingError(SOURCE_TAKEN);
 }
+
+const SOURCE_TAKEN =
+  "This Hackatime time is already reserved or earlier submissions need their source verified. Ask an admin for help.";
 
 export async function assertSubmissionCanBeCreated(
   tx: Prisma.TransactionClient,
@@ -71,18 +95,16 @@ export async function assertSubmissionCanBeCreated(
 
 /** Must be called inside a user-locked transaction, before awarding credits. */
 export async function assertSubmissionCanBeAwarded(tx: Prisma.TransactionClient, submission: Submission) {
-  const { hackatimeSourceUid, hackatimeSourceProject, hackatimeSourceStartDate } = submission;
-  if (!hackatimeSourceUid || !hackatimeSourceProject || !hackatimeSourceStartDate) {
+  const { hackatimeSourceUid, hackatimeSourceProjects, hackatimeSourceStartDate } = submission;
+  if (!hackatimeSourceUid || hackatimeSourceProjects.length === 0 || !hackatimeSourceStartDate) {
     throw new SubmissionAccountingError("This legacy submission needs its original Hackatime source verified before credits can be awarded.");
   }
   await assertSubmissionSourceAvailable(tx, submission.userId, {
-    hackatimeSourceUid, hackatimeSourceProject, hackatimeSourceStartDate,
+    hackatimeSourceUid, hackatimeSourceProjects, hackatimeSourceStartDate,
   }, submission.id);
 }
 
-/** Read the reversal amount only from the locked, current submission row.
- * Debt is intentional if credits were spent: clamping would erase liability.
- */
+/** Debt is intentional: never clamp on reversal. */
 export async function reverseSubmissionCredits(tx: Prisma.TransactionClient, submission: Submission) {
   if (submission.creditsAwarded === null || submission.creditsAwarded <= 0) return;
   await tx.creditTransaction.create({ data: {

@@ -15,7 +15,7 @@ export type ProjectRow = {
   description: string | null;
   githubUrl: string | null;
   demoUrl: string | null;
-  hackatimeProject: string | null;
+  hackatimeProjects: string[];
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
   journalEntries: {
@@ -30,8 +30,8 @@ export type ProjectRow = {
     status: SubmissionStatus;
     reviewReason: string | null;
     hackatimeHours: number | null;
-    ariPhase: string | null;
     ariSendError: string | null;
+    ariDecision: string | null;
   }[];
 };
 
@@ -42,14 +42,14 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
     description: p.description,
     githubUrl: p.githubUrl,
     demoUrl: p.demoUrl,
-    hackatimeProject: p.hackatimeProject,
+    hackatimeProjects: p.hackatimeProjects,
     aiDeclaration: p.aiDeclaration,
     thumbnailUrl: p.thumbnailUrl,
     submissionStatus: p.submissions[0]?.status ?? null,
     reviewReason: p.submissions[0]?.reviewReason ?? null,
     hackatimeHours: p.submissions[0]?.hackatimeHours ?? null,
-    ariPhase: p.submissions[0]?.ariPhase ?? null,
     ariSendError: p.submissions[0]?.ariSendError ?? null,
+    ariDecision: p.submissions[0]?.ariDecision ?? null,
     journalEntries: p.journalEntries.map((e) => ({
       id: e.id,
       title: e.title,
@@ -84,9 +84,9 @@ export async function attachHackatimeStats(
   const linked = await getLinkedAccount(userId);
   if (!linked) return cards;
 
-  const projectNames = cards
-    .filter((c) => c.hackatimeProject)
-    .map((c) => c.hackatimeProject as string);
+  const projectNames = [
+    ...new Set(cards.flatMap((c) => c.hackatimeProjects).filter(Boolean)),
+  ];
   if (projectNames.length === 0) return cards;
 
   const statsMap = await getProjectStatsMap(
@@ -97,14 +97,20 @@ export async function attachHackatimeStats(
   if (!statsMap) return cards;
 
   return cards.map((c) => {
-    if (!c.hackatimeProject) return c;
-    const stat = statsMap.get(c.hackatimeProject);
-    if (!stat) return c;
-    const hours = Math.floor(stat.totalSeconds / 3600);
+    if (c.hackatimeProjects.length === 0) return c;
+    // The card's hours are the sum over its linked projects, matching what a
+    // submission or journal claim on this project would reserve.
+    const total = c.hackatimeProjects.reduce(
+      (sum, name) => sum + (statsMap.get(name)?.totalSeconds ?? 0),
+      0,
+    );
+    if (total <= 0) return c;
+    const topLanguage =
+      c.hackatimeProjects.map((n) => statsMap.get(n)?.topLanguage).find(Boolean) ?? "";
     return {
       ...c,
-      topLanguage: stat.topLanguage || null,
-      ...(hours > 0 ? { hackatimeHours: hours } : {}),
+      topLanguage: topLanguage || null,
+      hackatimeHours: Math.floor(total / 3600),
     };
   });
 }

@@ -14,7 +14,6 @@ const HACKATIME = {
 
 export const HACKATIME_STATE_COOKIE = "hackatime_oauth_state";
 
-// __Host- prefix (https only) keeps other subdomains from planting a state cookie
 export function stateCookieName(): string {
   return getBaseUrl().startsWith("https://")
     ? `__Host-${HACKATIME_STATE_COOKIE}`
@@ -113,27 +112,6 @@ export async function fetchMe(token: string): Promise<HackatimeMe | null> {
           ? data.github_username
           : undefined,
     };
-  } catch {
-    return null;
-  }
-}
-
-export async function fetchTotalHours(token: string): Promise<number | null> {
-  try {
-    const end = new Date().toISOString().slice(0, 10);
-    const url = `${HACKATIME.hoursUrl}?${new URLSearchParams({
-      start_date: "1970-01-01",
-      end_date: end,
-    })}`;
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { total_seconds?: unknown };
-    const seconds = Number(data.total_seconds);
-    if (!Number.isFinite(seconds)) return null;
-    return Math.floor((seconds / 3600) * 100) / 100;
   } catch {
     return null;
   }
@@ -336,22 +314,6 @@ export async function unlinkUser(userId: string): Promise<void> {
       },
     }),
   ]);
-}
-
-export async function getHackatimeHours(
-  userId: string,
-): Promise<number | null> {
-  if (isBypassUser(userId) && process.env.ADMIN_BYPASS_HOURS) {
-    const hours = Number(process.env.ADMIN_BYPASS_HOURS);
-    return Number.isFinite(hours) ? hours : null;
-  }
-  try {
-    const linked = await getLinkedAccount(userId);
-    if (!linked) return null;
-    return await fetchTotalHours(linked.accessToken);
-  } catch {
-    return null;
-  }
 }
 
 export type ProjectStat = { totalSeconds: number; topLanguage: string };

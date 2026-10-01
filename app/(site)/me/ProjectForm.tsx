@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import PixelButton from "./skin/PixelButton";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
+import { saveProjectDraft } from "./projectDraft";
 import {
   createProjectAction,
   updateProjectAction,
@@ -18,7 +19,7 @@ interface ProjectFormProps {
     description?: string;
     githubUrl?: string;
     demoUrl?: string;
-    hackatimeProject?: string | null;
+    hackatimeProjects?: string[];
     aiDeclaration?: string;
     thumbnailUrl?: string | null;
   };
@@ -40,9 +41,12 @@ export default function ProjectForm({
   const [thumbnail, setThumbnail] = useState<string[]>(
     defaultValues?.thumbnailUrl ? [defaultValues.thumbnailUrl] : [],
   );
-  const [linkedHackatime, setLinkedHackatime] = useState(
-    defaultValues?.hackatimeProject ?? null,
+  const [linkedHackatime, setLinkedHackatime] = useState<string[]>(
+    defaultValues?.hackatimeProjects ?? [],
   );
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [hackatimeProjects, setHackatimeProjects] = useState<string[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
 
@@ -67,10 +71,67 @@ export default function ProjectForm({
     if (state?.ok) onSuccess?.();
   }, [state, onSuccess]);
 
-  const options =
-    linkedHackatime && !hackatimeProjects.includes(linkedHackatime)
-      ? [linkedHackatime, ...hackatimeProjects]
-      : hackatimeProjects;
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [pickerOpen]);
+
+  // Already-linked names stay selectable even if Hackatime no longer lists them.
+  const options = [
+    ...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b));
+
+  const MAX_HACKATIME_PROJECTS = 10;
+  const atLimit = linkedHackatime.length >= MAX_HACKATIME_PROJECTS;
+
+  function toggleHackatime(name: string, checked: boolean) {
+    setLinkedHackatime((current) =>
+      checked
+        ? [...current, name]
+        : current.filter((n) => n !== name),
+    );
+  }
+
+  /**
+   * Stash the in-progress form before the Hackatime OAuth round-trip. The
+   * link is a full navigation away from /me, which unmounts this dialog —
+   * without the stash, everything typed is gone when the user comes back.
+   * Edit forms skip it: their persisted values already live server-side, so
+   * only unsaved keystrokes would be lost, and there is no edit dialog to
+   * restore them into on return.
+   */
+  function stashDraft() {
+    if (projectId) return;
+    const form = formRef.current;
+    const text = (name: string): string | undefined => {
+      if (!form) return undefined;
+      const value = new FormData(form).get(name);
+      return typeof value === "string" && value.trim() ? value : undefined;
+    };
+    saveProjectDraft({
+      title: title.trim() || undefined,
+      description: text("description"),
+      githubUrl: text("githubUrl"),
+      demoUrl: text("demoUrl"),
+      aiDeclaration: text("aiDeclaration"),
+      thumbnailUrl: thumbnail[0] ?? null,
+      hackatimeProjects:
+        linkedHackatime.length > 0 ? linkedHackatime : undefined,
+    });
+  }
 
   const labelCls = modern ? "gl-label" : "pix-label";
   const textCls = modern ? "gl-input" : "pix-field";
@@ -80,6 +141,7 @@ export default function ProjectForm({
 
   return (
     <form
+      ref={formRef}
       action={formAction}
       className={modern ? "gl-form" : "text-left space-y-4"}
       noValidate
@@ -117,51 +179,97 @@ export default function ProjectForm({
         <AutoGrowTextarea
           id={`project-description-${projectId ?? "new"}`}
           name="description"
-          rows={4}
+          rows={2}
           defaultValue={defaultValues?.description}
           className={areaCls}
         />
       </div>
 
       <div className={modern ? "gl-field" : undefined}>
-        <label htmlFor={`project-hackatime-${projectId ?? "new"}`} className={labelCls}>
-          Hackatime project{" "}
+        <span className={labelCls} id={`project-hackatime-${projectId ?? "new"}`}>
+          Hackatime projects{" "}
           <span className="font-normal text-pix-ink/50">
-            (you can link one later)
+            (select all that this project covers)
           </span>
-        </label>
+        </span>
         {loadingProjects ? (
-          <select
-            disabled
-            aria-busy="true"
-            className={selCls}
-            style={{ opacity: 0.6 }}
-          >
-            <option value="">Loading hackatime projects...</option>
-          </select>
-        ) : options.length > 0 || linkedHackatime ? (
-          <select
-            id={`project-hackatime-${projectId ?? "new"}`}
-            name="hackatimeProject"
-            value={linkedHackatime ?? ""}
-            onChange={(e) => {
-              const value = e.target.value;
-              setLinkedHackatime(value || null);
-              if (value) setTitle(value);
-            }}
-            className={selCls}
-          >
-            <option value="">-- None Selected --</option>
-            {options.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+          <p className={selCls} style={{ opacity: 0.6 }} aria-busy="true">
+            Loading hackatime projects...
+          </p>
+        ) : options.length > 0 ? (
+          <>
+            <div ref={pickerRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={pickerOpen}
+                aria-controls={`hackatime-picker-${projectId ?? "new"}`}
+                onClick={() => setPickerOpen((v) => !v)}
+                className={`${selCls} flex w-full items-center justify-between gap-2 text-left`}
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {linkedHackatime.length === 0
+                    ? "Select Hackatime projects..."
+                    : linkedHackatime.join(", ")}
+                </span>
+                <span aria-hidden="true">{pickerOpen ? "▴" : "▾"}</span>
+              </button>
+              {/* Stay mounted while closed so checked boxes still submit. */}
+              <ul
+                id={`hackatime-picker-${projectId ?? "new"}`}
+                hidden={!pickerOpen}
+                className="absolute inset-x-0 top-full z-10 mt-1 flex max-h-48 flex-col gap-1 overflow-y-auto border border-pix-ink/20 bg-white p-2"
+              >
+                {options.map((name) => {
+                  const checked = linkedHackatime.includes(name);
+                  return (
+                    <li key={name}>
+                      <label className="flex items-center gap-2 font-inconsolata text-sm">
+                        <input
+                          type="checkbox"
+                          name="hackatimeProject"
+                          value={name}
+                          checked={checked}
+                          disabled={!checked && atLimit}
+                          onChange={(e) => toggleHackatime(name, e.target.checked)}
+                        />
+                        <span className="overflow-wrap-anywhere">{name}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            {atLimit && (
+              <p className="mt-1 font-inconsolata text-xs text-pix-ink/60">
+                {MAX_HACKATIME_PROJECTS} selected — the maximum.
+              </p>
+            )}
+          </>
         ) : (
-          <select disabled className={selCls} style={{ opacity: 0.6 }}>
-            <option value="">Hackatime not connected...</option>
-          </select>
+          <div className="flex flex-col items-start gap-2">
+            <p className={selCls} style={{ opacity: 0.6 }}>
+              Hackatime not connected — link it to track time on this project.
+            </p>
+            {/* Plain anchor, not a submit: clicking leaves for the OAuth flow
+                (stashDraft runs first via onClick) without submitting. */}
+            {modern ? (
+              <a
+                href="/api/hackatime/authorize"
+                onClick={stashDraft}
+                className="gl-btn-primary self-start no-underline"
+              >
+                Link Hackatime
+              </a>
+            ) : (
+              <a
+                href="/api/hackatime/authorize"
+                onClick={stashDraft}
+                className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-purple underline decoration-2 underline-offset-4"
+              >
+                Link Hackatime
+              </a>
+            )}
+          </div>
         )}
       </div>
 

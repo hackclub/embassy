@@ -1,6 +1,9 @@
 import Header from "../components/Header";
+import HeaderHeightProbe from "../components/HeaderHeightProbe";
 import Footer from "../components/Footer";
 import SiteHeaderGate from "../components/SiteHeaderGate";
+import SiteMain from "../components/SiteMain";
+import PassportLogoIntro from "../components/PassportLogoIntro";
 
 export default function SiteLayout({
   children,
@@ -17,17 +20,19 @@ export default function SiteLayout({
       </a>
       <SiteHeaderGate>
         <Header />
+        <HeaderHeightProbe />
       </SiteHeaderGate>
-      {/* The ported site2026 header is fixed/transparent; this padding is the
-          clearance its in-flow equivalent used to provide (py-5 + h-8 logo =
-          72px; md: py-6 → 80px). */}
-      <main
-        id="main-content"
-        className="flex-1 scroll-mt-14 pt-[72px] md:pt-[80px]"
-      >
-        {children}
-      </main>
+      {/* The ported site2026 header is fixed/transparent, so the page needs
+          clearance for it. SiteMain applies it from --site-header-h, which
+          HeaderHeightProbe measures off the live header — change the header's
+          padding or logo and the clearance follows, instead of three
+          hand-copied numbers going stale. */}
+      <SiteMain>{children}</SiteMain>
       <Footer />
+      {/* Site-wide, so a refresh plays the same intro everywhere and the header
+          logo is the only resting mark. The landing page used to mount its own
+          copy, which put a second logo in the same corner. */}
+      <PassportLogoIntro />
     </>
   );
 }

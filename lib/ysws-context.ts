@@ -222,7 +222,6 @@ export async function resolveAPIKeyContext(
       return null;
     }
 
-    // match the stored prefix so we only argon2-verify actual candidates
     const prefix = apiKey.slice(0, API_KEY_PREFIX_LEN);
     const candidates = await prisma.ySWS.findMany({
       where: { isActive: true, apiKeyPrefix: prefix },
@@ -233,9 +232,8 @@ export async function resolveAPIKeyContext(
       if (!ysws.apiKeyHash || !ysws.orgId) continue;
       if (!(await verifyApiKeyHash(apiKey, ysws.apiKeyHash))) continue;
       if (ysws.apiKeyExpiresAt && ysws.apiKeyExpiresAt.getTime() < Date.now()) {
-        return null; // valid key, but expired — do not fall through
+        return null;
       }
-      // fail closed: a key must carry the required scope (empty scopes = none)
       if (requiredScope && !ysws.apiKeyScopes.includes(requiredScope)) {
         return null;
       }

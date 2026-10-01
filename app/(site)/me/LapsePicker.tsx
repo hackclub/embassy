@@ -14,6 +14,13 @@ export type LapsePickerItem = {
 /** An already-attached lapse, from a saved entry's frozen evidence. */
 export type LapseSelection = { id: string; title: string };
 
+/** One page from the Lapse API, normalised away from HTTP status codes. */
+type LapsePage =
+  | { kind: "ok"; items: LapsePickerItem[]; nextCursor: string | null }
+  | { kind: "error"; message: string }
+  | { kind: "unlinked" }
+  | { kind: "unconfigured" };
+
 function formatDuration(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   const h = Math.floor(s / 3600);
@@ -42,37 +49,56 @@ export default function LapsePicker({
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "unlinked" | "unconfigured">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  async function load(nextCursor?: string) {
-    setStatus("loading");
-    setError(null);
-    try {
-      const url = nextCursor ? `/api/lapse/timelapses?cursor=${encodeURIComponent(nextCursor)}` : "/api/lapse/timelapses";
-      const res = await fetch(url, { cache: "no-store" });
-      if (res.status === 401) {
-        setStatus("unlinked");
-        return;
-      }
-      if (res.status === 503) {
-        setStatus("unconfigured");
-        return;
-      }
-      const data = (await res.json()) as {
-        timelapses?: LapsePickerItem[];
-        nextCursor?: string | null;
-        error?: string;
+  /**
+   * I/O only — no state. Keeping the fetch separate from the state it produces
+   * is what lets the open-effect and the click handlers share one code path
+   * without the effect setting state synchronously.
+   */
+  async function fetchPage(nextCursor?: string): Promise<LapsePage> {
+    const url = nextCursor
+      ? `/api/lapse/timelapses?cursor=${encodeURIComponent(nextCursor)}`
+      : "/api/lapse/timelapses";
+    const res = await fetch(url, { cache: "no-store" });
+    if (res.status === 401) return { kind: "unlinked" };
+    if (res.status === 503) return { kind: "unconfigured" };
+    const data = (await res.json()) as {
+      timelapses?: LapsePickerItem[];
+      nextCursor?: string | null;
+      error?: string;
+    };
+    if (!res.ok) {
+      if (data.error === "link_required") return { kind: "unlinked" };
+      if (data.error === "unconfigured") return { kind: "unconfigured" };
+      return {
+        kind: "error",
+        message: typeof data.error === "string" ? data.error : "Couldn't load lapses.",
       };
-      if (!res.ok) {
-        if (data.error === "link_required") setStatus("unlinked");
-        else if (data.error === "unconfigured") setStatus("unconfigured");
-        else {
-          setStatus("error");
-          setError(typeof data.error === "string" ? data.error : "Couldn't load lapses.");
-        }
-        return;
-      }
-      setItems((prev) => (nextCursor ? [...prev, ...(data.timelapses ?? [])] : (data.timelapses ?? [])));
-      setCursor(data.nextCursor ?? null);
-      setStatus("idle");
+    }
+    return {
+      kind: "ok",
+      items: data.timelapses ?? [],
+      nextCursor: data.nextCursor ?? null,
+    };
+  }
+
+  function applyPage(page: LapsePage, nextCursor?: string) {
+    if (page.kind === "unlinked") return setStatus("unlinked");
+    if (page.kind === "unconfigured") return setStatus("unconfigured");
+    if (page.kind === "error") {
+      setStatus("error");
+      setError(page.message);
+      return;
+    }
+    setItems((prev) => (nextCursor ? [...prev, ...page.items] : page.items));
+    setCursor(page.nextCursor);
+    setStatus("idle");
+    setError(null);
+  }
+
+  /** User-initiated fetch: the click already announced the loading state. */
+  async function load(nextCursor?: string) {
+    try {
+      applyPage(await fetchPage(nextCursor), nextCursor);
     } catch {
       setStatus("error");
       setError("Couldn't reach Lapse. Try again.");
@@ -80,7 +106,22 @@ export default function LapsePicker({
   }
 
   useEffect(() => {
-    if (open && items.length === 0 && status === "idle") void load();
+    // The toggle parks us in "loading" before flipping `open`, so this is the
+    // single place the first page is fetched.
+    if (!open || items.length > 0 || status !== "loading") return;
+    let cancelled = false;
+    void (async () => {
+      let page: LapsePage;
+      try {
+        page = await fetchPage();
+      } catch {
+        page = { kind: "error", message: "Couldn't reach Lapse. Try again." };
+      }
+      if (!cancelled) applyPage(page);
+    })();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -100,7 +141,10 @@ export default function LapsePicker({
       <input type="hidden" name={fieldName} value={selected.map((s) => s.id).join(",")} />
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) setStatus("loading");
+          setOpen((o) => !o);
+        }}
         className="jrnl-tools-note underline underline-offset-4"
         aria-expanded={open}
       >
@@ -135,7 +179,15 @@ export default function LapsePicker({
           ) : status === "error" ? (
             <p role="alert" className="jrnl-lapse-note">
               {error}{" "}
-              <button type="button" onClick={() => load()} className="underline underline-offset-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setStatus("loading");
+                  setError(null);
+                  void load();
+                }}
+                className="underline underline-offset-4"
+              >
                 Retry
               </button>
             </p>
@@ -188,7 +240,10 @@ export default function LapsePicker({
               {cursor && (
                 <button
                   type="button"
-                  onClick={() => load(cursor)}
+                  onClick={() => {
+                    setStatus("loading");
+                    void load(cursor);
+                  }}
                   disabled={status === "loading"}
                   className="jrnl-lapse-more"
                 >

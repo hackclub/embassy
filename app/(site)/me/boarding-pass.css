@@ -37,13 +37,6 @@
   flex: 1;
   min-width: 0;
 }
-.boarding-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 12px;
-  margin-bottom: 16px;
-}
 .boarding-label {
   display: block;
   font-family: var(--font-inconsolata), monospace;
@@ -72,13 +65,64 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.boarding-repo, .boarding-review {
+.boarding-repo {
   margin-top: 10px;
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.75rem;
   line-height: 1.5;
   color: var(--ticket-muted);
   overflow-wrap: anywhere;
+}
+
+/* Errors and receipts on the card, in the ticket's own idiom: a bordered slip
+   in the same red the cream receipt dialog uses, rather than bare red text
+   floating on the pass. Previously these were unboxed <strong> text, which read
+   as a different component entirely. */
+.boarding-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1.5px solid #a12622;
+  background: rgba(161, 38, 34, 0.06);
+  color: #a12622;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.boarding-error p { margin: 0; }
+.boarding-error strong { font-weight: 700; }
+.boarding-error button {
+  justify-self: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #a12622;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.boarding-error button:hover:not(:disabled) { color: var(--ticket-text); }
+.boarding-error button:disabled { cursor: progress; opacity: 0.6; }
+.boarding-error button:focus-visible {
+  outline: 2px solid #a12622;
+  outline-offset: 2px;
+}
+
+/* The success counterpart: same slip, no alarm colour. */
+.boarding-note {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1.5px dashed var(--ticket-muted);
+  color: var(--ticket-muted);
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 .boarding-data {
   display: flex;
@@ -94,6 +138,23 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+/* The printed barcode at the foot of the pass. Decorative: it encodes nothing,
+   so it is aria-hidden in the markup and never focusable.
+   Full-bleed to both edges and flush to the bottom, so it sits on the card's
+   edge like print on a ticket instead of floating as a bordered element. The
+   faint rule above it continues the divider the links row already draws. */
+.boarding-barcode {
+  display: flex;
+  align-items: stretch;
+  height: 22px;
+  margin: 0;
+  padding: 0 20px;
+  border-top: 1px solid rgba(36, 26, 14, 0.15);
+  opacity: 0.85;
+}
+.boarding-bar { background: var(--ticket-text); }
+.boarding-gap { background: none; }
+
 .boarding-links {
   position: relative;
   pointer-events: none;
@@ -216,14 +277,68 @@
   width: 100%;
   height: 100%;
   min-height: 228px;
+  /* The grid track is a fixed 76px, but a grid item's default min-width:auto
+     would let the note's min-content width push the column wider. */
+  min-width: 0;
+  overflow: hidden;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* Without this the decision and the note run together as one string
+     ("IN REVIEWT he README…") — vertical text needs the separation more
+     than horizontal does. */
+  gap: 6px;
   padding: 20px 10px 16px 16px;
   border-left: 2px solid var(--ticket-paper);
   /* Paper background identical to the cuttable stub, minus the notches:
      the torn edge is what signals "already submitted". */
   background: var(--ticket-paper);
+}
+/* Once submitted the stub is a read-out, not a control. */
+.boarding-stub-caption[data-tone="good"] { color: var(--color-pix-purple); }
+.boarding-stub-caption[data-tone="alert"] { color: var(--color-pix-magenta); }
+.boarding-stub-caption[data-tone="muted"] { color: var(--ticket-muted); }
+/* The decision and the affordance must survive a cramped column; only the
+   note gives way. */
+.boarding-stub-edge > .boarding-stub-caption { flex-shrink: 0; }
+/* The reviewer's note, set as a short vertical run. Clipped rather than
+   wrapped: at 76px wide a second line would eat the decision word above it.
+   Fades out so it reads as "more", not as a cut-off sentence. */
+.boarding-stub-reason {
+  writing-mode: vertical-rl;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.5625rem;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  color: var(--ticket-muted);
+  /* One line, clipped. Without nowrap the note wraps into extra vertical
+     columns, which is what spilled it across the ticket. */
+  white-space: nowrap;
+  max-height: 7.5rem;
+  /* The note is the only elastic part of the stub: on a short ticket it
+     shortens (the mask already fades it out) instead of pushing the "Read"
+     hint out of the column. */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 68%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent);
+}
+/* A failed hand-off and a reviewer note are the only two tappable states, so
+   the whole stub is the target rather than hiding a button in a 76px column. */
+.boarding-stub-edge--action {
+  width: 100%;
+  border: 0;
+  border-left: 2px solid var(--ticket-paper);
+  cursor: pointer;
+  gap: 8px;
+}
+.boarding-stub-edge--action:hover { color: var(--color-pix-purple); }
+.boarding-stub-edge--action:disabled { cursor: progress; }
+.boarding-stub-hint { font-size: 0.5625rem; letter-spacing: 0.1em; }
+.boarding-stub-edge--action:focus-visible {
+  outline: 3px solid var(--color-pix-purple);
+  outline-offset: -3px;
 }
 .boarding-open:focus-visible,
 .boarding-links a:focus-visible,
@@ -232,6 +347,43 @@
   outline: 3px solid var(--color-pix-purple);
   outline-offset: -3px;
 }
+.boarding-badge-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+.boarding-badge { border-radius: 4px; }
+.boarding-tip {
+  position: relative;
+  display: inline-flex;
+  pointer-events: auto;
+  min-width: 0;
+}
+.boarding-tip[data-tip]:hover::after,
+.boarding-tip[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 180px;
+  max-width: min(260px, 70vw);
+  padding: 8px 10px;
+  background: var(--ticket-text);
+  color: var(--ticket-paper);
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+}
+.boarding-tip[data-tip]:focus-visible { outline: 2px solid var(--color-pix-purple); outline-offset: 2px; }
+/* Each ticket is its own stacking context, so siblings (later cards, the
+   section header actions) would paint over an open tooltip. Lift the whole
+   hovered ticket above its surroundings while its tooltip is open. */
+.boarding-pass:has(.boarding-tip[data-tip]:hover) { position: relative; z-index: 40; }
 @media (max-width: 400px) {
   .boarding-pass { grid-template-columns: minmax(0, 1fr) 62px; }
   .boarding-content { padding: 16px 14px 12px; }

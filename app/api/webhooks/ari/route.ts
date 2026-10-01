@@ -1,9 +1,11 @@
 import { Ari, type AriWebhookEvent } from "@hackclub/ari";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { addCredits } from "@/lib/services/credits.service";
 import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { isAriEnabled } from "@/lib/ari";
+import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
@@ -20,9 +22,6 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
   }
 
   const audit = await prisma.$transaction(async (tx) => {
-    // INSERT ... ON CONFLICT DO NOTHING waits for a concurrent identical
-    // delivery to commit, without aborting this transaction on a unique error.
-    // Its receipt rolls back with any failed state/ledger mutation.
     const receipt = await tx.ariWebhookDelivery.createMany({
       data: [{ deliveryId }], skipDuplicates: true,
     });
@@ -33,7 +32,6 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
     });
     if (!owner) return null; // rescinded/deleted: acknowledge without an award
     await lockSubmissionUser(tx, owner.userId);
-    // All decisions, especially the reversal amount, use this post-lock read.
     const submission = await tx.submission.findUnique({ where: { id: event.external_id } });
     if (!submission) return null;
     if (submission.ariSubmissionId && submission.ariSubmissionId !== event.id) {
@@ -44,9 +42,8 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
     switch (event.event) {
       case "review.approved": {
         if (submission.creditsAwarded !== null || submission.status === "ACCEPTED") {
-          return null; // a distinct duplicate approval also must not pay twice
+          return null;
         }
-        // Rejected attempts must be explicitly requeued before another award.
         if (submission.status !== "SUBMITTED") return null;
         await assertSubmissionCanBeAwarded(tx, submission);
         const credits = creditsForHours(submission.hackatimeHours ?? 0);
@@ -64,21 +61,17 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
       }
       case "review.changes":
       case "review.rejected": {
-        // A rejection cannot erase an existing award; Ari must send a reset.
         if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) return null;
         const decision = event.event === "review.changes" ? "changes" : "rejected";
         await tx.submission.update({ where: { id: submission.id }, data: {
           ...sync, status: "REJECTED", reviewedById: null, reviewedAt: new Date(),
-          reviewReason: (event.review.note_to_maker || "Not approved. See Ari for details.").slice(0, 2000),
+          reviewReason: (event.review.note_to_maker || "Not approved — the reviewer left no note.").slice(0, 2000),
           ariPhase: "reviewed", ariDecision: decision,
         } });
         return { id: submission.id, action: "SUBMISSION_REJECTED", description: `Ari ${decision} submission "${submission.title}"` };
       }
       case "review.reverted":
       case "review.requeued": {
-        // Reopening reserves time just like creation/approval. Take the same
-        // source lock (after the user lock), including across account owners.
-        // A replacement may have reserved this rejected attempt's source already.
         let quarantineReason: string | null = null;
         try {
           await assertSubmissionCanBeAwarded(tx, submission);
@@ -86,8 +79,6 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           if (!(error instanceof SubmissionAccountingError)) throw error;
           quarantineReason = `Ari reset quarantined; this attempt was not reopened. ${error.message}`;
         }
-        // Even conflicting/unknown sources must lose their old award. Keep this
-        // in the receipt transaction; a second reset reads a null award.
         await reverseSubmissionCredits(tx, submission);
         const phase = event.event === "review.reverted" ? "reverted" : "requeued";
         await tx.submission.update({ where: { id: submission.id }, data: {
@@ -116,17 +107,31 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
     actor: "ari", actorType: "SYSTEM", afterValue: { event: event.event, ariId: event.id },
     description: audit.description,
   });
+  if (audit) revalidatePath("/me");
+  // Finals-only Unified handoff, best-effort after commit: validation or
+  // transport failures land in Submission.unifiedError, never in the award.
+  if (audit?.action === "SUBMISSION_ACCEPTED") {
+    try {
+      const { pushFinalSubmission } = await import("@/lib/unified");
+      await pushFinalSubmission(audit.id);
+    } catch (e) {
+      console.warn(`[ari] unified handoff failed for ${audit.id}:`, e);
+    }
+  }
 }
 
 const handler = (request: Request): Promise<Response> => {
   const secret = isAriEnabled() ? process.env.ARI_WEBHOOK_SECRET : null;
   if (!secret) return Promise.resolve(new Response("Ari webhooks are not configured.", { status: 503 }));
-  return Ari.webhooks.createHandler({
-    secret,
-    async on_event(event, context) {
-      await handleEvent(event, context.delivery_id);
-    },
-  })(request);
+  return rateLimit(request, RATE_LIMITS.ariWebhook).then((rl) => {
+    if (!rl.allowed) return createRateLimitResponse(rl);
+    return Ari.webhooks.createHandler({
+      secret,
+      async on_event(event, context) {
+        await handleEvent(event, context.delivery_id);
+      },
+    })(request);
+  });
 };
 
 export const POST = handler;

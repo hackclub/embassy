@@ -1,15 +1,25 @@
+"use client";
+
 import Link from "next/link";
 import FooterDither from "./FooterDither";
 import MadeWith from "./MadeWith";
 
-const MORE_FROM_US: { label: string; href: string; external?: boolean }[] = [
-  { label: "Your dashboard", href: "/me" },
+const LEGAL: { label: string; href: string; external?: boolean }[] = [
   {
-    label: "Hackatime",
-    href: "https://hackatime.hackclub.com",
+    label: "Terms",
+    href: "https://hackclub.com/privacy-and-terms#hack-club-standard-terms-and-conditions",
     external: true,
   },
-  { label: "For organizers", href: "mailto:passports@hackclub.com" },
+  {
+    label: "Privacy",
+    href: "https://hackclub.com/privacy-and-terms#hack-club-privacy-notice",
+    external: true,
+  },
+  {
+    label: "Fulfillment bounty",
+    href: "https://forms.hackclub.com/bounty",
+    external: true,
+  },
 ];
 
 function FooterLink({
@@ -21,8 +31,15 @@ function FooterLink({
   external?: boolean;
   children: React.ReactNode;
 }) {
+  // Contrast-checked on #006B3F: white 6.61:1 (best, AA pass), cream
+  // #FFFBF1 6.40:1, yellow #FFEE00 5.51:1, black 3.17:1 (fail). So body
+  // stays pure white; yellow is hover-only. (The dither speckle is white too,
+  // so the copy-clearance mask in FooterDither still applies.)
   const cls =
-    "pointer-events-auto underline underline-offset-4 transition-colors hover:text-pix-yellow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pix-yellow font-semibold";
+    // No font-weight and no text-color utility: the footer sets weight 400 and
+    // opacity 80%, and both must be inherited. A `text-white` here would
+    // override the wrapper's opacity and render this link at full strength.
+    "pointer-events-auto underline decoration-2 underline-offset-4 [text-shadow:0_1px_8px_rgba(0,0,0,0.55)] transition-colors hover:text-pix-yellow hover:decoration-pix-yellow focus-visible:outline-2 focus-visible:underline-offset-4 focus-visible:outline-pix-yellow";
   if (external) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
@@ -48,45 +65,58 @@ export default function Footer() {
   return (
     <footer
       data-header-dark
-      className="relative isolate flex min-h-[55vh] flex-col overflow-hidden bg-[#006B3F] text-[#fffbf1]"
+      // Inter rather than the previous Inconsolata. Inter is registered as
+      // --font-gds (app/layout.tsx); note `font-sans` would NOT give Inter here
+      // — that variable resolves to Geist — so the family is applied directly.
+      className="relative isolate flex min-h-[55vh] flex-col overflow-hidden bg-[#006B3F] text-white [font-family:var(--font-gds)] [font-weight:400]"
     >
       <FooterDither />
-      <div className="pointer-events-none relative z-10 mt-auto flex flex-col-reverse flex-wrap items-start justify-between gap-8 px-6 pb-8 pt-20 md:flex-row md:items-end md:px-12">
-        <div className="font-inconsolata text-pix-ink">
-          <p className="text-sm font-semibold uppercase leading-[2] tracking-wide opacity-90">
-            <MadeWith />
-            <br />
-            <FooterLink href="https://hackclub.com/donate" external>
-              Donate [501(c)(3) nonprofit]
-            </FooterLink>
-            <br />
-            <FooterLink href="mailto:passports@hackclub.com">
-              Contact us
-            </FooterLink>
-            <br />
-            <span className="opacity-90">
+      {/* Legibility scrim so white text keeps its 6.61:1 contrast over the
+          animated dither. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-[60%] bg-gradient-to-t from-black/40 via-black/15 to-transparent"
+      />
+      <div className="relative z-10 mt-auto flex flex-col-reverse flex-wrap items-start justify-between gap-8 px-6 pb-8 pt-20 text-white/80 [text-shadow:0_1px_8px_rgba(0,0,0,0.55)] md:flex-row md:items-end md:px-12">
+        <div>
+          {/* A list rather than <br />-separated text: `space-y` gives real
+              vertical rhythm between the stacked links, which line breaks
+              cannot. Opacity is inherited from the wrapper above so the links
+              and the surrounding text dim together. */}
+          <ul className="space-y-4 text-sm">
+            <li>
+              <MadeWith />
+            </li>
+            <li>
+              <FooterLink href="https://hackclub.com/donate" external>
+                Donate [501(c)(3) nonprofit]
+              </FooterLink>
+            </li>
+            <li>
+              <FooterLink href="mailto:passports@hackclub.com">
+                Contact us
+              </FooterLink>
+            </li>
+            <li>
               * POC of Embassy is @barnav —{" "}
-            </span>
-            <FooterLink href="mailto:barnav@hackclub.com">
-              barnav@hackclub.com
-            </FooterLink>
-          </p>
+              <FooterLink href="mailto:barnav@hackclub.com">
+                barnav@hackclub.com
+              </FooterLink>
+            </li>
+          </ul>
         </div>
-        <div className="text-right font-inconsolata">
-          <p className="text-[0.7rem] font-bold uppercase tracking-[0.22em] text-[#fffbf1]/70">
-            more from us
-          </p>
-          <p className="mt-4 text-base font-semibold uppercase leading-[2.2]">
-            {MORE_FROM_US.map((link, i) => (
-              <span key={link.label}>
-                {i > 0 && <br />}
+        {/* Legal replaces the old "more from us" column. */}
+        <nav aria-label="Legal">
+          <ul className="flex flex-wrap gap-x-6 gap-y-4 text-sm">
+            {LEGAL.map((link) => (
+              <li key={link.label}>
                 <FooterLink href={link.href} external={link.external}>
                   {link.label}
                 </FooterLink>
-              </span>
+              </li>
             ))}
-          </p>
-        </div>
+          </ul>
+        </nav>
       </div>
     </footer>
   );

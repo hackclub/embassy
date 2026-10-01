@@ -1,18 +1,13 @@
-import Link from "next/link";
 import { getCurrentUserWithRole } from "@/lib/org";
 import MeTabs from "../MeTabs";
-import PixelButton from "../skin/PixelButton";
+import { getStreakLeaderboard, type StreakLeaderboardEntry } from "@/lib/services/streak-leaderboard.service";
 import {
-  getLeaderboard,
-  type LeaderboardBucket,
-  type LeaderboardEntry,
-} from "@/lib/services/leaderboard.service";
+  getLatestPublished,
+  getPublishedHistory,
+} from "@/lib/services/raffle.service";
+import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
-
-function bucketLink(bucket: LeaderboardBucket): string {
-  return bucket === "weekly" ? "/me/leaderboard?bucket=weekly" : "/me/leaderboard";
-}
 
 function formatDuration(seconds: number): string {
   const s = Math.round(seconds);
@@ -77,9 +72,10 @@ function Row({
   entry,
   isYou,
 }: {
-  entry: LeaderboardEntry;
+  entry: StreakLeaderboardEntry;
   isYou: boolean;
 }) {
+  const streak = entry.current;
   return (
     <li
       className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 ${
@@ -96,33 +92,30 @@ function Row({
           {isYou && <span className="pix-tag border-pix-yellow text-pix-yellow">You</span>}
         </p>
         <p className="font-inconsolata text-xs uppercase tracking-wide text-pix-ink/45">
-          {entry.projectCount} {entry.projectCount === 1 ? "project" : "projects"}
+          {streak} day{streak === 1 ? "" : "s"} in a row
+          {entry.longest > streak ? ` · best ${entry.longest}` : ""}
         </p>
       </div>
       <p className="shrink-0 font-inconsolata text-sm font-bold tabular-nums text-pix-ink">
-        {formatDuration(entry.seconds)}
+        {streak}🔥
+      </p>
+      <p className="shrink-0 font-inconsolata text-sm tabular-nums text-pix-ink/60">
+        {formatDuration(entry.totalSeconds)}
       </p>
     </li>
   );
 }
 
-export default async function LeaderboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ bucket?: string }>;
-}) {
+export default async function LeaderboardPage() {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { bucket } = await searchParams;
-  const activeBucket: LeaderboardBucket = bucket === "weekly" ? "weekly" : "all";
-
-  const entries = await getLeaderboard(activeBucket);
-
-  const buckets: { value: LeaderboardBucket; label: string }[] = [
-    { value: "all", label: "All time" },
-    { value: "weekly", label: "This week" },
-  ];
+  const entries = await getStreakLeaderboard();
+  const you = entries.find((e) => e.userId === user.id);
+  const latestWinner = await getLatestPublished();
+  const pastWinners = (await getPublishedHistory(10)).filter(
+    (draw) => draw.id !== latestWinner?.id,
+  );
 
   return (
     <>
@@ -132,45 +125,36 @@ export default async function LeaderboardPage({
           Leaderboard
         </h1>
         <p className="mt-2 text-sm text-black/60">
-          Code time tracked on Hackatime for your accepted submissions.
+          Journal at least {STREAK_DAY_SECONDS / 3600}h a day to keep your streak
+          alive. Consecutive days, most recent first.
         </p>
       </div>
 
-      <div
-        role="group"
-        aria-label="Leaderboard time period"
-        className="mb-6 inline-flex border-2 border-black/25"
-      >
-        {buckets.map((b) => {
-          const active = b.value === activeBucket;
-          return (
-            <Link
-              key={b.value}
-              href={bucketLink(b.value)}
-              aria-current={active ? "page" : undefined}
-              className={`px-4 py-2 text-sm no-underline ${
-                active
-                  ? "bg-pix-yellow font-bold text-pix-void"
-                  : "font-inconsolata font-bold uppercase text-black/60 hover:bg-black/10 hover:text-black"
-              }`}
-            >
-              {b.label}
-            </Link>
-          );
-        })}
-      </div>
-
-      {entries.length === 0 ? (
-        <div className="border-2 border-dashed border-black/25 bg-white/60 px-4 py-12 text-center">
-          <p className="mx-auto mb-5 max-w-md text-black/60">
-            No accepted submissions yet. Submit your project and link Hackatime
-            to start climbing the board.
+      {latestWinner && latestWinner.publishedAt && (
+        <div className="mb-6 border-2 border-pix-yellow bg-pix-yellow/10 px-4 py-3">
+          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide">
+            🏆 Raffle winner: {latestWinner.winnerName}
           </p>
-          <span className="me-primary-actions inline-flex">
-            <PixelButton href="/me">go to projects</PixelButton>
-          </span>
+          <p className="text-sm text-black/70">
+            Won with a {latestWinner.winnerTickets}-day streak · drawn{" "}
+            {latestWinner.publishedAt.toLocaleDateString("en-US", {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            })}
+          </p>
         </div>
-      ) : (
+      )}
+
+      {you && (
+        <p className="mb-6 font-inconsolata text-sm font-bold uppercase tracking-wide text-[#00703c]">
+          {you.current === 0
+            ? `No active streak — journal ${STREAK_DAY_SECONDS / 3600}h today to start one`
+            : `You're on a ${you.current} day streak · best ${you.longest}`}
+        </p>
+      )}
+
+      {entries.length === 0 ? null : (
         <ol className="pix-card divide-y divide-pix-ink/10" role="list">
           {entries.map((entry) => (
             <Row

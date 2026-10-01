@@ -5,14 +5,15 @@ import { advanceTicketCut } from "./ticketCut";
 
 export default function TicketStub({
   title,
-  status,
   pending,
   onCut,
 }: {
   title: string;
-  status: string;
   pending: boolean;
-  onCut: () => Promise<{ error?: string } | undefined>;
+  // A completed tear doesn't have to submit — the card opens a confirmation
+  // instead — so a void return is a valid outcome and leaves the stub torn.
+  // The card re-keys this component to put the perforation back.
+  onCut: () => void | Promise<{ error?: string } | undefined>;
 }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [torn, setTorn] = useState(false);

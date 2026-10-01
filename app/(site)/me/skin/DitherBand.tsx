@@ -11,11 +11,11 @@ import {
  * just sit at their base state. Ink is black, or GOV.UK green when the hero
  * is in "govuk" tone. The string is pure-derived, so it is cached per tone.
  */
-let cachedSvg: Record<"ink" | "govuk", string | null> = { ink: null, govuk: null };
+const cachedSvg: Record<"ink" | "govuk", string | null> = { ink: null, govuk: null };
 
 function getSvgUrl(tone: "ink" | "govuk"): string {
   if (cachedSvg[tone]) return cachedSvg[tone]!;
-  const ink = tone === "govuk" ? "#00703c" : "#000";
+  const ink = tone === "govuk" ? "#006B3F" : "#000";
   const mask = buildBandMask(BAND_ROWS, BAND_COLS);
   const rects: string[] = [];
   for (let row = 0; row < BAND_ROWS; row++) {

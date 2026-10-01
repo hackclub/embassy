@@ -73,20 +73,6 @@ export const USER_ROLES = [
   "SUPERADMIN",
 ] as const;
 
-export const ROLE_RANK = {
-  PARTICIPANT: 0,
-  ORGANIZER: 1,
-  ADMIN: 2,
-  SUPERADMIN: 3,
-} as const;
-
-export const ROLE_LABELS = {
-  PARTICIPANT: "Participant",
-  ORGANIZER: "Organizer",
-  ADMIN: "Admin",
-  SUPERADMIN: "Superadmin",
-} as const;
-
 export const ORDER_TRANSITION_LABELS = {
   AWAITING_RECIPIENT_DETAILS: "Awaiting details",
   RECIPIENT_DETAILS_RECEIVED: "Details received",
@@ -142,17 +128,6 @@ export const COUNTRIES = [
   { code: "OTHER", name: "Other" },
 ] as const;
 
-export function hasRole(role: string, minRole: string): boolean {
-  return (
-    ROLE_RANK[role as keyof typeof ROLE_RANK] >=
-    ROLE_RANK[minRole as keyof typeof ROLE_RANK]
-  );
-}
-
-export function getRoleLabel(role: string): string {
-  return ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role;
-}
-
 export function getTransitionLabel(state: string): string {
   return (
     ORDER_TRANSITION_LABELS[state as keyof typeof ORDER_TRANSITION_LABELS] ??
@@ -169,8 +144,17 @@ export function getFulfillmentLabel(status: string): string {
 }
 
 export const LEADERBOARD_TOP_N = 20 as const;
-export const LEADERBOARD_TTL_SECONDS = 300 as const;
-export const WEEKLY_LEADERBOARD_DAYS = 7 as const;
+
+// Asked once in the login flow; mirrored to Airtable with the user row.
+export const DISCOVERY_SOURCES = ["slack", "email", "friend", "other"] as const;
+export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];
+export const DISCOVERY_SOURCE_LABELS: Record<DiscoverySource, string> = {
+  slack: "Hack Club Slack",
+  email: "Email",
+  friend: "A friend",
+  other: "Other",
+};
+export const DISCOVERY_DETAIL_MAX_LENGTH = 200;
 
 // submission hrs count only from this onward
 export const YSWS_START_DATE = process.env.YSWS_START_DATE ?? "2026-09-01";

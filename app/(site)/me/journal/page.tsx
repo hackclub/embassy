@@ -5,7 +5,6 @@ import { asLapseEvidence } from "@/lib/journal-lapse";
 import JournalEntryRow from "../JournalEntryRow";
 import LogComposer from "../LogComposer";
 import MeTabs from "../MeTabs";
-import PixelButton from "../skin/PixelButton";
 
 export default async function JournalPage() {
   const user = await getCurrentUserWithRole();
@@ -74,12 +73,16 @@ export default async function JournalPage() {
       </div>
 
       {projects.length === 0 ? (
-        <div className="pix-card px-4 py-12 text-center">
-          <p className="mx-auto mb-5 max-w-md text-pix-ink/60">
-            Logs live on projects. Add a project first, then document it right
-            here.
+        <div className="mb-6 border-2 border-dashed border-black/25 px-4 py-5">
+          <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-black">
+            No projects yet
           </p>
-          <PixelButton href="/me">go to projects</PixelButton>
+          <p className="mt-1 text-sm text-black/70">
+            Create a project first — every build log entry belongs to one.{" "}
+            <a href="/me" className="font-bold underline underline-offset-4">
+              Add your first project
+            </a>
+          </p>
         </div>
       ) : (
         <>
@@ -117,13 +120,7 @@ export default async function JournalPage() {
           <div className="mb-6">
             <LogComposer projects={projects} takenLapseIds={allAttachedLapseIds} />
           </div>
-          {entryData.length === 0 ? (
-          <div className="border-2 border-dashed border-black/25 bg-white/60 px-4 py-12 text-center">
-            <p className="text-black/60">
-              Nothing logged yet. Your first devlog goes in above.
-            </p>
-          </div>
-          ) : (
+          {entryData.length === 0 ? null : (
             <ul className="space-y-4" role="list">
               {entryData.map((entry) => (
                 <JournalEntryRow

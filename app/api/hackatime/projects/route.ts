@@ -2,14 +2,19 @@ import { NextResponse } from "next/server";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { getLinkedAccount, fetchProjects } from "@/lib/hackatime";
 import { redis } from "@/lib/redis";
+import { rateLimit, rateLimitIdentifier, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
 const PROJECTS_TTL_SECONDS = 60;
 
-export async function GET() {
+export async function GET(request: Request) {
   const user = await getCurrentUserWithRole();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const ipLimit = await rateLimit(request, RATE_LIMITS.hackatimeProjects);
+  if (!ipLimit.allowed) return createRateLimitResponse(ipLimit);
+  const userLimit = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.hackatimeProjects);
+  if (!userLimit.allowed) return createRateLimitResponse(userLimit);
 
   const linked = await getLinkedAccount(user.id);
   if (!linked) return NextResponse.json({ projects: [] });
@@ -27,10 +32,9 @@ export async function GET() {
       }
     }
   } catch {
-    // cache is best effort, fallback to live
   }
 
-  const projects = await fetchProjects(linked.accessToken); // live
+  const projects = await fetchProjects(linked.accessToken);
   if (projects) {
     try {
       await redis.set(
@@ -40,7 +44,6 @@ export async function GET() {
         PROJECTS_TTL_SECONDS,
       );
     } catch {
-      // best effort, failed write = no cache lol
     }
     return NextResponse.json({ projects });
   }

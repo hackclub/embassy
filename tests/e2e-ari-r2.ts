@@ -24,7 +24,7 @@ async function main() {
   const { storeImageUpload, isR2Enabled } = await import("../lib/r2");
 
   // 2. config introspection (never print secrets)
-  const missing = ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET", "R2_PUBLIC_URL"]
+  const missing = ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET", "AUTH_URL"]
     .filter((k) => !process.env[k]);
   record("env placeholders", missing.length ? `missing: ${missing.join(", ")}` : "none");
 
@@ -36,12 +36,12 @@ async function main() {
   const project = await prisma.project.create({ data: {
     userId: user.id, title: "E2E Workflow Probe", description: "Synthetic probe submission.",
     githubUrl: "https://github.com/example/e2e-probe", demoUrl: "https://example.test/demo",
-    hackatimeProject: "e2e-probe", thumbnailUrl: null,
+    hackatimeProjects: ["e2e-probe"], thumbnailUrl: null,
   } });
   const submission = await prisma.submission.create({ data: {
     userId: user.id, orgId: null, projectId: project.id, title: project.title,
     description: project.description!, url: project.githubUrl!, status: "SUBMITTED",
-    hackatimeHours: 2.5, hackatimeSourceUid: "ht-e2e-maker", hackatimeSourceProject: "e2e-probe",
+    hackatimeHours: 2.5, hackatimeSourceUid: "ht-e2e-maker", hackatimeSourceProjects: ["e2e-probe"],
     hackatimeSourceStartDate: "2026-09-01",
   } });
   record("seed", `submission ${submission.id} created`);

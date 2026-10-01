@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { generateApiKeyWithExpiry, getCurrentUser, getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { verifyYSWSAccess } from "@/lib/ysws-context";
 import { auditLog } from "@/lib/audit";
 import { deliverOrderEmail } from "@/lib/services/email.service";
@@ -54,8 +55,6 @@ export async function createOrderAction(
     yswsId = ysws.id;
   }
 
-  // Selecting a fallback is not authorization. Both paths must verify access,
-  // and the order's org/YSWS pair must come from that verified context.
   const access = await verifyYSWSAccess(user.id, yswsId);
   if (!access) return { error: "You do not have access to this YSWS." };
   const { orgId, yswsId: finalYswsId } = access;
@@ -96,8 +95,8 @@ export async function createOrderAction(
     action: "ORDER_CREATED",
     actor: user.id,
     actorType: "ORGANIZER",
-    afterValue: { recipientName: parsed.data.recipientName, recipientEmail: email },
-    description: `Order created from dashboard for ${parsed.data.recipientName}`,
+    afterValue: { recipientEmail: email },
+    description: `Order created from dashboard`,
   });
 
   revalidatePath("/dashboard");
@@ -115,6 +114,9 @@ export async function regenerateApiKeyAction(
   if (!hasRole(user.role, "ORGANIZER")) {
     return { error: "Only organizers can manage API keys." };
   }
+
+  const keyQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.keyRotation);
+  if (!keyQuota.allowed) return { error: "Too many attempts. Try again later." };
 
   const orgId = formData.get("orgId");
   const yswsId = formData.get("yswsId");
@@ -137,14 +139,14 @@ export async function regenerateApiKeyAction(
   }
   
   const access = await verifyYSWSAccess(user.id, yswsIdStr);
-  if (!access) return { error: "You are not authorized for this YSWS." };
+  if (!access || access.orgId !== orgId) return { error: "You are not authorized for this YSWS." };
 
   const apiKeyData = await generateApiKeyWithExpiry();
 
   const ysws = await prisma.ySWS.findUnique({
     where: { id: yswsIdStr },
   });
-  if (!ysws) return { error: "YSWS not found." };
+  if (!ysws || ysws.orgId !== orgId || ysws.id !== access.yswsId) return { error: "YSWS not found." };
 
   await prisma.ySWS.update({
     where: { id: ysws.id },
@@ -212,7 +214,6 @@ export async function issuePassportAction(
   });
   if (!ysws) return { error: "No YSWS found for this org." };
 
-  // Selecting a fallback is not authorization.
   const access = await verifyYSWSAccess(user.id, ysws.id);
   if (!access) return { error: "You do not have access to this YSWS." };
 
@@ -319,8 +320,6 @@ export async function submitRecipientDetailsAction(
 
   const status = email ? "CONFIRMED" : "PENDING";
   const updated = await prisma.$transaction(async (tx) => {
-    // The state guard must be part of the write, not just the earlier read.
-    // Keep the verified tenant and observed status in the condition as well.
     const result = await tx.passportOrder.updateMany({
       where: {
         id: orderId,
@@ -373,6 +372,9 @@ export async function regenerateTrackingTokenAction(
   const user = await getCurrentUserWithRole();
   if (!user) return { error: "You must be signed in." };
 
+  const tokenQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.keyRotation);
+  if (!tokenQuota.allowed) return { error: "Too many attempts. Try again later." };
+
   const orderId = formData.get("orderId");
   if (typeof orderId !== "string" || !orderId) return { error: "Missing order ID." };
 
@@ -398,7 +400,15 @@ export async function regenerateTrackingTokenAction(
   const token = await newRecipientToken();
   await storeRecipientToken(orderId, token);
 
+  await auditLog({
+    entityType: "PassportOrder",
+    entityId: orderId,
+    action: "TRACKING_TOKEN_REGENERATED",
+    actor: user.id,
+    actorType: "ORGANIZER",
+    description: `Tracking token regenerated`,
+  });
+
   revalidatePath("/dashboard");
-  // raw token returned only here, to the organizer who just rotated it
   return { ok: `Tracking token regenerated: ${token.raw}` };
 }

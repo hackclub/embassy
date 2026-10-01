@@ -28,7 +28,6 @@ export async function joinWaitlistAction(
     const quota = await rateLimit(request, RATE_LIMITS.waitlist);
     if (!quota.allowed) return { error: "Too many attempts. Please try again later." };
     await addWaitlistEmail(parsed.data);
-    // Do not disclose whether this email was already registered.
     return { ok: "You're on the list. Watch your inbox." };
   } catch {
     return { error: "Couldn't save that — try again in a bit." };

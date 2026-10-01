@@ -46,8 +46,7 @@ export async function GET(request: NextRequest) {
     return redirectTo(request, "token_error");
   }
 
-  // only link accounts whose email matches the signed-in user's verified one,
-  // otherwise someone could push their own hackatime data onto another user
+  // Only link accounts matching the user's verified email.
   const userEmail = user.email?.toLowerCase().trim();
   const meEmails = me.emails.map((e) => e.toLowerCase().trim());
   if (!userEmail || !meEmails.includes(userEmail)) {

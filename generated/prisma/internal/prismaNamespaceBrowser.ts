@@ -69,6 +69,7 @@ export const ModelName = {
   Submission: 'Submission',
   Vote: 'Vote',
   Project: 'Project',
+  RaffleDraw: 'RaffleDraw',
   JournalEntry: 'JournalEntry',
   CreditTransaction: 'CreditTransaction',
   ShopItem: 'ShopItem',
@@ -96,6 +97,9 @@ export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof
 export const UserScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  displayName: 'displayName',
+  discoverySource: 'discoverySource',
+  discoveryDetail: 'discoveryDetail',
   email: 'email',
   emailVerified: 'emailVerified',
   image: 'image',
@@ -109,6 +113,16 @@ export const UserScalarFieldEnum = {
   lapseLinkedAt: 'lapseLinkedAt',
   lapseTokenEncrypted: 'lapseTokenEncrypted',
   creditsBalance: 'creditsBalance',
+  firstName: 'firstName',
+  lastName: 'lastName',
+  birthdate: 'birthdate',
+  addressLine1: 'addressLine1',
+  addressCity: 'addressCity',
+  addressState: 'addressState',
+  addressPostal: 'addressPostal',
+  addressCountry: 'addressCountry',
+  verificationStatus: 'verificationStatus',
+  yswsEligible: 'yswsEligible',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -354,8 +368,11 @@ export const SubmissionScalarFieldEnum = {
   ariDecision: 'ariDecision',
   ariLastSyncAt: 'ariLastSyncAt',
   ariSendError: 'ariSendError',
+  unifiedAirtableRecordId: 'unifiedAirtableRecordId',
+  unifiedError: 'unifiedError',
+  unifiedSentAt: 'unifiedSentAt',
   hackatimeSourceUid: 'hackatimeSourceUid',
-  hackatimeSourceProject: 'hackatimeSourceProject',
+  hackatimeSourceProjects: 'hackatimeSourceProjects',
   hackatimeSourceStartDate: 'hackatimeSourceStartDate',
   hackatimeHours: 'hackatimeHours',
   journalEvidence: 'journalEvidence',
@@ -382,18 +399,34 @@ export const ProjectScalarFieldEnum = {
   description: 'description',
   githubUrl: 'githubUrl',
   demoUrl: 'demoUrl',
-  hackatimeProject: 'hackatimeProject',
+  hackatimeProjects: 'hackatimeProjects',
   aiDeclaration: 'aiDeclaration',
   thumbnailUrl: 'thumbnailUrl',
   journalSourceUid: 'journalSourceUid',
   journalSourceProject: 'journalSourceProject',
   journalSourceStartDate: 'journalSourceStartDate',
-  journalCheckpointSeconds: 'journalCheckpointSeconds',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type ProjectScalarFieldEnum = (typeof ProjectScalarFieldEnum)[keyof typeof ProjectScalarFieldEnum]
+
+
+export const RaffleDrawScalarFieldEnum = {
+  id: 'id',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdById: 'createdById',
+  entries: 'entries',
+  totalTickets: 'totalTickets',
+  winnerId: 'winnerId',
+  winnerName: 'winnerName',
+  winnerTickets: 'winnerTickets',
+  winningTicket: 'winningTicket',
+  publishedAt: 'publishedAt'
+} as const
+
+export type RaffleDrawScalarFieldEnum = (typeof RaffleDrawScalarFieldEnum)[keyof typeof RaffleDrawScalarFieldEnum]
 
 
 export const JournalEntryScalarFieldEnum = {
@@ -491,6 +524,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {

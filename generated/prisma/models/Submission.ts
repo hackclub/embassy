@@ -59,8 +59,10 @@ export type SubmissionMinAggregateOutputType = {
   ariDecision: string | null
   ariLastSyncAt: Date | null
   ariSendError: string | null
+  unifiedAirtableRecordId: string | null
+  unifiedError: string | null
+  unifiedSentAt: Date | null
   hackatimeSourceUid: string | null
-  hackatimeSourceProject: string | null
   hackatimeSourceStartDate: string | null
   hackatimeHours: number | null
   creditsAwarded: number | null
@@ -89,8 +91,10 @@ export type SubmissionMaxAggregateOutputType = {
   ariDecision: string | null
   ariLastSyncAt: Date | null
   ariSendError: string | null
+  unifiedAirtableRecordId: string | null
+  unifiedError: string | null
+  unifiedSentAt: Date | null
   hackatimeSourceUid: string | null
-  hackatimeSourceProject: string | null
   hackatimeSourceStartDate: string | null
   hackatimeHours: number | null
   creditsAwarded: number | null
@@ -119,8 +123,11 @@ export type SubmissionCountAggregateOutputType = {
   ariDecision: number
   ariLastSyncAt: number
   ariSendError: number
+  unifiedAirtableRecordId: number
+  unifiedError: number
+  unifiedSentAt: number
   hackatimeSourceUid: number
-  hackatimeSourceProject: number
+  hackatimeSourceProjects: number
   hackatimeSourceStartDate: number
   hackatimeHours: number
   journalEvidence: number
@@ -162,8 +169,10 @@ export type SubmissionMinAggregateInputType = {
   ariDecision?: true
   ariLastSyncAt?: true
   ariSendError?: true
+  unifiedAirtableRecordId?: true
+  unifiedError?: true
+  unifiedSentAt?: true
   hackatimeSourceUid?: true
-  hackatimeSourceProject?: true
   hackatimeSourceStartDate?: true
   hackatimeHours?: true
   creditsAwarded?: true
@@ -192,8 +201,10 @@ export type SubmissionMaxAggregateInputType = {
   ariDecision?: true
   ariLastSyncAt?: true
   ariSendError?: true
+  unifiedAirtableRecordId?: true
+  unifiedError?: true
+  unifiedSentAt?: true
   hackatimeSourceUid?: true
-  hackatimeSourceProject?: true
   hackatimeSourceStartDate?: true
   hackatimeHours?: true
   creditsAwarded?: true
@@ -222,8 +233,11 @@ export type SubmissionCountAggregateInputType = {
   ariDecision?: true
   ariLastSyncAt?: true
   ariSendError?: true
+  unifiedAirtableRecordId?: true
+  unifiedError?: true
+  unifiedSentAt?: true
   hackatimeSourceUid?: true
-  hackatimeSourceProject?: true
+  hackatimeSourceProjects?: true
   hackatimeSourceStartDate?: true
   hackatimeHours?: true
   journalEvidence?: true
@@ -340,8 +354,11 @@ export type SubmissionGroupByOutputType = {
   ariDecision: string | null
   ariLastSyncAt: Date | null
   ariSendError: string | null
+  unifiedAirtableRecordId: string | null
+  unifiedError: string | null
+  unifiedSentAt: Date | null
   hackatimeSourceUid: string | null
-  hackatimeSourceProject: string | null
+  hackatimeSourceProjects: string[]
   hackatimeSourceStartDate: string | null
   hackatimeHours: number | null
   journalEvidence: runtime.JsonValue | null
@@ -394,8 +411,11 @@ export type SubmissionWhereInput = {
   ariDecision?: Prisma.StringNullableFilter<"Submission"> | string | null
   ariLastSyncAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
   ariSendError?: Prisma.StringNullableFilter<"Submission"> | string | null
+  unifiedAirtableRecordId?: Prisma.StringNullableFilter<"Submission"> | string | null
+  unifiedError?: Prisma.StringNullableFilter<"Submission"> | string | null
+  unifiedSentAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
   hackatimeSourceUid?: Prisma.StringNullableFilter<"Submission"> | string | null
-  hackatimeSourceProject?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceProjects?: Prisma.StringNullableListFilter<"Submission">
   hackatimeSourceStartDate?: Prisma.StringNullableFilter<"Submission"> | string | null
   hackatimeHours?: Prisma.FloatNullableFilter<"Submission"> | number | null
   journalEvidence?: Prisma.JsonNullableFilter<"Submission">
@@ -431,8 +451,11 @@ export type SubmissionOrderByWithRelationInput = {
   ariDecision?: Prisma.SortOrderInput | Prisma.SortOrder
   ariLastSyncAt?: Prisma.SortOrderInput | Prisma.SortOrder
   ariSendError?: Prisma.SortOrderInput | Prisma.SortOrder
+  unifiedAirtableRecordId?: Prisma.SortOrderInput | Prisma.SortOrder
+  unifiedError?: Prisma.SortOrderInput | Prisma.SortOrder
+  unifiedSentAt?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeSourceUid?: Prisma.SortOrderInput | Prisma.SortOrder
-  hackatimeSourceProject?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeSourceProjects?: Prisma.SortOrder
   hackatimeSourceStartDate?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeHours?: Prisma.SortOrderInput | Prisma.SortOrder
   journalEvidence?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -471,8 +494,11 @@ export type SubmissionWhereUniqueInput = Prisma.AtLeast<{
   ariDecision?: Prisma.StringNullableFilter<"Submission"> | string | null
   ariLastSyncAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
   ariSendError?: Prisma.StringNullableFilter<"Submission"> | string | null
+  unifiedAirtableRecordId?: Prisma.StringNullableFilter<"Submission"> | string | null
+  unifiedError?: Prisma.StringNullableFilter<"Submission"> | string | null
+  unifiedSentAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
   hackatimeSourceUid?: Prisma.StringNullableFilter<"Submission"> | string | null
-  hackatimeSourceProject?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceProjects?: Prisma.StringNullableListFilter<"Submission">
   hackatimeSourceStartDate?: Prisma.StringNullableFilter<"Submission"> | string | null
   hackatimeHours?: Prisma.FloatNullableFilter<"Submission"> | number | null
   journalEvidence?: Prisma.JsonNullableFilter<"Submission">
@@ -508,8 +534,11 @@ export type SubmissionOrderByWithAggregationInput = {
   ariDecision?: Prisma.SortOrderInput | Prisma.SortOrder
   ariLastSyncAt?: Prisma.SortOrderInput | Prisma.SortOrder
   ariSendError?: Prisma.SortOrderInput | Prisma.SortOrder
+  unifiedAirtableRecordId?: Prisma.SortOrderInput | Prisma.SortOrder
+  unifiedError?: Prisma.SortOrderInput | Prisma.SortOrder
+  unifiedSentAt?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeSourceUid?: Prisma.SortOrderInput | Prisma.SortOrder
-  hackatimeSourceProject?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeSourceProjects?: Prisma.SortOrder
   hackatimeSourceStartDate?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeHours?: Prisma.SortOrderInput | Prisma.SortOrder
   journalEvidence?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -547,8 +576,11 @@ export type SubmissionScalarWhereWithAggregatesInput = {
   ariDecision?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
   ariLastSyncAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Submission"> | Date | string | null
   ariSendError?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  unifiedAirtableRecordId?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  unifiedError?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  unifiedSentAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Submission"> | Date | string | null
   hackatimeSourceUid?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
-  hackatimeSourceProject?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
+  hackatimeSourceProjects?: Prisma.StringNullableListFilter<"Submission">
   hackatimeSourceStartDate?: Prisma.StringNullableWithAggregatesFilter<"Submission"> | string | null
   hackatimeHours?: Prisma.FloatNullableWithAggregatesFilter<"Submission"> | number | null
   journalEvidence?: Prisma.JsonNullableWithAggregatesFilter<"Submission">
@@ -574,8 +606,11 @@ export type SubmissionCreateInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -611,8 +646,11 @@ export type SubmissionUncheckedCreateInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -640,8 +678,11 @@ export type SubmissionUpdateInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -677,8 +718,11 @@ export type SubmissionUncheckedUpdateInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -710,8 +754,11 @@ export type SubmissionCreateManyInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -737,8 +784,11 @@ export type SubmissionUpdateManyMutationInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -768,8 +818,11 @@ export type SubmissionUncheckedUpdateManyInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -809,8 +862,11 @@ export type SubmissionCountOrderByAggregateInput = {
   ariDecision?: Prisma.SortOrder
   ariLastSyncAt?: Prisma.SortOrder
   ariSendError?: Prisma.SortOrder
+  unifiedAirtableRecordId?: Prisma.SortOrder
+  unifiedError?: Prisma.SortOrder
+  unifiedSentAt?: Prisma.SortOrder
   hackatimeSourceUid?: Prisma.SortOrder
-  hackatimeSourceProject?: Prisma.SortOrder
+  hackatimeSourceProjects?: Prisma.SortOrder
   hackatimeSourceStartDate?: Prisma.SortOrder
   hackatimeHours?: Prisma.SortOrder
   journalEvidence?: Prisma.SortOrder
@@ -845,8 +901,10 @@ export type SubmissionMaxOrderByAggregateInput = {
   ariDecision?: Prisma.SortOrder
   ariLastSyncAt?: Prisma.SortOrder
   ariSendError?: Prisma.SortOrder
+  unifiedAirtableRecordId?: Prisma.SortOrder
+  unifiedError?: Prisma.SortOrder
+  unifiedSentAt?: Prisma.SortOrder
   hackatimeSourceUid?: Prisma.SortOrder
-  hackatimeSourceProject?: Prisma.SortOrder
   hackatimeSourceStartDate?: Prisma.SortOrder
   hackatimeHours?: Prisma.SortOrder
   creditsAwarded?: Prisma.SortOrder
@@ -875,8 +933,10 @@ export type SubmissionMinOrderByAggregateInput = {
   ariDecision?: Prisma.SortOrder
   ariLastSyncAt?: Prisma.SortOrder
   ariSendError?: Prisma.SortOrder
+  unifiedAirtableRecordId?: Prisma.SortOrder
+  unifiedError?: Prisma.SortOrder
+  unifiedSentAt?: Prisma.SortOrder
   hackatimeSourceUid?: Prisma.SortOrder
-  hackatimeSourceProject?: Prisma.SortOrder
   hackatimeSourceStartDate?: Prisma.SortOrder
   hackatimeHours?: Prisma.SortOrder
   creditsAwarded?: Prisma.SortOrder
@@ -1023,12 +1083,17 @@ export type SubmissionUncheckedUpdateManyWithoutOrgNestedInput = {
   deleteMany?: Prisma.SubmissionScalarWhereInput | Prisma.SubmissionScalarWhereInput[]
 }
 
+export type SubmissionCreatehackatimeSourceProjectsInput = {
+  set: string[]
+}
+
 export type EnumSubmissionStatusFieldUpdateOperationsInput = {
   set?: $Enums.SubmissionStatus
 }
 
-export type NullableBoolFieldUpdateOperationsInput = {
-  set?: boolean | null
+export type SubmissionUpdatehackatimeSourceProjectsInput = {
+  set?: string[]
+  push?: string | string[]
 }
 
 export type NullableFloatFieldUpdateOperationsInput = {
@@ -1130,8 +1195,11 @@ export type SubmissionCreateWithoutReviewerInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1165,8 +1233,11 @@ export type SubmissionUncheckedCreateWithoutReviewerInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1204,8 +1275,11 @@ export type SubmissionCreateWithoutUserInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1239,8 +1313,11 @@ export type SubmissionUncheckedCreateWithoutUserInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1301,8 +1378,11 @@ export type SubmissionScalarWhereInput = {
   ariDecision?: Prisma.StringNullableFilter<"Submission"> | string | null
   ariLastSyncAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
   ariSendError?: Prisma.StringNullableFilter<"Submission"> | string | null
+  unifiedAirtableRecordId?: Prisma.StringNullableFilter<"Submission"> | string | null
+  unifiedError?: Prisma.StringNullableFilter<"Submission"> | string | null
+  unifiedSentAt?: Prisma.DateTimeNullableFilter<"Submission"> | Date | string | null
   hackatimeSourceUid?: Prisma.StringNullableFilter<"Submission"> | string | null
-  hackatimeSourceProject?: Prisma.StringNullableFilter<"Submission"> | string | null
+  hackatimeSourceProjects?: Prisma.StringNullableListFilter<"Submission">
   hackatimeSourceStartDate?: Prisma.StringNullableFilter<"Submission"> | string | null
   hackatimeHours?: Prisma.FloatNullableFilter<"Submission"> | number | null
   journalEvidence?: Prisma.JsonNullableFilter<"Submission">
@@ -1344,8 +1424,11 @@ export type SubmissionCreateWithoutOrgInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1379,8 +1462,11 @@ export type SubmissionUncheckedCreateWithoutOrgInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1434,8 +1520,11 @@ export type SubmissionCreateWithoutVotesInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1470,8 +1559,11 @@ export type SubmissionUncheckedCreateWithoutVotesInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1514,8 +1606,11 @@ export type SubmissionUpdateWithoutVotesInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1550,8 +1645,11 @@ export type SubmissionUncheckedUpdateWithoutVotesInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1578,8 +1676,11 @@ export type SubmissionCreateWithoutProjectInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1613,8 +1714,11 @@ export type SubmissionUncheckedCreateWithoutProjectInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1668,8 +1772,11 @@ export type SubmissionCreateWithoutCreditTransactionsInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1704,8 +1811,11 @@ export type SubmissionUncheckedCreateWithoutCreditTransactionsInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1748,8 +1858,11 @@ export type SubmissionUpdateWithoutCreditTransactionsInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1784,8 +1897,11 @@ export type SubmissionUncheckedUpdateWithoutCreditTransactionsInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1815,8 +1931,11 @@ export type SubmissionCreateManyReviewerInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1845,8 +1964,11 @@ export type SubmissionCreateManyUserInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1872,8 +1994,11 @@ export type SubmissionUpdateWithoutReviewerInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1907,8 +2032,11 @@ export type SubmissionUncheckedUpdateWithoutReviewerInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1939,8 +2067,11 @@ export type SubmissionUncheckedUpdateManyWithoutReviewerInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1966,8 +2097,11 @@ export type SubmissionUpdateWithoutUserInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2001,8 +2135,11 @@ export type SubmissionUncheckedUpdateWithoutUserInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2033,8 +2170,11 @@ export type SubmissionUncheckedUpdateManyWithoutUserInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2063,8 +2203,11 @@ export type SubmissionCreateManyOrgInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2090,8 +2233,11 @@ export type SubmissionUpdateWithoutOrgInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2125,8 +2271,11 @@ export type SubmissionUncheckedUpdateWithoutOrgInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2157,8 +2306,11 @@ export type SubmissionUncheckedUpdateManyWithoutOrgInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2187,8 +2339,11 @@ export type SubmissionCreateManyProjectInput = {
   ariDecision?: string | null
   ariLastSyncAt?: Date | string | null
   ariSendError?: string | null
+  unifiedAirtableRecordId?: string | null
+  unifiedError?: string | null
+  unifiedSentAt?: Date | string | null
   hackatimeSourceUid?: string | null
-  hackatimeSourceProject?: string | null
+  hackatimeSourceProjects?: Prisma.SubmissionCreatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: string | null
   hackatimeHours?: number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2214,8 +2369,11 @@ export type SubmissionUpdateWithoutProjectInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2249,8 +2407,11 @@ export type SubmissionUncheckedUpdateWithoutProjectInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2281,8 +2442,11 @@ export type SubmissionUncheckedUpdateManyWithoutProjectInput = {
   ariDecision?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ariLastSyncAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ariSendError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedAirtableRecordId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unifiedSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeSourceUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  hackatimeSourceProject?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeSourceProjects?: Prisma.SubmissionUpdatehackatimeSourceProjectsInput | string[]
   hackatimeSourceStartDate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeHours?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   journalEvidence?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2352,8 +2516,11 @@ export type SubmissionSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   ariDecision?: boolean
   ariLastSyncAt?: boolean
   ariSendError?: boolean
+  unifiedAirtableRecordId?: boolean
+  unifiedError?: boolean
+  unifiedSentAt?: boolean
   hackatimeSourceUid?: boolean
-  hackatimeSourceProject?: boolean
+  hackatimeSourceProjects?: boolean
   hackatimeSourceStartDate?: boolean
   hackatimeHours?: boolean
   journalEvidence?: boolean
@@ -2390,8 +2557,11 @@ export type SubmissionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   ariDecision?: boolean
   ariLastSyncAt?: boolean
   ariSendError?: boolean
+  unifiedAirtableRecordId?: boolean
+  unifiedError?: boolean
+  unifiedSentAt?: boolean
   hackatimeSourceUid?: boolean
-  hackatimeSourceProject?: boolean
+  hackatimeSourceProjects?: boolean
   hackatimeSourceStartDate?: boolean
   hackatimeHours?: boolean
   journalEvidence?: boolean
@@ -2425,8 +2595,11 @@ export type SubmissionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   ariDecision?: boolean
   ariLastSyncAt?: boolean
   ariSendError?: boolean
+  unifiedAirtableRecordId?: boolean
+  unifiedError?: boolean
+  unifiedSentAt?: boolean
   hackatimeSourceUid?: boolean
-  hackatimeSourceProject?: boolean
+  hackatimeSourceProjects?: boolean
   hackatimeSourceStartDate?: boolean
   hackatimeHours?: boolean
   journalEvidence?: boolean
@@ -2460,15 +2633,18 @@ export type SubmissionSelectScalar = {
   ariDecision?: boolean
   ariLastSyncAt?: boolean
   ariSendError?: boolean
+  unifiedAirtableRecordId?: boolean
+  unifiedError?: boolean
+  unifiedSentAt?: boolean
   hackatimeSourceUid?: boolean
-  hackatimeSourceProject?: boolean
+  hackatimeSourceProjects?: boolean
   hackatimeSourceStartDate?: boolean
   hackatimeHours?: boolean
   journalEvidence?: boolean
   creditsAwarded?: boolean
 }
 
-export type SubmissionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "orgId" | "title" | "description" | "url" | "image" | "status" | "aiUseDeclaration" | "aiUsed" | "noteForReviewer" | "projectId" | "createdAt" | "updatedAt" | "reviewedById" | "reviewedAt" | "reviewReason" | "ariSubmissionId" | "ariPhase" | "ariDecision" | "ariLastSyncAt" | "ariSendError" | "hackatimeSourceUid" | "hackatimeSourceProject" | "hackatimeSourceStartDate" | "hackatimeHours" | "journalEvidence" | "creditsAwarded", ExtArgs["result"]["submission"]>
+export type SubmissionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "orgId" | "title" | "description" | "url" | "image" | "status" | "aiUseDeclaration" | "aiUsed" | "noteForReviewer" | "projectId" | "createdAt" | "updatedAt" | "reviewedById" | "reviewedAt" | "reviewReason" | "ariSubmissionId" | "ariPhase" | "ariDecision" | "ariLastSyncAt" | "ariSendError" | "unifiedAirtableRecordId" | "unifiedError" | "unifiedSentAt" | "hackatimeSourceUid" | "hackatimeSourceProjects" | "hackatimeSourceStartDate" | "hackatimeHours" | "journalEvidence" | "creditsAwarded", ExtArgs["result"]["submission"]>
 export type SubmissionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   votes?: boolean | Prisma.Submission$votesArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -2524,8 +2700,11 @@ export type $SubmissionPayload<ExtArgs extends runtime.Types.Extensions.Internal
     ariDecision: string | null
     ariLastSyncAt: Date | null
     ariSendError: string | null
+    unifiedAirtableRecordId: string | null
+    unifiedError: string | null
+    unifiedSentAt: Date | null
     hackatimeSourceUid: string | null
-    hackatimeSourceProject: string | null
+    hackatimeSourceProjects: string[]
     hackatimeSourceStartDate: string | null
     hackatimeHours: number | null
     journalEvidence: runtime.JsonValue | null
@@ -2981,8 +3160,11 @@ export interface SubmissionFieldRefs {
   readonly ariDecision: Prisma.FieldRef<"Submission", 'String'>
   readonly ariLastSyncAt: Prisma.FieldRef<"Submission", 'DateTime'>
   readonly ariSendError: Prisma.FieldRef<"Submission", 'String'>
+  readonly unifiedAirtableRecordId: Prisma.FieldRef<"Submission", 'String'>
+  readonly unifiedError: Prisma.FieldRef<"Submission", 'String'>
+  readonly unifiedSentAt: Prisma.FieldRef<"Submission", 'DateTime'>
   readonly hackatimeSourceUid: Prisma.FieldRef<"Submission", 'String'>
-  readonly hackatimeSourceProject: Prisma.FieldRef<"Submission", 'String'>
+  readonly hackatimeSourceProjects: Prisma.FieldRef<"Submission", 'String[]'>
   readonly hackatimeSourceStartDate: Prisma.FieldRef<"Submission", 'String'>
   readonly hackatimeHours: Prisma.FieldRef<"Submission", 'Float'>
   readonly journalEvidence: Prisma.FieldRef<"Submission", 'Json'>

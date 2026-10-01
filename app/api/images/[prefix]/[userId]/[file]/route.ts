@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getR2Config, r2Client } from "@/lib/r2";
+import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
-// Public image delivery. The bucket has no public r2.dev domain, so the app
-// serves the normalized uploads itself under the configured R2_PUBLIC_URL.
 export const runtime = "nodejs";
 
 const PREFIXES = new Set(["thumbnails", "journals"]);
-// Keys are `${prefix}/${userId}/${random}.webp`; strict whitelist per segment.
 const SEGMENT = /^[a-zA-Z0-9_-]+$/;
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ prefix: string; userId: string; file: string }> },
 ) {
+  const rl = await rateLimit(request, RATE_LIMITS.images);
+  if (!rl.allowed) return createRateLimitResponse(rl);
   const { prefix, userId, file } = await params;
   if (!PREFIXES.has(prefix) || !SEGMENT.test(userId) || !/^[a-f0-9]{32}\.webp$/.test(file)) {
     return new NextResponse("Not found", { status: 404 });

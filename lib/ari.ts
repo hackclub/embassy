@@ -1,13 +1,17 @@
-// Server-only by convention: holds signing secrets. Never import from
-// client components (verified: no "use client" module imports this file).
+// Server-only: holds signing secrets.
 import { Ari, AriApiError } from "@hackclub/ari";
 import { prisma } from "@/lib/prisma";
+import { resolvePublicImageUrl } from "@/lib/r2-public-url";
+import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
 
 function flagOn(value: string | undefined): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
 }
 
 const isProduction = process.env.NODE_ENV === "production";
+
+/** Ship phases a maker may still correct. Shared with the UI — see ari-phases.ts. */
+const PENDING_PHASES = ARI_PENDING_PHASES;
 
 export function isAriEnabled(): boolean {
   return (
@@ -31,17 +35,23 @@ export function getAriClient(): Ari | null {
   return cachedClient;
 }
 
-export type AriSendResult = { ok: true; ariId: string } | { ok: false; error: string };
+export type AriSendResult =
+  | {
+      ok: true;
+      ariId: string;
+      /** True when this corrected a ship Ari already held, rather than creating one. */
+      updated?: boolean;
+      /** True when Ari matched on external_id and kept the ship it already had. */
+      duplicate?: boolean;
+    }
+  | { ok: false; error: string };
+
+const UPDATE_MESSAGE =
+  "Project details updated from Embassy: repository, demo and image links.";
 
 const LAPSE_LINK_LIMIT = 50;
 const LAPSE_FALLBACK_BASE = "https://lapse.hackclub.com/timelapse/";
 
-/**
- * Reviewer-facing Lapse links, frozen onto journal entries at attach time.
- * Ari has no Lapse input field — only `justification.lapse_links`, which
- * reviewers fill in themselves — so these travel in `meta`: reviewers can open
- * the recordings, and meta is informational, never part of the time math.
- */
 export function lapseLinksFromJournals(
   journals: ReadonlyArray<{ lapseEvidence: unknown }>,
 ): string[] {
@@ -82,10 +92,9 @@ export async function sendSubmissionToAri(
           description: true,
           githubUrl: true,
           demoUrl: true,
-          hackatimeProject: true,
+          hackatimeProjects: true,
           thumbnailUrl: true,
           aiDeclaration: true,
-          // Frozen Lapse evidence for reviewer links; never used for minutes.
           journalEntries: {
             orderBy: { entryDate: "asc" },
             take: 200,
@@ -96,16 +105,45 @@ export async function sendSubmissionToAri(
     },
   });
   if (!submission) return { ok: false, error: "Submission not found." };
-  if (submission.ariSubmissionId) {
-    return { ok: true, ariId: submission.ariSubmissionId };
+
+  const isUpdate = Boolean(submission.ariSubmissionId);
+  const decided =
+    submission.ariPhase != null &&
+    !PENDING_PHASES.has(submission.ariPhase);
+  if (isUpdate && decided && submission.ariPhase !== "withdrawn" && submission.ariPhase !== "reverted") {
+    return { ok: false, error: "Ari has already finished reviewing this project." };
   }
   if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) {
     return { ok: false, error: "This submission is no longer pending." };
   }
 
+  let update = isUpdate;
+  if (isUpdate) {
+    let gone = false;
+    try {
+      const live = await client.ships.status({ external_id: submission.id });
+      if (live.phase === "withdrawn" || live.phase === "reverted") gone = true;
+    } catch (e) {
+      if (e instanceof AriApiError && (e.code === "not_found" || e.code === "not_queued")) gone = true;
+    }
+    if (gone) {
+      await prisma.submission.updateMany({
+        where: { id: submission.id, status: "SUBMITTED" },
+        data: { ariSubmissionId: null, ariPhase: null, ariDecision: null, ariSendError: null, ariLastSyncAt: new Date() },
+      });
+      update = false;
+    }
+  }
+
+  const owned = {
+    id: submission.id,
+    status: "SUBMITTED" as const,
+    ...(update ? {} : { ariSubmissionId: null }),
+  };
+
   const fail = async (error: string): Promise<AriSendResult> => {
     await prisma.submission.updateMany({
-      where: { id: submission.id, status: "SUBMITTED", ariSubmissionId: null },
+      where: owned,
       data: { ariSendError: error },
     });
     return { ok: false, error };
@@ -118,15 +156,12 @@ export async function sendSubmissionToAri(
   if (!project?.githubUrl || !project?.demoUrl) {
     return fail("Add a code URL and demo URL before submitting.");
   }
-  // Ari's SDK requires a thumbnail_url. In non-production, submit with a
-  // placeholder instead of blocking makers on artwork; production keeps
-  // thumbnail mandatory.
-  const thumbnailUrl = project.thumbnailUrl ??
+  const thumbnailUrl = resolvePublicImageUrl(project.thumbnailUrl) ??
     (isProduction ? null : "https://avatars.githubusercontent.com/u/0?v=4");
   if (!thumbnailUrl) {
     return fail("Add a thumbnail image before submitting.");
   }
-  if (!submission.hackatimeSourceUid || !submission.hackatimeSourceProject || !submission.hackatimeSourceStartDate) {
+  if (!submission.hackatimeSourceUid || submission.hackatimeSourceProjects.length === 0 || !submission.hackatimeSourceStartDate) {
     return fail("An admin must verify this legacy submission's original Hackatime source before sending.");
   }
 
@@ -152,16 +187,10 @@ export async function sendSubmissionToAri(
       repo_url: project.githubUrl,
       demo_url: project.demoUrl,
       thumbnail_url: thumbnailUrl,
-      hackatime_projects: [submission.hackatimeSourceProject],
-      // Ari weighs evidence types explicitly; a repo is mandatory in our flow,
-      // so commits always exist. 'devlog' stays off until the submission's
-      // program_hours are derived from journaled claims — sending both today
-      // would let a reviewer count the same time twice. Lapse links travel in
-      // meta meanwhile, where they cannot affect minutes.
+      hackatime_projects: submission.hackatimeSourceProjects,
       evidence: ["commits"],
       shipped_at: submission.createdAt,
       meta: {
-        embassy_user_id: submission.userId,
         ...(submission.noteForReviewer
           ? { note_for_reviewer: submission.noteForReviewer.slice(0, 500) }
           : {}),
@@ -170,13 +199,14 @@ export async function sendSubmissionToAri(
           : {}),
         ...(lapseLinks.length > 0 ? { lapse_links: lapseLinks } : {}),
       },
+      ...(update
+        ? { is_update: true, update_message: UPDATE_MESSAGE }
+        : {}),
     });
 
-    // A webhook may arrive before create returns. Never overwrite its phase.
-    // The initial phase comes from Ari's own status read, not an assumption.
     const created = await client.ships.status({ external_id: submission.id }).catch(() => null);
     await prisma.submission.updateMany({
-      where: { id: submission.id, status: "SUBMITTED", ariSubmissionId: null },
+      where: owned,
       data: {
         ariSubmissionId: result.id,
         ...(created ? { ariPhase: created.phase } : {}),
@@ -184,13 +214,13 @@ export async function sendSubmissionToAri(
         ariSendError: null,
       },
     });
-    return { ok: true, ariId: result.id };
+    return { ok: true, ariId: result.id, updated: update, duplicate: result.status === "duplicate" };
   } catch (e) {
     if (e instanceof AriApiError && e.code === "already_queued") {
       try {
         const status = await client.ships.status({ external_id: submission.id });
         await prisma.submission.updateMany({
-          where: { id: submission.id, status: "SUBMITTED", ariSubmissionId: null },
+          where: owned,
           data: {
             ariSubmissionId: status.id,
             ariPhase: status.phase,

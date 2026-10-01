@@ -68,6 +68,15 @@ enum SubmissionStatus {
 model User {
   id            String    @id @default(cuid())
   name          String?
+  // Community handle: the HCA identity display name (Slack name), refreshed
+  // at sign-in. Shown on the leaderboard instead of `name`, which may hold a
+  // legal name — never render `name` publicly.
+  displayName   String?
+  // How the maker discovered Embassy (slack | email | friend | other),
+  // asked once in the login flow. Mirrored to Airtable with the user row.
+  discoverySource String?
+  // Free text when discoverySource is "other".
+  discoveryDetail String?
   email         String?   @unique
   emailVerified DateTime?
   image         String?
@@ -85,6 +94,20 @@ model User {
 
   creditsBalance Int @default(0)
 
+  // HCA identity claims captured at sign-in (sessions are JWT; provider
+  // tokens are never persisted). Source of truth for Unified submission.
+  // Null until the user re-authenticates with the widened scopes.
+  firstName           String?
+  lastName            String?
+  birthdate           DateTime?
+  addressLine1        String?
+  addressCity         String?
+  addressState        String?
+  addressPostal       String?
+  addressCountry      String?
+  verificationStatus  String?
+  yswsEligible        Boolean?
+
   accounts        Account[]
   sessions        Session[]
   orgs            OrgMember[]
@@ -93,6 +116,8 @@ model User {
   createdOrders       PassportOrder[]     @relation("CreatedOrders")
   receivedOrders      PassportOrder[]     @relation("RecipientOrders")
   reviewedSubmissions Submission[]        @relation("ReviewedSubmissions")
+  raffleDrawsCreated  RaffleDraw[]        @relation("RaffleDrawsCreated")
+  raffleDrawsWon      RaffleDraw[]        @relation("RaffleDrawsWon")
   creditTransactions  CreditTransaction[]
   shopOrders          ShopOrder[]
 
@@ -407,13 +432,20 @@ model Submission {
   ariLastSyncAt   DateTime?
   ariSendError    String?
 
+  // Unified YSWS handoff: Embassy creates the row in the YSWS Project
+  // Submission table on ACCEPTED; a human-run automation forwards it.
+  // The checkbox is never set by Embassy.
+  unifiedAirtableRecordId String?
+  unifiedError            String?
+  unifiedSentAt           DateTime?
+
   reviewer           User?               @relation("ReviewedSubmissions", fields: [reviewedById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
 
   // Immutable accounting identity. Null means legacy/unknown; never infer it
   // from a mutable Project when deciding whether time can be rewarded.
   hackatimeSourceUid       String?
-  hackatimeSourceProject   String?
+  hackatimeSourceProjects  String[] @default([])
   hackatimeSourceStartDate String?
   hackatimeHours Float?
   journalEvidence Json?
@@ -423,7 +455,8 @@ model Submission {
   @@index([userId])
   @@index([orgId])
   @@index([projectId])
-  @@index([hackatimeSourceUid, hackatimeSourceProject])
+  @@index([hackatimeSourceUid])
+  @@index([hackatimeSourceProjects], type: Gin)
 }
 
 model Vote {
@@ -447,15 +480,14 @@ model Project {
   description      String?
   githubUrl        String?
   demoUrl          String?
-  hackatimeProject String?
+  hackatimeProjects String[] @default([])
   aiDeclaration    String?
   thumbnailUrl     String?
 
-  // Immutable source and high-water mark for journal-gated time capture.
+  // Immutable source for journal-gated time capture.
   journalSourceUid       String?
   journalSourceProject   String?
   journalSourceStartDate String?
-  journalCheckpointSeconds Int @default(0)
 
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   journalEntries JournalEntry[]
@@ -466,6 +498,35 @@ model Project {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+model RaffleDraw {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdById String
+  createdBy   User   @relation("RaffleDrawsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+
+  // Snapshot of the draw: [{ userId, name, tickets }]. Names are frozen here
+  // so renaming later can't rewrite history, and the ticket counts make the
+  // draw auditable after the fact.
+  entries      Json
+  totalTickets Int
+
+  winnerId      String?
+  winner        User?   @relation("RaffleDrawsWon", fields: [winnerId], references: [id], onDelete: SetNull)
+  // Frozen at draw time (displayName snapshot); the live User row may change.
+  winnerName    String
+  winnerTickets Int
+  // 1-based position of the winning ticket in the draw order.
+  winningTicket Int
+
+  // Null until an admin verifies the winner and publishes: only published
+  // draws appear on the leaderboard page.
+  publishedAt DateTime?
+
+  @@index([publishedAt])
 }
 
 model JournalEntry {

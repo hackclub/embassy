@@ -22,6 +22,14 @@ function matches(row: Row, where: Row = {}): boolean {
     if (value && typeof value === "object") {
       if ("not" in value) return row[key] !== value.not;
       if ("in" in value) return value.in.includes(row[key]);
+      if ("hasSome" in value) {
+        const arr = Array.isArray(row[key]) ? row[key] : [];
+        return (value.hasSome as unknown[]).some((v) => arr.includes(v));
+      }
+      if ("isEmpty" in value) {
+        const arr = Array.isArray(row[key]) ? row[key] : [];
+        return (arr.length === 0) === value.isEmpty;
+      }
       if ("gt" in value) return row[key] > value.gt;
       if ("equals" in value) return row[key] === value.equals;
       if (key === "user") return matches(user, value);
@@ -132,6 +140,13 @@ mock.module("@/lib/ari", () => ({
   withdrawSubmissionFromAri: async () => {},
 }));
 mock.module("@/lib/audit", () => ({ auditLog: async () => {} }));
+mock.module("@/lib/rate-limit", () => ({
+  rateLimitIdentifier: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
+  rateLimit: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
+  getRateLimitHeaders: () => ({}),
+  createRateLimitResponse: () => new Response("Rate limit exceeded", { status: 429 }),
+  RATE_LIMITS: { submit: {}, journal: {}, shopBuy: {}, adminWrite: {}, keyRotation: {} },
+}));
 let eventHandler: (event: Row, context: Row) => Promise<void>;
 mock.module("@hackclub/ari", () => ({ Ari: { webhooks: { createHandler: ({ on_event }: Row) => {
   eventHandler = on_event;
@@ -156,11 +171,11 @@ function event(eventName: string, deliveryId: string, externalId = "s1") {
 }
 function seed(overrides: Row = {}) {
   submissions.push({ id: "s1", userId: "maker", projectId: "p1", title: "Fixture", status: "SUBMITTED", creditsAwarded: null,
-    hackatimeHours: 2, hackatimeSourceUid: "ht-maker", hackatimeSourceProject: "source-1", hackatimeSourceStartDate: "2026-09-01", ariSubmissionId: null, ...overrides });
+    hackatimeHours: 2, hackatimeSourceUid: "ht-maker", hackatimeSourceProjects: ["source-1"], hackatimeSourceStartDate: "2026-09-01", ariSubmissionId: null, ...overrides });
 }
 beforeEach(() => {
   submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve();
-  projects = Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, userId: "maker", title: `Project ${i + 1}`, description: "Fixture", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", hackatimeProject: `source-${i + 1}`, thumbnailUrl: "https://example.test/image" }));
+  projects = Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, userId: "maker", title: `Project ${i + 1}`, description: "Fixture", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", hackatimeProjects: [`source-${i + 1}`], thumbnailUrl: "https://example.test/image" }));
 });
 
 describe("submission accounting (isolated)", () => {
@@ -173,21 +188,35 @@ describe("submission accounting (isolated)", () => {
     expect(submissions).toHaveLength(5);
   });
   test("distinct projects cannot reserve the same underlying time", async () => {
-    projects[1]!.hackatimeProject = "source-1";
+    projects[1]!.hackatimeProjects = ["source-1"];
     await Promise.all([submit("p1"), submit("p2")]);
     expect(submissions).toHaveLength(1);
-    expect(submissions[0]!.hackatimeSourceProject).toBe("source-1");
+    expect(submissions[0]!.hackatimeSourceProjects).toEqual(["source-1"]);
     expect(submissions[0]!.hackatimeSourceUid).toBe("ht-maker");
+  });
+  test("a partial overlap still locks: one shared project blocks the set", async () => {
+    projects[0]!.hackatimeProjects = ["source-1", "source-2"];
+    await submit("p1");
+    projects[1]!.hackatimeProjects = ["source-2", "source-3"];
+    expect((await submit("p2"))?.error).toBeDefined();
+    expect(submissions).toHaveLength(1);
+  });
+  test("disjoint sets on one account do not conflict", async () => {
+    projects[0]!.hackatimeProjects = ["source-1"];
+    await submit("p1");
+    projects[1]!.hackatimeProjects = ["source-2"];
+    expect((await submit("p2"))?.error).toBeUndefined();
+    expect(submissions).toHaveLength(2);
   });
   test("editing a project cannot release an accepted source snapshot", async () => {
     seed({ status: "ACCEPTED", creditsAwarded: 20 });
-    projects[0]!.hackatimeProject = "renamed";
-    projects[1]!.hackatimeProject = "source-1";
+    projects[0]!.hackatimeProjects = ["renamed"];
+    projects[1]!.hackatimeProjects = ["source-1"];
     expect((await submit("p2"))?.error).toBeDefined();
     expect(submissions).toHaveLength(1);
   });
   test("legacy active rows with unknown original sources fail closed", async () => {
-    seed({ hackatimeSourceUid: null, hackatimeSourceProject: null, hackatimeSourceStartDate: null });
+    seed({ hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
     expect((await submit("p2"))?.error).toBeDefined();
     expect(submissions).toHaveLength(1);
   });

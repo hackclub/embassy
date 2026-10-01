@@ -1,12 +1,10 @@
-// Shared client-IP resolution for the rate limiter and audit trail. XFF is only
-// trusted behind a known proxy; otherwise every hop is client-controlled.
+// XFF is trusted only behind a known proxy.
 export function isTrustedProxy(): boolean {
   const v = (process.env.TRUST_PROXY ?? "").trim().toLowerCase();
   return v === "true" || v === "1";
 }
 
-// Behind a proxy the rightmost hop is the real client; earlier ones are spoofed.
-// Untrusted → collapse to a shared bucket rather than a fake identity.
+// Rightmost hop is the client; untrusted IPs share one bucket.
 export function clientIpFrom(forwardedFor: string | null): string {
   if (!isTrustedProxy()) return "unproxied";
   const hops = (forwardedFor ?? "")

@@ -123,7 +123,7 @@ export default async function ShopPage({
             Spend your credits on real things.
           </p>
         </div>
-        <p className="font-inconsolata text-lg font-bold uppercase text-[#00703c]">
+        <p className="font-inconsolata text-lg font-bold uppercase text-[#006B3F]">
           ⛁ {balance} credits
         </p>
       </div>

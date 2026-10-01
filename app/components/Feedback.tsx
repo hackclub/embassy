@@ -1,15 +1,55 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+/**
+ * One key per page path, so answering on /me doesn't suppress the prompt on
+ * /. Set only after the server accepts (2xx) — a failed or rate-limited
+ * request must stay answerable.
+ */
+function keyFor(page: string): string {
+  return `embassy:feedback:${page}`;
+}
 
 export default function Feedback() {
   const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // Which button is in flight (true | false | null), rather than one boolean.
+  // A single flag flipped both labels to "Sending..." at once.
+  const [sending, setSending] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // The server keeps a 30-day "already submitted" marker per client, but the
+  // component kept that in React state, so the prompt came back on every
+  // reload and the user's second click always hit the 409 path. Mirror the
+  // server's decision locally so the prompt stays dismissed.
+  useEffect(() => {
+    // requestAnimationFrame (same pattern as app/Scramble.tsx and
+    // NewProjectButton): reading localStorage and settling state after first
+    // paint keeps this off the synchronous render path.
+    const raf = requestAnimationFrame(() => {
+      try {
+        if (window.localStorage.getItem(keyFor(window.location.pathname))) {
+          setSubmitted(true);
+        }
+      } catch {
+        // Storage blocked (private mode): fall back to prompting each visit.
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  function markDone() {
+    try {
+      window.localStorage.setItem(keyFor(window.location.pathname), "1");
+    } catch {
+      // Non-fatal: the in-memory `submitted` still hides the prompt for this
+      // page view.
+    }
+  }
+
   async function handleFeedback(useful: boolean) {
-    if (submitted || loading) return;
-    setLoading(true);
+    if (submitted || sending !== null) return;
+    setSending(useful);
     setError(null);
 
     try {
@@ -19,18 +59,24 @@ export default function Feedback() {
         body: JSON.stringify({ useful, page: window.location.pathname }),
       });
 
+      // 409 = the server already has a submission from this client (a
+      // different browser/tab, or localStorage was cleared). Not an error the
+      // user can act on — treat it as done, exactly as the success case.
       if (res.status === 409) {
-        setError("You've already submitted feedback for this page.");
+        markDone();
+        setSubmitted(true);
         return;
       }
 
       if (!res.ok) throw new Error("Failed to submit");
 
+      markDone();
       setSubmitted(true);
     } catch {
       setError("Something went wrong. Please try again.");
+      // Allow a retry: nothing was recorded server-side or locally.
     } finally {
-      setLoading(false);
+      setSending(null);
     }
   }
 
@@ -51,19 +97,23 @@ export default function Feedback() {
             </p>
           )}
           <div className="flex gap-3">
+            {/* Each button reports its own in-flight state, so only the one
+                that was clicked shows "Sending...". */}
             <button
               onClick={() => handleFeedback(true)}
-              disabled={loading}
+              disabled={sending !== null}
+              aria-busy={sending === true}
               className="govuk-button govuk-button--small"
             >
-              {loading ? "Sending..." : "Yes"}
+              {sending === true ? "Sending..." : "Yes"}
             </button>
             <button
               onClick={() => handleFeedback(false)}
-              disabled={loading}
+              disabled={sending !== null}
+              aria-busy={sending === false}
               className="govuk-button govuk-button--secondary govuk-button--small"
             >
-              {loading ? "Sending..." : "No"}
+              {sending === false ? "Sending..." : "No"}
             </button>
           </div>
         </div>

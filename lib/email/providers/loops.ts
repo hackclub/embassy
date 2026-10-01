@@ -2,6 +2,8 @@ import type { EmailSendOptions } from "../send";
 
 // Loops transactional email — activated when LOOPS_API_KEY is set.
 // Docs: https://loops.so/docs/api/transactional
+// Subject/body render from the Loops dashboard template for
+// LOOPS_TX_RECIPIENT_FORM_ID; only email + dataVariables cross the wire.
 export async function sendLoops(
   opts: EmailSendOptions
 ): Promise<{ id: string }> {

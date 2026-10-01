@@ -14,8 +14,6 @@ export const redis: Redis =
 
 if (process.env.NODE_ENV !== "production") globalThis.__redis = redis;
 
-// Real client IP is derived via the shared, proxy-gated helper (see
-// lib/client-ip.ts). The identifier is stable even when no proxy is present.
 export function getClientIdentifier(req: Request): string {
   const ip = clientIpFrom(req.headers.get("x-forwarded-for"));
   // User-Agent is client-controlled and must never create a fresh bucket.

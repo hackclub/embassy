@@ -1,0 +1,14 @@
+-- HCA identity claims for Unified submission + handoff bookkeeping.
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "firstName" TEXT;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "lastName" TEXT;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "birthdate" TIMESTAMP(3);
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "addressLine1" TEXT;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "addressCity" TEXT;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "addressState" TEXT;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "addressPostal" TEXT;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "addressCountry" TEXT;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "verificationStatus" TEXT;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "yswsEligible" BOOLEAN;
+ALTER TABLE "Submission" ADD COLUMN IF NOT EXISTS "unifiedAirtableRecordId" TEXT;
+ALTER TABLE "Submission" ADD COLUMN IF NOT EXISTS "unifiedError" TEXT;
+ALTER TABLE "Submission" ADD COLUMN IF NOT EXISTS "unifiedSentAt" TIMESTAMP(3);

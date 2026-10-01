@@ -8,6 +8,7 @@ import {
   LayoutDashboardIcon,
   PackageIcon,
   StoreIcon,
+  TrophyIcon,
   UsersIcon,
   UsersRoundIcon,
 } from "lucide-react";
@@ -39,6 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/yswses", label: "YSWSes", icon: FlagIcon },
   { href: "/admin/organizers", label: "Organizers", icon: UsersRoundIcon },
   { href: "/admin/users", label: "Users & roles", icon: UsersIcon },
+  { href: "/admin/raffle", label: "Streak raffle", icon: TrophyIcon },
   { href: "/admin/activity", label: "Activity", icon: HistoryIcon },
 ];
 

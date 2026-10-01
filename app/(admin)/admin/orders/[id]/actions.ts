@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { getCurrentUserWithRole, hasRole, isOrgMember } from "@/lib/org";
+import { isBypassUser } from "@/lib/bypass";
 import { auditLog } from "@/lib/audit";
 import { updateOrderState, InvalidOrderTransitionError } from "@/lib/services/order.service";
 import { deliverOrderEmail } from "@/lib/services/email.service";
@@ -12,6 +13,15 @@ import { revealRecipientToken } from "@/lib/recipient-token";
 import type { OrderTransition, OrderStatus } from "@/generated/prisma/client";
 
 export type OrderFormState = { error?: string; ok?: string } | undefined;
+
+async function requireOrderAccess(actor: { id: string; role: string }, orgId: string) {
+  if (actor.role !== "SUPERADMIN" && !isBypassUser(actor.id)) {
+    if (!(await isOrgMember(actor.id, orgId))) {
+      return { error: "You do not have access to this org." };
+    }
+  }
+  return null;
+}
 
 const editOrderSchema = z.object({
   recipientName: z
@@ -38,9 +48,11 @@ export async function updateOrderDetailsAction(
 
   const order = await prisma.passportOrder.findUnique({
     where: { id: orderId },
-    select: { id: true, recipientEmail: true, recipientName: true, note: true },
+    select: { id: true, orgId: true, recipientEmail: true, recipientName: true, note: true },
   });
   if (!order) return { error: "Order not found." };
+  const denied = await requireOrderAccess(actor, order.orgId);
+  if (denied) return denied;
 
   const parsed = editOrderSchema.safeParse({
     recipientName: formData.get("recipientName"),
@@ -105,7 +117,7 @@ export async function updateOrderDetailsAction(
       recipientEmail: email,
       note: parsed.data.note ?? null,
     },
-    description: `Order details updated by ${actor.name ?? actor.email}`,
+    description: `Order details updated`,
   });
 
   revalidatePath(`/admin/orders/${orderId}`);
@@ -145,9 +157,11 @@ export async function updateOrderStateAction(
 
   const order = await prisma.passportOrder.findUnique({
     where: { id: orderId },
-    select: { id: true, currentState: true, status: true },
+    select: { id: true, orgId: true, currentState: true, status: true },
   });
   if (!order) return { error: "Order not found." };
+  const denied = await requireOrderAccess(actor, order.orgId);
+  if (denied) return denied;
 
   const parsed = stateSchema.safeParse({
     currentState: formData.get("currentState"),
@@ -192,7 +206,7 @@ export async function updateOrderStateAction(
     actorType: "ADMIN",
     beforeValue: { currentState: previousState, status: order.status },
     afterValue: { currentState: parsed.data.currentState, status: parsed.data.status },
-    description: `Order state updated by ${actor.name ?? actor.email}`,
+    description: `Order state updated`,
   });
 
   if (parsed.data.currentState === "SHIPPING") {
@@ -214,7 +228,6 @@ const createShipmentSchema = z.object({
   note: z.string().trim().max(300).optional(),
 });
 
-// records a shipment and advances the order to SHIPPING if it isn't moving yet
 export async function createShipmentAction(
   _prev: OrderFormState,
   formData: FormData
@@ -230,9 +243,11 @@ export async function createShipmentAction(
 
   const order = await prisma.passportOrder.findUnique({
     where: { id: orderId },
-    select: { id: true, currentState: true, recipientEmail: true, recipientToken: true },
+    select: { id: true, orgId: true, currentState: true, recipientEmail: true, recipientToken: true },
   });
   if (!order) return { error: "Order not found." };
+  const denied = await requireOrderAccess(actor, order.orgId);
+  if (denied) return denied;
 
   const parsed = createShipmentSchema.safeParse({
     carrier: formData.get("carrier"),
@@ -275,7 +290,7 @@ export async function createShipmentAction(
     actor: actor.id,
     actorType: "ADMIN",
     afterValue: { shipmentId: shipment.id, carrier: parsed.data.carrier },
-    description: `Shipment added to order by ${actor.name ?? actor.email}`,
+    description: `Shipment added to order`,
   });
 
   let advancedToShipping = false;
@@ -291,7 +306,6 @@ export async function createShipmentAction(
       });
       advancedToShipping = true;
     } catch {
-      // order already past SHIPPING; the shipment is still recorded
     }
   }
   await deliverOrderEmail(orderId, "shipped");

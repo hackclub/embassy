@@ -3,11 +3,9 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
 import MeTabs from "./MeTabs";
-import PixelButton from "./skin/PixelButton";
 import { pickGreeting } from "@/lib/pixel/greeting";
 import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
-import { SparkleIcon } from "./skin/PixelIcons";
-
+import PixelButton from "./skin/PixelButton";
 // The Lapse callback reports failures through ?lapse=<status>; every one of
 // them needs to say something, otherwise a failed link looks like a no-op.
 function lapseNotice(status: string): string {
@@ -58,8 +56,8 @@ export default async function MeHome({
           status: true,
           reviewReason: true,
           hackatimeHours: true,
-          ariPhase: true,
           ariSendError: true,
+          ariDecision: true,
         },
       },
     },
@@ -166,21 +164,13 @@ export default async function MeHome({
                 <NewProjectButton />
               </div>
             </div>
+            {/* One column until there is genuinely room for two. At the old
+                `sm` breakpoint (640px) a tablet squeezed each pass to ~300px,
+                which broke the boarding-pass layout in half; a stacked card
+                keeps the full width of the screen instead. */}
             <div>
-              {projectCount === 0 ? (
-                <div className="pix-card flex min-h-[240px] flex-col items-center justify-center px-6 py-14 text-center">
-                  <SparkleIcon className="mb-3 h-5 w-5 text-pix-yellow" />
-                  <h3 className="font-pixel-hackers text-3xl leading-tight text-pix-ink sm:text-4xl">
-                    nothing built yet
-                  </h3>
-                  <p className="mx-auto mt-4 max-w-sm text-base font-semibold leading-relaxed text-pix-ink/70">
-                    This is where everything you make shows up. Hit{" "}
-                    <span className="text-pix-yellow">+ new project</span> to
-                    start keeping a build journal.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid min-w-0 gap-5 sm:grid-cols-2">
+              {projectCount === 0 ? null : (
+                <div className="grid min-w-0 gap-5 lg:grid-cols-2">
                   {projectCards.map((project) => (
                     <ProjectCard key={project.id} project={project} />
                   ))}

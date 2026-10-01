@@ -31,9 +31,6 @@ try {
       };
     },
     isReferenced: async (key) => {
-      // Match the stable key, not just today's R2_PUBLIC_URL: host migrations and
-      // query strings must not make an attached object appear unused. Conservative
-      // substring matches intentionally retain ambiguous references.
       const [project, journal, submission, user, shop] = await Promise.all([
         prisma.project.findFirst({ where: { OR: [{ thumbnailUrl: { contains: key } }, { description: { contains: key } }] }, select: { id: true } }),
         prisma.journalEntry.findFirst({ where: { OR: [

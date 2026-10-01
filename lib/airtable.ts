@@ -179,9 +179,11 @@ export async function deleteRecords(table: string, ids: string[]): Promise<numbe
   const { base } = requireConfig();
   let count = 0;
   for (const batch of chunk(ids, 10)) {
+    const params = new URLSearchParams();
+    for (const id of batch) params.append("records[]", id);
     await airtableFetch(
-      `/${encodeURIComponent(base)}/${encodeURIComponent(table)}/delete`,
-      { method: "POST", body: JSON.stringify(batch) },
+      `/${encodeURIComponent(base)}/${encodeURIComponent(table)}?${params.toString()}`,
+      { method: "DELETE" },
     );
     count += batch.length;
   }

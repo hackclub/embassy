@@ -57,7 +57,7 @@ try {
 
     const user = await prisma.user.create({ data: { email: "maker@example.test", hackatimeUid: "integration-maker" } });
     const project = await prisma.project.create({ data: { userId: user.id, title: "Integration" } });
-    const source = { hackatimeSourceUid: "integration-maker", hackatimeSourceProject: "one-source", hackatimeSourceStartDate: "2026-09-01" };
+    const source = { hackatimeSourceUid: "integration-maker", hackatimeSourceProjects: ["one-source"], hackatimeSourceStartDate: "2026-09-01" };
     const create = () => prisma.$transaction(async tx => {
       await lockSubmissionUser(tx, user.id);
       await assertSubmissionCanBeCreated(tx, user.id, project.id, source);

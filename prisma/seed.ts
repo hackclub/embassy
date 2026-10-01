@@ -17,8 +17,7 @@ async function main() {
 
   console.log("Starting database seed...");
 
-  // no user row for SUPERADMIN_EMAILS: it would collide with the real
-  // person's first OAuth sign-in, and the env fallback grants the role anyway
+  // No user row: it would collide with first OAuth sign-in.
   const org = await prisma.org.upsert({
     where: { slug: "hackclub" },
     update: {},

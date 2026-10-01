@@ -1,0 +1,94 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { validateEnv } from "./env";
+
+const keys = [
+  "DATABASE_URL", "AUTH_SECRET", "AUTH_URL", "AUTH_HCA_CLIENT_ID", "AUTH_HCA_CLIENT_SECRET",
+  "FEATURE_ARI", "ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET",
+  "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL",
+] as const;
+const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+
+afterEach(() => {
+  for (const k of keys) {
+    if (saved[k] === undefined) delete process.env[k];
+    else process.env[k] = saved[k];
+  }
+});
+
+/** A complete, valid Ari-on production config; override per case. */
+function base(over: Record<string, string> = {}) {
+  for (const k of keys) delete process.env[k];
+  Object.assign(process.env, {
+    DATABASE_URL: "postgresql://u:p@db.example.com:5432/d",
+    AUTH_SECRET: "s".repeat(40),
+    AUTH_URL: "https://embassy.hackclub.com",
+    AUTH_HCA_CLIENT_ID: "id",
+    AUTH_HCA_CLIENT_SECRET: "secret",
+    FEATURE_ARI: "true",
+    ARI_PROGRAM_ID: "p",
+    ARI_SIGNING_SECRET: "s",
+    ARI_WEBHOOK_SECRET: "w",
+    R2_ACCOUNT_ID: "a",
+    R2_ACCESS_KEY_ID: "k",
+    R2_SECRET_ACCESS_KEY: "s",
+    R2_BUCKET: "b",
+    ...over,
+  });
+}
+
+const imageIssues = () => validateEnv().issues.filter((i) => /image base|R2_PUBLIC_URL/.test(i));
+
+describe("R2_PUBLIC_URL is optional and defaults to the app's own origin", () => {
+  it("accepts a fully valid config with no override", () => {
+    base();
+    expect(validateEnv().issues).toEqual([]);
+  });
+
+  it("treats a blank value as unset rather than rejecting it as a bad URL", () => {
+    // Blank is how you write "unset" in a .env file. imagePublicBase() reads it
+    // that way, so the schema must too — otherwise leaving it blank fails boot
+    // with a confusing "Invalid URL".
+    base({ R2_PUBLIC_URL: "" });
+    expect(validateEnv().issues).toEqual([]);
+  });
+
+  it("accepts a whitespace-only value as unset too", () => {
+    base({ R2_PUBLIC_URL: "   " });
+    expect(validateEnv().issues).toEqual([]);
+  });
+
+  it("still rejects a value that is present but not a URL", () => {
+    base({ R2_PUBLIC_URL: "not a url" });
+    expect(validateEnv().issues.join(" ")).toContain("R2_PUBLIC_URL");
+  });
+
+  it("honours an explicit public override", () => {
+    base({ R2_PUBLIC_URL: "https://img.example.com" });
+    expect(imageIssues()).toEqual([]);
+  });
+
+  it("catches a loopback base whether explicit or derived", () => {
+    // Ari fetches thumbnail_url itself, so loopback means broken images for
+    // every reviewed project and nothing in the UI can explain why.
+    base({ R2_PUBLIC_URL: "http://localhost:3000/api/images" });
+    expect(imageIssues().join(" ")).toContain("loopback");
+
+    base({ AUTH_URL: "https://embassy.hackclub.com", R2_PUBLIC_URL: "" });
+    delete process.env.R2_PUBLIC_URL;
+    process.env.AUTH_URL = "http://127.0.0.1:3000";
+    expect(imageIssues().join(" ")).toContain("loopback");
+  });
+
+  it("reports the missing image base when there is no origin to derive it from", () => {
+    base({ R2_PUBLIC_URL: "" });
+    delete process.env.R2_PUBLIC_URL;
+    delete process.env.AUTH_URL;
+    expect(imageIssues().join(" ")).toContain("no public image base");
+  });
+
+  it("still requires the R2 credentials themselves", () => {
+    base();
+    delete process.env.R2_BUCKET;
+    expect(validateEnv().issues.join(" ")).toContain("R2_BUCKET is missing");
+  });
+});

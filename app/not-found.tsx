@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Metadata } from "next";
 import Header from "./components/Header";
+import HeaderHeightProbe from "./components/HeaderHeightProbe";
 import Footer from "./components/Footer";
 
 export const metadata: Metadata = {
@@ -11,10 +12,11 @@ export default function NotFound() {
   return (
     <>
       <Header />
+      <HeaderHeightProbe />
       {/* clearance for the fixed ported header (see (site)/layout.tsx) */}
       <main
         id="main-content"
-        className="flex flex-1 items-center justify-center px-6 pb-16 pt-[calc(4rem+72px)] md:pt-[calc(4rem+80px)]"
+        className="flex flex-1 items-center justify-center px-6 pb-16 pt-[calc(4rem+var(--site-header-h,48px))]"
       >
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="mb-4 text-6xl font-bold font-hc text-hc tracking-tight">

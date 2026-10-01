@@ -13,7 +13,6 @@ function error(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 function quotaResponse(quota: Quota): Response | null {
-  // Even a mistakenly fail-open limiter cannot authorize a storage write.
   if (quota.degraded) return error("Image uploads are temporarily unavailable.", 503);
   if (quota.allowed) return null;
   return Response.json({ error: "Upload limit reached. Try again later." }, {
@@ -34,9 +33,6 @@ export async function handleImageUpload(request: Request, deps: UploadDependenci
   if (request.headers.get("content-type") !== "application/octet-stream" || (prefix !== "journals" && prefix !== "thumbnails")) {
     return error("Invalid upload request.", 400);
   }
-  // Reserve both quotas before reading, decoding or storing. Failed attempts consume
-  // the reservation too; no refund/race can produce more than 20 objects / 100 MiB
-  // per user's quota window. Redis must be persistent and configured noeviction.
   try {
     const ipDenied = quotaResponse(await deps.checkIp(request));
     if (ipDenied) return ipDenied;

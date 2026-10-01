@@ -5,12 +5,6 @@ import { getLinkedAccount, fetchTrackedTime } from "@/lib/hackatime";
 /** The YSWS passport requirement, in tracked Hackatime hours. */
 export const PASSPORT_REQUIRED_HOURS = 7;
 
-// Passport hours = sum of Hackatime time across the projects attached to this
-// user's Embassy profile, not their global total. Project names come from the
-// user's own rows and are fetched with their own token (no cross-user access);
-// names are deduped before summing, archived projects report 0, and a failed
-// Hackatime call returns hours:null (UI "syncing…") caching nothing. Short-TTL,
-// best-effort redis.
 const CACHE_TTL_SECONDS = 120;
 
 export async function getPassportHours(
@@ -31,15 +25,11 @@ export async function getPassportHours(
   if (!linked) return { linked: false, hours: null };
 
   const rows = await prisma.project.findMany({
-    where: { userId, hackatimeProject: { not: null } },
-    select: { hackatimeProject: true },
+    where: { userId },
+    select: { hackatimeProjects: true },
   });
   const names = [
-    ...new Set(
-      rows
-        .map((r) => r.hackatimeProject?.trim())
-        .filter((n): n is string => Boolean(n)),
-    ),
+    ...new Set(rows.flatMap((r) => r.hackatimeProjects.map((n) => n.trim())).filter(Boolean)),
   ];
 
   if (names.length === 0) {

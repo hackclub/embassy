@@ -132,6 +132,11 @@ export type Vote = Prisma.VoteModel
  */
 export type Project = Prisma.ProjectModel
 /**
+ * Model RaffleDraw
+ * 
+ */
+export type RaffleDraw = Prisma.RaffleDrawModel
+/**
  * Model JournalEntry
  * 
  */

@@ -13,31 +13,83 @@ const providers = [
     name: "Hack Club",
     type: "oidc",
     issuer: "https://auth.hackclub.com",
-    // safe ONLY while hackclub is the sole provider and emails are verified in
-    // profile(); the guard below enforces the sole-provider assumption.
+    // Safe only while hackclub is the sole provider (guarded below).
     allowDangerousEmailAccountLinking: true,
     clientId: process.env.AUTH_HCA_CLIENT_ID,
     clientSecret: process.env.AUTH_HCA_CLIENT_SECRET,
     authorization: {
-      params: { scope: "openid profile email name slack_id" },
+      params: { scope: "openid profile email name slack_id birthdate address verification_status" },
     },
     token: "https://auth.hackclub.com/oauth/token",
     userinfo: "https://auth.hackclub.com/api/v1/me",
     profile(profile) {
       const p = profile as Record<string, unknown>;
-      const sub = typeof p.sub === "string" && p.sub ? p.sub : null;
+      const identity =
+        p.identity && typeof p.identity === "object"
+          ? (p.identity as Record<string, unknown>)
+          : null;
+      // OIDC userinfo shape and the /api/v1/me identity shape differ;
+      // accept either. HCA data is final: never guess, null when absent.
+      const str = (v: unknown): string | null =>
+        typeof v === "string" && v ? v : null;
+      const sub = str(p.sub) ?? str(identity?.id);
       if (!sub) {
         throw new Error("OIDC profile missing subject claim (sub)");
       }
-      const emailVerified = p.email_verified === true;
+      const emailVerified =
+        p.email_verified === true || identity?.email_verified === true;
+      const email =
+        (emailVerified ? (str(p.email) ?? str(identity?.primary_email)) : null) ??
+        null;
+      const address =
+        p.address && typeof p.address === "object"
+          ? (p.address as Record<string, unknown>)
+          : null;
+      const addresses = identity?.addresses;
+      const primaryAddress =
+        Array.isArray(addresses)
+          ? ((addresses.find(
+              (a) => typeof a === "object" && a !== null && (a as Record<string, unknown>).primary === true,
+            ) ?? addresses[0]) as Record<string, unknown> | undefined)
+          : undefined;
+      const birthdate =
+        str(p.birthdate) ?? str(identity?.birthday) ?? null;
       return {
         id: sub,
-        name: (p.name as string) ?? null,
-        email: emailVerified ? ((p.email as string) ?? null) : null,
+        name: str(p.name) ?? str(identity?.display_name) ?? null,
+        // Community handle for the leaderboard: the HCA Slack name, never a
+        // legal name. OIDC `name` is only the fallback — where the two differ,
+        // display_name is the one the maker chose to be known by.
+        displayName:
+          str(identity?.display_name) ?? str(p.name) ?? null,
+        firstName:
+          str(p.given_name) ?? str(identity?.first_name) ?? null,
+        lastName:
+          str(p.family_name) ?? str(identity?.last_name) ?? null,
+        email,
         emailVerified: emailVerified ? new Date() : null,
         image: (p.avatar as string) ?? (p.picture as string) ?? null,
-        slackId: (p.slack_id as string) ?? null,
+        slackId: str(p.slack_id) ?? str(identity?.slack_id) ?? null,
         hcaId: sub,
+        birthdate,
+        addressLine1:
+          str(address?.street_address) ?? str(primaryAddress?.line_1) ?? null,
+        addressCity:
+          str(address?.locality) ?? str(primaryAddress?.city) ?? null,
+        addressState:
+          str(address?.region) ?? str(primaryAddress?.state) ?? null,
+        addressPostal:
+          str(address?.postal_code) ?? str(primaryAddress?.postal_code) ?? null,
+        addressCountry:
+          str(address?.country) ?? str(primaryAddress?.country) ?? null,
+        verificationStatus:
+          str(p.verification_status) ?? str(identity?.verification_status) ?? null,
+        yswsEligible:
+          typeof p.ysws_eligible === "boolean"
+            ? p.ysws_eligible
+            : typeof identity?.ysws_eligible === "boolean"
+              ? identity.ysws_eligible
+              : null,
       };
     },
   } satisfies OIDCConfig<Record<string, unknown>>,
@@ -53,14 +105,40 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: {
     ...prismaAdapter,
     async createUser(user) {
+      const extra = user as {
+        displayName?: string | null;
+        slackId?: string | null;
+        hcaId?: string | null;
+        firstName?: string | null;
+        lastName?: string | null;
+        birthdate?: string | null;
+        addressLine1?: string | null;
+        addressCity?: string | null;
+        addressState?: string | null;
+        addressPostal?: string | null;
+        addressCountry?: string | null;
+        verificationStatus?: string | null;
+        yswsEligible?: boolean | null;
+      };
       return (await prisma.user.create({
         data: {
           name: user.name ?? null,
+          displayName: extra.displayName ?? null,
           email: user.email ?? null,
           image: user.image ?? null,
           emailVerified: user.emailVerified ?? null,
-          slackId: (user as { slackId?: string }).slackId ?? null,
-          hcaId: (user as { hcaId?: string }).hcaId ?? null,
+          slackId: extra.slackId ?? null,
+          hcaId: extra.hcaId ?? null,
+          firstName: extra.firstName ?? null,
+          lastName: extra.lastName ?? null,
+          birthdate: extra.birthdate ? new Date(extra.birthdate) : null,
+          addressLine1: extra.addressLine1 ?? null,
+          addressCity: extra.addressCity ?? null,
+          addressState: extra.addressState ?? null,
+          addressPostal: extra.addressPostal ?? null,
+          addressCountry: extra.addressCountry ?? null,
+          verificationStatus: extra.verificationStatus ?? null,
+          yswsEligible: extra.yswsEligible ?? null,
         },
       })) as unknown as AdapterUser;
     },
@@ -71,17 +149,42 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user.email !== undefined) data.email = user.email;
       if (user.image !== undefined) data.image = user.image;
       if (user.emailVerified !== undefined) data.emailVerified = user.emailVerified;
-      const extra = user as { slackId?: string | null; hcaId?: string | null };
+      const extra = user as {
+        displayName?: string | null;
+        slackId?: string | null;
+        hcaId?: string | null;
+        firstName?: string | null;
+        lastName?: string | null;
+        birthdate?: string | null;
+        addressLine1?: string | null;
+        addressCity?: string | null;
+        addressState?: string | null;
+        addressPostal?: string | null;
+        addressCountry?: string | null;
+        verificationStatus?: string | null;
+        yswsEligible?: boolean | null;
+      };
       if (extra.slackId !== undefined) data.slackId = extra.slackId;
+      if (extra.displayName !== undefined) data.displayName = extra.displayName;
       if (extra.hcaId !== undefined) data.hcaId = extra.hcaId;
+      if (extra.firstName !== undefined) data.firstName = extra.firstName;
+      if (extra.lastName !== undefined) data.lastName = extra.lastName;
+      if (extra.birthdate !== undefined)
+        data.birthdate = extra.birthdate ? new Date(extra.birthdate) : null;
+      if (extra.addressLine1 !== undefined) data.addressLine1 = extra.addressLine1;
+      if (extra.addressCity !== undefined) data.addressCity = extra.addressCity;
+      if (extra.addressState !== undefined) data.addressState = extra.addressState;
+      if (extra.addressPostal !== undefined) data.addressPostal = extra.addressPostal;
+      if (extra.addressCountry !== undefined) data.addressCountry = extra.addressCountry;
+      if (extra.verificationStatus !== undefined)
+        data.verificationStatus = extra.verificationStatus;
+      if (extra.yswsEligible !== undefined) data.yswsEligible = extra.yswsEligible;
       return (await prisma.user.update({
         where: { id: user.id! },
         data,
       })) as unknown as AdapterUser;
     },
-    // JWT sessions never read these back, so don't persist provider tokens at
-    // rest (a DB dump can't leak live Hack Club tokens). Hackatime's token is
-    // written+encrypted directly in lib/hackatime, not here.
+    // JWT sessions never read these back: don't persist provider tokens at rest.
     async linkAccount(account) {
       const stripped = {
         ...account,
@@ -100,11 +203,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   providers,
   callbacks: {
-    jwt({ token, user }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         const slackId = (user as { slackId?: string | null }).slackId;
         if (slackId !== undefined) token.slackId = slackId;
+      }
+      // Self-heal: the welcome answer may have landed (welcome page, another
+      // tab) after this cookie was issued. One indexed lookup, only while the
+      // claim is unset — answered makers never pay it.
+      if (!token.discoverySource && token.id) {
+        const row = await prisma.user.findUnique({
+          where: { id: token.id as string },
+          select: { discoverySource: true },
+        });
+        token.discoverySource = row?.discoverySource ?? null;
       }
       return token;
     },
@@ -114,6 +227,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       if (session.user) {
         session.user.slackId = (token.slackId as string | null | undefined) ?? null;
+        session.user.discoverySource =
+          (token.discoverySource as string | null | undefined) ?? null;
       }
       return session;
     },
@@ -124,16 +239,61 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (account?.provider !== "hackclub") return;
       try {
         const p = profile as Record<string, unknown>;
-        const slackId = typeof p.slack_id === "string" ? p.slack_id : null;
-        const emailVerified = p.email_verified === true ? new Date() : null;
-        if (!slackId && !emailVerified) return;
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            ...(slackId ? { slackId } : {}),
-            ...(emailVerified ? { emailVerified } : {}),
-          },
-        });
+        const identity =
+          p.identity && typeof p.identity === "object"
+            ? (p.identity as Record<string, unknown>)
+            : null;
+        const str = (v: unknown): string | null =>
+          typeof v === "string" && v ? v : null;
+        const data: Record<string, unknown> = {};
+        // Only overwrite with present values: a sign-in without the
+        // widened scopes must never wipe stored identity.
+        const take = (key: string, value: unknown) => {
+          const s = str(value);
+          if (s) data[key] = s;
+        };
+        take("slackId", p.slack_id ?? identity?.slack_id);
+        // Refresh the community handle when the identity carries one; take()
+        // only overwrites with present values, so a sign-in without it never
+        // wipes the stored name.
+        take("displayName", identity?.display_name ?? p.name);
+        take("firstName", p.given_name ?? identity?.first_name);
+        take("lastName", p.family_name ?? identity?.last_name);
+        take(
+          "verificationStatus",
+          p.verification_status ?? identity?.verification_status,
+        );
+        const birthdate = str(p.birthdate) ?? str(identity?.birthday);
+        if (birthdate) data.birthdate = new Date(birthdate);
+        const address =
+          p.address && typeof p.address === "object"
+            ? (p.address as Record<string, unknown>)
+            : null;
+        const addresses = identity?.addresses;
+        const primaryAddress = Array.isArray(addresses)
+          ? ((addresses.find(
+              (a) =>
+                typeof a === "object" &&
+                a !== null &&
+                (a as Record<string, unknown>).primary === true,
+            ) ?? addresses[0]) as Record<string, unknown> | undefined)
+          : undefined;
+        take("addressLine1", address?.street_address ?? primaryAddress?.line_1);
+        take("addressCity", address?.locality ?? primaryAddress?.city);
+        take("addressState", address?.region ?? primaryAddress?.state);
+        take("addressPostal", address?.postal_code ?? primaryAddress?.postal_code);
+        take("addressCountry", address?.country ?? primaryAddress?.country);
+        const yswsEligible =
+          typeof p.ysws_eligible === "boolean"
+            ? p.ysws_eligible
+            : typeof identity?.ysws_eligible === "boolean"
+              ? identity.ysws_eligible
+              : null;
+        if (yswsEligible !== null) data.yswsEligible = yswsEligible;
+        const emailVerified = p.email_verified === true;
+        if (emailVerified) data.emailVerified = new Date();
+        if (Object.keys(data).length === 0) return;
+        await prisma.user.update({ where: { id: user.id }, data });
       } catch (e) {
         console.warn("[auth] post-signIn profile refresh failed:", e);
       }
