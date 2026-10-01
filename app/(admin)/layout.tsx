@@ -150,7 +150,11 @@ export default async function AdminLayout({
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
+        {/* min-w-0 for the same reason as SidebarInset: this is a flex child of a
+            column flexbox, and without it the wide tables inside set the min
+            width and the page scrolls sideways instead of the table scrolling
+            within its own overflow container. */}
+        <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8">{children}</main>
       </SidebarInset>
     </SidebarProvider>
   );

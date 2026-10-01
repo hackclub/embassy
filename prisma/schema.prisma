@@ -68,6 +68,15 @@ enum SubmissionStatus {
 model User {
   id            String    @id @default(cuid())
   name          String?
+  // Community handle: the HCA identity display name (Slack name), refreshed
+  // at sign-in. Shown on the leaderboard instead of `name`, which may hold a
+  // legal name — never render `name` publicly.
+  displayName   String?
+  // How the maker discovered Embassy (slack | email | friend | other),
+  // asked once in the login flow. Mirrored to Airtable with the user row.
+  discoverySource String?
+  // Free text when discoverySource is "other".
+  discoveryDetail String?
   email         String?   @unique
   emailVerified DateTime?
   image         String?
@@ -107,6 +116,8 @@ model User {
   createdOrders       PassportOrder[]     @relation("CreatedOrders")
   receivedOrders      PassportOrder[]     @relation("RecipientOrders")
   reviewedSubmissions Submission[]        @relation("ReviewedSubmissions")
+  raffleDrawsCreated  RaffleDraw[]        @relation("RaffleDrawsCreated")
+  raffleDrawsWon      RaffleDraw[]        @relation("RaffleDrawsWon")
   creditTransactions  CreditTransaction[]
   shopOrders          ShopOrder[]
 
@@ -487,6 +498,35 @@ model Project {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+model RaffleDraw {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdById String
+  createdBy   User   @relation("RaffleDrawsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+
+  // Snapshot of the draw: [{ userId, name, tickets }]. Names are frozen here
+  // so renaming later can't rewrite history, and the ticket counts make the
+  // draw auditable after the fact.
+  entries      Json
+  totalTickets Int
+
+  winnerId      String?
+  winner        User?   @relation("RaffleDrawsWon", fields: [winnerId], references: [id], onDelete: SetNull)
+  // Frozen at draw time (displayName snapshot); the live User row may change.
+  winnerName    String
+  winnerTickets Int
+  // 1-based position of the winning ticket in the draw order.
+  winningTicket Int
+
+  // Null until an admin verifies the winner and publishes: only published
+  // draws appear on the leaderboard page.
+  publishedAt DateTime?
+
+  @@index([publishedAt])
 }
 
 model JournalEntry {

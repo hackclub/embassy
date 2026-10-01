@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import PixelButton from "./skin/PixelButton";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
+import { saveProjectDraft } from "./projectDraft";
 import {
   createProjectAction,
   updateProjectAction,
@@ -45,6 +46,7 @@ export default function ProjectForm({
   );
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [hackatimeProjects, setHackatimeProjects] = useState<string[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
 
@@ -103,6 +105,34 @@ export default function ProjectForm({
     );
   }
 
+  /**
+   * Stash the in-progress form before the Hackatime OAuth round-trip. The
+   * link is a full navigation away from /me, which unmounts this dialog —
+   * without the stash, everything typed is gone when the user comes back.
+   * Edit forms skip it: their persisted values already live server-side, so
+   * only unsaved keystrokes would be lost, and there is no edit dialog to
+   * restore them into on return.
+   */
+  function stashDraft() {
+    if (projectId) return;
+    const form = formRef.current;
+    const text = (name: string): string | undefined => {
+      if (!form) return undefined;
+      const value = new FormData(form).get(name);
+      return typeof value === "string" && value.trim() ? value : undefined;
+    };
+    saveProjectDraft({
+      title: title.trim() || undefined,
+      description: text("description"),
+      githubUrl: text("githubUrl"),
+      demoUrl: text("demoUrl"),
+      aiDeclaration: text("aiDeclaration"),
+      thumbnailUrl: thumbnail[0] ?? null,
+      hackatimeProjects:
+        linkedHackatime.length > 0 ? linkedHackatime : undefined,
+    });
+  }
+
   const labelCls = modern ? "gl-label" : "pix-label";
   const textCls = modern ? "gl-input" : "pix-field";
   const areaCls = modern ? "gl-textarea" : "pix-field";
@@ -111,6 +141,7 @@ export default function ProjectForm({
 
   return (
     <form
+      ref={formRef}
       action={formAction}
       className={modern ? "gl-form" : "text-left space-y-4"}
       noValidate
@@ -215,9 +246,30 @@ export default function ProjectForm({
             )}
           </>
         ) : (
-          <p className={selCls} style={{ opacity: 0.6 }}>
-            Hackatime not connected...
-          </p>
+          <div className="flex flex-col items-start gap-2">
+            <p className={selCls} style={{ opacity: 0.6 }}>
+              Hackatime not connected — link it to track time on this project.
+            </p>
+            {/* Plain anchor, not a submit: clicking leaves for the OAuth flow
+                (stashDraft runs first via onClick) without submitting. */}
+            {modern ? (
+              <a
+                href="/api/hackatime/authorize"
+                onClick={stashDraft}
+                className="gl-btn-primary self-start no-underline"
+              >
+                Link Hackatime
+              </a>
+            ) : (
+              <a
+                href="/api/hackatime/authorize"
+                onClick={stashDraft}
+                className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-purple underline decoration-2 underline-offset-4"
+              >
+                Link Hackatime
+              </a>
+            )}
+          </div>
         )}
       </div>
 

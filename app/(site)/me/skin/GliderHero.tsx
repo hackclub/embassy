@@ -59,7 +59,7 @@ export default function GliderHero({
 
   return (
     <section
-      className={`relative isolate overflow-hidden bg-pix-ink ${className}`}
+      className={`relative isolate overflow-hidden bg-white ${className}`}
       style={sectionStyle}
       data-glider-hero
     >

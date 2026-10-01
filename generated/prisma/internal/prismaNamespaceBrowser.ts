@@ -69,6 +69,7 @@ export const ModelName = {
   Submission: 'Submission',
   Vote: 'Vote',
   Project: 'Project',
+  RaffleDraw: 'RaffleDraw',
   JournalEntry: 'JournalEntry',
   CreditTransaction: 'CreditTransaction',
   ShopItem: 'ShopItem',
@@ -96,6 +97,9 @@ export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof
 export const UserScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  displayName: 'displayName',
+  discoverySource: 'discoverySource',
+  discoveryDetail: 'discoveryDetail',
   email: 'email',
   emailVerified: 'emailVerified',
   image: 'image',
@@ -408,6 +412,23 @@ export const ProjectScalarFieldEnum = {
 export type ProjectScalarFieldEnum = (typeof ProjectScalarFieldEnum)[keyof typeof ProjectScalarFieldEnum]
 
 
+export const RaffleDrawScalarFieldEnum = {
+  id: 'id',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdById: 'createdById',
+  entries: 'entries',
+  totalTickets: 'totalTickets',
+  winnerId: 'winnerId',
+  winnerName: 'winnerName',
+  winnerTickets: 'winnerTickets',
+  winningTicket: 'winningTicket',
+  publishedAt: 'publishedAt'
+} as const
+
+export type RaffleDrawScalarFieldEnum = (typeof RaffleDrawScalarFieldEnum)[keyof typeof RaffleDrawScalarFieldEnum]
+
+
 export const JournalEntryScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -503,6 +524,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {

@@ -1,6 +1,10 @@
 import { getCurrentUserWithRole } from "@/lib/org";
 import MeTabs from "../MeTabs";
 import { getStreakLeaderboard, type StreakLeaderboardEntry } from "@/lib/services/streak-leaderboard.service";
+import {
+  getLatestPublished,
+  getPublishedHistory,
+} from "@/lib/services/raffle.service";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
@@ -108,6 +112,10 @@ export default async function LeaderboardPage() {
 
   const entries = await getStreakLeaderboard();
   const you = entries.find((e) => e.userId === user.id);
+  const latestWinner = await getLatestPublished();
+  const pastWinners = (await getPublishedHistory(10)).filter(
+    (draw) => draw.id !== latestWinner?.id,
+  );
 
   return (
     <>
@@ -121,6 +129,22 @@ export default async function LeaderboardPage() {
           alive. Consecutive days, most recent first.
         </p>
       </div>
+
+      {latestWinner && latestWinner.publishedAt && (
+        <div className="mb-6 border-2 border-pix-yellow bg-pix-yellow/10 px-4 py-3">
+          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide">
+            🏆 Raffle winner: {latestWinner.winnerName}
+          </p>
+          <p className="text-sm text-black/70">
+            Won with a {latestWinner.winnerTickets}-day streak · drawn{" "}
+            {latestWinner.publishedAt.toLocaleDateString("en-US", {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            })}
+          </p>
+        </div>
+      )}
 
       {you && (
         <p className="mb-6 font-inconsolata text-sm font-bold uppercase tracking-wide text-[#00703c]">

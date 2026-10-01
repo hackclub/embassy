@@ -145,6 +145,17 @@ export function getFulfillmentLabel(status: string): string {
 
 export const LEADERBOARD_TOP_N = 20 as const;
 
+// Asked once in the login flow; mirrored to Airtable with the user row.
+export const DISCOVERY_SOURCES = ["slack", "email", "friend", "other"] as const;
+export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];
+export const DISCOVERY_SOURCE_LABELS: Record<DiscoverySource, string> = {
+  slack: "Hack Club Slack",
+  email: "Email",
+  friend: "A friend",
+  other: "Other",
+};
+export const DISCOVERY_DETAIL_MAX_LENGTH = 200;
+
 // submission hrs count only from this onward
 export const YSWS_START_DATE = process.env.YSWS_START_DATE ?? "2026-09-01";
 // caps for admin-entered numbers

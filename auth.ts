@@ -57,6 +57,11 @@ const providers = [
       return {
         id: sub,
         name: str(p.name) ?? str(identity?.display_name) ?? null,
+        // Community handle for the leaderboard: the HCA Slack name, never a
+        // legal name. OIDC `name` is only the fallback — where the two differ,
+        // display_name is the one the maker chose to be known by.
+        displayName:
+          str(identity?.display_name) ?? str(p.name) ?? null,
         firstName:
           str(p.given_name) ?? str(identity?.first_name) ?? null,
         lastName:
@@ -101,6 +106,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ...prismaAdapter,
     async createUser(user) {
       const extra = user as {
+        displayName?: string | null;
         slackId?: string | null;
         hcaId?: string | null;
         firstName?: string | null;
@@ -117,6 +123,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return (await prisma.user.create({
         data: {
           name: user.name ?? null,
+          displayName: extra.displayName ?? null,
           email: user.email ?? null,
           image: user.image ?? null,
           emailVerified: user.emailVerified ?? null,
@@ -143,6 +150,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user.image !== undefined) data.image = user.image;
       if (user.emailVerified !== undefined) data.emailVerified = user.emailVerified;
       const extra = user as {
+        displayName?: string | null;
         slackId?: string | null;
         hcaId?: string | null;
         firstName?: string | null;
@@ -157,6 +165,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         yswsEligible?: boolean | null;
       };
       if (extra.slackId !== undefined) data.slackId = extra.slackId;
+      if (extra.displayName !== undefined) data.displayName = extra.displayName;
       if (extra.hcaId !== undefined) data.hcaId = extra.hcaId;
       if (extra.firstName !== undefined) data.firstName = extra.firstName;
       if (extra.lastName !== undefined) data.lastName = extra.lastName;
@@ -194,11 +203,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   providers,
   callbacks: {
-    jwt({ token, user }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         const slackId = (user as { slackId?: string | null }).slackId;
         if (slackId !== undefined) token.slackId = slackId;
+      }
+      // Self-heal: the welcome answer may have landed (welcome page, another
+      // tab) after this cookie was issued. One indexed lookup, only while the
+      // claim is unset — answered makers never pay it.
+      if (!token.discoverySource && token.id) {
+        const row = await prisma.user.findUnique({
+          where: { id: token.id as string },
+          select: { discoverySource: true },
+        });
+        token.discoverySource = row?.discoverySource ?? null;
       }
       return token;
     },
@@ -208,6 +227,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       if (session.user) {
         session.user.slackId = (token.slackId as string | null | undefined) ?? null;
+        session.user.discoverySource =
+          (token.discoverySource as string | null | undefined) ?? null;
       }
       return session;
     },
@@ -232,6 +253,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (s) data[key] = s;
         };
         take("slackId", p.slack_id ?? identity?.slack_id);
+        // Refresh the community handle when the identity carries one; take()
+        // only overwrites with present values, so a sign-in without it never
+        // wipes the stored name.
+        take("displayName", identity?.display_name ?? p.name);
         take("firstName", p.given_name ?? identity?.first_name);
         take("lastName", p.family_name ?? identity?.last_name);
         take(

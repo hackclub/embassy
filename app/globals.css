@@ -358,15 +358,15 @@ body {
 }
 
 /* ---- Landing page header band ----
-   A flat blue rectangle. Kept as its own element rather than a background on
-   the hero so the band stays a distinct strip at the top of the page, with a
-   height independent of the hero's own min-height. */
+   A flat dark-cream strip. Kept as its own element rather than a background
+   on the hero so the band stays a distinct strip at the top of the page, with
+   a height independent of the hero's own min-height. */
 .embassy-header {
-  /* --govuk-green is #006B3F, the same green as the footer and the accent
-     colour on the section headings. */
+  /* Same colour as the tilted bars in --embassy-rows (ink at 7% over the page
+     cream): a barely-darker cream band, not a tan one. */
   width: 100%;
   height: clamp(28px, 4vw, 52px);
-  background-color: var(--govuk-green);
+  background-color: rgba(23, 21, 47, 0.07);
 }
 /* ---- Embassy landing page (pixel-ey: Departure Mono throughout) ---- */
 .embassy-home {
@@ -488,6 +488,13 @@ body {
    otherwise a long unbroken monospace line overflows the 1080px body width.
    `text-wrap: balance` then keeps the wrapped lines even. */
 .embassy-section--passport { padding-bottom: clamp(72px, 9vw, 130px); }
+/* Thick rule under the passport section, separating it from the photo band
+   below. Same ink-at-7% as the tilted bars (and the rules bracketing "How it
+   works"), but a heavier 16px weight so it reads as the stronger of the two
+   section breaks — still under the 22px tilted bars. */
+.embassy-section--passport {
+  border-bottom: 16px solid rgba(23, 21, 47, 0.07);
+}
 /* Left-aligned like the other section headings. `.embassy-section__body` centres
    itself with `margin: auto` but that only centres the box, not the text, so
    the heading would already sit left — this makes that explicit and drops the
@@ -2698,6 +2705,61 @@ body.menu-open .mobile-menu-btn {
 }
 .image-rendering-pixelated {
   image-rendering: pixelated;
+}
+
+/* ---- Landing hero float ----
+   A slow drift on both axes plus a small roll, so the passport reads as
+   floating rather than sliding. Keyframes are deliberately out of phase with
+   each other (0/50/100 for X, 33/66 for Y, 25/75 for the roll): at 50%
+   increments every axis would peak together once per cycle and the piece
+   would pulse, instead of wandering. Percentages beyond 50 interpolate between
+   the neighbouring stops, which is what keeps the path continuous.
+   Long duration (18s) and ease-in-out so the turnaround is unhurried. */
+.landing-float {
+  animation: landing-float-x 18s ease-in-out infinite,
+    landing-float-y 23s ease-in-out infinite,
+    landing-float-roll 15s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes landing-float-x {
+  0%,
+  100% { translate: -10px 0; }
+  50% { translate: 10px 0; }
+}
+@keyframes landing-float-y {
+  0%,
+  100% { translate: 0 -14px; }
+  33% { translate: 0 4px; }
+  66% { translate: 0 -6px; }
+}
+@keyframes landing-float-roll {
+  0%,
+  100% { rotate: -1.5deg; }
+  25% { rotate: 0.5deg; }
+  75% { rotate: 1.5deg; }
+}
+/* Reduced motion: hold the resting pose (the drift's own start offset) rather
+   than dropping the transform, so the art doesn't visibly jump on load. */
+@media (prefers-reduced-motion: reduce) {
+  .landing-float { animation: none; translate: 0 0; }
+}
+
+/* ---- Landing page background grid ----
+   The /me hero grid (.hero-grid) on the cream landing ground. Same 10px cell
+   and same 7% line alpha as the ink version; only the line colour changes,
+   since black lines disappear on white. Fixed so it covers the full scrolled
+   page, and behind the content via the parent's isolate. */
+.landing-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  --landing-grid-cell: 10px;
+  --landing-grid-line: rgba(23, 21, 47, 0.07);
+  background-image:
+    linear-gradient(to right, var(--landing-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--landing-grid-line) 1px, transparent 1px);
+  background-size: var(--landing-grid-cell) var(--landing-grid-cell);
 }
 
 /* hero conway grid overlay; cell size + phase set from JS to match the shader */

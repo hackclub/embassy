@@ -69,6 +69,18 @@ export async function proxy(request: NextRequest) {
       const signInUrl = new URL("/api/auth/signin", request.url);
       signInUrl.searchParams.set("callbackUrl", pathname);
       response = NextResponse.redirect(signInUrl);
+    } else if (
+      !session.user.discoverySource &&
+      pathname !== "/welcome" &&
+      !pathname.startsWith("/api/")
+    ) {
+      // Makers who haven't answered the welcome question yet (new signups
+      // and pre-existing accounts alike) go answer it first. /api/* stays
+      // open: API routes enforce their own auth, and bouncing JSON clients
+      // through an HTML page breaks them in confusing ways.
+      const welcomeUrl = new URL("/welcome", request.url);
+      welcomeUrl.searchParams.set("next", pathname);
+      response = NextResponse.redirect(welcomeUrl);
     }
   }
 

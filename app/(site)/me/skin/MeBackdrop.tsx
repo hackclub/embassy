@@ -29,9 +29,10 @@ export default function MeBackdrop({
   const pathname = usePathname() ?? "";
 
   if (wantsPlainBackdrop(pathname)) {
-    // Same shell and spacing, minus the canvas and the recoloured band.
+    // Same shell and spacing, minus the canvas and the recoloured band. White
+    // to match the /me shell and the landing page.
     return (
-      <section className={`relative isolate overflow-hidden bg-pix-ink ${className ?? ""}`}>
+      <section className={`relative isolate overflow-hidden bg-white ${className ?? ""}`}>
         <div className="relative z-10">{children}</div>
       </section>
     );

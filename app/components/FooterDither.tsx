@@ -6,6 +6,11 @@ import { initPixelBlast } from "@/lib/pixel/PixelBlast";
 export default function FooterDither() {
   const rootRef = useRef<HTMLDivElement>(null);
 
+  // Preload three.js + the shader module in parallel with the rest of the
+  // page instead of at hydration of this component. The footer is at the very
+  // bottom of the document, so its effect fires late in the load — by then the
+  // user may already have scrolled to it. Importing on module scope hoists the
+  // network request to the initial chunk, which is where it belongs.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -14,7 +19,11 @@ export default function FooterDither() {
       cleanup = initPixelBlast(root, {
         variant: "square",
         pixelSize: 2,
-        color: "#fffbf1",
+        // Pure white, not the old cream (#fffbf1): the surrounding page grounds
+        // are now white, and a warm off-white speckle read as beige against
+        // them. Over the green footer the two are near-indistinguishable, so
+        // contrast is unchanged.
+        color: "#ffffff",
         // Spatial frequency of the noise, and the cause of the remaining
         // patches. `fbm2` samples `vnoise(uv * uScale)` and uv is quantised per
         // 16px cell, so neighbouring cells share a noise value. At 4.5 the noise
@@ -25,9 +34,9 @@ export default function FooterDither() {
         // spreads into an even grain with no clumps. Coverage is unchanged:
         // that is set by patternDensity below.
         patternScale: 2,
-        // How many cells light up. The particles are cream (#fffbf1) drawn over
-        // the footer's dark green, so this knob controls how much cream shows:
-        // HIGHER = more cream, not less.
+        // How many cells light up. The particles are white drawn over
+        // the footer's dark green, so this knob controls how much white shows:
+        // HIGHER = more white, not less.
         //
         // A cell lights on `step(0.5, feed + bayer)`, where
         //   feed  = base + (D - 0.5) * 0.3, base averaging about -0.15
@@ -66,7 +75,7 @@ export default function FooterDither() {
   // continuation of that same gradient rather than as a panel behind the text.
   //
   // This is what makes the copy readable: the particles and the footer text are
-  // both #fffbf1, so any speck landing on a glyph erases it. A text-shadow halo
+  // both white, so any speck landing on a glyph erases it. A text-shadow halo
   // was tried first and does not survive `text-sm` uppercase with wide tracking
   // at leading-[2] — the halos of neighbouring lines merge into a smudge, and
   // "NEXT.JS" still lost letters. Clearing the dither is size-independent.

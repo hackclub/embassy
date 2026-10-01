@@ -415,6 +415,7 @@ export const ModelName = {
   Submission: 'Submission',
   Vote: 'Vote',
   Project: 'Project',
+  RaffleDraw: 'RaffleDraw',
   JournalEntry: 'JournalEntry',
   CreditTransaction: 'CreditTransaction',
   ShopItem: 'ShopItem',
@@ -436,7 +437,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "account" | "session" | "verificationToken" | "org" | "organizerYSWSMembership" | "ySWS" | "orgMember" | "passportOrder" | "passportRecipient" | "passportVersion" | "shipment" | "orderEvent" | "auditLog" | "emailDelivery" | "submission" | "vote" | "project" | "journalEntry" | "creditTransaction" | "shopItem" | "shopOrder" | "ariWebhookDelivery" | "waitlistSignup"
+    modelProps: "user" | "account" | "session" | "verificationToken" | "org" | "organizerYSWSMembership" | "ySWS" | "orgMember" | "passportOrder" | "passportRecipient" | "passportVersion" | "shipment" | "orderEvent" | "auditLog" | "emailDelivery" | "submission" | "vote" | "project" | "raffleDraw" | "journalEntry" | "creditTransaction" | "shopItem" | "shopOrder" | "ariWebhookDelivery" | "waitlistSignup"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1772,6 +1773,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    RaffleDraw: {
+      payload: Prisma.$RaffleDrawPayload<ExtArgs>
+      fields: Prisma.RaffleDrawFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.RaffleDrawFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.RaffleDrawFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload>
+        }
+        findFirst: {
+          args: Prisma.RaffleDrawFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.RaffleDrawFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload>
+        }
+        findMany: {
+          args: Prisma.RaffleDrawFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload>[]
+        }
+        create: {
+          args: Prisma.RaffleDrawCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload>
+        }
+        createMany: {
+          args: Prisma.RaffleDrawCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.RaffleDrawCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload>[]
+        }
+        delete: {
+          args: Prisma.RaffleDrawDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload>
+        }
+        update: {
+          args: Prisma.RaffleDrawUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload>
+        }
+        deleteMany: {
+          args: Prisma.RaffleDrawDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.RaffleDrawUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.RaffleDrawUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload>[]
+        }
+        upsert: {
+          args: Prisma.RaffleDrawUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RaffleDrawPayload>
+        }
+        aggregate: {
+          args: Prisma.RaffleDrawAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateRaffleDraw>
+        }
+        groupBy: {
+          args: Prisma.RaffleDrawGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RaffleDrawGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.RaffleDrawCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RaffleDrawCountAggregateOutputType> | number
+        }
+      }
+    }
     JournalEntry: {
       payload: Prisma.$JournalEntryPayload<ExtArgs>
       fields: Prisma.JournalEntryFieldRefs
@@ -2258,6 +2333,9 @@ export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof
 export const UserScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  displayName: 'displayName',
+  discoverySource: 'discoverySource',
+  discoveryDetail: 'discoveryDetail',
   email: 'email',
   emailVerified: 'emailVerified',
   image: 'image',
@@ -2570,6 +2648,23 @@ export const ProjectScalarFieldEnum = {
 export type ProjectScalarFieldEnum = (typeof ProjectScalarFieldEnum)[keyof typeof ProjectScalarFieldEnum]
 
 
+export const RaffleDrawScalarFieldEnum = {
+  id: 'id',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdById: 'createdById',
+  entries: 'entries',
+  totalTickets: 'totalTickets',
+  winnerId: 'winnerId',
+  winnerName: 'winnerName',
+  winnerTickets: 'winnerTickets',
+  winningTicket: 'winningTicket',
+  publishedAt: 'publishedAt'
+} as const
+
+export type RaffleDrawScalarFieldEnum = (typeof RaffleDrawScalarFieldEnum)[keyof typeof RaffleDrawScalarFieldEnum]
+
+
 export const JournalEntryScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -2665,6 +2760,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {
@@ -3069,6 +3171,7 @@ export type GlobalOmitConfig = {
   submission?: Prisma.SubmissionOmit
   vote?: Prisma.VoteOmit
   project?: Prisma.ProjectOmit
+  raffleDraw?: Prisma.RaffleDrawOmit
   journalEntry?: Prisma.JournalEntryOmit
   creditTransaction?: Prisma.CreditTransactionOmit
   shopItem?: Prisma.ShopItemOmit

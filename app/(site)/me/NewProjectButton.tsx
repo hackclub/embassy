@@ -1,11 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import TicketDialog from "./TicketDialog";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import PixelButton from "./skin/PixelButton";
+import {
+  clearProjectDraft,
+  readProjectDraft,
+  type ProjectDraft,
+} from "./projectDraft";
 
 export default function NewProjectButton({
   variant = "pill",
@@ -14,6 +19,43 @@ export default function NewProjectButton({
 }) {
   const [open, setOpen] = useState(false);
   useBodyScrollLock(open);
+  // Draft restored from the Hackatime OAuth return trip (see projectDraft.ts).
+  // Cleared on any close so a manually reopened dialog starts empty.
+  const [restored, setRestored] = useState<ProjectDraft | null>(null);
+
+  useEffect(() => {
+    // requestAnimationFrame (same pattern as app/Scramble.tsx): read storage
+    // and settle state after first paint, keeping set-state-in-effect happy.
+    const raf = requestAnimationFrame(() => {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.has("hackatime")) return;
+      const status = params.get("hackatime");
+      const draft = readProjectDraft();
+      // Strip the status param so a refresh never reopens the dialog; the
+      // server-rendered status banner already painted and is unaffected.
+      params.delete("hackatime");
+      const qs = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + (qs ? `?${qs}` : ""),
+      );
+      // Only a fresh draft on a successful link reopens the dialog. Other
+      // statuses (denied, unconfigured, …) leave storage alone so retrying
+      // the link still restores; readProjectDraft expires stale drafts.
+      if (status === "linked" && draft) {
+        clearProjectDraft();
+        setRestored(draft);
+        setOpen(true);
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const close = () => {
+    setRestored(null);
+    setOpen(false);
+  };
 
   return (
     <>
@@ -47,7 +89,7 @@ export default function NewProjectButton({
         createPortal(
           <div
             className="game-popup-backdrop"
-            onClick={() => setOpen(false)}
+            onClick={close}
             role="presentation"
           >
             {/* Shared shell — the same receipt submit and the reviewer's note use. */}
@@ -55,10 +97,14 @@ export default function NewProjectButton({
               variant="project"
               title="New project"
               label="New project"
-              onClose={() => setOpen(false)}
+              onClose={close}
             >
               <div className="mt-5">
-                <ProjectForm modern onSuccess={() => setOpen(false)} />
+                <ProjectForm
+                  modern
+                  defaultValues={restored ?? undefined}
+                  onSuccess={close}
+                />
               </div>
             </TicketDialog>
           </div>,

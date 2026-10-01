@@ -37,6 +37,9 @@ export type UserSumAggregateOutputType = {
 export type UserMinAggregateOutputType = {
   id: string | null
   name: string | null
+  displayName: string | null
+  discoverySource: string | null
+  discoveryDetail: string | null
   email: string | null
   emailVerified: Date | null
   image: string | null
@@ -67,6 +70,9 @@ export type UserMinAggregateOutputType = {
 export type UserMaxAggregateOutputType = {
   id: string | null
   name: string | null
+  displayName: string | null
+  discoverySource: string | null
+  discoveryDetail: string | null
   email: string | null
   emailVerified: Date | null
   image: string | null
@@ -97,6 +103,9 @@ export type UserMaxAggregateOutputType = {
 export type UserCountAggregateOutputType = {
   id: number
   name: number
+  displayName: number
+  discoverySource: number
+  discoveryDetail: number
   email: number
   emailVerified: number
   image: number
@@ -137,6 +146,9 @@ export type UserSumAggregateInputType = {
 export type UserMinAggregateInputType = {
   id?: true
   name?: true
+  displayName?: true
+  discoverySource?: true
+  discoveryDetail?: true
   email?: true
   emailVerified?: true
   image?: true
@@ -167,6 +179,9 @@ export type UserMinAggregateInputType = {
 export type UserMaxAggregateInputType = {
   id?: true
   name?: true
+  displayName?: true
+  discoverySource?: true
+  discoveryDetail?: true
   email?: true
   emailVerified?: true
   image?: true
@@ -197,6 +212,9 @@ export type UserMaxAggregateInputType = {
 export type UserCountAggregateInputType = {
   id?: true
   name?: true
+  displayName?: true
+  discoverySource?: true
+  discoveryDetail?: true
   email?: true
   emailVerified?: true
   image?: true
@@ -314,6 +332,9 @@ export type UserGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
 export type UserGroupByOutputType = {
   id: string
   name: string | null
+  displayName: string | null
+  discoverySource: string | null
+  discoveryDetail: string | null
   email: string | null
   emailVerified: Date | null
   image: string | null
@@ -367,6 +388,9 @@ export type UserWhereInput = {
   NOT?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   id?: Prisma.StringFilter<"User"> | string
   name?: Prisma.StringNullableFilter<"User"> | string | null
+  displayName?: Prisma.StringNullableFilter<"User"> | string | null
+  discoverySource?: Prisma.StringNullableFilter<"User"> | string | null
+  discoveryDetail?: Prisma.StringNullableFilter<"User"> | string | null
   email?: Prisma.StringNullableFilter<"User"> | string | null
   emailVerified?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   image?: Prisma.StringNullableFilter<"User"> | string | null
@@ -399,6 +423,8 @@ export type UserWhereInput = {
   createdOrders?: Prisma.PassportOrderListRelationFilter
   receivedOrders?: Prisma.PassportOrderListRelationFilter
   reviewedSubmissions?: Prisma.SubmissionListRelationFilter
+  raffleDrawsCreated?: Prisma.RaffleDrawListRelationFilter
+  raffleDrawsWon?: Prisma.RaffleDrawListRelationFilter
   creditTransactions?: Prisma.CreditTransactionListRelationFilter
   shopOrders?: Prisma.ShopOrderListRelationFilter
   submissions?: Prisma.SubmissionListRelationFilter
@@ -410,6 +436,9 @@ export type UserWhereInput = {
 export type UserOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrderInput | Prisma.SortOrder
+  displayName?: Prisma.SortOrderInput | Prisma.SortOrder
+  discoverySource?: Prisma.SortOrderInput | Prisma.SortOrder
+  discoveryDetail?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   emailVerified?: Prisma.SortOrderInput | Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -442,6 +471,8 @@ export type UserOrderByWithRelationInput = {
   createdOrders?: Prisma.PassportOrderOrderByRelationAggregateInput
   receivedOrders?: Prisma.PassportOrderOrderByRelationAggregateInput
   reviewedSubmissions?: Prisma.SubmissionOrderByRelationAggregateInput
+  raffleDrawsCreated?: Prisma.RaffleDrawOrderByRelationAggregateInput
+  raffleDrawsWon?: Prisma.RaffleDrawOrderByRelationAggregateInput
   creditTransactions?: Prisma.CreditTransactionOrderByRelationAggregateInput
   shopOrders?: Prisma.ShopOrderOrderByRelationAggregateInput
   submissions?: Prisma.SubmissionOrderByRelationAggregateInput
@@ -461,6 +492,9 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.UserWhereInput[]
   NOT?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   name?: Prisma.StringNullableFilter<"User"> | string | null
+  displayName?: Prisma.StringNullableFilter<"User"> | string | null
+  discoverySource?: Prisma.StringNullableFilter<"User"> | string | null
+  discoveryDetail?: Prisma.StringNullableFilter<"User"> | string | null
   emailVerified?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   image?: Prisma.StringNullableFilter<"User"> | string | null
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
@@ -488,6 +522,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   createdOrders?: Prisma.PassportOrderListRelationFilter
   receivedOrders?: Prisma.PassportOrderListRelationFilter
   reviewedSubmissions?: Prisma.SubmissionListRelationFilter
+  raffleDrawsCreated?: Prisma.RaffleDrawListRelationFilter
+  raffleDrawsWon?: Prisma.RaffleDrawListRelationFilter
   creditTransactions?: Prisma.CreditTransactionListRelationFilter
   shopOrders?: Prisma.ShopOrderListRelationFilter
   submissions?: Prisma.SubmissionListRelationFilter
@@ -499,6 +535,9 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
 export type UserOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrderInput | Prisma.SortOrder
+  displayName?: Prisma.SortOrderInput | Prisma.SortOrder
+  discoverySource?: Prisma.SortOrderInput | Prisma.SortOrder
+  discoveryDetail?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   emailVerified?: Prisma.SortOrderInput | Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -537,6 +576,9 @@ export type UserScalarWhereWithAggregatesInput = {
   NOT?: Prisma.UserScalarWhereWithAggregatesInput | Prisma.UserScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"User"> | string
   name?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  displayName?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  discoverySource?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  discoveryDetail?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   email?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   emailVerified?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   image?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
@@ -567,6 +609,9 @@ export type UserScalarWhereWithAggregatesInput = {
 export type UserCreateInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -599,6 +644,8 @@ export type UserCreateInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -610,6 +657,9 @@ export type UserCreateInput = {
 export type UserUncheckedCreateInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -642,6 +692,8 @@ export type UserUncheckedCreateInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -653,6 +705,9 @@ export type UserUncheckedCreateInput = {
 export type UserUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -685,6 +740,8 @@ export type UserUpdateInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -696,6 +753,9 @@ export type UserUpdateInput = {
 export type UserUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -728,6 +788,8 @@ export type UserUncheckedUpdateInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -739,6 +801,9 @@ export type UserUncheckedUpdateInput = {
 export type UserCreateManyInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -769,6 +834,9 @@ export type UserCreateManyInput = {
 export type UserUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -799,6 +867,9 @@ export type UserUpdateManyMutationInput = {
 export type UserUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -829,6 +900,9 @@ export type UserUncheckedUpdateManyInput = {
 export type UserCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  displayName?: Prisma.SortOrder
+  discoverySource?: Prisma.SortOrder
+  discoveryDetail?: Prisma.SortOrder
   email?: Prisma.SortOrder
   emailVerified?: Prisma.SortOrder
   image?: Prisma.SortOrder
@@ -863,6 +937,9 @@ export type UserAvgOrderByAggregateInput = {
 export type UserMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  displayName?: Prisma.SortOrder
+  discoverySource?: Prisma.SortOrder
+  discoveryDetail?: Prisma.SortOrder
   email?: Prisma.SortOrder
   emailVerified?: Prisma.SortOrder
   image?: Prisma.SortOrder
@@ -893,6 +970,9 @@ export type UserMaxOrderByAggregateInput = {
 export type UserMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  displayName?: Prisma.SortOrder
+  discoverySource?: Prisma.SortOrder
+  discoveryDetail?: Prisma.SortOrder
   email?: Prisma.SortOrder
   emailVerified?: Prisma.SortOrder
   image?: Prisma.SortOrder
@@ -1112,6 +1192,36 @@ export type UserUpdateOneRequiredWithoutProjectsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutProjectsInput, Prisma.UserUpdateWithoutProjectsInput>, Prisma.UserUncheckedUpdateWithoutProjectsInput>
 }
 
+export type UserCreateNestedOneWithoutRaffleDrawsCreatedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutRaffleDrawsCreatedInput, Prisma.UserUncheckedCreateWithoutRaffleDrawsCreatedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutRaffleDrawsCreatedInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserCreateNestedOneWithoutRaffleDrawsWonInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutRaffleDrawsWonInput, Prisma.UserUncheckedCreateWithoutRaffleDrawsWonInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutRaffleDrawsWonInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutRaffleDrawsCreatedNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutRaffleDrawsCreatedInput, Prisma.UserUncheckedCreateWithoutRaffleDrawsCreatedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutRaffleDrawsCreatedInput
+  upsert?: Prisma.UserUpsertWithoutRaffleDrawsCreatedInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutRaffleDrawsCreatedInput, Prisma.UserUpdateWithoutRaffleDrawsCreatedInput>, Prisma.UserUncheckedUpdateWithoutRaffleDrawsCreatedInput>
+}
+
+export type UserUpdateOneWithoutRaffleDrawsWonNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutRaffleDrawsWonInput, Prisma.UserUncheckedCreateWithoutRaffleDrawsWonInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutRaffleDrawsWonInput
+  upsert?: Prisma.UserUpsertWithoutRaffleDrawsWonInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutRaffleDrawsWonInput, Prisma.UserUpdateWithoutRaffleDrawsWonInput>, Prisma.UserUncheckedUpdateWithoutRaffleDrawsWonInput>
+}
+
 export type UserCreateNestedOneWithoutJournalEntriesInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutJournalEntriesInput, Prisma.UserUncheckedCreateWithoutJournalEntriesInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutJournalEntriesInput
@@ -1157,6 +1267,9 @@ export type UserUpdateOneRequiredWithoutShopOrdersNestedInput = {
 export type UserCreateWithoutAccountsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1188,6 +1301,8 @@ export type UserCreateWithoutAccountsInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -1199,6 +1314,9 @@ export type UserCreateWithoutAccountsInput = {
 export type UserUncheckedCreateWithoutAccountsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1230,6 +1348,8 @@ export type UserUncheckedCreateWithoutAccountsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -1257,6 +1377,9 @@ export type UserUpdateToOneWithWhereWithoutAccountsInput = {
 export type UserUpdateWithoutAccountsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1288,6 +1411,8 @@ export type UserUpdateWithoutAccountsInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -1299,6 +1424,9 @@ export type UserUpdateWithoutAccountsInput = {
 export type UserUncheckedUpdateWithoutAccountsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1330,6 +1458,8 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -1341,6 +1471,9 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
 export type UserCreateWithoutSessionsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1372,6 +1505,8 @@ export type UserCreateWithoutSessionsInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -1383,6 +1518,9 @@ export type UserCreateWithoutSessionsInput = {
 export type UserUncheckedCreateWithoutSessionsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1414,6 +1552,8 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -1441,6 +1581,9 @@ export type UserUpdateToOneWithWhereWithoutSessionsInput = {
 export type UserUpdateWithoutSessionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1472,6 +1615,8 @@ export type UserUpdateWithoutSessionsInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -1483,6 +1628,9 @@ export type UserUpdateWithoutSessionsInput = {
 export type UserUncheckedUpdateWithoutSessionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1514,6 +1662,8 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -1525,6 +1675,9 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
 export type UserCreateWithoutOrganizerYSWSesInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1556,6 +1709,8 @@ export type UserCreateWithoutOrganizerYSWSesInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -1567,6 +1722,9 @@ export type UserCreateWithoutOrganizerYSWSesInput = {
 export type UserUncheckedCreateWithoutOrganizerYSWSesInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1598,6 +1756,8 @@ export type UserUncheckedCreateWithoutOrganizerYSWSesInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -1625,6 +1785,9 @@ export type UserUpdateToOneWithWhereWithoutOrganizerYSWSesInput = {
 export type UserUpdateWithoutOrganizerYSWSesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1656,6 +1819,8 @@ export type UserUpdateWithoutOrganizerYSWSesInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -1667,6 +1832,9 @@ export type UserUpdateWithoutOrganizerYSWSesInput = {
 export type UserUncheckedUpdateWithoutOrganizerYSWSesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1698,6 +1866,8 @@ export type UserUncheckedUpdateWithoutOrganizerYSWSesInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -1709,6 +1879,9 @@ export type UserUncheckedUpdateWithoutOrganizerYSWSesInput = {
 export type UserCreateWithoutOrgsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1740,6 +1913,8 @@ export type UserCreateWithoutOrgsInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -1751,6 +1926,9 @@ export type UserCreateWithoutOrgsInput = {
 export type UserUncheckedCreateWithoutOrgsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1782,6 +1960,8 @@ export type UserUncheckedCreateWithoutOrgsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -1809,6 +1989,9 @@ export type UserUpdateToOneWithWhereWithoutOrgsInput = {
 export type UserUpdateWithoutOrgsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1840,6 +2023,8 @@ export type UserUpdateWithoutOrgsInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -1851,6 +2036,9 @@ export type UserUpdateWithoutOrgsInput = {
 export type UserUncheckedUpdateWithoutOrgsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1882,6 +2070,8 @@ export type UserUncheckedUpdateWithoutOrgsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -1893,6 +2083,9 @@ export type UserUncheckedUpdateWithoutOrgsInput = {
 export type UserCreateWithoutCreatedOrdersInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1924,6 +2117,8 @@ export type UserCreateWithoutCreatedOrdersInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -1935,6 +2130,9 @@ export type UserCreateWithoutCreatedOrdersInput = {
 export type UserUncheckedCreateWithoutCreatedOrdersInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -1966,6 +2164,8 @@ export type UserUncheckedCreateWithoutCreatedOrdersInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -1982,6 +2182,9 @@ export type UserCreateOrConnectWithoutCreatedOrdersInput = {
 export type UserCreateWithoutReceivedOrdersInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2013,6 +2216,8 @@ export type UserCreateWithoutReceivedOrdersInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutUserInput
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -2024,6 +2229,9 @@ export type UserCreateWithoutReceivedOrdersInput = {
 export type UserUncheckedCreateWithoutReceivedOrdersInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2055,6 +2263,8 @@ export type UserUncheckedCreateWithoutReceivedOrdersInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutUserInput
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -2082,6 +2292,9 @@ export type UserUpdateToOneWithWhereWithoutCreatedOrdersInput = {
 export type UserUpdateWithoutCreatedOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2113,6 +2326,8 @@ export type UserUpdateWithoutCreatedOrdersInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -2124,6 +2339,9 @@ export type UserUpdateWithoutCreatedOrdersInput = {
 export type UserUncheckedUpdateWithoutCreatedOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2155,6 +2373,8 @@ export type UserUncheckedUpdateWithoutCreatedOrdersInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -2177,6 +2397,9 @@ export type UserUpdateToOneWithWhereWithoutReceivedOrdersInput = {
 export type UserUpdateWithoutReceivedOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2208,6 +2431,8 @@ export type UserUpdateWithoutReceivedOrdersInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutUserNestedInput
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -2219,6 +2444,9 @@ export type UserUpdateWithoutReceivedOrdersInput = {
 export type UserUncheckedUpdateWithoutReceivedOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2250,6 +2478,8 @@ export type UserUncheckedUpdateWithoutReceivedOrdersInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutUserNestedInput
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -2261,6 +2491,9 @@ export type UserUncheckedUpdateWithoutReceivedOrdersInput = {
 export type UserCreateWithoutSubmissionsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2293,6 +2526,8 @@ export type UserCreateWithoutSubmissionsInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
@@ -2303,6 +2538,9 @@ export type UserCreateWithoutSubmissionsInput = {
 export type UserUncheckedCreateWithoutSubmissionsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2335,6 +2573,8 @@ export type UserUncheckedCreateWithoutSubmissionsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
@@ -2350,6 +2590,9 @@ export type UserCreateOrConnectWithoutSubmissionsInput = {
 export type UserCreateWithoutReviewedSubmissionsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2381,6 +2624,8 @@ export type UserCreateWithoutReviewedSubmissionsInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutUserInput
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -2392,6 +2637,9 @@ export type UserCreateWithoutReviewedSubmissionsInput = {
 export type UserUncheckedCreateWithoutReviewedSubmissionsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2423,6 +2671,8 @@ export type UserUncheckedCreateWithoutReviewedSubmissionsInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutUserInput
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -2450,6 +2700,9 @@ export type UserUpdateToOneWithWhereWithoutSubmissionsInput = {
 export type UserUpdateWithoutSubmissionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2482,6 +2735,8 @@ export type UserUpdateWithoutSubmissionsInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
@@ -2492,6 +2747,9 @@ export type UserUpdateWithoutSubmissionsInput = {
 export type UserUncheckedUpdateWithoutSubmissionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2524,6 +2782,8 @@ export type UserUncheckedUpdateWithoutSubmissionsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
@@ -2545,6 +2805,9 @@ export type UserUpdateToOneWithWhereWithoutReviewedSubmissionsInput = {
 export type UserUpdateWithoutReviewedSubmissionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2576,6 +2839,8 @@ export type UserUpdateWithoutReviewedSubmissionsInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutUserNestedInput
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -2587,6 +2852,9 @@ export type UserUpdateWithoutReviewedSubmissionsInput = {
 export type UserUncheckedUpdateWithoutReviewedSubmissionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2618,6 +2886,8 @@ export type UserUncheckedUpdateWithoutReviewedSubmissionsInput = {
   organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutUserNestedInput
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -2629,6 +2899,9 @@ export type UserUncheckedUpdateWithoutReviewedSubmissionsInput = {
 export type UserCreateWithoutVotesInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2661,6 +2934,8 @@ export type UserCreateWithoutVotesInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -2671,6 +2946,9 @@ export type UserCreateWithoutVotesInput = {
 export type UserUncheckedCreateWithoutVotesInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2703,6 +2981,8 @@ export type UserUncheckedCreateWithoutVotesInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -2729,6 +3009,9 @@ export type UserUpdateToOneWithWhereWithoutVotesInput = {
 export type UserUpdateWithoutVotesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2761,6 +3044,8 @@ export type UserUpdateWithoutVotesInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -2771,6 +3056,9 @@ export type UserUpdateWithoutVotesInput = {
 export type UserUncheckedUpdateWithoutVotesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2803,6 +3091,8 @@ export type UserUncheckedUpdateWithoutVotesInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -2813,6 +3103,9 @@ export type UserUncheckedUpdateWithoutVotesInput = {
 export type UserCreateWithoutProjectsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2845,6 +3138,8 @@ export type UserCreateWithoutProjectsInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
@@ -2855,6 +3150,9 @@ export type UserCreateWithoutProjectsInput = {
 export type UserUncheckedCreateWithoutProjectsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -2887,6 +3185,8 @@ export type UserUncheckedCreateWithoutProjectsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -2913,6 +3213,9 @@ export type UserUpdateToOneWithWhereWithoutProjectsInput = {
 export type UserUpdateWithoutProjectsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2945,6 +3248,8 @@ export type UserUpdateWithoutProjectsInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -2955,6 +3260,9 @@ export type UserUpdateWithoutProjectsInput = {
 export type UserUncheckedUpdateWithoutProjectsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2987,6 +3295,8 @@ export type UserUncheckedUpdateWithoutProjectsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -2994,9 +3304,12 @@ export type UserUncheckedUpdateWithoutProjectsInput = {
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
-export type UserCreateWithoutJournalEntriesInput = {
+export type UserCreateWithoutRaffleDrawsCreatedInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -3029,16 +3342,21 @@ export type UserCreateWithoutJournalEntriesInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
-export type UserUncheckedCreateWithoutJournalEntriesInput = {
+export type UserUncheckedCreateWithoutRaffleDrawsCreatedInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -3071,6 +3389,416 @@ export type UserUncheckedCreateWithoutJournalEntriesInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutRaffleDrawsCreatedInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutRaffleDrawsCreatedInput, Prisma.UserUncheckedCreateWithoutRaffleDrawsCreatedInput>
+}
+
+export type UserCreateWithoutRaffleDrawsWonInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutRaffleDrawsWonInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberUncheckedCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutRaffleDrawsWonInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutRaffleDrawsWonInput, Prisma.UserUncheckedCreateWithoutRaffleDrawsWonInput>
+}
+
+export type UserUpsertWithoutRaffleDrawsCreatedInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutRaffleDrawsCreatedInput, Prisma.UserUncheckedUpdateWithoutRaffleDrawsCreatedInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutRaffleDrawsCreatedInput, Prisma.UserUncheckedCreateWithoutRaffleDrawsCreatedInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutRaffleDrawsCreatedInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutRaffleDrawsCreatedInput, Prisma.UserUncheckedUpdateWithoutRaffleDrawsCreatedInput>
+}
+
+export type UserUpdateWithoutRaffleDrawsCreatedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutRaffleDrawsCreatedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUncheckedUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserUpsertWithoutRaffleDrawsWonInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutRaffleDrawsWonInput, Prisma.UserUncheckedUpdateWithoutRaffleDrawsWonInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutRaffleDrawsWonInput, Prisma.UserUncheckedCreateWithoutRaffleDrawsWonInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutRaffleDrawsWonInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutRaffleDrawsWonInput, Prisma.UserUncheckedUpdateWithoutRaffleDrawsWonInput>
+}
+
+export type UserUpdateWithoutRaffleDrawsWonInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutRaffleDrawsWonInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUncheckedUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutJournalEntriesInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutJournalEntriesInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberUncheckedCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
@@ -3097,6 +3825,9 @@ export type UserUpdateToOneWithWhereWithoutJournalEntriesInput = {
 export type UserUpdateWithoutJournalEntriesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3129,6 +3860,8 @@ export type UserUpdateWithoutJournalEntriesInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
@@ -3139,6 +3872,9 @@ export type UserUpdateWithoutJournalEntriesInput = {
 export type UserUncheckedUpdateWithoutJournalEntriesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3171,6 +3907,8 @@ export type UserUncheckedUpdateWithoutJournalEntriesInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
@@ -3181,6 +3919,9 @@ export type UserUncheckedUpdateWithoutJournalEntriesInput = {
 export type UserCreateWithoutCreditTransactionsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -3213,6 +3954,8 @@ export type UserCreateWithoutCreditTransactionsInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
@@ -3223,6 +3966,9 @@ export type UserCreateWithoutCreditTransactionsInput = {
 export type UserUncheckedCreateWithoutCreditTransactionsInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -3255,6 +4001,8 @@ export type UserUncheckedCreateWithoutCreditTransactionsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
@@ -3281,6 +4029,9 @@ export type UserUpdateToOneWithWhereWithoutCreditTransactionsInput = {
 export type UserUpdateWithoutCreditTransactionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3313,6 +4064,8 @@ export type UserUpdateWithoutCreditTransactionsInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
@@ -3323,6 +4076,9 @@ export type UserUpdateWithoutCreditTransactionsInput = {
 export type UserUncheckedUpdateWithoutCreditTransactionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3355,6 +4111,8 @@ export type UserUncheckedUpdateWithoutCreditTransactionsInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
@@ -3365,6 +4123,9 @@ export type UserUncheckedUpdateWithoutCreditTransactionsInput = {
 export type UserCreateWithoutShopOrdersInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -3397,6 +4158,8 @@ export type UserCreateWithoutShopOrdersInput = {
   createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
@@ -3407,6 +4170,9 @@ export type UserCreateWithoutShopOrdersInput = {
 export type UserUncheckedCreateWithoutShopOrdersInput = {
   id?: string
   name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
   email?: string | null
   emailVerified?: Date | string | null
   image?: string | null
@@ -3439,6 +4205,8 @@ export type UserUncheckedCreateWithoutShopOrdersInput = {
   createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
   receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
@@ -3465,6 +4233,9 @@ export type UserUpdateToOneWithWhereWithoutShopOrdersInput = {
 export type UserUpdateWithoutShopOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3497,6 +4268,8 @@ export type UserUpdateWithoutShopOrdersInput = {
   createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
@@ -3507,6 +4280,9 @@ export type UserUpdateWithoutShopOrdersInput = {
 export type UserUncheckedUpdateWithoutShopOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3539,6 +4315,8 @@ export type UserUncheckedUpdateWithoutShopOrdersInput = {
   createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
   receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
@@ -3559,6 +4337,8 @@ export type UserCountOutputType = {
   createdOrders: number
   receivedOrders: number
   reviewedSubmissions: number
+  raffleDrawsCreated: number
+  raffleDrawsWon: number
   creditTransactions: number
   shopOrders: number
   submissions: number
@@ -3575,6 +4355,8 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   createdOrders?: boolean | UserCountOutputTypeCountCreatedOrdersArgs
   receivedOrders?: boolean | UserCountOutputTypeCountReceivedOrdersArgs
   reviewedSubmissions?: boolean | UserCountOutputTypeCountReviewedSubmissionsArgs
+  raffleDrawsCreated?: boolean | UserCountOutputTypeCountRaffleDrawsCreatedArgs
+  raffleDrawsWon?: boolean | UserCountOutputTypeCountRaffleDrawsWonArgs
   creditTransactions?: boolean | UserCountOutputTypeCountCreditTransactionsArgs
   shopOrders?: boolean | UserCountOutputTypeCountShopOrdersArgs
   submissions?: boolean | UserCountOutputTypeCountSubmissionsArgs
@@ -3645,6 +4427,20 @@ export type UserCountOutputTypeCountReviewedSubmissionsArgs<ExtArgs extends runt
 /**
  * UserCountOutputType without action
  */
+export type UserCountOutputTypeCountRaffleDrawsCreatedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.RaffleDrawWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountRaffleDrawsWonArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.RaffleDrawWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
 export type UserCountOutputTypeCountCreditTransactionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.CreditTransactionWhereInput
 }
@@ -3688,6 +4484,9 @@ export type UserCountOutputTypeCountJournalEntriesArgs<ExtArgs extends runtime.T
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  displayName?: boolean
+  discoverySource?: boolean
+  discoveryDetail?: boolean
   email?: boolean
   emailVerified?: boolean
   image?: boolean
@@ -3720,6 +4519,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   createdOrders?: boolean | Prisma.User$createdOrdersArgs<ExtArgs>
   receivedOrders?: boolean | Prisma.User$receivedOrdersArgs<ExtArgs>
   reviewedSubmissions?: boolean | Prisma.User$reviewedSubmissionsArgs<ExtArgs>
+  raffleDrawsCreated?: boolean | Prisma.User$raffleDrawsCreatedArgs<ExtArgs>
+  raffleDrawsWon?: boolean | Prisma.User$raffleDrawsWonArgs<ExtArgs>
   creditTransactions?: boolean | Prisma.User$creditTransactionsArgs<ExtArgs>
   shopOrders?: boolean | Prisma.User$shopOrdersArgs<ExtArgs>
   submissions?: boolean | Prisma.User$submissionsArgs<ExtArgs>
@@ -3732,6 +4533,9 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
 export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  displayName?: boolean
+  discoverySource?: boolean
+  discoveryDetail?: boolean
   email?: boolean
   emailVerified?: boolean
   image?: boolean
@@ -3762,6 +4566,9 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  displayName?: boolean
+  discoverySource?: boolean
+  discoveryDetail?: boolean
   email?: boolean
   emailVerified?: boolean
   image?: boolean
@@ -3792,6 +4599,9 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 export type UserSelectScalar = {
   id?: boolean
   name?: boolean
+  displayName?: boolean
+  discoverySource?: boolean
+  discoveryDetail?: boolean
   email?: boolean
   emailVerified?: boolean
   image?: boolean
@@ -3819,7 +4629,7 @@ export type UserSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "slackId" | "hcaId" | "role" | "hackatimeUid" | "hackatimeLinkedAt" | "hackatimeTokenEncrypted" | "lapseUid" | "lapseLinkedAt" | "lapseTokenEncrypted" | "creditsBalance" | "firstName" | "lastName" | "birthdate" | "addressLine1" | "addressCity" | "addressState" | "addressPostal" | "addressCountry" | "verificationStatus" | "yswsEligible" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "displayName" | "discoverySource" | "discoveryDetail" | "email" | "emailVerified" | "image" | "slackId" | "hcaId" | "role" | "hackatimeUid" | "hackatimeLinkedAt" | "hackatimeTokenEncrypted" | "lapseUid" | "lapseLinkedAt" | "lapseTokenEncrypted" | "creditsBalance" | "firstName" | "lastName" | "birthdate" | "addressLine1" | "addressCity" | "addressState" | "addressPostal" | "addressCountry" | "verificationStatus" | "yswsEligible" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   accounts?: boolean | Prisma.User$accountsArgs<ExtArgs>
   sessions?: boolean | Prisma.User$sessionsArgs<ExtArgs>
@@ -3828,6 +4638,8 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   createdOrders?: boolean | Prisma.User$createdOrdersArgs<ExtArgs>
   receivedOrders?: boolean | Prisma.User$receivedOrdersArgs<ExtArgs>
   reviewedSubmissions?: boolean | Prisma.User$reviewedSubmissionsArgs<ExtArgs>
+  raffleDrawsCreated?: boolean | Prisma.User$raffleDrawsCreatedArgs<ExtArgs>
+  raffleDrawsWon?: boolean | Prisma.User$raffleDrawsWonArgs<ExtArgs>
   creditTransactions?: boolean | Prisma.User$creditTransactionsArgs<ExtArgs>
   shopOrders?: boolean | Prisma.User$shopOrdersArgs<ExtArgs>
   submissions?: boolean | Prisma.User$submissionsArgs<ExtArgs>
@@ -3849,6 +4661,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     createdOrders: Prisma.$PassportOrderPayload<ExtArgs>[]
     receivedOrders: Prisma.$PassportOrderPayload<ExtArgs>[]
     reviewedSubmissions: Prisma.$SubmissionPayload<ExtArgs>[]
+    raffleDrawsCreated: Prisma.$RaffleDrawPayload<ExtArgs>[]
+    raffleDrawsWon: Prisma.$RaffleDrawPayload<ExtArgs>[]
     creditTransactions: Prisma.$CreditTransactionPayload<ExtArgs>[]
     shopOrders: Prisma.$ShopOrderPayload<ExtArgs>[]
     submissions: Prisma.$SubmissionPayload<ExtArgs>[]
@@ -3859,6 +4673,9 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     name: string | null
+    displayName: string | null
+    discoverySource: string | null
+    discoveryDetail: string | null
     email: string | null
     emailVerified: Date | null
     image: string | null
@@ -4285,6 +5102,8 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   createdOrders<T extends Prisma.User$createdOrdersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$createdOrdersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PassportOrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   receivedOrders<T extends Prisma.User$receivedOrdersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$receivedOrdersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PassportOrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   reviewedSubmissions<T extends Prisma.User$reviewedSubmissionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$reviewedSubmissionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SubmissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  raffleDrawsCreated<T extends Prisma.User$raffleDrawsCreatedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$raffleDrawsCreatedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RaffleDrawPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  raffleDrawsWon<T extends Prisma.User$raffleDrawsWonArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$raffleDrawsWonArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RaffleDrawPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   creditTransactions<T extends Prisma.User$creditTransactionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$creditTransactionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CreditTransactionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   shopOrders<T extends Prisma.User$shopOrdersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$shopOrdersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ShopOrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   submissions<T extends Prisma.User$submissionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$submissionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SubmissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -4322,6 +5141,9 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
 export interface UserFieldRefs {
   readonly id: Prisma.FieldRef<"User", 'String'>
   readonly name: Prisma.FieldRef<"User", 'String'>
+  readonly displayName: Prisma.FieldRef<"User", 'String'>
+  readonly discoverySource: Prisma.FieldRef<"User", 'String'>
+  readonly discoveryDetail: Prisma.FieldRef<"User", 'String'>
   readonly email: Prisma.FieldRef<"User", 'String'>
   readonly emailVerified: Prisma.FieldRef<"User", 'DateTime'>
   readonly image: Prisma.FieldRef<"User", 'String'>
@@ -4905,6 +5727,54 @@ export type User$reviewedSubmissionsArgs<ExtArgs extends runtime.Types.Extension
   take?: number
   skip?: number
   distinct?: Prisma.SubmissionScalarFieldEnum | Prisma.SubmissionScalarFieldEnum[]
+}
+
+/**
+ * User.raffleDrawsCreated
+ */
+export type User$raffleDrawsCreatedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the RaffleDraw
+   */
+  select?: Prisma.RaffleDrawSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the RaffleDraw
+   */
+  omit?: Prisma.RaffleDrawOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.RaffleDrawInclude<ExtArgs> | null
+  where?: Prisma.RaffleDrawWhereInput
+  orderBy?: Prisma.RaffleDrawOrderByWithRelationInput | Prisma.RaffleDrawOrderByWithRelationInput[]
+  cursor?: Prisma.RaffleDrawWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.RaffleDrawScalarFieldEnum | Prisma.RaffleDrawScalarFieldEnum[]
+}
+
+/**
+ * User.raffleDrawsWon
+ */
+export type User$raffleDrawsWonArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the RaffleDraw
+   */
+  select?: Prisma.RaffleDrawSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the RaffleDraw
+   */
+  omit?: Prisma.RaffleDrawOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.RaffleDrawInclude<ExtArgs> | null
+  where?: Prisma.RaffleDrawWhereInput
+  orderBy?: Prisma.RaffleDrawOrderByWithRelationInput | Prisma.RaffleDrawOrderByWithRelationInput[]
+  cursor?: Prisma.RaffleDrawWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.RaffleDrawScalarFieldEnum | Prisma.RaffleDrawScalarFieldEnum[]
 }
 
 /**

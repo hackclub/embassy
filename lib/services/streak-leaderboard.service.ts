@@ -21,22 +21,13 @@ type DailyRow = {
 };
 
 /**
- * Makers ranked by daily journal streak.
- *
- * Reads our own journal rows rather than asking Hackatime per maker: the board
- * is about journalled time, and one grouped query keeps it a single round trip
- * instead of one API call per row. Entries with a null claim (legacy rows, an
- * unlinked account, a failed read) are excluded — an unmeasured day is not a
- * zero-hour day, it is an unknown one, and must not break a streak.
+ * Per-user per-day journalled seconds, from our own rows. Shared by the board
+ * and the raffle so both agree on what "a qualifying day" is. See
+ * getStreakLeaderboard for why null-claim rows are excluded.
  */
-export async function getStreakLeaderboard(
-  options: { now?: Date; take?: number; threshold?: number } = {},
-): Promise<StreakLeaderboardEntry[]> {
-  const now = options.now ?? new Date();
-  const take = options.take ?? LEADERBOARD_TOP_N;
-  const threshold = options.threshold ?? STREAK_DAY_SECONDS;
-  const todayKey = dayKeyUTC(now);
-
+export async function querySecondsByUserDay(): Promise<
+  Map<string, Map<string, number>>
+> {
   const rows = await prisma.$queryRaw<DailyRow[]>`
     SELECT "userId",
            to_char(date_trunc('day', "entryDate" AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS "day",
@@ -57,12 +48,32 @@ export async function getStreakLeaderboard(
     }
     days.set(row.day, seconds);
   }
+  return byUser;
+}
 
+/**
+ * Makers ranked by daily journal streak.
+ *
+ * Reads our own journal rows rather than asking Hackatime per maker: the board
+ * is about journalled time, and one grouped query keeps it a single round trip
+ * instead of one API call per row. Entries with a null claim (legacy rows, an
+ * unlinked account, a failed read) are excluded — an unmeasured day is not a
+ * zero-hour day, it is an unknown one, and must not break a streak.
+ */
+export async function getStreakLeaderboard(
+  options: { now?: Date; take?: number; threshold?: number } = {},
+): Promise<StreakLeaderboardEntry[]> {
+  const now = options.now ?? new Date();
+  const take = options.take ?? LEADERBOARD_TOP_N;
+  const threshold = options.threshold ?? STREAK_DAY_SECONDS;
+  const todayKey = dayKeyUTC(now);
+
+  const byUser = await querySecondsByUserDay();
   if (byUser.size === 0) return [];
 
   const users = await prisma.user.findMany({
     where: { id: { in: [...byUser.keys()] } },
-    select: { id: true, name: true, image: true },
+    select: { id: true, displayName: true, image: true },
   });
   const nameById = new Map(users.map((u) => [u.id, u]));
 
@@ -94,7 +105,9 @@ export async function getStreakLeaderboard(
     return {
       ...row,
       rank,
-      name: user?.name ?? "Anonymous",
+      // Community handle only. `name` may hold a legal name and must never
+      // render on a shared surface.
+      name: user?.displayName ?? "Anonymous",
       image: user?.image ?? null,
     };
   });
