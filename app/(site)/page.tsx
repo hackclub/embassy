@@ -164,6 +164,19 @@ export default function Home() {
         </div>
       </header>
 
+      <section className="embassy-photos" aria-label="Photos from Hack Club events">
+        <div className="embassy-photos__strip">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <figure className="embassy-photo" key={n}>
+              <div className="embassy-photo__frame">
+                <span className="embassy-photo__label">Photo {n}</span>
+                <span className="embassy-photo__hint">your image here</span>
+              </div>
+            </figure>
+          ))}
+        </div>
+      </section>
+
       <main>
         <section className="embassy-section embassy-section--cream" id="about">
           <div className="embassy-section__body embassy-two-col">

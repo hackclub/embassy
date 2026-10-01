@@ -384,6 +384,20 @@ body {
 .embassy-hero__intro { max-width: 620px; margin-top: 20px; color: rgba(23,21,47,.76); font-size: clamp(1.25rem, 2.2vw, 2rem); line-height: 1.08; }
 .embassy-hero__art { position: relative; display: flex; justify-content: flex-end; align-items: center; min-height: 500px; }
 .embassy-hero__art img { position: relative; z-index: 1; width: min(100%, 380px); height: auto; filter: drop-shadow(18px 25px 0 rgba(0,0,0,.3)); }
+/* ---- Embassy photo strip (placeholders) ---- */
+.embassy-photos { position: relative; padding: clamp(32px, 5vw, 72px) 5vw clamp(56px, 6vw, 96px); background: #fffbf1; overflow: visible; }
+.embassy-photos__strip { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0; max-width: 1400px; margin: 0 auto; }
+.embassy-photo { position: relative; margin: 0; flex: 0 0 clamp(240px, 26vw, 340px); min-width: 0; transition: transform .25s ease; }
+.embassy-photo + .embassy-photo { margin-left: calc(clamp(30px, 5vw, 70px) * -1); }
+.embassy-photo:nth-child(1) { transform: rotate(-5deg); z-index: 1; }
+.embassy-photo:nth-child(2) { transform: rotate(4deg) translateY(18px); z-index: 2; }
+.embassy-photo:nth-child(3) { transform: rotate(-3deg) translateY(-8px); z-index: 3; }
+.embassy-photo:nth-child(4) { transform: rotate(4.5deg) translateY(14px); z-index: 2; }
+.embassy-photo:nth-child(5) { transform: rotate(-4.5deg); z-index: 1; }
+.embassy-photo__frame { aspect-ratio: 4 / 3; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #fff; border: 0; border-radius: 6px; box-shadow: none; transition: transform .25s ease; cursor: pointer; }
+.embassy-photo__label { font-size: 1.25rem; font-weight: 800; }
+.embassy-photo__hint { font-size: .85rem; opacity: .55; }
+.embassy-photo:hover, .embassy-photo:focus-within { z-index: 10; transform: rotate(0deg) scale(1.25); }
 .embassy-section { position: relative; padding: clamp(72px, 10vw, 150px) 5vw; }
 .embassy-section__body { max-width: 1080px; margin: auto; }
 .embassy-two-col { display: grid; grid-template-columns: .85fr 1fr; gap: clamp(40px, 10vw, 150px); align-items: start; }
@@ -424,6 +438,9 @@ body {
   .embassy-hero__art { min-height: 390px; margin-top: 8px; }
   .embassy-hero__art img { width: min(78vw, 350px); }
   .embassy-steps { grid-template-columns: 1fr; margin-top: 42px; }
+  .embassy-photos__strip { flex-wrap: wrap; gap: 16px; }
+  .embassy-photo { flex: 1 1 40%; }
+  .embassy-photo + .embassy-photo { margin-left: 0; }
 }
 .start-now--green:focus-visible {
   color: var(--govuk-black);
