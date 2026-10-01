@@ -9,6 +9,12 @@ import { cn } from "@/lib/utils";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
+const departureMono = localFont({
+  variable: "--font-departure",
+  src: "./fonts/DepartureMono-Regular.woff2",
+  display: "swap",
+});
+
 const zarathustra = localFont({
   variable: "--font-zarathustra",
   src: "./fonts/zarathustra.otf",
@@ -131,7 +137,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, "font-sans", geist.variable)}
+      className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, departureMono.variable, "font-sans", geist.variable)}
     >
       <body className="min-h-full flex flex-col bg-govuk-white text-govuk-text">
         {children}
