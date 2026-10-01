@@ -445,6 +445,51 @@ body {
   .embassy-photo { flex: 1 1 40%; }
   .embassy-photo + .embassy-photo { margin-left: 0; }
 }
+/* ---- Embassy full-page shader theme (landing): cream dither on green ---- */
+.embassy-home--shader { background: #006b3f; }
+/* Sections go transparent so the fixed shader shows through everywhere. */
+.embassy-home--shader .embassy-hero,
+.embassy-home--shader .embassy-photos,
+.embassy-home--shader .embassy-section,
+.embassy-home--shader .embassy-section--cream,
+.embassy-home--shader .embassy-section--ink,
+.embassy-home--shader .embassy-section--yellow,
+.embassy-home--shader .embassy-section--lavender,
+.embassy-home--shader .embassy-section--white {
+  background: transparent;
+  color: #fff;
+}
+/* Keep content above the fixed canvas + scrim. */
+.embassy-home--shader > :not(.landing-pixel-bg):not(.landing-pixel-scrim) { position: relative; z-index: 1; }
+/* Ink text becomes white with a legibility halo (same treatment as footer).
+   White is the max-contrast choice here: dark text is only ~2.6:1 on this
+   green, and no single color can contrast both the green base and the cream
+   dither blobs — the dark outline carries letterforms over bright clusters. */
+.embassy-home--shader .embassy-hero { color: #fff; }
+.embassy-home--shader .embassy-hero::before {
+  opacity: .14;
+  background-image: linear-gradient(rgba(255,255,255,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.14) 1px, transparent 1px);
+}
+.embassy-home--shader .embassy-hero h1 { color: #fff; text-shadow: 4px 4px 0 rgba(0,0,0,.5), 0 0 18px rgba(0,0,0,.5); }
+.embassy-home--shader .embassy-hero__intro { color: #fff; text-shadow: -1px 0 0 rgba(0,30,15,.9), 1px 0 0 rgba(0,30,15,.9), 0 -1px 0 rgba(0,30,15,.9), 0 1px 0 rgba(0,30,15,.9), 0 0 14px rgba(0,0,0,.65); }
+.embassy-home--shader .embassy-section h2 { color: #fff; text-shadow: 3px 3px 0 rgba(0,0,0,.45), 0 0 16px rgba(0,0,0,.5); }
+.embassy-home--shader .embassy-section h2 span { color: #ffee55; }
+.embassy-home--shader .embassy-section p { color: #fff; text-shadow: -1px 0 0 rgba(0,30,15,.9), 1px 0 0 rgba(0,30,15,.9), 0 -1px 0 rgba(0,30,15,.9), 0 1px 0 rgba(0,30,15,.9), 0 0 14px rgba(0,0,0,.65); }
+.embassy-home--shader .embassy-lede { color: #fff; }
+.embassy-home--shader .embassy-steps { border-top-color: rgba(255,255,255,.4); }
+.embassy-home--shader .embassy-step { border-bottom-color: rgba(255,255,255,.4); }
+.embassy-home--shader .embassy-step h3 { color: #fff; text-shadow: -1px 0 0 rgba(0,30,15,.9), 1px 0 0 rgba(0,30,15,.9), 0 -1px 0 rgba(0,30,15,.9), 0 1px 0 rgba(0,30,15,.9), 0 0 14px rgba(0,0,0,.65); }
+.embassy-home--shader .embassy-step p { color: #fff; }
+.embassy-home--shader .embassy-faqs { border-top-color: rgba(255,255,255,.4); }
+.embassy-home--shader .embassy-faqs details { border-bottom-color: rgba(255,255,255,.4); }
+.embassy-home--shader .embassy-faqs summary { color: #fff; text-shadow: -1px 0 0 rgba(0,30,15,.9), 1px 0 0 rgba(0,30,15,.9), 0 -1px 0 rgba(0,30,15,.9), 0 1px 0 rgba(0,30,15,.9), 0 0 14px rgba(0,0,0,.65); }
+.embassy-home--shader .embassy-faqs summary > span { color: #ffee55; }
+.embassy-home--shader .embassy-faqs details p { color: #fff; }
+.embassy-home--shader a:focus-visible { outline-color: #ffee55; }
+.embassy-home--shader .embassy-whatis__trigger { border-color: rgba(255,255,255,.7); color: #fff; }
+.embassy-home--shader .embassy-whatis__trigger:hover, .embassy-home--shader .embassy-whatis:focus-within .embassy-whatis__trigger { background: #fffbf1; color: #17152f; border-color: #fffbf1; }
+/* Photo cards stay white so they pop off the green. */
+.embassy-home--shader .embassy-photo__frame { background: #fff; color: var(--embassy-ink); text-shadow: none; }
 .start-now--green:focus-visible {
   color: var(--govuk-black);
 }

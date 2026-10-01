@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import LandingPixelBackground from "../components/LandingPixelBackground";
 
 const MVP_GUIDE_URL = "https://en.wikipedia.org/wiki/Minimum_viable_product";
 const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup"
@@ -150,7 +151,14 @@ const faqs: { question: string; answer: ReactNode }[] = [
 
 export default function Home() {
   return (
-    <div className="embassy-home">
+    <div className="embassy-home embassy-home--shader">
+      <LandingPixelBackground />
+      {/* Legibility scrim so white text keeps contrast over bright dither blobs. */}
+      <div
+        aria-hidden="true"
+        style={{ opacity: 0.25 }}
+        className="landing-pixel-scrim pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-black/40 via-black/25 to-black/40"
+      />
       <div className="embassy-grain" aria-hidden="true" />
       <header className="embassy-hero" id="top">
         <div className="embassy-hero__content">

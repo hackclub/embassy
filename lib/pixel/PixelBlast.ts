@@ -368,10 +368,16 @@ const DEFAULT_OPTIONS: PixelBlastOptions = {
   antialias: true,
 };
 
+export interface PixelBlastHandle {
+  dispose: () => void;
+  /** Merge new options and push them into the live uniforms (no re-init). */
+  update: (patch: Partial<PixelBlastOptions>) => void;
+}
+
 export function initPixelBlast(
   container: HTMLElement,
   options: Partial<PixelBlastOptions> = {}
-): () => void {
+): PixelBlastHandle {
   const opts = { ...DEFAULT_OPTIONS, ...options };
 
   const canvas = document.createElement('canvas');
@@ -568,6 +574,7 @@ export function initPixelBlast(
     if (stopped) return;
 
     if (isTabVisible && isInViewport) {
+      // NOTE: reads opts.speed live so update() takes effect immediately.
       uniforms.uTime.value = timeOffset + clock.getElapsedTime() * opts.speed;
       if (liquidEffect) {
         liquidEffect.uniforms.get('uTime')!.value = uniforms.uTime.value;
@@ -594,7 +601,27 @@ export function initPixelBlast(
   };
   raf = requestAnimationFrame(animate);
 
-  return () => {
+  const applyToUniforms = () => {
+    uniforms.uColor.value.set(opts.color);
+    uniforms.uShapeType.value = SHAPE_MAP[opts.variant] ?? 0;
+    uniforms.uPixelSize.value = opts.pixelSize * renderer.getPixelRatio();
+    uniforms.uScale.value = opts.patternScale;
+    uniforms.uDensity.value = opts.patternDensity;
+    uniforms.uPixelJitter.value = opts.pixelSizeJitter;
+    uniforms.uEnableRipples.value = opts.enableRipples ? 1 : 0;
+    uniforms.uRippleSpeed.value = opts.rippleSpeed;
+    uniforms.uRippleThickness.value = opts.rippleThickness;
+    uniforms.uRippleIntensity.value = opts.rippleIntensityScale;
+    uniforms.uEdgeFade.value = opts.edgeFade;
+    uniforms.uTopFade.value = opts.topFade;
+  };
+
+  const update = (patch: Partial<PixelBlastOptions>) => {
+    Object.assign(opts, patch);
+    applyToUniforms();
+  };
+
+  const dispose = () => {
     stopped = true;
     resizeObserver.disconnect();
     intersectionObserver.disconnect();
@@ -610,4 +637,6 @@ export function initPixelBlast(
       container.removeChild(renderer.domElement);
     }
   };
+
+  return { dispose, update };
 }

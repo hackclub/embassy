@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import FooterDither from "./FooterDither";
 import MadeWith from "./MadeWith";
 
@@ -48,12 +51,22 @@ function FooterLink({
 }
 
 export default function Footer() {
+  const pathname = usePathname() ?? "";
+  // Landing rework: `/` has its own full-page shader (fixed layer behind
+  // everything). The footer goes transparent and skips its own canvas there
+  // so the two shaders don't stack and seam — the page shader shows straight
+  // through, including its old cream top-fade which would otherwise band.
+  const isLanding = pathname === "/";
   return (
     <footer
       data-header-dark
-      className="relative isolate flex min-h-[55vh] flex-col overflow-hidden bg-[#006B3F] text-white"
+      className={
+        isLanding
+          ? "relative isolate flex min-h-[55vh] flex-col overflow-hidden bg-transparent text-white"
+          : "relative isolate flex min-h-[55vh] flex-col overflow-hidden bg-[#006B3F] text-white"
+      }
     >
-      <FooterDither />
+      {!isLanding && <FooterDither />}
       {/* Legibility scrim so white text keeps its 6.61:1 contrast over the
           animated dither. */}
       <div
