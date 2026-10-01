@@ -6,23 +6,22 @@ RUN apk add --no-cache openssl libc6-compat libstdc++ ca-certificates
 FROM base AS deps
 COPY package.json bun.lock* ./
 RUN bun install --frozen-lockfile --ignore-scripts
+# Generate the Prisma client here so later stages copy node_modules only once.
+# (Previously a separate `prisma` stage did COPY --from=deps of the whole
+# 1.2GB node_modules a second time, which exhausted small builder disks.)
+COPY prisma ./prisma/
+COPY prisma.config.ts ./
+ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
+RUN bunx prisma generate
 
 FROM base AS runner-deps
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
 
-FROM base AS prisma
-COPY --from=deps /app/node_modules ./node_modules
-COPY prisma ./prisma/
-COPY prisma.config.ts ./
-COPY generated ./generated
-ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
-RUN bunx prisma generate
-
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-COPY --from=prisma /app/generated ./generated
+COPY --from=deps /app/generated ./generated
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_SENTRY_DSN=""
 ENV NEXT_PUBLIC_SENTRY_DSN=${NEXT_PUBLIC_SENTRY_DSN}
