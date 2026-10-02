@@ -18,10 +18,15 @@ const providers = [
     clientId: process.env.AUTH_HCA_CLIENT_ID,
     clientSecret: process.env.AUTH_HCA_CLIENT_SECRET,
     authorization: {
-      params: { scope: "openid profile email name slack_id birthdate address verification_status" },
+      // HQ scopes: this app holds HQ-level trust, so address/phone/birthdate
+      // are granted. profile() stores what HCA returns and leaves the rest
+      // null — a sign-in without a scope never wipes stored identity.
+      params: { scope: "openid profile email name slack_id verification_status phone birthdate address" },
     },
     token: "https://auth.hackclub.com/oauth/token",
-    userinfo: "https://auth.hackclub.com/api/v1/me",
+    // Use the standard OIDC userinfo (discovery default). /api/v1/me is the
+    // REST API: wrong shape (no `sub`) and a different token audience, so the
+    // callback fails when it's set as the OIDC userinfo endpoint.
     profile(profile) {
       const p = profile as Record<string, unknown>;
       const identity =

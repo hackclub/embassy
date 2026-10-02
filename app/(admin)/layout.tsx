@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import SignInButton from "@/components/auth/sign-in-button";
 import { prisma } from "@/lib/prisma";
 import {
   getCurrentUserWithRole,
@@ -59,9 +60,7 @@ export default async function AdminLayout({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button render={<Link href="/api/auth/signin?callbackUrl=/admin" />} className="w-full">
-              Sign in with Hack Club
-            </Button>
+            <SignInButton callbackUrl="/admin" className="w-full" />
           </CardContent>
         </Card>
       </div>

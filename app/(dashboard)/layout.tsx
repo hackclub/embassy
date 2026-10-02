@@ -32,6 +32,7 @@ import YSWSSwitcher from "./ysws-switcher";
 import NewOrderButton from "./new-order-button";
 import UserMenu from "@/components/console/user-menu";
 import SegmentBreadcrumb from "@/components/console/segment-breadcrumb";
+import SignInButton from "@/components/auth/sign-in-button";
 
 export const metadata = {
   title: {
@@ -65,12 +66,7 @@ export default async function DashboardLayout({
           </CardHeader>
           <CardContent className="flex gap-2">
             {!user ? (
-              <Button
-                render={<Link href="/api/auth/signin?callbackUrl=/dashboard" />}
-                className="w-full"
-              >
-                Sign in with Hack Club
-              </Button>
+              <SignInButton callbackUrl="/dashboard" className="w-full" />
             ) : (
               <Button variant="outline" render={<Link href="/" />} className="w-full">
                 Back home

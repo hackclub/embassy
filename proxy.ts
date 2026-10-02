@@ -18,6 +18,10 @@ const PUBLIC_PATHS = [
   "/api/webhooks/ari",
   // Public image delivery (unguessable server-generated keys; route validates strictly)
   "/api/images",
+  // Popup login flow: the OAuth callback lands here, posts a message to the
+  // opener and closes itself. Public so a failed login doesn't bounce into
+  // another sign-in redirect loop.
+  "/auth/popup-close",
   // Public pages
   "/submit",
   "/vote",
@@ -66,6 +70,10 @@ export async function proxy(request: NextRequest) {
   if (!isPublicPath(pathname) && !isAuthBypassEnabled()) {
     const session = await auth();
     if (!session?.user) {
+      // Generic sign-in page via full-page redirect. Do NOT point this at
+      // /api/auth/signin/hackclub: in Auth.js v5 only POST starts the
+      // provider flow, and a GET there throws UnknownAction
+      // (surfaced as error=Configuration).
       const signInUrl = new URL("/api/auth/signin", request.url);
       signInUrl.searchParams.set("callbackUrl", pathname);
       response = NextResponse.redirect(signInUrl);

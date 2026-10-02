@@ -3,6 +3,7 @@ import Link from "next/link";
 import FadeIn from "../components/FadeIn";
 import Feedback from "../components/Feedback";
 import FloatingPassport from "./landing/FloatingPassport";
+import StartNowButton from "./landing/StartNowButton";
 import faqLinks from "../../content/faq-links.json";
 import featuredItems from "../../content/featured.json";
 import page from "../../content/home.json";
@@ -49,16 +50,14 @@ export default function Home() {
               {page.heroIntro}
             </p>
 
-            {/* Straight to the dashboard. Do NOT point this at /api/auth/signin: that
-                endpoint always starts a fresh OAuth round-trip even with a
-                valid session, so a signed-in maker got logged out and back in
-                on every click. An unauthenticated hit on /me is bounced to
-                sign-in with callbackUrl=/me by proxy.ts, which is the correct
-                place for that decision. */}
+            {/* Starts the Hack Club login popup directly (signed-in makers
+                skip OAuth and go straight to /me). Deliberately not a plain
+                link to /api/auth/signin: client-side navigation to /api/*
+                never starts the OAuth round-trip, and a GET on the provider
+                URL throws UnknownAction in Auth.js v5 — only POST (which the
+                popup flow does via signIn()) starts it. */}
             <div className="mt-8">
-              <Link href="/me" className="govuk-button no-underline">
-                Start now
-              </Link>
+              <StartNowButton />
             </div>
           </div>
 
