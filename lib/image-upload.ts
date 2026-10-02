@@ -1,8 +1,14 @@
 import sharp from "sharp";
 
+// Re-exported from upload-prefixes.ts to keep `sharp` out of the cleanup path.
+export {
+  UPLOAD_PREFIXES,
+  isUploadPrefix,
+  type UploadPrefix,
+} from "./upload-prefixes";
+
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_IMAGE_PIXELS = 20_000_000;
-export type UploadPrefix = "thumbnails" | "journals";
 
 /** Bound bytes actually read, not client metadata; never use formData/arrayBuffer here. */
 export async function readImageBody(request: Request): Promise<Buffer> {

@@ -1,7 +1,4 @@
-/**
- * Shared formatting for build-log entries, used by the journal page and the
- * per-project log dialog so both speak the exact same language.
- */
+/** Shared formatting for build-log entries, used by the journal page and the per-project log dialog. */
 
 const dateLabel = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -33,10 +30,9 @@ export function fmtCount(n: number): string {
 }
 
 /**
- * Recognize auto-stamped titles ("Devlog", "Devlog 14 Sep 2026", and the
- * legacy dashed/dotted variants) so the UI can render a quiet "Devlog" label
- * instead of echoing the generated date back at the reader. Hand-written
- * titles pass through untouched.
+ * Recognize auto-stamped titles ("Devlog", "Devlog 14 Sep 2026", dashed and
+ * dotted variants) so the UI can render a quiet "Devlog" label instead of
+ * echoing the generated date back. Hand-written titles pass through untouched.
  */
 export function displayLogTitle(title: string): { title: string; auto: boolean } {
   const t = title.trim();

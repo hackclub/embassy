@@ -85,7 +85,19 @@ export async function proxy(request: NextRequest) {
   }
 
   response.headers.set("x-request-id", requestId);
-  response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  // Enforced, not just reported. The policy already carries
+  // `frame-ancestors 'none'`, so this is a strict superset of the baseline that
+  // used to be the only enforced header — the nonce, `strict-dynamic`,
+  // `object-src 'none'`, `base-uri 'self'` and `form-action 'self'` were
+  // previously generated, forwarded to the renderer and then discarded, which
+  // left reflected or stored XSS free to execute.
+  //
+  // next.config.ts still sets a static `frame-ancestors 'none'` on every path.
+  // Browsers intersect multiple policies rather than replacing, and both agree
+  // on that directive, so the effective result is this policy.
+  response.headers.set("Content-Security-Policy", csp);
+  // Kept alongside enforcement so violations stay visible in the report stream
+  // while rollout is observed.
   response.headers.set("Content-Security-Policy-Report-Only", csp);
   return response;
 }

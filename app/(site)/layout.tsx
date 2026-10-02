@@ -4,6 +4,7 @@ import Footer from "../components/Footer";
 import SiteHeaderGate from "../components/SiteHeaderGate";
 import SiteMain from "../components/SiteMain";
 import PassportLogoIntro from "../components/PassportLogoIntro";
+import "./landing/rework.css";
 
 export default function SiteLayout({
   children,

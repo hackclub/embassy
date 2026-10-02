@@ -45,9 +45,8 @@ describe("image public base", () => {
   });
 });
 
-// Uploaded URLs freeze whatever origin existed at upload time. On localhost that
-// produces a thumbnail Ari cannot fetch, and a ship that looks shipped but
-// reviews with a broken image.
+// Uploaded URLs freeze the origin that existed at upload time, so on localhost
+// Ari cannot fetch the thumbnail and a ship reviews with a broken image.
 describe("resolvePublicImageUrl", () => {
   beforeEach(() => {
     delete process.env.R2_PUBLIC_URL;
@@ -87,8 +86,7 @@ describe("resolvePublicImageUrl", () => {
   });
 
   it("leaves a loopback URL alone when no public base is known", () => {
-    // No AUTH_URL and no override: we can't know where to send it, and guessing
-    // would be worse than the known-stale value.
+    // No AUTH_URL and no override: guessing would be worse than the known-stale value.
     delete process.env.AUTH_URL;
     expect(resolvePublicImageUrl("http://localhost:3000/api/images/thumbnails/u1/abc.webp"))
       .toBe("http://localhost:3000/api/images/thumbnails/u1/abc.webp");

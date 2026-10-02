@@ -23,7 +23,13 @@ export interface AccessibleYSWS {
   orgName: string;
   orgSlug: string;
   role: OrgRole;
-  orderCount: number;
+  /**
+   * Populated by `getYSWSContext` for the dashboard YSWS switcher. Left unset
+   * by `verifyYSWSAccess`, which is an authorization check called on order
+   * mutations — a COUNT(*) over every passport order in the YSWS has no
+   * business running on that path.
+   */
+  orderCount?: number;
   isActive: boolean;
 }
 
@@ -126,10 +132,10 @@ export const getYSWSContext = cache(async (): Promise<YSWSContext | null> => {
   };
 });
 
-export async function verifyYSWSAccess(
+export const verifyYSWSAccess = cache(async (
   userId: string,
   yswsId: string
-): Promise<AccessibleYSWS | null> {
+): Promise<AccessibleYSWS | null> => {
   const user = await getCurrentUserWithRole();
   if (!user || user.id !== userId) return null;
 
@@ -138,7 +144,6 @@ export async function verifyYSWSAccess(
       where: { id: yswsId },
       include: {
         org: true,
-        _count: { select: { orders: true } },
         organizerMemberships: {
           where: { userId },
           select: { role: true },
@@ -164,7 +169,6 @@ export async function verifyYSWSAccess(
       orgName: ysws.org!.name,
       orgSlug: ysws.org!.slug,
       role: ysws.organizerMemberships[0]?.role ?? "ORGANIZER",
-      orderCount: ysws._count.orders,
       isActive: ysws.isActive,
     };
   }
@@ -172,7 +176,7 @@ export async function verifyYSWSAccess(
   const membership = await prisma.organizerYSWSMembership.findFirst({
     where: { userId, yswsId },
     include: {
-      ysws: { include: { org: true, _count: { select: { orders: true } } } },
+      ysws: { include: { org: true } },
       org: true,
     },
   });
@@ -189,10 +193,9 @@ export async function verifyYSWSAccess(
     orgName: membership.org!.name,
     orgSlug: membership.org!.slug,
     role: membership.role,
-    orderCount: membership.ysws._count.orders,
     isActive: membership.ysws.isActive,
   };
-}
+});
 
 const LAST_USED_THROTTLE_MS = 5 * 60 * 1000;
 
@@ -248,6 +251,9 @@ export async function resolveAPIKeyContext(
 
   const user = await getCurrentUserWithRole();
   if (!user) return null;
+  // A demoted user keeps their OrgMember row, so membership alone is not
+  // revocation: the session branch needs the same role gate as the API-key one.
+  if (!hasRole(user.role, "ORGANIZER") && !isBypassUser(user.id)) return null;
 
   const membership = await prisma.orgMember.findFirst({
     where: { userId: user.id },

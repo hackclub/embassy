@@ -8,10 +8,9 @@ export default function SiteMain({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "";
-  // Every page that renders the fixed header needs clearance for it —
-  // --site-header-h is the header's measured height (see HeaderHeightProbe); the
-  // fallback only covers the first paint, before the probe runs. `/` renders no
-  // header at all, so it opts out and starts at the very top of the page.
+  // Every page that renders the fixed header needs clearance for it.
+  // --site-header-h is the measured height (see HeaderHeightProbe); the fallback
+  // covers the first paint. `/` renders no header, so it opts out.
   const isLanding = pathname === "/";
   return (
     <main

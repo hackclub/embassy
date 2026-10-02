@@ -49,12 +49,15 @@ export default function ImageUpload({
 
   return (
     <div>
-      <span className={labelClass}>
+      {/* A <label>, not a <span>: the file input below has no implicit accessible
+          name, so as a bare span a screen reader announced "choose file, no
+          name". htmlFor points at the input's id. */}
+      <label htmlFor={inputId} className={labelClass}>
         {label}{" "}
         <span className="font-normal normal-case tracking-normal opacity-50">
           ({value.length}/{max}{hint ? ` · ${hint}` : ""})
         </span>
-      </span>
+      </label>
 
       {value.length > 0 && (
         <ul className="mb-3 flex flex-wrap gap-2" role="list">

@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { spendCredits } from "./credits.service";
 
+/** Kept in sync with PASSPORT_CATEGORY in app/actions/me.ts. */
+const PASSPORT_CATEGORY = "passport";
+
 export class ShopError extends Error {
   code: string;
   constructor(code: string, message: string) {
@@ -170,6 +173,23 @@ export async function refundOrder(orderId: string): Promise<void> {
       await tx.shopItem.update({
         where: { id: order.item.id },
         data: { stock: { increment: order.quantity } },
+      });
+    }
+
+    // A refunded passport must stop being fulfilled, or the buyer keeps both the
+    // passport and the refunded credits and the active order blocks another buy.
+    if (order.item.category === PASSPORT_CATEGORY) {
+      await tx.passportOrder.updateMany({
+        where: {
+          shopOrderId: order.id,
+          currentState: { notIn: ["DELIVERED", "CANCELLED", "ERROR"] },
+        },
+        data: {
+          // OrderTransition carries the lifecycle; OrderStatus is only the
+          // PENDING/CONFIRMED/SHIPPED fulfilment flag, owned by order transitions.
+          currentState: "CANCELLED",
+          note: "Cancelled and refunded from the Embassy shop.",
+        },
       });
     }
   });

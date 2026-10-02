@@ -46,7 +46,10 @@ export default function OrderStateForm({
     OrderFormState,
     FormData
   >(updateOrderStateAction, undefined);
-  const [selectedState, setSelectedState] = useState(currentState);
+  // Derived, not seeded: the server sends a new currentState after an update, and
+  // a seeded useState would keep re-submitting the old one.
+  const [stateOverride, setStateOverride] = useState<string | null>(null);
+  const selectedState = stateOverride ?? currentState;
 
   return (
     <form action={formAction} className="max-w-xl space-y-5" noValidate>
@@ -62,7 +65,7 @@ export default function OrderStateForm({
             (o) => allowCancel || (o.value !== "CANCELLED" && o.value !== "ERROR"),
           ).map(({ value, label }) => ({ value, label }))}
           defaultValue={currentState}
-          onChange={setSelectedState}
+          onChange={setStateOverride}
         />
       </Field>
 

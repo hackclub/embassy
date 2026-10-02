@@ -1,8 +1,7 @@
 import { prisma } from "@/lib/prisma";
 
-// Data-minimisation sweep (bun scripts/run-retention.ts, run on a schedule).
-// Caps how long audit rows, email log and delivered-order PII linger.
-// Thresholds overridable via RETENTION_*_MONTHS env.
+// Data-minimisation sweep (bun scripts/run-retention.ts). Caps how long audit
+// rows, email log and delivered-order PII linger; see RETENTION_*_MONTHS.
 
 function monthsAgo(months: number): Date {
   const d = new Date();
@@ -26,13 +25,11 @@ export async function runRetentionPurge(): Promise<RetentionResult> {
   const emailCutoff = monthsAgo(months("RETENTION_EMAIL_MONTHS", 12));
   const shipCutoff = monthsAgo(months("RETENTION_RECIPIENT_PII_MONTHS", 6));
 
-  // One statement is an atomic transaction, including ciphertext AND lookup
-  // hash. Lock eligible parents before touching children: an order being reopened
-  // cannot slip between a findMany and an unconditional update. Concurrent sweeps
-  // skip locked rows rather than competing for the same batch.
-  // Include child-only/hash-only/link-only leftovers from incomplete sweeps.
-  // createdByUserId can identify the recipient (org/API order entry points),
-  // not just an operator, so it belongs to the same terminal-order PII purge.
+  // One statement is atomic, including ciphertext AND lookup hash. Eligible
+  // parents are locked before children so a reopened order cannot slip between a
+  // read and an unconditional update; concurrent sweeps skip locked rows. Covers
+  // child/hash/link-only leftovers, and createdByUserId, which can identify the
+  // recipient and not just an operator.
   const [scrubbed] = await prisma.$queryRaw<{ count: number }[]>`
     WITH eligible AS MATERIALIZED (
       SELECT o."id" FROM "PassportOrder" o

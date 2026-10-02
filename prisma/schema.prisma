@@ -87,6 +87,9 @@ model User {
   hackatimeUid            String?   @unique
   hackatimeLinkedAt       DateTime?
   hackatimeTokenEncrypted String?
+  // GitHub handle from the Hackatime profile at link time. Read-only, and only
+  // used for the Unified submission push.
+  hackatimeGithubUsername String?
 
   lapseUid            String?   @unique
   lapseLinkedAt       DateTime?
@@ -101,6 +104,7 @@ model User {
   lastName            String?
   birthdate           DateTime?
   addressLine1        String?
+  addressLine2        String?
   addressCity         String?
   addressState        String?
   addressPostal       String?
@@ -119,15 +123,22 @@ model User {
   raffleDrawsCreated  RaffleDraw[]        @relation("RaffleDrawsCreated")
   raffleDrawsWon      RaffleDraw[]        @relation("RaffleDrawsWon")
   creditTransactions  CreditTransaction[]
-  shopOrders          ShopOrder[]
+  shopOrders          ShopOrder[]         @relation("ShopOrders")
+  fulfilledShopOrders ShopOrder[]         @relation("FulfilledShopOrders")
+  cancelledShopOrders ShopOrder[]         @relation("CancelledShopOrders")
 
   submissions    Submission[]
   votes          Vote[]
   projects       Project[]
+  flaggedProjects Project[]      @relation("ProjectFlaggedBy")
   journalEntries JournalEntry[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // The admin users list orders by createdAt; the overview counts by role.
+  @@index([createdAt])
+  @@index([role])
 }
 
 model Account {
@@ -251,6 +262,11 @@ model PassportOrder {
   recipientUserId String?
   createdFrom     String
 
+  // Set when this order came from a shop purchase. Without it a refund of the
+  // shop order returned the credits while leaving the passport queued for
+  // fulfilment, and the buyer permanently blocked from buying another.
+  shopOrderId String?
+
   recipientName  String?
   recipientEmail String?
   // magic-link token: `recipientToken` holds the AES-GCM ciphertext (needed to
@@ -276,6 +292,7 @@ model PassportOrder {
   @@index([yswsId])
   @@index([createdByUserId])
   @@index([recipientUserId])
+  @@index([shopOrderId])
   @@index([recipientEmail])
   @@index([archivedAt])
   @@index([orgId, currentState])
@@ -379,6 +396,9 @@ model AuditLog {
   createdAt   DateTime  @default(now())
 
   @@index([entityType, entityId, createdAt])
+  // The activity feed orders by createdAt and retention range-deletes on it;
+  // the composite index above cannot serve either.
+  @@index([createdAt])
 }
 
 model EmailDelivery {
@@ -438,6 +458,12 @@ model Submission {
   unifiedAirtableRecordId String?
   unifiedError            String?
   unifiedSentAt           DateTime?
+  // Compare-and-set token guarding the Unified create. Null means "not
+  // claimed". A push claims the row (this set to a timestamp) before POSTing to
+  // Airtable and clears it afterwards, so the webhook and an operator running
+  // `push:unified` at the same moment cannot both create a record. Clearing it
+  // on failure is what keeps a retry possible.
+  unifiedClaimedAt DateTime?
 
   reviewer           User?               @relation("ReviewedSubmissions", fields: [reviewedById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
@@ -457,6 +483,8 @@ model Submission {
   @@index([projectId])
   @@index([hackatimeSourceUid])
   @@index([hackatimeSourceProjects], type: Gin)
+  // assertSubmissionCanBeCreated filters on both together.
+  @@index([userId, status])
 }
 
 model Vote {
@@ -489,6 +517,21 @@ model Project {
   journalSourceProject   String?
   journalSourceStartDate String?
 
+  // Admin review hold. A flagged project is never forwarded to Ari and its
+  // pending submissions stay undecided until an admin clears the flag — it is a
+  // hold, not a rejection, so no status is written here.
+  flaggedAt       DateTime?
+  flaggedReason   String?
+  flaggedById     String?
+  flaggedBy       User?     @relation("ProjectFlaggedBy", fields: [flaggedById], references: [id], onDelete: SetNull)
+
+  // Double-dip: an approved entry in another YSWS programme sharing this
+  // project's repo or demo URL. Recorded, never used to hard-block — an admin
+  // decides. Refreshed on each submission attempt.
+  doubleDipYsws      String?
+  doubleDipMatchedOn String?
+  doubleDipCheckedAt DateTime?
+
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   journalEntries JournalEntry[]
 
@@ -498,6 +541,12 @@ model Project {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+  // Queried with `hasSome` on every create/update to stop two projects
+  // claiming the same Hackatime name. Created by
+  // 20261002020000_project_flag_and_double_dip; declared here so `migrate dev`
+  // does not try to drop it.
+  @@index([flaggedAt])
+  @@index([hackatimeProjects], type: Gin)
 }
 
 model RaffleDraw {
@@ -554,6 +603,9 @@ model JournalEntry {
 
   @@index([userId])
   @@index([projectId])
+  // querySecondsByUserDay() groups the whole table by day on every leaderboard
+  // view and raffle draw; neither of the indexes above can serve that.
+  @@index([entryDate])
 }
 
 enum CreditTransactionType {
@@ -610,16 +662,29 @@ model ShopOrder {
   quantity     Int             @default(1)
   creditsSpent Int
   status       ShopOrderStatus @default(PENDING)
+  // What the buyer typed at checkout, if anything.
   note         String?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  // Admin-side fulfilment record. `fulfillmentNote` carries the delivery
+  // pointer that makes the order resolvable later — a grant link, a tracking
+  // URL, or where the prize was handed over. Kept separate from `note` so a
+  // buyer's text never masquerades as an admin's.
+  fulfillmentNote  String?
+  fulfilledAt      DateTime?
+  fulfilledById    String?
+  cancelledAt      DateTime?
+  cancelledById    String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
-  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user               User                @relation("ShopOrders", fields: [userId], references: [id], onDelete: Cascade)
   item               ShopItem            @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  fulfilledBy        User?               @relation("FulfilledShopOrders", fields: [fulfilledById], references: [id], onDelete: SetNull)
+  cancelledBy        User?               @relation("CancelledShopOrders", fields: [cancelledById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
 
   @@index([userId])
   @@index([itemId])
+  @@index([status])
 }
 
 model AriWebhookDelivery {

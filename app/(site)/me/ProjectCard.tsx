@@ -50,17 +50,14 @@ export type ProjectCardData = {
 type Dialog = "journal" | "edit" | "submit" | null;
 
 /**
- * The printed barcode at the foot of a boarding pass.
- *
- * Purely decorative: it carries no data a scanner could read, and it is hidden
- * from assistive tech so it isn't read out as noise. The pattern is seeded from
- * the project id, so a given project always draws the same bars — a random one
- * would visibly reshuffle on every render.
+ * The printed barcode at the foot of a boarding pass. Decorative only: it
+ * carries no data a scanner could read. Seeded from the project id so a project
+ * always draws the same bars.
  */
 function BoardingBarcode({ seed }: { seed: string }) {
   const bars = useMemo(() => {
-    // FNV-1a to spread the seed, then a small LCG for the bar widths. Both are
-    // deterministic; Math.random() would flicker on every re-render.
+    // FNV-1a to spread the seed, then a small LCG for the widths. Deterministic;
+    // Math.random() would reshuffle on every render.
     let h = 0x811c9dc5;
     for (let i = 0; i < seed.length; i++) {
       h ^= seed.charCodeAt(i);
@@ -68,11 +65,9 @@ function BoardingBarcode({ seed }: { seed: string }) {
     }
     const next = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0);
 
-    // Modelled on Code 128 rather than drawn as even stripes: bars run 1–4
-    // modules wide against a single-module gap, which is what gives a barcode
-    // its irregular rhythm. Even-width bars just read as a barcode-shaped
-    // hatch. The first and last bars are widened to stand in for the start and
-    // stop guards.
+    // Modelled on Code 128: bars run 1–4 modules wide against a single-module gap,
+    // which is what gives a barcode its irregular rhythm. The first and last
+    // bars stand in for the start and stop guards.
     const out: Array<{ bar: boolean; modules: number }> = [];
     const RUNS = 21;
     for (let i = 0; i < RUNS; i++) {
@@ -161,8 +156,8 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   }
 
   function closeDialog() {
-    // Dismissing the confirmation must put the stub back, or the maker has cut
-    // the perforation for a submission that never happened.
+    // Dismissing must put the stub back, or the maker has cut the perforation for
+    // a submission that never happened.
     if (dialog === "submit") setTearReset((n) => n + 1);
     setDialog(null);
   }
@@ -256,21 +251,16 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer">Code</a>}
           {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">Demo</a>}
         </div>
-        {/* At the foot of the pass, below the links rule, rather than between the
-            copy and the links. Mid-card with margins on every side it read as a
-            widget floating in the layout; printed along the bottom edge it reads
-            as part of the ticket. */}
+        {/* Printed along the bottom edge so it reads as part of the ticket. */}
         <BoardingBarcode seed={project.id} />
       </div>
-      {/* The tearable stub *is* the submit control, so it only appears while
-          the project can actually be submitted. A ticket already in review
-          gets no right-hand column at all rather than a stub that looks
-          tearable but isn't — its review state reads in the body instead. */}
+      {/* The tearable stub *is* the submit control, so a ticket already in review
+          gets no right-hand column rather than a stub that looks tearable but
+          isn't. */}
       {!submitted && (
         <TicketStub
           // Re-keying restores the perforation after a cancelled
-          // confirmation: a cut that only opens the dialog never returns an
-          // error, so the stub can't restore itself.
+          // confirmation: a cut that only opens the dialog can't restore itself.
           key={tearReset}
           title={project.title}
           pending={cutPending}
@@ -290,8 +280,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
             role="presentation"
           >
             <TicketDialog
-              // Edit is the same receipt as New project and Submit; it was on
-              // the narrower legacy variant, which read as a different dialog.
+              // Edit uses the same receipt as New project and Submit.
               variant={dialog === "journal" ? "paper" : "project"}
               title={
                 dialog === "journal"
@@ -314,10 +303,9 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               }
               onClose={closeDialog}
             >
-              {/* The paper sheet draws no head of its own — it has its own close
-                  and meta row — so the build log's heading lives here. It sits
-                  outside the list/write ternary so it doesn't jump when you
-                  switch views. */}
+              {/* The paper sheet draws no head of its own, so the build log's heading lives
+                  here. Outside the list/write ternary so it doesn't jump on view
+                  switch. */}
               {dialog === "journal" && (
                 <h2 className="gl-title gl-title--sheet">Build logs</h2>
               )}

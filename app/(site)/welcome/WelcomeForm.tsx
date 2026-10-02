@@ -106,8 +106,8 @@ function Form({ next }: { next: string }) {
 }
 
 export default function WelcomeForm({ next }: { next: string }) {
-  // Scoped here rather than the site layout: this is the only surface that
-  // needs a live session client-side (to refresh the cookie after answering).
+  // Scoped here rather than the site layout: this is the only surface needing a
+  // live session client-side, to refresh the cookie after answering.
   return (
     <SessionProvider>
       <Form next={next} />

@@ -372,7 +372,7 @@ export async function adjustCreditsAction(
     ok: `${sign}${amount} credits applied to ${target.name ?? target.email}.`,
   };
 }
-// no params: useActionState calls it with (prev, formData), both unused here
+// useActionState passes (prev, formData); both unused here
 export async function syncAirtableAction(): Promise<AdminFormState> {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");

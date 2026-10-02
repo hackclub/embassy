@@ -24,8 +24,7 @@ export type RaffleDrawResult = {
 
 /**
  * Everyone holding an active streak, heaviest first. A maker with no current
- * streak holds no tickets and is excluded outright — the raffle rewards
- * showing up daily, not all-time totals.
+ * streak holds no tickets, so they are excluded outright.
  */
 export async function getRaffleEntries(
   now: Date = new Date(),
@@ -60,9 +59,8 @@ export async function getRaffleEntries(
 }
 
 /**
- * Pure weighted draw over entries in order: the first `tickets` tickets belong
- * to entries[0], the next to entries[1], and so on. `rand` returns [0, 1);
- * production passes a crypto-backed source, tests inject fixed values.
+ * Weighted draw over entries in order: the first `tickets` belong to entries[0],
+ * the next to entries[1], and so on. `rand` returns [0, 1).
  */
 export function drawWinner(
   entries: RaffleEntry[],

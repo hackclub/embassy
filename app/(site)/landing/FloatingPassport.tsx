@@ -6,17 +6,13 @@ import Image from "next/image";
 /**
  * The hero passport, with a slow ambient float that you can also nudge.
  *
- * Two transform channels are in play, which is what keeps this composable:
- *   - CSS `translate` / `rotate` drive the idle float (see .landing-float)
- *   - inline `transform` on this element carries the drag offset
- * `translate` and `transform` are separate properties, so the browser applies
- * them in sequence instead of one overwriting the other — the float keeps
- * running underneath the drag rather than being cancelled by it.
+ * Two transform channels are in play: CSS `translate`/`rotate` drive the idle
+ * float (see .landing-float), inline `transform` carries the drag offset. They
+ * are separate properties, so the browser applies them in sequence rather than
+ * one overwriting the other and the float keeps running under the drag.
  *
- * The drag is deliberately capped (MAX_PULL) and springs back with a
- * decelerating ease, so it reads as a physical object on a light elastic
- * tether rather than as something the cursor is steering. It never drags far
- * enough to leave its column or overlap the copy.
+ * The drag is capped at MAX_PULL and springs back with a decelerating ease, so
+ * it never leaves its column or overlaps the copy.
  */
 const MAX_PULL = 26; // px — the hard cap in either direction
 const RETURN_MS = 620; // spring-back duration
@@ -28,8 +24,7 @@ export default function FloatingPassport() {
     const el = ref.current;
     if (!el) return;
 
-    // Honour the OS setting: a drag-and-return is motion, so reduced-motion
-    // users get a still image that tracks the pointer without any spring.
+    // Reduced-motion users get a still image that tracks the pointer with no spring.
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -40,9 +35,8 @@ export default function FloatingPassport() {
     let frame = 0;
     let dragging = false;
 
-    // Latest drag offset, written by the pointer handlers and read by the
-    // rAF loop. Kept in a local rather than state so a move never triggers a
-    // React render — this updates every frame during a drag.
+    // Latest drag offset, written by the pointer handlers and read by the rAF loop.
+    // A local rather than state, so a move never triggers a React render.
     let current = { x: 0, y: 0 };
 
     const clamp = (v: number) =>
@@ -103,8 +97,8 @@ export default function FloatingPassport() {
       schedule();
     }
 
-    // Re-apply the resting transform after the spring finishes, so the inline
-    // style doesn't linger and interfere with a later drag's transition swap.
+    // Clear the inline style after the spring finishes, so it can't interfere with a
+    // later drag's transition swap.
     function onTransitionEnd(e: TransitionEvent) {
       if (e.propertyName !== "transform" || dragging) return;
       el!.style.transition = "";

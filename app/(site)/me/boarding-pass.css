@@ -95,6 +95,13 @@
 .boarding-error p { margin: 0; }
 .boarding-error strong { font-weight: 700; }
 .boarding-error button {
+  /* .boarding-content is pointer-events: none so the full-bleed
+     .boarding-open button behind it receives clicks and opens the build log.
+     Without re-enabling the event here, the "Retry sending to Ari" button is
+     unclickable: the click lands on .boarding-open and opens the dialog
+     instead. Same escape hatch .boarding-links uses for its own controls. */
+  position: relative;
+  pointer-events: auto;
   justify-self: start;
   cursor: pointer;
   background: none;

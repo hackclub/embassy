@@ -24,9 +24,11 @@ export default function SelectField({
   className?: string;
   "aria-label"?: string;
 }) {
-  const [value, setValue] = useState<string>(
-    defaultValue ?? options[0]?.value ?? "",
-  );
+  // Derived, not seeded: `useState(defaultValue)` only reads the prop on the
+  // first render, so after a save + revalidation the field kept re-submitting a
+  // stale value. An explicit user choice still wins until the default changes.
+  const [override, setOverride] = useState<string | null>(null);
+  const value = override ?? defaultValue ?? options[0]?.value ?? "";
 
   const items = options.reduce<Record<string, React.ReactNode>>((acc, opt) => {
     acc[opt.value] = opt.label;
@@ -40,7 +42,7 @@ export default function SelectField({
         value={value}
         onValueChange={(next) => {
           if (next === null) return;
-          setValue(next);
+          setOverride(next);
           onChange?.(next);
         }}
       >

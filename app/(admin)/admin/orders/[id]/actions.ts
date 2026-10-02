@@ -10,6 +10,7 @@ import { auditLog } from "@/lib/audit";
 import { updateOrderState, InvalidOrderTransitionError } from "@/lib/services/order.service";
 import { deliverOrderEmail } from "@/lib/services/email.service";
 import { revealRecipientToken } from "@/lib/recipient-token";
+import logger from "@/lib/logger";
 import type { OrderTransition, OrderStatus } from "@/generated/prisma/client";
 
 export type OrderFormState = { error?: string; ok?: string } | undefined;
@@ -294,6 +295,7 @@ export async function createShipmentAction(
   });
 
   let advancedToShipping = false;
+  let shippingError: string | null = null;
   if (order.currentState !== "SHIPPING" && order.currentState !== "DELIVERED") {
     try {
       await updateOrderState({
@@ -305,7 +307,16 @@ export async function createShipmentAction(
         description: `Shipped via ${parsed.data.carrier}`,
       });
       advancedToShipping = true;
-    } catch {
+    } catch (err) {
+      // The shipment row is already written, so this is a partial success. It
+      // used to be swallowed entirely, which left the order in its old state
+      // while the recipient was emailed that it had shipped — the tracking page
+      // and the internal pipeline then disagreed with no signal to anyone.
+      shippingError = err instanceof Error ? err.message : "unknown error";
+      logger.error(
+        { err: shippingError, orderId },
+        "shipment_added_but_state_transition_failed",
+      );
     }
   }
   await deliverOrderEmail(orderId, "shipped");
@@ -315,6 +326,12 @@ export async function createShipmentAction(
   if (trackRaw) revalidatePath(`/track/${trackRaw}`);
   revalidatePath("/admin/orders");
 
+  if (shippingError) {
+    return {
+      error:
+        "Shipment saved, but the order could not be moved to shipping. The recipient has been emailed — retry the state change from the order page.",
+    };
+  }
   return {
     ok: advancedToShipping
       ? "Shipment added and order moved to shipping."

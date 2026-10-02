@@ -11,8 +11,8 @@ export default function TicketStub({
   title: string;
   pending: boolean;
   // A completed tear doesn't have to submit — the card opens a confirmation
-  // instead — so a void return is a valid outcome and leaves the stub torn.
-  // The card re-keys this component to put the perforation back.
+  // instead — so a void return is valid and leaves the stub torn. The card
+  // re-keys this component to restore the perforation.
   onCut: () => void | Promise<{ error?: string } | undefined>;
 }) {
   const [progress, setProgress] = useState<number | null>(null);

@@ -1,10 +1,12 @@
 import { auth } from "@/auth";
 import { headers } from "next/headers";
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import type { Role, OrgRole } from "../generated/prisma/client";
 import { auditLog } from "./audit";
 import { isAuthBypassEnabled, bypassRole, BYPASS_USER } from "./bypass";
 import { setSentryUserContext } from "./sentry";
+import logger from "./logger";
 import { hash, verify } from "@node-rs/argon2";
 
 export type { Role, OrgRole };
@@ -54,7 +56,7 @@ async function isLocalRequest(): Promise<boolean> {
   }
 }
 
-export async function getCurrentUser() {
+export async function getCurrentUserImpl() {
   let session;
   try {
     session = await auth();
@@ -80,7 +82,19 @@ export async function getCurrentUser() {
   return null;
 }
 
-export async function getCurrentUserWithRole(): Promise<
+/**
+ * Request-scoped. Layouts and pages both need the caller, and
+ * `getCurrentUserWithRole` needs it again for the role lookup, so without this
+ * every authenticated render paid two or three identical `auth()` calls.
+ * `cache()` is keyed on the React request, so it is safe for reads like this —
+ * anything that must observe cross-request state belongs outside it.
+ */
+export const getCurrentUser = cache(getCurrentUserImpl);
+
+/** Users already audited for env-var superadmin elevation in this process. */
+const superadminEscalationAudited = new Set<string>();
+
+async function getCurrentUserWithRoleImpl(): Promise<
   (NonNullable<Awaited<ReturnType<typeof getCurrentUser>>> & { role: Role }) | null
 > {
   const user = await getCurrentUser();
@@ -98,24 +112,34 @@ export async function getCurrentUserWithRole(): Promise<
 
   const email = user.email?.toLowerCase().trim();
   if (email && SUPERADMIN_EMAILS.includes(email) && role === "PARTICIPANT") {
-    console.warn(
-      `[SUPERADMIN_EMAILS] Granting SUPERADMIN via env var for user ${user.id} (DB role: ${role})`
-    );
-    await auditLog({
-      entityType: "User",
-      entityId: user.id,
-      action: "ROLE_ESCALATED_VIA_ENV",
-      actor: user.id,
-      actorType: "SYSTEM",
-      beforeValue: { role },
-      afterValue: { role: "SUPERADMIN", source: "SUPERADMIN_EMAILS" },
-      description: `SUPERADMIN granted via SUPERADMIN_EMAILS env var for ${email}`,
-    });
+    // The DB row is deliberately left as PARTICIPANT: persisting the elevation
+    // would make it impossible to revoke by removing the env var. That means
+    // this branch re-evaluates on every call, so the audit write is bounded to
+    // once per user per process rather than once per request.
+    if (!superadminEscalationAudited.has(user.id)) {
+      superadminEscalationAudited.add(user.id);
+      logger.warn(
+        { userId: user.id, email },
+        "SUPERADMIN_EMAILS granting SUPERADMIN via env var (DB role: PARTICIPANT)",
+      );
+      await auditLog({
+        entityType: "User",
+        entityId: user.id,
+        action: "ROLE_ESCALATED_VIA_ENV",
+        actor: user.id,
+        actorType: "SYSTEM",
+        beforeValue: { role },
+        afterValue: { role: "SUPERADMIN", source: "SUPERADMIN_EMAILS" },
+        description: `SUPERADMIN granted via SUPERADMIN_EMAILS env var for ${email}`,
+      });
+    }
     role = "SUPERADMIN";
   }
 
   return { ...user, role };
 }
+
+export const getCurrentUserWithRole = cache(getCurrentUserWithRoleImpl);
 
 export async function isOrgMember(userId: string, orgId: string): Promise<boolean> {
   const membership = await prisma.orgMember.findUnique({

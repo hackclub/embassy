@@ -106,12 +106,9 @@ export default function ProjectForm({
   }
 
   /**
-   * Stash the in-progress form before the Hackatime OAuth round-trip. The
-   * link is a full navigation away from /me, which unmounts this dialog —
-   * without the stash, everything typed is gone when the user comes back.
-   * Edit forms skip it: their persisted values already live server-side, so
-   * only unsaved keystrokes would be lost, and there is no edit dialog to
-   * restore them into on return.
+   * Stash the in-progress form before the Hackatime OAuth round-trip: the link
+   * is a full navigation that unmounts this dialog. Edit forms skip it, since
+   * there is no edit dialog to restore them into.
    */
   function stashDraft() {
     if (projectId) return;
@@ -192,6 +189,14 @@ export default function ProjectForm({
             (select all that this project covers)
           </span>
         </span>
+        {/* Tells the server the picker has rendered, so an empty selection means
+            "deselected all" rather than "not loaded yet". Saving mid-load
+            would otherwise wipe the linked projects. */}
+        <input
+          type="hidden"
+          name="hackatimeProjectsReady"
+          value={loadingProjects || options.length === 0 ? "0" : "1"}
+        />
         {loadingProjects ? (
           <p className={selCls} style={{ opacity: 0.6 }} aria-busy="true">
             Loading hackatime projects...
@@ -203,6 +208,7 @@ export default function ProjectForm({
                 type="button"
                 aria-expanded={pickerOpen}
                 aria-controls={`hackatime-picker-${projectId ?? "new"}`}
+                aria-labelledby={`project-hackatime-${projectId ?? "new"}`}
                 onClick={() => setPickerOpen((v) => !v)}
                 className={`${selCls} flex w-full items-center justify-between gap-2 text-left`}
               >

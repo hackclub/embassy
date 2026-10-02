@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
-import { refundOrder, ShopError } from "@/lib/services/shop.service";
+import { ShopError } from "@/lib/services/shop.service";
 import { auditLog } from "@/lib/audit";
 
 export type ShopAdminFormState = { error?: string; ok?: string } | undefined;
@@ -206,66 +206,3 @@ export async function deleteShopItemAction(formData: FormData): Promise<void> {
   revalidatePath("/me/shop");
 }
 
-async function setShopOrderStatus(
-  formData: FormData,
-  status: "FULFILLED" | "CANCELLED",
-): Promise<{ error?: string } | undefined> {
-  const actor =
-    status === "CANCELLED"
-      ? await requireSuperadmin()
-      : await requireAdmin();
-  if (!actor) {
-    return {
-      error:
-        status === "CANCELLED"
-          ? "Only superadmins can cancel and refund shop orders."
-          : "You need admin access.",
-    };
-  }
-
-  const orderId = optional(formData.get("orderId"));
-  if (!orderId) return { error: "Missing order." };
-
-  try {
-    if (status === "CANCELLED") {
-      await refundOrder(orderId);
-    } else {
-      await prisma.shopOrder.update({
-        where: { id: orderId },
-        data: { status: "FULFILLED" },
-      });
-    }
-  } catch (err) {
-    if (err instanceof ShopError) return { error: err.message };
-    return { error: "Couldn't update the order. Try again." };
-  }
-
-  await auditLog({
-    entityType: "ShopOrder",
-    entityId: orderId,
-    action: status === "CANCELLED" ? "SHOP_ORDER_CANCELLED" : "SHOP_ORDER_FULFILLED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    afterValue: { status },
-    description:
-      status === "CANCELLED"
-        ? "Cancelled shop order and refunded credits"
-        : "Marked shop order as fulfilled",
-  });
-
-  revalidatePath("/admin/shop");
-  revalidatePath("/me/shop");
-  return;
-}
-
-export async function fulfillShopOrderAction(
-  formData: FormData,
-): Promise<void> {
-  const result = await setShopOrderStatus(formData, "FULFILLED");
-  if (result?.error) return;
-}
-
-export async function cancelShopOrderAction(formData: FormData): Promise<void> {
-  const result = await setShopOrderStatus(formData, "CANCELLED");
-  if (result?.error) return;
-}

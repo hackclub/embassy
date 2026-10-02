@@ -43,17 +43,13 @@ export default function LapsePicker({
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<LapsePickerItem[]>([]);
   // Seeded with what the entry already has, so editing never silently drops
-  // attachments the maker never touched.
+  // attachments.
   const [selected, setSelected] = useState<LapseSelection[]>(initialItems);
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "unlinked" | "unconfigured">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  /**
-   * I/O only — no state. Keeping the fetch separate from the state it produces
-   * is what lets the open-effect and the click handlers share one code path
-   * without the effect setting state synchronously.
-   */
+  /** I/O only, no state, so the open-effect and click handlers share one path. */
   async function fetchPage(nextCursor?: string): Promise<LapsePage> {
     const url = nextCursor
       ? `/api/lapse/timelapses?cursor=${encodeURIComponent(nextCursor)}`
@@ -106,8 +102,8 @@ export default function LapsePicker({
   }
 
   useEffect(() => {
-    // The toggle parks us in "loading" before flipping `open`, so this is the
-    // single place the first page is fetched.
+    // The toggle parks us in "loading" before flipping `open`, making this the only
+    // place the first page is fetched.
     if (!open || items.length > 0 || status !== "loading") return;
     let cancelled = false;
     void (async () => {

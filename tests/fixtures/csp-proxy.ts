@@ -11,8 +11,12 @@ const request = () => new NextRequest("http://localhost/", {
 });
 const response = await proxy(request());
 const report = response.headers.get("content-security-policy-report-only");
-expect(report).toContain("'strict-dynamic'");
-expect(response.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+// The nonce policy is now enforced, not merely reported. It still contains
+// `frame-ancestors 'none'`, so this is a strict superset of the old baseline.
+const enforced = response.headers.get("content-security-policy");
+expect(enforced).toBe(report);
+expect(enforced).toContain("'strict-dynamic'");
+expect(enforced).toContain("frame-ancestors 'none'");
 const nonce = response.headers.get("x-middleware-request-x-nonce");
 expect(nonce).toBeTruthy();
 expect(nonce).not.toBe("attacker");
@@ -27,4 +31,6 @@ const redirect = await proxy(new NextRequest("http://localhost/admin"));
 expect(redirect.status).toBe(307);
 expect(redirect.headers.get("location")).toContain("/api/auth/signin");
 expect(redirect.headers.get("content-security-policy-report-only")).toContain("'strict-dynamic'");
-expect(redirect.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+expect(redirect.headers.get("content-security-policy")).toBe(
+  redirect.headers.get("content-security-policy-report-only"),
+);

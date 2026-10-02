@@ -26,10 +26,8 @@ const discoverySchema = z
 
 export type DiscoveryFormState = { error?: string; ok?: string } | undefined;
 
-/**
- * Saves the welcome answer. Idempotent by design: re-answering overwrites,
- * and a non-"other" source always clears a stale detail.
- */
+/** Saves the welcome answer. Idempotent: re-answering overwrites, and a
+ * non-"other" source clears a stale detail. */
 export async function saveDiscoveryAction(
   _prev: DiscoveryFormState,
   formData: FormData,

@@ -6,8 +6,8 @@ import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
 import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
 import PixelButton from "./skin/PixelButton";
-// The Lapse callback reports failures through ?lapse=<status>; every one of
-// them needs to say something, otherwise a failed link looks like a no-op.
+// The Lapse callback reports failures through ?lapse=<status>; every one needs a
+// message, otherwise a failed link looks like a no-op.
 function lapseNotice(status: string): string {
   switch (status) {
     case "denied":
@@ -35,40 +35,53 @@ export default async function MeHome({
 
   const { hackatime, lapse } = await searchParams;
 
-  const dbUser = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: { hackatimeUid: true, name: true },
-  });
-  const linked = Boolean(dbUser?.hackatimeUid);
-
-  const projects = await prisma.project.findMany({
-    where: { userId: user.id },
-    orderBy: { updatedAt: "desc" },
-    include: {
-      journalEntries: {
-        orderBy: { entryDate: "desc" },
-        select: { id: true, title: true, content: true, entryDate: true, lapseIds: true, lapseEvidence: true },
-      },
-      submissions: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: {
-          status: true,
-          reviewReason: true,
-          hackatimeHours: true,
-          ariSendError: true,
-          ariDecision: true,
+  // Independent reads: the user's Hackatime linkage and their projects have no
+  // bearing on each other.
+  const [dbUser, projects] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { hackatimeUid: true, name: true },
+    }),
+    prisma.project.findMany({
+      where: { userId: user.id },
+      orderBy: { updatedAt: "desc" },
+      include: {
+        journalEntries: {
+          orderBy: { entryDate: "desc" },
+          select: { id: true, title: true, content: true, entryDate: true, lapseIds: true, lapseEvidence: true },
+        },
+        submissions: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            status: true,
+            reviewReason: true,
+            hackatimeHours: true,
+            ariSendError: true,
+            ariDecision: true,
+          },
         },
       },
-    },
-  });
+    }),
+  ]);
+  const linked = Boolean(dbUser?.hackatimeUid);
 
   const projectCount = projects.length;
 
-  const projectCards = await attachHackatimeStats(
-    await attachGithubMeta(projects.map(toProjectCardData)),
-    user.id,
-  );
+  // Both enrichers are 1:1 maps over the same input cards, and neither reads
+  // what the other produces: GitHub looks only at `githubUrl`, Hackatime only
+  // at `hackatimeProjects`. They used to be awaited in series, so every repo
+  // lookup had to finish before the Hackatime call could even start.
+  const cardData = projects.map(toProjectCardData);
+  const [withGithub, withHackatime] = await Promise.all([
+    attachGithubMeta(cardData),
+    attachHackatimeStats(cardData, user.id),
+  ]);
+  const projectCards = cardData.map((base, i) => ({
+    ...base,
+    ...withGithub[i],
+    ...withHackatime[i],
+  }));
 
   const firstName = dbUser?.name ? (dbUser.name.split(" ")[0] ?? null) : null;
 
@@ -164,10 +177,9 @@ export default async function MeHome({
                 <NewProjectButton />
               </div>
             </div>
-            {/* One column until there is genuinely room for two. At the old
-                `sm` breakpoint (640px) a tablet squeezed each pass to ~300px,
-                which broke the boarding-pass layout in half; a stacked card
-                keeps the full width of the screen instead. */}
+            {/* One column until there is genuinely room for two. Two columns at the `sm`
+                breakpoint squeezed each pass to ~300px, which broke the
+                boarding-pass layout. */}
             <div>
               {projectCount === 0 ? null : (
                 <div className="grid min-w-0 gap-5 lg:grid-cols-2">

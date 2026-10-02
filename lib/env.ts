@@ -86,6 +86,9 @@ const envSchema = z.object({
     z.string().url().optional(),
   ),
 
+  // Client-IP trust for rate limiting; see the production check in validateEnv().
+  TRUST_PROXY: z.string().optional(),
+
   // Logging
   LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
 
@@ -160,6 +163,15 @@ export function validateEnv(): EnvValidation {
     }
     if (!isHttps) {
       issues.push("AUTH_URL must be an absolute https:// URL in production (trustHost is enabled).");
+    }
+
+    // Off => clientIpFrom returns a constant, so every per-IP limit collapses
+    // into one shared Redis key. Production is fronted by Caddy.
+    const trustProxy = (process.env.TRUST_PROXY ?? "").trim().toLowerCase();
+    if (trustProxy !== "true" && trustProxy !== "1") {
+      issues.push(
+        'TRUST_PROXY must be "true" in production — otherwise every client shares one rate-limit bucket and a single attacker can lock out all users.',
+      );
     }
   }
 

@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// Run separately from other files that mock @/lib/prisma or @/lib/hackatime:
-// Bun module mocks are global to the test process.
-// Journaled hours are the only claimed hours: each entry claims the delta
-// between the Hackatime project total and the seconds earlier entries already
-// claimed, and time is never lost when a read fails.
+// Run separately from files that mock @/lib/prisma or @/lib/hackatime: Bun module
+// mocks are global to the test process.
+// Journaled hours are the only claimed hours. Each entry claims the delta above
+// what earlier entries already claimed, and time is never lost on a failed read.
 let project: { id: string; hackatimeProjects: string[] } | null;
 let priorClaims: number[];
 let created: Array<Record<string, unknown>>;

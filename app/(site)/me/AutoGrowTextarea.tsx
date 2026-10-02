@@ -33,7 +33,8 @@ export default function AutoGrowTextarea({
     area.style.height = `${Math.ceil(height)}px`;
   }, []);
 
-  // Covers controlled updates, including programmatic markdown insertion.
+  // Covers controlled updates, including programmatic markdown insertion. Width
+    // changes are handled by the observer below rather than by re-running this.
   useLayoutEffect(resize);
 
   useEffect(() => {

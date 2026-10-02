@@ -50,7 +50,7 @@ export default function MadeWith() {
     >
       made with{" "}
       <span
-        className="inline-block transition-opacity duration-200"
+        className="font-hc inline-block transition-opacity duration-200"
         style={{ opacity: visible ? 1 : 0 }}
       >
         {OPTIONS[index]}

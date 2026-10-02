@@ -13,10 +13,18 @@ import {
   saveJournalWithTime,
   type JournalClaimStatus,
 } from "@/lib/journal-time";
-import { SubmissionAccountingError } from "@/lib/submission-accounting";
+import { SubmissionAccountingError, lockSubmissionUser } from "@/lib/submission-accounting";
 import { buyItemInTx, lockUserPurchases, ShopError } from "@/lib/services/shop.service";
 
-export type MeFormState = { error?: string; ok?: string } | undefined;
+export type MeFormState = {
+  error?: string;
+  ok?: string;
+  /**
+   * The new row's id. Clients key a remount on this: keying on the repeated
+   * `ok` text leaves the form mounted with its old value and re-posts.
+   */
+  savedId?: string;
+} | undefined;
 
 const SIGNIN_URL = "/api/auth/signin?callbackUrl=/me";
 
@@ -37,8 +45,7 @@ const httpUrl = z
     "Only http(s) links are allowed"
   );
 
-// The picker posts one field per checked box; the legacy single-select posted
-// one plain string. Both land on the same key.
+// One field per checked box; a single plain string is accepted too.
 const hackatimeProjectList = z
   .union([z.string(), z.array(z.string())])
   .nullish()
@@ -79,9 +86,8 @@ const imageUrlList = z
   .max(4, "Attach at most 4 images")
   .default([]);
 
-// Lapse attachments arrive either as one comma-joined hidden field (the
-// picker) or as repeated fields. IDs are opaque to us; the shape is all we
-// validate here, and only resolved IDs become review evidence.
+// One comma-joined hidden field from the picker, or repeated fields. IDs are
+// opaque here; only resolved IDs become review evidence.
 const selectedLapseIds = z
   .union([z.string(), z.array(z.string())])
   .nullish()
@@ -120,13 +126,66 @@ const journalSchema = z.object({
   lapseIds: selectedLapseIds,
 });
 
+/**
+ * Unchecked checkboxes submit nothing, so `getAll` is `[]` both when the maker
+ * deselected everything and when the picker never rendered.
+ * `hackatimeProjectsReady` disambiguates: until then, empty means unknown.
+ */
+function readHackatimeProjects(
+  formData: FormData,
+): { value: string[]; ready: boolean } {
+  const ready = formData.get("hackatimeProjectsReady") === "1";
+  return { value: formData.getAll("hackatimeProject") as string[], ready };
+}
+
+/**
+ * Rejects Hackatime names linked to another of the maker's projects: totals are
+ * cumulative per name, so a name backing two projects counts twice, and
+ * capturedSeconds is the only input to the leaderboard and raffle tickets.
+ */
+async function assertHackatimeNamesUnclaimed(
+  userId: string,
+  names: string[],
+  excludeProjectId?: string,
+) {
+  const unique = [...new Set(names.filter(Boolean))];
+  if (unique.length === 0) return;
+  const conflict = await prisma.project.findFirst({
+    where: {
+      userId,
+      ...(excludeProjectId ? { id: { not: excludeProjectId } } : {}),
+      hackatimeProjects: { hasSome: unique },
+    },
+    select: { title: true, hackatimeProjects: true },
+  });
+  if (!conflict) return;
+  const shared = unique.filter((name) =>
+    (conflict.hackatimeProjects as string[]).includes(name),
+  );
+  throw new SubmissionAccountingError(
+    shared.length === 1
+      ? `“${shared[0]}” is already linked to “${conflict.title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink it there first.`
+      : `${shared.join(", ")} are already linked to “${conflict.title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink them there first.`,
+  );
+}
+
+/** Same shape minus the Hackatime field, for updates where it must not change. */
+function omitHackatimeProjects<T extends { hackatimeProjects: string[] }>(
+  data: T,
+): Omit<T, "hackatimeProjects"> {
+  const rest: Partial<T> = { ...data };
+  delete rest.hackatimeProjects;
+  return rest as Omit<T, "hackatimeProjects">;
+}
+
 async function createProjectData(formData: FormData) {
+  const hackatime = readHackatimeProjects(formData);
   const parsed = projectSchema.safeParse({
     title: formData.get("title"),
     description: optionalString(formData.get("description")),
     githubUrl: optionalString(formData.get("githubUrl")),
     demoUrl: optionalString(formData.get("demoUrl")),
-    hackatimeProjects: formData.getAll("hackatimeProject"),
+    hackatimeProjects: hackatime.value,
     aiDeclaration: optionalString(formData.get("aiDeclaration")),
     thumbnailUrl: optionalString(formData.get("thumbnailUrl")),
   });
@@ -145,6 +204,8 @@ async function createProjectData(formData: FormData) {
       aiDeclaration: parsed.data.aiDeclaration ?? null,
       thumbnailUrl: parsed.data.thumbnailUrl ?? null,
     },
+    // False while the picker is loading; the caller keeps the existing selection.
+    hackatimeProjectsReady: hackatime.ready,
   } as const;
 }
 
@@ -157,6 +218,17 @@ export async function createProjectAction(
 
   const parsed = await createProjectData(formData);
   if ("error" in parsed) return { error: parsed.error };
+
+  try {
+    await assertHackatimeNamesUnclaimed(user.id, parsed.data.hackatimeProjects);
+  } catch (error) {
+    return {
+      error:
+        error instanceof SubmissionAccountingError
+          ? error.message
+          : "Couldn't check that Hackatime project.",
+    };
+  }
 
   await prisma.project.create({
     data: { userId: user.id, ...parsed.data },
@@ -185,9 +257,31 @@ export async function updateProjectAction(
   const parsed = await createProjectData(formData);
   if ("error" in parsed) return { error: parsed.error };
 
+  // Only on a changed selection, so re-saving a title can't fail on a stale link.
+  if (parsed.hackatimeProjectsReady) {
+    try {
+      await assertHackatimeNamesUnclaimed(
+        user.id,
+        parsed.data.hackatimeProjects,
+        existing.id,
+      );
+    } catch (error) {
+      return {
+        error:
+          error instanceof SubmissionAccountingError
+            ? error.message
+            : "Couldn't check that Hackatime project.",
+      };
+    }
+  }
+
   await prisma.project.update({
     where: { id: existing.id },
-    data: parsed.data,
+    // Omit hackatimeProjects when the picker never rendered, so a mid-load title
+    // edit can't unlink them.
+    data: parsed.hackatimeProjectsReady
+      ? parsed.data
+      : omitHackatimeProjects(parsed.data),
   });
 
   revalidatePath("/me");
@@ -217,6 +311,22 @@ export async function deleteProjectAction(
     return {
       error:
         "This project has submissions and can't be deleted. Contact an organizer if it needs to be retracted.",
+    };
+  }
+
+  // JournalEntry.project is onDelete: Cascade, so deleting the project would
+  // silently destroy every entry attached to it — including the measured ones
+  // that deleteJournalAction refuses to remove on their own. That protection
+  // is only real if it also applies here, otherwise deleting the project is a
+  // way around it and it rewrites the maker's own streak and raffle standing.
+  const measured = await prisma.journalEntry.findFirst({
+    where: { projectId: existing.id, capturedSeconds: { gt: 0 } },
+    select: { id: true },
+  });
+  if (measured) {
+    return {
+      error:
+        "This project has journal entries that claimed Hackatime time, so it can't be deleted — deleting it would return that time to the pool. Delete the unmeasured entries first, or edit them instead.",
     };
   }
 
@@ -305,7 +415,10 @@ export async function createJournalAction(
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
-  return { ok: `Journal saved · ${claimMessage(entry.capturedSeconds, entry.claimStatus)}` };
+  return {
+    ok: `Journal saved · ${claimMessage(entry.capturedSeconds, entry.claimStatus)}`,
+    savedId: entry.id,
+  };
 }
 
 export async function updateJournalAction(
@@ -348,20 +461,41 @@ export async function updateJournalAction(
 
   const { evidence, resolvedAll } = await resolveLapseEvidence(user.id, parsed.data.lapseIds);
 
-  const moved = existing.projectId !== project.id;
+  // A capturedSeconds write is a claim-ledger change, so it takes the same user
+  // lock; `moved` is re-derived from the locked row.
+  const data = {
+    projectId: project.id,
+    title: parsed.data.title || fallbackJournalTitle(),
+    content: parsed.data.content,
+    imageUrls: parsed.data.imageUrls,
+    lapseIds: parsed.data.lapseIds,
+    ...(resolvedAll ? { lapseEvidence: evidence as unknown as Prisma.InputJsonValue } : {}),
+  };
 
-  await prisma.journalEntry.update({
-    where: { id: existing.id },
-    data: {
-      projectId: project.id,
-      title: parsed.data.title || fallbackJournalTitle(),
-      content: parsed.data.content,
-      imageUrls: parsed.data.imageUrls,
-      lapseIds: parsed.data.lapseIds,
-      ...(resolvedAll ? { lapseEvidence: evidence as unknown as Prisma.InputJsonValue } : {}),
-      ...(moved ? { capturedSeconds: null } : {}),
-    },
-  });
+  let moved = false;
+  try {
+    moved = await prisma.$transaction(async (tx) => {
+      await lockSubmissionUser(tx, user.id);
+      const locked = await tx.journalEntry.findFirst({
+        where: { id: existing.id, userId: user.id },
+        select: { id: true, projectId: true },
+      });
+      if (!locked) throw new SubmissionAccountingError("Journal entry not found.");
+      const wasMoved = locked.projectId !== project.id;
+      await tx.journalEntry.update({
+        where: { id: locked.id },
+        data: { ...data, ...(wasMoved ? { capturedSeconds: null } : {}) },
+      });
+      return wasMoved;
+    });
+  } catch (error) {
+    return {
+      error:
+        error instanceof SubmissionAccountingError
+          ? error.message
+          : "Couldn't update that journal entry. Try again.",
+    };
+  }
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
@@ -372,30 +506,42 @@ export async function updateJournalAction(
   };
 }
 
-export async function deleteJournalAction(formData: FormData): Promise<void> {
+export async function deleteJournalAction(
+  formData: FormData,
+): Promise<{ error?: string; ok?: string }> {
   const user = await getCurrentUserWithRole();
   if (!user) redirect(SIGNIN_URL);
 
   const journalId = String(formData.get("journalId") ?? "");
-  if (!journalId) return;
+  if (!journalId) return { ok: "Deleted." };
 
+  // The claim ledger is derived from live rows, so deleting a measured entry
+  // would return its seconds to the pool. No unclaim affordance.
   const existing = await prisma.journalEntry.findFirst({
     where: { id: journalId, userId: user.id },
-    select: { id: true },
+    select: { id: true, capturedSeconds: true },
   });
-  if (!existing) return;
+  if (!existing) return { ok: "Deleted." };
+
+  if (existing.capturedSeconds !== null && existing.capturedSeconds > 0) {
+    return {
+      error:
+        "This entry claimed Hackatime time, so it can't be deleted — deleting it would let that time be claimed again. Edit the entry instead.",
+    };
+  }
 
   await prisma.journalEntry.delete({ where: { id: existing.id } });
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
+  return { ok: "Journal entry deleted." };
 }
 
 export type ShopFormState =
   | { error?: string; ok?: string; trackUrl?: string }
   | undefined;
 
-// unique DB key referenced by existing orders, renaming it would orphan them
+// Unique DB key referenced by existing orders; renaming it would orphan them.
 const SHOP_ORG_SLUG = "whoami-shop";
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -532,6 +678,14 @@ export async function buyShopItemAction(
         quantity,
         `Bought ${quantity} × ${item.name}`,
       );
+
+      // Links the passport to the paid shop order so a refund can cancel it.
+      if (passport) {
+        await tx.passportOrder.update({
+          where: { id: passport.orderId },
+          data: { shopOrderId: shop.orderId },
+        });
+      }
 
       return {
         passport,

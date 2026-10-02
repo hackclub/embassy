@@ -1,5 +1,6 @@
 import Redis from "ioredis";
 import { clientIpFrom } from "@/lib/client-ip";
+import logger from "@/lib/logger";
 
 declare global {
   var __redis: Redis | undefined;
@@ -11,6 +12,14 @@ export const redis: Redis =
     maxRetriesPerRequest: 2,
     lazyConnect: false,
   });
+
+// ioredis emits 'error' on every failed reconnect attempt. With no listener
+// registered that becomes an unhandled 'error' event, which can take down
+// request handling rather than degrading to the rate_limit_degraded path the
+// rate limiter carefully implements. Attach before anything can await.
+redis.on("error", (err: Error) => {
+  logger.error({ err: err.message }, "redis_error");
+});
 
 if (process.env.NODE_ENV !== "production") globalThis.__redis = redis;
 

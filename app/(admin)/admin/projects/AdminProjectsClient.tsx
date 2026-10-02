@@ -1,0 +1,347 @@
+"use client";
+
+import { useActionState, useMemo, useState } from "react";
+import Link from "next/link";
+import { FlagIcon, RefreshCwIcon } from "lucide-react";
+import {
+  flagProjectAction,
+  recheckDoubleDipAction,
+  unflagProjectAction,
+} from "@/app/actions/admin-projects";
+import type { AdminFormState } from "@/app/actions/admin";
+import FormAlerts from "@/components/console/form-alerts";
+import StatusBadge from "@/components/console/status-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
+export type AdminProjectRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  githubUrl: string | null;
+  demoUrl: string | null;
+  hackatimeProjects: string[];
+  aiDeclaration: string | null;
+  thumbnailUrl: string | null;
+  flaggedAt: string | null;
+  flaggedReason: string | null;
+  doubleDipYsws: string | null;
+  doubleDipMatchedOn: string | null;
+  doubleDipCheckedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  journalCount: number;
+  submissionCount: number;
+  user: {
+    id: string;
+    name: string;
+    email: string | null;
+    slackId: string | null;
+    hasFlaggedProject: boolean;
+  };
+  submission: {
+    id: string;
+    status: string;
+    ariPhase: string | null;
+    ariDecision: string | null;
+    forwarded: boolean;
+    ariSendError: string | null;
+    creditsAwarded: number | null;
+    hackatimeHours: number | null;
+    createdAt: string;
+  } | null;
+};
+
+function submissionVariant(status: string) {
+  switch (status) {
+    case "ACCEPTED":
+      return "delivered" as const;
+    case "REJECTED":
+      return "cancelled" as const;
+    case "SUBMITTED":
+      return "in-progress" as const;
+    default:
+      return "pending" as const;
+  }
+}
+
+function FlagControls({ project }: { project: AdminProjectRow }) {
+  const [flagState, flagAction, flagging] = useActionState<
+    AdminFormState,
+    FormData
+  >(flagProjectAction, undefined);
+  const [unflagState, unflagAction, unflagging] = useActionState<
+    AdminFormState,
+    FormData
+  >(unflagProjectAction, undefined);
+  const [reason, setReason] = useState(project.flaggedReason ?? "");
+
+  return (
+    <div className="space-y-2">
+      {project.flaggedAt ? (
+        <form action={unflagAction} className="flex items-center gap-2">
+          <input type="hidden" name="id" value={project.id} />
+          <Button type="submit" variant="outline" size="sm" disabled={unflagging}>
+            {unflagging ? "Clearing…" : "Clear flag"}
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            Flagged{" "}
+            {new Date(project.flaggedAt).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+          </span>
+        </form>
+      ) : (
+        <form action={flagAction} className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="id" value={project.id} />
+          <div className="min-w-40 flex-1">
+            <Input
+              name="reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Reason (optional)"
+              aria-label={`Flag reason for ${project.title}`}
+              className="h-8 text-sm"
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="outline"
+            size="sm"
+            disabled={flagging}
+          >
+            <FlagIcon />
+            {flagging ? "Flagging…" : "Flag"}
+          </Button>
+        </form>
+      )}
+      {(flagState?.error || flagState?.ok || unflagState?.error || unflagState?.ok) && (
+        <FormAlerts
+          error={flagState?.error ?? unflagState?.error}
+          ok={flagState?.ok ?? unflagState?.ok}
+        />
+      )}
+    </div>
+  );
+}
+
+function DoubleDipCell({ project }: { project: AdminProjectRow }) {
+  const [state, formAction, pending] = useActionState<
+    AdminFormState,
+    FormData
+  >(recheckDoubleDipAction, undefined);
+
+  return (
+    <div className="space-y-1">
+      {project.doubleDipYsws ? (
+        <StatusBadge
+          variant="error"
+          label={`Matches ${project.doubleDipYsws}`}
+        />
+      ) : project.doubleDipCheckedAt ? (
+        <StatusBadge variant="active" label="No match" />
+      ) : (
+        <StatusBadge variant="pending" label="Not checked" />
+      )}
+      <form action={formAction}>
+        <input type="hidden" name="id" value={project.id} />
+        <Button
+          type="submit"
+          variant="ghost"
+          size="sm"
+          disabled={pending}
+          className="h-7 px-2 text-xs"
+        >
+          <RefreshCwIcon className={pending ? "animate-spin" : undefined} />
+          {pending ? "Checking…" : "Re-check"}
+        </Button>
+      </form>
+      {state?.ok && <p className="text-xs text-muted-foreground">{state.ok}</p>}
+      {state?.error && (
+        <p className="text-xs text-destructive">{state.error}</p>
+      )}
+    </div>
+  );
+}
+
+export default function AdminProjectsClient({
+  projects,
+  initialFlaggedOnly,
+}: {
+  projects: AdminProjectRow[];
+  initialFlaggedOnly: boolean;
+}) {
+  const [search, setSearch] = useState("");
+  const [flaggedOnly, setFlaggedOnly] = useState(initialFlaggedOnly);
+  const [flaggedUserOnly, setFlaggedUserOnly] = useState(false);
+  const [status, setStatus] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return projects.filter((p) => {
+      if (flaggedOnly && !p.flaggedAt) return false;
+      if (flaggedUserOnly && !p.user.hasFlaggedProject) return false;
+      if (status && (p.submission?.status ?? "") !== status) return false;
+      if (!q) return true;
+      return (
+        p.title.toLowerCase().includes(q) ||
+        p.user.name.toLowerCase().includes(q) ||
+        (p.user.email ?? "").toLowerCase().includes(q) ||
+        p.hackatimeProjects.some((h) => h.toLowerCase().includes(q))
+      );
+    });
+  }, [projects, search, flaggedOnly, flaggedUserOnly, status]);
+
+  return (
+    <Card>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search title, maker or Hackatime project…"
+            aria-label="Search projects"
+            className="min-w-56 flex-1"
+          />
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={flaggedOnly}
+              onChange={(e) => {
+                setFlaggedOnly(e.target.checked);
+                // history.replaceState, not router.replace: a local toggle should
+                // not refetch the whole RSC payload, and overlapping replaces
+                // render a list matching neither state.
+                const url = e.target.checked
+                  ? "/admin/projects?flagged=1"
+                  : "/admin/projects";
+                window.history.replaceState(null, "", url);
+              }}
+              className="size-4"
+            />
+            Flagged only
+          </label>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={flaggedUserOnly}
+              onChange={(e) => setFlaggedUserOnly(e.target.checked)}
+              className="size-4"
+            />
+            Maker has a flagged project
+          </label>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            aria-label="Filter by submission status"
+            className="h-9 rounded-lg border bg-background px-3 text-sm"
+          >
+            <option value="">Any status</option>
+            <option value="SUBMITTED">Submitted</option>
+            <option value="ACCEPTED">Accepted</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
+        </div>
+
+        <p className="text-sm text-muted-foreground">
+          {filtered.length} of {projects.length} shown
+        </p>
+
+        <ul className="grid gap-3" role="list">
+          {filtered.map((p) => (
+            <li
+              key={p.id}
+              className={`rounded-lg border p-4 ${
+                p.flaggedAt ? "border-destructive/40 bg-destructive/5" : ""
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {p.flaggedAt && (
+                      <StatusBadge variant="error" label="Flagged" />
+                    )}
+                    {p.doubleDipYsws && (
+                      <StatusBadge
+                        variant="error"
+                        label={`Double-dip · ${p.doubleDipYsws}`}
+                      />
+                    )}
+                    <h3 className="font-semibold">
+                      <Link
+                        href={`/admin/projects/${p.id}`}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        {p.title}
+                      </Link>
+                    </h3>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {p.user.name}
+                    {p.user.email ? ` · ${p.user.email}` : ""}
+                    {p.user.hasFlaggedProject && !p.flaggedAt
+                      ? " · has another flagged project"
+                      : ""}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {p.hackatimeProjects.length > 0
+                      ? p.hackatimeProjects.join(", ")
+                      : "No Hackatime projects linked"}
+                    {" · "}
+                    {p.journalCount} journal{p.journalCount === 1 ? "" : "s"}
+                    {" · "}
+                    {p.submissionCount} submission
+                    {p.submissionCount === 1 ? "" : "s"}
+                  </p>
+                </div>
+
+                <div className="flex flex-col items-end gap-2">
+                  {p.submission ? (
+                    <>
+                      <StatusBadge
+                        variant={submissionVariant(p.submission.status)}
+                        label={p.submission.status}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {p.submission.forwarded
+                          ? `Ari · ${p.submission.ariPhase ?? "queued"}`
+                          : "Not forwarded"}
+                        {p.submission.hackatimeHours !== null &&
+                          ` · ${p.submission.hackatimeHours}h`}
+                      </p>
+                    </>
+                  ) : (
+                    <StatusBadge variant="pending" label="Never submitted" />
+                  )}
+                  <Button render={<Link href={`/admin/projects/${p.id}`} />} size="sm" variant="outline">
+                    Details
+                  </Button>
+                </div>
+              </div>
+
+              <div className="mt-3 grid gap-3 border-t pt-3 md:grid-cols-2">
+                <FlagControls project={p} />
+                <DoubleDipCell project={p} />
+              </div>
+
+              {p.flaggedReason && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Reason: {p.flaggedReason}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        {filtered.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            No projects match these filters.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

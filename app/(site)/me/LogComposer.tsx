@@ -28,13 +28,17 @@ export default function LogComposer({
     undefined,
   );
 
+  // Remounting ComposerForm on success clears its controlled title/content. Keyed
+  // on the saved row's id, not state.ok — that message repeats across saves, so
+  // the form stays mounted with its old text and submit re-posts a duplicate.
   useEffect(() => {
     if (state?.ok) onSuccess?.();
   }, [state, onSuccess]);
 
   return (
-    <div key={state?.ok ?? "idle"}>
+    <div className="space-y-3">
       <ComposerForm
+        key={state?.savedId ?? "idle"}
         action={action}
         pending={pending}
         error={state?.error}
@@ -43,6 +47,13 @@ export default function LogComposer({
         tall={tall}
         takenLapseIds={takenLapseIds}
       />
+      {/* The saved message is the only confirmation a maker gets — the entry
+          list is ordered newest-first, so a new entry lands above the fold. */}
+      {state?.ok && (
+        <p role="status" className="gl-note">
+          {state.ok}
+        </p>
+      )}
     </div>
   );
 }

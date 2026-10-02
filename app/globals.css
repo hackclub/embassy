@@ -170,6 +170,48 @@
   --radius-3xl: calc(var(--radius) * 2.2);
 
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* ---- Admin console tokens ----
+     Shared across every console page so pills, badges, cards and the sticky
+     bulk bar speak the same language.
+
+     Status pairs are `fg` on `bg` at >= 4.5:1 contrast (WCAG AA for body
+     text), with `dot` reserved for the small status indicator. Keep the two
+     together when adding a status: a pill is only readable as a pair. */
+  --color-status-neutral-fg: oklch(0.37 0.01 260);
+  --color-status-neutral-bg: oklch(0.97 0.003 260);
+  --color-status-neutral-border: oklch(0.88 0.005 260);
+  --color-status-neutral-dot: oklch(0.52 0.01 260);
+
+  --color-status-info-fg: oklch(0.42 0.11 250);
+  --color-status-info-bg: oklch(0.96 0.02 250);
+  --color-status-info-border: oklch(0.85 0.06 250);
+  --color-status-info-dot: oklch(0.55 0.14 250);
+
+  --color-status-success-fg: oklch(0.4 0.09 160);
+  --color-status-success-bg: oklch(0.96 0.03 160);
+  --color-status-success-border: oklch(0.85 0.07 160);
+  --color-status-success-dot: oklch(0.55 0.12 160);
+
+  --color-status-warning-fg: oklch(0.44 0.11 70);
+  --color-status-warning-bg: oklch(0.97 0.04 80);
+  --color-status-warning-border: oklch(0.87 0.08 80);
+  --color-status-warning-dot: oklch(0.62 0.14 65);
+
+  --color-status-danger-fg: oklch(0.45 0.16 25);
+  --color-status-danger-bg: oklch(0.96 0.03 25);
+  --color-status-danger-border: oklch(0.87 0.07 25);
+  --color-status-danger-dot: oklch(0.58 0.19 25);
+
+  /* Single elevation level. Anything that needs to float over the page
+     (sticky bar, drawer, dialog) uses this; nothing invents its own shadow. */
+  --shadow-console: 0 1px 2px 0 oklch(0 0 0 / 0.05),
+    0 4px 12px -2px oklch(0 0 0 / 0.08);
+
+  /* Spacing: Tailwind's 4px scale already gives 4/8/12/16/24/32 as
+     p-1 / p-2 / p-3 / p-4 / p-6 / p-8. These two aren't on that grid. */
+  --spacing-console-bar: 3.5rem;
+  --spacing-console-row: 2.25rem;
 }
 
 /* ---- Embassy Pixel theme (the /me section, ported from site2026) ---- */
@@ -355,289 +397,6 @@ body {
 
   background: #002d18;
   color: var(--govuk-white);
-}
-
-/* ---- Landing page header band ----
-   A flat dark-cream strip. Kept as its own element rather than a background
-   on the hero so the band stays a distinct strip at the top of the page, with
-   a height independent of the hero's own min-height. */
-.embassy-header {
-  /* Same colour as the tilted bars in --embassy-rows (ink at 7% over the page
-     cream): a barely-darker cream band, not a tan one. */
-  width: 100%;
-  height: clamp(28px, 4vw, 52px);
-  background-color: rgba(23, 21, 47, 0.07);
-}
-/* ---- Embassy landing page (pixel-ey: Departure Mono throughout) ---- */
-.embassy-home {
-  --embassy-ink: #17152f;
-  --embassy-purple: #006b3f;
-  --embassy-lilac: #e9d7ff;
-  --embassy-yellow: #ffee55;
-  position: relative;
-  overflow: hidden;
-  /* Cream page ground. The tilted row texture lives in --embassy-rows and is
-     opted into by the one section that wants it (#how), so the hero and the
-     other bands stay flat cream. */
-  background-color: #fffbf1;
-  color: var(--embassy-ink);
-  font-family: var(--font-departure), "Departure Mono", monospace;
-  image-rendering: pixelated;
-
-  /* The rows: near-vertical with a clear lean (80deg is 10deg off vertical),
-     drawn as hard stop pairs so the edges stay crisp instead of fading like a
-     soft gradient would. Only the background-image, so it composites over the
-     cream ground without needing a second layer. */
-  --embassy-rows: repeating-linear-gradient(
-    80deg,
-    rgba(23, 21, 47, 0.07) 0,
-    rgba(23, 21, 47, 0.07) 22px,
-    rgba(23, 21, 47, 0) 22px,
-    rgba(23, 21, 47, 0) 68px
-  );
-}
-.embassy-grain {
-  position: fixed;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  opacity: .1;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
-}
-/* Flat cream: the tilted rows deliberately start below the hero. */
-.embassy-hero { min-height: min(920px, 100svh); position: relative; overflow: hidden; padding: 28px 5vw 34px; color: var(--embassy-ink); background: #fffbf1; }
-.embassy-hero::before { content: ""; position: absolute; inset: 0; opacity: .12; background-image: linear-gradient(rgba(23,21,47,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(23,21,47,.12) 1px, transparent 1px); background-size: 34px 34px; mask-image: linear-gradient(90deg, #000, transparent 80%); }
-.embassy-hero__content { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); gap: clamp(24px, 4vw, 60px); align-items: center; max-width: 1220px; margin: 10vh auto 0; }
-.embassy-hero h1 { max-width: 780px; margin: 18px 0 28px; margin-left: -0.07em; /* optical align: Departure Mono "E" bearing vs body "B" */ font-family: var(--font-departure), "Departure Mono", monospace; font-weight: 400; font-size: clamp(4rem, 9vw, 8rem); line-height: .9; letter-spacing: 0; color: var(--embassy-ink); text-shadow: 4px 4px 0 rgba(23,21,47,.12); }
-.embassy-hero__intro { max-width: 620px; margin-top: 20px; color: rgba(23,21,47,.85); font-family: var(--font-departure), "Departure Mono", monospace; font-size: clamp(1.1rem, 1.8vw, 1.6rem); line-height: 1.4; }
-.embassy-hero__art { position: relative; display: flex; justify-content: flex-end; align-items: center; min-height: 500px; }
-.embassy-hero__art img { position: relative; z-index: 1; width: min(100%, 380px); height: auto; image-rendering: pixelated; filter: drop-shadow(18px 25px 0 rgba(0,0,0,.3)); }
-/* Flight wrapper for the hero passport intro. `width: fit-content`
-   shrink-wraps the image so the art column sizes exactly as it did when the
-   <img> was its direct flex child; the z-index lifts the tile above the hero
-   copy while it travels across it on the way in. */
-.embassy-hero__passport-fly { display: block; width: fit-content; max-width: 100%; position: relative; z-index: 2; }
-/* Centred CTA under the hero copy. `.start-now` is the GOV.UK button already
-   used elsewhere; only the placement and the departure-mono face are new here,
-   so it matches the rest of the page's type. Sits inside the hero but below
-   .embassy-hero__content, which is the z-index:1 layer the art needs. */
-.embassy-hero__cta { position: relative; z-index: 1; display: flex; justify-content: center; margin-top: clamp(28px, 4vh, 52px); }
-.embassy-hero__cta .start-now { font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.35rem; padding: 0.7rem 2.2rem 0.5rem; text-decoration: none; }
-/* ---- Embassy photo strip (placeholders) ---- */
-.embassy-photos { position: relative; padding: clamp(48px, 6vw, 90px) 5vw clamp(56px, 6vw, 96px); overflow: visible; }
-.embassy-photos__heading { max-width: 1400px; margin: 0 auto clamp(28px, 4vw, 54px); font-family: var(--font-departure), "Departure Mono", monospace; font-weight: 400; font-size: clamp(2.5rem, 5.5vw, 5rem); line-height: .95; }
-.embassy-photos__heading span { color: var(--embassy-purple); }
-.embassy-photos__strip { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0; max-width: 1400px; margin: 0 auto; }
-.embassy-photo { position: relative; margin: 0; flex: 0 0 clamp(240px, 26vw, 340px); min-width: 0; transition: transform .25s ease; }
-.embassy-photo + .embassy-photo { margin-left: calc(clamp(30px, 5vw, 70px) * -1); }
-.embassy-photo:nth-child(1) { transform: rotate(-5deg); z-index: 1; }
-.embassy-photo:nth-child(2) { transform: rotate(4deg) translateY(18px); z-index: 2; }
-.embassy-photo:nth-child(3) { transform: rotate(-3deg) translateY(-8px); z-index: 3; }
-.embassy-photo:nth-child(4) { transform: rotate(4.5deg) translateY(14px); z-index: 2; }
-.embassy-photo:nth-child(5) { transform: rotate(-4.5deg); z-index: 1; }
-.embassy-photo__frame { aspect-ratio: 4 / 3; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #fff; border: 3px solid var(--embassy-ink); border-radius: 0; box-shadow: 6px 6px 0 rgba(23,21,47,.9); transition: transform .25s ease; cursor: pointer; }
-.embassy-photo__label { font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.5rem; font-weight: 400; line-height: 1; }
-.embassy-photo__hint { font-family: var(--font-departure), "Departure Mono", monospace; font-size: 0.85rem; opacity: .6; }
-.embassy-photo:hover, .embassy-photo:focus-within { z-index: 10; transform: rotate(0deg) scale(1.25); }
-.embassy-section { position: relative; padding: clamp(72px, 10vw, 150px) 5vw; }
-.embassy-section__body { max-width: 1080px; margin: auto; }
-.embassy-two-col { display: grid; grid-template-columns: .85fr 1fr; gap: clamp(40px, 10vw, 150px); align-items: start; }
-.embassy-section h2 { margin: 0; font-family: var(--font-departure), "Departure Mono", monospace; font-weight: 400; font-size: clamp(3.4rem, 7vw, 7rem); line-height: .95; letter-spacing: 0; }
-.embassy-section h2 span { color: var(--embassy-purple); }
-.embassy-section p { max-width: 560px; margin: 0 0 20px; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.05rem; line-height: 1.55; }
-.embassy-lede { font-size: clamp(1.2rem, 2vw, 1.7rem) !important; line-height: 1.35 !important; }
-/* Every band keeps the cream it always painted. The tilted rows are opted into
-   separately, by #how alone. */
-.embassy-section, .embassy-section--cream, .embassy-section--ink, .embassy-section--yellow, .embassy-section--lavender, .embassy-section--white, .embassy-photos { color: var(--embassy-ink); background: #fffbf1; }
-/* The rows live only in "How it works". Declared after the rule above so it
-   wins on `background`, and scoped to the id so no other band picks it up.
-   The 10px rules above and below bracket the section against its neighbours:
-   far heavier than the 1px row separators used to be, but well under the 22px
-   tilted bars inside it, so the bars stay the loudest thing on the section.
-   Same ink and alpha as those bars, so the two read as one texture at two
-   weights rather than as two different treatments. */
-.embassy-section#how {
-  background-color: #fffbf1;
-  background-image: var(--embassy-rows);
-  /* Clip the bars to the padding box. By default a background paints under the
-     border, and these rules are only 7% opaque — so without this the tilted
-     bars showed through them and the "solid" edges came out striped. */
-  background-clip: padding-box;
-  border-top: 10px solid rgba(23, 21, 47, 0.07);
-  border-bottom: 10px solid rgba(23, 21, 47, 0.07);
-}
-/* No rules between the steps — same treatment as the FAQ. Row and column gaps
-   carry the separation instead. */
-.embassy-steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 34px; margin-top: 64px; }
-.embassy-step { display: grid; grid-template-columns: 45px 1fr; gap: 14px; padding: 23px 0 25px; }
-.embassy-home a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; text-decoration-color: currentColor; }
-.embassy-home a:hover { text-decoration-thickness: 2.5px; }
-.embassy-home a:focus-visible { outline: 3px solid var(--embassy-purple); outline-offset: 2px; border-radius: 0; }
-.embassy-step__number { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 26px; border-radius: 0; background: var(--embassy-ink); color: var(--embassy-yellow); font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.05rem; font-weight: 400; line-height: 1; box-shadow: 3px 3px 0 rgba(23,21,47,.25); }
-.embassy-step h3 { margin: 0 0 8px; font-family: var(--font-departure), "Departure Mono", monospace; font-weight: 400; font-size: 1.6rem; line-height: 1.05; }
-.embassy-step p { margin: 0; color: rgba(23,21,47,.9); font-size: 1rem; }
-/* No rules between questions — the FAQ is a plain list of collapsible rows, so
-   the gaps do the separating. `gap` keeps the rhythm once the borders are gone;
-   without it the rows would touch and read as one block. */
-.embassy-faqs { display: flex; flex-direction: column; }
-.embassy-section#faq h2 { font-size: clamp(2.5rem, 4.5vw, 4rem); }
-/* Placeholder for the passport/ID spread — images land under this heading. */
-/* This heading is a long single run ("passport, ID, stickers and so much other
-   stuff"), so it gets the smaller scale the FAQ uses plus a measure cap —
-   otherwise a long unbroken monospace line overflows the 1080px body width.
-   `text-wrap: balance` then keeps the wrapped lines even. */
-.embassy-section--passport { padding-bottom: clamp(72px, 9vw, 130px); }
-/* Thick rule under the passport section, separating it from the photo band
-   below. Same ink-at-7% as the tilted bars (and the rules bracketing "How it
-   works"), but a heavier 16px weight so it reads as the stronger of the two
-   section breaks — still under the 22px tilted bars. */
-.embassy-section--passport {
-  border-bottom: 16px solid rgba(23, 21, 47, 0.07);
-}
-/* Left-aligned like the other section headings. `.embassy-section__body` centres
-   itself with `margin: auto` but that only centres the box, not the text, so
-   the heading would already sit left — this makes that explicit and drops the
-   measure cap's effect on alignment. */
-.embassy-section--passport h2 { font-size: clamp(2.2rem, 4.2vw, 3.6rem); max-width: 22ch; text-align: left; text-wrap: balance; }
-/* ---- Passport/ID item spread: unevenly scattered, gently floating tiles ----
-   Not a neat row. Tiles are wrapped by a flex row for even horizontal
-   distribution, but each carries its own resting offset (--nudge-x/y) and sits
-   at its own height, so the line they form is visibly broken up.
-
-   The drift is a single keyframe translating on both axes. Because each tile
-   gets a different duration and a negative animation-delay, the tiles are out
-   of phase with each other, so they never rise and fall together — that phase
-   spread is what sells the floating. The delay is negative on purpose: a
-   positive delay would leave every tile sitting still at its start pose for the
-   first several seconds, then all begin moving at the same moment. */
-.embassy-items {
-  display: flex;
-  flex-wrap: wrap;
-  /* `align-items: center` would put every tile's centre on one shared line,
-     which is exactly the aligned look we are avoiding. Top-aligning lets each
-     tile's own --nudge-y decide where it sits. */
-  align-items: flex-start;
-  justify-content: space-evenly;
-  gap: clamp(40px, 6vw, 78px);
-  margin-top: clamp(40px, 6vw, 76px);
-  /* Headroom for the largest vertical nudge plus the drift swing, so a nudged
-     tile is never clipped by the next band and has room to travel. */
-  padding: clamp(40px, 6vw, 80px) 0 clamp(56px, 8vw, 104px);
-}
-.embassy-item {
-  position: relative;
-  display: block;
-  flex: 0 1 auto;
-  /* Per-tile size, scaled down on narrow viewports by the clamp so the row
-     still wraps sensibly on a phone. */
-  width: min(var(--size, 150px), 34vw);
-  /* The tile is the hover/focus target for the tooltip, so it must not be the
-     image itself — the tooltip needs a wrapper to anchor to. */
-  transform: translate(var(--nudge-x, 0px), var(--nudge-y, 0px))
-             rotate(var(--tilt, 0deg));
-  animation: embassy-bump var(--dur, 7s) ease-in-out infinite;
-  animation-delay: var(--delay, 0s);
-  /* Only the hover scale transitions. Leaving `transform` out of `transition`
-     keeps the keyframe animation from being fought over on hover. */
-  transition: scale .25s ease;
-  will-change: transform;
-}
-@keyframes embassy-bump {
-  0%, 100% { transform: translate(var(--nudge-x, 0px), var(--nudge-y, 0px)) rotate(var(--tilt, 0deg)); }
-  50%      { transform: translate(calc(var(--nudge-x, 0px) + var(--drift-x, 0px)), calc(var(--nudge-y, 0px) + var(--drift-y, 0px))) rotate(calc(var(--tilt, 0deg) * -0.6)); }
-}
-.embassy-item img {
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: pixelated;
-  filter: drop-shadow(6px 8px 0 rgba(23, 21, 47, .22));
-}
-/* Pausing on hover/focus stops the tile sliding out from under the cursor while
-   its tooltip is open, which would otherwise read as the tooltip flickering. */
-.embassy-item:hover, .embassy-item:focus-within {
-  animation-play-state: paused;
-  scale: 1.07;
-  z-index: 2;
-}
-/* Reduced motion: hold each tile at its resting offset and tilt — still
-   scattered, just not moving. `animation: none` alone would discard the
-   transform entirely and snap everything onto one aligned line. */
-@media (prefers-reduced-motion: reduce) {
-  .embassy-item { animation: none; }
-}
-/* Tooltip: reuses the What-is popup's ink panel treatment so the two read as
-   one system. Anchored above the tile and centred, so a row of them all pops
-   the same way rather than drifting with each tile's width. */
-.embassy-item__tip {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 12px);
-  z-index: 20;
-  width: max-content;
-  max-width: 240px;
-  padding: 8px 10px 7px;
-  border: 3px solid var(--embassy-ink);
-  background: var(--embassy-ink);
-  color: #fffbf1;
-  font-family: var(--font-departure), "Departure Mono", monospace;
-  font-size: .85rem;
-  line-height: 1.35;
-  text-align: center;
-  box-shadow: 5px 5px 0 rgba(23, 21, 47, .3);
-  opacity: 0;
-  visibility: hidden;
-  transform: translate(-50%, 4px);
-  transition: opacity .15s ease, transform .15s ease, visibility .15s;
-  pointer-events: none;
-}
-/* The little tail, pointing down at the tile. */
-.embassy-item__tip::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  margin-left: -7px;
-  border: 7px solid transparent;
-  border-top-color: var(--embassy-ink);
-}
-.embassy-item:hover .embassy-item__tip,
-.embassy-item:focus-within .embassy-item__tip {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
-  pointer-events: auto;
-}
-.embassy-faqs details { padding: 14px 0; }
-.embassy-faqs summary { display: grid; grid-template-columns: 40px 1fr 24px; gap: 10px; align-items: center; padding: 26px 0; cursor: pointer; list-style: none; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.45rem; line-height: 1.1; }
-.embassy-faqs summary::-webkit-details-marker { display: none; }
-.embassy-faqs summary > span { color: #006b3f; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.1rem; font-weight: 400; }
-.embassy-faqs summary b { font-size: 1.6rem; font-weight: 400; text-align: right; transition: transform .2s ease; }
-.embassy-faqs details[open] summary b { transform: rotate(45deg); }
-.embassy-faqs details p { margin: 0 0 30px 40px; max-width: 570px; color: rgba(23,21,47,.85); }
-/* ---- Embassy What-is (?) popups ---- */
-.embassy-whatis { position: relative; display: inline-block; }
-.embassy-whatis__trigger { display: inline-flex; align-items: center; gap: 2px; border: 2px solid rgba(23,21,47,.5); border-radius: 0; padding: 0 8px; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.1em; font-weight: 400; line-height: 1.4; text-decoration: none !important; white-space: nowrap; cursor: pointer; background: transparent; color: inherit; }
-.embassy-whatis__trigger:hover, .embassy-whatis:focus-within .embassy-whatis__trigger { background: var(--embassy-ink); color: #fffbf1; border-color: var(--embassy-ink); }
-.embassy-whatis__popup { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 20; width: max-content; max-width: min(280px, 70vw); padding: 12px 12px 10px; border: 3px solid var(--embassy-ink); border-radius: 0; background: var(--embassy-ink); color: #fffbf1; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 0.95rem; line-height: 1.5; box-shadow: 6px 6px 0 rgba(23,21,47,.35); opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity .15s ease, transform .15s ease, visibility .15s; pointer-events: none; }
-.embassy-whatis__popup::after { content: ""; position: absolute; top: 100%; left: 22px; border: 7px solid transparent; border-top-color: var(--embassy-ink); }
-.embassy-whatis:hover .embassy-whatis__popup, .embassy-whatis:focus-within .embassy-whatis__popup { opacity: 1; visibility: visible; transform: translateY(0); pointer-events: auto; }
-.embassy-whatis__popup a { color: var(--embassy-yellow) !important; font-weight: 700; }
-.embassy-whatis__text { display: block; margin: 0 0 8px !important; color: #fffbf1 !important; font-size: 0.95rem !important; }
-@media (max-width: 760px) {
-  .embassy-hero { min-height: auto; padding-bottom: 90px; }
-  .embassy-hero__content, .embassy-two-col { grid-template-columns: 1fr; }
-  .embassy-hero__content { margin-top: 75px; }
-  .embassy-hero__art { min-height: 390px; margin-top: 8px; }
-  .embassy-hero__art img { width: min(78vw, 350px); }
-  .embassy-steps { grid-template-columns: 1fr; margin-top: 42px; }
-  .embassy-photos__strip { flex-wrap: wrap; gap: 16px; }
-  .embassy-photo { flex: 1 1 40%; }
-  .embassy-photo + .embassy-photo { margin-left: 0; }
-}
-.start-now--green:focus-visible {
-  color: var(--govuk-black);
 }
 
 /* ---- GOV.UK inset card ---- */

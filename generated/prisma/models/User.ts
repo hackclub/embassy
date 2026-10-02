@@ -49,6 +49,7 @@ export type UserMinAggregateOutputType = {
   hackatimeUid: string | null
   hackatimeLinkedAt: Date | null
   hackatimeTokenEncrypted: string | null
+  hackatimeGithubUsername: string | null
   lapseUid: string | null
   lapseLinkedAt: Date | null
   lapseTokenEncrypted: string | null
@@ -57,6 +58,7 @@ export type UserMinAggregateOutputType = {
   lastName: string | null
   birthdate: Date | null
   addressLine1: string | null
+  addressLine2: string | null
   addressCity: string | null
   addressState: string | null
   addressPostal: string | null
@@ -82,6 +84,7 @@ export type UserMaxAggregateOutputType = {
   hackatimeUid: string | null
   hackatimeLinkedAt: Date | null
   hackatimeTokenEncrypted: string | null
+  hackatimeGithubUsername: string | null
   lapseUid: string | null
   lapseLinkedAt: Date | null
   lapseTokenEncrypted: string | null
@@ -90,6 +93,7 @@ export type UserMaxAggregateOutputType = {
   lastName: string | null
   birthdate: Date | null
   addressLine1: string | null
+  addressLine2: string | null
   addressCity: string | null
   addressState: string | null
   addressPostal: string | null
@@ -115,6 +119,7 @@ export type UserCountAggregateOutputType = {
   hackatimeUid: number
   hackatimeLinkedAt: number
   hackatimeTokenEncrypted: number
+  hackatimeGithubUsername: number
   lapseUid: number
   lapseLinkedAt: number
   lapseTokenEncrypted: number
@@ -123,6 +128,7 @@ export type UserCountAggregateOutputType = {
   lastName: number
   birthdate: number
   addressLine1: number
+  addressLine2: number
   addressCity: number
   addressState: number
   addressPostal: number
@@ -158,6 +164,7 @@ export type UserMinAggregateInputType = {
   hackatimeUid?: true
   hackatimeLinkedAt?: true
   hackatimeTokenEncrypted?: true
+  hackatimeGithubUsername?: true
   lapseUid?: true
   lapseLinkedAt?: true
   lapseTokenEncrypted?: true
@@ -166,6 +173,7 @@ export type UserMinAggregateInputType = {
   lastName?: true
   birthdate?: true
   addressLine1?: true
+  addressLine2?: true
   addressCity?: true
   addressState?: true
   addressPostal?: true
@@ -191,6 +199,7 @@ export type UserMaxAggregateInputType = {
   hackatimeUid?: true
   hackatimeLinkedAt?: true
   hackatimeTokenEncrypted?: true
+  hackatimeGithubUsername?: true
   lapseUid?: true
   lapseLinkedAt?: true
   lapseTokenEncrypted?: true
@@ -199,6 +208,7 @@ export type UserMaxAggregateInputType = {
   lastName?: true
   birthdate?: true
   addressLine1?: true
+  addressLine2?: true
   addressCity?: true
   addressState?: true
   addressPostal?: true
@@ -224,6 +234,7 @@ export type UserCountAggregateInputType = {
   hackatimeUid?: true
   hackatimeLinkedAt?: true
   hackatimeTokenEncrypted?: true
+  hackatimeGithubUsername?: true
   lapseUid?: true
   lapseLinkedAt?: true
   lapseTokenEncrypted?: true
@@ -232,6 +243,7 @@ export type UserCountAggregateInputType = {
   lastName?: true
   birthdate?: true
   addressLine1?: true
+  addressLine2?: true
   addressCity?: true
   addressState?: true
   addressPostal?: true
@@ -344,6 +356,7 @@ export type UserGroupByOutputType = {
   hackatimeUid: string | null
   hackatimeLinkedAt: Date | null
   hackatimeTokenEncrypted: string | null
+  hackatimeGithubUsername: string | null
   lapseUid: string | null
   lapseLinkedAt: Date | null
   lapseTokenEncrypted: string | null
@@ -352,6 +365,7 @@ export type UserGroupByOutputType = {
   lastName: string | null
   birthdate: Date | null
   addressLine1: string | null
+  addressLine2: string | null
   addressCity: string | null
   addressState: string | null
   addressPostal: string | null
@@ -400,6 +414,7 @@ export type UserWhereInput = {
   hackatimeUid?: Prisma.StringNullableFilter<"User"> | string | null
   hackatimeLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   hackatimeTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
+  hackatimeGithubUsername?: Prisma.StringNullableFilter<"User"> | string | null
   lapseUid?: Prisma.StringNullableFilter<"User"> | string | null
   lapseLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   lapseTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
@@ -408,6 +423,7 @@ export type UserWhereInput = {
   lastName?: Prisma.StringNullableFilter<"User"> | string | null
   birthdate?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   addressLine1?: Prisma.StringNullableFilter<"User"> | string | null
+  addressLine2?: Prisma.StringNullableFilter<"User"> | string | null
   addressCity?: Prisma.StringNullableFilter<"User"> | string | null
   addressState?: Prisma.StringNullableFilter<"User"> | string | null
   addressPostal?: Prisma.StringNullableFilter<"User"> | string | null
@@ -427,9 +443,12 @@ export type UserWhereInput = {
   raffleDrawsWon?: Prisma.RaffleDrawListRelationFilter
   creditTransactions?: Prisma.CreditTransactionListRelationFilter
   shopOrders?: Prisma.ShopOrderListRelationFilter
+  fulfilledShopOrders?: Prisma.ShopOrderListRelationFilter
+  cancelledShopOrders?: Prisma.ShopOrderListRelationFilter
   submissions?: Prisma.SubmissionListRelationFilter
   votes?: Prisma.VoteListRelationFilter
   projects?: Prisma.ProjectListRelationFilter
+  flaggedProjects?: Prisma.ProjectListRelationFilter
   journalEntries?: Prisma.JournalEntryListRelationFilter
 }
 
@@ -448,6 +467,7 @@ export type UserOrderByWithRelationInput = {
   hackatimeUid?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeGithubUsername?: Prisma.SortOrderInput | Prisma.SortOrder
   lapseUid?: Prisma.SortOrderInput | Prisma.SortOrder
   lapseLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -456,6 +476,7 @@ export type UserOrderByWithRelationInput = {
   lastName?: Prisma.SortOrderInput | Prisma.SortOrder
   birthdate?: Prisma.SortOrderInput | Prisma.SortOrder
   addressLine1?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressLine2?: Prisma.SortOrderInput | Prisma.SortOrder
   addressCity?: Prisma.SortOrderInput | Prisma.SortOrder
   addressState?: Prisma.SortOrderInput | Prisma.SortOrder
   addressPostal?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -475,9 +496,12 @@ export type UserOrderByWithRelationInput = {
   raffleDrawsWon?: Prisma.RaffleDrawOrderByRelationAggregateInput
   creditTransactions?: Prisma.CreditTransactionOrderByRelationAggregateInput
   shopOrders?: Prisma.ShopOrderOrderByRelationAggregateInput
+  fulfilledShopOrders?: Prisma.ShopOrderOrderByRelationAggregateInput
+  cancelledShopOrders?: Prisma.ShopOrderOrderByRelationAggregateInput
   submissions?: Prisma.SubmissionOrderByRelationAggregateInput
   votes?: Prisma.VoteOrderByRelationAggregateInput
   projects?: Prisma.ProjectOrderByRelationAggregateInput
+  flaggedProjects?: Prisma.ProjectOrderByRelationAggregateInput
   journalEntries?: Prisma.JournalEntryOrderByRelationAggregateInput
 }
 
@@ -500,6 +524,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
   hackatimeLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   hackatimeTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
+  hackatimeGithubUsername?: Prisma.StringNullableFilter<"User"> | string | null
   lapseLinkedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   lapseTokenEncrypted?: Prisma.StringNullableFilter<"User"> | string | null
   creditsBalance?: Prisma.IntFilter<"User"> | number
@@ -507,6 +532,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   lastName?: Prisma.StringNullableFilter<"User"> | string | null
   birthdate?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   addressLine1?: Prisma.StringNullableFilter<"User"> | string | null
+  addressLine2?: Prisma.StringNullableFilter<"User"> | string | null
   addressCity?: Prisma.StringNullableFilter<"User"> | string | null
   addressState?: Prisma.StringNullableFilter<"User"> | string | null
   addressPostal?: Prisma.StringNullableFilter<"User"> | string | null
@@ -526,9 +552,12 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   raffleDrawsWon?: Prisma.RaffleDrawListRelationFilter
   creditTransactions?: Prisma.CreditTransactionListRelationFilter
   shopOrders?: Prisma.ShopOrderListRelationFilter
+  fulfilledShopOrders?: Prisma.ShopOrderListRelationFilter
+  cancelledShopOrders?: Prisma.ShopOrderListRelationFilter
   submissions?: Prisma.SubmissionListRelationFilter
   votes?: Prisma.VoteListRelationFilter
   projects?: Prisma.ProjectListRelationFilter
+  flaggedProjects?: Prisma.ProjectListRelationFilter
   journalEntries?: Prisma.JournalEntryListRelationFilter
 }, "id" | "email" | "slackId" | "hcaId" | "hackatimeUid" | "lapseUid">
 
@@ -547,6 +576,7 @@ export type UserOrderByWithAggregationInput = {
   hackatimeUid?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
+  hackatimeGithubUsername?: Prisma.SortOrderInput | Prisma.SortOrder
   lapseUid?: Prisma.SortOrderInput | Prisma.SortOrder
   lapseLinkedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -555,6 +585,7 @@ export type UserOrderByWithAggregationInput = {
   lastName?: Prisma.SortOrderInput | Prisma.SortOrder
   birthdate?: Prisma.SortOrderInput | Prisma.SortOrder
   addressLine1?: Prisma.SortOrderInput | Prisma.SortOrder
+  addressLine2?: Prisma.SortOrderInput | Prisma.SortOrder
   addressCity?: Prisma.SortOrderInput | Prisma.SortOrder
   addressState?: Prisma.SortOrderInput | Prisma.SortOrder
   addressPostal?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -588,6 +619,7 @@ export type UserScalarWhereWithAggregatesInput = {
   hackatimeUid?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   hackatimeLinkedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   hackatimeTokenEncrypted?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  hackatimeGithubUsername?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   lapseUid?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   lapseLinkedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   lapseTokenEncrypted?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
@@ -596,6 +628,7 @@ export type UserScalarWhereWithAggregatesInput = {
   lastName?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   birthdate?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   addressLine1?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  addressLine2?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   addressCity?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   addressState?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   addressPostal?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
@@ -621,6 +654,7 @@ export type UserCreateInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -629,6 +663,7 @@ export type UserCreateInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -648,9 +683,12 @@ export type UserCreateInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -669,6 +707,7 @@ export type UserUncheckedCreateInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -677,6 +716,7 @@ export type UserUncheckedCreateInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -696,9 +736,12 @@ export type UserUncheckedCreateInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -717,6 +760,7 @@ export type UserUpdateInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -725,6 +769,7 @@ export type UserUpdateInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -744,9 +789,12 @@ export type UserUpdateInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -765,6 +813,7 @@ export type UserUncheckedUpdateInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -773,6 +822,7 @@ export type UserUncheckedUpdateInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -792,9 +842,12 @@ export type UserUncheckedUpdateInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -813,6 +866,7 @@ export type UserCreateManyInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -821,6 +875,7 @@ export type UserCreateManyInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -846,6 +901,7 @@ export type UserUpdateManyMutationInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -854,6 +910,7 @@ export type UserUpdateManyMutationInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -879,6 +936,7 @@ export type UserUncheckedUpdateManyInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -887,6 +945,7 @@ export type UserUncheckedUpdateManyInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -912,6 +971,7 @@ export type UserCountOrderByAggregateInput = {
   hackatimeUid?: Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrder
+  hackatimeGithubUsername?: Prisma.SortOrder
   lapseUid?: Prisma.SortOrder
   lapseLinkedAt?: Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrder
@@ -920,6 +980,7 @@ export type UserCountOrderByAggregateInput = {
   lastName?: Prisma.SortOrder
   birthdate?: Prisma.SortOrder
   addressLine1?: Prisma.SortOrder
+  addressLine2?: Prisma.SortOrder
   addressCity?: Prisma.SortOrder
   addressState?: Prisma.SortOrder
   addressPostal?: Prisma.SortOrder
@@ -949,6 +1010,7 @@ export type UserMaxOrderByAggregateInput = {
   hackatimeUid?: Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrder
+  hackatimeGithubUsername?: Prisma.SortOrder
   lapseUid?: Prisma.SortOrder
   lapseLinkedAt?: Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrder
@@ -957,6 +1019,7 @@ export type UserMaxOrderByAggregateInput = {
   lastName?: Prisma.SortOrder
   birthdate?: Prisma.SortOrder
   addressLine1?: Prisma.SortOrder
+  addressLine2?: Prisma.SortOrder
   addressCity?: Prisma.SortOrder
   addressState?: Prisma.SortOrder
   addressPostal?: Prisma.SortOrder
@@ -982,6 +1045,7 @@ export type UserMinOrderByAggregateInput = {
   hackatimeUid?: Prisma.SortOrder
   hackatimeLinkedAt?: Prisma.SortOrder
   hackatimeTokenEncrypted?: Prisma.SortOrder
+  hackatimeGithubUsername?: Prisma.SortOrder
   lapseUid?: Prisma.SortOrder
   lapseLinkedAt?: Prisma.SortOrder
   lapseTokenEncrypted?: Prisma.SortOrder
@@ -990,6 +1054,7 @@ export type UserMinOrderByAggregateInput = {
   lastName?: Prisma.SortOrder
   birthdate?: Prisma.SortOrder
   addressLine1?: Prisma.SortOrder
+  addressLine2?: Prisma.SortOrder
   addressCity?: Prisma.SortOrder
   addressState?: Prisma.SortOrder
   addressPostal?: Prisma.SortOrder
@@ -1178,10 +1243,26 @@ export type UserUpdateOneRequiredWithoutVotesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutVotesInput, Prisma.UserUpdateWithoutVotesInput>, Prisma.UserUncheckedUpdateWithoutVotesInput>
 }
 
+export type UserCreateNestedOneWithoutFlaggedProjectsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutFlaggedProjectsInput, Prisma.UserUncheckedCreateWithoutFlaggedProjectsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutFlaggedProjectsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
 export type UserCreateNestedOneWithoutProjectsInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutProjectsInput, Prisma.UserUncheckedCreateWithoutProjectsInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutProjectsInput
   connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneWithoutFlaggedProjectsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutFlaggedProjectsInput, Prisma.UserUncheckedCreateWithoutFlaggedProjectsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutFlaggedProjectsInput
+  upsert?: Prisma.UserUpsertWithoutFlaggedProjectsInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutFlaggedProjectsInput, Prisma.UserUpdateWithoutFlaggedProjectsInput>, Prisma.UserUncheckedUpdateWithoutFlaggedProjectsInput>
 }
 
 export type UserUpdateOneRequiredWithoutProjectsNestedInput = {
@@ -1256,12 +1337,44 @@ export type UserCreateNestedOneWithoutShopOrdersInput = {
   connect?: Prisma.UserWhereUniqueInput
 }
 
+export type UserCreateNestedOneWithoutFulfilledShopOrdersInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutFulfilledShopOrdersInput, Prisma.UserUncheckedCreateWithoutFulfilledShopOrdersInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutFulfilledShopOrdersInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserCreateNestedOneWithoutCancelledShopOrdersInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCancelledShopOrdersInput, Prisma.UserUncheckedCreateWithoutCancelledShopOrdersInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCancelledShopOrdersInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
 export type UserUpdateOneRequiredWithoutShopOrdersNestedInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutShopOrdersInput, Prisma.UserUncheckedCreateWithoutShopOrdersInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutShopOrdersInput
   upsert?: Prisma.UserUpsertWithoutShopOrdersInput
   connect?: Prisma.UserWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutShopOrdersInput, Prisma.UserUpdateWithoutShopOrdersInput>, Prisma.UserUncheckedUpdateWithoutShopOrdersInput>
+}
+
+export type UserUpdateOneWithoutFulfilledShopOrdersNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutFulfilledShopOrdersInput, Prisma.UserUncheckedCreateWithoutFulfilledShopOrdersInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutFulfilledShopOrdersInput
+  upsert?: Prisma.UserUpsertWithoutFulfilledShopOrdersInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutFulfilledShopOrdersInput, Prisma.UserUpdateWithoutFulfilledShopOrdersInput>, Prisma.UserUncheckedUpdateWithoutFulfilledShopOrdersInput>
+}
+
+export type UserUpdateOneWithoutCancelledShopOrdersNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCancelledShopOrdersInput, Prisma.UserUncheckedCreateWithoutCancelledShopOrdersInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCancelledShopOrdersInput
+  upsert?: Prisma.UserUpsertWithoutCancelledShopOrdersInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutCancelledShopOrdersInput, Prisma.UserUpdateWithoutCancelledShopOrdersInput>, Prisma.UserUncheckedUpdateWithoutCancelledShopOrdersInput>
 }
 
 export type UserCreateWithoutAccountsInput = {
@@ -1279,6 +1392,7 @@ export type UserCreateWithoutAccountsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -1287,6 +1401,7 @@ export type UserCreateWithoutAccountsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -1305,9 +1420,12 @@ export type UserCreateWithoutAccountsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -1326,6 +1444,7 @@ export type UserUncheckedCreateWithoutAccountsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -1334,6 +1453,7 @@ export type UserUncheckedCreateWithoutAccountsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -1352,9 +1472,12 @@ export type UserUncheckedCreateWithoutAccountsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -1389,6 +1512,7 @@ export type UserUpdateWithoutAccountsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1397,6 +1521,7 @@ export type UserUpdateWithoutAccountsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1415,9 +1540,12 @@ export type UserUpdateWithoutAccountsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -1436,6 +1564,7 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1444,6 +1573,7 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1462,9 +1592,12 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -1483,6 +1616,7 @@ export type UserCreateWithoutSessionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -1491,6 +1625,7 @@ export type UserCreateWithoutSessionsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -1509,9 +1644,12 @@ export type UserCreateWithoutSessionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -1530,6 +1668,7 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -1538,6 +1677,7 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -1556,9 +1696,12 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -1593,6 +1736,7 @@ export type UserUpdateWithoutSessionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1601,6 +1745,7 @@ export type UserUpdateWithoutSessionsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1619,9 +1764,12 @@ export type UserUpdateWithoutSessionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -1640,6 +1788,7 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1648,6 +1797,7 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1666,9 +1816,12 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -1687,6 +1840,7 @@ export type UserCreateWithoutOrganizerYSWSesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -1695,6 +1849,7 @@ export type UserCreateWithoutOrganizerYSWSesInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -1713,9 +1868,12 @@ export type UserCreateWithoutOrganizerYSWSesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -1734,6 +1892,7 @@ export type UserUncheckedCreateWithoutOrganizerYSWSesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -1742,6 +1901,7 @@ export type UserUncheckedCreateWithoutOrganizerYSWSesInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -1760,9 +1920,12 @@ export type UserUncheckedCreateWithoutOrganizerYSWSesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -1797,6 +1960,7 @@ export type UserUpdateWithoutOrganizerYSWSesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1805,6 +1969,7 @@ export type UserUpdateWithoutOrganizerYSWSesInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1823,9 +1988,12 @@ export type UserUpdateWithoutOrganizerYSWSesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -1844,6 +2012,7 @@ export type UserUncheckedUpdateWithoutOrganizerYSWSesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1852,6 +2021,7 @@ export type UserUncheckedUpdateWithoutOrganizerYSWSesInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1870,9 +2040,12 @@ export type UserUncheckedUpdateWithoutOrganizerYSWSesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -1891,6 +2064,7 @@ export type UserCreateWithoutOrgsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -1899,6 +2073,7 @@ export type UserCreateWithoutOrgsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -1917,9 +2092,12 @@ export type UserCreateWithoutOrgsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -1938,6 +2116,7 @@ export type UserUncheckedCreateWithoutOrgsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -1946,6 +2125,7 @@ export type UserUncheckedCreateWithoutOrgsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -1964,9 +2144,12 @@ export type UserUncheckedCreateWithoutOrgsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -2001,6 +2184,7 @@ export type UserUpdateWithoutOrgsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2009,6 +2193,7 @@ export type UserUpdateWithoutOrgsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2027,9 +2212,12 @@ export type UserUpdateWithoutOrgsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -2048,6 +2236,7 @@ export type UserUncheckedUpdateWithoutOrgsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2056,6 +2245,7 @@ export type UserUncheckedUpdateWithoutOrgsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2074,9 +2264,12 @@ export type UserUncheckedUpdateWithoutOrgsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -2095,6 +2288,7 @@ export type UserCreateWithoutCreatedOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2103,6 +2297,7 @@ export type UserCreateWithoutCreatedOrdersInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2121,9 +2316,12 @@ export type UserCreateWithoutCreatedOrdersInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -2142,6 +2340,7 @@ export type UserUncheckedCreateWithoutCreatedOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2150,6 +2349,7 @@ export type UserUncheckedCreateWithoutCreatedOrdersInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2168,9 +2368,12 @@ export type UserUncheckedCreateWithoutCreatedOrdersInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -2194,6 +2397,7 @@ export type UserCreateWithoutReceivedOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2202,6 +2406,7 @@ export type UserCreateWithoutReceivedOrdersInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2220,9 +2425,12 @@ export type UserCreateWithoutReceivedOrdersInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -2241,6 +2449,7 @@ export type UserUncheckedCreateWithoutReceivedOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2249,6 +2458,7 @@ export type UserUncheckedCreateWithoutReceivedOrdersInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2267,9 +2477,12 @@ export type UserUncheckedCreateWithoutReceivedOrdersInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -2304,6 +2517,7 @@ export type UserUpdateWithoutCreatedOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2312,6 +2526,7 @@ export type UserUpdateWithoutCreatedOrdersInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2330,9 +2545,12 @@ export type UserUpdateWithoutCreatedOrdersInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -2351,6 +2569,7 @@ export type UserUncheckedUpdateWithoutCreatedOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2359,6 +2578,7 @@ export type UserUncheckedUpdateWithoutCreatedOrdersInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2377,9 +2597,12 @@ export type UserUncheckedUpdateWithoutCreatedOrdersInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -2409,6 +2632,7 @@ export type UserUpdateWithoutReceivedOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2417,6 +2641,7 @@ export type UserUpdateWithoutReceivedOrdersInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2435,9 +2660,12 @@ export type UserUpdateWithoutReceivedOrdersInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -2456,6 +2684,7 @@ export type UserUncheckedUpdateWithoutReceivedOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2464,6 +2693,7 @@ export type UserUncheckedUpdateWithoutReceivedOrdersInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2482,9 +2712,12 @@ export type UserUncheckedUpdateWithoutReceivedOrdersInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -2503,6 +2736,7 @@ export type UserCreateWithoutSubmissionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2511,6 +2745,7 @@ export type UserCreateWithoutSubmissionsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2530,8 +2765,11 @@ export type UserCreateWithoutSubmissionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -2550,6 +2788,7 @@ export type UserUncheckedCreateWithoutSubmissionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2558,6 +2797,7 @@ export type UserUncheckedCreateWithoutSubmissionsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2577,8 +2817,11 @@ export type UserUncheckedCreateWithoutSubmissionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -2602,6 +2845,7 @@ export type UserCreateWithoutReviewedSubmissionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2610,6 +2854,7 @@ export type UserCreateWithoutReviewedSubmissionsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2628,9 +2873,12 @@ export type UserCreateWithoutReviewedSubmissionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -2649,6 +2897,7 @@ export type UserUncheckedCreateWithoutReviewedSubmissionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2657,6 +2906,7 @@ export type UserUncheckedCreateWithoutReviewedSubmissionsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2675,9 +2925,12 @@ export type UserUncheckedCreateWithoutReviewedSubmissionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -2712,6 +2965,7 @@ export type UserUpdateWithoutSubmissionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2720,6 +2974,7 @@ export type UserUpdateWithoutSubmissionsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2739,8 +2994,11 @@ export type UserUpdateWithoutSubmissionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -2759,6 +3017,7 @@ export type UserUncheckedUpdateWithoutSubmissionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2767,6 +3026,7 @@ export type UserUncheckedUpdateWithoutSubmissionsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2786,8 +3046,11 @@ export type UserUncheckedUpdateWithoutSubmissionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -2817,6 +3080,7 @@ export type UserUpdateWithoutReviewedSubmissionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2825,6 +3089,7 @@ export type UserUpdateWithoutReviewedSubmissionsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2843,9 +3108,12 @@ export type UserUpdateWithoutReviewedSubmissionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -2864,6 +3132,7 @@ export type UserUncheckedUpdateWithoutReviewedSubmissionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2872,6 +3141,7 @@ export type UserUncheckedUpdateWithoutReviewedSubmissionsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2890,9 +3160,12 @@ export type UserUncheckedUpdateWithoutReviewedSubmissionsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -2911,6 +3184,7 @@ export type UserCreateWithoutVotesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2919,6 +3193,7 @@ export type UserCreateWithoutVotesInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2938,8 +3213,11 @@ export type UserCreateWithoutVotesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -2958,6 +3236,7 @@ export type UserUncheckedCreateWithoutVotesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -2966,6 +3245,7 @@ export type UserUncheckedCreateWithoutVotesInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -2985,8 +3265,11 @@ export type UserUncheckedCreateWithoutVotesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -3021,6 +3304,7 @@ export type UserUpdateWithoutVotesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3029,6 +3313,7 @@ export type UserUpdateWithoutVotesInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3048,8 +3333,11 @@ export type UserUpdateWithoutVotesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -3068,6 +3356,7 @@ export type UserUncheckedUpdateWithoutVotesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3076,6 +3365,7 @@ export type UserUncheckedUpdateWithoutVotesInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3095,12 +3385,15 @@ export type UserUncheckedUpdateWithoutVotesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
-export type UserCreateWithoutProjectsInput = {
+export type UserCreateWithoutFlaggedProjectsInput = {
   id?: string
   name?: string | null
   displayName?: string | null
@@ -3115,6 +3408,7 @@ export type UserCreateWithoutProjectsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3123,6 +3417,7 @@ export type UserCreateWithoutProjectsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -3142,12 +3437,15 @@ export type UserCreateWithoutProjectsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
-export type UserUncheckedCreateWithoutProjectsInput = {
+export type UserUncheckedCreateWithoutFlaggedProjectsInput = {
   id?: string
   name?: string | null
   displayName?: string | null
@@ -3162,6 +3460,7 @@ export type UserUncheckedCreateWithoutProjectsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3170,6 +3469,7 @@ export type UserUncheckedCreateWithoutProjectsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -3189,14 +3489,241 @@ export type UserUncheckedCreateWithoutProjectsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutFlaggedProjectsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutFlaggedProjectsInput, Prisma.UserUncheckedCreateWithoutFlaggedProjectsInput>
+}
+
+export type UserCreateWithoutProjectsInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
+  submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
+  journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutProjectsInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberUncheckedCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
+  submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutProjectsInput = {
   where: Prisma.UserWhereUniqueInput
   create: Prisma.XOR<Prisma.UserCreateWithoutProjectsInput, Prisma.UserUncheckedCreateWithoutProjectsInput>
+}
+
+export type UserUpsertWithoutFlaggedProjectsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutFlaggedProjectsInput, Prisma.UserUncheckedUpdateWithoutFlaggedProjectsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutFlaggedProjectsInput, Prisma.UserUncheckedCreateWithoutFlaggedProjectsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutFlaggedProjectsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutFlaggedProjectsInput, Prisma.UserUncheckedUpdateWithoutFlaggedProjectsInput>
+}
+
+export type UserUpdateWithoutFlaggedProjectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
+  submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutFlaggedProjectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUncheckedUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
+  submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUpsertWithoutProjectsInput = {
@@ -3225,6 +3752,7 @@ export type UserUpdateWithoutProjectsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3233,6 +3761,7 @@ export type UserUpdateWithoutProjectsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3252,8 +3781,11 @@ export type UserUpdateWithoutProjectsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -3272,6 +3804,7 @@ export type UserUncheckedUpdateWithoutProjectsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3280,6 +3813,7 @@ export type UserUncheckedUpdateWithoutProjectsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3299,8 +3833,11 @@ export type UserUncheckedUpdateWithoutProjectsInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -3319,6 +3856,7 @@ export type UserCreateWithoutRaffleDrawsCreatedInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3327,6 +3865,7 @@ export type UserCreateWithoutRaffleDrawsCreatedInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -3345,9 +3884,12 @@ export type UserCreateWithoutRaffleDrawsCreatedInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -3366,6 +3908,7 @@ export type UserUncheckedCreateWithoutRaffleDrawsCreatedInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3374,6 +3917,7 @@ export type UserUncheckedCreateWithoutRaffleDrawsCreatedInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -3392,9 +3936,12 @@ export type UserUncheckedCreateWithoutRaffleDrawsCreatedInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -3418,6 +3965,7 @@ export type UserCreateWithoutRaffleDrawsWonInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3426,6 +3974,7 @@ export type UserCreateWithoutRaffleDrawsWonInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -3444,9 +3993,12 @@ export type UserCreateWithoutRaffleDrawsWonInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -3465,6 +4017,7 @@ export type UserUncheckedCreateWithoutRaffleDrawsWonInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3473,6 +4026,7 @@ export type UserUncheckedCreateWithoutRaffleDrawsWonInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -3491,9 +4045,12 @@ export type UserUncheckedCreateWithoutRaffleDrawsWonInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -3528,6 +4085,7 @@ export type UserUpdateWithoutRaffleDrawsCreatedInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3536,6 +4094,7 @@ export type UserUpdateWithoutRaffleDrawsCreatedInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3554,9 +4113,12 @@ export type UserUpdateWithoutRaffleDrawsCreatedInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -3575,6 +4137,7 @@ export type UserUncheckedUpdateWithoutRaffleDrawsCreatedInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3583,6 +4146,7 @@ export type UserUncheckedUpdateWithoutRaffleDrawsCreatedInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3601,9 +4165,12 @@ export type UserUncheckedUpdateWithoutRaffleDrawsCreatedInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -3633,6 +4200,7 @@ export type UserUpdateWithoutRaffleDrawsWonInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3641,6 +4209,7 @@ export type UserUpdateWithoutRaffleDrawsWonInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3659,9 +4228,12 @@ export type UserUpdateWithoutRaffleDrawsWonInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -3680,6 +4252,7 @@ export type UserUncheckedUpdateWithoutRaffleDrawsWonInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3688,6 +4261,7 @@ export type UserUncheckedUpdateWithoutRaffleDrawsWonInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3706,9 +4280,12 @@ export type UserUncheckedUpdateWithoutRaffleDrawsWonInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -3727,6 +4304,7 @@ export type UserCreateWithoutJournalEntriesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3735,6 +4313,7 @@ export type UserCreateWithoutJournalEntriesInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -3754,9 +4333,12 @@ export type UserCreateWithoutJournalEntriesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
 }
 
 export type UserUncheckedCreateWithoutJournalEntriesInput = {
@@ -3774,6 +4356,7 @@ export type UserUncheckedCreateWithoutJournalEntriesInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3782,6 +4365,7 @@ export type UserUncheckedCreateWithoutJournalEntriesInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -3801,9 +4385,12 @@ export type UserUncheckedCreateWithoutJournalEntriesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
 }
 
 export type UserCreateOrConnectWithoutJournalEntriesInput = {
@@ -3837,6 +4424,7 @@ export type UserUpdateWithoutJournalEntriesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3845,6 +4433,7 @@ export type UserUpdateWithoutJournalEntriesInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3864,9 +4453,12 @@ export type UserUpdateWithoutJournalEntriesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutJournalEntriesInput = {
@@ -3884,6 +4476,7 @@ export type UserUncheckedUpdateWithoutJournalEntriesInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3892,6 +4485,7 @@ export type UserUncheckedUpdateWithoutJournalEntriesInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3911,9 +4505,12 @@ export type UserUncheckedUpdateWithoutJournalEntriesInput = {
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
 }
 
 export type UserCreateWithoutCreditTransactionsInput = {
@@ -3931,6 +4528,7 @@ export type UserCreateWithoutCreditTransactionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3939,6 +4537,7 @@ export type UserCreateWithoutCreditTransactionsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -3957,9 +4556,12 @@ export type UserCreateWithoutCreditTransactionsInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -3978,6 +4580,7 @@ export type UserUncheckedCreateWithoutCreditTransactionsInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -3986,6 +4589,7 @@ export type UserUncheckedCreateWithoutCreditTransactionsInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -4004,9 +4608,12 @@ export type UserUncheckedCreateWithoutCreditTransactionsInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -4041,6 +4648,7 @@ export type UserUpdateWithoutCreditTransactionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4049,6 +4657,7 @@ export type UserUpdateWithoutCreditTransactionsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4067,9 +4676,12 @@ export type UserUpdateWithoutCreditTransactionsInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -4088,6 +4700,7 @@ export type UserUncheckedUpdateWithoutCreditTransactionsInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4096,6 +4709,7 @@ export type UserUncheckedUpdateWithoutCreditTransactionsInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4114,9 +4728,12 @@ export type UserUncheckedUpdateWithoutCreditTransactionsInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -4135,6 +4752,7 @@ export type UserCreateWithoutShopOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -4143,6 +4761,7 @@ export type UserCreateWithoutShopOrdersInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -4161,9 +4780,12 @@ export type UserCreateWithoutShopOrdersInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
   raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
 }
 
@@ -4182,6 +4804,7 @@ export type UserUncheckedCreateWithoutShopOrdersInput = {
   hackatimeUid?: string | null
   hackatimeLinkedAt?: Date | string | null
   hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
   lapseUid?: string | null
   lapseLinkedAt?: Date | string | null
   lapseTokenEncrypted?: string | null
@@ -4190,6 +4813,7 @@ export type UserUncheckedCreateWithoutShopOrdersInput = {
   lastName?: string | null
   birthdate?: Date | string | null
   addressLine1?: string | null
+  addressLine2?: string | null
   addressCity?: string | null
   addressState?: string | null
   addressPostal?: string | null
@@ -4208,15 +4832,236 @@ export type UserUncheckedCreateWithoutShopOrdersInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
   creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
   submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
   votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
   projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
   journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutShopOrdersInput = {
   where: Prisma.UserWhereUniqueInput
   create: Prisma.XOR<Prisma.UserCreateWithoutShopOrdersInput, Prisma.UserUncheckedCreateWithoutShopOrdersInput>
+}
+
+export type UserCreateWithoutFulfilledShopOrdersInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  cancelledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutCancelledByInput
+  submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
+  journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutFulfilledShopOrdersInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberUncheckedCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutCancelledByInput
+  submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
+  journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutFulfilledShopOrdersInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutFulfilledShopOrdersInput, Prisma.UserUncheckedCreateWithoutFulfilledShopOrdersInput>
+}
+
+export type UserCreateWithoutCancelledShopOrdersInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawCreateNestedManyWithoutWinnerInput
+  creditTransactions?: Prisma.CreditTransactionCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderCreateNestedManyWithoutFulfilledByInput
+  submissions?: Prisma.SubmissionCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectCreateNestedManyWithoutFlaggedByInput
+  journalEntries?: Prisma.JournalEntryCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutCancelledShopOrdersInput = {
+  id?: string
+  name?: string | null
+  displayName?: string | null
+  discoverySource?: string | null
+  discoveryDetail?: string | null
+  email?: string | null
+  emailVerified?: Date | string | null
+  image?: string | null
+  slackId?: string | null
+  hcaId?: string | null
+  role?: $Enums.Role
+  hackatimeUid?: string | null
+  hackatimeLinkedAt?: Date | string | null
+  hackatimeTokenEncrypted?: string | null
+  hackatimeGithubUsername?: string | null
+  lapseUid?: string | null
+  lapseLinkedAt?: Date | string | null
+  lapseTokenEncrypted?: string | null
+  creditsBalance?: number
+  firstName?: string | null
+  lastName?: string | null
+  birthdate?: Date | string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  addressCity?: string | null
+  addressState?: string | null
+  addressPostal?: string | null
+  addressCountry?: string | null
+  verificationStatus?: string | null
+  yswsEligible?: boolean | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  orgs?: Prisma.OrgMemberUncheckedCreateNestedManyWithoutUserInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedCreateNestedManyWithoutUserInput
+  createdOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutUserInput
+  receivedOrders?: Prisma.PassportOrderUncheckedCreateNestedManyWithoutRecipientInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutReviewerInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutCreatedByInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedCreateNestedManyWithoutWinnerInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedCreateNestedManyWithoutUserInput
+  shopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutUserInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedCreateNestedManyWithoutFulfilledByInput
+  submissions?: Prisma.SubmissionUncheckedCreateNestedManyWithoutUserInput
+  votes?: Prisma.VoteUncheckedCreateNestedManyWithoutUserInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutUserInput
+  flaggedProjects?: Prisma.ProjectUncheckedCreateNestedManyWithoutFlaggedByInput
+  journalEntries?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutCancelledShopOrdersInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutCancelledShopOrdersInput, Prisma.UserUncheckedCreateWithoutCancelledShopOrdersInput>
 }
 
 export type UserUpsertWithoutShopOrdersInput = {
@@ -4245,6 +5090,7 @@ export type UserUpdateWithoutShopOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4253,6 +5099,7 @@ export type UserUpdateWithoutShopOrdersInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4271,9 +5118,12 @@ export type UserUpdateWithoutShopOrdersInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
   raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
 }
 
@@ -4292,6 +5142,7 @@ export type UserUncheckedUpdateWithoutShopOrdersInput = {
   hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4300,6 +5151,7 @@ export type UserUncheckedUpdateWithoutShopOrdersInput = {
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4318,9 +5170,242 @@ export type UserUncheckedUpdateWithoutShopOrdersInput = {
   raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
   raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
   creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
   submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
   votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
+  journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserUpsertWithoutFulfilledShopOrdersInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutFulfilledShopOrdersInput, Prisma.UserUncheckedUpdateWithoutFulfilledShopOrdersInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutFulfilledShopOrdersInput, Prisma.UserUncheckedCreateWithoutFulfilledShopOrdersInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutFulfilledShopOrdersInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutFulfilledShopOrdersInput, Prisma.UserUncheckedUpdateWithoutFulfilledShopOrdersInput>
+}
+
+export type UserUpdateWithoutFulfilledShopOrdersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUpdateManyWithoutCancelledByNestedInput
+  submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
+  journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutFulfilledShopOrdersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUncheckedUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  cancelledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutCancelledByNestedInput
+  submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
+  journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserUpsertWithoutCancelledShopOrdersInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutCancelledShopOrdersInput, Prisma.UserUncheckedUpdateWithoutCancelledShopOrdersInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutCancelledShopOrdersInput, Prisma.UserUncheckedCreateWithoutCancelledShopOrdersInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutCancelledShopOrdersInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutCancelledShopOrdersInput, Prisma.UserUncheckedUpdateWithoutCancelledShopOrdersInput>
+}
+
+export type UserUpdateWithoutCancelledShopOrdersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUpdateManyWithoutWinnerNestedInput
+  creditTransactions?: Prisma.CreditTransactionUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUpdateManyWithoutFulfilledByNestedInput
+  submissions?: Prisma.SubmissionUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUpdateManyWithoutFlaggedByNestedInput
+  journalEntries?: Prisma.JournalEntryUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutCancelledShopOrdersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoverySource?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discoveryDetail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hcaId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  hackatimeUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  hackatimeTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hackatimeGithubUsername?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseUid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lapseLinkedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lapseTokenEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditsBalance?: Prisma.IntFieldUpdateOperationsInput | number
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birthdate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressState?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressPostal?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressCountry?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verificationStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  yswsEligible?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  orgs?: Prisma.OrgMemberUncheckedUpdateManyWithoutUserNestedInput
+  organizerYSWSes?: Prisma.OrganizerYSWSMembershipUncheckedUpdateManyWithoutUserNestedInput
+  createdOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutUserNestedInput
+  receivedOrders?: Prisma.PassportOrderUncheckedUpdateManyWithoutRecipientNestedInput
+  reviewedSubmissions?: Prisma.SubmissionUncheckedUpdateManyWithoutReviewerNestedInput
+  raffleDrawsCreated?: Prisma.RaffleDrawUncheckedUpdateManyWithoutCreatedByNestedInput
+  raffleDrawsWon?: Prisma.RaffleDrawUncheckedUpdateManyWithoutWinnerNestedInput
+  creditTransactions?: Prisma.CreditTransactionUncheckedUpdateManyWithoutUserNestedInput
+  shopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutUserNestedInput
+  fulfilledShopOrders?: Prisma.ShopOrderUncheckedUpdateManyWithoutFulfilledByNestedInput
+  submissions?: Prisma.SubmissionUncheckedUpdateManyWithoutUserNestedInput
+  votes?: Prisma.VoteUncheckedUpdateManyWithoutUserNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutUserNestedInput
+  flaggedProjects?: Prisma.ProjectUncheckedUpdateManyWithoutFlaggedByNestedInput
   journalEntries?: Prisma.JournalEntryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -4341,9 +5426,12 @@ export type UserCountOutputType = {
   raffleDrawsWon: number
   creditTransactions: number
   shopOrders: number
+  fulfilledShopOrders: number
+  cancelledShopOrders: number
   submissions: number
   votes: number
   projects: number
+  flaggedProjects: number
   journalEntries: number
 }
 
@@ -4359,9 +5447,12 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   raffleDrawsWon?: boolean | UserCountOutputTypeCountRaffleDrawsWonArgs
   creditTransactions?: boolean | UserCountOutputTypeCountCreditTransactionsArgs
   shopOrders?: boolean | UserCountOutputTypeCountShopOrdersArgs
+  fulfilledShopOrders?: boolean | UserCountOutputTypeCountFulfilledShopOrdersArgs
+  cancelledShopOrders?: boolean | UserCountOutputTypeCountCancelledShopOrdersArgs
   submissions?: boolean | UserCountOutputTypeCountSubmissionsArgs
   votes?: boolean | UserCountOutputTypeCountVotesArgs
   projects?: boolean | UserCountOutputTypeCountProjectsArgs
+  flaggedProjects?: boolean | UserCountOutputTypeCountFlaggedProjectsArgs
   journalEntries?: boolean | UserCountOutputTypeCountJournalEntriesArgs
 }
 
@@ -4455,6 +5546,20 @@ export type UserCountOutputTypeCountShopOrdersArgs<ExtArgs extends runtime.Types
 /**
  * UserCountOutputType without action
  */
+export type UserCountOutputTypeCountFulfilledShopOrdersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ShopOrderWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountCancelledShopOrdersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ShopOrderWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
 export type UserCountOutputTypeCountSubmissionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.SubmissionWhereInput
 }
@@ -4470,6 +5575,13 @@ export type UserCountOutputTypeCountVotesArgs<ExtArgs extends runtime.Types.Exte
  * UserCountOutputType without action
  */
 export type UserCountOutputTypeCountProjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ProjectWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountFlaggedProjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.ProjectWhereInput
 }
 
@@ -4496,6 +5608,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   hackatimeUid?: boolean
   hackatimeLinkedAt?: boolean
   hackatimeTokenEncrypted?: boolean
+  hackatimeGithubUsername?: boolean
   lapseUid?: boolean
   lapseLinkedAt?: boolean
   lapseTokenEncrypted?: boolean
@@ -4504,6 +5617,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   lastName?: boolean
   birthdate?: boolean
   addressLine1?: boolean
+  addressLine2?: boolean
   addressCity?: boolean
   addressState?: boolean
   addressPostal?: boolean
@@ -4523,9 +5637,12 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   raffleDrawsWon?: boolean | Prisma.User$raffleDrawsWonArgs<ExtArgs>
   creditTransactions?: boolean | Prisma.User$creditTransactionsArgs<ExtArgs>
   shopOrders?: boolean | Prisma.User$shopOrdersArgs<ExtArgs>
+  fulfilledShopOrders?: boolean | Prisma.User$fulfilledShopOrdersArgs<ExtArgs>
+  cancelledShopOrders?: boolean | Prisma.User$cancelledShopOrdersArgs<ExtArgs>
   submissions?: boolean | Prisma.User$submissionsArgs<ExtArgs>
   votes?: boolean | Prisma.User$votesArgs<ExtArgs>
   projects?: boolean | Prisma.User$projectsArgs<ExtArgs>
+  flaggedProjects?: boolean | Prisma.User$flaggedProjectsArgs<ExtArgs>
   journalEntries?: boolean | Prisma.User$journalEntriesArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
@@ -4545,6 +5662,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   hackatimeUid?: boolean
   hackatimeLinkedAt?: boolean
   hackatimeTokenEncrypted?: boolean
+  hackatimeGithubUsername?: boolean
   lapseUid?: boolean
   lapseLinkedAt?: boolean
   lapseTokenEncrypted?: boolean
@@ -4553,6 +5671,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   lastName?: boolean
   birthdate?: boolean
   addressLine1?: boolean
+  addressLine2?: boolean
   addressCity?: boolean
   addressState?: boolean
   addressPostal?: boolean
@@ -4578,6 +5697,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   hackatimeUid?: boolean
   hackatimeLinkedAt?: boolean
   hackatimeTokenEncrypted?: boolean
+  hackatimeGithubUsername?: boolean
   lapseUid?: boolean
   lapseLinkedAt?: boolean
   lapseTokenEncrypted?: boolean
@@ -4586,6 +5706,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   lastName?: boolean
   birthdate?: boolean
   addressLine1?: boolean
+  addressLine2?: boolean
   addressCity?: boolean
   addressState?: boolean
   addressPostal?: boolean
@@ -4611,6 +5732,7 @@ export type UserSelectScalar = {
   hackatimeUid?: boolean
   hackatimeLinkedAt?: boolean
   hackatimeTokenEncrypted?: boolean
+  hackatimeGithubUsername?: boolean
   lapseUid?: boolean
   lapseLinkedAt?: boolean
   lapseTokenEncrypted?: boolean
@@ -4619,6 +5741,7 @@ export type UserSelectScalar = {
   lastName?: boolean
   birthdate?: boolean
   addressLine1?: boolean
+  addressLine2?: boolean
   addressCity?: boolean
   addressState?: boolean
   addressPostal?: boolean
@@ -4629,7 +5752,7 @@ export type UserSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "displayName" | "discoverySource" | "discoveryDetail" | "email" | "emailVerified" | "image" | "slackId" | "hcaId" | "role" | "hackatimeUid" | "hackatimeLinkedAt" | "hackatimeTokenEncrypted" | "lapseUid" | "lapseLinkedAt" | "lapseTokenEncrypted" | "creditsBalance" | "firstName" | "lastName" | "birthdate" | "addressLine1" | "addressCity" | "addressState" | "addressPostal" | "addressCountry" | "verificationStatus" | "yswsEligible" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "displayName" | "discoverySource" | "discoveryDetail" | "email" | "emailVerified" | "image" | "slackId" | "hcaId" | "role" | "hackatimeUid" | "hackatimeLinkedAt" | "hackatimeTokenEncrypted" | "hackatimeGithubUsername" | "lapseUid" | "lapseLinkedAt" | "lapseTokenEncrypted" | "creditsBalance" | "firstName" | "lastName" | "birthdate" | "addressLine1" | "addressLine2" | "addressCity" | "addressState" | "addressPostal" | "addressCountry" | "verificationStatus" | "yswsEligible" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   accounts?: boolean | Prisma.User$accountsArgs<ExtArgs>
   sessions?: boolean | Prisma.User$sessionsArgs<ExtArgs>
@@ -4642,9 +5765,12 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   raffleDrawsWon?: boolean | Prisma.User$raffleDrawsWonArgs<ExtArgs>
   creditTransactions?: boolean | Prisma.User$creditTransactionsArgs<ExtArgs>
   shopOrders?: boolean | Prisma.User$shopOrdersArgs<ExtArgs>
+  fulfilledShopOrders?: boolean | Prisma.User$fulfilledShopOrdersArgs<ExtArgs>
+  cancelledShopOrders?: boolean | Prisma.User$cancelledShopOrdersArgs<ExtArgs>
   submissions?: boolean | Prisma.User$submissionsArgs<ExtArgs>
   votes?: boolean | Prisma.User$votesArgs<ExtArgs>
   projects?: boolean | Prisma.User$projectsArgs<ExtArgs>
+  flaggedProjects?: boolean | Prisma.User$flaggedProjectsArgs<ExtArgs>
   journalEntries?: boolean | Prisma.User$journalEntriesArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -4665,9 +5791,12 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     raffleDrawsWon: Prisma.$RaffleDrawPayload<ExtArgs>[]
     creditTransactions: Prisma.$CreditTransactionPayload<ExtArgs>[]
     shopOrders: Prisma.$ShopOrderPayload<ExtArgs>[]
+    fulfilledShopOrders: Prisma.$ShopOrderPayload<ExtArgs>[]
+    cancelledShopOrders: Prisma.$ShopOrderPayload<ExtArgs>[]
     submissions: Prisma.$SubmissionPayload<ExtArgs>[]
     votes: Prisma.$VotePayload<ExtArgs>[]
     projects: Prisma.$ProjectPayload<ExtArgs>[]
+    flaggedProjects: Prisma.$ProjectPayload<ExtArgs>[]
     journalEntries: Prisma.$JournalEntryPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -4685,6 +5814,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     hackatimeUid: string | null
     hackatimeLinkedAt: Date | null
     hackatimeTokenEncrypted: string | null
+    hackatimeGithubUsername: string | null
     lapseUid: string | null
     lapseLinkedAt: Date | null
     lapseTokenEncrypted: string | null
@@ -4693,6 +5823,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     lastName: string | null
     birthdate: Date | null
     addressLine1: string | null
+    addressLine2: string | null
     addressCity: string | null
     addressState: string | null
     addressPostal: string | null
@@ -5106,9 +6237,12 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   raffleDrawsWon<T extends Prisma.User$raffleDrawsWonArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$raffleDrawsWonArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RaffleDrawPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   creditTransactions<T extends Prisma.User$creditTransactionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$creditTransactionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CreditTransactionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   shopOrders<T extends Prisma.User$shopOrdersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$shopOrdersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ShopOrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  fulfilledShopOrders<T extends Prisma.User$fulfilledShopOrdersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$fulfilledShopOrdersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ShopOrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  cancelledShopOrders<T extends Prisma.User$cancelledShopOrdersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$cancelledShopOrdersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ShopOrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   submissions<T extends Prisma.User$submissionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$submissionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SubmissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   votes<T extends Prisma.User$votesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$votesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$VotePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   projects<T extends Prisma.User$projectsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$projectsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ProjectPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  flaggedProjects<T extends Prisma.User$flaggedProjectsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$flaggedProjectsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ProjectPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   journalEntries<T extends Prisma.User$journalEntriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$journalEntriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JournalEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -5153,6 +6287,7 @@ export interface UserFieldRefs {
   readonly hackatimeUid: Prisma.FieldRef<"User", 'String'>
   readonly hackatimeLinkedAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly hackatimeTokenEncrypted: Prisma.FieldRef<"User", 'String'>
+  readonly hackatimeGithubUsername: Prisma.FieldRef<"User", 'String'>
   readonly lapseUid: Prisma.FieldRef<"User", 'String'>
   readonly lapseLinkedAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly lapseTokenEncrypted: Prisma.FieldRef<"User", 'String'>
@@ -5161,6 +6296,7 @@ export interface UserFieldRefs {
   readonly lastName: Prisma.FieldRef<"User", 'String'>
   readonly birthdate: Prisma.FieldRef<"User", 'DateTime'>
   readonly addressLine1: Prisma.FieldRef<"User", 'String'>
+  readonly addressLine2: Prisma.FieldRef<"User", 'String'>
   readonly addressCity: Prisma.FieldRef<"User", 'String'>
   readonly addressState: Prisma.FieldRef<"User", 'String'>
   readonly addressPostal: Prisma.FieldRef<"User", 'String'>
@@ -5826,6 +6962,54 @@ export type User$shopOrdersArgs<ExtArgs extends runtime.Types.Extensions.Interna
 }
 
 /**
+ * User.fulfilledShopOrders
+ */
+export type User$fulfilledShopOrdersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ShopOrder
+   */
+  select?: Prisma.ShopOrderSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ShopOrder
+   */
+  omit?: Prisma.ShopOrderOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ShopOrderInclude<ExtArgs> | null
+  where?: Prisma.ShopOrderWhereInput
+  orderBy?: Prisma.ShopOrderOrderByWithRelationInput | Prisma.ShopOrderOrderByWithRelationInput[]
+  cursor?: Prisma.ShopOrderWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ShopOrderScalarFieldEnum | Prisma.ShopOrderScalarFieldEnum[]
+}
+
+/**
+ * User.cancelledShopOrders
+ */
+export type User$cancelledShopOrdersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ShopOrder
+   */
+  select?: Prisma.ShopOrderSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ShopOrder
+   */
+  omit?: Prisma.ShopOrderOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ShopOrderInclude<ExtArgs> | null
+  where?: Prisma.ShopOrderWhereInput
+  orderBy?: Prisma.ShopOrderOrderByWithRelationInput | Prisma.ShopOrderOrderByWithRelationInput[]
+  cursor?: Prisma.ShopOrderWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ShopOrderScalarFieldEnum | Prisma.ShopOrderScalarFieldEnum[]
+}
+
+/**
  * User.submissions
  */
 export type User$submissionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -5877,6 +7061,30 @@ export type User$votesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs
  * User.projects
  */
 export type User$projectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Project
+   */
+  select?: Prisma.ProjectSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Project
+   */
+  omit?: Prisma.ProjectOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ProjectInclude<ExtArgs> | null
+  where?: Prisma.ProjectWhereInput
+  orderBy?: Prisma.ProjectOrderByWithRelationInput | Prisma.ProjectOrderByWithRelationInput[]
+  cursor?: Prisma.ProjectWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ProjectScalarFieldEnum | Prisma.ProjectScalarFieldEnum[]
+}
+
+/**
+ * User.flaggedProjects
+ */
+export type User$flaggedProjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
    * Select specific fields to fetch from the Project
    */

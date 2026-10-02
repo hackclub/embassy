@@ -11,14 +11,9 @@ const TABS = [
 ];
 
 /**
- * Where the marker was last left, and on which tab.
- *
- * This component is mounted by each /me page rather than by a shared layout, so
- * it unmounts and remounts on every navigation. Without this, a remount starts
- * from "no position" and the marker teleports instead of travelling — and the
- * previous tab index is gone, so the direction of travel can't be known either.
- * Module scope outlives the remount (a client-side navigation never re-evaluates
- * the module), so this is where the animation picks up from.
+ * Where the marker was last left, and on which tab. Each /me page mounts its own
+ * copy of this component, so a remount would start from "no position" and the
+ * marker would teleport. Module scope outlives client-side navigations.
  */
 const persisted: { index: number; left: number; width: number } = {
   index: -1,
@@ -29,16 +24,13 @@ const persisted: { index: number; left: number; width: number } = {
 let trailSeq = 0;
 
 /**
- * A damped spring as a CSS `linear()` easing, so arriving overshoots and settles
- * rather than easing to a dead stop. A cubic-bezier physically cannot overshoot
- * — its output is clamped to 0..1 — so the "settle" needed a spring curve.
- *
- * Normalised so the last sample is exactly 1, otherwise the marker would stop a
- * hair short of the tab and sit at a visible sub-pixel offset.
+ * Damped spring as a CSS `linear()` easing. A cubic-bezier cannot overshoot
+ * (output is clamped to 0..1), so the settle needed a spring. Normalised so the
+ * last sample is exactly 1, else the marker stops short at a sub-pixel offset.
  */
 function springEasing(backward: boolean): string {
-  // Backwards travel is a shorter hop, so it gets a slightly stiffer spring:
-  // overshoot proportional to distance is what sells the direction.
+  // Backwards travel is a shorter hop, so it gets a stiffer spring: overshoot
+  // proportional to distance is what sells the direction.
   const zeta = backward ? 0.72 : 0.58;
   const omega = backward ? 11 : 9.5;
   const samples = 30;
@@ -77,27 +69,23 @@ export default function MeTabs({ tone = "void" }: { tone?: "void" | "cream" }) {
 
   const listRef = useRef<HTMLUListElement>(null);
 
-  // Seed from the last mount's resting place, so the first paint after a
-  // navigation is already where the marker used to be.
+  // Seed from the last mount's resting place so the first paint after a
+  // navigation is already there.
   const [bar, setBar] = useState<{ left: number; width: number } | null>(() =>
     persisted.index >= 0 ? { left: persisted.left, width: persisted.width } : null,
   );
   const [backward, setBackward] = useState(
     () => persisted.index >= 0 && activeIndex < persisted.index,
   );
-  // The first placement must not animate — there is no "from" to travel from on
-  // a cold load, and transitioning from 0 would slide the marker in from the
-  // left edge of the page.
+  // First placement must not animate: on a cold load there is no "from", and
+  // transitioning from 0 would slide the marker in from the left edge.
   const [armed, setArmed] = useState(() => persisted.index < 0);
   const [trail, setTrail] = useState<Fragment[]>([]);
   const reduced = useRef(false);
 
-  // Where the marker sat *before* this move, captured once at mount.
-  //
-  // It cannot be read back from `persisted` later: the ResizeObserver fires as
-  // soon as it is attached and writes the new tab's position there, so by the
-  // time the trail is generated the old position is already gone and every
-  // fragment would collapse to a single point.
+  // Where the marker sat before this move, captured at mount. Cannot be read back
+  // from `persisted`: the ResizeObserver writes the new position as soon as it
+  // is attached, so every trail fragment would collapse to a single point.
   const origin = useRef<{ left: number; width: number } | null>(
     persisted.index >= 0 ? { left: persisted.left, width: persisted.width } : null,
   );
@@ -124,9 +112,8 @@ export default function MeTabs({ tone = "void" }: { tone?: "void" | "cream" }) {
         setArmed(true);
         return;
       }
-      // Two frames: the first lets the marker be painted at the old position,
-      // the second moves it. Changing it in the same frame as the paint would
-      // skip the transition entirely — there'd be no painted "from" state.
+      // Two frames: paint the old position first, then move. Changing it in the same
+      // frame skips the transition, there'd be no painted "from" state.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           setBar(next);
@@ -168,9 +155,8 @@ export default function MeTabs({ tone = "void" }: { tone?: "void" | "cream" }) {
     if (!bar) return;
     const from = origin.current?.left;
     const to = bar.left;
-    // Only a genuine change of position sheds a trail. This effect also fires on
-    // width-only changes from the ResizeObserver, and re-emitting on those would
-    // make the marker fizz every time the page reflowed.
+    // Only a real change of position sheds a trail. This effect also fires on
+    // width-only ResizeObserver changes, which would make the marker fizz on reflow.
     if (from === undefined || from === to || lastTrailLeft.current === to) {
       persisted.index = activeIndex;
       persisted.left = to;
@@ -215,8 +201,7 @@ export default function MeTabs({ tone = "void" }: { tone?: "void" | "cream" }) {
         ref={listRef}
         className={`relative flex flex-wrap ${
           // The cream tone carries the travelling marker, which sits in this
-          // padding, so it needs room for the bar plus a gap between the bar and
-          // the labels. The void tone has no marker and keeps the original.
+          // padding, so it needs room for the bar plus a gap before the labels.
           cream ? "gap-3 pb-6" : "gap-1 border-b-2 border-pix-ink/20 pb-3"
         }`}
         role="list"

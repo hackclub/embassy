@@ -3,7 +3,10 @@
  * Vanilla TS version for use in Astro; mounts to a container and returns a cleanup function.
  */
 import * as THREE from 'three';
-import { EffectComposer, EffectPass, RenderPass, Effect } from 'postprocessing';
+// Type-only: erased at compile time, so `postprocessing` never enters the
+// initial chunk. The runtime value is pulled via a dynamic import in the
+// (currently unused) liquid branch — see setupLiquid.
+import type { EffectComposer, Effect } from 'postprocessing';
 
 const SHAPE_MAP: Record<string, number> = {
   square: 0,
@@ -292,6 +295,7 @@ function createTouchTexture() {
 }
 
 function createLiquidEffect(
+  EffectCtor: typeof Effect,
   texture: THREE.Texture,
   opts?: { strength?: number; freq?: number }
 ) {
@@ -314,7 +318,7 @@ function createLiquidEffect(
       uv += vec2(vx, vy) * amt;
     }
     `;
-  return new Effect('LiquidEffect', fragment, {
+  return new EffectCtor('LiquidEffect', fragment, {
     uniforms: new Map<string, THREE.Uniform>([
       ['uTexture', new THREE.Uniform(texture)],
       ['uStrength', new THREE.Uniform(opts?.strength ?? 0.025)],
@@ -472,19 +476,41 @@ export function initPixelBlast(
   let touch: ReturnType<typeof createTouchTexture> | null = null;
   let liquidEffect: ReturnType<typeof createLiquidEffect> | null = null;
   let composer: EffectComposer | null = null;
+  // Declared up here rather than beside the rAF bookkeeping below: the lazy
+  // liquid import resolves after this function has returned, and it must be
+  // able to observe disposal that happened in the meantime.
+  let stopped = false;
 
   if (opts.liquid) {
-    touch = createTouchTexture();
-    touch.radiusScale = opts.liquidRadius;
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    liquidEffect = createLiquidEffect(touch.texture, {
-      strength: opts.liquidStrength,
-      freq: opts.liquidWobbleSpeed,
-    });
-    const effectPass = new EffectPass(camera, liquidEffect);
-    effectPass.renderToScreen = true;
-    composer.addPass(effectPass);
+    // Deferred: `postprocessing` is ~620KB raw and the only consumer of this
+    // branch. Loading it on demand keeps it out of the initial chunk for the
+    // (current) `liquid: false` callers. The plain renderer draws until the
+    // import resolves, so there is no blank frame either way.
+    void (async () => {
+      try {
+        const { EffectComposer, EffectPass, RenderPass, Effect } = await import(
+          'postprocessing'
+        );
+        if (stopped) return;
+        touch = createTouchTexture();
+        touch.radiusScale = opts.liquidRadius;
+        composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        liquidEffect = createLiquidEffect(Effect, touch.texture, {
+          strength: opts.liquidStrength,
+          freq: opts.liquidWobbleSpeed,
+        });
+        const effectPass = new EffectPass(camera, liquidEffect);
+        effectPass.renderToScreen = true;
+        composer.addPass(effectPass);
+        composer.setSize(renderer.domElement.width, renderer.domElement.height);
+      } catch {
+        // Keep the plain renderer rather than leaving a half-built composer.
+        touch = null;
+        composer = null;
+        liquidEffect = null;
+      }
+    })();
   }
 
   setSize();
@@ -587,7 +613,6 @@ export function initPixelBlast(
   intersectionObserver.observe(container);
 
   let raf = 0;
-  let stopped = false;
   const animate = () => {
     if (stopped) return;
 

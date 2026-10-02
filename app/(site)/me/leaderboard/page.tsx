@@ -1,10 +1,7 @@
 import { getCurrentUserWithRole } from "@/lib/org";
 import MeTabs from "../MeTabs";
 import { getStreakLeaderboard, type StreakLeaderboardEntry } from "@/lib/services/streak-leaderboard.service";
-import {
-  getLatestPublished,
-  getPublishedHistory,
-} from "@/lib/services/raffle.service";
+import { getLatestPublished } from "@/lib/services/raffle.service";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
@@ -110,12 +107,14 @@ export default async function LeaderboardPage() {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const entries = await getStreakLeaderboard();
+  // These are independent reads; the raffle draws have no bearing on the
+  // leaderboard query. `getPublishedHistory` was previously awaited here and
+  // the result never rendered, so it was a wasted round trip on every view.
+  const [entries, latestWinner] = await Promise.all([
+    getStreakLeaderboard(),
+    getLatestPublished(),
+  ]);
   const you = entries.find((e) => e.userId === user.id);
-  const latestWinner = await getLatestPublished();
-  const pastWinners = (await getPublishedHistory(10)).filter(
-    (draw) => draw.id !== latestWinner?.id,
-  );
 
   return (
     <>

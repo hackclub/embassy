@@ -1,3 +1,5 @@
+import logger from "@/lib/logger";
+
 function getEncryptionKeyBase64(): string {
   const key = process.env.PII_ENCRYPTION_KEY ?? "";
   if (!key) {
@@ -8,17 +10,30 @@ function getEncryptionKeyBase64(): string {
   return key;
 }
 
-async function getCryptoKey(): Promise<CryptoKey> {
-  const keyData = Buffer.from(getEncryptionKeyBase64(), "base64");
-  if (![16, 24, 32].includes(keyData.length)) {
-    throw new Error(
-      `PII_ENCRYPTION_KEY must decode to 16, 24, or 32 bytes (got ${keyData.length}).`
-    );
+/**
+ * Cached per process. `importKey` is not free, and every `encryptPII` call
+ * previously re-imported the same AES key from the environment — five times for
+ * a single recipient address submission. A rejected promise is not cached, so a
+ * misconfigured key still raises on every call rather than sticking.
+ */
+let cachedKey: Promise<CryptoKey> | null = null;
+
+function getCryptoKey(): Promise<CryptoKey> {
+  if (!cachedKey) {
+    const keyData = Buffer.from(getEncryptionKeyBase64(), "base64");
+    if (![16, 24, 32].includes(keyData.length)) {
+      throw new Error(
+        `PII_ENCRYPTION_KEY must decode to 16, 24, or 32 bytes (got ${keyData.length}).`
+      );
+    }
+    cachedKey = crypto.subtle
+      .importKey("raw", keyData, { name: "AES-GCM" }, false, ["encrypt", "decrypt"])
+      .catch((err) => {
+        cachedKey = null;
+        throw err;
+      });
   }
-  return crypto.subtle.importKey("raw", keyData, { name: "AES-GCM" }, false, [
-    "encrypt",
-    "decrypt",
-  ]);
+  return cachedKey;
 }
 
 export async function encryptPII(plaintext: string): Promise<string> {
@@ -67,8 +82,17 @@ export async function decryptPIIFields<T extends Record<string, unknown>>(
     if (typeof value === "string" && value) {
       try {
         result[field as string] = await decryptPII(value);
-      } catch {
-        /* keep raw */
+      } catch (err) {
+        // Previously this kept the raw value, which is the `iv:ciphertext`
+        // base64 envelope — rendered straight to the recipient as their
+        // address, city and postal code on key rotation or any corruption.
+        // Null out instead so the UI shows the field as unavailable, and make
+        // the failure visible.
+        logger.error(
+          { field: String(field), err: err instanceof Error ? err.message : String(err) },
+          "pii_field_decrypt_failed",
+        );
+        result[field as string] = null;
       }
     }
   }

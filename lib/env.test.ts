@@ -38,6 +38,50 @@ function base(over: Record<string, string> = {}) {
 
 const imageIssues = () => validateEnv().issues.filter((i) => /image base|R2_PUBLIC_URL/.test(i));
 
+describe("TRUST_PROXY is required in production", () => {
+  // NODE_ENV is typed readonly by @types/node; validateEnv() reads it off
+  // process.env, so swap it through a widened reference.
+  const env = process.env as Record<string, string | undefined>;
+  const savedNodeEnv = process.env.NODE_ENV;
+  const savedTrustProxy = process.env.TRUST_PROXY;
+  afterEach(() => {
+    if (savedNodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = savedNodeEnv;
+    if (savedTrustProxy === undefined) delete env.TRUST_PROXY;
+    else env.TRUST_PROXY = savedTrustProxy;
+  });
+
+  // Off => clientIpFrom returns a constant, so every per-IP quota shares one
+  // Redis key and one visitor can lock everyone out of signing in for 15 minutes.
+  it("rejects a production config that does not trust the proxy", () => {
+    base();
+    env.NODE_ENV = "production";
+    delete env.TRUST_PROXY;
+    expect(validateEnv().issues.join(" ")).toContain("TRUST_PROXY");
+  });
+
+  it("rejects an explicitly false TRUST_PROXY in production", () => {
+    base({ TRUST_PROXY: "false" });
+    env.NODE_ENV = "production";
+    expect(validateEnv().issues.join(" ")).toContain("TRUST_PROXY");
+  });
+
+  it("accepts TRUST_PROXY=true or 1 in production", () => {
+    for (const value of ["true", "1", "TRUE", " true "]) {
+      base({ TRUST_PROXY: value });
+      env.NODE_ENV = "production";
+      expect(validateEnv().issues.join(" ")).not.toContain("TRUST_PROXY");
+    }
+  });
+
+  it("stays quiet outside production, where loopback dev has no proxy", () => {
+    base();
+    env.NODE_ENV = "development";
+    delete env.TRUST_PROXY;
+    expect(validateEnv().issues.join(" ")).not.toContain("TRUST_PROXY");
+  });
+});
+
 describe("R2_PUBLIC_URL is optional and defaults to the app's own origin", () => {
   it("accepts a fully valid config with no override", () => {
     base();
@@ -45,9 +89,8 @@ describe("R2_PUBLIC_URL is optional and defaults to the app's own origin", () =>
   });
 
   it("treats a blank value as unset rather than rejecting it as a bad URL", () => {
-    // Blank is how you write "unset" in a .env file. imagePublicBase() reads it
-    // that way, so the schema must too — otherwise leaving it blank fails boot
-    // with a confusing "Invalid URL".
+    // Blank is how a .env file says "unset", and imagePublicBase() reads it that
+    // way; rejecting it fails boot with a confusing "Invalid URL".
     base({ R2_PUBLIC_URL: "" });
     expect(validateEnv().issues).toEqual([]);
   });

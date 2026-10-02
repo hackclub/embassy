@@ -1,9 +1,10 @@
-// Server-only: writes ACCEPTED finals to the YSWS Project Submission table.
-// A human-run automation forwards them to Unified; Embassy never sets the
-// Submit checkbox or the bridge-owned columns.
+// Server-only: writes ACCEPTED finals to the YSWS Project Submission table. A
+// human-run automation forwards them; Embassy never sets the Submit checkbox or
+// the bridge-owned columns.
 
 import { prisma } from "@/lib/prisma";
-import { lapseLinksFromJournals } from "@/lib/ari";
+// From lib/lapse-links, not lib/ari: ari dynamically imports this module.
+import { lapseLinksFromJournals } from "@/lib/lapse-links";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 
 const OPS_TABLE_ID = process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "tblIZnsWz1Tj07Nnv";
@@ -34,6 +35,7 @@ export interface UnifiedFinalInput {
   birthdate: Date | null;
   verificationStatus: string | null;
   addressLine1: string | null;
+  addressLine2: string | null;
   addressCity: string | null;
   addressState: string | null;
   addressPostal: string | null;
@@ -42,10 +44,36 @@ export interface UnifiedFinalInput {
   playableUrl: string | null;
   screenshotUrl: string | null;
   description: string | null;
+  githubUsername: string | null;
+  /** Welcome-question answer (slack | email | friend | other). */
+  discoverySource: string | null;
+  /** Free text captured when discoverySource is "other". */
+  discoveryDetail: string | null;
   hackatimeUid: string | null;
   hackatimeProjects: string[];
   hackatimeStartDate: string | null;
   lapseLinks: string[];
+}
+
+// Welcome-question answers, formatted for Unified.
+const DISCOVERY_LABELS: Record<string, string> = {
+  slack: "Hack Club Slack",
+  email: "Email",
+  friend: "A friend",
+  other: "Other",
+};
+
+export function formatDiscovery(
+  source: string | null,
+  detail: string | null,
+): string | null {
+  if (!source) return null;
+  const label = DISCOVERY_LABELS[source] ?? source;
+  // Append the free text when there is one.
+  if (detail && detail.trim()) {
+    return `${label}: ${detail.trim()}`;
+  }
+  return label;
 }
 
 export type UnifiedFields = Record<string, unknown>;
@@ -78,18 +106,22 @@ export function buildUnifiedFields(
     };
   }
   const age = calculateAge(input.birthdate!);
-  if (age < 13 || age > 18) {
+  if (age < 13) {
+    // Hard floor in the receiving automation too — no override exists below 13.
     return {
       ok: false,
-      error: `Applicant age ${age} is outside the 13-18 range. HCA data is final; no override exists.`,
+      error: `Applicant age ${age} is below the minimum of 13. HCA data is final; no override exists.`,
     };
   }
+  // 19+ needs an override justification the downstream automation holds; not enforced here.
   const fields: UnifiedFields = {
     "First Name": input.firstName,
     "Last Name": input.lastName,
     Email: input.email,
     Birthday: input.birthdate!.toISOString().slice(0, 10),
     "Address (Line 1)": input.addressLine1,
+    // Optional; an explicit null would clear a cell filled in downstream.
+    ...(input.addressLine2 ? { "Address (Line 2)": input.addressLine2 } : {}),
     City: input.addressCity,
     "State / Province": input.addressState,
     "ZIP / Postal Code": input.addressPostal,
@@ -111,6 +143,14 @@ export function buildUnifiedFields(
   if (input.lapseLinks.length > 0) {
     fields["Justification - Lapse Links, comma-separated"] =
       input.lapseLinks.join(", ");
+  }
+  // Optional in the receiving automation; only sent when we have them.
+  if (input.githubUsername) {
+    fields["GitHub Username"] = input.githubUsername;
+  }
+  const discovery = formatDiscovery(input.discoverySource, input.discoveryDetail);
+  if (discovery) {
+    fields["How did you hear about this?"] = discovery;
   }
   return { ok: true, fields };
 }
@@ -154,10 +194,17 @@ export type UnifiedPushResult =
 export async function pushFinalSubmission(
   submissionId: string,
 ): Promise<UnifiedPushResult> {
-  const fail = async (error: string): Promise<UnifiedPushResult> => {
+  const fail = async (
+    error: string,
+    opts?: { releaseClaim?: boolean },
+  ): Promise<UnifiedPushResult> => {
     await prisma.submission.updateMany({
       where: { id: submissionId },
-      data: { unifiedError: error.slice(0, 2000) },
+      data: {
+        unifiedError: error.slice(0, 2000),
+        // Only the claim winner may release it, else a loser frees the winner's.
+        ...(opts?.releaseClaim ? { unifiedClaimedAt: null } : {}),
+      },
     });
     return { ok: false, error };
   };
@@ -194,6 +241,7 @@ export async function pushFinalSubmission(
     birthdate: submission.user.birthdate,
     verificationStatus: submission.user.verificationStatus,
     addressLine1: submission.user.addressLine1,
+    addressLine2: submission.user.addressLine2,
     addressCity: submission.user.addressCity,
     addressState: submission.user.addressState,
     addressPostal: submission.user.addressPostal,
@@ -202,12 +250,35 @@ export async function pushFinalSubmission(
     playableUrl: submission.project?.demoUrl ?? null,
     screenshotUrl: resolvePublicImageUrl(submission.project?.thumbnailUrl ?? null) ?? null,
     description: submission.description ?? submission.project?.description ?? null,
+    githubUsername: submission.user.hackatimeGithubUsername,
+    discoverySource: submission.user.discoverySource,
+    discoveryDetail: submission.user.discoveryDetail,
     hackatimeUid: submission.hackatimeSourceUid,
     hackatimeProjects: submission.hackatimeSourceProjects,
     hackatimeStartDate: submission.hackatimeSourceStartDate,
     lapseLinks: lapseLinksFromJournals(submission.project?.journalEntries ?? []),
   });
   if (!built.ok) return fail(built.error);
+
+  // Claim before touching Airtable: webhook and operator can race, and two POSTs
+  // leave one submission with two Unified records. `unifiedClaimedAt` must be a
+  // distinct column; claiming by clearing `unifiedError` leaves the
+  // `unifiedAirtableRecordId: null` predicate true, so both callers proceed.
+  const wonClaim = await prisma.submission.updateMany({
+    where: { id: submissionId, unifiedClaimedAt: null },
+    data: { unifiedClaimedAt: new Date() },
+  });
+  if (wonClaim.count !== 1) {
+    const settled = await prisma.submission.findUnique({
+      where: { id: submissionId },
+      select: { unifiedAirtableRecordId: true },
+    });
+    // The winner finished: adopt its record rather than reporting a failure.
+    if (settled?.unifiedAirtableRecordId) {
+      return { ok: true, recordId: settled.unifiedAirtableRecordId, updated: false };
+    }
+    return fail("Another Unified push is already in flight for this submission.");
+  }
 
   try {
     let recordId = submission.unifiedAirtableRecordId;
@@ -222,7 +293,9 @@ export async function pushFinalSubmission(
         records: [{ fields: built.fields }],
       });
       recordId = created.records[0]?.id ?? null;
-      if (!recordId) return fail("Airtable did not return a record ID.");
+      if (!recordId) {
+        return fail("Airtable did not return a record ID.", { releaseClaim: true });
+      }
     }
     await prisma.submission.updateMany({
       where: { id: submission.id },
@@ -230,10 +303,16 @@ export async function pushFinalSubmission(
         unifiedAirtableRecordId: recordId,
         unifiedError: null,
         unifiedSentAt: new Date(),
+        unifiedClaimedAt: null,
       },
     });
     return { ok: true, recordId, updated };
   } catch (e) {
-    return fail(e instanceof Error ? e.message.slice(0, 500) : "Unified push failed.");
+    // Release the claim so the operator can retry; leaving it set would wedge
+    // the submission permanently.
+    return fail(
+      e instanceof Error ? e.message.slice(0, 500) : "Unified push failed.",
+      { releaseClaim: true },
+    );
   }
 }

@@ -1,20 +1,23 @@
-import { Pool } from "pg";
+import { prisma } from "@/lib/prisma";
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL!,
-  max: 5,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
-});
-
+/**
+ * Insert-or-ignore on the unique email, matching the previous
+ * `INSERT ... ON CONFLICT ("email") DO NOTHING` semantics: a repeat signup is
+ * not an error and must not create a second row.
+ *
+ * This deliberately goes through the shared Prisma client rather than opening a
+ * second `pg.Pool`. The old version held its own pool of up to 5 connections,
+ * outside the lifecycle of `lib/prisma.ts`, purely to run this one statement.
+ */
 export async function addWaitlistEmail(
   email: string,
 ): Promise<"added" | "exists"> {
   const normalized = email.trim().toLowerCase();
-  const id = `wl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-  const res = await pool.query(
-    `INSERT INTO "WaitlistSignup"("id", "email") VALUES($1, $2) ON CONFLICT ("email") DO NOTHING`,
-    [id, normalized],
-  );
-  return (res.rowCount ?? 0) > 0 ? "added" : "exists";
+  // `createMany` with skipDuplicates reports how many rows were actually
+  // inserted, which is what distinguishes "added" from "exists".
+  const { count } = await prisma.waitlistSignup.createMany({
+    data: [{ email: normalized }],
+    skipDuplicates: true,
+  });
+  return count > 0 ? "added" : "exists";
 }

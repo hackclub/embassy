@@ -13,7 +13,21 @@ export default async function AdminOrdersPage() {
   const [orders, yswses] = await Promise.all([
     prisma.passportOrder.findMany({
       orderBy: { createdAt: "desc" },
-      include: { org: { select: { name: true } }, ysws: { select: { name: true, id: true } } },
+      // Explicit select, matching OrderRow exactly. Spreading whole rows sent
+      // `recipientToken` (AES-GCM ciphertext) *and* `recipientTokenHash` — the
+      // lookup key for that ciphertext — into a client component that uses
+      // neither. Narrowing here is free; there is no reason for the token pair
+      // to reach the browser at all.
+      select: {
+        id: true,
+        recipientName: true,
+        recipientEmail: true,
+        currentState: true,
+        status: true,
+        createdAt: true,
+        org: { select: { name: true } },
+        ysws: { select: { name: true, id: true } },
+      },
     }),
     prisma.ySWS.findMany({
       orderBy: { name: "asc" },

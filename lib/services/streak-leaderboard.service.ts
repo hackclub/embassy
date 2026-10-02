@@ -21,9 +21,8 @@ type DailyRow = {
 };
 
 /**
- * Per-user per-day journalled seconds, from our own rows. Shared by the board
- * and the raffle so both agree on what "a qualifying day" is. See
- * getStreakLeaderboard for why null-claim rows are excluded.
+ * Per-user per-day journalled seconds, from our own rows. Shared with the raffle
+ * so both agree on what "a qualifying day" is.
  */
 export async function querySecondsByUserDay(): Promise<
   Map<string, Map<string, number>>
@@ -54,11 +53,10 @@ export async function querySecondsByUserDay(): Promise<
 /**
  * Makers ranked by daily journal streak.
  *
- * Reads our own journal rows rather than asking Hackatime per maker: the board
- * is about journalled time, and one grouped query keeps it a single round trip
- * instead of one API call per row. Entries with a null claim (legacy rows, an
- * unlinked account, a failed read) are excluded — an unmeasured day is not a
- * zero-hour day, it is an unknown one, and must not break a streak.
+ * One grouped query over journal rows instead of a Hackatime call per maker.
+ * Null-claim rows (legacy rows, unlinked account, failed read) are excluded: an
+ * unmeasured day is an unknown day, not a zero-hour one, and must not break a
+ * streak.
  */
 export async function getStreakLeaderboard(
   options: { now?: Date; take?: number; threshold?: number } = {},
@@ -71,19 +69,12 @@ export async function getStreakLeaderboard(
   const byUser = await querySecondsByUserDay();
   if (byUser.size === 0) return [];
 
-  const users = await prisma.user.findMany({
-    where: { id: { in: [...byUser.keys()] } },
-    select: { id: true, displayName: true, image: true },
-  });
-  const nameById = new Map(users.map((u) => [u.id, u]));
-
   const scored = [...byUser.entries()]
     .map(([userId, secondsByDay]) => ({
       userId,
       ...summariseStreak(secondsByDay, todayKey, threshold),
     }))
-    // On the board once you've cleared a single day; an unranked maker with no
-    // qualifying day isn't "on a streak" of anything.
+    // On the board once a single qualifying day is cleared.
     .filter((row) => row.totalDays > 0)
     .sort(
       (a, b) =>
@@ -93,6 +84,17 @@ export async function getStreakLeaderboard(
         b.totalSeconds - a.totalSeconds,
     )
     .slice(0, take);
+
+  // Rank first, then load only the users actually on the board. This used to
+  // `findMany` every user in the journal history and slice to `take` (20)
+  // afterwards, so the `IN` list grew with the entire user base on every
+  // leaderboard view and every raffle draw. Ordering depends only on streak
+  // figures, so deferring the lookup does not change the result.
+  const users = await prisma.user.findMany({
+    where: { id: { in: scored.map((row) => row.userId) } },
+    select: { id: true, displayName: true, image: true },
+  });
+  const nameById = new Map(users.map((u) => [u.id, u]));
 
   let prevKey: string | null = null;
   let rank = 0;

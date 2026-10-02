@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// Entirely in-memory doubles. Never import the database, Redis, auth or Ari clients.
-// These tests exercise our actions and event transitions, not webhook verification.
-// Flexible Prisma-shaped boundary double, confined to this isolated test file.
+// In-memory doubles only. Never import the database, Redis, auth or Ari clients;
+// these cover our actions and event transitions, not webhook verification.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 let submissions: Row[];
@@ -46,6 +45,18 @@ function client() {
     project: {
       findFirst: async ({ where }: Row) => projects.find((p) => matches(p, where)) ?? null,
       findUnique: async ({ where }: Row) => projects.find((p) => matches(p, where)) ?? null,
+      // Stands in for the double-dip bookkeeping written by submitProjectAction.
+      update: async ({ where, data }: Row) => {
+        const row = projects.find((p) => matches(p, where));
+        if (!row) throw new Error("missing project");
+        Object.assign(row, data);
+        return row;
+      },
+      updateMany: async ({ where, data }: Row) => {
+        const rows = projects.filter((p) => matches(p, where));
+        rows.forEach((r) => Object.assign(r, data));
+        return { count: rows.length };
+      },
     },
     user: {
       findUnique: async () => ({ ...user, creditsBalance: balance }),

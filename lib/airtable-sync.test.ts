@@ -94,6 +94,20 @@ describe("syncMirrorTable", () => {
     expect(result.deleted).toBe(0);
   });
 
+  it("refuses to create when a mirror row has no usable id, instead of duplicating", async () => {
+    // A hand-added row with a blank id never matches and never counts as stale,
+    // so every DB row looks unseen and each run appends a full duplicate set.
+    airtableRows = [
+      { id: "recManual", fields: {} }, // no id value at all
+      { id: "recA", fields: { id: "a", name: "A" } },
+    ];
+    const result = await syncMirrorTable(cfg);
+    expect(result.error).toMatch(/no usable id/i);
+    expect(result.created).toBe(0);
+    const posts = calls.filter((c) => c.method === "POST" && !c.url.includes("/meta/"));
+    expect(posts.length).toBe(0);
+  });
+
   it("reports errors instead of throwing", async () => {
     globalThis.fetch = (async () => new Response("boom", { status: 500 })) as unknown as typeof fetch;
     const result = await syncMirrorTable(cfg);
@@ -122,5 +136,128 @@ describe("enabledMirrorTables PII policy", () => {
     const names = users.fields.map((f) => f.name);
     expect(names).toContain("email");
     expect(names).toContain("name");
+  });
+
+  // Regression: rebuilding the config field-by-field dropped `pruneStale`, and
+  // the prune test is `pruneStale !== false`, so undefined read as "prune" and
+  // wiped every mirror row past the 2000-row `take` window on the capped tables.
+  it("preserves pruneStale:false when rebuilding for the no-PII path", () => {
+    process.env.AIRTABLE_MIRROR_PII = "";
+    const tables = enabledMirrorTables();
+    for (const name of [
+      "Credit Transactions",
+      "Order Events",
+      "Email Deliveries",
+      "Journal Entries",
+    ]) {
+      const table = tables.find((t) => t.table === name);
+      expect(table).toBeDefined();
+      expect(table!.pruneStale).toBe(false);
+    }
+  });
+
+  it("keeps pruneStale:false when PII mirroring is on too", () => {
+    process.env.AIRTABLE_MIRROR_PII = "true";
+    const tables = enabledMirrorTables();
+    for (const name of ["Credit Transactions", "Journal Entries"]) {
+      expect(tables.find((t) => t.table === name)!.pruneStale).toBe(false);
+    }
+  });
+
+  // Columns that leaked with AIRTABLE_MIRROR_PII off: Order Events.description
+  // (embeds the recipient name/email), Submissions.reviewedBy
+  // (reviewer.name ?? reviewer.email), Email Deliveries.errorMessage (raw
+  // provider error). A table absent from PII_COLUMNS ships PII untouched.
+  it("drops every known PII column when mirroring is off", () => {
+    process.env.AIRTABLE_MIRROR_PII = "";
+    const mustDrop: Record<string, string[]> = {
+      Users: ["name", "email", "slackId", "hcaId", "hackatimeUid", "firstName", "lastName"],
+      Orders: ["recipientName", "recipientEmail"],
+      "Shop Orders": ["user"],
+      Submissions: ["user", "noteForReviewer", "reviewedBy", "hackatimeUid"],
+      "Credit Transactions": ["user", "description"],
+      "Order Events": ["description"],
+      Shipments: ["recipientEmail"],
+      "Email Deliveries": ["recipientEmail", "errorMessage"],
+      Projects: ["user"],
+      "Journal Entries": ["user"],
+      Recipients: ["email", "name"],
+      "Org Members": ["user"],
+    };
+    const tables = enabledMirrorTables();
+    for (const [table, columns] of Object.entries(mustDrop)) {
+      const cfg = tables.find((t) => t.table === table);
+      expect(cfg, `missing table ${table}`).toBeDefined();
+      const present = columns.filter((c) =>
+        cfg!.fields.some((f) => f.name === c),
+      );
+      expect(present, `${table} still mirrors ${present.join(", ")}`).toEqual([]);
+    }
+  });
+
+  // Row-value redaction is covered by the field-list assertion above: the
+  // wrapper deletes the same keys from each row object it yields, using the
+  // same dropSet. Deliberately not asserted here — calling .rows() needs a real
+  // Prisma client, and another suite mocks @/lib/prisma process-globally, so
+  // this file must not touch the database.
+});
+
+describe("Airtable rate-limit backoff", () => {
+  const calls: Call[] = [];
+  let realFetch: typeof fetch;
+
+  beforeEach(() => {
+    calls.length = 0;
+    realFetch = globalThis.fetch;
+    // Two 429s then success. Airtable allows 5 req/s and a sync paginates across
+    // every table, so tripping the limit is routine and needs backoff.
+    let seen = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url.includes("/meta/bases/")) {
+        return Response.json({ tables: [{ id: "tbl", name: "Things" }] });
+      }
+      // The list endpoint is /v0/b/<table>, not /records.
+      if (seen < 3) {
+        seen++;
+        return Response.json(
+          { error: { message: "Rate limit exceeded" } },
+          { status: 429 },
+        );
+      }
+      return Response.json({ records: [] });
+    }) as typeof fetch;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it("retries a 429 and then succeeds", async () => {
+    const result = await syncMirrorTable(cfg);
+    expect(result.error).toBeUndefined();
+    expect(result.created).toBe(2);
+    // Two 429s then a success: at least three reads of the table.
+    const reads = calls.filter((c) => c.method === "GET" && !c.url.includes("/meta/"));
+    expect(reads.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("gives up on a 4xx that will never succeed", async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ method: (init?.method ?? "GET").toUpperCase(), url });
+      if (url.includes("/meta/bases/")) {
+        return Response.json({ tables: [{ id: "tbl", name: "Things" }] });
+      }
+      return Response.json({ error: { message: "Bad request" } }, { status: 400 });
+    }) as typeof fetch;
+
+    const result = await syncMirrorTable(cfg);
+    expect(result.error).toBeTruthy();
+    // A 400 is never retried, so the read happened exactly once.
+    const reads = calls.filter((c) => c.method === "GET" && !c.url.includes("/meta/"));
+    expect(reads.length).toBe(1);
   });
 });

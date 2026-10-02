@@ -37,6 +37,19 @@ if (live.phase !== "reviewed" || decision !== "approved") {
 
 const settled = await prisma.$transaction(
   async (tx) => {
+    // Read once only to learn which user row to lock.
+    const before = await tx.submission.findUnique({
+      where: { id: submissionId },
+      select: { id: true, userId: true },
+    });
+    if (!before) throw new Error("Submission not found.");
+
+    // Lock FIRST, then re-read. An idempotency check on an unlocked read lets a
+    // webhook award in between, so this would write a second EARNED ledger entry
+    // on a stale row. assertSubmissionCanBeAwarded cannot catch it: it excludes
+    // this submission's own id from the overlap test.
+    await lockSubmissionUser(tx, before.userId);
+
     const submission = await tx.submission.findUnique({
       where: { id: submissionId },
     });
@@ -47,7 +60,6 @@ const settled = await prisma.$transaction(
     if (submission.status !== "SUBMITTED") {
       throw new Error(`Submission is ${submission.status}, not SUBMITTED.`);
     }
-    await lockSubmissionUser(tx, submission.userId);
     await assertSubmissionCanBeAwarded(tx, submission);
     const credits = creditsForHours(submission.hackatimeHours ?? 0);
     await tx.submission.update({

@@ -3,6 +3,11 @@ import { Ari, AriApiError } from "@hackclub/ari";
 import { prisma } from "@/lib/prisma";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
+import { lapseLinksFromJournals } from "@/lib/lapse-links";
+
+// Re-exported for existing importers; declared in lib/lapse-links.ts to break a
+// cycle with lib/unified.ts.
+export { lapseLinksFromJournals } from "@/lib/lapse-links";
 
 function flagOn(value: string | undefined): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
@@ -49,33 +54,6 @@ export type AriSendResult =
 const UPDATE_MESSAGE =
   "Project details updated from Embassy: repository, demo and image links.";
 
-const LAPSE_LINK_LIMIT = 50;
-const LAPSE_FALLBACK_BASE = "https://lapse.hackclub.com/timelapse/";
-
-export function lapseLinksFromJournals(
-  journals: ReadonlyArray<{ lapseEvidence: unknown }>,
-): string[] {
-  const links = new Set<string>();
-  for (const entry of journals) {
-    const evidence = entry?.lapseEvidence;
-    if (!Array.isArray(evidence)) continue;
-    for (const raw of evidence) {
-      if (!raw || typeof raw !== "object") continue;
-      const item = raw as { id?: unknown; playbackUrl?: unknown };
-      const playback =
-        typeof item.playbackUrl === "string" && item.playbackUrl.startsWith("http")
-          ? item.playbackUrl
-          : null;
-      const id = typeof item.id === "string" && item.id.length > 0 ? item.id : null;
-      const link = playback ?? (id ? `${LAPSE_FALLBACK_BASE}${id}` : null);
-      if (!link) continue;
-      links.add(link);
-      if (links.size >= LAPSE_LINK_LIMIT) return [...links];
-    }
-  }
-  return [...links];
-}
-
 export async function sendSubmissionToAri(
   submissionId: string,
 ): Promise<AriSendResult> {
@@ -95,6 +73,8 @@ export async function sendSubmissionToAri(
           hackatimeProjects: true,
           thumbnailUrl: true,
           aiDeclaration: true,
+          flaggedAt: true,
+          flaggedReason: true,
           journalEntries: {
             orderBy: { entryDate: "asc" },
             take: 200,
@@ -105,6 +85,16 @@ export async function sendSubmissionToAri(
     },
   });
   if (!submission) return { ok: false, error: "Submission not found." };
+
+  // Checked here, not just at the call site, so submit, retry and the hourly
+  // cron all respect a hold. Not an error: the submission stays SUBMITTED and
+  // undecided until the flag clears.
+  if (submission.project?.flaggedAt) {
+    return {
+      ok: false,
+      error: "Held for admin review — this project is flagged and has not been forwarded.",
+    };
+  }
 
   const isUpdate = Boolean(submission.ariSubmissionId);
   const decided =

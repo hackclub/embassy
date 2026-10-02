@@ -74,6 +74,8 @@ const providers = [
         birthdate,
         addressLine1:
           str(address?.street_address) ?? str(primaryAddress?.line_1) ?? null,
+        addressLine2:
+          str(address?.extended_address) ?? str(primaryAddress?.line_2) ?? null,
         addressCity:
           str(address?.locality) ?? str(primaryAddress?.city) ?? null,
         addressState:
@@ -113,6 +115,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         lastName?: string | null;
         birthdate?: string | null;
         addressLine1?: string | null;
+        addressLine2?: string | null;
         addressCity?: string | null;
         addressState?: string | null;
         addressPostal?: string | null;
@@ -133,6 +136,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           lastName: extra.lastName ?? null,
           birthdate: extra.birthdate ? new Date(extra.birthdate) : null,
           addressLine1: extra.addressLine1 ?? null,
+          addressLine2: extra.addressLine2 ?? null,
           addressCity: extra.addressCity ?? null,
           addressState: extra.addressState ?? null,
           addressPostal: extra.addressPostal ?? null,
@@ -157,6 +161,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         lastName?: string | null;
         birthdate?: string | null;
         addressLine1?: string | null;
+        addressLine2?: string | null;
         addressCity?: string | null;
         addressState?: string | null;
         addressPostal?: string | null;
@@ -172,6 +177,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (extra.birthdate !== undefined)
         data.birthdate = extra.birthdate ? new Date(extra.birthdate) : null;
       if (extra.addressLine1 !== undefined) data.addressLine1 = extra.addressLine1;
+      if (extra.addressLine2 !== undefined) data.addressLine2 = extra.addressLine2;
       if (extra.addressCity !== undefined) data.addressCity = extra.addressCity;
       if (extra.addressState !== undefined) data.addressState = extra.addressState;
       if (extra.addressPostal !== undefined) data.addressPostal = extra.addressPostal;
@@ -203,21 +209,42 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   providers,
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
         const slackId = (user as { slackId?: string | null }).slackId;
         if (slackId !== undefined) token.slackId = slackId;
+        // Seed the claim from the row the adapter already read for this
+        // sign-in, and mark it established. This is what lets every later
+        // request skip the lookup below.
+        const seeded = (user as { discoverySource?: string | null }).discoverySource;
+        if (seeded !== undefined) {
+          token.discoverySource = seeded;
+          token.discoverySourceChecked = true;
+        }
       }
       // Self-heal: the welcome answer may have landed (welcome page, another
-      // tab) after this cookie was issued. One indexed lookup, only while the
-      // claim is unset — answered makers never pay it.
-      if (!token.discoverySource && token.id) {
+      // tab) after this cookie was issued.
+      //
+      // This used to be `if (!token.discoverySource)`, which meant every maker
+      // who had not yet answered paid a DB round trip on *every* auth() call —
+      // twice per page view, since the proxy and the page each decode the
+      // session. Instead we read only when the claim has never been
+      // established, or when the client explicitly asked for a session refresh.
+      // The welcome form does exactly that (`session.update()`) immediately
+      // after saving its answer, which is what re-issues the cookie and opens
+      // the proxy gate — so the cross-tab heal is preserved, just paid for once
+      // per answer rather than once per request.
+      if (
+        token.id &&
+        (token.discoverySourceChecked !== true || trigger === "update")
+      ) {
         const row = await prisma.user.findUnique({
           where: { id: token.id as string },
           select: { discoverySource: true },
         });
         token.discoverySource = row?.discoverySource ?? null;
+        token.discoverySourceChecked = true;
       }
       return token;
     },
@@ -279,6 +306,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             ) ?? addresses[0]) as Record<string, unknown> | undefined)
           : undefined;
         take("addressLine1", address?.street_address ?? primaryAddress?.line_1);
+        take("addressLine2", address?.extended_address ?? primaryAddress?.line_2);
         take("addressCity", address?.locality ?? primaryAddress?.city);
         take("addressState", address?.region ?? primaryAddress?.state);
         take("addressPostal", address?.postal_code ?? primaryAddress?.postal_code);

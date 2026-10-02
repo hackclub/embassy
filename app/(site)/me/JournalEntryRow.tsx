@@ -36,6 +36,7 @@ export default function JournalEntryRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const { title, auto } = displayLogTitle(entry.title);
   const iso =
@@ -75,7 +76,10 @@ export default function JournalEntryRow({
           <form
             action={async (formData) => {
               if (!window.confirm("Delete this journal entry?")) return;
-              await deleteJournalAction(formData);
+              // The action refuses entries that claimed Hackatime time, so the reason has to
+              // reach the maker.
+              const result = await deleteJournalAction(formData);
+              setDeleteError(result?.error ?? null);
             }}
           >
             <input type="hidden" name="journalId" value={entry.id} />
@@ -83,6 +87,11 @@ export default function JournalEntryRow({
               delete
             </button>
           </form>
+          {deleteError && (
+            <p role="alert" className="mt-2 text-xs font-semibold text-pix-magenta">
+              {deleteError}
+            </p>
+          )}
         </div>
       </div>
 

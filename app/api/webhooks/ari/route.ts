@@ -108,8 +108,8 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
     description: audit.description,
   });
   if (audit) revalidatePath("/me");
-  // Finals-only Unified handoff, best-effort after commit: validation or
-  // transport failures land in Submission.unifiedError, never in the award.
+  // Finals-only Unified handoff, best-effort after commit: failures land in
+  // Submission.unifiedError, never in the award.
   if (audit?.action === "SUBMISSION_ACCEPTED") {
     try {
       const { pushFinalSubmission } = await import("@/lib/unified");

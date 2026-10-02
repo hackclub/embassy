@@ -4,10 +4,9 @@ import { useEffect, useRef } from "react";
 import { initPixelBlast } from "@/lib/pixel/PixelBlast";
 
 /**
- * Full-page version of the footer dither: cream-on-green Bayer shader,
- * rendered once as a fixed viewport-size layer behind the landing content.
- * `pointer-events-none` keeps all links/details clickable; the animation is
- * ambient-only (the footer keeps its own interactive ripples on other pages).
+ * Full-page version of the footer dither: cream-on-green Bayer shader, rendered
+ * once as a fixed viewport-size layer behind the landing content.
+ * `pointer-events-none` keeps links and details clickable.
  */
 export default function LandingPixelBackground() {
   const rootRef = useRef<HTMLDivElement>(null);

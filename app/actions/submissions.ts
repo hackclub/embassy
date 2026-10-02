@@ -17,6 +17,7 @@ import {
   isAriEnabled,
   sendSubmissionToAri,
 } from "@/lib/ari";
+import { findDoubleDip } from "@/lib/double-dip";
 
 const submitSchema = z.object({
   projectId: z.string().min(1, "Choose a project to submit."),
@@ -107,6 +108,24 @@ export async function submitProjectAction(
     return { error: "Couldn't verify Hackatime hours. Try again later." };
   }
   const seconds = sourceProjects.reduce((sum, name) => sum + (tracked.get(name) ?? 0), 0);
+
+  // Double-dip check: approved in another YSWS programme? Recorded for admins,
+  // never used to block: a feed outage or false positive must not stop a
+  // legitimate submission.
+  const doubleDip = await findDoubleDip({
+    codeUrl: project.githubUrl,
+    demoUrl: project.demoUrl,
+  });
+  const [dip] = doubleDip;
+  await prisma.project.update({
+    where: { id: project.id },
+    data: {
+      doubleDipYsws: dip?.ysws ?? null,
+      doubleDipMatchedOn: dip?.matchedOn ?? null,
+      doubleDipCheckedAt: new Date(),
+    },
+  });
+
   const source = {
     hackatimeSourceUid: linked.hackatimeUid,
     hackatimeSourceProjects: sourceProjects,
@@ -117,7 +136,7 @@ export async function submitProjectAction(
   try {
     submission = await prisma.$transaction(async (tx) => {
       await lockSubmissionUser(tx, user.id);
-      // Lock the row before revalidating its source.
+      // Lock before revalidating, so the source can't change underneath it.
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
       const current = await tx.project.findFirst({ where: { id: project.id, userId: user.id } });
       const currentUser = await tx.user.findUnique({ where: { id: user.id } });
@@ -154,6 +173,21 @@ export async function submitProjectAction(
   }
 
   if (ariOn) {
+    // A flagged project is recorded but not forwarded to Ari until an admin
+    // clears the flag. Re-checked here so a flag raised after submit also
+    // stops the retry path.
+    const held = submission.projectId
+      ? await prisma.project.findUnique({
+          where: { id: submission.projectId },
+          select: { flaggedAt: true },
+        })
+      : null;
+    if (held?.flaggedAt) {
+      revalidatePath("/me");
+      return {
+        ok: "Submitted and queued. An admin is reviewing this project, so it hasn't been forwarded for review yet.",
+      };
+    }
     const sent = await sendSubmissionToAri(submission.id);
     if (!sent.ok) {
       revalidatePath("/me");

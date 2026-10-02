@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    await linkUser(user.id, String(me.id), token);
+    await linkUser(user.id, String(me.id), token, me.github_username ?? null);
   } catch (e) {
     if (e instanceof HackatimeAlreadyLinkedException) {
       return redirectTo(request, "already_linked");

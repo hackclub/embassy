@@ -6,14 +6,11 @@ import Image from "next/image";
 /**
  * The hero passport, flown in on every page load: it starts at the centre of
  * the viewport, slightly enlarged, and travels to its natural spot in the hero
- * art column while settling down to its resting size.
+ * art column while settling to its resting size.
  *
- * The offset is measured live on mount (the art column moves with the
- * breakpoint, so no fixed vector would survive responsive layouts) and the
- * flight runs on the Web Animations API, so there is no animation state in
- * React at all — just a ref and an effect. The tile starts at opacity 0 and is
- * revealed in the same frame the flight is built, so its resting pose never
- * flashes on screen before takeoff.
+ * The offset is measured live on mount, since the art column moves with the
+ * breakpoint. The flight runs on the Web Animations API, so no animation state
+ * lives in React.
  */
 export default function HeroPassportIntro() {
   const ref = useRef<HTMLSpanElement>(null);
@@ -37,15 +34,13 @@ export default function HeroPassportIntro() {
       }
       const dx = window.innerWidth / 2 - (rect.left + rect.width / 2);
       const dy = window.innerHeight / 2 - (rect.top + rect.height / 2);
-      // Start enlarged, but never wider than 90% of the viewport — on a phone
-      // the resting tile is already most of the screen, so a fixed zoom would
-      // overflow the hero (which clips) and read as a crop, not a zoom.
+      // Start enlarged, but never wider than 90% of the viewport: on a phone the
+      // resting tile is already most of the screen, so a fixed zoom overflows.
       const scale = Math.min(1.45, (window.innerWidth * 0.9) / rect.width);
       el.style.opacity = "";
-      // A beat mid-flight: the tile travels to just under halfway, holds there
-      // for ~16% of the run (the duplicated keyframe), then finishes the trip.
-      // The hold needs explicit offsets — without them WAAPI would space the
-      // four frames evenly and the pause would vanish.
+      // A beat mid-flight: the tile travels to just under halfway, holds ~16% of the
+      // run (the duplicated keyframe), then finishes. The hold needs explicit
+      // offsets or WAAPI spaces the four frames evenly and the pause vanishes.
       const mx = dx * 0.45;
       const my = dy * 0.45;
       const midScale = 1 + (scale - 1) * 0.45;

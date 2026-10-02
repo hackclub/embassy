@@ -45,6 +45,7 @@ export type PassportOrderMinAggregateOutputType = {
   createdByUserId: string | null
   recipientUserId: string | null
   createdFrom: string | null
+  shopOrderId: string | null
   recipientName: string | null
   recipientEmail: string | null
   recipientToken: string | null
@@ -65,6 +66,7 @@ export type PassportOrderMaxAggregateOutputType = {
   createdByUserId: string | null
   recipientUserId: string | null
   createdFrom: string | null
+  shopOrderId: string | null
   recipientName: string | null
   recipientEmail: string | null
   recipientToken: string | null
@@ -85,6 +87,7 @@ export type PassportOrderCountAggregateOutputType = {
   createdByUserId: number
   recipientUserId: number
   createdFrom: number
+  shopOrderId: number
   recipientName: number
   recipientEmail: number
   recipientToken: number
@@ -115,6 +118,7 @@ export type PassportOrderMinAggregateInputType = {
   createdByUserId?: true
   recipientUserId?: true
   createdFrom?: true
+  shopOrderId?: true
   recipientName?: true
   recipientEmail?: true
   recipientToken?: true
@@ -135,6 +139,7 @@ export type PassportOrderMaxAggregateInputType = {
   createdByUserId?: true
   recipientUserId?: true
   createdFrom?: true
+  shopOrderId?: true
   recipientName?: true
   recipientEmail?: true
   recipientToken?: true
@@ -155,6 +160,7 @@ export type PassportOrderCountAggregateInputType = {
   createdByUserId?: true
   recipientUserId?: true
   createdFrom?: true
+  shopOrderId?: true
   recipientName?: true
   recipientEmail?: true
   recipientToken?: true
@@ -262,6 +268,7 @@ export type PassportOrderGroupByOutputType = {
   createdByUserId: string | null
   recipientUserId: string | null
   createdFrom: string
+  shopOrderId: string | null
   recipientName: string | null
   recipientEmail: string | null
   recipientToken: string | null
@@ -305,6 +312,7 @@ export type PassportOrderWhereInput = {
   createdByUserId?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientUserId?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   createdFrom?: Prisma.StringFilter<"PassportOrder"> | string
+  shopOrderId?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientName?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientEmail?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientToken?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
@@ -333,6 +341,7 @@ export type PassportOrderOrderByWithRelationInput = {
   createdByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdFrom?: Prisma.SortOrder
+  shopOrderId?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientName?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientEmail?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientToken?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -365,6 +374,7 @@ export type PassportOrderWhereUniqueInput = Prisma.AtLeast<{
   createdByUserId?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientUserId?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   createdFrom?: Prisma.StringFilter<"PassportOrder"> | string
+  shopOrderId?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientName?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientEmail?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientToken?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
@@ -392,6 +402,7 @@ export type PassportOrderOrderByWithAggregationInput = {
   createdByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdFrom?: Prisma.SortOrder
+  shopOrderId?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientName?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientEmail?: Prisma.SortOrderInput | Prisma.SortOrder
   recipientToken?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -420,6 +431,7 @@ export type PassportOrderScalarWhereWithAggregatesInput = {
   createdByUserId?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
   recipientUserId?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
   createdFrom?: Prisma.StringWithAggregatesFilter<"PassportOrder"> | string
+  shopOrderId?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
   recipientName?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
   recipientEmail?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
   recipientToken?: Prisma.StringNullableWithAggregatesFilter<"PassportOrder"> | string | null
@@ -436,6 +448,7 @@ export type PassportOrderCreateInput = {
   status?: $Enums.OrderStatus
   note?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -464,6 +477,7 @@ export type PassportOrderUncheckedCreateInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -484,6 +498,7 @@ export type PassportOrderUpdateInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -512,6 +527,7 @@ export type PassportOrderUncheckedUpdateInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -536,6 +552,7 @@ export type PassportOrderCreateManyInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -552,6 +569,7 @@ export type PassportOrderUpdateManyMutationInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -572,6 +590,7 @@ export type PassportOrderUncheckedUpdateManyInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -602,6 +621,7 @@ export type PassportOrderCountOrderByAggregateInput = {
   createdByUserId?: Prisma.SortOrder
   recipientUserId?: Prisma.SortOrder
   createdFrom?: Prisma.SortOrder
+  shopOrderId?: Prisma.SortOrder
   recipientName?: Prisma.SortOrder
   recipientEmail?: Prisma.SortOrder
   recipientToken?: Prisma.SortOrder
@@ -626,6 +646,7 @@ export type PassportOrderMaxOrderByAggregateInput = {
   createdByUserId?: Prisma.SortOrder
   recipientUserId?: Prisma.SortOrder
   createdFrom?: Prisma.SortOrder
+  shopOrderId?: Prisma.SortOrder
   recipientName?: Prisma.SortOrder
   recipientEmail?: Prisma.SortOrder
   recipientToken?: Prisma.SortOrder
@@ -646,6 +667,7 @@ export type PassportOrderMinOrderByAggregateInput = {
   createdByUserId?: Prisma.SortOrder
   recipientUserId?: Prisma.SortOrder
   createdFrom?: Prisma.SortOrder
+  shopOrderId?: Prisma.SortOrder
   recipientName?: Prisma.SortOrder
   recipientEmail?: Prisma.SortOrder
   recipientToken?: Prisma.SortOrder
@@ -903,6 +925,7 @@ export type PassportOrderCreateWithoutUserInput = {
   status?: $Enums.OrderStatus
   note?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -929,6 +952,7 @@ export type PassportOrderUncheckedCreateWithoutUserInput = {
   note?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -959,6 +983,7 @@ export type PassportOrderCreateWithoutRecipientInput = {
   status?: $Enums.OrderStatus
   note?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -985,6 +1010,7 @@ export type PassportOrderUncheckedCreateWithoutRecipientInput = {
   note?: string | null
   createdByUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1038,6 +1064,7 @@ export type PassportOrderScalarWhereInput = {
   createdByUserId?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientUserId?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   createdFrom?: Prisma.StringFilter<"PassportOrder"> | string
+  shopOrderId?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientName?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientEmail?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
   recipientToken?: Prisma.StringNullableFilter<"PassportOrder"> | string | null
@@ -1070,6 +1097,7 @@ export type PassportOrderCreateWithoutOrgInput = {
   status?: $Enums.OrderStatus
   note?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1096,6 +1124,7 @@ export type PassportOrderUncheckedCreateWithoutOrgInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1142,6 +1171,7 @@ export type PassportOrderCreateWithoutYswsInput = {
   status?: $Enums.OrderStatus
   note?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1168,6 +1198,7 @@ export type PassportOrderUncheckedCreateWithoutYswsInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1214,6 +1245,7 @@ export type PassportOrderCreateWithoutRecipientsInput = {
   status?: $Enums.OrderStatus
   note?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1241,6 +1273,7 @@ export type PassportOrderUncheckedCreateWithoutRecipientsInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1276,6 +1309,7 @@ export type PassportOrderUpdateWithoutRecipientsInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1303,6 +1337,7 @@ export type PassportOrderUncheckedUpdateWithoutRecipientsInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1322,6 +1357,7 @@ export type PassportOrderCreateWithoutVersionsInput = {
   status?: $Enums.OrderStatus
   note?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1349,6 +1385,7 @@ export type PassportOrderUncheckedCreateWithoutVersionsInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1384,6 +1421,7 @@ export type PassportOrderUpdateWithoutVersionsInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1411,6 +1449,7 @@ export type PassportOrderUncheckedUpdateWithoutVersionsInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1430,6 +1469,7 @@ export type PassportOrderCreateWithoutShipmentsInput = {
   status?: $Enums.OrderStatus
   note?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1457,6 +1497,7 @@ export type PassportOrderUncheckedCreateWithoutShipmentsInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1492,6 +1533,7 @@ export type PassportOrderUpdateWithoutShipmentsInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1519,6 +1561,7 @@ export type PassportOrderUncheckedUpdateWithoutShipmentsInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1538,6 +1581,7 @@ export type PassportOrderCreateWithoutEventsInput = {
   status?: $Enums.OrderStatus
   note?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1565,6 +1609,7 @@ export type PassportOrderUncheckedCreateWithoutEventsInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1600,6 +1645,7 @@ export type PassportOrderUpdateWithoutEventsInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1627,6 +1673,7 @@ export type PassportOrderUncheckedUpdateWithoutEventsInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1649,6 +1696,7 @@ export type PassportOrderCreateManyUserInput = {
   note?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1668,6 +1716,7 @@ export type PassportOrderCreateManyRecipientInput = {
   note?: string | null
   createdByUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1684,6 +1733,7 @@ export type PassportOrderUpdateWithoutUserInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1710,6 +1760,7 @@ export type PassportOrderUncheckedUpdateWithoutUserInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1733,6 +1784,7 @@ export type PassportOrderUncheckedUpdateManyWithoutUserInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1749,6 +1801,7 @@ export type PassportOrderUpdateWithoutRecipientInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1775,6 +1828,7 @@ export type PassportOrderUncheckedUpdateWithoutRecipientInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1798,6 +1852,7 @@ export type PassportOrderUncheckedUpdateManyWithoutRecipientInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1817,6 +1872,7 @@ export type PassportOrderCreateManyOrgInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1833,6 +1889,7 @@ export type PassportOrderUpdateWithoutOrgInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1859,6 +1916,7 @@ export type PassportOrderUncheckedUpdateWithoutOrgInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1882,6 +1940,7 @@ export type PassportOrderUncheckedUpdateManyWithoutOrgInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1901,6 +1960,7 @@ export type PassportOrderCreateManyYswsInput = {
   createdByUserId?: string | null
   recipientUserId?: string | null
   createdFrom: string
+  shopOrderId?: string | null
   recipientName?: string | null
   recipientEmail?: string | null
   recipientToken?: string | null
@@ -1917,6 +1977,7 @@ export type PassportOrderUpdateWithoutYswsInput = {
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1943,6 +2004,7 @@ export type PassportOrderUncheckedUpdateWithoutYswsInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1966,6 +2028,7 @@ export type PassportOrderUncheckedUpdateManyWithoutYswsInput = {
   createdByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdFrom?: Prisma.StringFieldUpdateOperationsInput | string
+  shopOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   recipientToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2044,6 +2107,7 @@ export type PassportOrderSelect<ExtArgs extends runtime.Types.Extensions.Interna
   createdByUserId?: boolean
   recipientUserId?: boolean
   createdFrom?: boolean
+  shopOrderId?: boolean
   recipientName?: boolean
   recipientEmail?: boolean
   recipientToken?: boolean
@@ -2073,6 +2137,7 @@ export type PassportOrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   createdByUserId?: boolean
   recipientUserId?: boolean
   createdFrom?: boolean
+  shopOrderId?: boolean
   recipientName?: boolean
   recipientEmail?: boolean
   recipientToken?: boolean
@@ -2097,6 +2162,7 @@ export type PassportOrderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   createdByUserId?: boolean
   recipientUserId?: boolean
   createdFrom?: boolean
+  shopOrderId?: boolean
   recipientName?: boolean
   recipientEmail?: boolean
   recipientToken?: boolean
@@ -2121,6 +2187,7 @@ export type PassportOrderSelectScalar = {
   createdByUserId?: boolean
   recipientUserId?: boolean
   createdFrom?: boolean
+  shopOrderId?: boolean
   recipientName?: boolean
   recipientEmail?: boolean
   recipientToken?: boolean
@@ -2130,7 +2197,7 @@ export type PassportOrderSelectScalar = {
   updatedAt?: boolean
 }
 
-export type PassportOrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orgId" | "yswsId" | "totalQuantity" | "currentState" | "status" | "note" | "createdByUserId" | "recipientUserId" | "createdFrom" | "recipientName" | "recipientEmail" | "recipientToken" | "recipientTokenHash" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["passportOrder"]>
+export type PassportOrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orgId" | "yswsId" | "totalQuantity" | "currentState" | "status" | "note" | "createdByUserId" | "recipientUserId" | "createdFrom" | "shopOrderId" | "recipientName" | "recipientEmail" | "recipientToken" | "recipientTokenHash" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["passportOrder"]>
 export type PassportOrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   org?: boolean | Prisma.OrgDefaultArgs<ExtArgs>
   ysws?: boolean | Prisma.YSWSDefaultArgs<ExtArgs>
@@ -2178,6 +2245,7 @@ export type $PassportOrderPayload<ExtArgs extends runtime.Types.Extensions.Inter
     createdByUserId: string | null
     recipientUserId: string | null
     createdFrom: string
+    shopOrderId: string | null
     recipientName: string | null
     recipientEmail: string | null
     recipientToken: string | null
@@ -2626,6 +2694,7 @@ export interface PassportOrderFieldRefs {
   readonly createdByUserId: Prisma.FieldRef<"PassportOrder", 'String'>
   readonly recipientUserId: Prisma.FieldRef<"PassportOrder", 'String'>
   readonly createdFrom: Prisma.FieldRef<"PassportOrder", 'String'>
+  readonly shopOrderId: Prisma.FieldRef<"PassportOrder", 'String'>
   readonly recipientName: Prisma.FieldRef<"PassportOrder", 'String'>
   readonly recipientEmail: Prisma.FieldRef<"PassportOrder", 'String'>
   readonly recipientToken: Prisma.FieldRef<"PassportOrder", 'String'>

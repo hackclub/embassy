@@ -34,11 +34,8 @@ export default function HeaderBehavior() {
       });
     }
 
-    // The nav used to run a JS sliding black indicator behind the links and
-    // recolour the hovered label yellow. Both are gone: the indicator was a
-    // large moving block that read as a glitch on the dark header, and the
-    // yellow label sat on the black at a contrast that failed on cream. Hover is
-    // now pure CSS (an underline), so there is nothing to attach listeners for.
+    // Hover is pure CSS (an underline), so there is nothing to attach listeners
+    // for.
 
     if (menuToggle && menu) {
       function openMenu() {

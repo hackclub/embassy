@@ -116,8 +116,8 @@ export default async function DashboardLayout({
             <YSWSSwitcher
               yswses={activeContext.accessibleYSWSes.map((y) => ({
                 yswsId: y.yswsId,
-                label: `${y.yswsName} · ${y.orderCount} order${
-                  y.orderCount === 1 ? "" : "s"
+                label: `${y.yswsName} · ${y.orderCount ?? 0} order${
+                  (y.orderCount ?? 0) === 1 ? "" : "s"
                 }`,
               }))}
             />

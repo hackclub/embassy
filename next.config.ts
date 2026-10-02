@@ -17,6 +17,17 @@ const BASE_HEADERS: Record<string, string> = {
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  experimental: {
+    serverActions: {
+      // Next's default is 1MB. The recipient passport photo is posted as a
+      // Server Action and validated against MAX_FILE_SIZE (5MB) in
+      // app/actions/recipient.ts, with the UI advertising "up to 5MB" — so
+      // every photo between 1MB and 5MB was being rejected by the platform
+      // before the action's own validation ever ran. Headroom over MAX_FILE_SIZE
+      // covers the multipart form-data envelope around the file itself.
+      bodySizeLimit: "6mb",
+    },
+  },
   async headers() {
     return [
       {

@@ -3,9 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import TicketDialog from "./TicketDialog";
 
 // New project, Submit and Edit are the same kind of popup, so they must render
-// the same shell — previously they were hand-copied with a different class list,
-// which is how they drifted. This pins the shared chrome so a future edit can't
-// quietly restyle one of them.
+// the same shell. This pins the shared chrome so a future edit can't quietly
+// restyle one of them.
 function shell({ variant, title }: {
   variant: "project" | "paper";
   title?: string;
@@ -40,14 +39,13 @@ describe("TicketDialog", () => {
 
   it("uses the standard receipt: cream paper, wide", () => {
     const html = shell(NEW_PROJECT);
-    // Exactly New project's class list, which is the thing that drifted.
+    // Exactly New project's class list.
     expect(html).toContain('class="gl-modal gl-modal--wide gl-modal--journal gl-modal--ticket"');
   });
 
   it("has no reference strip and no punched edges", () => {
-    // The "Project no. …" heading and the top/bottom perforation were both cut:
-    // the first was noise on a dialog that already names the project in its
-    // title, the second read as a torn edge with nothing to tear.
+    // No "Project no. …" heading (noise on a dialog that already names the project
+    // in its title) and no perforation (a torn edge with nothing to tear).
     const html = shell(SUBMIT);
     expect(html).not.toContain("project-ticket-meta");
     expect(html).not.toContain("Project no.");
@@ -56,8 +54,6 @@ describe("TicketDialog", () => {
   });
 
   it("keeps edit on the standard receipt, not a narrower legacy one", () => {
-    // Edit used to be the odd one out at 38rem, which read as a different
-    // dialog from New project / Submit.
     expect(shell(EDIT)).toContain('class="gl-modal gl-modal--wide gl-modal--journal gl-modal--ticket"');
   });
 

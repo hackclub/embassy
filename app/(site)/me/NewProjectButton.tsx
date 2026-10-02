@@ -19,13 +19,12 @@ export default function NewProjectButton({
 }) {
   const [open, setOpen] = useState(false);
   useBodyScrollLock(open);
-  // Draft restored from the Hackatime OAuth return trip (see projectDraft.ts).
-  // Cleared on any close so a manually reopened dialog starts empty.
+  // Draft restored from the Hackatime OAuth return (see projectDraft.ts). Cleared
+  // on any close so a manually reopened dialog starts empty.
   const [restored, setRestored] = useState<ProjectDraft | null>(null);
 
   useEffect(() => {
-    // requestAnimationFrame (same pattern as app/Scramble.tsx): read storage
-    // and settle state after first paint, keeping set-state-in-effect happy.
+    // Read storage and settle state after first paint to keep set-state-in-effect happy.
     const raf = requestAnimationFrame(() => {
       const params = new URLSearchParams(window.location.search);
       if (!params.has("hackatime")) return;
@@ -40,9 +39,8 @@ export default function NewProjectButton({
         "",
         window.location.pathname + (qs ? `?${qs}` : ""),
       );
-      // Only a fresh draft on a successful link reopens the dialog. Other
-      // statuses (denied, unconfigured, …) leave storage alone so retrying
-      // the link still restores; readProjectDraft expires stale drafts.
+      // Only a fresh draft on a successful link reopens the dialog. Other statuses
+      // leave storage alone so retrying the link still restores.
       if (status === "linked" && draft) {
         clearProjectDraft();
         setRestored(draft);
@@ -92,7 +90,7 @@ export default function NewProjectButton({
             onClick={close}
             role="presentation"
           >
-            {/* Shared shell — the same receipt submit and the reviewer's note use. */}
+            {/* The same receipt submit and the reviewer's note use. */}
             <TicketDialog
               variant="project"
               title="New project"

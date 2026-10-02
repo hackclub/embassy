@@ -6,7 +6,6 @@ import AdminActivityClient from "./ActivityClient";
 export default async function AdminActivityPage() {
   const user = await getCurrentUserWithRole();
 
-  // The audit log is superadmin-only.
   if (!user || !hasRole(user.role, "SUPERADMIN")) {
     redirect("/admin");
   }
@@ -14,6 +13,19 @@ export default async function AdminActivityPage() {
   const logs = await prisma.auditLog.findMany({
     orderBy: { createdAt: "desc" },
     take: 500,
+    // Without a select, all 500 rows carried `beforeValue` and `afterValue`
+    // JSON blobs across the wire and into hydration. Only the nine fields
+    // mapped into AuditRow below are ever rendered.
+    select: {
+      id: true,
+      createdAt: true,
+      action: true,
+      entityType: true,
+      entityId: true,
+      actor: true,
+      actorType: true,
+      description: true,
+    },
   });
 
   const actorIds = [...new Set(logs.map((l: (typeof logs)[number]) => l.actor))];

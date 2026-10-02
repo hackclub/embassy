@@ -8,6 +8,6 @@ export default async function AdminRolesPage() {
     redirect("/admin");
   }
 
-  // Roles are managed per-user; keep the legacy URL alive by forwarding.
+  // Roles live per-user; this URL is kept alive as a forward.
   redirect("/admin/users");
 }

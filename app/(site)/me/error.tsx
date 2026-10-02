@@ -5,9 +5,8 @@ import PixelButton from "./skin/PixelButton";
 
 /**
  * Submission runs through Hackatime and Ari, so /me can fail for reasons that
- * have nothing to do with the maker. Without this boundary a thrown render
- * drops them on Next's default page with no way back to their project — the
- * worst possible outcome right after they tried to submit.
+ * have nothing to do with the maker. Without this boundary a thrown render drops
+ * them on Next's default page with no way back to their project.
  */
 export default function MeError({
   error,

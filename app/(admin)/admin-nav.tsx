@@ -6,7 +6,9 @@ import {
   FlagIcon,
   HistoryIcon,
   LayoutDashboardIcon,
+  PackageCheckIcon,
   PackageIcon,
+  FolderKanbanIcon,
   StoreIcon,
   TrophyIcon,
   UsersIcon,
@@ -17,6 +19,7 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
@@ -26,6 +29,8 @@ type NavItem = {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   match?: (pathname: string) => boolean;
+  /** Render a count of orders waiting to be worked. */
+  badge?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
@@ -36,7 +41,14 @@ const NAV_ITEMS: NavItem[] = [
     match: (p) => p === "/admin",
   },
   { href: "/admin/orders", label: "Passport orders", icon: PackageIcon },
+  { href: "/admin/projects", label: "Projects", icon: FolderKanbanIcon },
   { href: "/admin/shop", label: "Shop", icon: StoreIcon },
+  {
+    href: "/admin/shop/fulfillment",
+    label: "Fulfillment",
+    icon: PackageCheckIcon,
+    badge: true,
+  },
   { href: "/admin/yswses", label: "YSWSes", icon: FlagIcon },
   { href: "/admin/organizers", label: "Organizers", icon: UsersRoundIcon },
   { href: "/admin/users", label: "Users & roles", icon: UsersIcon },
@@ -49,7 +61,13 @@ const QUICK_ACTIONS: NavItem[] = [
   { href: "/admin/register-organizer", label: "Register organizer", icon: UsersRoundIcon },
 ];
 
-export default function AdminNav({ canAudit }: { canAudit: boolean }) {
+export default function AdminNav({
+  canAudit,
+  pendingFulfillments = 0,
+}: {
+  canAudit: boolean;
+  pendingFulfillments?: number;
+}) {
   const pathname = usePathname() ?? "";
 
   const items = canAudit ? NAV_ITEMS : NAV_ITEMS.filter((i) => i.href !== "/admin/activity");
@@ -59,24 +77,31 @@ export default function AdminNav({ canAudit }: { canAudit: boolean }) {
       ? item.match(pathname)
       : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
+  const badgeCount = (item: NavItem) =>
+    item.badge && pendingFulfillments > 0 ? pendingFulfillments : null;
+
   return (
     <>
       <SidebarGroup>
         <SidebarGroupLabel>Administration</SidebarGroupLabel>
         <SidebarGroupContent>
           <SidebarMenu>
-            {items.map((item) => (
-              <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  isActive={isActive(item)}
-                  tooltip={item.label}
-                  render={<Link href={item.href} />}
-                >
-                  <item.icon />
-                  <span>{item.label}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+            {items.map((item) => {
+              const count = badgeCount(item);
+              return (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    isActive={isActive(item)}
+                    tooltip={count ? `${item.label} (${count} waiting)` : item.label}
+                    render={<Link href={item.href} />}
+                  >
+                    <item.icon />
+                    <span>{item.label}</span>
+                  </SidebarMenuButton>
+                  {count !== null && <SidebarMenuBadge>{count}</SidebarMenuBadge>}
+                </SidebarMenuItem>
+              );
+            })}
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>

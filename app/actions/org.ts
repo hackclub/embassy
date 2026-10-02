@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { generateApiKeyWithExpiry, getCurrentUser, getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { generateApiKeyWithExpiry, getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { verifyYSWSAccess } from "@/lib/ysws-context";
 import { auditLog } from "@/lib/audit";
@@ -24,8 +24,13 @@ export async function createOrderAction(
   _prev: OrderFormState,
   formData: FormData
 ): Promise<OrderFormState> {
-  const user = await getCurrentUser();
+  const user = await getCurrentUserWithRole();
   if (!user) redirect("/api/auth/signin?callbackUrl=/dashboard");
+  // OrgMember rows and User.role are independent, so check the role too: a
+  // demoted organizer would otherwise keep minting passports.
+  if (!hasRole(user.role, "ORGANIZER")) {
+    return { error: "Only organizers can create passport orders." };
+  }
 
   const membership = await prisma.orgMember.findFirst({
     where: { userId: user.id },

@@ -15,6 +15,7 @@ declare module "next-auth" {
   interface User {
     slackId?: string | null;
     hcaId?: string | null;
+    discoverySource?: string | null;
   }
 }
 
@@ -23,5 +24,12 @@ declare module "next-auth/jwt" {
     id?: string;
     slackId?: string | null;
     discoverySource?: string | null;
+    /**
+     * True once `discoverySource` has been read from the database at least
+     * once for this token. Distinguishes "the maker has not answered" from
+     * "we have not looked", which is what lets the jwt callback skip the
+     * lookup on ordinary requests.
+     */
+    discoverySourceChecked?: boolean;
   }
 }

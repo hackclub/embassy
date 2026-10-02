@@ -51,15 +51,19 @@ function formatDate(value: Date): string {
 }
 
 export default async function RafflePage() {
-  const draft = await getLatestDraft();
+  // The published history does not depend on the draft under review, so it can
+  // be issued alongside it rather than after it.
+  const [draft, history] = await Promise.all([
+    getLatestDraft(),
+    prisma.raffleDraw.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      include: {
+        createdBy: { select: { displayName: true, email: true } },
+      },
+    }),
+  ]);
   const review = draft ? await getDrawForReview(draft.id) : null;
-  const history = await prisma.raffleDraw.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 20,
-    include: {
-      createdBy: { select: { displayName: true, email: true } },
-    },
-  });
 
   const entries = review ? parseEntries(review.draw.entries) : [];
 

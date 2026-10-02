@@ -23,10 +23,14 @@ const PII_COLUMNS: Record<string, string[]> = {
   Users: ["name", "email", "image", "slackId", "hcaId", "hackatimeUid", "lapseUid", "firstName", "lastName"],
   Orders: ["recipientName", "recipientEmail"],
   "Shop Orders": ["user"],
-  Submissions: ["user", "noteForReviewer"],
+  Submissions: ["user", "noteForReviewer", "reviewedBy", "hackatimeUid"],
   "Credit Transactions": ["user", "description"],
+  // description embeds the recipient's name/email ("Passport order created
+  // for …"), so it leaks PII just like Credit Transactions.description.
+  "Order Events": ["description"],
   Shipments: ["recipientEmail"],
-  "Email Deliveries": ["recipientEmail"],
+  // errorMessage is the raw provider error, which routinely echoes the address.
+  "Email Deliveries": ["recipientEmail", "errorMessage"],
   Projects: ["user"],
   "Journal Entries": ["user"],
   Recipients: ["email", "name"],
@@ -406,18 +410,25 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
       { name: "hackatimeProjects", type: "string" },
       { name: "aiDeclaration", type: "string" },
       { name: "thumbnailUrl", type: "string" },
+      { name: "flagged", type: "boolean" },
+      { name: "flaggedReason", type: "string" },
+      { name: "doubleDipYsws", type: "string" },
       { name: "createdAt", type: "datetime" },
       { name: "updatedAt", type: "datetime" },
     ],
     rows: async () => {
       const rows = await prisma.project.findMany({
-        select: { id: true, title: true, description: true, githubUrl: true, demoUrl: true, hackatimeProjects: true, aiDeclaration: true, thumbnailUrl: true, createdAt: true, updatedAt: true, user: { select: { name: true, email: true } } },
+        select: { id: true, title: true, description: true, githubUrl: true, demoUrl: true, hackatimeProjects: true, aiDeclaration: true, thumbnailUrl: true, flaggedAt: true, flaggedReason: true, doubleDipYsws: true, createdAt: true, updatedAt: true, user: { select: { name: true, email: true } } },
       });
       return rows.map((r) => ({
         id: r.id, user: r.user?.name ?? r.user?.email ?? null, title: r.title,
         description: r.description ?? null, githubUrl: r.githubUrl ?? null, demoUrl: r.demoUrl ?? null,
         hackatimeProjects: joinList(r.hackatimeProjects), aiDeclaration: r.aiDeclaration ?? null,
-        thumbnailUrl: r.thumbnailUrl ?? null, createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt),
+        thumbnailUrl: r.thumbnailUrl ?? null,
+        flagged: r.flaggedAt !== null,
+        flaggedReason: r.flaggedReason ?? null,
+        doubleDipYsws: r.doubleDipYsws ?? null,
+        createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt),
       }));
     },
   },
@@ -525,13 +536,23 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
         else result.unchanged += 1;
       }
     }
+
+    // A row with a blank/non-string id fails the match above, so it is neither
+    // counted stale nor seen: every DB row looks unseen and each run appends a
+    // full duplicate set. Stop instead of growing.
+    const keyless = existing.filter((r) => typeof r.fields.id !== "string").length;
+    if (keyless > 0) {
+      result.error = `${keyless} row(s) in "${cfg.table}" have no usable id value — refusing to create, which would duplicate every row. Fix or delete them in Airtable first.`;
+      return result;
+    }
+
     for (const row of dbRows) if (!seen.has(String(row.id))) toCreate.push({ fields: row });
 
     result.created = await createRecords(cfg.table, toCreate);
     result.updated = await updateRecords(cfg.table, toUpdate);
 
-    // don't prune against an empty source read, or a capped window that
-    // doesn't contain the table's full history
+    // Never prune against an empty source read or a capped window that misses
+    // part of the table's history.
     const stale =
       dbRows.length > 0 && cfg.pruneStale !== false
         ? existing
@@ -555,6 +576,11 @@ export function enabledMirrorTables(): MirrorTableConfig[] {
     if (!drop || drop.length === 0) return cfg;
     const dropSet = new Set(drop);
     return {
+      // Spread cfg: rebuilding it field-by-field dropped `pruneStale`, and since
+      // the prune test is `pruneStale !== false`, undefined read as "prune" and
+      // would delete everything past the 2000-row `take` window on the capped
+      // append-only tables.
+      ...cfg,
       table: cfg.table,
       fields: cfg.fields.filter((f) => !dropSet.has(f.name)),
       rows: async () => {

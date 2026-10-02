@@ -4,13 +4,9 @@
  * The modal shell for every project popup: the box, its accessible name, the
  * receipt's reference strip, and the title row with the close button.
  *
- * "New project" is the reference receipt — cream paper with punched edges, a
- * dashed reference strip, and a full-width action. Submit and the reviewer's
- * note are the same kind of thing, so they use the same shell. They used to be
- * hand-copied blocks of JSX with a different (dark) class list, which is how
- * they drifted from the rest; sharing one component makes that impossible.
- *
- * The portal target stays with the caller.
+ * "New project" is the reference receipt. Submit and the reviewer's note are the
+ * same kind of thing, so they share this shell. The portal target stays with
+ * the caller.
  */
 export default function TicketDialog({
   variant,

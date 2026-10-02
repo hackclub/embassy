@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import { encryptPII, decryptPII } from "@/lib/encryption";
 import { prisma } from "@/lib/prisma";
+import logger from "@/lib/logger";
 
 export type RecipientTokenRecord = { raw: string; hash: string; enc: string };
 
@@ -44,7 +45,15 @@ export async function revealRecipientToken(
   if (!stored) return null;
   try {
     return await decryptPII(stored);
-  } catch {
+  } catch (err) {
+    // Callers treat null as "nothing to do" and return quietly, so a rotated or
+    // wrong PII_ENCRYPTION_KEY used to stop every transactional email with zero
+    // signal — and left recipient tracking pages stale after a shipment was
+    // added. Make the failure loud.
+    logger.error(
+      { err: err instanceof Error ? err.message : String(err) },
+      "recipient_token_decrypt_failed",
+    );
     return null;
   }
 }

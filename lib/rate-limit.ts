@@ -18,12 +18,23 @@ export interface RateLimitResult {
   degraded?: boolean;
 }
 
-const QUOTA_LUA = `
+/** Exported so the window-repair path can be tested against real Redis. */
+export const QUOTA_LUA = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then
   redis.call('PEXPIRE', KEYS[1], ARGV[1])
 end
 local ttl = redis.call('PTTL', KEYS[1])
+-- PTTL is -1 when the key exists with no expiry. That happens if the key was
+-- restored from a snapshot taken between INCR and PEXPIRE, or written by other
+-- tooling sharing the key prefix. Left alone the window never closes, the
+-- counter grows without bound, and the ttl < 0 check in TS throws — which
+-- callers treat as fail-open for every limit that is not failClosed. Re-arm the
+-- window instead.
+if ttl < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+  ttl = tonumber(ARGV[1])
+end
 return {count, ttl}
 `;
 

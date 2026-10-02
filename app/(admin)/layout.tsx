@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 import {
   getCurrentUserWithRole,
   hasRole,
@@ -31,6 +32,7 @@ import AdminNav from "./admin-nav";
 import AdminCommand from "./admin-command";
 import UserMenu from "@/components/console/user-menu";
 import SegmentBreadcrumb from "@/components/console/segment-breadcrumb";
+import { ToastProvider } from "@/components/console/toaster";
 
 export const metadata = {
   title: {
@@ -88,6 +90,11 @@ export default async function AdminLayout({
     );
   }
 
+  // Cheap count so the fulfillment nav item shows queue depth from any page.
+  const pendingFulfillments = await prisma.shopOrder.count({
+    where: { status: "PENDING" },
+  });
+
   const displayName = user.name ?? user.email ?? "Admin";
   const initials = displayName
     .split(/\s+/)
@@ -98,7 +105,8 @@ export default async function AdminLayout({
     .toUpperCase();
 
   return (
-    <SidebarProvider>
+    <ToastProvider>
+      <SidebarProvider>
       <Sidebar collapsible="icon">
         <SidebarHeader>
           <SidebarMenu>
@@ -119,7 +127,10 @@ export default async function AdminLayout({
         </SidebarHeader>
         <SidebarContent>
           <AdminCommand canAudit={hasRole(user.role, "SUPERADMIN")} />
-          <AdminNav canAudit={hasRole(user.role, "SUPERADMIN")} />
+          <AdminNav
+            canAudit={hasRole(user.role, "SUPERADMIN")}
+            pendingFulfillments={pendingFulfillments}
+          />
         </SidebarContent>
         <SidebarFooter>
           <UserMenu
@@ -150,12 +161,14 @@ export default async function AdminLayout({
             </Button>
           </div>
         </header>
-        {/* min-w-0 for the same reason as SidebarInset: this is a flex child of a
-            column flexbox, and without it the wide tables inside set the min
-            width and the page scrolls sideways instead of the table scrolling
-            within its own overflow container. */}
-        <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8">{children}</main>
+        {/* min-w-0 so a wide table scrolls inside its own overflow container
+            instead of setting the min width of the page. */}
+        {/* pb clears the sticky bulk bar on pages that use one. */}
+        <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
+    </ToastProvider>
   );
 }

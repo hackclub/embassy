@@ -3,7 +3,7 @@
  * Dry-run one page: bun scripts/cleanup-uploads.ts --prefix=journals [--cursor=...]
  * Apply ONLY with application content writes paused (including jobs/admin):
  *   bun scripts/cleanup-uploads.ts --prefix=journals --apply --writes-paused
- * Schedule bounded pages for both journals and thumbnails; persist nextCursor
+ * Schedule bounded pages for every prefix in UPLOAD_PREFIXES; persist nextCursor
  * from JSON output and clear it only when the prefix is exhausted.
  * Never use an unconditional bucket lifecycle rule: attached images must survive.
  */
@@ -11,10 +11,13 @@ import { DeleteObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { prisma } from "../lib/prisma";
 import { getR2Config, r2Client } from "../lib/r2";
 import { cleanupUnusedUploads } from "../lib/upload-cleanup";
+import { isUploadPrefix, UPLOAD_PREFIXES } from "../lib/upload-prefixes";
 
 const args = process.argv.slice(2);
 const prefix = args.find((arg) => arg.startsWith("--prefix="))?.slice(9);
-if (prefix !== "journals" && prefix !== "thumbnails") throw new Error("Specify --prefix=journals or --prefix=thumbnails");
+if (!isUploadPrefix(prefix)) {
+  throw new Error(`Specify --prefix=<one of: ${UPLOAD_PREFIXES.join(", ")}>`);
+}
 const config = getR2Config();
 if (!config) throw new Error("R2_NOT_CONFIGURED");
 const client = r2Client(config);

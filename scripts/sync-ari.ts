@@ -2,6 +2,7 @@
 // usage: bun run ari:sync   (cron fallback for missed webhooks)
 
 import { prisma } from "../lib/prisma";
+import { lockSubmissionUser } from "../lib/submission-accounting";
 import { getAriClient, isAriEnabled, sendSubmissionToAri } from "../lib/ari";
 
 if (!isAriEnabled()) {
@@ -101,15 +102,55 @@ for (const s of open) {
     if (status.decision && status.decision !== s.ariDecision) {
       data.ariDecision = status.decision;
       if (status.decision === "rejected" || status.decision === "changes") {
-        data.status = "REJECTED";
-        data.reviewedById = null;
-        data.reviewedAt = new Date();
-        data.reviewReason = "Something went wrong.";
-        decided++;
-      } else {
-        // Never award credits from cron; webhooks pay.
-        awaitingApproval++;
+        // Re-check under the user lock: `open` was read unlocked, so a webhook can
+        // approve and award in between and this unconditional REJECTED would land
+        // on a credited submission with no reversal path.
+        const stillOpen = await prisma.$transaction(async (tx) => {
+          const fresh = await tx.submission.findUnique({
+            where: { id: s.id },
+            select: { id: true, userId: true, status: true, creditsAwarded: true },
+          });
+          if (!fresh) return false;
+          if (fresh.status !== "SUBMITTED" || fresh.creditsAwarded != null) return false;
+          await lockSubmissionUser(tx, fresh.userId);
+          const locked = await tx.submission.findUnique({
+            where: { id: s.id },
+            select: { status: true, creditsAwarded: true },
+          });
+          if (!locked || locked.status !== "SUBMITTED" || locked.creditsAwarded != null) {
+            return false;
+          }
+          await tx.submission.update({
+            where: { id: s.id },
+            data: {
+              status: "REJECTED",
+              reviewedById: null,
+              reviewedAt: new Date(),
+              reviewReason: "Something went wrong.",
+              ariDecision: status.decision,
+              ariPhase: status.phase,
+              ariLastSyncAt: new Date(),
+            },
+          });
+          return true;
+        });
+        if (stillOpen) decided++;
+        else {
+          console.log(
+            `ari sync: ${s.id} no longer pending — webhook already handled it, leaving it alone`,
+          );
+          continue;
+        }
+        // The rejection was written above; skip the generic update.
+        if (changed) {
+          updated++;
+          console.log(`ari sync: ${s.id} ${s.ariPhase} -> ${status.phase}`);
+        }
+        console.log(`ari sync: ${s.id} "${s.title}" rejected by Ari (no webhook arrived)`);
+        continue;
       }
+      // Never award credits from cron; webhooks pay.
+      awaitingApproval++;
     }
 
     await prisma.submission.update({ where: { id: s.id }, data });

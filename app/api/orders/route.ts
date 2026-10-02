@@ -6,6 +6,8 @@ import { resolveAPIKeyContext, verifyYSWSAccess } from "@/lib/ysws-context";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 import { deliverOrderEmail } from "@/lib/services/email.service";
 import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
+import { isSameOrigin } from "@/lib/same-origin";
+import { getBaseUrl } from "@/lib/hackatime";
 
 export const runtime = "nodejs";
 
@@ -30,6 +32,12 @@ const ORDER_FIELDS = {
 } as const;
 
 export async function POST(req: Request) {
+  // An API-key caller is not a browser and sends no Origin, so this only
+  // rejects cross-site browser posts, which is what CSRF needs.
+  if (!isSameOrigin(req, getBaseUrl())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const rl = await rateLimit(req, RATE_LIMITS.orders);
   if (!rl.allowed) {
     return createRateLimitResponse(rl);

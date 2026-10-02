@@ -1,18 +1,18 @@
 "use client";
 
 import { useActionState } from "react";
-import { PlusIcon, TrashIcon } from "lucide-react";
+import Link from "next/link";
+import { PackageCheckIcon, PlusIcon, TrashIcon } from "lucide-react";
 import {
   upsertShopItemAction,
   toggleShopItemActiveAction,
   deleteShopItemAction,
-  fulfillShopOrderAction,
-  cancelShopOrderAction,
 } from "@/app/actions/shop";
 import type { ShopAdminFormState } from "@/app/actions/shop";
 import PageHeader from "@/components/console/page-header";
 import FormAlerts from "@/components/console/form-alerts";
 import StatusBadge from "@/components/console/status-badge";
+import ConsoleImageUpload from "@/components/console/image-upload";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -47,52 +47,31 @@ type ItemRow = {
   updatedAt: string;
 };
 
-type OrderRow = {
-  id: string;
-  quantity: number;
-  creditsSpent: number;
-  status: "PENDING" | "FULFILLED" | "CANCELLED";
-  note: string | null;
-  createdAt: string;
-  updatedAt: string;
-  user: { name: string | null; email: string | null } | null;
-  item: { name: string; price: number };
-};
-
-const orderStatusVariant = {
-  PENDING: "awaiting",
-  FULFILLED: "delivered",
-  CANCELLED: "cancelled",
-} as const;
-
-function datetimeLabel(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
-}
-
 export default function ShopAdminClient({
   items,
-  orders,
-  isSuperadmin: canDeleteOrders = false,
+  pendingOrders,
+  isSuperadmin: canDeleteItems = false,
 }: {
   items: ItemRow[];
-  orders: OrderRow[];
+  pendingOrders: number;
   isSuperadmin?: boolean;
 }) {
-  const pendingOrders = orders.filter((o) => o.status === "PENDING").length;
-
   return (
     <div className="space-y-8">
       <PageHeader
         title="Shop"
-        description={`${items.length} items · ${pendingOrders} pending order${
-          pendingOrders === 1 ? "" : "s"
-        }`}
+        description={`${items.length} item${items.length === 1 ? "" : "s"} in the catalogue.`}
+        actions={
+          <Button render={<Link href="/admin/shop/fulfillment" />}>
+            <PackageCheckIcon />
+            Fulfillment queue
+            {pendingOrders > 0 && (
+              <span className="ml-1 rounded-md bg-white/20 px-1.5 py-0.5 text-xs tabular-nums">
+                {pendingOrders}
+              </span>
+            )}
+          </Button>
+        }
       />
 
       <section className="space-y-4">
@@ -103,88 +82,9 @@ export default function ShopAdminClient({
           </p>
         )}
         {items.map((item) => (
-          <ItemEditor key={item.id} item={item} canDelete={canDeleteOrders} />
+          <ItemEditor key={item.id} item={item} canDelete={canDeleteItems} />
         ))}
         <NewItemForm />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Orders</h2>
-        {orders.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No shop orders yet.</p>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="h-9">Item</TableHead>
-                  <TableHead className="h-9">Buyer</TableHead>
-                  <TableHead className="h-9">Credits</TableHead>
-                  <TableHead className="h-9">Status</TableHead>
-                  <TableHead className="h-9">When</TableHead>
-                  <TableHead className="h-9 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orders.map((order) => (
-                  <TableRow key={order.id}>
-                    <TableCell className="font-medium">
-                      {order.item.name} × {order.quantity}
-                    </TableCell>
-                    <TableCell>
-                      <span className="block max-w-48 truncate">
-                        {order.user?.name ?? order.user?.email ?? "Unknown user"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="tabular-nums">
-                      {order.creditsSpent}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        variant={orderStatusVariant[order.status]}
-                        label={
-                          order.status.charAt(0) +
-                          order.status.slice(1).toLowerCase()
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">
-                      {datetimeLabel(order.createdAt)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-2">
-                        <form action={fulfillShopOrderAction}>
-                          <input type="hidden" name="orderId" value={order.id} />
-                          <Button
-                            type="submit"
-                            size="sm"
-                            variant="outline"
-                            disabled={order.status !== "PENDING"}
-                          >
-                            Fulfill
-                          </Button>
-                        </form>
-                        {canDeleteOrders && (
-                          <form action={cancelShopOrderAction}>
-                            <input type="hidden" name="orderId" value={order.id} />
-                            <Button
-                              type="submit"
-                              size="sm"
-                              variant="destructive"
-                              disabled={order.status !== "PENDING"}
-                            >
-                              Cancel &amp; refund
-                            </Button>
-                          </form>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
       </section>
     </div>
   );
@@ -343,13 +243,11 @@ function ItemFields({
           placeholder="-1 = unlimited"
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}-imageUrl`}>Image URL</Label>
-        <Input
-          id={`${idPrefix}-imageUrl`}
+      <div className="sm:col-span-2 lg:col-span-3">
+        <ConsoleImageUpload
           name="imageUrl"
-          type="url"
-          placeholder="https://…"
+          prefix="shop"
+          label="Image"
           defaultValue={item?.imageUrl ?? ""}
         />
       </div>

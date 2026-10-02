@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { isBypassUser } from "@/lib/bypass";
 import { encryptPII, decryptPII } from "@/lib/encryption";
@@ -213,6 +214,8 @@ export async function linkUser(
   userId: string,
   hackatimeUid: string,
   token: { access_token: string },
+  /** GitHub handle from the Hackatime profile; null when they have none. */
+  githubUsername?: string | null,
 ): Promise<void> {
   const accessToken = await encryptPII(token.access_token);
   await prisma.$transaction(async (tx) => {
@@ -264,6 +267,9 @@ export async function linkUser(
         hackatimeUid,
         hackatimeLinkedAt: new Date(),
         hackatimeTokenEncrypted: accessToken,
+        // Only ever written here, and only when Hackatime actually has one:
+        // an absent handle must clear a stale value from a previous link.
+        hackatimeGithubUsername: githubUsername ?? null,
       },
     });
   });
@@ -417,14 +423,10 @@ async function getSingleProjectStats(
   }
 }
 
+// sha256, not a 32-bit rolling hash: a collision in a cache key serves one
+// maker's project stats to another.
 function hashString(s: string): string {
-  let hash = 0;
-  for (let i = 0; i < s.length; i++) {
-    const char = s.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash = hash & hash;
-  }
-  return Math.abs(hash).toString(36);
+  return createHash("sha256").update(s).digest("hex").slice(0, 32);
 }
 
 export async function getProjectHackatimeHours(

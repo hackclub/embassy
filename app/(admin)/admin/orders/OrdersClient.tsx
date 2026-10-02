@@ -37,6 +37,83 @@ const STATE_OPTIONS = [
   { value: "ERROR", label: "Error" },
 ];
 
+/** Hoisted so COLUMNS can live at module scope. */
+const dateFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+function dateLabel(d: string) {
+  return dateFormatter.format(new Date(d));
+}
+
+/**
+ * Hoisted to module scope so the array identity is stable across renders.
+ * DataTable's sort memo depends on `columns`, and an inline literal here made
+ * that identity change every render, so the memo never hit and each keystroke
+ * in the filter bar re-sorted the full result set.
+ */
+const COLUMNS = [
+  {
+    key: "createdAt",
+    header: "When",
+    sortable: true,
+    className: "whitespace-nowrap",
+    render: (o: OrderRow) => dateLabel(o.createdAt),
+  },
+  {
+    key: "recipientName",
+    header: "Recipient",
+    sortable: true,
+    render: (o: OrderRow) => (
+      <Link
+        href={`/admin/orders/${o.id}`}
+        className="font-medium underline-offset-4 hover:underline"
+      >
+        {o.recipientName ?? "Unnamed"}
+      </Link>
+    ),
+  },
+  {
+    key: "recipientEmail",
+    header: "Email",
+    sortable: true,
+    className: "max-w-56",
+    render: (o: OrderRow) => (
+      <span
+        className="block max-w-56 truncate text-sm text-muted-foreground"
+        title={o.recipientEmail ?? undefined}
+      >
+        {o.recipientEmail ?? "—"}
+      </span>
+    ),
+  },
+  {
+    key: "ysws",
+    header: "YSWS",
+    sortable: true,
+    getSortValue: (o: OrderRow) => o.ysws?.name ?? o.org.name,
+    render: (o: OrderRow) => o.ysws?.name ?? o.org.name,
+  },
+  {
+    key: "currentState",
+    header: "State",
+    sortable: true,
+    render: (o: OrderRow) => (
+      <StatusBadge variant={mapOrderStateToVariant(o.currentState)} />
+    ),
+  },
+  {
+    key: "status",
+    header: "Fulfillment",
+    sortable: true,
+    render: (o: OrderRow) => (
+      <StatusBadge variant={mapFulfillmentStatusToVariant(o.status)} />
+    ),
+  },
+];
+
 export default function AdminOrdersClient({
   initialOrders,
   initialYswses,
@@ -101,14 +178,6 @@ export default function AdminOrdersClient({
     setNeedsAttentionFilter(false);
   };
 
-  function dateLabel(d: string) {
-    return new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).format(new Date(d));
-  }
-
   const stateSelectOptions = [
     { value: "needs-attention", label: "Needs attention" },
     ...STATE_OPTIONS,
@@ -170,65 +239,7 @@ export default function AdminOrdersClient({
       />
 
       <DataTable
-        columns={[
-          {
-            key: "createdAt",
-            header: "When",
-            sortable: true,
-            className: "whitespace-nowrap",
-            render: (o: OrderRow) => dateLabel(o.createdAt),
-          },
-          {
-            key: "recipientName",
-            header: "Recipient",
-            sortable: true,
-            render: (o: OrderRow) => (
-              <Link
-                href={`/admin/orders/${o.id}`}
-                className="font-medium underline-offset-4 hover:underline"
-              >
-                {o.recipientName ?? "Unnamed"}
-              </Link>
-            ),
-          },
-          {
-            key: "recipientEmail",
-            header: "Email",
-            sortable: true,
-            className: "max-w-56",
-            render: (o: OrderRow) => (
-              <span
-                className="block max-w-56 truncate text-sm text-muted-foreground"
-                title={o.recipientEmail ?? undefined}
-              >
-                {o.recipientEmail ?? "—"}
-              </span>
-            ),
-          },
-          {
-            key: "ysws",
-            header: "YSWS",
-            sortable: true,
-            getSortValue: (o: OrderRow) => o.ysws?.name ?? o.org.name,
-            render: (o: OrderRow) => o.ysws?.name ?? o.org.name,
-          },
-          {
-            key: "currentState",
-            header: "State",
-            sortable: true,
-            render: (o: OrderRow) => (
-              <StatusBadge variant={mapOrderStateToVariant(o.currentState)} />
-            ),
-          },
-          {
-            key: "status",
-            header: "Fulfillment",
-            sortable: true,
-            render: (o: OrderRow) => (
-              <StatusBadge variant={mapFulfillmentStatusToVariant(o.status)} />
-            ),
-          },
-        ]}
+        columns={COLUMNS}
         data={filteredOrders}
         rowKey="id"
         emptyMessage="No orders found."

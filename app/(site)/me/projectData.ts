@@ -5,9 +5,8 @@ import { getProjectStatsMap } from "@/lib/hackatime";
 import { asLapseEvidence } from "@/lib/journal-lapse";
 
 /**
- * The Prisma project row shape returned by the /me pages' shared query
- * (project + journal entries + latest submission), mapped to the client
- * card's data type. Single source of truth for home + projects pages.
+ * The Prisma project row shape from the /me pages' shared query (project +
+ * journal entries + latest submission), mapped to the client card's data type.
  */
 export type ProjectRow = {
   id: string;
@@ -63,7 +62,7 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
 
 /**
  * Enrich cards with GitHub repo metadata (cached server-side, see
- * lib/github.ts). Never rejects — a repo without a usable URL, or a GitHub
+ * lib/github.ts). Never rejects: a repo without a usable URL, or a GitHub
  * failure, just leaves the card without `github`.
  */
 export async function attachGithubMeta(
@@ -99,7 +98,7 @@ export async function attachHackatimeStats(
   return cards.map((c) => {
     if (c.hackatimeProjects.length === 0) return c;
     // The card's hours are the sum over its linked projects, matching what a
-    // submission or journal claim on this project would reserve.
+    // submission or journal claim on this project reserves.
     const total = c.hackatimeProjects.reduce(
       (sum, name) => sum + (statsMap.get(name)?.totalSeconds ?? 0),
       0,

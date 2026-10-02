@@ -1,4 +1,8 @@
-import { readImageBody, type UploadPrefix } from "./image-upload";
+import {
+  readImageBody,
+  isUploadPrefix,
+  type UploadPrefix,
+} from "./image-upload";
 
 type Quota = { allowed: boolean; degraded?: boolean; resetTime?: number };
 export type UploadDependencies = {
@@ -30,7 +34,7 @@ export async function handleImageUpload(request: Request, deps: UploadDependenci
   if (!user) return error("Unauthorized", 401);
   if (!deps.isEnabled()) return error("Image uploads are not configured.", 503);
   const prefix = request.headers.get("x-upload-prefix");
-  if (request.headers.get("content-type") !== "application/octet-stream" || (prefix !== "journals" && prefix !== "thumbnails")) {
+  if (request.headers.get("content-type") !== "application/octet-stream" || !isUploadPrefix(prefix)) {
     return error("Invalid upload request.", 400);
   }
   try {
