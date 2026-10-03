@@ -1,354 +1,158 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
-import FaqList from "./landing/FaqList";
-import FitText from "./landing/FitText";
-import HoursBlocks from "./landing/HoursBlocks";
-import Reveal from "./landing/Reveal";
-import Section from "./landing/Section";
-import ShopGrid from "./landing/ShopGrid";
-import ShowcaseCarousel from "./landing/ShowcaseCarousel";
+import Link from "next/link";
+import FadeIn from "../components/FadeIn";
+import Feedback from "../components/Feedback";
+import FloatingPassport from "./landing/FloatingPassport";
+import faqLinks from "../../content/faq-links.json";
+import featuredItems from "../../content/featured.json";
+import page from "../../content/home.json";
 
-const MVP_GUIDE_URL = "https://en.wikipedia.org/wiki/Minimum_viable_product";
-const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup";
-const SHIPPING_GUIDE_URL =
-  "https://stardance.hackclub.com/resources/what_is_shipping";
-
-const SLACK_CODE_URL = "https://app.slack.com/client/E09V59WQY1E/C0EA9S0A0";
+const SUPPORT_EMAIL = "passports@hackclub.com";
 const SLACK_EMBASSY_URL =
   "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
 
-const SIGNIN = "/api/auth/signin?callbackUrl=/me";
-
-function WhatIs({
-  term,
-  href,
-  children,
-}: {
-  term: string;
-  href: string;
-  children: ReactNode;
-}) {
-  const id = `rw-whatis-${term.replace(/[^a-z]+/gi, "-").toLowerCase()}`;
-  return (
-    <span className="rw-whatis">
-      <button
-        type="button"
-        className="rw-whatis__trigger"
-        data-allow-small
-        aria-describedby={id}
-        aria-label={`What is ${term}?`}
-      >
-        ?
-      </button>
-      <span className="rw-whatis__popup" role="tooltip" id={id}>
-        <span className="rw-whatis__text">{children}</span>{" "}
-        <a href={href} target="_blank" rel="noopener noreferrer">
-          What is {term}? Learn more →
-        </a>
-      </span>
-    </span>
-  );
-}
-
-const STEPS: { number: string; title: string; body: ReactNode }[] = [
-  {
-    number: "01",
-    title: "Get an idea",
-    body: "Anything relating to Identity. Be creative!",
-  },
-  {
-    number: "02",
-    title: "Start building",
-    body: (
-      <>
-        Think out how to build your project or dive straight in and make an MVP{" "}
-        <WhatIs term="an MVP" href={MVP_GUIDE_URL}>
-          A Minimum Viable Product, it is the smallest version of your idea that
-          actually works.
-        </WhatIs>
-        .
-      </>
-    ),
-  },
-  {
-    number: "03",
-    title: "Log your hours",
-    body: (
-      <>
-        Spend <span className="rw-hl">7 hours</span> making your project. Hackatime{" "}
-        <WhatIs term="Hackatime" href={HACKATIME_GUIDE_URL}>
-          Hackatime tracks the time you spend coding so you can prove your 7
-          hours.
-        </WhatIs>{" "}
-        keeps track of the time you spend making your project.
-      </>
-    ),
-  },
-  {
-    number: "04",
-    title: "Ship it",
-    body: (
-      <>
-        Submit from your Embassy profile when your project is ready to ship{" "}
-        <WhatIs term="shipping" href={SHIPPING_GUIDE_URL}>
-          Shipping means publishing your finished project and submitting it for
-          review.
-        </WhatIs>
-        .
-      </>
-    ),
-  },
-  {
-    number: "05",
-    title: "We review",
-    body: "We look at your project and send you specialised feedback if it needs any changes, or we approve your project and you're good to go.",
-  },
-  {
-    number: "06",
-    title: "Get your Passport and ID",
-    body: "Approved projects earn a Hack Club Passport and/or ID, mailed to you.",
-  },
-];
-
-const MARQUEE_ITEMS = [
-  "Log 7 hours",
-  "Ship your project",
-  "Get reviewed",
-  "Earn a passport",
-  "Get an ID",
-  "Spend credits in the shop",
-];
-
-const faqs: { question: string; answer: ReactNode }[] = [
-  {
-    question: "What do I have to build?",
-    answer: "Anything that's related to identity. Be creative with your ideas!",
-  },
-  {
-    question: "How much time do I need?",
-    answer: "You need to work on your project for at least 7 hours.",
-  },
-  {
-    question: "Can beginners participate?",
-    answer: (
-      <>
-        Absolutely! Beginners are always welcome, have any code related
-        questions? Ask them in <a href={SLACK_CODE_URL}>#code</a>.
-      </>
-    ),
-  },
-  {
-    question: "How do I submit?",
-    answer: "Create a project in the Embassy platform and ship.",
-  },
-  {
-    question: "What do I get?",
-    answer:
-      "Approved projects can earn a real Hack Club Passport and/or ID, mailed to you. It also works with Attend at Hack Club events.",
-  },
-  {
-    question: "Is this free?",
-    answer:
-      "Yes. Embassy is a Hack Club program, and there is no cost to participate or receive an approved reward.",
-  },
-  {
-    question: "When will my reward arrive?",
-    answer:
-      "After review, we prepare and mail your reward. It may take a little while, so be patient.",
-  },
-  {
-    question: "I have another question…",
-    answer: (
-      <>
-        Come say hi in <a href={SLACK_EMBASSY_URL}>#embassy</a> or email{" "}
-        <a href="mailto:passports@hackclub.com">passports@hackclub.com</a>. We
-        would love to hear from you.
-      </>
-    ),
-  },
-];
-
 export default function Home() {
   return (
-    <div className="rw-root">
-      <nav className="rw-nav" aria-label="Embassy">
-        <div className="rw-container">
-          <a className="rw-nav__word" href="#top">
-            Embassy
-          </a>
-          <a className="rw-nav__signin" href={SIGNIN}>
-            Sign in
-          </a>
-        </div>
-      </nav>
-
-      <header className="rw-hero" id="top">
-        <div className="rw-container">
-          <span className="rw-hero__eyebrow">
-            Build · Ship · Get a real passport
-          </span>
-          <h1 className="rw-hero__word" aria-label="Embassy">
-            <FitText text="Embassy" className="rw-fit" staggerMs={50} />
-          </h1>
-          <div className="rw-hero__grid">
-            <div>
-              <p className="rw-hero__para">
-                Build projects, and get a physical Hack Club Passport or ID. It
-                works with Attend for checking in at Hack Club events, or you
-                can keep it as a keepsake.
-              </p>
-              <div className="rw-hero__cta">
-                <a className="rw-btn" href="/submit">
-                  Start now
-                </a>
-                <a className="rw-link" href="#process">
-                  How it works ↓
-                </a>
-              </div>
-              <ul className="rw-hero__stats">
-                <li>
-                  <span className="rw-hero__stat-num">7</span>
-                  <span className="rw-hero__stat-label">hours</span>
-                </li>
-                <li>
-                  <span className="rw-hero__stat-num">1</span>
-                  <span className="rw-hero__stat-label">project</span>
-                </li>
-                <li>
-                  <span className="rw-hero__stat-num">1</span>
-                  <span className="rw-hero__stat-label">real passport</span>
-                </li>
-              </ul>
-            </div>
-            <div className="rw-hero__art">
-              <Image
-                src="/embassy-passport.png"
-                alt="A pixel-art Hack Club Passport"
-                width={550}
-                height={590}
-                priority
-              />
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div className="rw-marquee" aria-label="How Embassy works, in short">
-        {[0, 1].map((run) => (
-          <div className="rw-marquee__run" aria-hidden={run === 1} key={run}>
-            {MARQUEE_ITEMS.map((text) => (
-              <span key={text}>
-                {text}
-                <i aria-hidden="true"> ✦ </i>
-              </span>
-            ))}
-          </div>
-        ))}
+    <div className="relative isolate pb-12">
+      {/* The same 10px grid /me sits on (.hero-grid), recoloured for the cream
+          landing ground: ink lines at 7% instead of black, laid under the
+          content. Fixed rather than absolute so it covers the whole scrolled
+          page, matching how /me's shell behaves. */}
+      <div className="landing-grid" aria-hidden="true" />
+      {/* Mobile-only page head. The fixed site header is hidden on `/`, so
+          without this there is no logo at all below sm. Full-bleed band across
+          the top of the page with the padding on the inside (rather than on the
+          outer edge of a centred column), so it reads as a header rather than
+          as a floating logo. In-flow, not fixed: it scrolls away and needs no
+          layout offset to reserve space. */}
+      <div className="relative z-10 border-b border-govuk-grey-2 bg-white/60 px-5 py-5 backdrop-blur-sm sm:hidden">
+        <Link href="/" aria-label="Embassy home" className="inline-block">
+          <Image
+            src="/embassy-logo.png"
+            alt="Embassy"
+            width={1510}
+            height={590}
+            priority
+            className="h-11 w-auto"
+          />
+        </Link>
       </div>
+      <FadeIn className="relative z-10 mx-auto max-w-5xl px-5 pt-10 sm:pt-14">
+        {/* Copy and art share the hero row from sm up. Below that the art is hidden
+            and this collapses to a single column, so the copy keeps the full
+            measure and starts at the top. */}
+        <section className="grid grid-cols-1 items-center gap-8 md:grid-cols-[1fr_auto] md:gap-12">
+          <div>
+            {/* .font-hc is Zarathustra (app/globals.css), already loaded site-wide via
+                the --font-zarathustra variable in app/layout.tsx. */}
+            <h1 className="font-hc text-5xl leading-tight tracking-tight sm:text-6xl lg:text-7xl">
+              Embassy
+            </h1>
 
-      <main id="main-content">
-        <section id="process" className="rw-section rw-section--paper" aria-labelledby="process-heading">
-          <div className="rw-container rw-process__grid">
-            <div className="rw-process__left">
-              <Reveal>
-                <span className="rw-eyebrow">01 / Process</span>
-                <h2 id="process-heading" className="rw-h2">
-                  How it <span className="rw-hl">works</span>
-                </h2>
-              </Reveal>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-govuk-grey-4">
+              {page.heroIntro}
+            </p>
+
+            {/* Straight to the dashboard. Do NOT point this at /api/auth/signin: that
+                endpoint always starts a fresh OAuth round-trip even with a
+                valid session, so a signed-in maker got logged out and back in
+                on every click. An unauthenticated hit on /me is bounced to
+                sign-in with callbackUrl=/me by proxy.ts, which is the correct
+                place for that decision. */}
+            <div className="mt-8">
+              <Link href="/me" className="govuk-button no-underline">
+                Start now
+              </Link>
             </div>
-            <ol className="rw-process__list">
-              {STEPS.map((step, i) => (
-                <Reveal as="li" key={step.number} index={Math.min(i, 5)}>
-                  <div className="rw-process__row" data-check>
-                    <span className="rw-process__num" aria-hidden="true">
-                      {step.number}
-                    </span>
-                    <div>
-                      <h3 className="rw-process__title">{step.title}</h3>
-                      <p className="rw-process__desc">{step.body}</p>
-                    </div>
-                  </div>
-                </Reveal>
+          </div>
+
+          {/* Hidden on phones: the copy is the point at that width, and the art
+              would push the headline below the fold. `hidden` also drops it from
+              the preload queue, so phones skip the request entirely. */}
+          <FloatingPassport />
+        </section>
+
+        <hr className="section-rule" />
+
+        <section className="grid grid-cols-1 gap-10 md:grid-cols-3">
+          <div className="md:col-span-2">
+            <h2 className="font-hc text-xl font-bold">FAQs</h2>
+            <p className="mt-1 text-sm text-govuk-text-muted">
+              {page.faqSectionIntro}
+            </p>
+            {/* Questions render as plain headings, not links: the /faq page this used
+                to point at no longer exists, so every one was a 404. The
+                answer sits directly under its question on this page. */}
+            <ul className="mt-4 space-y-5">
+              {faqLinks.map((item) => (
+                <li key={item.q}>
+                  <h3 className="font-hc text-base font-bold">{item.q}</h3>
+                  <p className="mt-1 text-sm text-govuk-text-muted">
+                    {item.desc}
+                  </p>
+                </li>
               ))}
-            </ol>
+            </ul>
           </div>
-        </section>
 
-        <section className="rw-section rw-section--navy" aria-labelledby="hours-heading">
-          <div className="rw-container">
-            <span className="rw-eyebrow">02 / Hours</span>
-            <div className="rw-hours__grid">
-              <p className="rw-hours__num" aria-hidden="true">
-                7
-              </p>
-              <div className="rw-hours__body">
-                <h2 id="hours-heading" className="rw-h2">
-                  <span className="rw-hl">hours</span>
-                </h2>
-                <p className="rw-hours__para">
-                  Spend 7 hours making your project. Hackatime keeps track of
-                  the time you spend making your project.
-                </p>
-                <div className="rw-hours__cta">
-                  <a className="rw-btn" href="/submit">
-                    Start now
-                  </a>
+          <div>
+            <h2 className="font-hc text-xl font-bold">Featured</h2>
+            <p className="mt-1 text-sm text-govuk-text-muted">
+              {page.featuredSectionIntro}
+            </p>
+            {/* Same story as the FAQs: these hrefs point at /how-it-works and /faq,
+                neither of which exists any more. Titles are plain headings
+                until real destinations are decided. */}
+            <div className="mt-4">
+              {featuredItems.map((item) => (
+                <div key={item.title} className="gem-c-image-card">
+                  <div className="gem-c-image-card__image-wrapper">
+                    <Image
+                      src={item.img}
+                      alt=""
+                      width={90}
+                      height={90}
+                      className="gem-c-image-card__image"
+                    />
+                  </div>
+                  <div className="gem-c-image-card__text-wrapper">
+                    <h3 className="gem-c-image-card__title font-hc text-base font-bold">
+                      {item.title}
+                    </h3>
+                    <p className="gem-c-image-card__description">
+                      {item.title === "Support" ? (
+                        <>
+                          Stuck or curious? Email{" "}
+                          <a
+                            href={`mailto:${SUPPORT_EMAIL}`}
+                            className="underline"
+                          >
+                            {SUPPORT_EMAIL}
+                          </a>{" "}
+                          or ask in{" "}
+                          <a
+                            href={SLACK_EMBASSY_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline"
+                          >
+                            #embassy
+                          </a>
+                          .
+                        </>
+                      ) : (
+                        item.desc
+                      )}
+                    </p>
+                  </div>
                 </div>
-                <HoursBlocks />
-              </div>
+              ))}
             </div>
           </div>
         </section>
 
-        <Section
-          id="shop"
-          tone="paper"
-          eyebrow="03 / Shop"
-          titleId="shop-heading"
-          h2ClassName="rw-shop__h2"
-          title={
-            <>
-              Get your own{" "}
-              <span className="rw-hl">
-                passport, ID, stickers and so much other stuff
-              </span>
-            </>
-          }
-        >
-          <ShopGrid />
-          <p className="rw-shop__foot">More in the shop after you sign in.</p>
-        </Section>
-
-        <section className="rw-section rw-section--yellow" aria-labelledby="prizes-heading">
-          <div className="rw-container">
-            <ShowcaseCarousel
-              eyebrow="04 / Past prizes"
-              titleId="prizes-heading"
-              title={
-                <>
-                  Check these <span className="rw-hl">out</span>
-                </>
-              }
-            />
-          </div>
-        </section>
-
-        <section className="rw-section rw-section--paper" aria-labelledby="faq-heading">
-          <div className="rw-container">
-            <div className="rw-faq__grid">
-              <div className="rw-faq__left">
-                <span className="rw-eyebrow">05 / FAQ</span>
-                <h2 id="faq-heading" className="rw-h2">
-                  questions?
-                </h2>
-                <p>Can&apos;t find it? Ask in the Hack Club Slack.</p>
-              </div>
-              <FaqList items={faqs} />
-            </div>
-          </div>
-        </section>
-      </main>
+        <Feedback />
+      </FadeIn>
     </div>
   );
 }

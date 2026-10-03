@@ -1,121 +1,347 @@
 import Image from "next/image";
-import Link from "next/link";
-import FadeIn from "../components/FadeIn";
-import Feedback from "../components/Feedback";
-import FloatingPassport from "./landing/FloatingPassport";
-import faqLinks from "../../content/faq-links.json";
-import featuredItems from "../../content/featured.json";
-import page from "../../content/home.json";
+import type { ReactNode } from "react";
+import HeroPassportIntro from "./landing/HeroPassportIntro";
+
+const MVP_GUIDE_URL = "https://en.wikipedia.org/wiki/Minimum_viable_product";
+const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup";
+const SHIPPING_GUIDE_URL =
+  "https://stardance.hackclub.com/resources/what_is_shipping";
+
+const SLACK_CODE_URL = "https://app.slack.com/client/E09V59WQY1E/C0EA9S0A0";
+const SLACK_EMBASSY_URL =
+  "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
+
+function WhatIs({
+  term,
+  href,
+  children,
+}: {
+  term: string;
+  href: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className="embassy-whatis">
+      <a
+        className="embassy-whatis__trigger"
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`What is ${term}? Learn more (opens in a new tab)`}
+      >
+        (?)
+      </a>
+      <span className="embassy-whatis__popup" role="tooltip">
+        <span className="embassy-whatis__text">{children}</span>{" "}
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          What is {term}? Learn more →
+        </a>
+      </span>
+    </span>
+  );
+}
+
+const steps: { number: string; title: string; body: ReactNode }[] = [
+  {
+    number: "01",
+    title: "Get an idea",
+    body: "Anything relating to Identity. Be creative!",
+  },
+  {
+    number: "02",
+    title: "Start building",
+    body: (
+      <>
+        Think out how to build your project or dive straight in and make an MVP{" "}
+        <WhatIs term="an MVP" href={MVP_GUIDE_URL}>
+          A Minimum Viable Product, it is the smallest version of your idea that
+          actually works.
+        </WhatIs>
+        .
+      </>
+    ),
+  },
+  {
+    number: "03",
+    title: "Log your hours",
+    body: (
+      <>
+        Spend 7 hours making your project. Hackatime{" "}
+        <WhatIs term="Hackatime" href={HACKATIME_GUIDE_URL}>
+          Hackatime tracks the time you spend coding so you can prove your 7
+          hours.
+        </WhatIs>{" "}
+        keeps track of the time you spend making your project.
+      </>
+    ),
+  },
+  {
+    number: "04",
+    title: "Ship it",
+    body: (
+      <>
+        Submit from your Embassy profile when your project is ready to ship{" "}
+        <WhatIs term="shipping" href={SHIPPING_GUIDE_URL}>
+          Shipping means publishing your finished project and submitting it for
+          review.
+        </WhatIs>
+        .
+      </>
+    ),
+  },
+  {
+    number: "05",
+    title: "We review",
+    body: "We look at your project and send you specialised feedback if it needs any changes, or we approve your project and you're good to go.",
+  },
+  {
+    number: "06",
+    title: "Get your Passport and ID",
+    body: "Approved projects earn a Hack Club Passport and/or ID, mailed to you.",
+  },
+];
+
+/**
+ * The passport/ID spread under the section heading. Each entry is a real image
+ * in `public/stuff`; `width`/`height` are the intrinsic pixel dimensions, which
+ * Next needs to reserve the right aspect box before the file loads (otherwise
+ * the row reflows as each image arrives).
+ *
+ * The scatter is data, not randomness, so server and client agree and the layout
+ * is identical on every load:
+ *   size  — rendered width, px. Deliberately uneven: a row of equal-width tiles
+ *           reads as a grid no matter how it is rotated, so the sizes vary more
+ *           than the eye expects.
+ *   tilt  — resting rotation, degrees
+ *   nudge — resting offset along each axis, px. This is what breaks the row:
+ *           a flex row aligns items on one line by default, and the offsets are
+ *           large enough to push tiles well off that shared baseline.
+ *   drift — amplitude of the bump animation on each axis, px
+ *   dur   — seconds for one full bump cycle. Differing these across tiles stops
+ *           them moving in lockstep, which is what makes the drift read as
+ *           floating rather than as a synchronised pulse.
+ */
+const items: {
+  src: string;
+  alt: string;
+  tip: string;
+  width: number;
+  height: number;
+  size: number;
+  tilt: number;
+  nudge: [number, number];
+  drift: [number, number];
+  dur: number;
+}[] = [
+  {
+    src: "/stuff/passport.png",
+    alt: "A Hack Club passport sticker",
+    tip: "A Hack Club passport sticker",
+    width: 550,
+    height: 590,
+    size: 150,
+    tilt: -6,
+    nudge: [-26, -52],
+    drift: [9, 15],
+    dur: 6.5,
+  },
+  {
+    src: "/stuff/boarding_pass.png",
+    alt: "A boarding pass sticker",
+    tip: "Boarding pass stickers for every project",
+    width: 610,
+    height: 860,
+    size: 128,
+    tilt: 5,
+    nudge: [18, 46],
+    drift: [8, 17],
+    dur: 7.8,
+  },
+  {
+    src: "/stuff/5cnfc-fips-degreetilt_1.png",
+    alt: "A YubiKey",
+    tip: "A YubiKey, for when you want to be extra secure",
+    width: 1000,
+    height: 1000,
+    size: 196,
+    tilt: -3,
+    nudge: [4, -14],
+    drift: [13, 11],
+    dur: 7.1,
+  },
+  {
+    src: "/stuff/neo.png",
+    alt: "A Neo thing",
+    tip: "Neo — say hi to your maker",
+    width: 860,
+    height: 759,
+    size: 162,
+    tilt: 7,
+    nudge: [-14, 62],
+    drift: [10, 14],
+    dur: 8.4,
+  },
+  {
+    src: "/stuff/casio.png",
+    alt: "A Casio something",
+    tip: "Casio, and other things you did not expect",
+    width: 700,
+    height: 700,
+    size: 138,
+    tilt: -7,
+    nudge: [24, 8],
+    drift: [11, 16],
+    dur: 6.9,
+  },
+  {
+    src: "/stuff/HAJ.png",
+    alt: "A HAJ",
+    tip: "HAJ, no further questions asked",
+    width: 779,
+    height: 544,
+    size: 176,
+    tilt: 4,
+    nudge: [-20, 40],
+    drift: [12, 10],
+    dur: 7.5,
+  },
+  {
+    src: "/stuff/Proton.jpg",
+    alt: "A Proton",
+    tip: "Proton — for when your project needs a mail server",
+    width: 800,
+    height: 800,
+    size: 122,
+    tilt: -5,
+    nudge: [16, -44],
+    drift: [9, 14],
+    dur: 8.8,
+  },
+  {
+    src: "/stuff/barnav.png",
+    alt: "Barnav, the POC of Embassy",
+    tip: "* POC of Embassy is @barnav — say hi",
+    width: 192,
+    height: 192,
+    size: 108,
+    tilt: 6,
+    nudge: [-8, 58],
+    drift: [8, 12],
+    dur: 6.2,
+  },
+];
+
+const faqs: { question: string; answer: ReactNode }[] = [
+  {
+    question: "What do I have to build?",
+    answer: "Anything that's related to identity. Be creative with your ideas!",
+  },
+  {
+    question: "How much time do I need?",
+    answer: "You need to work on your project for at least 7 hours.",
+  },
+  {
+    question: "Can beginners participate?",
+    answer: (
+      <>
+        Absolutely! Beginners are always welcome, have any code related
+        questions? Ask them in <a href={SLACK_CODE_URL}>#code</a>.
+      </>
+    ),
+  },
+  {
+    question: "How do I submit?",
+    answer: "Create a project in the Embassy platform and ship.",
+  },
+  {
+    question: "What do I get?",
+    answer:
+      "Approved projects can earn a real Hack Club Passport and/or ID, mailed to you. It also works with Attend at Hack Club events.",
+  },
+  {
+    question: "Is this free?",
+    answer:
+      "Yes. Embassy is a Hack Club program, and there is no cost to participate or receive an approved reward.",
+  },
+  {
+    question: "When will my reward arrive?",
+    answer:
+      "After review, we prepare and mail your reward. It may take a little while, so be patient.",
+  },
+  {
+    question: "I have another question…",
+    answer: (
+      <>
+        Come say hi in <a href={SLACK_EMBASSY_URL}>#embassy</a> or email{" "}
+        <a href="mailto:passports@hackclub.com">passports@hackclub.com</a>. We
+        would love to hear from you.
+      </>
+    ),
+  },
+];
 
 export default function Home() {
   return (
-    <div className="relative isolate pb-12">
-      {/* The same 10px grid /me sits on (.hero-grid), recoloured for the cream
-          landing ground: ink lines at 7% instead of black, laid under the
-          content. Fixed rather than absolute so it covers the whole scrolled
-          page, matching how /me's shell behaves. */}
-      <div className="landing-grid" aria-hidden="true" />
-      {/* Mobile-only page head. The fixed site header is hidden on `/`, so
-          without this there is no logo at all below sm. Full-bleed band across
-          the top of the page with the padding on the inside (rather than on the
-          outer edge of a centred column), so it reads as a header rather than
-          as a floating logo. In-flow, not fixed: it scrolls away and needs no
-          layout offset to reserve space. */}
-      <div className="relative z-10 border-b border-govuk-grey-2 bg-white/60 px-5 py-5 backdrop-blur-sm sm:hidden">
-        <Link href="/" aria-label="Embassy home" className="inline-block">
-          <Image
-            src="/embassy-logo.png"
-            alt="Embassy"
-            width={1510}
-            height={590}
-            priority
-            className="h-11 w-auto"
-          />
-        </Link>
-      </div>
-      <FadeIn className="relative z-10 mx-auto max-w-5xl px-5 pt-10 sm:pt-14">
-        {/* Copy and art share the hero row from sm up. Below that the art is hidden
-            and this collapses to a single column, so the copy keeps the full
-            measure and starts at the top. */}
-        <section className="grid grid-cols-1 items-center gap-8 md:grid-cols-[1fr_auto] md:gap-12">
-          <div>
-            {/* .font-hc is Zarathustra (app/globals.css), already loaded site-wide via
-                the --font-zarathustra variable in app/layout.tsx. */}
-            <h1 className="font-hc text-5xl leading-tight tracking-tight sm:text-6xl lg:text-7xl">
-              Embassy
-            </h1>
-
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-govuk-grey-4">
-              {page.heroIntro}
+    <div className="embassy-home">
+      <div className="embassy-grain" aria-hidden="true" />
+      {/* Decorative colour band at the very top of the landing page. Purely
+          presentational — no text, no controls — so it is hidden from
+          assistive tech rather than announced as an empty region. */}
+      <div className="embassy-header" aria-hidden="true" />
+      <header className="embassy-hero" id="top">
+        <div className="embassy-hero__content">
+          <div className="embassy-hero__copy">
+            <h1>Embassy</h1>
+            <p className="embassy-hero__intro">
+              Build projects, and get a physical Hack Club Passport or ID. It
+              works with Attend for checking in at Hack Club events, or you can
+              keep it as a keepsake.
             </p>
-
-            {/* Straight to the dashboard. Do NOT point this at /api/auth/signin: that
-                endpoint always starts a fresh OAuth round-trip even with a
-                valid session, so a signed-in maker got logged out and back in
-                on every click. An unauthenticated hit on /me is bounced to
-                sign-in with callbackUrl=/me by proxy.ts, which is the correct
-                place for that decision. */}
-            <div className="mt-8">
-              <Link href="/me" className="govuk-button no-underline">
-                Start now
-              </Link>
-            </div>
           </div>
+          <div className="embassy-hero__art">
+            <HeroPassportIntro />
+          </div>
+        </div>
+        <div className="embassy-hero__cta">
+          <a className="start-now start-now--green" href="/submit">
+            Start now
+          </a>
+        </div>
+      </header>
 
-          {/* Hidden on phones: the copy is the point at that width, and the art
-              would push the headline below the fold. `hidden` also drops it from
-              the preload queue, so phones skip the request entirely. */}
-          <FloatingPassport />
+      <main>
+        {/* Social proof sits directly under the hero, before the explainer:
+            someone who has only read the h1 and the intro already sees other
+            people's work, and the "how it works" grid then reads as the detail
+            for someone who is now interested. */}
+        <section className="embassy-photos" aria-labelledby="check-these-out">
+          <h2 className="embassy-photos__heading" id="check-these-out">
+            Check these <span>out</span>
+          </h2>
+          <div className="embassy-photos__strip">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <figure className="embassy-photo" key={n}>
+                <div className="embassy-photo__frame">
+                  <span className="embassy-photo__label">Photo {n}</span>
+                  <span className="embassy-photo__hint">your image here</span>
+                </div>
+              </figure>
+            ))}
+          </div>
         </section>
 
-        <hr className="section-rule" />
-
-        <section className="grid grid-cols-1 gap-10 md:grid-cols-3">
-          <div className="md:col-span-2">
-            <h2 className="text-xl font-bold">FAQs</h2>
-            <p className="mt-1 text-sm text-govuk-text-muted">
-              {page.faqSectionIntro}
-            </p>
-            {/* Questions render as plain headings, not links: the /faq page this used
-                to point at no longer exists, so every one was a 404. The
-                answer sits directly under its question on this page. */}
-            <ul className="mt-4 space-y-5">
-              {faqLinks.map((item) => (
-                <li key={item.q}>
-                  <h3 className="text-base font-bold">{item.q}</h3>
-                  <p className="mt-1 text-sm text-govuk-text-muted">
-                    {item.desc}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h2 className="text-xl font-bold">Featured</h2>
-            <p className="mt-1 text-sm text-govuk-text-muted">
-              {page.featuredSectionIntro}
-            </p>
-            {/* Same story as the FAQs: these hrefs point at /how-it-works and /faq,
-                neither of which exists any more. Titles are plain headings
-                until real destinations are decided. */}
-            <div className="mt-4">
-              {featuredItems.map((item) => (
-                <div key={item.title} className="gem-c-image-card">
-                  <div className="gem-c-image-card__image-wrapper">
-                    <Image
-                      src={item.img}
-                      alt=""
-                      width={90}
-                      height={90}
-                      className="gem-c-image-card__image"
-                    />
-                  </div>
-                  <div className="gem-c-image-card__text-wrapper">
-                    <h3 className="gem-c-image-card__title text-base font-bold">
-                      {item.title}
-                    </h3>
-                    <p className="gem-c-image-card__description">{item.desc}</p>
+        <section className="embassy-section embassy-section--cream" id="how">
+          <div className="embassy-section__body">
+            <h2>
+              How it <span>works</span>
+            </h2>
+            <div className="embassy-steps">
+              {steps.map((step) => (
+                <div className="embassy-step" key={step.number}>
+                  <span className="embassy-step__number">{step.number}</span>
+                  <div>
+                    <h3>{step.title}</h3>
+                    <p>{step.body}</p>
                   </div>
                 </div>
               ))}
@@ -123,8 +349,77 @@ export default function Home() {
           </div>
         </section>
 
-        <Feedback />
-      </FadeIn>
+        <section
+          className="embassy-section embassy-section--cream embassy-section--passport"
+          id="passport"
+        >
+          <div className="embassy-section__body">
+            <h2>
+              Get your own
+              <br />
+              <span>passport, ID, stickers and so much other stuff</span>
+            </h2>
+            <div className="embassy-items">
+              {items.map((item, index) => (
+                <span
+                  className="embassy-item"
+                  key={item.src}
+                  // Everything the CSS animates is handed over as a custom
+                  // property, so the keyframe can compose them without the
+                  // component owning any animation state.
+                  // The delay is negative and derived from the index so the tiles
+                  // start already out of phase — see .embassy-item in globals.css.
+                  style={
+                    {
+                      "--size": `${item.size}px`,
+                      "--tilt": `${item.tilt}deg`,
+                      "--nudge-x": `${item.nudge[0]}px`,
+                      "--nudge-y": `${item.nudge[1]}px`,
+                      "--drift-x": `${item.drift[0]}px`,
+                      "--drift-y": `${item.drift[1]}px`,
+                      "--dur": `${item.dur}s`,
+                      "--delay": `${-(index * 1.7).toFixed(2)}s`,
+                    } as React.CSSProperties
+                  }
+                  // tabIndex makes the tile focusable so the tooltip is reachable
+                  // by keyboard, not just by pointer.
+                  tabIndex={0}
+                >
+                  <Image
+                    src={item.src}
+                    alt={item.alt}
+                    width={item.width}
+                    height={item.height}
+                  />
+                  <span className="embassy-item__tip" role="tooltip">
+                    {item.tip}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="embassy-section embassy-section--lavender" id="faq">
+          <div className="embassy-section__body embassy-two-col">
+            <h2>
+              questions<span>?</span>
+            </h2>
+            <div className="embassy-faqs">
+              {faqs.map((faq, index) => (
+                <details key={faq.question}>
+                  <summary>
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                    {faq.question}
+                    <b>+</b>
+                  </summary>
+                  <p>{faq.answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }
