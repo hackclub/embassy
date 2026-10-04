@@ -1,5 +1,25 @@
-import { describe, expect, it } from "bun:test";
-import { buildUnifiedFields, calculateAge, checkProjectUrl, isBlank, type UnifiedFinalInput } from "./unified";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import {
+  buildUnifiedFields,
+  calculateAge,
+  checkProjectUrl,
+  checkScreenshotUpload,
+  isBlank,
+  type UnifiedFinalInput,
+} from "./unified";
+
+// Screenshots are refused unless they are this deployment's own uploads, and the
+// host is read from the environment (lib/r2.ts builds stored URLs from
+// imagePublicBase()). Restored exactly, so this file leaks nothing to the next.
+const IMAGE_BASE = "https://img.example.test";
+const savedImageBase = process.env.R2_PUBLIC_URL;
+beforeEach(() => {
+  process.env.R2_PUBLIC_URL = IMAGE_BASE;
+});
+afterEach(() => {
+  if (savedImageBase === undefined) delete process.env.R2_PUBLIC_URL;
+  else process.env.R2_PUBLIC_URL = savedImageBase;
+});
 
 const base: UnifiedFinalInput = {
   email: "heidi@example.test",
@@ -15,7 +35,8 @@ const base: UnifiedFinalInput = {
   addressCountry: "US",
   codeUrl: "https://github.com/hackclub/demo",
   playableUrl: "https://demo.example.test",
-  screenshotUrl: "https://example.test/shot.png",
+  // The shape storeImageUpload actually writes: <public base>/<prefix>/<user>/<key>.webp
+  screenshotUrl: `${IMAGE_BASE}/thumbnails/heidi/0123456789abcdef0123456789abcdef.webp`,
   description: "A demo project.",
   githubUsername: "heidi",
   discoverySource: "slack",
@@ -67,12 +88,37 @@ describe("buildUnifiedFields", () => {
     if (!r.ok) expect(r.error).toContain("no override");
   });
 
-  it("forwards over-18 so the receiving automation can apply its override", () => {
-    // The receiving script rejects 19+ only without an age-override
-    // justification, so a hard block here would strand an approved submission.
+  it("blocks 18+ until the age override exists, at 18 and not 19", () => {
+    // WHAT CHANGED: this test used to be
+    //   "forwards over-18 so the receiving automation can apply its override",
+    // asserting `r.ok === true` for a 2000-01-01 birthdate, with the reasoning
+    // that "a hard block here would strand an approved submission". That
+    // reasoning was wrong in both directions. The published rule is "over 18 AT
+    // REVIEW" (R3), and the receiving automation evaluates it at submission
+    // (airtable/ysws-submit-to-unified.js:287-291): someone who is 18 today is
+    // 19 by the time a reviewer opens the record, so the record arrives with no
+    // age justification -- the exact case the rule exists to catch. Worse, the
+    // automation refuses the record and leaves it in the ops base with the
+    // Submit checkbox unticked: stranded in the same place, minus the push. And
+    // a submitted-but-invalid record is the PROGRAM's liability (R1), not HQ's,
+    // so the gap cannot be left to a spot-checker.
+    //
+    // The gate is therefore at 18, and the refusal names the column the operator
+    // has to fill in, because Embassy deliberately has no such column.
     const r = buildUnifiedFields({
       ...base,
       birthdate: new Date("2000-01-01T00:00:00Z"),
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("Optional - Override Age Justification");
+    expect(r.error).toContain("YSWS Project Submission");
+  });
+
+  it("still forwards an under-18 applicant, whose record needs no override", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2010-06-15T00:00:00Z"),
     });
     expect(r.ok).toBe(true);
   });
@@ -175,6 +221,64 @@ describe("isBlank", () => {
   });
 });
 
+describe("checkScreenshotUpload", () => {
+  it("names the attachment after the stored object, not 'screenshot.png'", () => {
+    // The downstream checkScreenshot decides the file type from the attachment's
+    // OWN filename, and every upload is re-encoded to .webp, so a hardcoded
+    // "png" was a lie that also laundered non-images (Spot-Check verdict #9).
+    const r = checkScreenshotUpload(
+      `${IMAGE_BASE}/thumbnails/heidi/0123456789abcdef0123456789abcdef.webp`,
+    );
+    expect(r.ok && r.filename).toBe("0123456789abcdef0123456789abcdef.webp");
+  });
+
+  it("refuses an animation or a video even on our own host", () => {
+    for (const file of ["clip.gif", "timelapse.mp4", "reel.webm", "shot.mov"]) {
+      const r = checkScreenshotUpload(`${IMAGE_BASE}/thumbnails/heidi/${file}`);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("still image");
+    }
+  });
+
+  it("refuses a URL pasted into the form from anywhere else", () => {
+    // app/actions/me.ts takes any http(s) URL as thumbnailUrl, and sharp only
+    // re-encodes uploads that went through /api/uploads -- so this is the
+    // cheapest way a .gif or an HTML page reaches a record.
+    const r = checkScreenshotUpload("https://cdn.example.test/any/whatever.gif");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("this program uploaded");
+  });
+
+  it("refuses our host but outside an upload prefix", () => {
+    // `UPLOAD_PREFIXES` is read from lib/upload-prefixes.ts, never re-listed here.
+    const r = checkScreenshotUpload(`${IMAGE_BASE}/secrets/heidi/0123456789abcdef0123456789abcdef.webp`);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("thumbnails");
+  });
+
+  it("refuses an extensionless key rather than guessing", () => {
+    const r = checkScreenshotUpload(`${IMAGE_BASE}/thumbnails/heidi/0123456789abcdef0123456789abcdef`);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("no file extension");
+  });
+
+  it("refuses plain http and a missing image host", () => {
+    expect(checkScreenshotUpload("http://img.example.test/thumbnails/h/a.webp").ok).toBe(false);
+    delete process.env.R2_PUBLIC_URL;
+    const savedAuthUrl = process.env.AUTH_URL;
+    delete process.env.AUTH_URL;
+    const r = checkScreenshotUpload(`${IMAGE_BASE}/thumbnails/heidi/a.webp`);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("no image host configured");
+    if (savedAuthUrl !== undefined) process.env.AUTH_URL = savedAuthUrl;
+  });
+
+  it("requires a value, and treats a stringified null as no value", () => {
+    expect(checkScreenshotUpload(null).ok).toBe(false);
+    expect(checkScreenshotUpload("null").ok).toBe(false);
+  });
+});
+
 describe("checkProjectUrl", () => {
   it("normalises a scheme-less URL", () => {
     const r = checkProjectUrl("github.com/hackclub/demo", "Code URL");
@@ -194,5 +298,19 @@ describe("checkProjectUrl", () => {
   it("refuses junk that survives a scheme prefix", () => {
     expect(checkProjectUrl("null", "Code URL").ok).toBe(false);
     expect(checkProjectUrl("localhost", "Code URL").ok).toBe(false);
+  });
+
+  it("refuses embedded credentials instead of forwarding them to Unified", () => {
+    // `parsed.hostname` is "github.com" here, so the old shape check passed and
+    // the maker's password would have been written verbatim into a DB shared by
+    // 133 programs.
+    for (const raw of [
+      "https://user:pass@github.com/x/y",
+      "https://token@github.com/x/y",
+    ]) {
+      const r = checkProjectUrl(raw, "Code URL");
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("credentials");
+    }
   });
 });

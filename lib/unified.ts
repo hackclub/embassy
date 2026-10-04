@@ -5,8 +5,11 @@
 import { prisma } from "@/lib/prisma";
 // From lib/lapse-links, not lib/ari: ari dynamically imports this module.
 import { lapseLinksFromJournals } from "@/lib/lapse-links";
-import { resolvePublicImageUrl } from "@/lib/r2-public-url";
+import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { fetchWithTimeout } from "@/lib/http";
+// Read for the prefix list, never re-declared: a second copy of these names is
+// a second definition of "our uploads" that can drift from the uploader's.
+import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
 
 const OPS_TABLE_ID = process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "tblIZnsWz1Tj07Nnv";
 
@@ -105,10 +108,218 @@ export function checkProjectUrl(
   } catch {
     return { ok: false, error: `${field} is not a valid URL: "${trimmed}".` };
   }
+  if (parsed.username || parsed.password) {
+    // `https://user:pass@github.com/x/y` is a valid URL and reads as a normal
+    // host to any spot-checker, but it forwards the maker's credentials verbatim
+    // into a shared DB with 133 programs in it. Nothing legitimate puts a
+    // userinfo section on a public demo link.
+    return {
+      ok: false,
+      error: `${field} must not embed credentials ("user:password@"), got "${trimmed}". Post the URL without the login part.`,
+    };
+  }
   if (!parsed.hostname.includes(".")) {
     return { ok: false, error: `${field} needs a real domain, got "${trimmed}".` };
   }
+  const host = parsed.hostname.toLowerCase();
+  if (!isPubliclyRoutableHost(host)) {
+    // "Playable URL is broken or cannot be publicly experienced" is a published
+    // Unified rejection, and a reviewer on the public internet cannot open
+    // 192.168.x.x. This checks literals only — no DNS, no fetch. A reachability
+    // probe would match the requirement better but puts a network round trip on
+    // the money path, where a flaky host would refuse a submission that is
+    // perfectly good. That is logged in OPEN_QUESTIONS.md rather than shipped.
+    return {
+      ok: false,
+      error:
+        `${field} must be reachable from the public internet, but "${host}" is a private or ` +
+        `reserved address. A Unified reviewer cannot open it. If the project really is only on ` +
+        `your LAN, put it somewhere publicly reachable first.`,
+    };
+  }
   return { ok: true, url: parsed.toString() };
+}
+
+/**
+ * True when a hostname literal is routable on the public internet.
+ *
+ * Deliberately literal-only: no DNS resolution. That is what keeps this a pure
+ * function with no I/O on the push path, and it still catches the addresses a
+ * maker actually types by reflex when testing on their own network.
+ *
+ * Not a security control — DNS rebinding defeats any such list, and nothing
+ * server-side fetches these URLs (see the SSRF sweep: the only server-side
+ * consumer of Code URL is GitHub-anchored). This exists because a record naming a
+ * private address is a spot-check rejection waiting to happen.
+ */
+export function isPubliclyRoutableHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h.endsWith(".localhost")) return false;
+  if (h === "::1" || h === "::" || h === "0.0.0.0") return false;
+  // Unique-local (fc00::/7) and link-local (fe80::/10).
+  if (/^f[cd][0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h)) return false;
+  // Carrier-grade NAT (100.64/10) — common on Tailscale and some ISPs.
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return false;
+
+  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    if (a === 10 || a === 127 || a === 0) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 169 && b === 254) return false; // link-local, incl. cloud metadata
+    if (a === 192 && b === 0) return false; // 192.0.0.0/24 IETF protocol assignments
+    if (a === 198 && (b === 18 || b === 19)) return false; // benchmarking
+    if (a >= 224) return false; // multicast + reserved
+    return true;
+  }
+  // Anything with a dot that is not an IP literal above is a real domain.
+  return h.includes(".");
+}
+
+/**
+ * Extensions the receiving automation accepts for a screenshot
+ * (`airtable/ysws-submit-to-unified.js:107`), and the ones it refuses by name.
+ *
+ * The downstream `checkScreenshot` decides the file type from the attachment's
+ * OWN filename extension, so the filename we send is the check itself. It used
+ * to be the literal string "screenshot.png", which laundered anything at all: a
+ * `.gif` or `.mp4` (Spot-Check verdict #9) arrived labelled "png" with an empty
+ * `type` and passed.
+ */
+const STILL_IMAGE_EXTENSIONS = new Set([
+  "webp",
+  "png",
+  "jpg",
+  "jpeg",
+  "avif",
+  "heic",
+  "heif",
+]);
+const REFUSED_SCREENSHOT_EXTENSIONS = new Set([
+  "gif",
+  "mp4",
+  "mov",
+  "webm",
+  "avi",
+  "m4v",
+  "mkv",
+]);
+
+const UPLOAD_HINT = `Upload it from the project's image picker (${UPLOAD_PREFIXES.join(", ")}).`;
+
+/**
+ * Screenshots must be a still image this program actually uploaded, and the
+ * filename is taken from the object key rather than invented.
+ *
+ * Two separate defects, both fail-closed:
+ *
+ *  1. The hardcoded "screenshot.png" was a lie -- every stored upload is
+ *     re-encoded to `.webp` (lib/image-upload.ts normalizeImage), so the
+ *     attachment told Unified it was a PNG while the bytes were webp.
+ *  2. `ProjectForm` collects the thumbnail URL as free text and
+ *     `app/actions/me.ts` accepts any http(s) URL with no upload-prefix check, so
+ *     "sharp always re-encodes to webp" protects nothing here: a client can POST
+ *     an arbitrary URL, and a `.gif` or `.mp4` at a third-party host would sail
+ *     through a downstream check that only reads the filename extension.
+ *
+ * The URL must therefore be an https URL on this deployment's own image host
+ * (lib/r2.ts builds stored URLs from exactly `imagePublicBase()`), under a real
+ * `UPLOAD_PREFIXES` directory, three segments deep like the writer writes them.
+ */
+export function checkScreenshotUpload(
+  raw: string | null,
+): { ok: true; filename: string } | { ok: false; error: string } {
+  const trimmed = (raw ?? "").trim();
+  if (isBlank(trimmed)) return { ok: false, error: "Screenshot is required." };
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: `Screenshot is not a valid URL: "${trimmed}". ${UPLOAD_HINT}` };
+  }
+  if (parsed.protocol !== "https:") {
+    return {
+      ok: false,
+      error: `Screenshot must be an https URL, got "${parsed.protocol}" in "${trimmed}".`,
+    };
+  }
+  const base = imagePublicBase();
+  if (!base) {
+    // No known image host means no way to tell our upload from anyone's. Guessing
+    // would be the one option that cannot fail closed.
+    return {
+      ok: false,
+      error:
+        "Screenshot cannot be verified: this deployment has no image host configured. Set R2_PUBLIC_URL (or AUTH_URL, which derives it) and re-run the push.",
+    };
+  }
+  let baseUrl: URL;
+  try {
+    baseUrl = new URL(base);
+  } catch {
+    return {
+      ok: false,
+      error: `Screenshot cannot be verified: the configured image host "${base}" is not a valid URL. Fix R2_PUBLIC_URL and re-run the push.`,
+    };
+  }
+  if (parsed.origin !== baseUrl.origin) {
+    return {
+      ok: false,
+      error: `Screenshot must be an image this program uploaded, but "${trimmed}" is hosted elsewhere (expected ${baseUrl.origin}). ${UPLOAD_HINT}`,
+    };
+  }
+  const basePath = baseUrl.pathname.replace(/\/+$/, "");
+  if (!parsed.pathname.startsWith(`${basePath}/`)) {
+    return {
+      ok: false,
+      error: `Screenshot must live under the image host's upload path (${basePath}/<prefix>/<user>/<file>), got "${trimmed}". ${UPLOAD_HINT}`,
+    };
+  }
+  const segments = parsed.pathname
+    .slice(basePath.length + 1)
+    .split("/")
+    .filter((segment) => segment.length > 0);
+  let decoded: string[];
+  try {
+    decoded = segments.map((segment) => decodeURIComponent(segment));
+  } catch {
+    return {
+      ok: false,
+      error: `Screenshot URL has an undecodable path: "${trimmed}". ${UPLOAD_HINT}`,
+    };
+  }
+  if (decoded.length !== 3 || !isUploadPrefix(decoded[0])) {
+    return {
+      ok: false,
+      error: `Screenshot must be an Embassy upload (${UPLOAD_PREFIXES.join("/")}/<user>/<file>), got "${trimmed}". ${UPLOAD_HINT}`,
+    };
+  }
+  const filename = decoded[2]!;
+  const dot = filename.lastIndexOf(".");
+  // No extension means no evidence of a type, and the downstream check has
+  // nothing to go on but an empty `type`. Refuse rather than assume PNG.
+  if (dot <= 0 || dot === filename.length - 1) {
+    return {
+      ok: false,
+      error: `Screenshot "${filename}" has no file extension, so its type cannot be checked (the Unified guidelines reject anything that is not a still image). ${UPLOAD_HINT}`,
+    };
+  }
+  const ext = filename.slice(dot + 1).toLowerCase();
+  if (REFUSED_SCREENSHOT_EXTENSIONS.has(ext)) {
+    return {
+      ok: false,
+      error: `Screenshot cannot be ${ext === "gif" ? "an animated GIF" : `a video file ("${ext}")`}. The Unified guidelines require a still image. ${UPLOAD_HINT}`,
+    };
+  }
+  if (!STILL_IMAGE_EXTENSIONS.has(ext)) {
+    return {
+      ok: false,
+      error: `Screenshot must be a still image (.${[...STILL_IMAGE_EXTENSIONS].join(", .")}), got ".${ext}". ${UPLOAD_HINT}`,
+    };
+  }
+  return { ok: true, filename };
 }
 
 export interface UnifiedFinalInput {
@@ -211,9 +422,31 @@ export function buildUnifiedFields(
       error: `Applicant age ${age} is below the minimum of 13. HCA data is final; no override exists.`,
     };
   }
-  // 19+ needs an override justification the downstream automation holds; not
-  // enforced here. That gate is evaluated at review, so it is re-checked there
-  // rather than frozen at submission time.
+  // The published rule is "over 18 AT REVIEW", and the receiving automation
+  // enforces exactly that (airtable/ysws-submit-to-unified.js:287-291). It
+  // evaluates the age when the record is submitted, which is why the gate is
+  // pulled forward to 18 rather than 19: someone who is 18 today is 19 by the
+  // time a reviewer opens the record, and then the record reaches Unified with
+  // no age justification at all -- precisely the case the rule exists to catch.
+  // (This comment previously said the opposite and forwarded every 19+; a
+  // submitted-but-invalid record is the program's liability, not HQ's, so the
+  // gap is closed here rather than left to a spot-check.)
+  //
+  // There is no Embassy column for the override, and there must not be: it is a
+  // reviewer's justification, made in the ops base. So the refusal names the
+  // exact column to fill in.
+  if (age >= 18) {
+    return {
+      ok: false,
+      error:
+        `Applicant is ${age}, so the Unified "over 18 at review" override applies. ` +
+        `Embassy has no column for it: fill "Optional - Override Age Justification" on this ` +
+        `submission's row in the YSWS Project Submission table (the ops Airtable base), then ` +
+        `re-run the push. Do not edit the birthdate -- HCA data is final.`,
+    };
+  }
+  const screenshot = checkScreenshotUpload(input.screenshotUrl);
+  if (!screenshot.ok) return { ok: false, error: screenshot.error };
   const fields: UnifiedFields = {
     "First Name": input.firstName,
     "Last Name": input.lastName,
@@ -229,7 +462,10 @@ export function buildUnifiedFields(
     "Code URL": codeUrl.url,
     "Playable URL": playableUrl.url,
     Description: input.description,
-    Screenshot: [{ url: input.screenshotUrl, filename: "screenshot.png" }],
+    // The filename is the stored object key, not a stand-in. The receiving
+    // automation reads the attachment's own extension to decide whether this is
+    // a still image (Spot-Check verdict #9).
+    Screenshot: [{ url: input.screenshotUrl, filename: screenshot.filename }],
   };
   if (input.hackatimeProjects.length > 0) {
     fields["Justification - Hackatime Project Name(s) + Date Range(s)"] =
@@ -352,6 +588,50 @@ export async function pushFinalSubmission(
   if (submission.status !== "ACCEPTED") {
     return fail("Only ACCEPTED finals go to the YSWS Project Submission table.");
   }
+  // ACCEPTED alone is not a decision. `setSubmissionStatusAction` lets an admin
+  // write ACCEPTED directly, with no Ari decision and no credits awarded, and a
+  // row like that emits a record with blank "Override Hours Spent" -- Spot-Check
+  // verdict #8, a fine. Settling an award is Ari's job
+  // (scripts/settle-approved.ts:30 refuses unless Ari reports reviewed/approved),
+  // so the push mirrors that bar exactly: an approval this program did not get
+  // from Ari cannot be asserted by a flag.
+  if (submission.ariPhase !== "reviewed" || submission.ariDecision !== "approved") {
+    return fail(
+      `Not an Ari approval (ariPhase="${submission.ariPhase ?? "none"}", ` +
+        `ariDecision="${submission.ariDecision ?? "none"}"), so this submission cannot go to the ` +
+        `YSWS Project Submission table: a status of ACCEPTED is not a decision. Embassy forwards ` +
+        `only what Ari approved. If Ari did approve it, set the status back to SUBMITTED (it ` +
+        `refuses to settle an ACCEPTED row) and run: bun run settle:approved ${submissionId} ` +
+        `— then re-run the push.`,
+    );
+  }
+  // Approved, but the award never settled. Distinct from the case above: here the
+  // reviewer said yes and our own ledger is behind, which is what
+  // assertSubmissionCanBeAwarded exists to prevent before an award.
+  if (submission.creditsAwarded === null) {
+    return fail(
+      `Ari approved this submission but no credits were awarded (creditsAwarded is empty), ` +
+        `so the award did not settle and it cannot go to Unified. Set the status back to ` +
+        `SUBMITTED and settle it: bun run settle:approved ${submissionId} — then re-run the push.`,
+    );
+  }
+  // The evidence triple Unified is asked to re-locate. An award without it is
+  // refused by assertSubmissionCanBeAwarded, but a push is not an award, and the
+  // push is what reaches Unified — where the published rejection for a missing
+  // one is "Required evidence cannot be located using the information you
+  // provided". Same condition, same wording as lib/submission-accounting.ts:99.
+  if (
+    !submission.hackatimeSourceUid ||
+    submission.hackatimeSourceProjects.filter(Boolean).length === 0 ||
+    !submission.hackatimeSourceStartDate
+  ) {
+    return fail(
+      "This submission needs its original Hackatime source verified before it goes to " +
+        "Unified. Set the Hackatime source UID, at least one Hackatime source project and the " +
+        "tracking start date on the submission, then re-run the push. " +
+        `Record id: ${submissionId}.`,
+    );
+  }
 
   const built = buildUnifiedFields({
     email: submission.user.email,
@@ -400,7 +680,17 @@ export async function pushFinalSubmission(
   }
 
   try {
-    let recordId = submission.unifiedAirtableRecordId;
+    // Re-read the record pointer AFTER winning the claim. `submission` was read
+    // before the compare-and-set, so its `unifiedAirtableRecordId` is a snapshot
+    // that any earlier push may have since filled in: a pusher whose CAS was
+    // blocked behind a completed push used to walk on with the stale `null`,
+    // POST a second record, and then overwrite the pointer -- orphaning the
+    // first with no trace anywhere. One extra read closes that window entirely.
+    const current = await prisma.submission.findUnique({
+      where: { id: submissionId },
+      select: { unifiedAirtableRecordId: true },
+    });
+    let recordId = current?.unifiedAirtableRecordId ?? null;
     let updated = false;
     if (recordId) {
       await airtableRequest("PATCH", OPS_TABLE_ID, {
@@ -413,18 +703,54 @@ export async function pushFinalSubmission(
       });
       recordId = created.records[0]?.id ?? null;
       if (!recordId) {
-        return fail("Airtable did not return a record ID.", { releaseClaim: true });
+        return fail("Airtable did not return a record ID. Nothing was created downstream; re-run the push once Airtable is healthy.", { releaseClaim: true });
+      }
+      // Airtable has no idempotent create for us: `performUpsert` is PATCH-only
+      // and needs a field whose value is unique per submission, and this table
+      // has none (Email is not unique, and inventing a merge key would let an
+      // upsert overwrite an unrelated record). So instead of pretending the POST
+      // is atomic, persist the id we were just handed IMMEDIATELY, before any
+      // other work: a crash here leaves a recoverable pointer that the next push
+      // PATCHes, instead of a silent orphan in the ops base. Narrowed to these
+      // few instructions, and the only thing that makes a duplicate detectable.
+      const stampError = await (async () => {
+        try {
+          const stamped = await prisma.submission.updateMany({
+            where: { id: submissionId },
+            data: { unifiedAirtableRecordId: recordId },
+          });
+          return stamped.count === 1 ? null : `matched ${stamped.count} rows`;
+        } catch (e) {
+          return e instanceof Error ? e.message : String(e);
+        }
+      })();
+      if (stampError) {
+        return fail(
+          `Airtable created record ${recordId}, but its ID could not be saved on this submission (${stampError.slice(0, 200)}). ` +
+            `Do NOT just re-push: check the YSWS Project Submission table for ${recordId}, then either set ` +
+            `Submission.unifiedAirtableRecordId to ${recordId} or delete that Airtable record, and re-run the push.`,
+          { releaseClaim: true },
+        );
       }
     }
-    await prisma.submission.updateMany({
-      where: { id: submission.id },
+    // Compare-and-set on the pointer, not on the row: a late unwind must not be
+    // able to clear the error, stamp `unifiedSentAt` or release the claim of a
+    // push that is now pointing somewhere else.
+    const finalized = await prisma.submission.updateMany({
+      where: { id: submissionId, unifiedAirtableRecordId: recordId },
       data: {
-        unifiedAirtableRecordId: recordId,
         unifiedError: null,
         unifiedSentAt: new Date(),
         unifiedClaimedAt: null,
       },
     });
+    if (finalized.count !== 1) {
+      return fail(
+        `The Airtable record for this push (${recordId}) is no longer the one recorded on the submission. ` +
+          `Reconcile the YSWS Project Submission table and re-run the push.`,
+        { releaseClaim: true },
+      );
+    }
     return { ok: true, recordId, updated };
   } catch (e) {
     // Release the claim so the operator can retry; leaving it set would wedge
