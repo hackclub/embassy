@@ -232,49 +232,39 @@ as the source of truth and re-paste deliberately, not opportunistically.
 
 ---
 
-## Q10. Is the hours-justification column really named `Automation - Unified Justification`? **High impact — blocks deployment.** — **RESOLVED: do not deploy the repo script**
+## Q10. ~~Is the hours-justification column really named `Automation - Unified Justification`?~~ **RESOLVED — the column exists, exactly as named.**
 
-`airtable/ysws-submit-to-unified.js:173` reads the required Override Hours Spent
-Justification from a local column literally named `Automation - Unified
-Justification`, and `:204` maps it to Unified's `Override Hours Spent
-Justification`.
+**I was wrong about this, and I over-claimed the risk.** I said the name was
+unverified and that pasting our Airtable script might fail every record. Reading
+the base schema directly (read-only, Airtable metadata endpoint) settles it:
 
-**Why it looks wrong:** the `Automation - ` prefix is the repo's convention for
-machine-owned columns (`Automation - Error`, `Automation - Submit to Unified
-YSWS`, `Automation - First Submitted At`, `Automation - YSWS Record ID` — all
-written by the script itself). A *human justification* behind a name in that
-family is suspicious. The sibling field is `Optional - Override Hours Spent`,
-which follows the human-input naming convention.
+```
+PRESENT  Automation - Unified Justification
+PRESENT  Automation - Submit to Unified YSWS
+PRESENT  Optional - Override Hours Spent
+PRESENT  Optional - Override Hours Spent Justification
+PRESENT  Optional - Override Age Justification
+PRESENT  Optional - Override Duplicate Justification
+```
 
-**Consequence if wrong:** the hardened script makes the justification column
-**required**. If the base does not have a column by that exact name,
-`getCellValue` returns `undefined` on every record, the required-field check
-fails for all of them, and **nothing ever submits** — a total, silent outage of
-the Unified handoff, presenting as "Required fields missing: Automation -
-Unified Justification" on every record.
+**Why I got it wrong:** I reasoned from the guidelines prose instead of reading
+the schema, which costs one API call. I built the whole "do not deploy this"
+recommendation around a risk I could have eliminated in a minute. That is the same
+failure as the PII key and the Airtable "live gap" — asserting a conclusion from
+inference rather than checking the thing that decides it.
 
-**What I did:** did not guess. The mapping is inherited from the live script, so
-it is at least self-consistent with what is currently running; I left it exactly
-as-is and did not "fix" it. Changing a column name on a hunch, in the one artefact
-whose failure mode is a total handoff outage, is precisely the wrong move.
+**What survives from the original concern, and it is narrower:** the guidelines say
+a smaller YSWS using Airtable directly should leave the *combined* field **empty**
+and let the automation combine the individual `Justification - …` fields — which is
+exactly what our app path already writes. So the repo script's *behaviour* is still
+questionable. But it would not have failed on a missing column, which is what I
+claimed. The script is deleted regardless (Q20).
 
-**Interim posture:** the current live script does not require this field, so it is
-not blocking anything today. It only becomes blocking when the hardened script is
-deployed. `AIRTABLE_SCRIPT_DRIFT.md` records why it should **not** be deployed at all.
-
-> **Corrected by the owner:** the Airtable automation is a queue, not a second
-> path. Our job is to write a *valid record*; a human then moves records from
-> Airtable into Unified. So the only thing that matters is that what we write is
-> correct — which `pushFinalSubmission` already guarantees — and the fact that the
-> live automation does not re-enforce our four gates is irrelevant, because it
-> does not decide anything. The "live gap" I recorded here was me solving a
-> problem that does not exist.
-
-**Who can answer:** whoever owns the program's Airtable base — check the actual
-column name, it takes ten seconds and it is the difference between working and
-not.
-
----
+**Also confirmed while in there:** the base holds **live submissions** with maker
+PII populated (name, email, birthday, address, city, ZIP) and
+`Automation - Status: "1–Pending Submission"`. That is the *intended* Unified
+design — those fields are mandatory on submission — not a mirror defect. Distinct
+from the Q14 mirror, which is ours and is not currently configured.
 
 ## Q11. The repo's GOV.UK token values have drifted from the live Design System. **Medium impact — deliberately not fixed.**
 
