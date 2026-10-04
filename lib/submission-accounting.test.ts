@@ -150,7 +150,14 @@ mock.module("@/lib/ari", () => ({
   sendSubmissionToAri: async () => ({ ok: true, ariId: "ari-1" }),
   withdrawSubmissionFromAri: async () => {},
 }));
-mock.module("@/lib/audit", () => ({ auditLog: async () => {} }));
+// Captured rather than discarded, so a test can assert that a decision was
+// *surfaced* and not merely swallowed. This is the existing no-op mock with a
+// recorder behind it -- same module, same exported name, so it cannot leak
+// anything into other suites the way an added `mock.module` could.
+let audits: Row[] = [];
+mock.module("@/lib/audit", () => ({
+  auditLog: async (params: Row) => { audits.push(params); },
+}));
 mock.module("@/lib/rate-limit", () => ({
   rateLimitIdentifier: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
   rateLimit: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
@@ -185,7 +192,7 @@ function seed(overrides: Row = {}) {
     hackatimeHours: 2, hackatimeSourceUid: "ht-maker", hackatimeSourceProjects: ["source-1"], hackatimeSourceStartDate: "2026-09-01", ariSubmissionId: null, ...overrides });
 }
 beforeEach(() => {
-  submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve();
+  submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve(); audits = [];
   projects = Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, userId: "maker", title: `Project ${i + 1}`, description: "Fixture", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", hackatimeProjects: [`source-${i + 1}`], thumbnailUrl: "https://example.test/image" }));
 });
 
@@ -246,7 +253,13 @@ describe("submission accounting (isolated)", () => {
   });
   test("approval and reset serialize to consistent state and ledger", async () => {
     seed({ ariSubmissionId: "ari-1" });
-    await Promise.all([event("review.approved", "approval-a"), event("review.reverted", "reset-a")]);
+    // An explicit figure, because an approval on a submission that has been
+    // through Ari is refused without one (see the Q27 tests below). The race
+    // being tested is award-vs-reversal, so the award has to actually happen.
+    await Promise.all([
+      event("review.approved", "approval-a", "s1", { approved_hours: 2 }),
+      event("review.reverted", "reset-a"),
+    ]);
     expect(balance).toBe(submissions[0]!.creditsAwarded ?? 0);
     expect(ledger.reduce((sum, row) => sum + row.amount, 0)).toBe(balance);
   });
@@ -293,7 +306,7 @@ describe("submission accounting (isolated)", () => {
   test("approval after a completed reset earns only the new net award", async () => {
     seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" }); balance = 20;
     await event("review.reverted", "reset-a");
-    await event("review.approved", "approval-b");
+    await event("review.approved", "approval-b", "s1", { approved_hours: 2 });
     expect(balance).toBe(20);
     expect(ledger.map((entry) => entry.amount)).toEqual([-20, 20]);
   });
@@ -336,6 +349,91 @@ describe("submission accounting (isolated)", () => {
     await event("review.approved", "nofigure");
     expect(submissions[0]!.creditsAwarded).toBe(20);
     expect(submissions[0]!.ariApprovedHours).toBeNull();
+  });
+
+  // --- Q24: a second approval on a settled submission ------------------------
+  //
+  // The receipt dedupe already separates the two cases, so the settled guard
+  // below it is only ever reached by a genuinely NEW delivery id: a repeat of
+  // the same id is a total no-op at the receipt, before the switch runs.
+  function auditFor(action: string) {
+    return audits.filter((a) => a.action === action);
+  }
+
+  test("a redelivery of the same approval stays a total no-op", async () => {
+    seed();
+    await event("review.approved", "repeat", "s1", { approved_hours: 2 });
+    const afterFirst = audits.length;
+    await event("review.approved", "repeat", "s1", { approved_hours: 2 });
+    // Nothing at all: not an award, not a "second approval" note. A retry is
+    // routine -- Ari retries deliveries -- so it must stay completely silent.
+    expect(audits).toHaveLength(afterFirst);
+    expect(auditFor("SUBMISSION_APPROVAL_ALREADY_SETTLED")).toHaveLength(0);
+    expect(balance).toBe(20);
+    expect(ledger).toHaveLength(1);
+  });
+
+  test("a new approval on a settled submission is surfaced, not swallowed", async () => {
+    seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" }); balance = 20;
+    await event("review.approved", "genuine-second", "s1", { approved_hours: 9 });
+    // Surfaced: its own audit action, so an admin finds it in /admin/activity by
+    // action name, by this submission's id, or by the words in the description.
+    const [row] = auditFor("SUBMISSION_APPROVAL_ALREADY_SETTLED");
+    expect(row).toBeDefined();
+    expect(row!.entityId).toBe("s1");
+    expect(row!.description).toContain("Fixture");
+    expect(row!.afterValue).toMatchObject({ deliveryId: "genuine-second", creditsAwarded: 20, approvedHours: 9 });
+    // The earlier award stands untouched: no second award, no reversal, and no
+    // path onward to Unified (a settled project must not be re-pushed).
+    expect(submissions[0]!.status).toBe("ACCEPTED");
+    expect(submissions[0]!.creditsAwarded).toBe(20);
+    expect(balance).toBe(20);
+    expect(ledger).toHaveLength(0);
+    expect(auditFor("SUBMISSION_ACCEPTED")).toHaveLength(0);
+  });
+
+  // --- Q27: an approval with no hours figure ---------------------------------
+  //
+  // The fallback to `hackatimeHours` is only sound for a submission that has
+  // never been through Ari. Ours is Hackatime's cumulative total; Ari's is
+  // scoped to the ship. On a resubmission they diverge and the fallback
+  // over-pays, so an already-sent submission with no figure is refused.
+
+  test("a no-figure approval on an already-sent submission refuses and blames Ari", async () => {
+    seed({ ariSubmissionId: "ari-1" });
+    await event("review.approved", "arnofigure");
+    expect(balance).toBe(0);
+    expect(ledger).toHaveLength(0);
+    expect(submissions[0]!.creditsAwarded).toBeNull();
+    // Still awaiting review, so a corrected delivery can settle it. Nothing is
+    // stranded and nothing needs reversing.
+    expect(submissions[0]!.status).toBe("SUBMITTED");
+    const [row] = auditFor("SUBMISSION_APPROVAL_WITHOUT_HOURS");
+    expect(row).toBeDefined();
+    expect(row!.description).toMatch(/Ari data problem/i);
+    expect(row!.description).toMatch(/#hq-ari/);
+    expect(row!.afterValue).toMatchObject({ ariSubmissionId: "ari-1", approvedHours: null });
+    expect(auditFor("SUBMISSION_ACCEPTED")).toHaveLength(0);
+  });
+
+  // Zero is a figure. `approvedHours == null` rather than falsiness is what keeps
+  // a reviewer approving nothing on an already-sent submission from tripping the
+  // contract-violation guard -- that decision awards 0, it does not get refused.
+  test("a zero-hours approval on an already-sent submission is a decision, not a contract violation", async () => {
+    seed({ ariSubmissionId: "ari-1" });
+    await event("review.approved", "zero-sent", "s1", { approved_hours: 0 });
+    expect(auditFor("SUBMISSION_APPROVAL_WITHOUT_HOURS")).toHaveLength(0);
+    expect(submissions[0]!.creditsAwarded).toBe(0);
+    expect(balance).toBe(0);
+  });
+
+  // Same guard, other half of the field: minutes are a figure too.
+  test("a minutes-only approval on an already-sent submission still pays", async () => {
+    seed({ ariSubmissionId: "ari-1" });
+    await event("review.approved", "minutes-sent", "s1", { approved_minutes: 90 });
+    expect(auditFor("SUBMISSION_APPROVAL_WITHOUT_HOURS")).toHaveLength(0);
+    expect(submissions[0]!.creditsAwarded).toBe(15);
+    expect(balance).toBe(15);
   });
 
   test("shows the maker both numbers rather than quietly restating one", async () => {

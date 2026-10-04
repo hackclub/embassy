@@ -49,6 +49,27 @@ function round(hours: number | null | undefined): string {
   return `${Math.round((hours ?? 0) * 10) / 10}h`;
 }
 
+/**
+ * The hours Ari's reviewer approved for this ship, or `undefined` if the payload
+ * carried no figure at all.
+ *
+ * `approved_hours` is the total for the ship *after* any deflation (Q23) and
+ * `approved_minutes` is the same figure in minutes. `undefined` rather than a
+ * fallback, deliberately: a reviewer approving zero hours is a real decision
+ * and must stay distinguishable from Ari sending nothing, which is either a
+ * submission that never went through Ari or a contract violation.
+ */
+function approvedHoursFrom(review: {
+  approved_hours?: number | null;
+  approved_minutes?: number | null;
+}): number | undefined {
+  // `??` rather than `||` at the call sites: automatic Ari decisions arrive
+  // with zeroed hours, and `||` would fall through to our own snapshot and pay
+  // out on a decision nobody earned hours for.
+  return review.approved_hours ??
+    (review.approved_minutes != null ? review.approved_minutes / 60 : undefined);
+}
+
 async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<void> {
   if (event.event === "unknown") {
     console.warn(`[ari] unknown event ${event.event_name}, acked`);
@@ -75,8 +96,67 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
     const sync = { ariSubmissionId: event.id, ariLastSyncAt: new Date() };
     switch (event.event) {
       case "review.approved": {
+        // A second approval arriving for something we have already settled.
+        //
+        // Two genuinely different things used to land here and be treated as
+        // one, and the difference matters to an admin:
+        //
+        //   * The SAME delivery id again. Already handled above: the receipt
+        //     insert returned count 0, so the event is a total no-op before it
+        //     reaches this switch. Ari retries deliveries, so this is routine
+        //     and must stay completely silent.
+        //   * A NEW delivery id for a submission we have already paid out on.
+        //     That is Ari approving twice, and this branch used to `return null`
+        //     on it -- no audit row, no field change, nothing anywhere. An admin
+        //     looking at the project saw a settled project and had no way to
+        //     know a decision had arrived and been ignored (OPEN_QUESTIONS Q24).
+        //
+        // Refusing is still right: credits are the payout, and `hackclub/beest`
+        // refuses outright on approved-again. But refusing is not the same as
+        // discarding. It is recorded under its own audit action, which puts it in
+        // /admin/activity where an admin can find it by action name, by this
+        // submission's id, or by the words in the description.
+        //
+        // Deliberately NOT written to `ariSendError`: that is the maker-facing
+        // "Not sent for review" banner, `scripts/sync-ari.ts` retries everything
+        // it finds there, and this submission demonstrably *was* sent and decided.
+        // Also NOT written to `reviewReason`, which is the note the maker reads
+        // (CONTEXT.md R10: never emit a decision a maker cannot act on).
+        //
+        // Nothing is awarded and nothing is reversed. Idempotency here is not
+        // negotiable, and only `review.reverted` / `review.requeued` may ever
+        // move an award -- including this one.
         if (submission.creditsAwarded !== null || submission.status === "ACCEPTED") {
-          return null;
+          const approvedHours = approvedHoursFrom(event.review);
+          console.warn(
+            `[ari] approval for already-settled submission ${submission.id} (delivery ${deliveryId}); credits unchanged`,
+          );
+          await tx.submission.update({
+            where: { id: submission.id },
+            // The one write. Ari has spoken about this submission again, so the
+            // timestamp stops being a lie. No decision, phase, reason or award
+            // moves -- the earlier decision stands exactly as it was.
+            data: { ariLastSyncAt: new Date() },
+          });
+          return {
+            id: submission.id,
+            action: "SUBMISSION_APPROVAL_ALREADY_SETTLED",
+            description:
+              `Ari sent a NEW approval for submission "${submission.title}" after it ` +
+              `was already settled` +
+              `${approvedHours == null ? "" : ` (${round(approvedHours)} approved)`}` +
+              `. Nothing was awarded and nothing was reversed, which is correct: an ` +
+              `award cannot be paid twice. The extra decision is Ari's to resolve, so ` +
+              `check the review in Ari before changing anything on our side.`,
+            afterValue: {
+              event: event.event,
+              ariId: event.id,
+              deliveryId,
+              status: submission.status,
+              creditsAwarded: submission.creditsAwarded,
+              approvedHours: approvedHours ?? null,
+            },
+          };
         }
         if (submission.status !== "SUBMITTED") return null;
         await assertSubmissionCanBeAwarded(tx, submission);
@@ -100,14 +180,68 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         // the discrepancy instead is the lesser harm, and the maker-facing line
         // makes it visible rather than quietly restating a number (R10).
         const recordedHours = submission.hackatimeHours ?? 0;
-        const approvedHours =
-          event.review.approved_hours ??
-          (event.review.approved_minutes != null
-            ? event.review.approved_minutes / 60
-            : undefined);
-        // `??` rather than `||`: a reviewer approving zero hours is a real value,
-        // and automatic decisions arrive with zeroed hours. `||` would fall back
-        // to our own snapshot and pay out on a decision nobody earned hours for.
+        const approvedHours = approvedHoursFrom(event.review);
+
+        // Ari sent no figure at all, on a submission that HAS been through Ari.
+        //
+        // Falling back to `hackatimeHours` is only sound for a submission that
+        // never went to Ari, where our snapshot is the only hours figure anyone
+        // has. It is wrong here, because `hackatimeHours` is Hackatime's
+        // *cumulative* total across everything this maker has ever built while
+        // Ari's is scoped to the ship. On a resubmission the two legitimately
+        // diverge and the fallback silently over-pays (Q23, Q27).
+        //
+        // So this is treated as a contract violation and refused, not guessed
+        // at. Ari's docs do not suggest a decided ship arrives without a figure,
+        // so this has not been observed -- which is exactly why it is cheap and
+        // safe to guard now rather than after the first overpayment.
+        //
+        // Refused rather than thrown, for the same reason the deflation mismatch
+        // above is not thrown: throwing rolls back the delivery receipt, Ari
+        // retries on a growing backoff and gives up after four hours, and because
+        // the audit write happens after the transaction commits, the throw would
+        // leave *zero* trace of anything. This submission stays SUBMITTED, so
+        // nothing is stranded and a corrected delivery can still settle it; and
+        // `review.reverted` / `review.requeued` remains the only route that moves
+        // credits. No award is made, so there is nothing to reverse.
+        if (approvedHours == null && submission.ariSubmissionId) {
+          console.warn(
+            `[ari] approval for ${submission.id} arrived with no approved_hours or approved_minutes; refused (Ari data problem)`,
+          );
+          await tx.submission.update({
+            where: { id: submission.id },
+            // Ari has spoken about this submission, so the timestamp stops being
+            // a lie. Status stays SUBMITTED and creditsAwarded stays null: no
+            // decision is recorded against a decision we refused to act on.
+            data: { ariLastSyncAt: new Date() },
+          });
+          return {
+            id: submission.id,
+            action: "SUBMISSION_APPROVAL_WITHOUT_HOURS",
+            description:
+              `Ari approved submission "${submission.title}" but sent no hours figure ` +
+              `(neither approved_hours nor approved_minutes), and this submission has ` +
+              `been through Ari, so its Hackatime total is cumulative rather than ` +
+              `per-ship and cannot stand in. Nothing was credited and the ` +
+              `submission is still awaiting review. This is an Ari data problem, not ` +
+              `a problem with the maker's project: escalate it to Ari (#hq-ari) ` +
+              `rather than editing anything on our side.`,
+            afterValue: {
+              event: event.event,
+              ariId: event.id,
+              deliveryId,
+              status: submission.status,
+              ariSubmissionId: submission.ariSubmissionId,
+              recordedHours,
+              approvedHours: null,
+            },
+          };
+        }
+
+        // `??` rather than `||` throughout: a reviewer approving zero hours is a
+        // real value, and automatic decisions arrive with zeroed hours. `||`
+        // would fall back to our own snapshot and pay out on a decision nobody
+        // earned hours for. See approvedHoursFrom.
         const creditedHours = approvedHours ?? recordedHours;
         const credits = creditsForHours(creditedHours);
 
