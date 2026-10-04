@@ -494,6 +494,18 @@ model Submission {
   ariLastSyncAt   DateTime?
   ariSendError    String?
 
+  // The hours Ari's reviewer actually approved, when they differ from the
+  // Hackatime total we snapshotted at submit time.
+  //
+  // Deliberately NOT overwriting hackatimeHours with this: that column is
+  // Hackatime's cumulative figure written verbatim, so it is the record of what
+  // upstream said rather than of what someone decided. Overwriting it would
+  // destroy the discrepancy that makes a deflated award auditable -- and it is
+  // also the number pushed to Unified YSWS, so it has to stay the honest one.
+  // Kept nullable: deliveries predating this, and any approval that arrives
+  // without a figure, leave it null and callers fall back to hackatimeHours.
+  ariApprovedHours Float?
+
   // Unified YSWS handoff: Embassy creates the row in the YSWS Project
   // Submission table on ACCEPTED; a human-run automation forwards it.
   // The checkbox is never set by Embassy.
@@ -717,6 +729,7 @@ model ShopOrder {
   fulfilledById    String?
   cancelledAt      DateTime?
   cancelledById    String?
+  batchId          String?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -725,10 +738,54 @@ model ShopOrder {
   fulfilledBy        User?               @relation("FulfilledShopOrders", fields: [fulfilledById], references: [id], onDelete: SetNull)
   cancelledBy        User?               @relation("CancelledShopOrders", fields: [cancelledById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
+  batch              OrderBatch?         @relation(fields: [batchId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([userId])
   @@index([itemId])
   @@index([status])
+  @@index([batchId])
+}
+
+/// Named piles of orders for a post-office / pick-and-pack run.
+///
+/// Two tables here were created by migration but then dropped from this schema,
+/// while live code kept querying them through raw SQL in `lib/order-batches.ts`.
+/// That is the worst possible combination: Prisma believed the tables did not
+/// exist, so the next `migrate dev` emitted `DROP TABLE "OrderBatch"` and
+/// `DROP TABLE "OrderBatchPassport"` -- destroying every batch, including the
+/// passport batches the fulfilment run depends on. The gap was invisible because
+/// the raw SQL kept working against the tables that were still really there.
+///
+/// Declared here so Prisma owns them again. See DECISIONS.md.
+model OrderBatch {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime
+
+  shopOrders     ShopOrder[]
+  passportOrders OrderBatchPassport[]
+
+  @@map("OrderBatch")
+}
+
+/// Join table so a batch can be created or emptied without touching the orders
+/// themselves -- an order's own state is the record of what happened to it.
+///
+/// `orderId` points at `PassportOrder` but carries **no foreign key**, matching
+/// what the migration actually built. Left that way deliberately: adding the FK
+/// now would mean a PassportOrder delete could start failing on a constraint
+/// that no code expects, and the batch membership is disposable. The index is
+/// what makes the "which batch is this order in" lookup cheap.
+model OrderBatchPassport {
+  batchId String
+  orderId String
+
+  batch OrderBatch @relation(fields: [batchId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([batchId, orderId])
+  @@index([orderId])
+  @@map("OrderBatchPassport")
 }
 
 model AriWebhookDelivery {

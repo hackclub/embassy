@@ -177,8 +177,8 @@ function submit(projectId: string) {
   form.set("projectId", projectId);
   return submitProjectAction(undefined, form);
 }
-function event(eventName: string, deliveryId: string, externalId = "s1") {
-  return eventHandler({ event: eventName, external_id: externalId, id: "ari-1", review: { note_to_maker: "Reviewed" } }, { delivery_id: deliveryId });
+function event(eventName: string, deliveryId: string, externalId = "s1", review: Row = {}) {
+  return eventHandler({ event: eventName, external_id: externalId, id: "ari-1", review: { note_to_maker: "Reviewed", ...review } }, { delivery_id: deliveryId });
 }
 function seed(overrides: Row = {}) {
   submissions.push({ id: "s1", userId: "maker", projectId: "p1", title: "Fixture", status: "SUBMITTED", creditsAwarded: null,
@@ -302,6 +302,79 @@ describe("submission accounting (isolated)", () => {
     await expect(event("review.approved", "approval-a")).rejects.toThrow();
     expect(balance).toBe(20);
     expect(submissions[0]!.creditsAwarded).toBeNull();
+  });
+
+  // The seed carries hackatimeHours: 2 and CREDITS_PER_HOUR is 10, so an award
+  // on our own snapshot is 20 credits. Each of these fails against code that
+  // ignores `approved_hours`, which is exactly what it used to do.
+  test("awards on the reviewer's approved hours, not our own snapshot", async () => {
+    seed();
+    await event("review.approved", "deflated", "s1", { approved_hours: 1 });
+    expect(submissions[0]!.creditsAwarded).toBe(10);
+    expect(balance).toBe(10);
+    expect(submissions[0]!.ariApprovedHours).toBe(1);
+  });
+
+  test("derives hours from approved_minutes when approved_hours is absent", async () => {
+    seed();
+    await event("review.approved", "minutes", "s1", { approved_minutes: 90 });
+    expect(submissions[0]!.creditsAwarded).toBe(15); // 1.5h
+  });
+
+  // Automatic Ari decisions arrive with zeroed hours. `||` here would fall
+  // through to hackatimeHours and pay 20 credits on a decision that approved
+  // nothing at all.
+  test("a reviewer approving zero hours awards nothing", async () => {
+    seed();
+    await event("review.approved", "zero", "s1", { approved_hours: 0 });
+    expect(submissions[0]!.creditsAwarded).toBe(0);
+    expect(balance).toBe(0);
+  });
+
+  test("falls back to our snapshot when Ari sends no figure at all", async () => {
+    seed();
+    await event("review.approved", "nofigure");
+    expect(submissions[0]!.creditsAwarded).toBe(20);
+    expect(submissions[0]!.ariApprovedHours).toBeNull();
+  });
+
+  test("shows the maker both numbers rather than quietly restating one", async () => {
+    seed();
+    await event("review.approved", "shownote", "s1", {
+      approved_hours: 1,
+      justification: { deflation_reason: "Last two commits are README edits." },
+    });
+    expect(submissions[0]!.reviewReason).toContain("1h counted (2h tracked)");
+    expect(submissions[0]!.reviewReason).toContain("Reviewed");
+  });
+
+  // #meta has a 100-reply thread on blanket deflations with no reason given.
+  // We must not invent one, but the maker has to be told the number moved.
+  test("an unexplained deflation says so instead of passing as normal", async () => {
+    seed();
+    await event("review.approved", "noreason", "s1", { approved_hours: 1 });
+    expect(submissions[0]!.reviewReason).toContain("1h counted (2h tracked)");
+    expect(submissions[0]!.reviewReason).toContain("didn't say why");
+  });
+
+  test("an explained deflation does not claim the reviewer said nothing", async () => {
+    seed();
+    await event("review.approved", "hasreason", "s1", {
+      approved_hours: 1,
+      justification: { deflation_reason: "Cut for README-only commits." },
+    });
+    expect(submissions[0]!.reviewReason).not.toContain("didn't say why");
+  });
+
+  // An empty string is the shape a template-driven batch cut actually arrives
+  // in, so it must read as "no reason", not as a reason.
+  test("a blank justification counts as no reason given", async () => {
+    seed();
+    await event("review.approved", "blankreason", "s1", {
+      approved_hours: 1,
+      justification: { deflation_reason: "   " },
+    });
+    expect(submissions[0]!.reviewReason).toContain("didn't say why");
   });
 
   test("manual review is removed: Ari owns the review flow", async () => {
