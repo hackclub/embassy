@@ -8,6 +8,7 @@
     "start": "next start -H 127.0.0.1",
     "postinstall": "prisma generate",
     "lint": "eslint",
+    "lint:commits": "bun scripts/check-commits.mjs",
     "sync:airtable": "bun scripts/sync-airtable.ts",
     "email:queue": "bun scripts/email-queue.ts",
     "ari:sync": "bun scripts/sync-ari.ts",
