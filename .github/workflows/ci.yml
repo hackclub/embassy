@@ -69,8 +69,21 @@ jobs:
         # Bun module mocks are global: these suites need separate processes.
         # (--isolate segfaults the pinned Bun (see /.bun-version) on
         # TicketDialog.test.tsx.)
+        #
+        # --timeout 20000, not Bun's 5s default: submission-accounting's first
+        # test took 4.03s while every other test in that file ran under 0.35s,
+        # because the file dynamically imports the submit action, the Ari client
+        # and the webhook route at module scope and the first execution pays for
+        # building that whole graph. Measured 1-in-4 failures against the
+        # default, so CI was red at random. The test passes; it was being timed
+        # out by its own warm-up. 20s still bounds a real hang -- a deadlock
+        # never resolves, so it still fails.
+        #
+        # This flag is passed explicitly rather than via bunfig.toml: Bun 1.4.2
+        # ignores a [test] timeout key there, and a config file that silently
+        # does nothing is worse than none.
         run: |
-          bun test lib/ari-submission.test.ts
-          bun test lib/submission-accounting.test.ts
-          bun test lib/journal-time.test.ts
-          bun test --path-ignore-patterns '**/ari-submission.test.ts' --path-ignore-patterns '**/submission-accounting.test.ts' --path-ignore-patterns '**/journal-time.test.ts'
+          bun test --timeout 20000 lib/ari-submission.test.ts
+          bun test --timeout 20000 lib/submission-accounting.test.ts
+          bun test --timeout 20000 lib/journal-time.test.ts
+          bun test --timeout 20000 --path-ignore-patterns '**/ari-submission.test.ts' --path-ignore-patterns '**/submission-accounting.test.ts' --path-ignore-patterns '**/journal-time.test.ts'
