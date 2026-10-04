@@ -29,11 +29,13 @@ export type OrderBatchRow = {
  * parameters* — string-building this fragment would put a caller-influenced
  * value into the SQL text.
  *
- * The cast is what makes it work: `${orgs === null}` binds false, and
- * `TRUE OR NULL` is TRUE in SQL's three-valued logic, so an unrestricted caller
- * keeps every row while a scoped one is filtered. `?? []` guarantees the array
- * parameter is never null, so an empty scope compares against `= ANY('{}')`
- * → false (no rows) rather than NULL (unknown, which would pass a WHERE).
+ * The cast is what makes it work: the first parameter binds `true` when
+ * unrestricted and `false` otherwise, and `TRUE OR <anything>` is TRUE in SQL's
+ * three-valued logic, so an unrestricted caller keeps every row while a scoped
+ * one is filtered. `?? []` guarantees the array parameter is never null, so an
+ * empty scope compares against `= ANY('{}')` → false (no rows) rather than NULL
+ * (unknown, which would *pass* a WHERE clause). Callers qualify `"orgId"` to
+ * whichever table the predicate belongs to.
  */
 function scopeFragment(orgs: OrgScope) {
   return Prisma.sql`(${orgs === null}::boolean OR "orgId" = ANY(${[...(orgs ?? [])]}::text[]))`;
@@ -159,7 +161,7 @@ export async function createPassportBatch(
   // and would let a foreign order be quietly *un*filed from its existing batch.
   const visible = await prisma.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "PassportOrder"
-    WHERE "id" = ANY(${clean}::text[]) AND ${scopeFragment(orgs)}
+    WHERE "id" = ANY(${clean}::text[]) AND ${scopeFragment(orgs)} ON "PassportOrder"."orgId"
   `;
   if (visible.length !== clean.length) {
     throw new Error("Some of those orders aren't yours to batch.");
