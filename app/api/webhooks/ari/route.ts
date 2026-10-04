@@ -6,6 +6,7 @@ import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { isAriEnabled } from "@/lib/ari";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
+import { readBodyWithLimit, BodyTooLargeError } from "@/lib/http";
 import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
@@ -120,18 +121,49 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
   }
 }
 
-const handler = (request: Request): Promise<Response> => {
+/**
+ * Cap on the webhook body.
+ *
+ * The Ari SDK buffers the entire request with `await request.arrayBuffer()`
+ * before it checks `X-Ari-Signature`, and Next.js route handlers have no
+ * `bodySizeLimit` (`serverActions.bodySizeLimit` does not apply). So an
+ * unauthenticated caller could POST an arbitrarily large body and force the
+ * allocation on every replica before ever reaching the HMAC check.
+ *
+ * The payload is a single submission object, so 256 KiB is generous. This only
+ * bounds how many bytes are buffered -- it does not move verification earlier:
+ * the SDK still verifies the HMAC over exactly these bytes and still rejects a
+ * bad or missing signature with 400 before `on_event` runs.
+ */
+const MAX_WEBHOOK_BYTES = 256 * 1024;
+
+const handler = async (request: Request): Promise<Response> => {
   const secret = isAriEnabled() ? process.env.ARI_WEBHOOK_SECRET : null;
-  if (!secret) return Promise.resolve(new Response("Ari webhooks are not configured.", { status: 503 }));
-  return rateLimit(request, RATE_LIMITS.ariWebhook).then((rl) => {
-    if (!rl.allowed) return createRateLimitResponse(rl);
-    return Ari.webhooks.createHandler({
-      secret,
-      async on_event(event, context) {
-        await handleEvent(event, context.delivery_id);
-      },
-    })(request);
-  });
+  if (!secret) return new Response("Ari webhooks are not configured.", { status: 503 });
+
+  const rl = await rateLimit(request, RATE_LIMITS.ariWebhook);
+  if (!rl.allowed) return createRateLimitResponse(rl);
+
+  let raw: Uint8Array;
+  try {
+    raw = await readBodyWithLimit(request, MAX_WEBHOOK_BYTES);
+  } catch (e) {
+    if (e instanceof BodyTooLargeError) {
+      return new Response("Payload too large", { status: 413 });
+    }
+    throw e;
+  }
+
+  // Hand the SDK a Request carrying the very bytes we just read, so the
+  // signature is still computed over the original payload.
+  const bounded = new Request(request, { body: raw as unknown as BodyInit });
+
+  return Ari.webhooks.createHandler({
+    secret,
+    async on_event(event, context) {
+      await handleEvent(event, context.delivery_id);
+    },
+  })(bounded);
 };
 
 export const POST = handler;

@@ -1,17 +1,12 @@
+import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
-import { redirect } from "next/navigation";
 import Link from "next/link";
 import PageHeader from "@/components/console/page-header";
 import Section from "@/components/console/section";
 import IssuePassportAdminForm from "../IssuePassportAdminForm";
 
 export default async function AdminCreateOrderPage() {
-  const user = await getCurrentUserWithRole();
-
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
+  const user = await requireAdminPage();
 
   const orgs = await prisma.org.findMany({
     orderBy: { name: "asc" },

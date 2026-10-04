@@ -84,7 +84,11 @@ export default function QueueTable({
   onClearSelection: () => void;
 }) {
   const [lastToggledIndex, setLastToggledIndex] = useState<number | null>(null);
-  const activeId = useRef<string | null>(null);
+  // State, not a ref: the roving tabindex is rendered from this, and writing a
+  // ref triggers no re-render -- so the DOM focus would move to the new row
+  // while React still believed row 0 was active, and the next unrelated render
+  // would reconcile `tabIndex` against that stale value.
+  const [activeId, setActiveId] = useState<string | null>(null);
   const pageRows = useMemo(
     () => orders.slice(page * pageSize, page * pageSize + pageSize),
     [orders, page, pageSize],
@@ -149,7 +153,7 @@ export default function QueueTable({
       const nextIndex = event.key === "ArrowDown" ? index + 1 : index - 1;
       const nextRow = pageRows[nextIndex];
       if (!nextRow) return;
-      activeId.current = nextRow.id;
+      setActiveId(nextRow.id);
       document
         .getElementById(`queue-row-${nextRow.id}`)
         ?.focus();
@@ -260,9 +264,9 @@ export default function QueueTable({
           <TableBody>
             {pageRows.map((order, index) => {
               const selected = selectedIds.includes(order.id);
-              const isActive = activeId.current === null
+              const isActive = activeId === null
                 ? index === 0
-                : activeId.current === order.id;
+                : activeId === order.id;
               const age = waitingDays(order.createdAt);
 
               return (

@@ -5,8 +5,14 @@ export interface RateLimitConfig {
   windowMs: number;
   maxRequests: number;
   keyPrefix: string;
-  /** reject instead of allowing when the quota store is unreachable */
-  failClosed?: boolean;
+  /**
+   * Allow the request through when the quota store is unreachable.
+   *
+   * Defaults to **false**. This was `failClosed?: boolean`, which defaulted to
+   * fail-*open*: a Redis blip silently removed the throttle from every limit
+   * that had not opted in, which was all but three of them.
+   */
+  failOpen?: boolean;
 }
 
 export interface RateLimitResult {
@@ -16,6 +22,46 @@ export interface RateLimitResult {
   totalRequests: number;
   /** set when the quota store was unavailable */
   degraded?: boolean;
+}
+
+
+/**
+ * In-process fallback quota, used when Redis is unreachable.
+ *
+ * Failing closed outright turns a Redis blip into a total outage; failing open
+ * removes the limit entirely. So we keep enforcing, just per process: across N
+ * replicas the ceiling during an outage is maxRequests * N rather than unbounded.
+ * Degraded accuracy instead of absent control.
+ */
+const localBuckets = new Map<string, { count: number; resetTime: number }>();
+const LOCAL_BUCKET_SWEEP_MS = 60_000;
+let lastSweep = 0;
+
+function consumeLocalQuota(
+  key: string,
+  windowMs: number,
+): { count: number; resetTime: number } {
+  const now = Date.now();
+  if (now - lastSweep >= LOCAL_BUCKET_SWEEP_MS) {
+    lastSweep = now;
+    for (const [k, b] of localBuckets) {
+      if (b.resetTime <= now) localBuckets.delete(k);
+    }
+  }
+  const existing = localBuckets.get(key);
+  if (!existing || existing.resetTime <= now) {
+    const bucket = { count: 1, resetTime: now + windowMs };
+    localBuckets.set(key, bucket);
+    return bucket;
+  }
+  existing.count += 1;
+  return existing;
+}
+
+/** Exported for tests: clears the in-process fallback state. */
+export function __resetLocalQuotas(): void {
+  localBuckets.clear();
+  lastSweep = 0;
 }
 
 /** Exported so the window-repair path can be tested against real Redis. */
@@ -86,11 +132,18 @@ export async function rateLimitIdentifier(
       { err: e instanceof Error ? e.message : String(e), keyPrefix: config.keyPrefix },
       "rate_limit_degraded",
     );
+    if (config.failOpen) {
+      return {
+        allowed: true,
+        remaining: config.maxRequests,
+        resetTime: Date.now() + config.windowMs,
+        totalRequests: 0,
+        degraded: true,
+      };
+    }
+    // Keep enforcing per-process rather than dropping the limit entirely.
     return {
-      allowed: config.failClosed !== true,
-      remaining: config.failClosed === true ? 0 : config.maxRequests,
-      resetTime: Date.now() + config.windowMs,
-      totalRequests: 0,
+      ...evaluate(consumeLocalQuota(key, config.windowMs), config),
       degraded: true,
     };
   }
@@ -128,10 +181,11 @@ export const RATE_LIMITS = {
   orders: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "orders" },
   recipient: { windowMs: 60 * 1000, maxRequests: 20, keyPrefix: "recipient" },
   feedback: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "feedback" },
-  waitlist: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "waitlist", failClosed: true },
-  uploads: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "uploads", failClosed: true },
-  uploadUser: { windowMs: 24 * 60 * 60 * 1000, maxRequests: 20, keyPrefix: "upload-user", failClosed: true },
+  waitlist: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "waitlist" },
+  uploads: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "uploads" },
+  uploadUser: { windowMs: 24 * 60 * 60 * 1000, maxRequests: 20, keyPrefix: "upload-user" },
   images: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "images" },
+  avatars: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "avatars" },
   hackatimeProjects: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "hackatime-projects" },
   lapseTimelapses: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "lapse-timelapses" },
   ariWebhook: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "ari-webhook" },

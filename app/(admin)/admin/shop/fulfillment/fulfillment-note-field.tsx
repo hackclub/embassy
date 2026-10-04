@@ -11,10 +11,21 @@ import { Label } from "@/components/ui/label";
 export default function FulfillmentNoteField({
   id = "fulfillmentNote",
   defaultValue,
+  value,
+  onChange,
   className,
 }: {
   id?: string;
   defaultValue?: string;
+  /**
+   * Optional controlled mode. Pass with `onChange` when the caller needs to read
+   * the typed value -- e.g. the drawer builds its own FormData on submit, so an
+   * uncontrolled field there would silently drop whatever the admin typed and
+   * save the previous note instead. Omit both to keep the uncontrolled
+   * `defaultValue` behaviour used inside a plain form.
+   */
+  value?: string;
+  onChange?: (value: string) => void;
   className?: string;
 }) {
   return (
@@ -24,7 +35,9 @@ export default function FulfillmentNoteField({
         id={id}
         name="fulfillmentNote"
         maxLength={500}
-        defaultValue={defaultValue}
+        {...(onChange
+          ? { value: value ?? "", onChange: (e) => onChange(e.target.value) }
+          : { defaultValue })}
         placeholder="Grant link or tracking URL"
       />
       <p className="text-xs leading-relaxed text-muted-foreground">

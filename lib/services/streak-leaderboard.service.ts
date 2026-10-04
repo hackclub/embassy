@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import {
   STREAK_DAY_SECONDS,
@@ -5,7 +6,18 @@ import {
   summariseStreak,
   type StreakSummary,
 } from "@/lib/daily-streak";
-import { LEADERBOARD_TOP_N } from "@/lib/constants";
+import { LEADERBOARD_TAG, LEADERBOARD_TOP_N } from "@/lib/constants";
+
+// Re-exported so callers that invalidate the leaderboard can reach the tag from
+// the module they already import the leaderboard from.
+export { LEADERBOARD_TAG } from "@/lib/constants";
+
+/**
+ * Backstop for `revalidateTag`, not the primary invalidation path. A streak
+ * only moves when a journal entry is written or removed, and all three of
+ * those actions expire the tag themselves.
+ */
+const LEADERBOARD_REVALIDATE_SECONDS = 300;
 
 export type StreakLeaderboardEntry = StreakSummary & {
   rank: number;
@@ -57,8 +69,11 @@ export async function querySecondsByUserDay(): Promise<
  * Null-claim rows (legacy rows, unlinked account, failed read) are excluded: an
  * unmeasured day is an unknown day, not a zero-hour one, and must not break a
  * streak.
+ *
+ * Recomputes from scratch; `getStreakLeaderboard` below is the cached entry
+ * point callers should use.
  */
-export async function getStreakLeaderboard(
+async function computeStreakLeaderboard(
   options: { now?: Date; take?: number; threshold?: number } = {},
 ): Promise<StreakLeaderboardEntry[]> {
   const now = options.now ?? new Date();
@@ -114,3 +129,23 @@ export async function getStreakLeaderboard(
     };
   });
 }
+
+/**
+ * Every maker's streak leaderboard, identical for every viewer.
+ *
+ * Cached in the data cache rather than recomputed per view, because
+ * `/me/layout.tsx` is `force-dynamic`: that makes `revalidatePath` on this
+ * route a no-op, so before this every page load paid the full-table GROUP BY
+ * over JournalEntry again. `unstable_cache` is the right tool here rather than
+ * `use cache`, which needs the `cacheComponents` flag this app does not set.
+ *
+ * Invalidated by tag: the journal writers in app/actions/me.ts call
+ * `revalidateTag(LEADERBOARD_TAG, { expire: 0 })`, so a maker still sees their
+ * own streak move the moment they log time. The `revalidate` window is only the
+ * backstop for a write path that forgets to invalidate.
+ */
+export const getStreakLeaderboard = unstable_cache(
+  computeStreakLeaderboard,
+  ["streak-leaderboard"],
+  { tags: [LEADERBOARD_TAG], revalidate: LEADERBOARD_REVALIDATE_SECONDS },
+);

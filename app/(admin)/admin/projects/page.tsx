@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { hasPIIAccess } from "@/lib/org";
 import PageHeader from "@/components/console/page-header";
 import AdminProjectsClient from "./AdminProjectsClient";
 
@@ -10,8 +10,9 @@ export default async function AdminProjectsPage({
 }: {
   searchParams: Promise<{ flagged?: string; status?: string; q?: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
-  if (!user || !hasRole(user.role, "ADMIN")) redirect("/admin");
+  const user = await requireAdminPage();
+  const canViewPII = hasPIIAccess(user.role);
+
   const { flagged } = await searchParams;
 
   // "flagged" is a real filter, not a client toggle, so the URL is shareable.
@@ -25,7 +26,11 @@ export default async function AdminProjectsPage({
       user: {
         select: {
           id: true,
-          name: true,
+          // `name` is the maker's legal name, so it is selected only for a
+          // superadmin. The rows below are handed to a client component, which
+          // means a redacted render would still ship the name in the RSC
+          // payload — the column has to stay out of the query.
+          ...(canViewPII ? { name: true } : { name: false }),
           displayName: true,
           email: true,
           slackId: true,
@@ -53,6 +58,11 @@ export default async function AdminProjectsPage({
 
   const rows = projects.map((p) => {
     const submission = p.submissions[0] ?? null;
+    // Prisma omits columns selected as `false`, so on the non-PII branch the
+    // conditional select above leaves `name` out of the type entirely. Coerce
+    // once here to keep the fallback chain below reading as ordinary nullable
+    // data: null means "withheld", not "never set".
+    const legalName = (p.user as { name?: string | null }).name ?? null;
     return {
       id: p.id,
       title: p.title,
@@ -73,7 +83,10 @@ export default async function AdminProjectsPage({
       submissionCount: p._count.submissions,
       user: {
         id: p.user.id,
-        name: p.user.displayName ?? p.user.name ?? p.user.email ?? "Unknown",
+        // `displayName` is the community handle and stays visible to an ADMIN;
+        // the legal name only joins the chain when this caller may read it, so
+        // an ADMIN still falls through to the email.
+        name: p.user.displayName ?? legalName ?? p.user.email ?? "Unknown",
         email: p.user.email,
         slackId: p.user.slackId,
         hasFlaggedProject: p.user.flaggedProjects.length > 0,

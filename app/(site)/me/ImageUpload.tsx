@@ -97,7 +97,7 @@ export default function ImageUpload({
             className={fieldClass}
           />
           {uploading && (
-            <p className="mt-1 font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-pix-ink/50">
+            <p className="mt-1 font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-text-muted">
               Uploading…
             </p>
           )}

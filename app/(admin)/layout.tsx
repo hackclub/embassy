@@ -90,12 +90,22 @@ export default async function AdminLayout({
   }
 
   // Cheap count so the fulfillment nav item shows queue depth from any page.
-  const pendingFulfillments = await prisma.shopOrder.count({
-    where: { status: "PENDING" },
-  });
+  const [pendingFulfillments, selfProfile] = await Promise.all([
+    prisma.shopOrder.count({
+      where: { status: "PENDING" },
+    }),
+    // Only the caller's own handle: the header shows a person their own name,
+    // which is in scope, but the community handle is what staff recognise and
+    // it is not PII.
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { displayName: true },
+    }),
+  ]);
 
-  const displayName = user.name ?? user.email ?? "Admin";
-  const initials = displayName
+  const selfLabel =
+    selfProfile?.displayName ?? user.name ?? user.email ?? "Admin";
+  const initials = selfLabel
     .split(/\s+/)
     .map((part: string) => part[0])
     .filter(Boolean)
@@ -133,7 +143,7 @@ export default async function AdminLayout({
         </SidebarContent>
         <SidebarFooter>
           <UserMenu
-            name={displayName}
+            name={selfLabel}
             email={user.email ?? undefined}
             role={ROLE_LABEL[user.role]}
             initials={initials}

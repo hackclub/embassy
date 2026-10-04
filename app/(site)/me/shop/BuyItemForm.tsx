@@ -39,7 +39,7 @@ export default function BuyItemForm({
         <p className="font-inconsolata font-bold uppercase text-pix-yellow">
           Your order is in!
         </p>
-        <p className="text-sm text-pix-ink/80">{state.ok}</p>
+        <p className="text-sm text-govuk-text-muted">{state.ok}</p>
         <Link href={state.trackUrl} className="pix-link mt-2 inline-block font-inconsolata text-sm font-bold uppercase">
           Track →
         </Link>
@@ -78,7 +78,7 @@ export default function BuyItemForm({
         <div>
           <label
             htmlFor={`qty-${itemId}`}
-            className="mb-1 block font-inconsolata text-xs font-bold uppercase text-pix-ink/50"
+            className="mb-1 block font-inconsolata text-xs font-bold uppercase text-govuk-text-muted"
           >
             Qty
           </label>
@@ -105,19 +105,19 @@ export default function BuyItemForm({
       </form>
       {!pending && (
         <>
-          {!inStock && <p className="mt-2 text-sm text-pix-ink/50">{itemName} is out of stock.</p>}
+          {!inStock && <p className="mt-2 text-sm text-govuk-text-muted">{itemName} is out of stock.</p>}
           {inStock && atLimit && (
-            <p className="mt-2 text-sm text-pix-ink/50">
+            <p className="mt-2 text-sm text-govuk-text-muted">
               You&apos;ve reached the limit for {itemName}.
             </p>
           )}
           {inStock && !atLimit && !hasActiveOrder && balance < total && (
-            <p className="mt-2 text-sm text-pix-ink/50">
+            <p className="mt-2 text-sm text-govuk-text-muted">
               You need {total - balance} more credit{total - balance === 1 ? "" : "s"}.
             </p>
           )}
           {requiresPassport && hasActiveOrder && (
-            <p className="mt-2 text-sm text-pix-ink/50">
+            <p className="mt-2 text-sm text-govuk-text-muted">
               You already have a passport on the way.
             </p>
           )}

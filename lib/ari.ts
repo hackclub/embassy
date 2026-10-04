@@ -63,7 +63,7 @@ export async function sendSubmissionToAri(
   const submission = await prisma.submission.findUnique({
     where: { id: submissionId },
     include: {
-      user: { select: { email: true, name: true, slackId: true, hackatimeUid: true } },
+      user: { select: { email: true, displayName: true, slackId: true, hackatimeUid: true } },
       project: {
         select: {
           title: true,
@@ -169,7 +169,10 @@ export async function sendSubmissionToAri(
       description: submission.description ?? project.description ?? submission.title,
       maker: {
         email: user.email,
-        name: user.name ?? user.email,
+        // Community handle, never `User.name` — Ari is a third-party reviewer and
+        // `name` may hold a legal name. Email is already in this payload and is
+        // the identifier the reviewer actually needs.
+        name: user.displayName ?? user.email,
         slack_id: user.slackId,
         hackatime_id: submission.hackatimeSourceUid,
         ...(programHours !== undefined ? { program_hours: programHours } : {}),

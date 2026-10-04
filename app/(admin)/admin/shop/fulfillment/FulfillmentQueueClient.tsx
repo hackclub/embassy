@@ -177,9 +177,22 @@ export default function FulfillmentQueueClient({
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, totalPages);
 
+  // The selection that is actually actionable. `selectedIds` can outlive the
+  // current view: a bulk deliver revalidates and the rows leave the PENDING
+  // tab, and changing the item/status/search filter hides rows that are still
+  // selected. Deriving the counts from `sorted` while dispatching the raw
+  // `selectedIds` meant the confirmation dialog could describe a different
+  // action than the one that ran -- e.g. "Refund 5 orders? returns 0 credits"
+  // immediately before refunding 5 real orders. Intersect so the count, the
+  // credit total and the posted ids are always the same set.
+  const visibleIds = useMemo(() => new Set(sorted.map((o) => o.id)), [sorted]);
+  const effectiveIds = useMemo(
+    () => selectedIds.filter((id) => visibleIds.has(id)),
+    [selectedIds, visibleIds],
+  );
   const selectedOrders = useMemo(
-    () => sorted.filter((o) => selectedIds.includes(o.id)),
-    [sorted, selectedIds],
+    () => sorted.filter((o) => effectiveIds.includes(o.id)),
+    [sorted, effectiveIds],
   );
   const selectedPrizes = selectedOrders.reduce((n, o) => n + o.quantity, 0);
   const selectedCredits = selectedOrders.reduce((n, o) => n + o.creditsSpent, 0);
@@ -223,7 +236,7 @@ export default function FulfillmentQueueClient({
     [sorted],
   );
   const allPendingSelected =
-    pendingIds.length > 0 && pendingIds.every((id) => selectedIds.includes(id));
+    pendingIds.length > 0 && pendingIds.every((id) => effectiveIds.includes(id));
 
   const selectAllPending = () => {
     if (allPendingSelected) {
@@ -420,7 +433,7 @@ export default function FulfillmentQueueClient({
         ) : (
           <QueueTable
             orders={sorted}
-            selectedIds={selectedIds}
+            selectedIds={effectiveIds}
             onSelectionChange={setSelectedIds}
             onOpenDetail={setDetailOrder}
             isSuperadmin={isSuperadmin}
@@ -521,7 +534,7 @@ export default function FulfillmentQueueClient({
       </div>
 
       <BulkBar
-        selectedIds={selectedIds}
+        selectedIds={effectiveIds}
         credits={selectedCredits}
         prizeCount={selectedPrizes}
         onClear={() => setSelectedIds([])}
@@ -529,6 +542,10 @@ export default function FulfillmentQueueClient({
       />
 
       <OrderDrawer
+        // Remount per order so the drawer's local state (the fulfilment note,
+        // the refund dialog) initialises from the new order instead of being
+        // carried over from the previously opened one.
+        key={detailOrder?.id ?? "closed"}
         order={detailOrder}
         open={detailOrder !== null}
         onOpenChange={(open) => {

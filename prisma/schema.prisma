@@ -78,6 +78,8 @@ model User {
   // Free text when discoverySource is "other".
   discoveryDetail String?
   email         String?   @unique
+  // Hackatime project names this user has already claimed across projects.
+  hackatimeClaims ProjectHackatimeClaim[]
   emailVerified DateTime?
   image         String?
   slackId       String?   @unique
@@ -274,6 +276,14 @@ model PassportOrder {
   // `recipientTokenHash` (SHA-256) so a DB dump yields no working link.
   recipientToken     String?
   recipientTokenHash String?   @unique
+  // Expiry for the /track and /recipient magic links. The token is the ONLY
+  // thing authorising those pages, which render the recipient's decrypted
+  // address, date of birth, emergency contact and photo -- so an unbounded
+  // token is a permanent bearer URL for PII, and one that travels in a URL
+  // path (browser history, proxy access logs, Referer on outbound links).
+  // Previously the only thing bounding it was incidental: the order leaving
+  // AWAITING_RECIPIENT_DETAILS, or the 6-month retention sweep.
+  recipientTokenExpiresAt DateTime?
   archivedAt         DateTime?
 
   org        Org                 @relation(fields: [orgId], references: [id], onDelete: Cascade)
@@ -417,6 +427,38 @@ model EmailDelivery {
   @@index([eventType])
   @@index([createdAt])
   @@index([status, createdAt])
+  // One shipment/delivery notice per order. The dedupe was previously a
+  // findFirst in application code with nothing at the database level, so two
+  // concurrent order transitions could each create a row and send twice.
+  // Nullable orderId means non-order emails are unconstrained (Postgres treats
+  // NULLs as distinct), which is what we want.
+  @@unique([orderId, eventType])
+}
+
+/// One row per (user, Hackatime project name) a Project claims.
+///
+/// The "one Hackatime project per Embassy project" rule used to be enforced by
+/// an unlocked read-then-write (a findFirst, then a separate create) with only a
+/// NON-unique GIN index behind it. Two concurrent creates both passed the check,
+/// so one Hackatime name could back two projects -- and because cumulative
+/// tracked seconds are the only input to the leaderboard and to raffle ticket
+/// weights, double-counting a name is direct control of raffle odds.
+///
+/// A unique constraint makes the invariant atomic regardless of application
+/// bug or race. The advisory lock in lib/submission-accounting.ts remains as a
+/// friendly-error path; this is the backstop that actually holds.
+model ProjectHackatimeClaim {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String
+  name      String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([projectId])
 }
 
 model Submission {
@@ -509,6 +551,8 @@ model Project {
   githubUrl        String?
   demoUrl          String?
   hackatimeProjects String[] @default([])
+  // Unique (userId, name) claims backing the one-name-per-project rule.
+  hackatimeClaims  ProjectHackatimeClaim[]
   aiDeclaration    String?
   thumbnailUrl     String?
 

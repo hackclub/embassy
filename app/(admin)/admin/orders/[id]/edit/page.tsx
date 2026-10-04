@@ -1,5 +1,6 @@
+import { requireAdminPage } from "@/lib/guards";
+import { hasPIIAccess } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { redirect } from "next/navigation";
 import PageHeader from "@/components/console/page-header";
 import Section from "@/components/console/section";
@@ -10,18 +11,19 @@ export default async function AdminOrderEditPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
+  const user = await requireAdminPage();
   const { id } = await params;
 
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
+  // `recipientName` is the legal name the passport is issued in. It is used as
+  // an editable input's default value, so it must not be fetched — let alone
+  // prefilled into the DOM — for anyone below SUPERADMIN.
+  const canViewPII = hasPIIAccess(user.role);
 
   const order = await prisma.passportOrder.findUnique({
     where: { id },
     select: {
       id: true,
-      recipientName: true,
+      ...(canViewPII ? { recipientName: true } : { recipientName: false }),
       recipientEmail: true,
       note: true,
       currentState: true,
@@ -44,6 +46,7 @@ export default async function AdminOrderEditPage({
       <Section title="Order details">
         <OrderEditForm
           orderId={order.id}
+          canViewName={canViewPII}
           recipientName={order.recipientName ?? ""}
           recipientEmail={order.recipientEmail ?? ""}
           note={order.note ?? ""}

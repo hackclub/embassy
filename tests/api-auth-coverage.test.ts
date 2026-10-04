@@ -30,6 +30,8 @@ const KNOWN_PUBLIC: Record<string, string> = {
   "uploads/mint": "retired route returning unconditional 410",
   feedback:
     "anonymous feedback by design: rate-limited, Redis NX-deduped, 2KB body cap; reads are ADMIN-gated",
+  "avatar/[userId]/[rev]":
+    "caching proxy for Slack avatars, which are already rendered publicly on the leaderboard; `private` cache headers, 512KB cap, both path segments regex-validated. TODO(owner): confirm no PII-bearing avatar source is ever pointed at this.",
 };
 
 function routeDirs(dir: string, base = ""): string[] {

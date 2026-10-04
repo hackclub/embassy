@@ -81,16 +81,31 @@ export async function spendCredits(
   return user.creditsBalance;
 }
 
+/**
+ * Move credits and record the ledger row atomically.
+ *
+ * Pass `tx` to compose this into a larger transaction -- specifically so the
+ * caller's audit write can join the same transaction. Previously the mutation
+ * committed on its own and the audit insert was a separate statement, so a
+ * transient failure between them returned a 500 for an adjustment that had
+ * already been applied; the admin's natural response was to retry, and because
+ * the action is not idempotent that applied the adjustment twice (up to the
+ * ±100k ceiling).
+ *
+ * With `tx` supplied, the caller owns commit/rollback: either the balance moves
+ * and the audit row exists, or neither happened.
+ */
 export async function adjustCredits(
   userId: string,
   amount: number,
-  description?: string
+  description?: string,
+  tx?: Prisma.TransactionClient
 ): Promise<number> {
   if (!Number.isInteger(amount) || amount === 0) {
     throw new Error("amount must be a non-zero integer");
   }
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.user.updateMany({
+  const run = async (t: Prisma.TransactionClient) => {
+    const updated = await t.user.updateMany({
       where: {
         id: userId,
         ...(amount < 0 ? { creditsBalance: { gte: -amount } } : {}),
@@ -102,7 +117,7 @@ export async function adjustCredits(
       err.code = "INSUFFICIENT_CREDITS";
       throw err;
     }
-    await tx.creditTransaction.create({
+    await t.creditTransaction.create({
       data: {
         userId,
         amount,
@@ -110,12 +125,13 @@ export async function adjustCredits(
         description: description ?? null,
       },
     });
-    const user = await tx.user.findUniqueOrThrow({
+    const user = await t.user.findUniqueOrThrow({
       where: { id: userId },
       select: { creditsBalance: true },
     });
     return user.creditsBalance;
-  });
+  };
+  return tx ? run(tx) : prisma.$transaction(run);
 }
 
 export async function getTransactionHistory(

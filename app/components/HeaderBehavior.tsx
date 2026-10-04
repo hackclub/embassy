@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { isBodyScrollLocked } from "@/lib/scroll-lock";
 
 export default function HeaderBehavior() {
   useEffect(() => {
@@ -52,7 +53,11 @@ export default function HeaderBehavior() {
         menuToggle!.setAttribute("aria-expanded", "false");
         menuToggle!.setAttribute("aria-label", "Open menu");
         document.body.classList.remove("menu-open");
-        document.body.style.overflow = "";
+        // Only clear the inline overflow if no modal currently holds the page.
+        // Blanking it unconditionally lets the page scroll behind an open
+        // dialog whose own scroll lock is still live (useBodyScrollLock owns
+        // that state; see its refcount).
+        if (!isBodyScrollLocked()) document.body.style.overflow = "";
       }
       function toggleMenu() {
         if (menu!.classList.contains("is-open")) closeMenu();

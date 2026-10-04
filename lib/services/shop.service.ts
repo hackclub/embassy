@@ -143,13 +143,34 @@ export async function refundOrder(orderId: string): Promise<void> {
     });
     if (!order) throw new ShopError("not_found", "Order not found.");
 
-    // claim the cancellation so concurrent refunds can't both pay
+    // Claim the cancellation so concurrent refunds can't both pay.
+    //
+    // The predicate must be `PENDING`, not `not: "CANCELLED"`. A FULFILLED
+    // order means the prize was already handed over (or the grant link sent),
+    // so refunding it would pay the buyer back *and* return the stock to
+    // sellable -- they keep the prize and the credits. The passport branch
+    // below already refused DELIVERED for exactly this reason; the shop order
+    // needs the same floor. Returning an already-shipped prize is a separate
+    // operation with its own transition, not a refund.
     const claimed = await tx.shopOrder.updateMany({
-      where: { id: orderId, status: { not: "CANCELLED" } },
+      where: { id: orderId, status: "PENDING" },
       data: { status: "CANCELLED" },
     });
     if (claimed.count === 0) {
-      throw new ShopError("already_cancelled", "Order is already cancelled.");
+      // Distinguish "someone already cancelled it" from "it was already
+      // fulfilled", because the two need different operator action.
+      const current = await tx.shopOrder.findUnique({
+        where: { id: orderId },
+        select: { status: true },
+      });
+      if (current?.status === "CANCELLED") {
+        throw new ShopError("already_cancelled", "Order is already cancelled.");
+      }
+      throw new ShopError(
+        "not_refundable",
+        "This order was already fulfilled, so it can no longer be refunded. " +
+          "Return the prize through the order flow instead.",
+      );
     }
 
     if (order.creditsSpent > 0) {

@@ -1,6 +1,75 @@
+# ---------------------------------------------------------------------------
+# KNOWN LIMITATION — the app and the migration runner share one Postgres role.
+#
+# Today `whoami` is simultaneously the database owner, the role that applies
+# migrations (via `migrate deploy` in the app container's command), and the
+# role the running server uses for every query. That means a compromise of the
+# web process yields DDL rights: it can drop or rewrite tables and its own
+# migration history, not just read/write rows.
+#
+# Intended split: a migration-owner role that owns the schema, and a
+# least-privilege role that the server uses (DML only, no CREATE/DROP/ALTER on
+# the public schema, no rights on the migration bookkeeping tables).
+#
+# The exact SQL to create that split (run once, as the existing `whoami`
+# owner/superuser, BEFORE first `migrate deploy` on a fresh database):
+#
+#   -- Migration owner: owns the schema and runs `prisma migrate deploy`.
+#   CREATE ROLE whoami_migrator LOGIN PASSWORD :'migrator_password';
+#
+#   -- Least-privilege role used by the running server.
+#   CREATE ROLE whoami_app LOGIN PASSWORD :'app_password';
+#
+#   -- Drop the public schema's implicit create rights; both roles get explicit
+#   -- grants instead. (public USAGE itself is retained so objects can be read.)
+#   REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+#   REVOKE ALL ON SCHEMA public FROM PUBLIC;
+#   GRANT USAGE ON SCHEMA public TO whoami_migrator, whoami_app;
+#
+#   -- whoami_migrator owns every object migrations create.
+#   ALTER DEFAULT PRIVILEGES FOR ROLE whoami_migrator IN SCHEMA public
+#     GRANT ALL ON TABLES TO whoami_migrator;
+#   ALTER DEFAULT PRIVILEGES FOR ROLE whoami_migrator IN SCHEMA public
+#     GRANT ALL ON SEQUENCES TO whoami_migrator;
+#
+#   -- whoami_app gets row access only, never DDL.
+#   GRANT USAGE, SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public
+#     TO whoami_app;
+#   GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO whoami_app;
+#   ALTER DEFAULT PRIVILEGES FOR ROLE whoami_migrator IN SCHEMA public
+#     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO whoami_app;
+#   ALTER DEFAULT PRIVILEGES FOR ROLE whoami_migrator IN SCHEMA public
+#     GRANT USAGE, SELECT ON SEQUENCES TO whoami_app;
+#
+#   -- Keep the migration runner out of the app's reach: the app must not be
+#   -- able to rewrite schema history.
+#   REVOKE ALL ON TABLE _prisma_migrations FROM whoami_app;
+#
+# After the split, the app service needs two URLs and a bootstrap step:
+#   MIGRATE_DATABASE_URL=postgresql://whoami_migrator:...@postgres:5432/whoami
+#   DATABASE_URL=postgresql://whoami_app:...@postgres:5432/whoami
+# and its command becomes:
+#   migrate deploy (as whoami_migrator) && exec bun server.js (as whoami_app)
+#
+# WHY THIS IS NOT IMPLEMENTED HERE YET (deliberate, not an oversight):
+#   1. The GRANTs above must run AFTER `migrate deploy`, because they target
+#      tables that do not exist yet on a fresh database. Compose has no hook
+#      that runs "after the app container's first migrate", so wiring this in
+#      safely needs a real init/migration step (a separate one-shot service, or
+#      an image that ships postgresql-client) — not a half-applied change here.
+#   2. The runtime image is oven/bun:-alpine with no psql, so the app container
+#      cannot run the GRANT bootstrap itself without adding a client package.
+#   3. Half of the split (roles created, URLs switched, no GRANTs) would give a
+#      false sense of least privilege while still failing migrations loudly.
+# Tracked as a follow-up; until then, treat app-tier RCE as schema-owner RCE.
+# ---------------------------------------------------------------------------
+
 services:
   postgres:
-    image: postgres:16-alpine
+    # Digest-pinned: `postgres:16-alpine` is a floating tag, so the database
+    # engine a deployment runs can change with no diff in this repo. Update
+    # deliberately (dependabot's docker ecosystem tracks this file).
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
     container_name: whoami-postgres
     environment:
       POSTGRES_USER: whoami
@@ -31,7 +100,8 @@ services:
           memory: 128M
 
   redis:
-    image: redis:7-alpine
+    # Digest-pinned for the same reason as postgres above (no floating tags).
+    image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
     container_name: whoami-redis
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD to a URL-safe random secret}

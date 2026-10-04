@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/http";
 // Minimal Airtable REST client (no SDK dependency).
 // Docs: https://airtable.com/developers/web/api/introduction
 
@@ -50,7 +51,7 @@ async function airtableFetch(path: string, init?: RequestInit): Promise<Airtable
   let lastError: AirtableError | null = null;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const res = await fetch(`${API}${path}`, {
+    const res = await fetchWithTimeout(`${API}${path}`, {
       ...init,
       headers: {
         Authorization: `Bearer ${key}`,
@@ -109,7 +110,7 @@ export async function listBaseTables(): Promise<Array<{ id: string; name: string
 async function airtableFetchMeta(path: string, init?: RequestInit): Promise<AirtableJson> {
   const { key } = requireConfig();
   // Metadata API lives at /v0/meta/... (records API is /v0/{base}/...).
-  const res = await fetch(`${API}/meta${path}`, {
+  const res = await fetchWithTimeout(`${API}/meta${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${key}`,

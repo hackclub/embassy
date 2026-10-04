@@ -117,9 +117,16 @@ const COLUMNS = [
 export default function AdminOrdersClient({
   initialOrders,
   initialYswses,
+  canViewPII,
 }: {
   initialOrders: OrderRow[];
   initialYswses: { id: string; name: string }[];
+  /**
+   * Whether the caller may see recipient legal names. `recipientName` arrives
+   * null for anyone else, so this only drives the search placeholder and the
+   * fallback label — the value itself was already withheld by the server query.
+   */
+  canViewPII: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -129,6 +136,8 @@ export default function AdminOrdersClient({
 
   const filteredOrders = useMemo(() => {
     return initialOrders.filter((o) => {
+      // `recipientName` is null unless the caller is a superadmin, so this arm is
+      // inert for an admin and email/order-ID search still works.
       const name = (o.recipientName ?? "").toLowerCase();
       const email = (o.recipientEmail ?? "").toLowerCase();
       const id = o.id.toLowerCase();
@@ -202,7 +211,7 @@ export default function AdminOrdersClient({
             key: "search",
             label: "Search",
             type: "search",
-            placeholder: "Name, email, order ID",
+            placeholder: canViewPII ? "Name, email, order ID" : "Email or order ID",
           },
           {
             key: "status",

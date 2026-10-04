@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/journal-time";
 import { SubmissionAccountingError, lockSubmissionUser } from "@/lib/submission-accounting";
 import { buyItemInTx, lockUserPurchases, ShopError } from "@/lib/services/shop.service";
+import { LEADERBOARD_TAG } from "@/lib/services/streak-leaderboard.service";
 
 export type MeFormState = {
   error?: string;
@@ -142,6 +143,12 @@ function readHackatimeProjects(
  * Rejects Hackatime names linked to another of the maker's projects: totals are
  * cumulative per name, so a name backing two projects counts twice, and
  * capturedSeconds is the only input to the leaderboard and raffle tickets.
+ *
+ * The friendly pre-check below is a UX affordance only. The rule itself is
+ * enforced by a unique constraint on ProjectHackatimeClaim(userId, name): this
+ * function used to be the *only* enforcement, as a findFirst followed by a
+ * separate create with no transaction, so two concurrent creates both saw a
+ * clean slate and both persisted the same name. See `claimHackatimeNames`.
  */
 async function assertHackatimeNamesUnclaimed(
   userId: string,
@@ -167,6 +174,79 @@ async function assertHackatimeNamesUnclaimed(
       ? `“${shared[0]}” is already linked to “${conflict.title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink it there first.`
       : `${shared.join(", ")} are already linked to “${conflict.title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink them there first.`,
   );
+}
+
+/**
+ * Take the DB-level claims for `names`, inside the caller's transaction.
+ *
+ * Mirrors the pg_advisory_xact_lock pattern in lib/submission-accounting.ts:
+ * serialise the decision, then rely on the unique index as the backstop that
+ * holds even if this code path is bypassed or two transactions interleave after
+ * the lock. Both are needed -- the lock gives a clean error message, the index
+ * gives the guarantee.
+ *
+ * Written as raw SQL against the ProjectHackatimeClaim table rather than
+ * through the generated client so it does not depend on `prisma generate`
+ * having been re-run in this environment; the schema and the migration carry
+ * the model, and the unique index does the enforcement either way.
+ */
+async function claimHackatimeNames(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  projectId: string,
+  names: string[],
+) {
+  const unique = [...new Set(names.filter(Boolean))];
+  if (unique.length === 0) return;
+  for (const name of unique) {
+    const key = JSON.stringify([userId, name]);
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+  }
+  try {
+    await tx.$executeRaw`
+      INSERT INTO "ProjectHackatimeClaim" ("id", "userId", "projectId", "name", "createdAt")
+      SELECT md5(random()::text || clock_timestamp()::text), ${userId}, ${projectId}, unnest(${unique}::text[]), CURRENT_TIMESTAMP
+    `;
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    // Lost the race, or the pre-check was stale. Name the offender so the maker
+    // knows which link to move rather than just being told it failed.
+    const taken = await tx.$queryRaw<{ name: string; title: string }[]>`
+      SELECT c."name", p."title"
+        FROM "ProjectHackatimeClaim" c
+        JOIN "Project" p ON p."id" = c."projectId"
+       WHERE c."userId" = ${userId}
+         AND c."name" = ANY(${unique}::text[])
+         AND c."projectId" <> ${projectId}
+       LIMIT 1
+    `;
+    const hit = taken[0];
+    throw new SubmissionAccountingError(
+      hit
+        ? `“${hit.name}” is already linked to “${hit.title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink it there first.`
+        : "One of those Hackatime projects was just linked to another of your projects. Try again.",
+    );
+  }
+}
+
+/** Release a project's claims so those Hackatime names become reusable. */
+async function releaseHackatimeNames(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  projectId: string,
+) {
+  await tx.$executeRaw`
+    DELETE FROM "ProjectHackatimeClaim" WHERE "projectId" = ${projectId} AND "userId" = ${userId}
+  `;
+}
+
+/** Postgres unique_violation. */
+function isUniqueViolation(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const code = (err as { code?: unknown }).code;
+  // 23505: raw Postgres. P2002: the Prisma client, if a future refactor routes
+  // this through the generated model instead.
+  return code === "23505" || code === "P2002";
 }
 
 /** Same shape minus the Hackatime field, for updates where it must not change. */
@@ -230,9 +310,25 @@ export async function createProjectAction(
     };
   }
 
-  await prisma.project.create({
-    data: { userId: user.id, ...parsed.data },
-  });
+  try {
+    await prisma.$transaction(async (tx) => {
+      const project = await tx.project.create({
+        data: { userId: user.id, ...parsed.data },
+        select: { id: true },
+      });
+      await claimHackatimeNames(tx, user.id, project.id, parsed.data.hackatimeProjects);
+    });
+  } catch (error) {
+    if (error instanceof SubmissionAccountingError) return { error: error.message };
+    // The unique index is the real enforcement; report it the same way.
+    if (isUniqueViolation(error)) {
+      return {
+        error:
+          "One of those Hackatime projects was just linked to another of your projects. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice.",
+      };
+    }
+    throw error;
+  }
 
   revalidatePath("/me");
   return { ok: "Project added." };
@@ -275,14 +371,39 @@ export async function updateProjectAction(
     }
   }
 
-  await prisma.project.update({
-    where: { id: existing.id },
-    // Omit hackatimeProjects when the picker never rendered, so a mid-load title
-    // edit can't unlink them.
-    data: parsed.hackatimeProjectsReady
-      ? parsed.data
-      : omitHackatimeProjects(parsed.data),
-  });
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.project.update({
+        where: { id: existing.id },
+        // Omit hackatimeProjects when the picker never rendered, so a mid-load
+        // title edit can't unlink them.
+        data: parsed.hackatimeProjectsReady
+          ? parsed.data
+          : omitHackatimeProjects(parsed.data),
+      });
+      if (parsed.hackatimeProjectsReady) {
+        // Re-derive this project's claims inside the same transaction as the
+        // write. Releasing first keeps the old names free for reuse, and the
+        // unique index rejects any name another project already holds.
+        await releaseHackatimeNames(tx, user.id, existing.id);
+        await claimHackatimeNames(
+          tx,
+          user.id,
+          existing.id,
+          parsed.data.hackatimeProjects,
+        );
+      }
+    });
+  } catch (error) {
+    if (error instanceof SubmissionAccountingError) return { error: error.message };
+    if (isUniqueViolation(error)) {
+      return {
+        error:
+          "One of those Hackatime projects is already linked to another of your projects. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice.",
+      };
+    }
+    throw error;
+  }
 
   revalidatePath("/me");
   return { ok: "Project updated." };
@@ -415,6 +536,11 @@ export async function createJournalAction(
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
+  // The cached leaderboard reads the same journal rows this write just changed.
+  // expire: 0 rather than a stale-while-revalidate window: the maker who
+  // logged the time is the one reloading, and a streak that reads stale is
+  // worse than one that costs a recompute.
+  revalidateTag(LEADERBOARD_TAG, { expire: 0 });
   return {
     ok: `Journal saved · ${claimMessage(entry.capturedSeconds, entry.claimStatus)}`,
     savedId: entry.id,
@@ -499,6 +625,7 @@ export async function updateJournalAction(
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
+  revalidateTag(LEADERBOARD_TAG, { expire: 0 });
   return {
     ok: moved
       ? "Journal entry updated · project changed, so its claimed time was released to your original project."
@@ -534,6 +661,7 @@ export async function deleteJournalAction(
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
+  revalidateTag(LEADERBOARD_TAG, { expire: 0 });
   return { ok: "Journal entry deleted." };
 }
 

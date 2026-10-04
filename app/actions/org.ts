@@ -255,7 +255,10 @@ export async function issuePassportAction(
       newState: "AWAITING_RECIPIENT_DETAILS" as const,
       actor: user.id,
       actorType: "ORGANIZER" as const,
-      description: `Passport order created for ${parsed.data.recipientName ?? email}`,
+      // The event feed is read in bulk by admins and is a stored record, not a view,
+      // so the legal name is not written into it at all — email only. A
+      // superadmin who needs the name opens the order, which reveals it.
+      description: `Passport order created for ${email}`,
     },
   });
 

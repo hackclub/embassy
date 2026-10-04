@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import logger from "@/lib/logger";
 import { generateApiKeyWithHash, getCurrentUserWithRole, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
 import { auditLog } from "@/lib/audit";
 import { isBypassUser } from "@/lib/bypass";
@@ -347,24 +348,37 @@ export async function adjustCreditsAction(
   const sign = amount > 0 ? "+" : "";
   const note = `${actor.id}: ${parsed.data.description}`;
 
+  // Balance move, ledger row and audit row in ONE transaction. These used to be
+  // three separate commits, so a failure after the balance moved returned a 500
+  // for an adjustment that had already been applied -- and since the action is
+  // not idempotent, the admin's retry applied it a second time.
   try {
-    await adjustCredits(target.id, amount, note);
+    await prisma.$transaction(async (tx) => {
+      await adjustCredits(target.id, amount, note, tx);
+      await auditLog(
+        {
+          entityType: "User",
+          entityId: target.id,
+          action: "CREDITS_ADJUSTED",
+          actor: actor.id,
+          actorType: "ADMIN",
+          afterValue: { amount, reason: parsed.data.description },
+          description: `${sign}${amount} credits to ${target.email}: ${parsed.data.description}`,
+        },
+        tx,
+      );
+    });
   } catch (e) {
     if ((e as { code?: string } | null)?.code === "INSUFFICIENT_CREDITS") {
       return { error: "That would take the balance below zero." };
     }
+    // The whole unit rolled back, so nothing moved and a retry is safe.
+    logger.error(
+      { err: e instanceof Error ? e.message : String(e), userId: target.id, amount },
+      "credit_adjustment_failed",
+    );
     return { error: "Something went wrong adjusting credits." };
   }
-
-  await auditLog({
-    entityType: "User",
-    entityId: target.id,
-    action: "CREDITS_ADJUSTED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    afterValue: { amount, reason: parsed.data.description },
-    description: `${sign}${amount} credits to ${target.email}: ${parsed.data.description}`,
-  });
 
   revalidatePath(`/admin/users/${target.id}`);
   revalidatePath("/admin/activity");

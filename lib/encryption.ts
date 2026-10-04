@@ -36,6 +36,22 @@ function getCryptoKey(): Promise<CryptoKey> {
   return cachedKey;
 }
 
+/**
+ * Envelope version tag.
+ *
+ * The original format was a bare `<iv>:<ciphertext>` pair, which makes
+ * ciphertext and legacy plaintext indistinguishable by shape alone -- so
+ * `decryptPII` had to guess, and returned the input verbatim whenever it did not
+ * look like an envelope. That silently downgraded to cleartext on key rotation,
+ * on corruption, or on any value written before encryption existed, and nothing
+ * counted or reported the affected rows. Versioning the envelope makes the three
+ * cases distinguishable and each one observable.
+ */
+const ENVELOPE_VERSION = "v1";
+
+const legacyPlaintextReads = new Set<string>();
+const legacyEnvelopeReads = new Set<string>();
+
 export async function encryptPII(plaintext: string): Promise<string> {
   if (!plaintext) return "";
   const encoder = new TextEncoder();
@@ -43,19 +59,64 @@ export async function encryptPII(plaintext: string): Promise<string> {
   const key = await getCryptoKey();
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
-  return Buffer.from(iv).toString("base64") + ":" + Buffer.from(encrypted).toString("base64");
+  return (
+    ENVELOPE_VERSION +
+    ":" +
+    Buffer.from(iv).toString("base64") +
+    ":" +
+    Buffer.from(encrypted).toString("base64")
+  );
 }
 
+/**
+ * Decrypt a PII envelope. Three shapes are handled:
+ *
+ *  - `v1:<iv>:<ct>`  current, always AES-GCM.
+ *  - `<iv>:<ct>`     pre-versioning ciphertext. Decrypted, but reported once per
+ *                    process so the backlog is discoverable and can be
+ *                    re-written by a migration.
+ *  - anything else   legacy plaintext from before encryption existed. Returned
+ *                    as-is so an unmigrated row does not take a recipient's
+ *                    address page down, but reported at error level every time,
+ *                    because silently rendering stored cleartext is the exact
+ *                    failure this versioning exists to expose.
+ */
 export async function decryptPII(ciphertext: string): Promise<string> {
   if (!ciphertext) return "";
-  const [ivB64, dataB64] = ciphertext.split(":");
-  // non-envelope values are legacy plaintext from before encryption
-  if (!ivB64 || !dataB64) return ciphertext;
-  const iv = Buffer.from(ivB64, "base64");
-  const data = Buffer.from(dataB64, "base64");
-  const key = await getCryptoKey();
-  const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
-  return new TextDecoder().decode(decrypted);
+  const parts = ciphertext.split(":");
+
+  if (parts.length === 3 && parts[0] === ENVELOPE_VERSION) {
+    const iv = Buffer.from(parts[1] as string, "base64");
+    const data = Buffer.from(parts[2] as string, "base64");
+    const key = await getCryptoKey();
+    const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+    return new TextDecoder().decode(decrypted);
+  }
+
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    if (!legacyEnvelopeReads.has(ciphertext)) {
+      legacyEnvelopeReads.add(ciphertext);
+      logger.warn(
+        {},
+        "pii_legacy_envelope_read: unversioned ciphertext found, re-encrypt to migrate",
+      );
+    }
+    const iv = Buffer.from(parts[0] as string, "base64");
+    const data = Buffer.from(parts[1] as string, "base64");
+    const key = await getCryptoKey();
+    const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+    return new TextDecoder().decode(decrypted);
+  }
+
+  // Not an envelope at all: pre-encryption plaintext, or corruption.
+  if (!legacyPlaintextReads.has(ciphertext)) {
+    legacyPlaintextReads.add(ciphertext);
+    logger.error(
+      { length: ciphertext.length },
+      "pii_legacy_plaintext_read: value is not an encrypted envelope and was NOT decrypted; it is being used as stored. Migrate this row.",
+    );
+  }
+  return ciphertext;
 }
 
 export async function encryptPIIFields<T extends Record<string, unknown>>(

@@ -11,6 +11,12 @@ export const redis: Redis =
   new Redis(process.env.REDIS_URL ?? "redis://127.0.0.1:6379", {
     maxRetriesPerRequest: 2,
     lazyConnect: false,
+    // Without these, a Redis that accepts the connection but stops replying
+    // parks the caller on the default socket timeout, so an outage becomes both
+    // a control bypass and a connection-exhaustion DoS.
+    commandTimeout: 1_000,
+    connectTimeout: 2_000,
+    enableOfflineQueue: false,
   });
 
 // ioredis emits 'error' on every failed reconnect attempt. With no listener

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import {
   CheckCircle2Icon,
@@ -88,10 +88,12 @@ function DrawerBody({
   const [note, setNote] = useState(order.fulfillmentNote ?? "");
   const [refundOpen, setRefundOpen] = useState(false);
 
-  // Re-sync when the drawer is pointed at a different order.
-  useEffect(() => {
-    setNote(order.fulfillmentNote ?? "");
-  }, [order.id, order.fulfillmentNote]);
+  // No effect needed to re-sync `note` when the drawer is pointed at a
+  // different order: the caller keys this component on order.id, so a new
+  // order remounts it and useState initialises from the fresh prop. An effect
+  // here used to clobber in-progress typing whenever `fulfillmentNote`
+  // changed -- which it does right after `deliver()` revalidates -- rendering
+  // one frame with the stale value before overwriting what the admin typed.
 
   const deliver = () => {
     const body = new FormData();
@@ -243,14 +245,18 @@ function DrawerBody({
             </>
           ) : (
             <p className="flex-1 text-sm text-muted-foreground">
-              No address on file. Confirm delivery details with the buyer.
+              {isSuperadmin
+                ? "No address on file. Confirm delivery details with the buyer."
+                : "Withheld — a buyer's home address is only visible to superadmins. Ask a superadmin to confirm delivery details."}
             </p>
           )}
         </div>
-        <p className="text-xs leading-relaxed text-status-warning-fg">
-          HCA-verified address from the buyer&apos;s profile, not a confirmed
-          shipping address for this prize.
-        </p>
+        {isSuperadmin && (
+          <p className="text-xs leading-relaxed text-status-warning-fg">
+            HCA-verified address from the buyer&apos;s profile, not a confirmed
+            shipping address for this prize.
+          </p>
+        )}
       </section>
 
       <section className="space-y-2">
@@ -333,7 +339,8 @@ function DrawerBody({
           <div className="flex flex-col gap-3">
             <FulfillmentNoteField
               id={`drawer-note-${order.id}`}
-              defaultValue={order.fulfillmentNote ?? ""}
+              value={note}
+              onChange={setNote}
             />
             <div className="flex flex-wrap gap-2">
               <Button onClick={deliver} disabled={pending}>

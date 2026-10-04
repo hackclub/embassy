@@ -1,7 +1,8 @@
+import { requireAdminPage } from "@/lib/guards";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { hasPIIAccess } from "@/lib/org";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
 import {
@@ -41,17 +42,21 @@ export default async function AdminProjectDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
-  if (!user || !hasRole(user.role, "ADMIN")) redirect("/admin");
+  const user = await requireAdminPage();
+  const canViewPII = hasPIIAccess(user.role);
+
   const { id } = await params;
 
+  // `name` is the maker's legal name, so it is selected only for a superadmin.
+  // The column stays out of the query entirely for an ADMIN rather than being
+  // masked at render time, so the two renders below can treat it as absent.
   const project = await prisma.project.findUnique({
     where: { id },
     include: {
       user: {
         select: {
           id: true,
-          name: true,
+          ...(canViewPII ? { name: true } : { name: false }),
           displayName: true,
           email: true,
           slackId: true,
@@ -97,14 +102,19 @@ export default async function AdminProjectDetailPage({
   });
   if (!project) redirect("/admin/projects");
 
-  const maker = project.user;
+  // The conditional select above makes `name` optional in Prisma's result type
+  // on the non-PII branch; normalize it to null once so both renders below read
+  // as ordinary nullable data. `displayName` (the community handle) and email
+  // stay visible to an ADMIN.
+  const maker = project.user as typeof project.user & { name?: string | null };
+  const legalName = maker.name ?? null;
   const latest = project.submissions[0] ?? null;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={project.title}
-        description={`Project for ${maker.displayName ?? maker.name ?? maker.email ?? "unknown maker"}`}
+        description={`Project for ${maker.displayName ?? legalName ?? maker.email ?? "unknown maker"}`}
         backHref="/admin/projects"
         backLabel="All projects"
       />
@@ -262,7 +272,7 @@ export default async function AdminProjectDetailPage({
             </CardHeader>
             <CardContent>
               <dl>
-                <Detail label="Name">{maker.displayName ?? maker.name ?? "—"}</Detail>
+                <Detail label="Name">{maker.displayName ?? legalName ?? "—"}</Detail>
                 <Detail label="Email">{maker.email ?? "—"}</Detail>
                 <Detail label="Slack ID">{maker.slackId ?? "—"}</Detail>
                 <Detail label="HCA ID">{maker.hcaId ?? "—"}</Detail>

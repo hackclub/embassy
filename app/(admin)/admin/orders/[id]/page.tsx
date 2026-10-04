@@ -1,6 +1,7 @@
+import { requireAdminPage } from "@/lib/guards";
+import { hasPIIAccess, redactForRole } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { revealRecipientToken } from "@/lib/recipient-token";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import PageHeader from "@/components/console/page-header";
@@ -78,21 +79,39 @@ export default async function AdminOrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
+  const user = await requireAdminPage();
   const { id } = await params;
 
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
+  // `requireAdminPage()` clears the ADMIN bar; it says nothing about identity
+  // data. Legal names, addresses, dates of birth, recipient photos and
+  // emergency contacts are a separate, higher tier — SUPERADMIN only.
+  const canViewPII = hasPIIAccess(user.role);
 
+  // `name` is the maker's legal name. It is selected only when the caller may
+  // read it, because these rows are props on client components: redacting after
+  // the fetch would still put the name in the RSC payload the browser receives.
   const order = await prisma.passportOrder.findUnique({
     where: { id },
     include: {
       org: { select: { name: true, slug: true, id: true } },
       ysws: { select: { name: true, slug: true, isActive: true, id: true } },
-      user: { select: { name: true, email: true, id: true } },
-      recipient: { select: { name: true, email: true, id: true } },
-      recipients: { select: { name: true, email: true, createdAt: true } },
+      user: {
+        select: canViewPII
+          ? { name: true, email: true, id: true }
+          : { name: false, email: true, id: true },
+      },
+      recipient: {
+        select: canViewPII
+          ? { name: true, email: true, id: true }
+          : { name: false, email: true, id: true },
+      },
+      recipients: {
+        select: {
+          ...(canViewPII ? { name: true } : { name: false }),
+          email: true,
+          createdAt: true,
+        },
+      },
       versions: { orderBy: { version: "desc" }, take: 5 },
       shipments: { orderBy: { createdAt: "desc" } },
       events: { orderBy: { createdAt: "desc" } },
@@ -103,7 +122,28 @@ export default async function AdminOrderDetailPage({
     redirect("/admin/orders");
   }
 
-  const trackHref = await revealRecipientToken(order.recipientToken);
+  // The magic-link token is a bearer credential for the recipient's address,
+  // date of birth, emergency contact and photo — opening /recipient/<token>
+  // discloses every one of them. Handing it to an ADMIN would route around the
+  // whole tier, so decrypting it is gated as PII rather than treated as an
+  // ordinary admin field.
+  const trackHref = canViewPII
+    ? await revealRecipientToken(order.recipientToken)
+    : null;
+
+  // The conditional `select` makes Prisma's result a union in which `name` is
+  // absent on the non-PII branch. Coerce once, here, so the render code below
+  // reads as ordinary nullable data and a null `name` already means "withheld
+  // because this caller is not a superadmin".
+  const orderUser = order.user as {
+    id: string;
+    email: string | null;
+    name: string | null;
+  };
+
+  // `recipientName` is a scalar column on PassportOrder, so the include above
+  // cannot withhold it — redact on the way to the view instead.
+  const recipientNameForDisplay = redactForRole(order.recipientName, canViewPII);
 
   const currentStateIndex = TIMELINE_STEPS.findIndex(
     (s) => s.state === order.currentState,
@@ -152,7 +192,7 @@ export default async function AdminOrderDetailPage({
                         href={`/admin/users/${order.user.id}`}
                         className="underline-offset-4 hover:underline"
                       >
-                        {order.user.name ?? order.user.email}
+                        {orderUser.name ?? orderUser.email}
                       </Link>
                     ) : (
                       "—"
@@ -254,7 +294,7 @@ export default async function AdminOrderDetailPage({
             <CardContent>
               <DescriptionList
                 items={[
-                  { label: "Name", value: order.recipientName ?? "—" },
+                  { label: "Name", value: recipientNameForDisplay ?? "—" },
                   { label: "Email", value: order.recipientEmail ?? "—" },
                   ...(order.recipientUserId
                     ? [
@@ -456,6 +496,12 @@ export default async function AdminOrderDetailPage({
                   <ExternalLinkIcon />
                   View tracking page
                 </Button>
+              )}
+              {!trackHref && order.recipientToken && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  The recipient link carries their address, date of birth and
+                  emergency contact, so it is only revealed to superadmins.
+                </p>
               )}
             </CardContent>
           </Card>

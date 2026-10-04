@@ -145,6 +145,15 @@ export function getFulfillmentLabel(status: string): string {
 
 export const LEADERBOARD_TOP_N = 20 as const;
 
+/**
+ * Cache tag for the streak leaderboard.
+ *
+ * Lives here rather than in the service so the writers (app/actions/me.ts) and
+ * any future reader share one definition instead of importing a constant out of
+ * the module that happens to render it.
+ */
+export const LEADERBOARD_TAG = "leaderboard";
+
 // Asked once in the login flow; mirrored to Airtable with the user row.
 export const DISCOVERY_SOURCES = ["slack", "email", "friend", "other"] as const;
 export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];

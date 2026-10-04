@@ -35,6 +35,12 @@ export type AdminProjectRow = {
   submissionCount: number;
   user: {
     id: string;
+    /**
+     * Already-gated label for the maker: the server resolves it to
+     * `displayName ?? legalName ?? email`, where the legal name is only present
+     * for a superadmin caller. Nothing raw reaches this component, so the
+     * `User.name` PII rule is enforced in the query that feeds it.
+     */
     name: string;
     email: string | null;
     slackId: string | null;

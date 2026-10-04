@@ -3,7 +3,12 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole, hasRole, verifyApiKeyHash, API_KEY_PREFIX_LEN } from "@/lib/org";
 import { isBypassUser, isAuthBypassEnabled } from "@/lib/bypass";
+import { auditLog } from "@/lib/audit";
+import { getClientInfo } from "@/lib/request-id";
+import { createLogger } from "@/lib/logger";
 import type { Role, OrgRole } from "../generated/prisma/client";
+
+const authzLogger = createLogger({ component: "api-auth" });
 
 export interface YSWSContext {
   userId: string;
@@ -199,6 +204,46 @@ export const verifyYSWSAccess = cache(async (
 
 const LAST_USED_THROTTLE_MS = 5 * 60 * 1000;
 
+/**
+ * Every refusal here used to collapse into a bare `null` → 401, which is
+ * indistinguishable from "no such key" and leaves nothing to investigate when
+ * someone is probing keys or replaying a rotated one.
+ *
+ * The key itself is never logged, in any form: not the value, not a prefix of
+ * it, not a hash of it. Only the branch that refused it, plus the IP.
+ *
+ * A durable AuditLog row is written only when the presented key was *recognised*
+ * (`yswsId` known) — that is an attributable, attributable-actor event. The
+ * unauthenticated branches (malformed/unknown/absent) log to pino only: a row
+ * per attempt is a database write amplifier reachable without credentials.
+ */
+async function denied(
+  req: Request,
+  reason: string,
+  yswsId: string | null = null,
+  extra: Record<string, unknown> = {},
+): Promise<void> {
+  const { ip, userAgent } = await getClientInfo(req);
+  authzLogger.warn(
+    { reason, yswsId: yswsId ?? undefined, ip, userAgent, ...extra },
+    "request_auth_denied",
+  );
+  if (!yswsId) return;
+  try {
+    await auditLog({
+      entityType: "ApiKey",
+      entityId: yswsId,
+      action: "API_KEY_AUTH_FAILED",
+      actor: "api",
+      actorType: "API",
+      afterValue: { reason, ...extra },
+      description: `API key rejected (${reason})`,
+    });
+  } catch {
+    // best-effort: an audit write must not change the auth outcome
+  }
+}
+
 async function touchApiKeyLastUsed(yswsId: string, lastUsed: Date | null): Promise<void> {
   if (lastUsed && Date.now() - lastUsed.getTime() < LAST_USED_THROTTLE_MS) return;
   try {
@@ -222,6 +267,7 @@ export async function resolveAPIKeyContext(
 
   if (apiKey) {
     if (!apiKey.startsWith("wom_") || apiKey.length < API_KEY_PREFIX_LEN + 8) {
+      await denied(req, "malformed_key");
       return null;
     }
 
@@ -234,26 +280,43 @@ export async function resolveAPIKeyContext(
     for (const ysws of candidates) {
       if (!ysws.apiKeyHash || !ysws.orgId) continue;
       if (!(await verifyApiKeyHash(apiKey, ysws.apiKeyHash))) continue;
+      // From here the presented key is a real, recognised key, so the refusal
+      // can be attributed to a specific YSWS and is worth a durable row.
       if (ysws.apiKeyExpiresAt && ysws.apiKeyExpiresAt.getTime() < Date.now()) {
+        await denied(req, "expired_key", ysws.id);
         return null;
       }
       if (requiredScope && !ysws.apiKeyScopes.includes(requiredScope)) {
+        await denied(req, "insufficient_scope", ysws.id, {
+          requiredScope,
+          grantedScopes: ysws.apiKeyScopes,
+        });
         return null;
       }
       await touchApiKeyLastUsed(ysws.id, ysws.apiKeyLastUsed);
       return { orgId: ysws.orgId, yswsId: ysws.id, actorId: "api", actorType: "api" };
     }
+    await denied(req, "unknown_key");
     return null;
   }
 
   const session = await auth();
-  if (!session?.user?.id && !isAuthBypassEnabled()) return null;
+  if (!session?.user?.id && !isAuthBypassEnabled()) {
+    await denied(req, "no_credentials");
+    return null;
+  }
 
   const user = await getCurrentUserWithRole();
-  if (!user) return null;
+  if (!user) {
+    await denied(req, "no_credentials");
+    return null;
+  }
   // A demoted user keeps their OrgMember row, so membership alone is not
   // revocation: the session branch needs the same role gate as the API-key one.
-  if (!hasRole(user.role, "ORGANIZER") && !isBypassUser(user.id)) return null;
+  if (!hasRole(user.role, "ORGANIZER") && !isBypassUser(user.id)) {
+    await denied(req, "insufficient_role", null, { role: user.role });
+    return null;
+  }
 
   const membership = await prisma.orgMember.findFirst({
     where: { userId: user.id },
@@ -275,6 +338,7 @@ export async function resolveAPIKeyContext(
         actorType: "admin",
       };
     }
+    await denied(req, "no_org_membership", null, { userId: user.id });
     return null;
   }
 

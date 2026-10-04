@@ -659,11 +659,29 @@ details summary::marker {
   overflow: visible;
 }
 
-a:focus-visible,
-button:focus-visible,
-summary:focus-visible {
-  outline: 3px solid var(--govuk-focus);
-  outline-offset: 2px;
+/* Focus state. Two things were wrong here.
+
+   1. This rule was unlayered, and the first `@layer` in this file is far below
+      at the base block. Per CSS Cascade 5 an unlayered author rule beats every
+      layered rule regardless of specificity, so it silently overrode
+      `focus-visible:outline-none` in the shadcn primitives. Button, Input,
+      Textarea, Select, Badge, Dialog, Sheet, Popover, DropdownMenu, Command and
+      Sidebar all render their yellow outline *and* their own ring at the same
+      time. Wrapping in `@layer base` hands control back to the utilities.
+
+   2. Yellow alone cannot carry focus on a light ground: #ffdd00 on #ffffff is
+      1.35:1, and WCAG 2.4.11 wants 3:1. Real GOV.UK never uses the yellow on
+      its own either, it always pairs it with a black edge. The 2px black ring
+      below is that edge, so the indicator now clears 3:1 on white and cream
+      while staying legible on black, green and blue. */
+@layer base {
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 3px solid var(--govuk-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--govuk-black);
+  }
 }
 
 /* ---- Hero red accent ---- */
@@ -1375,9 +1393,13 @@ details[open] .faq-answer {
     opacity: 0;
   }
 }
+/* The /me tabs sit on the cream half, so the yellow outline cannot be the only
+   thing carrying focus there (1.20:1 on white). Same black edge as the global
+   rule, and the raw #fd0 is now the token it always meant to be. */
 .me-tabs .pix-tab:focus-visible {
-  outline: 3px solid #fd0;
+  outline: 3px solid var(--color-pix-yellow);
   outline-offset: 0;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 /* …restoring the Embassy half: the staggered pixel wash on hover. The
@@ -2270,6 +2292,12 @@ body.menu-open .mobile-menu-btn {
 .pix-on-cream .pix-tag {
   color: rgba(0, 0, 0, 0.7);
 }
+/* The block above recolours .pix-link for the cream ground but left its focus
+   ring on the void-side yellow, which is 1.20:1 there. Green carries the
+   linkage and clears 4.99:1 on cream, so the ring follows the link. */
+.pix-on-cream .pix-link:focus-visible {
+  outline-color: var(--color-pix-purple);
+}
 
 /* …except inside dark pix-card panels, which keep the void-side styles */
 .pix-on-cream .pix-card .pix-link {
@@ -3065,8 +3093,13 @@ body.menu-open .mobile-menu-btn {
 .jrnl-body::placeholder {
   color: rgba(36, 26, 14, 0.4);
 }
+/* This was `outline: none` with nothing in its place, so the journal editor
+   had no focus indicator at all. It is a borderless textarea on the cream
+   sheet, so the indicator has to be drawn rather than removed. */
 .jrnl-body:focus-visible {
-  outline: none;
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 .jrnl-body--read {
   min-height: 168px;

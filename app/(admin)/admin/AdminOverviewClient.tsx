@@ -83,6 +83,16 @@ export default function AdminOverviewClient({
 
   return (
     <div className="space-y-6">
+      {/* This page had no heading at all, so it was the one console route
+          without an h1 (the hand-rolled raffle heading was the only other).
+          Matches PageHeader's type so switching Overview -> a sub-page does not
+          change the h1 size. */}
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          Passport orders across every organisation you can see.
+        </p>
+      </div>
       <div className="ml-1 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 sm:ml-2">
         {statCards.map((card) => (
           <Card key={card.label} className="gap-0 py-4">

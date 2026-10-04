@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { generateApiKeyWithHash, ROLE_LABEL } from "@/lib/org";
+import { generateApiKeyWithHash, hasPIIAccess, ROLE_LABEL } from "@/lib/org";
 import { getYSWSContext } from "@/lib/ysws-context";
 import ListCard from "@/components/console/list-card";
 import StageChartCard, {
@@ -96,12 +96,39 @@ export default async function DashboardPage({
   const view =
     params.view === "orders" || params.view === "api" ? params.view : "overview";
 
+  // `context.role` is the caller's role: the page is reachable at ORGANIZER (the
+  // layout gates it) and PII is deliberately narrower than that.
+  const canViewPII = hasPIIAccess(context.role);
+
+  // `user.name` is the account holder's legal name, so it is selected only for
+  // a superadmin: the rows below go to a client component, which means a name
+  // fetched-then-masked would still be shipped in the RSC payload. An organizer
+  // or admin still gets the email fallback on the "created by" column.
   const record = await prisma.ySWS.findUnique({
     where: { id: activeYSWS.yswsId },
     include: {
       orders: {
         orderBy: { createdAt: "desc" },
-        include: { user: { select: { name: true, email: true } } },
+        // `select`, not `include`: `recipientName` is the legal name printed on
+        // the passport, so it is fetched only for a superadmin. The rows below
+        // go to a client component, which means a name fetched-then-masked
+        // would still ship in the RSC payload. An organizer gets the email
+        // instead, which is the identifier they match on anyway.
+        select: {
+          id: true,
+          totalQuantity: true,
+          currentState: true,
+          note: true,
+          createdAt: true,
+          recipientEmail: true,
+          ...(canViewPII ? { recipientName: true } : { recipientName: false }),
+          user: {
+            select: {
+              ...(canViewPII ? { name: true } : { name: false }),
+              email: true,
+            },
+          },
+        },
       },
     },
   });
@@ -130,15 +157,28 @@ export default async function DashboardPage({
     NEEDS_ATTENTION_STATES.includes(o.currentState),
   );
 
+  // Prisma omits columns selected as `false`, so on the non-PII branch `name`
+  // is absent from the result type. Read it as nullable data instead, which
+  // collapses "withheld" into the same email fallback the render already had.
+  const createdByName = (u: (typeof orderList)[number]["user"]) =>
+    (u as { name?: string | null } | null)?.name ?? null;
+
+  // Same story for `recipientName`: absent from the result type on the
+  // non-superadmin branch, so read it as nullable data. A null here collapses
+  // into the email fallback the render already had, which is what an
+  // organiser wants to see anyway.
+  const recipientNameOf = (o: (typeof orderList)[number]) =>
+    (o as { recipientName?: string | null }).recipientName ?? null;
+
   const orderRows = orderList.map((o) => ({
     id: o.id,
-    recipientName: o.recipientName,
+    recipientName: recipientNameOf(o),
     recipientEmail: o.recipientEmail,
     currentState: o.currentState,
     totalQuantity: o.totalQuantity,
     createdAt: o.createdAt.toISOString(),
     note: o.note,
-    createdBy: o.user?.name ?? o.user?.email ?? null,
+    createdBy: createdByName(o.user) ?? o.user?.email ?? null,
   }));
 
   const stageCounts = new Map<string, number>();
@@ -255,7 +295,7 @@ export default async function DashboardPage({
           viewAllHref={q("orders")}
           rows={needsAttention.slice(0, 6).map((o) => ({
             id: o.id,
-            title: o.recipientName ?? o.recipientEmail ?? "Unnamed",
+            title: recipientNameOf(o) ?? o.recipientEmail ?? "Unnamed",
             subtitle: o.recipientEmail ?? undefined,
             meta: dateLabel(o.createdAt.toISOString()),
           }))}

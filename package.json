@@ -13,7 +13,9 @@
     "ari:sync": "bun scripts/sync-ari.ts",
     "push:unified": "bun scripts/push-unified.ts",
     "settle:approved": "bun scripts/settle-approved.ts",
-    "retention": "bun scripts/run-retention.ts"
+    "retention": "bun scripts/run-retention.ts",
+    "seed": "bun prisma/seed.ts",
+    "set-superadmin": "bun set-superadmin.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
@@ -33,7 +35,7 @@
     "ioredis": "^6.0.0",
     "lucide-react": "^1.41.0",
     "motion": "^13.1.0",
-    "next": "16.3.5",
+    "next": "16.3.8",
     "next-auth": "^5.0.0-beta.32",
     "pg": "^8.23.0",
     "pino": "^10.3.1",
@@ -58,13 +60,15 @@
     "@types/react-dom": "^19",
     "@types/three": "^0.186.0",
     "eslint": "^10",
-    "eslint-config-next": "16.3.5",
+    "eslint-config-next": "16.3.8",
     "shadcn": "^4.21.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   },
   "overrides": {
     "mysql2": "^3.24.4",
-    "deepmerge-ts": "^8.0.2"
+    "deepmerge-ts": "^8.0.2",
+    "brace-expansion": "^5.0.12",
+    "fast-uri": "^3.1.8"
   }
 }

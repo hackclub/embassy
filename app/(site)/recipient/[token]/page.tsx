@@ -105,11 +105,23 @@ export default async function RecipientRootPage({
     recipient.emergencyContact ? "emergency" : null,
   ].filter(Boolean) as StepKey[];
 
+  const steps = STEPS.map((s) => ({
+    ...s,
+    // The hrefs used to be the bare site-root paths "/name", "/email" and so
+    // on, so every completed and current step in the tracker navigated the
+    // recipient out of their token flow and into a 404. Built from the token
+    // instead. ("./name" would not have worked either: the URL has no trailing
+    // slash, so it resolves to /recipient/name.)
+    href: `/recipient/${token}/${s.step}`,
+  }));
+
   return (
     <RecipientLayout order={order} token={token}>
-      <RecipientProgressTracker steps={STEPS} completedSteps={completedSteps as StepKey[]} currentStep={null} />
-      <div className="govuk-grid-row">
-        <div className="govuk-grid-column-two-thirds">
+      <RecipientProgressTracker steps={steps} completedSteps={completedSteps as StepKey[]} currentStep={null} />
+      {/* These two GOV.UK grid classes were never defined in globals.css, so
+          both were silently inert and the step rendered full width. */}
+      <div className="grid gap-6 md:grid-cols-3">
+        <div className="md:col-span-2">
           <RecipientStep
             token={token}
             order={order}

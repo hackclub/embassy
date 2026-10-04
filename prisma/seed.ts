@@ -9,6 +9,18 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
+// Matches randomApiKey()/API_KEY_PREFIX_LEN in lib/org.ts, which is what
+// resolveAPIKeyContext() expects to find in `apiKeyPrefix` / `apiKeyDisplay`.
+// Duplicated rather than imported because lib/org.ts pulls in auth()/Next
+// request-scoped modules that a standalone CLI script cannot load.
+const API_KEY_PREFIX_LEN = 8;
+
+function randomHex(bytes: number): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("");
+}
+
 async function main() {
   if (process.env.NODE_ENV === "production" && process.env.FORCE_SEED !== "1") {
     console.error("Refusing to seed a production database (set FORCE_SEED=1 to override).");
@@ -29,6 +41,29 @@ async function main() {
   });
   console.log(`Organization created/updated: ${org.name}`);
 
+  // The YSWS API key is generated fresh at seed time and only its Argon2 hash
+  // is stored. It used to be the repo-known literal "wom_dev_key_placeholder"
+  // with isActive: true, which meant anyone who could read the repo could
+  // authenticate against every seeded environment.
+  //
+  // It is also created INACTIVE: a seeded key is a development credential and
+  // should be an explicit, audited act to enable it, not a side effect of
+  // running the seed. Rotate/activate it from the admin UI.
+  const newApiKey = `wom_${randomHex(24)}`;
+
+  // Print the plaintext exactly once, and only when the row is actually being
+  // created — re-running the seed must not rotate the key out from under a
+  // developer who already stored it (upsert below uses `update: {}`).
+  const existingYsws = await prisma.ySWS.findUnique({ where: { slug: "hackclub" } });
+  if (!existingYsws) {
+    console.log("");
+    console.log("  ┌─ YSWS API key (shown ONCE — store it now) ─────────────");
+    console.log(`  │  ${newApiKey}`);
+    console.log("  │  Seeded INACTIVE. Enable it from the admin UI when needed.");
+    console.log("  └─────────────────────────────────────────────────────────");
+    console.log("");
+  }
+
   const upsertYSWS = async (prisma: PrismaClient) => {
     return prisma.ySWS.upsert({
       where: { slug: "hackclub" },
@@ -36,14 +71,15 @@ async function main() {
       create: {
         name: "Hack Club Summer",
         slug: "hackclub",
-        apiKeyHash: await hash("wom_dev_key_placeholder", {
+        apiKeyHash: await hash(newApiKey, {
           memoryCost: 19456,
           timeCost: 2,
           outputLen: 32,
           parallelism: 1,
         }),
-        apiKeyDisplay: "dev_key",
-        isActive: true,
+        apiKeyPrefix: newApiKey.slice(0, API_KEY_PREFIX_LEN),
+        apiKeyDisplay: newApiKey.slice(-4),
+        isActive: false,
         orgId: org.id,
       },
     });
@@ -118,9 +154,7 @@ async function main() {
       createdFrom: "seed",
       recipientName: "John Doe",
       recipientEmail: "john.doe@example.com",
-      recipientToken: Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-        b.toString(16).padStart(2, "0")
-      ).join(""),
+      recipientToken: randomHex(32),
       createdByUserId: organizer.id,
       recipients: {
         create: {
@@ -206,6 +240,7 @@ async function main() {
   console.log(`  Organizer: ${organizerEmail} (ORGANIZER)`);
   console.log(`  Participant: ${participantEmail} (PARTICIPANT)`);
   console.log("  Superadmin: sign in once, then SUPERADMIN_EMAILS grants the role.");
+  console.log("  YSWS API key: seeded inactive — enable it from the admin UI.");
   console.log("\nNext steps:");
   console.log("  1. Run 'bun run dev' to start development server");
   console.log("  2. Visit http://localhost:3000");

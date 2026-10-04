@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentUserWithRole, hasRole, ROLE_LABEL } from "@/lib/org";
+import { prisma } from "@/lib/prisma";
 import { getYSWSContext } from "@/lib/ysws-context";
 import {
   Sidebar,
@@ -32,6 +33,7 @@ import YSWSSwitcher from "./ysws-switcher";
 import NewOrderButton from "./new-order-button";
 import UserMenu from "@/components/console/user-menu";
 import SegmentBreadcrumb from "@/components/console/segment-breadcrumb";
+import { ToastProvider } from "@/components/console/toaster";
 import SignInButton from "@/components/auth/sign-in-button";
 
 export const metadata = {
@@ -80,8 +82,16 @@ export default async function DashboardLayout({
 
   const activeUser = user;
   const activeContext = context;
-  const displayName = activeUser.name ?? activeUser.email ?? "Organizer";
-  const initials = displayName
+  // Only the caller's own handle: the header shows a person their own name,
+  // which is in scope, but the community handle is what staff recognise and it
+  // is not PII. `activeUser.name` is the legal name and stays the fallback.
+  const selfProfile = await prisma.user.findUnique({
+    where: { id: activeUser.id },
+    select: { displayName: true },
+  });
+  const selfLabel =
+    selfProfile?.displayName ?? activeUser.name ?? activeUser.email ?? "Organizer";
+  const initials = selfLabel
     .split(/\s+/)
     .map((part: string) => part[0])
     .filter(Boolean)
@@ -90,17 +100,23 @@ export default async function DashboardLayout({
     .toUpperCase();
 
   return (
-    <SidebarProvider>
+    <ToastProvider>
+      <SidebarProvider>
       <Sidebar collapsible="icon">
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-hc-blue text-white">
+                {/* bg-hc-blue (#01bbff) is not in the palette and put white on
+                    it at 2.20:1. bg-primary is the console's own near-black,
+                    which is what the primary Button already uses. */}
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <span className="font-hc text-sm leading-none">E</span>
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-hc text-base text-hc-red">Embassy</span>
+                  <span className="font-hc text-base text-foreground">
+                    Embassy
+                  </span>
                   <span className="text-xs text-muted-foreground">
                     Organizer dashboard
                   </span>
@@ -133,7 +149,7 @@ export default async function DashboardLayout({
         </SidebarContent>
         <SidebarFooter>
           <UserMenu
-            name={displayName}
+            name={selfLabel}
             email={activeUser.email ?? undefined}
             role={ROLE_LABEL[activeContext.role]}
             initials={initials}
@@ -180,8 +196,15 @@ export default async function DashboardLayout({
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
+        {/* min-w-0 so a wide table scrolls inside its own overflow container
+            instead of setting the min width of the page, same reasoning as the
+            admin layout. TableCell is whitespace-nowrap, so the orders list
+            overflowed the viewport on phones without this. */}
+        <main id="main-content" className="min-w-0 flex-1 p-4 md:p-6 lg:p-8">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
+    </ToastProvider>
   );
 }

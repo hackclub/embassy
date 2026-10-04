@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole, isSuperadminEmail } from "@/lib/org";
+import { hasPIIAccess, hasRole, isSuperadminEmail } from "@/lib/org";
+import { requireAdminPage } from "@/lib/guards";
 import { redirect } from "next/navigation";
 import { ROLE_LABEL, Role } from "@/lib/org";
 import { getBalance, getTransactionHistory } from "@/lib/services/credits.service";
@@ -45,16 +46,31 @@ export default async function AdminUserDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
+  const user = await requireAdminPage();
   const { id } = await params;
 
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
+  // `requireAdminPage()` clears the ADMIN bar. A user's legal name is a
+  // separate, higher tier — SUPERADMIN only.
+  const canViewPII = hasPIIAccess(user.role);
 
+  // Explicit `select`, not `include`.
+  //
+  // A bare `include` fetches every User column — firstName, lastName,
+  // birthdate, all six address columns, verificationStatus, yswsEligible and
+  // both encrypted provider tokens — for any admin who guessed a cuid. None of
+  // it is rendered here. The nested order lists had the same problem: `include`
+  // there pulled `recipientToken`/`recipientTokenHash` per order.
   const targetUser = await prisma.user.findUnique({
     where: { id },
-    include: {
+    select: {
+      id: true,
+      ...(canViewPII ? { name: true } : { name: false }),
+      email: true,
+      emailVerified: true,
+      role: true,
+      slackId: true,
+      hcaId: true,
+      createdAt: true,
       orgs: { include: { org: { select: { name: true, slug: true, id: true } } } },
       organizerYSWSes: {
         include: {
@@ -65,7 +81,12 @@ export default async function AdminUserDetailPage({
       createdOrders: {
         orderBy: { createdAt: "desc" },
         take: 10,
-        include: {
+        select: {
+          id: true,
+          ...(canViewPII ? { recipientName: true } : { recipientName: false }),
+          status: true,
+          currentState: true,
+          createdAt: true,
           org: { select: { name: true, id: true } },
           ysws: { select: { name: true, id: true } },
         },
@@ -73,7 +94,14 @@ export default async function AdminUserDetailPage({
       receivedOrders: {
         orderBy: { createdAt: "desc" },
         take: 10,
-        include: {
+        select: {
+          id: true,
+          // `recipientName` is deliberately not selected here: this table
+          // renders id/YSWS/state/date only, so fetching the maker's legal name
+          // would put it in the payload for no reason.
+          status: true,
+          currentState: true,
+          createdAt: true,
           org: { select: { name: true, id: true } },
           ysws: { select: { name: true, id: true } },
         },
@@ -85,8 +113,13 @@ export default async function AdminUserDetailPage({
     redirect("/admin/users");
   }
 
-  const displayName =
-    targetUser.name ?? targetUser.email ?? "User";
+  // The conditional select makes the result a union in which `name` is absent
+  // on the non-PII branch; coerce once so the rest reads as nullable data and a
+  // null here already means "withheld".
+  const legalName = (targetUser as { name?: string | null }).name ?? null;
+
+  // An admin gets the email as the heading rather than a withheld name.
+  const displayName = legalName ?? targetUser.email ?? "User";
   const initials = displayName
     .split(/\s+/)
     .map((part: string) => part[0])
@@ -353,6 +386,9 @@ export default async function AdminUserDetailPage({
                       key: "recipient",
                       header: "Recipient",
                       render: (o: (typeof targetUser.createdOrders)[number]) =>
+                        // Withheld names arrive as undefined from the select
+                        // above, so this collapses to the same "—" as a recipient
+                        // who never gave one.
                         o.recipientName ?? "—",
                     },
                     {

@@ -20,7 +20,11 @@ export interface MirrorTableConfig {
 }
 
 const PII_COLUMNS: Record<string, string[]> = {
-  Users: ["name", "email", "image", "slackId", "hcaId", "hackatimeUid", "lapseUid", "firstName", "lastName"],
+  // "name"/"firstName"/"lastName" left this list along with the columns
+  // themselves: the Users mirror no longer carries a legal name. `displayName`
+  // takes `name`'s place here so the default no-PII mirror still withholds every
+  // human-readable identifier, opt-in included.
+  Users: ["email", "displayName", "image", "slackId", "hcaId", "hackatimeUid", "lapseUid"],
   Orders: ["recipientName", "recipientEmail"],
   "Shop Orders": ["user"],
   Submissions: ["user", "noteForReviewer", "reviewedBy", "hackatimeUid"],
@@ -89,10 +93,13 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     table: "Users",
     fields: [
       id,
-      { name: "name", type: "string" },
+      // `displayName` only. The mirror used to carry `name`, `firstName` and
+      // `lastName`, which are the HCA legal-name claims — pushed to a third
+      // party and readable by everyone with the base. They are never needed
+      // here: the mirror is an operational copy, and legal identity reaches
+      // YSWS through the Unified submission push instead.
+      { name: "displayName", type: "string" },
       { name: "email", type: "string" },
-      { name: "firstName", type: "string" },
-      { name: "lastName", type: "string" },
       { name: "verificationStatus", type: "string" },
       { name: "yswsEligible", type: "boolean" },
       { name: "role", type: "string" },
@@ -110,14 +117,12 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     ],
     rows: async () => {
       const users = await prisma.user.findMany({
-        select: { id: true, name: true, email: true, firstName: true, lastName: true, verificationStatus: true, yswsEligible: true, role: true, slackId: true, hcaId: true, hackatimeUid: true, hackatimeLinkedAt: true, lapseUid: true, lapseLinkedAt: true, image: true, creditsBalance: true, emailVerified: true, createdAt: true, updatedAt: true },
+        select: { id: true, displayName: true, email: true, verificationStatus: true, yswsEligible: true, role: true, slackId: true, hcaId: true, hackatimeUid: true, hackatimeLinkedAt: true, lapseUid: true, lapseLinkedAt: true, image: true, creditsBalance: true, emailVerified: true, createdAt: true, updatedAt: true },
       });
       return users.map((u) => ({
         id: u.id,
-        name: u.name ?? null,
+        displayName: u.displayName ?? null,
         email: u.email ?? null,
-        firstName: u.firstName ?? null,
-        lastName: u.lastName ?? null,
         verificationStatus: u.verificationStatus ?? null,
         yswsEligible: u.yswsEligible ?? null,
         role: u.role,

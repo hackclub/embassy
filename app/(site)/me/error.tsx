@@ -25,8 +25,8 @@ export default function MeError({
       <h1 className="font-pixel-hackers noselect text-3xl leading-tight text-black">
         Something broke on this page
       </h1>
-      <p className="mx-auto mt-4 max-w-md text-pix-ink/70">
-        Your projects and submissions are safe — this is a display problem, not a
+      <p className="mx-auto mt-4 max-w-md text-govuk-text-muted">
+        Your projects and submissions are safe, this is a display problem, not a
         lost submission. Try again, and if it keeps happening the project may
         have been submitted without confirmation.
       </p>
@@ -35,7 +35,7 @@ export default function MeError({
         <PixelButton href="/me">Back to my projects</PixelButton>
       </div>
       {error.digest && (
-        <p className="mt-8 font-inconsolata text-xs text-pix-ink/40">
+        <p className="mt-8 font-inconsolata text-xs text-govuk-text-muted">
           Reference: {error.digest}
         </p>
       )}

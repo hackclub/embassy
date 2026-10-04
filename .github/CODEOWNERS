@@ -1,0 +1,39 @@
+# CODEOWNERS — https://docs.github.com/articles/about-code-owners
+#
+# Every path below is a supply-chain or privilege boundary: a change to it can
+# execute code in CI, change what the container runs, grant the app database
+# rights it should not have, or silently widen what the app trusts. Two
+# reviewers are listed so no single account can both push one of these and be
+# the only approver.
+#
+# ACTION REQUIRED (CODEOWNERS alone is not enforcement):
+#   1. Confirm the owners below have push access to hackclub/embassy. GitHub
+#      silently ignores an owner it cannot resolve, which turns these rules
+#      into a no-op — if you have no push access, add yourself.
+#   2. In Settings -> Branches -> branch protection for `main`, enable
+#      "Require a pull request" AND set "Require approvals" to 2. Without that
+#      setting, a CODEOWNERS review request is advisory only.
+#   3. Consider replacing these individual handles with a
+#      @hackclub/embassy-maintainers team so onboarding does not require
+#      editing this file.
+
+# --- CI / automation: can execute attacker-influenced code ------------------
+/.github/                        @cloudglides @DragonSenseiGuy
+/.github/workflows/              @cloudglides @DragonSenseiGuy
+/.github/CODEOWNERS              @cloudglides @DragonSenseiGuy
+
+# --- Dependency resolution: decides what code runs ---------------------------
+/bun.lock                        @cloudglides @DragonSenseiGuy
+/package.json                    @cloudglides @DragonSenseiGuy
+
+# --- Build & runtime environment --------------------------------------------
+/Dockerfile                      @cloudglides @DragonSenseiGuy
+/flake.nix                       @cloudglides @DragonSenseiGuy
+/flake.lock                      @cloudglides @DragonSenseiGuy
+
+# --- Database: schema + migration history is a privilege boundary -----------
+/prisma/schema.prisma            @cloudglides @DragonSenseiGuy
+/prisma/migrations/              @cloudglides @DragonSenseiGuy
+
+# --- Secret handling --------------------------------------------------------
+/lib/env.ts                      @cloudglides @DragonSenseiGuy

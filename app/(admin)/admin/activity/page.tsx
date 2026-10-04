@@ -1,14 +1,9 @@
+import { requireSuperadminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
-import { redirect } from "next/navigation";
 import AdminActivityClient from "./ActivityClient";
 
 export default async function AdminActivityPage() {
-  const user = await getCurrentUserWithRole();
-
-  if (!user || !hasRole(user.role, "SUPERADMIN")) {
-    redirect("/admin");
-  }
+  const user = await requireSuperadminPage();
 
   const logs = await prisma.auditLog.findMany({
     orderBy: { createdAt: "desc" },

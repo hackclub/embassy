@@ -12,13 +12,19 @@ import BuyItemForm from "./BuyItemForm";
 const ACTIVE_STATES = ["DELIVERED", "CANCELLED", "ERROR"];
 
 function PixStatusBadge({ variant }: { variant: StatusVariant }) {
+  /* This badge used to pick pix-yellow / pix-magenta / pix-lilac by hand. On the
+     shop's white cards that was 1.20:1, 3.43:1 and 1.61:1 respectively, so the
+     three states a buyer most needs to tell apart were the three hardest to
+     read, and the "Unknown" fallback was cream on white at 1.02:1. The
+     --color-status-* pairs in globals.css are built for this and clear AA on
+     their own tinted backgrounds, so the four cases map straight onto them. */
   const cls = ["delivered", "active"].includes(variant)
-    ? "border-pix-yellow text-pix-yellow"
+    ? "border-status-success-border bg-status-success-bg text-status-success-fg"
     : ["cancelled", "error", "inactive"].includes(variant)
-      ? "border-pix-magenta text-pix-magenta"
+      ? "border-status-danger-border bg-status-danger-bg text-status-danger-fg"
       : ["in-progress", "ready", "pending", "awaiting"].includes(variant)
-        ? "border-pix-lilac text-pix-lilac"
-        : "border-pix-ink/40 text-pix-ink/50";
+        ? "border-status-info-border bg-status-info-bg text-status-info-fg"
+        : "border-status-neutral-border bg-status-neutral-bg text-status-neutral-fg";
   const labels: Record<StatusVariant, string> = {
     awaiting: "Awaiting details",
     "in-progress": "In progress",

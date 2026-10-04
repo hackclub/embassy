@@ -121,21 +121,29 @@ describe("enabledMirrorTables PII policy", () => {
     process.env.AIRTABLE_MIRROR_PII = original;
   });
 
-  it("drops email/name columns by default", () => {
+  it("drops email/handle columns by default", () => {
     process.env.AIRTABLE_MIRROR_PII = "";
     const users = enabledMirrorTables().find((t) => t.table === "Users")!;
     const names = users.fields.map((f) => f.name);
     expect(names).not.toContain("email");
-    expect(names).not.toContain("name");
+    expect(names).not.toContain("displayName");
     expect(names).toContain("role"); // operational column kept
   });
 
-  it("keeps PII columns when explicitly opted in", () => {
+  // The opt-in flag restores email and the community handle. It does NOT
+  // restore a legal name: the Users mirror no longer carries `name`,
+  // `firstName` or `lastName` at all, because those are HCA legal-name claims
+  // and this is a third-party base. Legal identity reaches YSWS through the
+  // Unified submission push, not the mirror.
+  it("keeps email and the community handle when opted in, but never a legal name", () => {
     process.env.AIRTABLE_MIRROR_PII = "true";
     const users = enabledMirrorTables().find((t) => t.table === "Users")!;
     const names = users.fields.map((f) => f.name);
     expect(names).toContain("email");
-    expect(names).toContain("name");
+    expect(names).toContain("displayName");
+    for (const legal of ["name", "firstName", "lastName"]) {
+      expect(names).not.toContain(legal);
+    }
   });
 
   // Regression: rebuilding the config field-by-field dropped `pruneStale`, and
@@ -171,7 +179,7 @@ describe("enabledMirrorTables PII policy", () => {
   it("drops every known PII column when mirroring is off", () => {
     process.env.AIRTABLE_MIRROR_PII = "";
     const mustDrop: Record<string, string[]> = {
-      Users: ["name", "email", "slackId", "hcaId", "hackatimeUid", "firstName", "lastName"],
+      Users: ["email", "displayName", "slackId", "hcaId", "hackatimeUid"],
       Orders: ["recipientName", "recipientEmail"],
       "Shop Orders": ["user"],
       Submissions: ["user", "noteForReviewer", "reviewedBy", "hackatimeUid"],

@@ -14,10 +14,14 @@ export default function RecipientLayout({ children, order }: RecipientLayoutProp
 
   return (
     <div className="min-h-screen bg-govuk-white">
-      <header className="bg-hc-blue text-white py-6">
+      {/* This band was bg-hc-blue (#01bbff), which is not in the palette at all
+          and put white on it at 2.20:1, so the org name sat at 1.80:1. Black is
+          the token the design system already uses for a solid band (see
+          .govuk-panel) and clears both easily. */}
+      <header className="bg-govuk-black py-6 text-govuk-white">
         <div className="mx-auto max-w-2xl px-4">
           <h1 className="text-2xl font-bold">Hack Club Passport</h1>
-          <p className="mt-1 text-white/80 text-sm">{yswsName}</p>
+          <p className="mt-1 text-sm text-govuk-grey-2">{yswsName}</p>
         </div>
       </header>
 

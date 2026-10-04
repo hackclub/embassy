@@ -1,11 +1,12 @@
 import type { EmailSendOptions } from "../send";
+import { fetchWithTimeout } from "@/lib/http";
 
 const MAILPIT_API = process.env.MAILPIT_URL ?? "http://127.0.0.1:8025";
 
 export async function sendMailpit(
   opts: EmailSendOptions
 ): Promise<{ id: string }> {
-  const res = await fetch(`${MAILPIT_API}/api/v1/send`, {
+  const res = await fetchWithTimeout(`${MAILPIT_API}/api/v1/send`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

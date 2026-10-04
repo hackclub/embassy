@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildUnifiedFields, calculateAge, type UnifiedFinalInput } from "./unified";
+import { buildUnifiedFields, calculateAge, checkProjectUrl, isBlank, type UnifiedFinalInput } from "./unified";
 
 const base: UnifiedFinalInput = {
   email: "heidi@example.test",
@@ -137,8 +137,62 @@ describe("buildUnifiedFields", () => {
 });
 
 describe("calculateAge", () => {
-  it("matches the automation script's birthday math", () => {
+  it("is stable across host timezones", () => {
+    // Local-time getters made this 18 for any host west of UTC, which silently
+    // skipped the age-override requirement for a submitter turning 19 that day.
+    expect(calculateAge(new Date("2007-06-15T00:00:00Z"), new Date("2026-06-15T00:00:00Z"))).toBe(19);
     expect(calculateAge(new Date("2010-06-15T00:00:00Z"), new Date("2026-06-14T00:00:00Z"))).toBe(15);
     expect(calculateAge(new Date("2010-06-15T00:00:00Z"), new Date("2026-06-15T00:00:00Z"))).toBe(16);
+  });
+
+  it("does not age someone up a day early", () => {
+    const dob = new Date("2013-05-10T00:00:00Z");
+    expect(calculateAge(dob, new Date("2026-05-09T23:59:59Z"))).toBe(12);
+    expect(calculateAge(dob, new Date("2026-05-10T00:00:00Z"))).toBe(13);
+  });
+});
+
+describe("isBlank", () => {
+  it("treats a stringified null as missing", () => {
+    // 42% of `github_username` values in the live Unified DB are "null".
+    expect(isBlank("null")).toBe(true);
+    expect(isBlank("NULL")).toBe(true);
+    expect(isBlank("  null  ")).toBe(true);
+    expect(isBlank(undefined)).toBe(true);
+    expect(isBlank("")).toBe(true);
+  });
+
+  it("treats an empty attachment array as missing", () => {
+    // `[]` is truthy, so a bare `!value` required-field check passes it.
+    expect(isBlank([])).toBe(true);
+    expect(isBlank([{ url: "x" }])).toBe(false);
+  });
+
+  it("does not swallow legitimate values", () => {
+    expect(isBlank("NA")).toBe(false); // Namibia
+    expect(isBlank("0")).toBe(false);
+    expect(isBlank(0)).toBe(false);
+  });
+});
+
+describe("checkProjectUrl", () => {
+  it("normalises a scheme-less URL", () => {
+    const r = checkProjectUrl("github.com/hackclub/demo", "Code URL");
+    expect(r.ok && r.url).toBe("https://github.com/hackclub/demo");
+  });
+
+  it("trims stray whitespace", () => {
+    const r = checkProjectUrl("  https://demo.example.test/  ", "Playable URL");
+    expect(r.ok && r.url).toBe("https://demo.example.test/");
+  });
+
+  it("refuses a local file path submitted as a public demo", () => {
+    const r = checkProjectUrl("file:///C:/Users/x/index.html", "Playable URL");
+    expect(r.ok).toBe(false);
+  });
+
+  it("refuses junk that survives a scheme prefix", () => {
+    expect(checkProjectUrl("null", "Code URL").ok).toBe(false);
+    expect(checkProjectUrl("localhost", "Code URL").ok).toBe(false);
   });
 });

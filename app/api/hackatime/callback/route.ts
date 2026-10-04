@@ -6,13 +6,27 @@ import {
   getBaseUrl,
   HackatimeAlreadyLinkedException,
   linkUser,
+  logLinkRejection,
+  readBoundState,
   stateCookieName,
 } from "@/lib/hackatime";
+import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
-function redirectTo(request: NextRequest, status: string): NextResponse {
+function redirectTo(status: string): NextResponse {
   const res = NextResponse.redirect(new URL(`/me?hackatime=${status}`, getBaseUrl()));
   res.cookies.delete(stateCookieName());
   return res;
+}
+
+/** Every refusal is logged and persisted: these statuses are otherwise the
+ * only trace of a CSRF'd link attempt or an account-takeover probe. */
+async function reject(
+  request: NextRequest,
+  status: string,
+  userId: string,
+): Promise<NextResponse> {
+  await logLinkRejection({ provider: "hackatime", userId, reason: status, request });
+  return redirectTo(status);
 }
 
 export async function GET(request: NextRequest) {
@@ -23,44 +37,58 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const rl = await rateLimit(request, RATE_LIMITS.auth);
+  if (!rl.allowed) {
+    return createRateLimitResponse(rl, "Too many link attempts — try again in a few minutes.");
+  }
+
   const params = request.nextUrl.searchParams;
   const code = params.get("code");
   const state = params.get("state");
-  const expectedState = request.cookies.get(stateCookieName())?.value;
+  const bound = readBoundState(request.cookies.get(stateCookieName())?.value);
 
-  if (!state || !expectedState || state !== expectedState) {
-    return redirectTo(request, "state_mismatch");
+  if (!state || !bound || state !== bound.state) {
+    return reject(request, "state_mismatch", user.id);
+  }
+
+  // The state cookie outlives the session that created it (it has its own 10
+  // minute TTL). On a shared browser, a flow one maker started and abandoned
+  // would otherwise resolve against whoever is signed in when the provider
+  // redirect lands, binding the first maker's Hackatime to the second's
+  // account. The state must belong to *this* session.
+  if (bound.userId !== user.id) {
+    return reject(request, "state_mismatch", user.id);
   }
 
   if (params.get("error") || !code) {
-    return redirectTo(request, "denied");
+    return redirectTo("denied");
   }
 
   const token = await exchangeCodeForToken(code);
   if (!token) {
-    return redirectTo(request, "token_error");
+    return reject(request, "token_error", user.id);
   }
 
   const me = await fetchMe(token.access_token);
   if (!me) {
-    return redirectTo(request, "token_error");
+    return reject(request, "token_error", user.id);
   }
 
   // Only link accounts matching the user's verified email.
   const userEmail = user.email?.toLowerCase().trim();
   const meEmails = me.emails.map((e) => e.toLowerCase().trim());
   if (!userEmail || !meEmails.includes(userEmail)) {
-    return redirectTo(request, "email_mismatch");
+    return reject(request, "email_mismatch", user.id);
   }
 
   try {
     await linkUser(user.id, String(me.id), token, me.github_username ?? null);
   } catch (e) {
     if (e instanceof HackatimeAlreadyLinkedException) {
-      return redirectTo(request, "already_linked");
+      return reject(request, "already_linked", user.id);
     }
-    return redirectTo(request, "token_error");
+    return reject(request, "token_error", user.id);
   }
 
-  return redirectTo(request, "linked");
+  return redirectTo("linked");
 }

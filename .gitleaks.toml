@@ -8,6 +8,12 @@ paths = [
 # Only known, deliberately-fake values — no broad "test/example" or whole-file
 # path exemptions (those hid real secrets from the scanner).
 regexes = [
+  # Kept even though the seed no longer emits `wom_dev_key_placeholder` and
+  # .env.example no longer ships the AUTH_SECRET literal. Both still appear in
+  # tracked source as documentation of the vulnerability itself (the lib/env.ts
+  # JSDoc, the lib/env.test.ts regression test, a prisma/seed.ts comment), so
+  # deleting these entries would make the scanner flag our own write-up. These
+  # were never secrets; the allowlist stays narrow on purpose.
   "generate-with-openssl-rand-base64-32",
   "wom_dev_key_placeholder",
   "dev-only-not-for-prod-change-me",

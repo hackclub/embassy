@@ -12,7 +12,17 @@ import { Button } from "@/components/ui/button";
 
 type OrganizerRow = {
   id: string;
-  user: { id: string; name: string | null; email: string | null; role: string };
+  user: {
+    id: string;
+    /**
+     * Legal name, and PII: the query above only selects it for a superadmin
+     * caller, so it is null here for everyone else and the Name column falls
+     * through to the email. Do not widen that select without re-checking.
+     */
+    name: string | null;
+    email: string | null;
+    role: string;
+  };
   org: { id: string; name: string };
   role: string;
 };
