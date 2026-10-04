@@ -294,6 +294,10 @@ at submit time and written verbatim. That is what upstream said, not what anyone
 decided.
 
 *Decision:* pay out `approved_hours`, falling back to our snapshot when absent.
+*(Confirmed later against the Ari docs: `approved_hours` is the total approved for
+that ship **after** deflation — their own example pairs `approved_hours: 33` with
+`deflation_reason: "Cut from 35h to 33h"`. So this decision was right, for a
+sharper reason than the one recorded here at the time. See Q23.)*
 *And* store the two separately, in a new nullable `ariApprovedHours`, rather than
 overwriting `hackatimeHours` — overwriting would destroy the discrepancy that
 makes a deflated award auditable, and `hackatimeHours` is also the number Unified

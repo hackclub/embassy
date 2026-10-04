@@ -626,39 +626,48 @@ Two things deliberately remain:
 Neither blocks anything. Both are on the record so the state is not mistaken for
 "done".
 
-## Q23. Is Ari's `approved_hours` a project total or a per-submission delta? **Blocks a money-path change.**
+## Q23. ~~Is Ari's `approved_hours` a project total or a per-submission delta?~~ **RESOLVED — it is per-ship, post-deflation. Our code is already correct.**
 
-**Found by reading `hackclub/beest`, not our own code.** beest is public, runs
-beest.hackclub.com, and has a real Airtable→Unified push — the closest thing to a
-reference implementation of what we do.
+**Answered from the Ari docs** (read via a logged-in browser; the SDK types say
+only `approved_hours?: number` and never define it).
 
-Its `admin.service.ts` treats the reviewer's hours as a **delta added to a running
-total**, never an overwrite:
+**Your reading was right, and it is the third option I had not separated out:**
+`approved_hours` is **the total the reviewer approved for that ship, after any
+deflation.** It is not a delta, and not a pre-deflation figure.
 
-> On approval, the reviewer's submitted `overrideHours`/`internalHours` are the
-> DELTA for THIS submission — new work since the last approval — and are ADDED on
-> top of the project's existing approved hours, never overwriting.
+Three pieces of evidence:
 
-We treat the same number as a **total** and pay it outright.
+1. **Ari's own worked example.** `approved_hours: 33` with
+   `deflation_reason: "Cut from 35h to 33h: the last two commits are README edits"`.
+   So 33 is the **post-deflation** number — which is exactly what we pay out.
+2. **`program_hours` is described as** *"reviewer-deflatable (a reviewer can
+   lower the number, never raise it)"*. Deflation is a first-class, downward-only
+   operation on the ship's total, which is why `approved_hours` is the
+   authoritative post-review figure rather than a raw evidence total.
+3. **Ari versions ships per project, and each version carries its own review.**
+   *"sending the external_id again ships the project again as a new version."*
+   So a resubmission is a **new ship with its own `approved_hours`** — there is no
+   project-level accumulator for a single field to be a delta into.
 
-**Why this could be our bug:** on a revert-then-reapprove cycle our webhook calls
-`reverseSubmissionCredits`, nulls `creditsAwarded`, and re-reads the *same*
-`hackatimeHours` snapshot — paying the same figure again. If Ari sends a delta,
-a maker is under-paid after any revert. That is the same shape as the `#meta`
-complaints about projects losing thousands of credits.
+**Consequence: no code change.** The webhook already pays
+`creditsForHours(approved_hours)`, falling back to `hackatimeHours` only when
+Ari sends no figure. That is correct under this reading. The commit that
+introduced it (`0acf182`) was right for a better-stated reason than the one it
+gave.
 
-**Why I have not changed anything:** the SDK types say only
-`approved_hours?: number`, with no statement of which it is. Guessing means either
-double-paying or under-paying real teenagers, and both are worse than the status
-quo.
+**One thing this does *not* settle.** `hackatimeHours` on our side is the
+cumulative Hackatime snapshot across all the maker's work, while Ari's
+`approved_hours` is scoped to the ship. On a **resubmission** those legitimately
+differ, and our fallback would pay the cumulative figure. That only matters when
+Ari omits `approved_hours` entirely, which the docs do not suggest happens for a
+decided ship. Worth one line of defence rather than a redesign: if a submission
+has an `ariSubmissionId` (so it has been through Ari) and Ari sent no figure,
+that is a contract violation, not a case to guess at. Logged as Q27.
 
-**One question resolves it, for whoever reviews on Ari:** is `approved_hours` the
-cumulative total for the project, or the increment for this submission?
-
-**Confirmed alongside this:** the cross-program duplicate rule is real, twice, from
-staff — `#ysws` (*"you can't submit the same project to two different programs"*)
-and `#snowglobe-help` (*"your jumpstart project cannot be used for another
-YSWS"*). Our push-time duplicate gate is aimed correctly.
+**Also settled:** the cross-program duplicate rule is real, twice, from staff —
+`.#ysws` (*"you can't submit the same project to two different programs"*) and
+`#snowglobe-help` (*"your jumpstart project cannot be used for another YSWS"*).
+Our push-time duplicate gate is aimed correctly.
 
 ## Q24. Should `approved → approved` be refused, or surfaced? **Low impact, but currently invisible.**
 
@@ -722,3 +731,21 @@ its destination.
 `street_address` into the two columns on the way in, rather than at push time
 where we would be papering over a malformed stored value. That is a schema-shaped
 decision about existing rows and belongs with whoever owns the HCA sync.
+
+---
+
+## Q27. Should we refuse an approval that arrives with no `approved_hours` at all? **Small, and now defensible.**
+
+Follow-on from Q23. Our webhook falls back to `submission.hackatimeHours` when
+Ari sends no figure. That fallback is right for a submission that has never been
+through Ari, and wrong for one that has — because `hackatimeHours` is the
+cumulative Hackatime total across all of a maker's work, while Ari's figure
+is scoped to the ship. On a resubmission the two diverge and the fallback would
+over-pay.
+
+Ari's docs do not suggest a decided ship arrives without a figure, so this has
+not been observed. But the guard is cheap and fails toward the maker: if
+`ariSubmissionId` is set and no figure arrived, surface it as a contract problem
+rather than silently paying out a cumulative number. The award is already
+corrected by `reverseSubmissionCredits` on a revert, so refusing here does not
+strand anybody — it defers to a human.
