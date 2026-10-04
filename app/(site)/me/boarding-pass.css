@@ -74,62 +74,191 @@
   overflow-wrap: anywhere;
 }
 
-/* Errors and receipts on the card, in the ticket's own idiom: a bordered slip
-   in the same red the cream receipt dialog uses, rather than bare red text
-   floating on the pass. Previously these were unboxed <strong> text, which read
-   as a different component entirely. */
-.boarding-error {
+/* The envelope in the card's top corner, and the message sheet it opens.
+   These two replaced four blocks that sat inline in .boarding-content — a red
+   `role="alert"` slip for each of ariSendError, unifiedError and cutError, a
+   dashed receipt for cutOk, and a "read the reviewer's note" link in the links
+   row. Every one of them made the card taller, and taller *by how much text the
+   server happened to send*, so two cards in the same list for the same project
+   came out different heights. The fault slips in particular were a bordered red
+   box on cream paper, which read as a different component bolted onto the ticket.
+
+   The rule now: nothing that arrives from the server is allowed to affect the
+   card's height. It goes in the corner, behind an envelope that says how many
+   things are waiting, and it is read in the sheet at full size. */
+
+/* 44×44 is the thumb target; the stamp drawn inside it is 30px. The negative
+   block margins are the load-bearing part and not a fudge. This button shares
+   its row with a 20px status badge, so without them the row would be 44px
+   instead of 20px — and every card that has any message at all would be 24px
+   taller than one that doesn't, which is the exact complaint this affordance
+   exists to fix. Bleeding the target 12px above and below puts the overflow into
+   .boarding-content's 20px top padding and into this row's own 8px bottom
+   margin, never onto the title's glyphs, so the row stays exactly 20px tall
+   either way. Measured in a browser: the row is 20px with and without the
+   envelope, and the stamp overlaps the title by 0px. */
+.boarding-notif-btn {
+  position: relative;
+  /* Same escape hatch the old "Retry sending to Ari" used, for the same reason:
+     .boarding-content is pointer-events: none so the full-bleed .boarding-open
+     behind it takes the click, and this control has to opt back in or the click
+     opens the build log instead. Being later in the DOM than .boarding-open is
+     what puts it on top; no z-index needed, and none of the neighbours here use
+     one. */
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -12px -2px -12px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ticket-text);
+  cursor: pointer;
+}
+.boarding-notif-stamp {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid var(--ticket-text);
+  border-radius: 3px;
+  background: var(--ticket-paper);
+}
+.boarding-notif-btn:hover .boarding-notif-stamp {
+  border-color: var(--color-pix-purple);
+  color: var(--color-pix-purple);
+}
+.boarding-notif-btn[data-tone="alert"] .boarding-notif-stamp {
+  border-color: #a12622;
+  color: #a12622;
+}
+.boarding-notif-btn[data-tone="alert"]:hover .boarding-notif-stamp {
+  border-color: var(--ticket-text);
+  color: var(--ticket-text);
+}
+/* globals.css gives every button this pair already (`@layer base`, 3px yellow
+   plus the 2px black edge that carries it — yellow on its own is 1.27:1 on this
+   cream paper). Restated rather than inherited because this file is imported
+   unlayered and so outranks it, and because the ring has to be drawn around the
+   whole 44px target, not around the 30px stamp inside it. */
+.boarding-notif-btn:focus-visible {
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
+  border-radius: 6px;
+}
+/* The count, punched over the stamp's corner like a cancellation mark. Red
+   because it is the only red thing left on a quiet card, and green when nothing
+   failed, so a glance separates "something broke" from "someone has an opinion
+   about your hours". */
+.boarding-notif-count {
+  position: absolute;
+  top: 5px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border: 1.5px solid var(--ticket-paper);
+  border-radius: 8px;
+  background: var(--color-pix-purple);
+  color: #fffbf1;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.boarding-notif-btn[data-tone="alert"] .boarding-notif-count { background: #a12622; }
+
+/* The sheet's contents. Spines rather than boxes: on a cream receipt a row of
+   bordered red boxes is heavy, and the maker's problem here is reading prose,
+   not finding it. Type is up from the card's 0.8125rem because this is where
+   the reading actually happens now. */
+.boarding-notifs {
   display: flex;
   flex-direction: column;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.boarding-notif {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
-  margin-top: 12px;
-  padding: 9px 12px;
-  border: 1.5px solid #a12622;
-  background: rgba(161, 38, 34, 0.06);
-  color: #a12622;
+  padding-left: 14px;
+  border-left: 3px solid var(--ticket-muted);
+}
+.boarding-notif[data-tone="alert"] { border-left-color: #a12622; }
+.boarding-notif[data-tone="attention"] { border-left-color: var(--color-pix-purple); }
+.boarding-notif-head {
   font-family: var(--font-inconsolata), monospace;
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: #6b5d4a;
+}
+.boarding-notif[data-tone="alert"] .boarding-notif-head { color: #a12622; }
+.boarding-notif[data-tone="attention"] .boarding-notif-head { color: var(--color-pix-purple); }
+.boarding-notif-body {
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #241a0e;
   overflow-wrap: anywhere;
 }
-.boarding-error p { margin: 0; }
-.boarding-error strong { font-weight: 700; }
-.boarding-error button {
-  /* .boarding-content is pointer-events: none so the full-bleed
-     .boarding-open button behind it receives clicks and opens the build log.
-     Without re-enabling the event here, the "Retry sending to Ari" button is
-     unclickable: the click lands on .boarding-open and opens the dialog
-     instead. Same escape hatch .boarding-links uses for its own controls. */
-  position: relative;
-  pointer-events: auto;
-  justify-self: start;
+.boarding-notif-body > p { margin: 0; }
+.boarding-notif-body > p + p { margin-top: 10px; }
+/* A refusal that only arrives once the maker presses Retry. Set apart from the
+   error above it so the newest line is the one that reads as new. */
+.boarding-notif-fresh {
+  display: block;
+  margin-top: 10px;
+  font-weight: 700;
+  color: #a12622;
+}
+/* The reviewer's note keeps the treatment it was given when it lived in the
+   review dialog, only one step down in weight: it is long, so it wants the
+   smaller measure of the two. */
+.boarding-notif-body .boarding-review { margin-top: 0; }
+.boarding-notif-body .boarding-review-note { font-size: 0.9375rem; }
+/* The one action a notification can carry, and the only retryable fault in the
+   set. Running text in the fault's own red rather than a filled control: the
+   sheet is a letter, and a solid button here would out-shout the note it belongs
+   to. The block padding is what makes it a target — on the card this was the
+   same words with `padding: 0`, about 19px tall, the smallest thing on the
+   ticket and the only way out of a failure. Measured in a browser: 130×48.5px.
+   Its focus ring is `.gl-modal--ticket :is(button, …):focus-visible` from
+   globals.css, the same 2px ink ring plus black edge every other control in this
+   receipt already draws. */
+.boarding-notif-action {
   cursor: pointer;
   background: none;
   border: 0;
-  padding: 0;
+  padding: 13px 0;
   color: #a12622;
-  font-family: inherit;
-  font-size: inherit;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.9375rem;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.boarding-error button:hover:not(:disabled) { color: var(--ticket-text); }
-.boarding-error button:disabled { cursor: progress; opacity: 0.6; }
-.boarding-error button:focus-visible {
-  outline: 2px solid #a12622;
-  outline-offset: 2px;
-}
-
-/* The success counterpart: same slip, no alarm colour. */
-.boarding-note {
-  margin-top: 12px;
-  padding: 9px 12px;
-  border: 1.5px dashed var(--ticket-muted);
-  color: var(--ticket-muted);
-  font-family: var(--font-inconsolata), monospace;
-  font-size: 0.8125rem;
-  line-height: 1.5;
+.boarding-notif-action:hover:not(:disabled) { color: var(--ticket-text); }
+.boarding-notif-action:disabled { cursor: progress; opacity: 0.6; }
+/* Only reachable after an action inside the sheet clears the thing that opened
+   it — retrying a send that then succeeds. */
+.boarding-notif-clear {
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #6b5d4a;
 }
 .boarding-data {
   display: flex;
@@ -339,14 +468,22 @@
   outline: 3px solid var(--color-pix-purple);
   outline-offset: -3px;
 }
+/* The top-right row: the status badge and, when there is anything to say, the
+   envelope. `align-items: center` is what keeps the 20px badge centred against
+   the envelope's 44px target; the envelope's negative block margins (above) are
+   what stop that 44px from reaching the card. */
 .boarding-badge-row {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 10px;
   margin-bottom: 8px;
   min-width: 0;
 }
 .boarding-badge { border-radius: 4px; }
-/* The reviewer's note, in full, in the receipt dialog.
+/* The reviewer's note, in full, in the receipt dialog — now as one entry in the
+   message sheet rather than a dialog of its own, reached from the same envelope
+   as everything else waiting on the ticket.
    These replace a CSS tooltip that was the note's only route to the maker:
    `content: attr(data-tip)` revealed on :hover/:focus-visible, so it never fired
    on touch, was capped at min(260px, 70vw) against a field that holds 2000
@@ -363,14 +500,6 @@
   flex-direction: column;
   gap: 14px;
   margin-top: 4px;
-}
-.boarding-review-label {
-  font-family: var(--font-inconsolata), monospace;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #6b5d4a;
 }
 .boarding-review-note {
   /* A div, not a <p>: a reviewer note can contain line breaks and paragraphs,
@@ -393,19 +522,19 @@
   padding-top: 12px;
   border-top: 2px dashed rgba(36, 26, 14, 0.3);
 }
-/* The card's link into the note. Set like its neighbours in .boarding-links —
-   same mono, same underline — but bold, because on a decided ticket this is the
-   only thing on the card that tells the maker what the reviewer actually said. */
-.boarding-note-link { font-weight: 700; }
-.boarding-note-link:hover { color: var(--color-pix-purple); }
-.boarding-note-link:focus-visible {
-  outline: 3px solid var(--color-pix-purple);
-  outline-offset: 3px;
-}
 /* The quiet persistent marker on a decided card: the reason the reviewer came
-   back, said once, in the ticket's own ink. The same slip language as
-   .boarding-note, but with the accent ink rather than the muted one, so it is
-   noticeable on a phone without being a red badge. */
+   back, said once, in the ticket's own ink. Dashed like the old .boarding-note
+   slip, but in the accent ink rather than the muted one, so it is noticeable on
+   a phone without being a red badge.
+
+   Kept inline on purpose, and this is the one deliberate exception to the rule
+   the rest of this file now follows. It is a fixed sentence — it cannot grow
+   with a reason string, so it was never part of the height problem — and it is
+   the strongest thing on the card: words in the ticket's own ink saying a
+   decision landed, read without a tap. Filing it behind a 30px stamp would trade
+   a constant ~37px for a silent corner badge, and CONTEXT.md R11 names the
+   outcome of that trade by heart: a maker who cannot tell a decision landed ends
+   up DMing the orgs. The note it points at is one tap away, in the sheet. */
 .boarding-awaiting {
   margin-top: 10px;
   padding: 8px 11px;
