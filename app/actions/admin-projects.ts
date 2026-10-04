@@ -10,7 +10,7 @@ import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { sendSubmissionToAri } from "@/lib/ari";
 import { isUnifiedEnabled, pushFinalSubmission } from "@/lib/unified";
 import { findDoubleDip } from "@/lib/double-dip";
-import { reviewReasonSchema } from "@/lib/services/admin-attention";
+import { isAdminSettableStatus, reviewReasonSchema } from "@/lib/services/admin-attention";
 import type { AdminFormState } from "./admin";
 
 // Flag/hold, status overrides, a manual double-dip re-check, and the two
@@ -325,6 +325,8 @@ export async function pushToUnifiedAction(
 
 const statusSchema = z.object({
   submissionId: z.string().min(1),
+  // ACCEPTED is parsed but then refused by isAdminSettableStatus below, so the
+  // admin gets "approval has to come from Ari" rather than a bare schema error.
   status: z.enum(["DRAFT", "SUBMITTED", "REJECTED", "ACCEPTED"]),
   // R10: an admin-authored status lands in `reviewReason`, which is the field
   // the maker reads. The rule itself lives in lib/services/admin-attention.ts
@@ -371,6 +373,34 @@ export async function setSubmissionStatusAction(
     return {
       error:
         "This submission has already awarded credits — reversing those is a credits adjustment, not a status change.",
+    };
+  }
+
+  // ACCEPTED is not an admin's to write.
+  //
+  // Credits are the payout, so this is the difference between "an admin tidied
+  // up a status" and "an admin minted money". An override that wrote ACCEPTED
+  // directly produced a row with no Ari decision behind it — `ariDecision: null`,
+  // which the next line below then set explicitly. Nothing refused it.
+  //
+  // It did not reach Unified, because `pushFinalSubmission` independently requires
+  // an Ari approval and I added that check earlier today. But the row still read
+  // as accepted in the admin panel, it still blocked the real webhook path
+  // (`review.approved` returns early when `status === "ACCEPTED"`), and it left
+  // the project permanently unsettleable: `scripts/settle-approved.ts` refuses
+  // unless the row is SUBMITTED. So the override could strand a genuinely approved
+  // project with no route to a payout.
+  //
+  // Ari is the middleman. Approval arrives on its webhook, or through
+  // settle-approved, which asks Ari directly. Every other status stays available
+  // to an admin, because holding a submission back is a judgement call and
+  // approving one is not.
+  if (!isAdminSettableStatus(parsed.data.status)) {
+    return {
+      error:
+        "ACCEPTED is not a status you can set — approval has to come from Ari. " +
+        "If Ari has approved it, the webhook will settle it, or run: bun run settle:approved " +
+        `${parsed.data.submissionId}. If Ari has NOT approved it, set it to SUBMITTED or REJECTED.`,
     };
   }
 

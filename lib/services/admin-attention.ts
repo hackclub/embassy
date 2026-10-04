@@ -107,6 +107,37 @@ export function unifiedAttention(input: UnifiedAttentionInput): Attention {
   };
 }
 
+/**
+ * The statuses an admin may set by hand.
+ *
+ * `ACCEPTED` is deliberately absent. Credits are the payout, so approving is not
+ * an administrative tidying-up — it is Ari's decision to return. An override
+ * that wrote ACCEPTED produced a row with no Ari decision behind it, which read
+ * as approved in this very panel while blocking the real webhook path
+ * (`review.approved` returns early on an already-ACCEPTED row) and leaving the
+ * project unsettleable, since `settle-approved` only pays a SUBMITTED row.
+ *
+ * Every other status stays available: holding a submission back is a judgement
+ * call an admin can reasonably make, and refusing to let them approve one is not
+ * a judgement call at all.
+ */
+export const ADMIN_SETTABLE_STATUSES = ["DRAFT", "SUBMITTED", "REJECTED"] as const;
+
+export type AdminSettableStatus = (typeof ADMIN_SETTABLE_STATUSES)[number];
+
+/**
+ * Can an admin set this status by hand?
+ *
+ * Lives here rather than inline in the action because that module is
+ * `"use server"` and cannot export a non-async value, so a guard declared there
+ * would be structurally untestable — the same reason `reviewReasonSchema` is here.
+ */
+export function isAdminSettableStatus(
+  status: string,
+): status is AdminSettableStatus {
+  return (ADMIN_SETTABLE_STATUSES as readonly string[]).includes(status);
+}
+
 /** Below this, a difference is float noise rather than a decision. */
 const HOURS_EPSILON = 0.05;
 

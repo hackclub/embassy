@@ -11,7 +11,7 @@ import {
   unflagProjectAction,
 } from "@/app/actions/admin-projects";
 import type { AdminFormState } from "@/app/actions/admin";
-import { ariSendAttention, unifiedAttention } from "@/lib/services/admin-attention";
+import { ADMIN_SETTABLE_STATUSES, ariSendAttention, unifiedAttention } from "@/lib/services/admin-attention";
 import FormAlerts from "@/components/console/form-alerts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -202,12 +202,17 @@ export default function ProjectDetailForms({
                     defaultValue={latestSubmission.status}
                     className="h-9 w-full rounded-lg border bg-background px-3 text-sm"
                   >
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="SUBMITTED">SUBMITTED</option>
-                    <option value="REJECTED">REJECTED</option>
-                    <option value="ACCEPTED">ACCEPTED</option>
+                    {ADMIN_SETTABLE_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
                   </select>
                 </div>
+                {/* ACCEPTED is not offered, and the server refuses it too. Ari
+                    returns the approval; an admin cannot write one, because
+                    credits are the payout. Offering it here would have made the
+                    form and the action disagree. */}
                 {/* Required, and it is the text the maker reads: R10 is that a
                     rejection nobody can act on is the most-cited YSWS failure,
                     so the reason is typed here rather than templated in the

@@ -3,6 +3,7 @@ import {
   ariSendAttention,
   deflationAttention,
   eligibilityAttention,
+  isAdminSettableStatus,
   formatAriSendError,
   reviewReasonSchema,
   unifiedAttention,
@@ -195,5 +196,30 @@ describe("eligibilityAttention", () => {
       expect(a?.tone).toBe("neutral");
       expect(a?.detail).toContain("no ysws_eligible flag");
     }
+  });
+});
+
+describe("isAdminSettableStatus", () => {
+  // The hole this closes: an admin override that could write ACCEPTED produced a
+  // row with no Ari decision behind it, which read as approved in the admin panel
+  // while blocking the real webhook path and leaving the project unsettleable.
+  it("refuses ACCEPTED, which is Ari's to give", () => {
+    expect(isAdminSettableStatus("ACCEPTED")).toBe(false);
+  });
+
+  it("allows every other status an admin legitimately owns", () => {
+    for (const s of ["DRAFT", "SUBMITTED", "REJECTED"]) {
+      expect(isAdminSettableStatus(s)).toBe(true);
+    }
+  });
+
+  it("refuses anything not a known status", () => {
+    for (const s of ["", "accepted", "APPROVED", "DELETED", "SUBMITTED "]) {
+      expect(isAdminSettableStatus(s)).toBe(false);
+    }
+  });
+
+  it("is case-sensitive, so a mangled value cannot slip through", () => {
+    expect(isAdminSettableStatus("submitted")).toBe(false);
   });
 });

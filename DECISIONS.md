@@ -313,6 +313,38 @@ audit trail and telling the maker both numbers is the lesser harm.
 hours*, and `||` would fall through to our snapshot and pay out on a decision that
 approved nothing. Both mutations are covered by tests that fail without them.
 
+### D1.25 Ari is the middleman: an admin cannot write ACCEPTED
+
+Credits are the payout, so approving is not an administrative action — it is
+money. `setSubmissionStatusAction` could write `ACCEPTED` directly, and nothing
+refused it.
+
+It did not reach Unified, because `pushFinalSubmission` independently requires an
+Ari approval. But three things were still wrong with the row:
+
+- It read as accepted in the admin panel, so an admin reviewing the project saw a
+  state the programme had never actually been granted.
+- It **blocked the real approval path**: `review.approved` returns early when
+  `status === "ACCEPTED"`, so a later genuine Ari approval could never settle.
+- It left the project **permanently unsettleable**: `scripts/settle-approved.ts`
+  pays only a SUBMITTED row, so once an admin wrote ACCEPTED there was no route
+  to a payout at all.
+
+So the override could strand a genuinely approved project with no way to pay it —
+the worst combination, since it looked handled.
+
+*Decision:* `ACCEPTED` is not an admin-settable status. The refusal names the two
+real routes (the webhook, or `settle-approved` which asks Ari directly) so the
+admin is not left guessing what to do instead. DRAFT, SUBMITTED and REJECTED all
+stay available, because holding a submission back is a judgement call and
+approving one is not.
+
+*The rule lives in `lib/services/admin-attention.ts`, not in the action.* That
+module is `"use server"` and cannot export a non-async value, so a guard declared
+there would be structurally untestable — the same reason `reviewReasonSchema` lives
+there. The form and the action both read the same list, because a form offering a
+status the server refuses is worse than either alone.
+
 ### D1.20 An unexplained deflation is surfaced, never invented
 
 `#meta` has a 100-reply thread on blanket 25–90% hour cuts applied by script with
