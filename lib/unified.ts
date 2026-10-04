@@ -180,8 +180,8 @@ export function isPubliclyRoutableHost(host: string): boolean {
 }
 
 /**
- * Extensions the receiving automation accepts for a screenshot
- * (`airtable/ysws-submit-to-unified.js:107`), and the ones it refuses by name.
+ * Extensions the receiving automation accepts for a screenshot, and the ones it
+ * refuses by name.
  *
  * The downstream `checkScreenshot` decides the file type from the attachment's
  * OWN filename extension, so the filename we send is the check itself. It used
@@ -526,8 +526,8 @@ export function buildUnifiedFields(
     };
   }
   // The published rule is "over 18 AT REVIEW", and the receiving automation
-  // enforces exactly that (airtable/ysws-submit-to-unified.js:287-291). It
-  // evaluates the age when the record is submitted, which is why the gate is
+  // enforces exactly that. It evaluates the age when the record is submitted,
+  // which is why the gate is
   // pulled forward to 18 rather than 19: someone who is 18 today is 19 by the
   // time a reviewer opens the record, and then the record reaches Unified with
   // no age justification at all -- precisely the case the rule exists to catch.

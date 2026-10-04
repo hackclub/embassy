@@ -99,7 +99,7 @@ describe("buildUnifiedFields", () => {
     // that "a hard block here would strand an approved submission". That
     // reasoning was wrong in both directions. The published rule is "over 18 AT
     // REVIEW" (R3), and the receiving automation evaluates it at submission
-    // (airtable/ysws-submit-to-unified.js:287-291): someone who is 18 today is
+    // (the receiving automation): someone who is 18 today is
     // 19 by the time a reviewer opens the record, so the record arrives with no
     // age justification -- the exact case the rule exists to catch. Worse, the
     // automation refuses the record and leaves it in the ops base with the

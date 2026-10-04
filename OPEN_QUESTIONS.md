@@ -260,7 +260,7 @@ whose failure mode is a total handoff outage, is precisely the wrong move.
 
 **Interim posture:** the current live script does not require this field, so it is
 not blocking anything today. It only becomes blocking when the hardened script is
-deployed. `AIRTABLE_SCRIPT_DRIFT.md` carries this as a blocking pre-deploy check.
+deployed. `AIRTABLE_SCRIPT_DRIFT.md` records why it should **not** be deployed at all.
 
 **Who can answer:** whoever owns the program's Airtable base — check the actual
 column name, it takes ten seconds and it is the difference between working and
@@ -550,7 +550,10 @@ automation that actually enforces it.** If a record has ever been rejected for a
 missing Address (Line 2), this is why, and the fix is one line. Ten seconds with
 someone who has seen a rejection would close it.
 
-## Q20. Does the repo's Airtable script need rewriting, or is it now superseded? **Decide before it is ever pasted.**
+## Q20. ~~Does the repo's Airtable script need rewriting, or is it now superseded?~~ **RESOLVED — deleted.**
+
+**Decided: deleted.** `airtable/ysws-submit-to-unified.js` is gone, replaced by
+the app's own `push:unified`.
 
 Q10 established that requiring `Automation - Unified Justification` would fail
 every record: the guidelines say the automation *combines* the individual
@@ -558,10 +561,20 @@ every record: the guidelines say the automation *combines* the individual
 should leave the combined field **empty**. Our app path already writes those
 individual fields, which is exactly the documented pattern.
 
-So the repo script is not merely stale — it is wrong in a way that would fail
-closed for every submission. Options: (a) delete it and rely on the app's own
-`push:unified`, (b) rewrite it to match the documented behaviour, or (c) leave
-the live automation alone entirely. **(a) is my recommendation.**
+Comparing against `hackclub/beest` settled it. Their push is ~70 lines, strips
+empty fields, and splits the HCA street address; ours was 407 lines and required
+a field the guidelines say to leave blank. There was no case for keeping a worse
+copy of something that already works.
+
+`AIRTABLE_SCRIPT_DRIFT.md` was rewritten from deploy instructions into a
+"do not deploy" note that keeps the reasoning, since the file is what someone
+would otherwise find and act on.
+
+**One thing this leaves open, and it is the part that matters:** the *live*
+Airtable automation is still the unhardened version, so it does not enforce the
+over-18 gate, the Hackatime evidence triple, the private-host refusal, or the
+still-image check. If records still reach Unified through Airtable rather than
+through our push, **that is a live gap** — not a documentation one. See Q10.
 
 ## Q21. Must `ysws_eligible` be true to ship, and is refusing on `null` right? **Confirm — I acted on "likely".**
 
