@@ -332,7 +332,7 @@ await check("an org-A admin cannot move an org-B batch's orders", async () => {
     undefined,
     form({ ...batch, currentState: "SHIPPING" }),
   );
-  assert.ok(result.error);
+  assert.ok(result?.error);
   assert.deepEqual(stateChanges, [], "a foreign order was transitioned");
   assert.equal(
     orders.find((o) => o.id === "order-b1")!.currentState,
@@ -342,7 +342,7 @@ await check("an org-A admin cannot move an org-B batch's orders", async () => {
 
 await check("an org-A admin cannot delete an org-B batch", async () => {
   const result = await deletePassportBatchAction(undefined, form(batch));
-  assert.ok(result.error);
+  assert.ok(result?.error);
   assert.ok(batchNames.has("batch-b"), "the batch was deleted anyway");
   assert.deepEqual(batchMembers.get("batch-b"), ["order-b1"]);
 });
@@ -353,7 +353,7 @@ await check("an org-A admin cannot re-bucket an org-B order", async () => {
     undefined,
     form({ orderId: ["order-a1", "order-b1"], batchName: "stolen" }),
   );
-  assert.ok(result.error);
+  assert.ok(result?.error);
   assert.equal(batchNames.size, batchesBefore, "a batch was created anyway");
   assert.deepEqual(batchMembers.get("batch-a"), ["order-a1", "order-a2"]);
   assert.deepEqual(batchMembers.get("batch-b"), ["order-b1"]);
@@ -362,7 +362,7 @@ await check("an org-A admin cannot re-bucket an org-B order", async () => {
 await check("an admin with no orgs is scoped to nothing", async () => {
   memberships = [];
   const result = await exportBatchEmailsAction(undefined, form({ batchId: "batch-a" }));
-  assert.ok(result.error);
+  assert.ok(result?.error);
   assert.equal(result.csv, undefined);
   assert.deepEqual(audits, []);
 });
@@ -383,7 +383,7 @@ await check("an org-A admin still works on their own batch", async () => {
     undefined,
     form({ batchId: "batch-a", currentState: "SHIPPING" }),
   );
-  assert.ok(moved.ok, JSON.stringify(moved));
+  assert.ok(moved?.ok, JSON.stringify(moved));
   assert.deepEqual(
     stateChanges.map((s) => s.orderId).sort(),
     ["order-a1", "order-a2"],
@@ -393,7 +393,7 @@ await check("an org-A admin still works on their own batch", async () => {
     undefined,
     form({ orderId: ["order-a1"], batchName: "apple-orange-2" }),
   );
-  assert.ok(created.ok, JSON.stringify(created));
+  assert.ok(created?.ok, JSON.stringify(created));
   // A batch is one pile: re-filing moves the order, it does not delete the old
   // batch, and order-a2 is still in it.
   assert.deepEqual(batchMembers.get("batch-a"), ["order-a2"]);
@@ -402,7 +402,7 @@ await check("an org-A admin still works on their own batch", async () => {
     1,
   );
   const deleted = await deletePassportBatchAction(undefined, form({ batchId: "batch-a" }));
-  assert.ok(deleted.ok, JSON.stringify(deleted));
+  assert.ok(deleted?.ok, JSON.stringify(deleted));
   assert.ok(!batchNames.has("batch-a"));
 });
 
@@ -421,11 +421,11 @@ await check("a superadmin still reaches every org", async () => {
     undefined,
     form({ ...batch, currentState: "DELIVERED" }),
   );
-  assert.ok(moved.ok, JSON.stringify(moved));
+  assert.ok(moved?.ok, JSON.stringify(moved));
   assert.deepEqual(stateChanges.map((s) => s.orderId), ["order-b1"]);
 
   const deleted = await deletePassportBatchAction(undefined, form(batch));
-  assert.ok(deleted.ok, JSON.stringify(deleted));
+  assert.ok(deleted?.ok, JSON.stringify(deleted));
 });
 
 await check("the auth-bypass identity keeps unrestricted reach", async () => {
@@ -440,14 +440,14 @@ await check("only a superadmin may still cancel a batch", async () => {
     undefined,
     form({ batchId: "batch-a", currentState: "CANCELLED" }),
   );
-  assert.ok(denied.error);
+  assert.ok(denied?.error);
   assert.deepEqual(stateChanges, []);
   role = "SUPERADMIN";
   const allowed = await updateBatchStateAction(
     undefined,
     form({ batchId: "batch-a", currentState: "CANCELLED" }),
   );
-  assert.ok(allowed.ok, JSON.stringify(allowed));
+  assert.ok(allowed?.ok, JSON.stringify(allowed));
 });
 
 // --- the predicate itself ---------------------------------------------------

@@ -66,13 +66,16 @@ describe("admin guard redirect target", () => {
     }
     expect(guarded.length).toBeGreaterThan(0);
 
+    // Derived from the constant rather than hardcoded, so pointing ADMIN_HOME
+    // back at /admin fails here on the route files and not only on the string.
     // The whole destination route, not just its entry page: a guard on a child
-    // route would still be a redirect target that answers the same question.
-    const destinationFiles = walk("app").filter((p) => p.endsWith("me/page.tsx") || p.includes("/me/"));
+    // route is still a destination that answers the same question.
+    const segment = destination.replace(/^\//, "");
+    const destinationFiles = walk("app").filter((p) => p.includes(`/${segment}/`));
     expect(destinationFiles.length).toBeGreaterThan(0);
     for (const path of destinationFiles) {
       expect({ path, guarded: guarded.includes(path) }).toEqual({ path, guarded: false });
     }
-    expect(destinationFiles).toContain("app/(site)/me/page.tsx");
+    expect(destinationFiles).toContain(`app/(site)/${segment}/page.tsx`);
   });
 });
