@@ -1,0 +1,487 @@
+# OPEN_QUESTIONS.md
+
+Things I could not determine from the sources available to me. Per the brief,
+each one records what I searched and what I found, and **none of them blocked the
+run** — in every case I either made the safest change or logged the item for a
+human with the authority to answer.
+
+Ordered by how much they matter.
+
+---
+
+## Q1. I could not read the Unified submission guidelines in full. **High impact.**
+
+**Why it matters:** this is the rulebook for the exact thing that can fine us.
+Every validation in `lib/unified.ts` and `airtable/ysws-submit-to-unified.js` is
+calibrated against it, and I could only confirm the *existence* of the rules, not
+their current wording.
+
+**What I did:**
+- `fetch("https://hack.club/ysws-rules")` → 200, 388KB of HTML. Content is
+  client-rendered; only the sidebar nav is in the raw HTML. Probed for
+  `"Playable URL"`, `"Address"`, `"Birthday"` — all absent.
+- `fetch("https://hack.club/ysws-rules/required-submission-fields")` → **404**.
+  So the custom domain serves only the book root; deep paths 404.
+- `fetch` on `hackclub.gitbook.io/.../required-submission-fields` → **401
+  "Authentication missing to access this content"**. Deep pages on the GitBook
+  host are auth-gated.
+- `.../llms.txt` and `.../llms-full.txt` → **401**.
+- Every `.md` suffix variant → no markdown.
+- Attempted to render with a headless browser. No Chrome at
+  `/opt/google/chrome/chrome`, no `sudo`, and the bundled Playwright Chromium
+  cannot resolve `libglib-2.0.so.0` / `libnspr4.so` in this Nix environment.
+  Abandoned per instruction not to get distracted by browser setup.
+
+**What I found instead:** the in-repo scripts quote and cite specific rules —
+required fields, the Override Hours Spent pair, Spot-Checks verdicts #8/#9/#10/#11,
+"over 18 at review", and the Shipped criteria — verified against the live
+Unified DB on 2026-10-04 (8450 entries). That is second-hand but recent and
+specific, so I trusted it.
+
+**Residual risk:** the rules may have changed since 2026-10-04 (the book says
+"Last updated: March 2026", and `lfd` explicitly writes that the guidelines
+"are meant to evolve"). The book also states plainly: "the docs are meant to
+define… not a cage" and "If a program comes along tomorrow that might conflict
+with a rule, then the guidelines will be revised."
+
+**Who can answer:** `@lfd` (author of the guidelines), via `#hq-engineering` or
+`#ask-the-ysws-orgs`.
+
+**Interim posture:** every check fails closed. Over-strict is recoverable by one
+resubmission; under-strict is a fine.
+
+---
+
+## Q2. Is there an official minimum age for Unified submissions? **Medium impact.**
+
+`lib/unified.ts:203-213` enforces a floor of 13 and labels it "a local
+assumption" that "should be confirmed with HQ rather than described as a rule
+that already exists downstream." The published guidelines, as far as I could
+establish, describe only an over-18 override — no minimum.
+
+**Searched:** the rendered guideline index (which lists only: Project Exceptions,
+Required Submission Fields, Override Hours Spent, Override Hours Spent
+Justification, Duplicate and Updated Submissions, Spot-Checks, What Makes a
+Project "Shipped"). No minimum-age page exists.
+
+**Interim posture:** kept the floor. It is fail-closed and can only prevent a bad
+submission. **But it must never be shown to a user as a Hack Club rule.** If HQ
+confirms there is no minimum, this is a policy decision for the program owner, not
+a silent code change.
+
+**Who can answer:** `@lfd` or the Quality & Integrity team.
+
+---
+
+## Q3. Ari's public docs are behind a sign-in wall. **Medium impact.**
+
+`https://ari.hackclub.com/docs` returns only "Sign in · ari warf warf!" — no
+public API reference. The page itself points to `#hq-ari` for HQ and
+`#hq-ari-embassy` for contractors, so there is no public documentation to read.
+
+**Consequence:** the webhook contract (`/api/webhooks/ari`) is implemented from
+this repo's own code and the prior audit, not from a vendor spec. I can verify
+our side is internally consistent and fail-closed; I cannot verify it matches
+Ari's current expectations.
+
+**Interim posture:** assume the contract may change; keep the webhook's
+verification strict and its failure handling loud. Prefer accepting a decision
+only when every check passes.
+
+**Who can answer:** `#hq-ari`.
+
+---
+
+## Q4. Do the three `sharp` test failures also occur in CI? **Medium impact.**
+
+`lib/r2.test.ts`, `lib/image-upload.test.ts` and `lib/image-upload-handler.test.ts`
+fail locally with `Could not load the "sharp" module using the linux-x64 runtime`.
+
+**Two possibilities, and they have opposite correct responses:**
+1. Local-only (native binary not installed here) → no product change needed;
+   the right fix is to make the failure an explicit, honest skip rather than a
+   crash that takes down the whole file.
+2. Also in CI → the image/build is genuinely broken and image upload is
+   untested in the pipeline that ships it.
+
+**Searched:** `.github/workflows/ci.yml` (delegated to the test-fix agent to
+confirm against the real install path), `Dockerfile`, and `bun install` output.
+
+**Interim posture:** did not assume (1). Instructed the agent to determine it and
+forbid blanket skips that would hide a genuine failure.
+
+---
+
+## Q5. Is duplicate detection a Unified requirement or an optional program control? **High impact.**
+
+The Airtable script carries `Optional - Override Duplicate Justification` and
+forwards it to the bridge. `lib/unified.ts` — the path this repo owns — has
+**no duplicate concept whatsoever**.
+
+**Searched:** `#meta` for "duplicate" (no substantive result on Unified's
+duplicate policy), the `Duplicate and Updated Submissions` guidelines page (could
+not render it — see Q1), `SECURITY_AUDIT_OWASP_2025.md`, and the whole tree.
+
+**Why it matters:** if Unified spot-checks for duplicates and we do not check,
+we can push the same project twice and be penalised. If duplicates are instead a
+program-level courtesy, adding an aggressive check would reject legitimate
+resubmissions after a rejected project — actively harmful to makers.
+
+**Interim posture:** fail closed on the *cheap* half (do not create a second
+Unified record for a submission that already has one — this is already handled by
+the `unifiedAirtableRecordId` upsert), and treat cross-project duplicate
+*detection* as undetermined pending Q1. Not implementing an unverified heuristic
+that could reject valid work.
+
+**Who can answer:** the `Duplicate and Updated Submissions` page, or `@lfd`.
+
+---
+
+## Q6. The bridge server behind `SERVER_URL` is invisible to me. **High impact.**
+
+`airtable/ysws-submit-to-unified.js` posts a payload including full PII
+(name, email, birthday, full address) to an external `SERVER_URL`, authenticated
+with a shared `SHARED_SECRET`.
+
+**Searched:** whole-tree grep for `SERVER_URL`, `SHARED_SECRET`, `yswsRecordId`,
+`yswsProgramId` — 4 hits, all inside that single file. It is not in this repo.
+
+**Consequence:** the last mile from the program Airtable into Unified is
+unauditable from here. That leg is where the live script's missing checks
+(D4.1) actually take effect, so its staleness is more consequential than it
+first appears.
+
+**Who owns it:** the sponsor's automation, per `ridit` in `#ask-the-ysws-orgs`
+("Ur sponsor will push projects to unified"). For this program, cloudglides.
+
+---
+
+## Q7. Is the minimum-age check in `lib/unified.ts` and the 18-gate in the Airtable script meant to be the same rule? **Low impact, but confusing.**
+
+`lib/unified.ts` does not enforce the over-18 override at all, on the stated
+reason that "that gate is evaluated at review, so it is re-checked there rather
+than frozen at submission time". The Airtable script *does* enforce it, at 18.
+
+**Why it may be deliberate:** they are two different hops. Embassy writes into the
+ops table; the automation forwards from there. If the automation is the gate, the
+app need not duplicate it.
+
+**Why it still matters:** if a submission reaches the ops table without a
+justification, the automation rejects it and the maker gets an error *after* Ari
+approved their project. That is a worse experience than catching it at submit.
+
+**Interim posture:** left the division of responsibility as-is pending Q1/Q6, and
+flagged it to the Unified-correctness auditor to assess the maker-facing impact.
+
+---
+
+## Q8. Do we know the review SLA Ari commits to? **Low impact, affects copy.**
+
+`#meta` establishes that review-timeouts are the dominant community complaint
+(Macondo: 2-month waits; "the review team was very obviously understaffed"). The
+in-repo copy does not state an expected review time.
+
+**Risk:** if the UI or any notification implies a timeframe we cannot meet, that
+is exactly the "false promise" criticism in R10.
+
+**Interim posture:** no timeframe is promised anywhere in the app. Deliberate —
+do not add one without a commitment behind it.
+
+---
+
+## Q9. Should the repo's own Airtable script and the live one be reconciled automatically? **Low impact.**
+
+There is no mechanism that keeps the copy in `airtable/` in sync with what is
+pasted into the live Airtable Automation. They have already drifted (D4.1). This
+will drift again.
+
+**Interim posture:** flagged as a process risk. A CI check cannot introspect
+Airtable. The practical mitigation is to treat `airtable/ysws-submit-to-unified.js`
+as the source of truth and re-paste deliberately, not opportunistically.
+
+---
+
+## Q10. Is the hours-justification column really named `Automation - Unified Justification`? **High impact — blocks deployment.**
+
+`airtable/ysws-submit-to-unified.js:173` reads the required Override Hours Spent
+Justification from a local column literally named `Automation - Unified
+Justification`, and `:204` maps it to Unified's `Override Hours Spent
+Justification`.
+
+**Why it looks wrong:** the `Automation - ` prefix is the repo's convention for
+machine-owned columns (`Automation - Error`, `Automation - Submit to Unified
+YSWS`, `Automation - First Submitted At`, `Automation - YSWS Record ID` — all
+written by the script itself). A *human justification* behind a name in that
+family is suspicious. The sibling field is `Optional - Override Hours Spent`,
+which follows the human-input naming convention.
+
+**Consequence if wrong:** the hardened script makes the justification column
+**required**. If the base does not have a column by that exact name,
+`getCellValue` returns `undefined` on every record, the required-field check
+fails for all of them, and **nothing ever submits** — a total, silent outage of
+the Unified handoff, presenting as "Required fields missing: Automation -
+Unified Justification" on every record.
+
+**What I did:** did not guess. The mapping is inherited from the live script, so
+it is at least self-consistent with what is currently running; I left it exactly
+as-is and did not "fix" it. Changing a column name on a hunch, in the one artefact
+whose failure mode is a total handoff outage, is precisely the wrong move.
+
+**Interim posture:** the current live script does not require this field, so it is
+not blocking anything today. It only becomes blocking when the hardened script is
+deployed. `AIRTABLE_SCRIPT_DRIFT.md` carries this as a blocking pre-deploy check.
+
+**Who can answer:** whoever owns the program's Airtable base — check the actual
+column name, it takes ten seconds and it is the difference between working and
+not.
+
+---
+
+## Q11. The repo's GOV.UK token values have drifted from the live Design System. **Medium impact — deliberately not fixed.**
+
+An audit comparing `app/globals.css` against the live GOV.UK Design System found:
+
+| role | `globals.css` | live GOV.UK |
+| --- | --- | --- |
+| link | `#1d70b8` | `#1a65a6` (hover `#0f385c`) |
+| error | uses `--hc-red` `#e33f54` | `#ca3535` |
+| success | uses `#006b3f` | `#0f7a52` |
+| surface background | — | `#f4f8fb` |
+| surface border | — | `#8eb8dc` |
+| secondary text | `#484949` | `#484949` ✓ |
+| border | `#cecece` | `#cecece` ✓ |
+
+Also: `--govuk-green: #006b3f` is **not** a GOV.UK value at all, and the same
+hex `#006B3F` appears again at `globals.css:221` under the name
+`--color-pix-purple` — a misleading name for a colour that is not purple.
+
+**The concrete live bug:** `--hc-red: #e33f54` is **4.11:1 on white**, so it
+fails WCAG AA for body text. Anything currently rendering `--hc-red` as text is
+already a real accessibility failure, independent of any restyle.
+
+**Why I did not fix it:** `globals.css` is shared by the landing page, `/me`, and
+every admin page, and it is the single highest-blast-radius file in the repo. A
+token-value change is a design decision, not a bug fix, and it is exactly the
+kind of unrequested scope change that produces a surprise diff. The brief also
+asked for one owner per file, and `globals.css` has no owner in this run.
+
+**Interim posture:** the shop work adopts the tokens **as they currently stand**.
+Chasing the live palette is a separate, deliberate pass with one owner on
+`globals.css` and a visual review.
+
+**Who should decide:** the program owner, plus a glance at the GOV.UK changelog
+to confirm the drifted values are intentional on HC's side.
+
+---
+
+## Q12. `scripts/palette-lint.mjs` enforces the palette we deliberately reverted, and has never run in CI. **Medium impact.**
+
+The linter reports `PALETTE LINT: PASS` — and that PASS is misleading three ways:
+
+1. **Wrong palette.** Its `ALLOWED_HEX` is the navy/yellow landing-rework
+   palette (`12133a ffd21f d92b45 ffffdf5 …`), i.e. the aesthetic that commit
+   `bed16fe` explicitly reverted. It enforces the look we threw away.
+2. **Wrong files.** Its file list includes `ShopGrid.tsx` and `shop.ts`, both
+   dead, and **excludes** every live shop file (`app/(site)/me/shop/page.tsx`,
+   `BuyItemForm.tsx`, `ShopAdminClient.tsx`, `fulfillment/*`, `globals.css`).
+3. **Not wired in.** No reference in `package.json` or any workflow. It has
+   never run in CI.
+
+It also cannot see Tailwind arbitrary values (`bg-[#fff]`, `text-[#006B3F]`)
+because those live inside JSX strings it never inspects.
+
+**Interim posture:** not trusted as evidence of anything. Fixed as the last step
+of the shop work, once the shop is restyled.
+
+---
+
+## Q13. Should `User`'s HCA PII be encrypted at rest? **Highest-impact open item. Needs a human decision.**
+
+**The finding.** Every maker's HCA **legal name, date of birth and full home
+address** are written to Postgres in **cleartext**:
+
+- `prisma/schema.prisma:105-113` — `firstName`, `lastName`, `birthdate
+  DateTime?`, `addressLine1/2`, `addressCity`, `addressState`, `addressPostal`,
+  `addressCountry`, all nullable and unencrypted.
+- Written by `auth.ts:230-251` (createUser), `:253-296` (updateUser), `:415-465`
+  (signIn refresh).
+- Contrast `hackatimeTokenEncrypted` (`:91`) and `lapseTokenEncrypted` (`:98`) on
+  the *same model*, which do carry a `v1:iv:ct` envelope via `lib/encryption.ts`.
+
+By contrast `PassportRecipient` **is** fully encrypted, and correctly so. So the
+encryption model exists and works; it was simply never applied to `User`.
+
+**Why it matters.** R6 classes addresses and birth dates as **Confidential** —
+"a leak endangers someone's life". One `pg_dump`, one backup, one read replica,
+or one leaked DB credential discloses every maker's home address and DOB in a
+single query. This is the exact asset that gets a program fined.
+
+**Why I did not just do it.** I verified the enabling facts and they are
+favourable — but the change is still larger than a bug fix:
+
+- I confirmed **nothing queries or sorts on any of these fields.** A grep for
+  `address*`/`birthdate` inside Prisma `where`/`orderBy`/`startsWith`/`contains`
+  returns nothing. They are write-then-read-only. That removes the usual
+  blocker (encrypted columns can't be equality-filtered).
+- All eight name/address fields are `String?`, so a `v1:iv:ct` envelope fits
+  **with no schema migration**.
+- `decryptPII` already returns a non-envelope value as-stored and logs
+  `pii_legacy_plaintext_read` at **error** (`lib/encryption.ts:112-118`), so
+  reads are **already backward compatible** with today's plaintext rows. A
+  forward-only encryption needs no backfill to stay correct.
+
+**So the remaining real work is:**
+1. Encrypt the 8 `String?` fields on write in `auth.ts`.
+2. Update every reader. Confirmed call sites: `lib/unified.ts:356-367`,
+   `app/(admin)/admin/shop/fulfillment/page.tsx:29-50` and `:76-89`,
+   `lib/airtable-sync.ts` (the mirror). `app/(admin)/admin/users/[id]/page.tsx`
+   selects none of them today.
+3. Note that `PII_FIELDS` (`lib/encryption.ts:163`) uses `PassportRecipient`'s
+   names (`city`, `stateProvince`, `postalCode`, `country`) — **not** `User`'s
+   (`addressCity`, `addressState`, …). A `User`-specific list is required, or the
+   two will be confused.
+4. **`birthdate` is the exception.** It is `DateTime?`, so an envelope does not
+   fit without a type change to `String?` plus a migration and a backfill. It is
+   read by `calculateAge` (`lib/unified.ts:37`). I recommend doing the 8 strings
+   now and `birthdate` as a separate, deliberate migration.
+
+**Why I stopped short anyway.** This touches `auth.ts` — the sign-in path — on a
+program that cannot lose a submission, mid-run, with no staging database to test
+against. If the reader update misses one call site, makers' names and addresses
+silently become `"v1:iv:ct"` strings in Unified, which is a *worse* outcome than
+plaintext: it fails R1 and it fails silently. That is the opposite of a
+contained fix, and it needs someone who can exercise a real sign-in and a real
+push.
+
+**What I recommend.** Do it, in this order, with a real environment:
+1. Land the 8 `String?` fields forward-only (no migration, no backfill, reads
+   already compatible). Watch the `pii_legacy_plaintext_read` error counter
+   already exposed at `lib/encryption.ts:112-118` drain to zero — that counter is
+   the backstop and the proof.
+2. Then `birthdate` as its own migration with a backfill.
+
+**Related, and smaller — I did fix the cheap parts:** Q14 below.
+
+---
+
+## Q14. `AIRTABLE_MIRROR_PII=false` does not scrub what was already mirrored. **Medium impact — partially unfixable.**
+
+`lib/airtable-sync.ts:577-601` only omits fields from the payload. `ensureTable`
+returns early when the table exists, so columns are never altered or dropped;
+and `changed` is computed over the *post-drop* field list, so a record whose only
+delta was a dropped PII column counts as `unchanged` and is never PATCHed.
+
+`.env.example:63-64` **already documents this** ("turning it off stops future
+writes but does not scrub columns already mirrored"), so it is a known gap with
+no remediation path rather than a hidden one. But an operator who flips the flag
+has no way to know the base still holds emails, Slack IDs and Hackatime UIDs.
+
+The mirroring itself is well built and I am not proposing a redesign: the
+`Users` table no longer carries `name`/`firstName`/`lastName` **even with the
+flag on**, because those are legal-name claims and the mirror is third-party
+(`lib/airtable-sync.ts:22-27`), locked by test at `lib/airtable-sync.test.ts:138-147`.
+
+**Interim posture:** I added admin-panel *transparency* (the panel now states
+whether the running sync includes PII) rather than pretending to scrub. An
+actual scrub needs a one-time reconciliation against the base, which is a
+production data operation I will not run unattended.
+
+**Unresolved and worth one question:** has `AIRTABLE_MIRROR_PII` ever been `true`
+in production? `.env.example` ships `"false"` and `lib/env.ts:181` types it as an
+optional string with no default, so the deployed value is outside the repo. If it
+has never been on, this is theoretical. If it has, there may be real PII in the
+ops base that only the base owner can assess.
+
+---
+
+## Q15. Can someone win the raffle more than once? **Design question, not a bug.**
+
+`lib/services/raffle.service.ts:29-59` (`getRaffleEntries`) does **not** exclude
+previous winners. `RaffleDraw` history is never consulted, so a maker with a long
+streak is eligible for — and can win — every draw.
+
+The security sweep looked specifically for a published rule and found none,
+grepping `/me/leaderboard`, `/vote` and the admin raffle UI. So this is an
+**undecided rule**, not a defect: if repeat winners are intended, the code is
+correct as written.
+
+*Interim posture:* left alone deliberately. Silently excluding past winners would
+lock out exactly the most active makers — the opposite of what a YSWS wants — and
+if one-win-per-programme *is* the rule then the current code is quietly letting
+the Streak feature mint prizes repeatedly.
+
+*If one win per programme is the rule:* exclude previous winners in the entries
+query, e.g. `AND "userId" NOT IN (SELECT "winnerId" FROM "RaffleDraw" WHERE "publishedAt" IS NOT NULL)`.
+
+**Who can answer:** the program owner. This is a policy call, not a code fix.
+
+---
+
+## Q16. Can a maker influence the avatar URL that HCA returns? **Bounded theoretical SSRF.**
+
+`app/api/avatar/[userId]/[rev]/route.ts:99` does a server-side
+`fetch(source, { redirect: "follow" })` where `source` is `User.image`.
+`lib/avatar.ts:18-25` checks only that the *scheme* is http/https — no host
+allowlist, no private-IP or `169.254.169.254` block, no DNS-rebinding guard, and
+`redirect: "follow"` means a legitimate-looking avatar that 302s to cloud
+metadata would be chased.
+
+It is **blind** (the body is capped at 512 KB and must be `image/*`, else 404), so
+nothing is reflected. And the sweep traced every writer of `User.image`: only
+`auth.ts:111` (from the HCA OIDC `avatar`/`picture` claim) and `auth.ts:258`.
+**There is no user-facing write path**, so reaching it requires a malicious or
+compromised identity provider rather than a maker.
+
+*Interim posture:* rated Low rather than High for that reason, and left as-is
+rather than adding a speculative allowlist that could break avatars if HCA changes
+its CDN. The hardening — an IP check plus `redirect: "manual"` — is cheap and
+recorded here rather than shipped blind.
+
+**Who can answer:** whoever owns the Hack Club ID integration. The question is
+whether `avatar`/`picture` in the userinfo response can be influenced by the user
+at all.
+
+---
+
+## Q17. Should the shop-order batch tools be org-scoped? **Yes — queued, not yet applied.**
+
+The security sweep found that `app/actions/batches.ts` (`createBatchAction`,
+`setOrderBatchAction`, `deleteBatchAction`) gate on **ADMIN role only, with no
+org scope**, while the passport equivalents were org-scoped earlier in this run.
+
+Impact is **cross-tenant data integrity, not disclosure** — a batch is only a
+label, and the CSV/PII exporter *is* already scoped. An ADMIN scoped to org A can
+re-file or un-file org B's shop orders. Exploitation requires knowing a foreign
+cuid.
+
+*Why it is not done yet:* `app/actions/batches.ts` and `BatchesClient.tsx` were
+owned by a concurrent agent at the time of the sweep. The helper and the pattern
+already exist — `orgScopeFor` in `app/actions/passport-batches.ts`, documented in
+the same style — so this is a mechanical follow-up, not new design.
+
+*Decision:* apply it. Fail closed, matching the passport path, with SUPERADMIN
+retaining unrestricted access.
+
+---
+
+## Summary table
+
+| # | Question | Impact | Interim posture | Who can answer |
+| --- | --- | --- | --- | --- |
+| Q1 | Full Unified guidelines unreadable | High | fail closed | `@lfd`, `#hq-engineering` |
+| Q2 | Official minimum age? | Medium | keep floor, don't cite as rule | `@lfd` / Quality & Integrity |
+| Q3 | Ari docs behind auth | Medium | assume contract may change | `#hq-ari` |
+| Q4 | `sharp` failures in CI too? | Medium | determine, don't blanket-skip | repo/CI |
+| Q5 | Duplicate detection required? | High | no unverified heuristic | guidelines page, `@lfd` |
+| Q6 | Bridge server unauditable | High | document boundary | sponsor (cloudglides) |
+| Q7 | Age-gate split across two hops | Low | leave split, flag UX | `@lfd` |
+| Q8 | Review SLA for user copy | Low | promise nothing | Ari / program owner |
+| Q9 | Script drift recurrence | Low | treat repo copy as source of truth | process |
+| Q10 | Hours-justification column name | **High** | **blocks deploy** — do not "fix" on a hunch | base owner |
+| Q11 | GOV.UK token values drifted from live Design System | Medium | adopt as-is; `--hc-red` is a live AA failure | program owner |
+| Q12 | `palette-lint.mjs` enforces the reverted palette, unwired from CI | Medium | don't trust its PASS; rebuild last | repo |
+| Q13 | `User` HCA name/DOB/address stored in **cleartext** | **Highest** | logged with a verified plan; needs a real env | program owner + engineer |
+| Q14 | `AIRTABLE_MIRROR_PII=false` does not scrub | Medium | added transparency, not a fake scrub | base owner |
+| Q15 | Can someone win the raffle twice? | Low | **policy call** — left alone | program owner |
+| Q16 | Avatar SSRF via HCA-supplied URL | Low | blind, no user write path | HCA integration owner |
+| Q17 | Shop-order batch tools lack org scope | Medium | **queued** — apply after current agent | me |
