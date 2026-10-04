@@ -675,3 +675,37 @@ nothing enforces:
 
 Both are policy decisions for the org, not defects. Recorded so they are not
 mistaken for oversights.
+
+## Q26. `User.addressLine1` can contain a newline, so Unified receives a two-line address in a one-line field. **Real, and confirmed on our own data.**
+
+Found while comparing our push to `hackclub/beest`'s. Their
+`project-airtable-sync.service.ts` splits the HCA street address before writing it:
+
+```ts
+const streetLines = (address.street_address ?? '').split(/\r?\n/);
+// 'Address (Line 1)': streetLines[0]
+// 'Address (Line 2)': streetLines.slice(1).join(', ')
+```
+
+We do not. `auth.ts:466` takes `street_address` whole:
+
+```ts
+take("addressLine1", address?.street_address ?? primaryAddress?.line_1);
+```
+
+**Confirmed on our dev data, not inferred:** the one user row with an address has
+`addressLine1` of length 40 **containing a newline**, and `addressLine2` is null.
+So Unified would receive `123 Example St\nApt 4B` in the Line 1 field, with Line 2
+never populated.
+
+**Why it matters:** an address with an embedded newline can be mis-parsed
+downstream, and it is the one required address field most likely to be silently
+mangled. It is also the mechanical explanation for a detail in my own commit log
+earlier today — a verification regex flagged that row and I concluded the *data*
+was fine and the regex was wrong. The data is fine; the field is still wrong for
+its destination.
+
+**Not fixed here** because the fix belongs at write time in `auth.ts`, splitting
+`street_address` into the two columns on the way in, rather than at push time
+where we would be papering over a malformed stored value. That is a schema-shaped
+decision about existing rows and belongs with whoever owns the HCA sync.
