@@ -15,6 +15,10 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+// Renders decrypted PII off a bearer token, so never serve it from a static or
+// cached render.
+export const dynamic = "force-dynamic";
+
 function dateLabel(d: Date) {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",

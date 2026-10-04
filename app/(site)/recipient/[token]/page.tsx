@@ -13,6 +13,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// Renders decrypted PII off a bearer token, so never serve it from a static or
+// cached render.
+export const dynamic = "force-dynamic";
+
 const STEPS = [
   { step: "name", label: "Your name", href: "/name" },
   { step: "email", label: "Email address", href: "/email" },
