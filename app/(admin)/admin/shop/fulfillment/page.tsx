@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { hasPIIAccess } from "@/lib/org";
 import { requireAdminPage } from "@/lib/guards";
+import { decryptPIIFields } from "@/lib/encryption";
 import { summarizeQueue } from "@/lib/services/fulfillment.service";
 import FulfillmentQueueClient from "./FulfillmentQueueClient";
 
@@ -73,20 +74,42 @@ export default async function AdminShopFulfillmentPage({
   // Columns selected as `false` come back absent, so normalize to the shape
   // `QueueOrder` declares. `null` here means "withheld", which is what keeps
   // both the drawer and `ordersToCsv` empty rather than printing a placeholder.
-  const userForOrder = (o: (typeof orders)[number]) =>
-    o.user
-      ? ({
-          id: o.user.id,
-          name: o.user.name ?? null,
-          email: o.user.email,
-          addressLine1: o.user.addressLine1 ?? null,
-          addressLine2: o.user.addressLine2 ?? null,
-          addressCity: o.user.addressCity ?? null,
-          addressState: o.user.addressState ?? null,
-          addressPostal: o.user.addressPostal ?? null,
-          addressCountry: o.user.addressCountry ?? null,
-        } as const)
-      : null;
+  //
+  // Address columns are decrypted here because auth.ts encrypts them at rest.
+  // Without this the shipping label would print `v1:iv:ct` — and this is a
+  // post-office run, so the failure mode is a parcel with no address on it.
+  // decryptPIIFields returns null for a field it cannot read rather than the
+  // envelope, which lands in the same withheld path as a missing column.
+  const userForOrder = async (o: (typeof orders)[number]) => {
+    if (!o.user) return null;
+    // Only the six address columns, not all of USER_PII_FIELDS: this select does
+    // not fetch firstName/lastName, and decryptPIIFields only needs the list to
+    // name what to touch.
+    const user = await decryptPIIFields(o.user, [
+      "addressLine1",
+      "addressLine2",
+      "addressCity",
+      "addressState",
+      "addressPostal",
+      "addressCountry",
+    ]);
+    return {
+      id: user.id,
+      name: user.name ?? null,
+      email: user.email,
+      addressLine1: user.addressLine1 ?? null,
+      addressLine2: user.addressLine2 ?? null,
+      addressCity: user.addressCity ?? null,
+      addressState: user.addressState ?? null,
+      addressPostal: user.addressPostal ?? null,
+      addressCountry: user.addressCountry ?? null,
+    } as const;
+  };
+  const usersByOrder = new Map(
+    (await Promise.all(orders.map(async (o) => [o.id, await userForOrder(o)] as const))).map(
+      ([id, user]) => [id, user],
+    ),
+  );
 
   return (
     <FulfillmentQueueClient
@@ -110,7 +133,7 @@ export default async function AdminShopFulfillmentPage({
         createdAt: o.createdAt.toISOString(),
         fulfilledAt: o.fulfilledAt?.toISOString() ?? null,
         cancelledAt: o.cancelledAt?.toISOString() ?? null,
-        user: userForOrder(o),
+        user: usersByOrder.get(o.id) ?? null,
         item: o.item,
         fulfilledBy: o.fulfilledBy,
         cancelledBy: o.cancelledBy,

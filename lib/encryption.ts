@@ -170,3 +170,57 @@ export const PII_FIELDS = [
   "dateOfBirth",
   "emergencyContact",
 ] as const;
+
+/**
+ * `User` columns holding HCA identity data, as stored.
+ *
+ * Written by `auth.ts` from the Hack Club Accounts profile and read back in
+ * `lib/unified.ts` (the push), the fulfilment page, the order utilities and the
+ * admin user page. All eight are `String?`, so encryption needs no schema
+ * change — the value stays the same width of meaning, just wrapped.
+ *
+ * `birthdate` is deliberately absent. It is `DateTime?`, and every reader wants a
+ * `Date`, so encrypting it means changing the column type and every arithmetic
+ * site that touches it — including `calculateAge`, which is the one number the
+ * over-18 gate depends on. Encrypting it is a separate piece of work; leaving it
+ * is the smaller known risk. See OPEN_QUESTIONS Q13.
+ */
+export const USER_PII_FIELDS = [
+  "firstName",
+  "lastName",
+  "addressLine1",
+  "addressLine2",
+  "addressCity",
+  "addressState",
+  "addressPostal",
+  "addressCountry",
+] as const;
+
+/**
+ * True when a value is already one of our envelopes.
+ *
+ * The check that makes `auth.ts` safe. Auth.js `updateUser` receives a partial
+ * user, and a partial update that echoes a field back would re-encrypt a value
+ * that is already encrypted — producing a nested `v1:v1:…` blob that decrypts to
+ * garbage on the next read. So encryption is applied only to values that are not
+ * already envelopes.
+ *
+ * Deliberately conservative: anything that is not recognisably an envelope is
+ * treated as plaintext and encrypted. A plaintext value that happens to look
+ * like an envelope is not a shape HCA produces for a name or a city.
+ */
+export function isEncryptedEnvelope(value: string | null | undefined): boolean {
+  if (!value) return false;
+  if (value.startsWith(`${ENVELOPE_VERSION}:`)) return value.split(":").length === 3;
+  // The unversioned legacy envelope: base64 iv, base64 data, no prefix.
+  return value.split(":").length === 2 && !value.includes(" ");
+}
+
+/** Encrypt unless the value is null, empty, or already an envelope. */
+export async function encryptIfPlaintext(
+  value: string | null | undefined,
+): Promise<string | null> {
+  if (!value) return value ?? null;
+  if (isEncryptedEnvelope(value)) return value;
+  return await encryptPII(value);
+}

@@ -9,6 +9,7 @@ import { redis } from "@/lib/redis";
 import { auditLog } from "@/lib/audit";
 import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
+import { encryptIfPlaintext } from "@/lib/encryption";
 
 const prismaAdapter = PrismaAdapter(prisma);
 const authLogger = createLogger({ component: "auth" });
@@ -236,15 +237,17 @@ const authResult = NextAuth({
           emailVerified: user.emailVerified ?? null,
           slackId: extra.slackId ?? null,
           hcaId: extra.hcaId ?? null,
-          firstName: extra.firstName ?? null,
-          lastName: extra.lastName ?? null,
+          // Encrypted at rest, same as the update path above. See
+          // USER_PII_FIELDS in lib/encryption.ts for why birthdate is not here.
+          firstName: await encryptIfPlaintext(extra.firstName),
+          lastName: await encryptIfPlaintext(extra.lastName),
           birthdate: extra.birthdate ? new Date(extra.birthdate) : null,
-          addressLine1: extra.addressLine1 ?? null,
-          addressLine2: extra.addressLine2 ?? null,
-          addressCity: extra.addressCity ?? null,
-          addressState: extra.addressState ?? null,
-          addressPostal: extra.addressPostal ?? null,
-          addressCountry: extra.addressCountry ?? null,
+          addressLine1: await encryptIfPlaintext(extra.addressLine1),
+          addressLine2: await encryptIfPlaintext(extra.addressLine2),
+          addressCity: await encryptIfPlaintext(extra.addressCity),
+          addressState: await encryptIfPlaintext(extra.addressState),
+          addressPostal: await encryptIfPlaintext(extra.addressPostal),
+          addressCountry: await encryptIfPlaintext(extra.addressCountry),
           verificationStatus: extra.verificationStatus ?? null,
           yswsEligible: extra.yswsEligible ?? null,
         },
@@ -276,16 +279,30 @@ const authResult = NextAuth({
       if (extra.slackId !== undefined) data.slackId = extra.slackId;
       if (extra.displayName !== undefined) data.displayName = extra.displayName;
       if (extra.hcaId !== undefined) data.hcaId = extra.hcaId;
-      if (extra.firstName !== undefined) data.firstName = extra.firstName;
-      if (extra.lastName !== undefined) data.lastName = extra.lastName;
+      // HCA identity fields are encrypted at rest (lib/encryption.ts).
+      //
+      // encryptIfPlaintext rather than encryptPII: a partial update that echoes a
+      // field back would otherwise re-encrypt an already-encrypted value into a
+      // nested envelope that decrypts to garbage. This is the only thing standing
+      // between a normal profile update and unreadable PII.
+      if (extra.firstName !== undefined)
+        data.firstName = await encryptIfPlaintext(extra.firstName);
+      if (extra.lastName !== undefined)
+        data.lastName = await encryptIfPlaintext(extra.lastName);
       if (extra.birthdate !== undefined)
         data.birthdate = extra.birthdate ? new Date(extra.birthdate) : null;
-      if (extra.addressLine1 !== undefined) data.addressLine1 = extra.addressLine1;
-      if (extra.addressLine2 !== undefined) data.addressLine2 = extra.addressLine2;
-      if (extra.addressCity !== undefined) data.addressCity = extra.addressCity;
-      if (extra.addressState !== undefined) data.addressState = extra.addressState;
-      if (extra.addressPostal !== undefined) data.addressPostal = extra.addressPostal;
-      if (extra.addressCountry !== undefined) data.addressCountry = extra.addressCountry;
+      if (extra.addressLine1 !== undefined)
+        data.addressLine1 = await encryptIfPlaintext(extra.addressLine1);
+      if (extra.addressLine2 !== undefined)
+        data.addressLine2 = await encryptIfPlaintext(extra.addressLine2);
+      if (extra.addressCity !== undefined)
+        data.addressCity = await encryptIfPlaintext(extra.addressCity);
+      if (extra.addressState !== undefined)
+        data.addressState = await encryptIfPlaintext(extra.addressState);
+      if (extra.addressPostal !== undefined)
+        data.addressPostal = await encryptIfPlaintext(extra.addressPostal);
+      if (extra.addressCountry !== undefined)
+        data.addressCountry = await encryptIfPlaintext(extra.addressCountry);
       if (extra.verificationStatus !== undefined)
         data.verificationStatus = extra.verificationStatus;
       if (extra.yswsEligible !== undefined) data.yswsEligible = extra.yswsEligible;

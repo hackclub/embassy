@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { lapseLinksFromJournals } from "@/lib/lapse-links";
 import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { fetchWithTimeout } from "@/lib/http";
+import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 // Read for the prefix list, never re-declared: a second copy of these names is
 // a second definition of "our uploads" that can drift from the uploader's.
 import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
@@ -744,6 +745,18 @@ export async function pushFinalSubmission(
   if (submission.status !== "ACCEPTED") {
     return fail("Only ACCEPTED finals go to the YSWS Project Submission table.");
   }
+  // User identity fields are encrypted at rest (auth.ts writes them through
+  // encryptIfPlaintext), so this is the only place they become plaintext again.
+  //
+  // Done before the required-field check on purpose. That check treats an
+  // envelope as non-blank, so without this a user whose PII fails to decrypt
+  // would sail through the "is the address present?" gate and ship
+  // `v1:iv:ct` into Unified's Address field — a worse outcome than a refusal,
+  // because it looks like a real address until a human reads it. decryptPII
+  // falls back to the stored value for pre-encryption rows, so mixed data still
+  // works, and decryptPIIFields nulls a field it cannot read rather than
+  // returning the envelope.
+  const maker = await decryptPIIFields(submission.user, USER_PII_FIELDS);
   // ACCEPTED alone is not a decision. `setSubmissionStatusAction` lets an admin
   // write ACCEPTED directly, with no Ari decision and no credits awarded, and a
   // row like that emits a record with blank "Override Hours Spent" -- Spot-Check
@@ -791,16 +804,16 @@ export async function pushFinalSubmission(
 
   const built = buildUnifiedFields({
     email: submission.user.email,
-    firstName: submission.user.firstName,
-    lastName: submission.user.lastName,
+    firstName: maker.firstName,
+    lastName: maker.lastName,
     birthdate: submission.user.birthdate,
     verificationStatus: submission.user.verificationStatus,
-    addressLine1: submission.user.addressLine1,
-    addressLine2: submission.user.addressLine2,
-    addressCity: submission.user.addressCity,
-    addressState: submission.user.addressState,
-    addressPostal: submission.user.addressPostal,
-    addressCountry: submission.user.addressCountry,
+    addressLine1: maker.addressLine1,
+    addressLine2: maker.addressLine2,
+    addressCity: maker.addressCity,
+    addressState: maker.addressState,
+    addressPostal: maker.addressPostal,
+    addressCountry: maker.addressCountry,
     codeUrl: submission.project?.githubUrl ?? null,
     playableUrl: submission.project?.demoUrl ?? null,
     screenshotUrl: resolvePublicImageUrl(submission.project?.thumbnailUrl ?? null) ?? null,
