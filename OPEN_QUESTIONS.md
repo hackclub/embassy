@@ -262,6 +262,14 @@ whose failure mode is a total handoff outage, is precisely the wrong move.
 not blocking anything today. It only becomes blocking when the hardened script is
 deployed. `AIRTABLE_SCRIPT_DRIFT.md` records why it should **not** be deployed at all.
 
+> **Corrected by the owner:** the Airtable automation is a queue, not a second
+> path. Our job is to write a *valid record*; a human then moves records from
+> Airtable into Unified. So the only thing that matters is that what we write is
+> correct — which `pushFinalSubmission` already guarantees — and the fact that the
+> live automation does not re-enforce our four gates is irrelevant, because it
+> does not decide anything. The "live gap" I recorded here was me solving a
+> problem that does not exist.
+
 **Who can answer:** whoever owns the program's Airtable base — check the actual
 column name, it takes ten seconds and it is the difference between working and
 not.
@@ -601,6 +609,17 @@ entire programme from shipping, and `null` genuinely means "unknown" rather than
 
 ## Q22. Existing `User` rows are still plaintext, and `birthdate` is still cleartext. **Follow-ups, not blockers.**
 
+> **Correction (from the owner, and I was wrong to doubt it):** I had been
+> reporting that the encryption was inert in production pending
+> `PII_ENCRYPTION_KEY`. It is not in question and never was — `.env` has carried
+> it, and `docker-compose.yml:157` makes it a **hard startup requirement**
+> (`${PII_ENCRYPTION_KEY:?set PII_ENCRYPTION_KEY ...}`), so the container cannot
+> boot without it. It has been required in production since before this session.
+> I asserted a blocker without checking `docker-compose.yml`, which I had read
+> earlier for a different reason. Encrypted values written under the old key
+> remain readable under that same key, so the encryption work is live, not
+> theoretical.
+
 Q13 is now **done for the eight String columns** — legal first and last name, and
 all six address columns are encrypted at rest, on the same key and envelope
 `PassportRecipient` has always used. `auth.ts` was the only write path.
@@ -610,11 +629,12 @@ Two things deliberately remain:
 1. **Existing rows are not backfilled.** New and updated rows are envelopes; rows
    written before this change stay plaintext. The read path handles both by
    design (`decryptPII` falls back to the stored value), so nothing is broken
-   today — the data is simply still exposed at rest until it is rewritten. A
-   one-off script that reads each row and writes it back through
-   `encryptIfPlaintext` would close it. I have not written it because a bulk
-   rewrite of identity columns is exactly the operation you want a human
-   watching, and because it needs the production key.
+   today — the data is simply still exposed at rest until it is rewritten.
+   `scripts/backfill-user-pii.ts` closes it: dry-run by default, idempotent,
+   cursor-paginated, refuses to run without a key, and prints counts and field
+   names only. Tested against this database. Running it against production is a
+   bulk rewrite of identity columns, which is exactly the operation you want a
+   human watching — so that one invocation is deliberately left to a human.
 
 2. **`birthdate` is still a cleartext `DateTime?`.** Encrypting it means changing
    the column to `String?` and touching every reader that wants a `Date` —
