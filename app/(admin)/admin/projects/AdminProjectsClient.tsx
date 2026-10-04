@@ -9,6 +9,7 @@ import {
   unflagProjectAction,
 } from "@/app/actions/admin-projects";
 import type { AdminFormState } from "@/app/actions/admin";
+import { ariSendAttention } from "@/lib/services/admin-attention";
 import FormAlerts from "@/components/console/form-alerts";
 import StatusBadge from "@/components/console/status-badge";
 import { Button } from "@/components/ui/button";
@@ -173,6 +174,36 @@ function DoubleDipCell({ project }: { project: AdminProjectRow }) {
   );
 }
 
+function SubmissionSummary({
+  submission,
+}: {
+  submission: NonNullable<AdminProjectRow["submission"]>;
+}) {
+  const ariError = ariSendAttention(submission.ariSendError);
+  return (
+    <>
+      <StatusBadge
+        variant={submissionVariant(submission.status)}
+        label={submission.status}
+      />
+      <p className="text-xs text-muted-foreground">
+        {submission.forwarded
+          ? `Ari · ${submission.ariPhase ?? "queued"}`
+          : "Not forwarded"}
+        {submission.hackatimeHours !== null && ` · ${submission.hackatimeHours}h`}
+      </p>
+      {/* Rendered as text, not a `title=`: a tooltip is invisible on touch and
+          unread by a screen reader, and this is the only place the admin learns
+          *why* a submission never reached Ari. */}
+      {ariError && (
+        <p role="alert" className="max-w-xs text-right text-xs text-destructive">
+          {ariError.label}: {ariError.detail}
+        </p>
+      )}
+    </>
+  );
+}
+
 export default function AdminProjectsClient({
   projects,
   initialFlaggedOnly,
@@ -306,19 +337,7 @@ export default function AdminProjectsClient({
 
                 <div className="flex flex-col items-end gap-2">
                   {p.submission ? (
-                    <>
-                      <StatusBadge
-                        variant={submissionVariant(p.submission.status)}
-                        label={p.submission.status}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        {p.submission.forwarded
-                          ? `Ari · ${p.submission.ariPhase ?? "queued"}`
-                          : "Not forwarded"}
-                        {p.submission.hackatimeHours !== null &&
-                          ` · ${p.submission.hackatimeHours}h`}
-                      </p>
-                    </>
+                    <SubmissionSummary submission={p.submission} />
                   ) : (
                     <StatusBadge variant="pending" label="Never submitted" />
                   )}

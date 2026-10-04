@@ -8,10 +8,13 @@ import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { auditLog } from "@/lib/audit";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { sendSubmissionToAri } from "@/lib/ari";
+import { isUnifiedEnabled, pushFinalSubmission } from "@/lib/unified";
 import { findDoubleDip } from "@/lib/double-dip";
+import { reviewReasonSchema } from "@/lib/services/admin-attention";
 import type { AdminFormState } from "./admin";
 
-// Flag/hold, status overrides, and a manual double-dip re-check.
+// Flag/hold, status overrides, a manual double-dip re-check, and the two
+// retries that used to require a shell on the box.
 
 async function requireAdmin() {
   const actor = await getCurrentUserWithRole();
@@ -178,9 +181,156 @@ export async function unflagProjectAction(
   return { ok: `Cleared the flag on "${project.title}".${released}` };
 }
 
+/**
+ * Re-sends a submission to Ari after a failed forward.
+ *
+ * The gate is the hold check inside `sendSubmissionToAri` itself, not one
+ * repeated here: that function refuses a flagged project, an already-decided
+ * ship and a non-pending submission, and it is the same path submit and the
+ * hourly cron take. It awards no credits — only the webhook does that.
+ *
+ * This exists because `flagProjectAction` tells the admin to retry, and
+ * `unflagProjectAction` tells them to retry "from the project card", and until
+ * now neither pointed at anything.
+ */
+export async function retryAriSendAction(
+  _prev: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  let actor;
+  try {
+    actor = await requireAdmin();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Not allowed." };
+  }
+  const parsed = idSchema.safeParse({ id: formData.get("submissionId") });
+  if (!parsed.success) return { error: "Invalid submission." };
+
+  const submission = await prisma.submission.findUnique({
+    where: { id: parsed.data.id },
+    select: { id: true, title: true, status: true, projectId: true },
+  });
+  if (!submission) return { error: "That submission no longer exists." };
+
+  const sent = await sendSubmissionToAri(submission.id);
+
+  // Audited on both outcomes: a refused retry is exactly the thing an admin
+  // needs to be able to find later.
+  await auditLog({
+    entityType: "Submission",
+    entityId: submission.id,
+    action: "SUBMISSION_ARI_SEND_RETRIED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { status: submission.status },
+    afterValue: {
+      sent: sent.ok,
+      ariId: sent.ok ? sent.ariId : null,
+      updated: sent.ok ? (sent.updated ?? false) : null,
+      duplicate: sent.ok ? (sent.duplicate ?? false) : null,
+      error: sent.ok ? null : sent.error,
+    },
+    description: sent.ok
+      ? `Re-sent submission "${submission.title}" to Ari`
+      : `Retry of the Ari forward for "${submission.title}" failed: ${sent.error}`,
+  });
+
+  revalidatePath("/admin/projects");
+  if (submission.projectId) revalidatePath(`/admin/projects/${submission.projectId}`);
+
+  if (!sent.ok) return { error: sent.error };
+  return {
+    ok: `Re-sent "${submission.title}" to Ari${sent.duplicate ? " (Ari already had this ship)" : ""}. It awards no credits — that is the webhook's job.`,
+  };
+}
+
+/**
+ * Re-runs the Unified push for one submission from the panel instead of
+ * `bun run push:unified <id>` on the box.
+ *
+ * `pushFinalSubmission` owns every validation and the idempotency claim, and
+ * nothing here weakens or duplicates it: the action is admin-gated, rate
+ * limited, audited, and then calls the same function the script calls.
+ */
+export async function pushToUnifiedAction(
+  _prev: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  let actor;
+  try {
+    actor = await requireAdmin();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Not allowed." };
+  }
+  const parsed = idSchema.safeParse({ id: formData.get("submissionId") });
+  if (!parsed.success) return { error: "Invalid submission." };
+
+  // Same message the CLI prints, so the admin is not told "not configured" and
+  // then handed a stack trace. Checked before the query: no point reading a row
+  // that cannot be pushed.
+  if (!isUnifiedEnabled()) {
+    return {
+      error:
+        "Unified handoff is not configured (FEATURE_UNIFIED / UNIFIED_AIRTABLE_API_KEY / UNIFIED_AIRTABLE_BASE_ID).",
+    };
+  }
+
+  const submission = await prisma.submission.findUnique({
+    where: { id: parsed.data.id },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      projectId: true,
+      unifiedAirtableRecordId: true,
+    },
+  });
+  if (!submission) return { error: "That submission no longer exists." };
+
+  const result = await pushFinalSubmission(submission.id);
+
+  await auditLog({
+    entityType: "Submission",
+    entityId: submission.id,
+    action: "SUBMISSION_UNIFIED_PUSH_RETRIED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: {
+      status: submission.status,
+      unifiedAirtableRecordId: submission.unifiedAirtableRecordId,
+    },
+    afterValue: {
+      pushed: result.ok,
+      recordId: result.ok ? result.recordId : null,
+      updated: result.ok ? result.updated : null,
+      error: result.ok ? null : result.error,
+    },
+    description: result.ok
+      ? `Pushed submission "${submission.title}" to Unified (record ${result.recordId}${result.updated ? ", updated existing" : ""})`
+      : `Unified push retry for "${submission.title}" failed: ${result.error}`,
+  });
+
+  revalidatePath("/admin/projects");
+  if (submission.projectId) revalidatePath(`/admin/projects/${submission.projectId}`);
+
+  // `result.error` is the validation message from `buildUnifiedFields` or the
+  // claim/Airtable failure — it is already written to `unifiedError` and
+  // rendered on this page, so returning it is surfacing it, not adding a
+  // second copy.
+  if (!result.ok) return { error: result.error };
+  return {
+    ok: `Pushed "${submission.title}" to Unified as record ${result.recordId}${result.updated ? " (updated the existing record)." : "."}`,
+  };
+}
+
 const statusSchema = z.object({
   submissionId: z.string().min(1),
   status: z.enum(["DRAFT", "SUBMITTED", "REJECTED", "ACCEPTED"]),
+  // R10: an admin-authored status lands in `reviewReason`, which is the field
+  // the maker reads. The rule itself lives in lib/services/admin-attention.ts
+  // so it is unit-testable — a `"use server"` module cannot export a non-async
+  // value, so a schema declared here could not be imported by a test.
+  reason: reviewReasonSchema,
 });
 
 /** Status override. Does not touch credits — awarding is Ari's job. */
@@ -197,6 +347,7 @@ export async function setSubmissionStatusAction(
   const parsed = statusSchema.safeParse({
     submissionId: formData.get("submissionId"),
     status: formData.get("status"),
+    reason: formData.get("reason"),
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid status." };
@@ -228,8 +379,10 @@ export async function setSubmissionStatusAction(
     data: {
       status: parsed.data.status,
       reviewedAt: new Date(),
-      reviewedById: null,
-      reviewReason: `Status set to ${parsed.data.status} by an admin.`,
+      // The maker-facing reason is the admin's own words, and the actor goes in
+      // the machine-readable column rather than being discarded into prose.
+      reviewedById: actor.id,
+      reviewReason: parsed.data.reason,
       // Stops a stale Ari webhook re-deciding this.
       ariDecision: null,
       ariSendError: null,
@@ -243,8 +396,10 @@ export async function setSubmissionStatusAction(
     actor: actor.id,
     actorType: "ADMIN",
     beforeValue: { status: existing.status },
-    afterValue: { status: parsed.data.status },
-    description: `Submission "${existing.title}": ${existing.status} → ${parsed.data.status}`,
+    // The reason is in the audit row too: "who flipped this and on what grounds"
+    // is the question an audit is for.
+    afterValue: { status: parsed.data.status, reason: parsed.data.reason },
+    description: `Submission "${existing.title}": ${existing.status} → ${parsed.data.status} — ${parsed.data.reason}`,
   });
 
   revalidatePath("/admin/projects");

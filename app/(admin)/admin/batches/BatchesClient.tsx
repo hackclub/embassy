@@ -9,6 +9,7 @@ import {
   updateBatchStateAction,
   type PassportBatchState,
 } from "@/app/actions/passport-batches";
+import { ConfirmDialog } from "@/components/console/confirm-action";
 import { useToast } from "@/components/console/toaster";
 import PageHeader from "@/components/console/page-header";
 import StatusBadge from "@/components/console/status-badge";
@@ -152,6 +153,13 @@ function BatchCard({
 }) {
   const { toast } = useToast();
   const [stateTarget, setStateTarget] = useState<string>("DRAFTING");
+  const deleteFormRef = useRef<HTMLFormElement>(null);
+  // The confirmation stays open until the delete answers. Comparing the action
+  // state by identity closes it without an effect, and stops a stale failure
+  // from wedging the dialog shut on the next attempt.
+  const [deleteReview, setDeleteReview] = useState<{
+    stateBefore?: PassportBatchState;
+  } | null>(null);
   const [updateState, updateAction, updating] = useActionState<PassportBatchState, FormData>(
     updateBatchStateAction,
     undefined,
@@ -182,22 +190,25 @@ function BatchCard({
     });
   }, [csv, batch.name, toast]);
 
+  const deleteOpen = deleteReview !== null && deleteReview.stateBefore !== deleteState;
+
   return (
     <Card>
       <CardContent className="space-y-4 pt-6">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">{batch.name}</h2>
-          <form action={deleteAction} className="flex items-center gap-1">
+          <form ref={deleteFormRef} action={deleteAction} className="flex items-center gap-1">
             <input type="hidden" name="batchId" value={batch.id} />
             <span className="text-xs text-muted-foreground tabular-nums">
               {batch.orderCount} orders
             </span>
             <Button
-              type="submit"
+              type="button"
               size="icon-sm"
               variant="ghost"
               disabled={deleting}
               aria-label={`Delete batch ${batch.name}`}
+              onClick={() => setDeleteReview({ stateBefore: deleteState })}
             >
               <Trash2Icon />
             </Button>
@@ -252,6 +263,25 @@ function BatchCard({
         {exportState?.error && (
           <p role="alert" className="text-sm text-destructive">{exportState.error}</p>
         )}
+
+        <ConfirmDialog
+          open={deleteOpen}
+          onOpenChange={(next) => setDeleteReview(next ? deleteReview : null)}
+          title={`Delete ${batch.name}?`}
+          description={
+            <>
+              Releases {batch.orderCount} order
+              {batch.orderCount === 1 ? "" : "s"} back to the unfiled queue. The
+              orders themselves are kept, and their state and tracking are
+              untouched.
+            </>
+          }
+          confirmLabel="Delete batch"
+          pendingLabel="Deleting…"
+          pending={deleting}
+          destructive
+          onConfirm={() => deleteFormRef.current?.requestSubmit()}
+        />
       </CardContent>
     </Card>
   );

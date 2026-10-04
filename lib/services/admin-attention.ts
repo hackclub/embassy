@@ -1,0 +1,108 @@
+// What an admin has to be able to see, and to act on, for one submission:
+// a failed forward to Ari, the Unified handoff state, and the reason an admin
+// gave when overriding a status.
+//
+// Framework-agnostic on purpose (no `next/*` imports) so the same code runs on
+// the server page and in the client list, and so each tone decision is stated
+// once rather than re-derived per surface. `reviewReasonSchema` lives here
+// rather than in the `"use server"` action module because that module cannot
+// export a non-async value, so a schema declared there is untestable.
+
+import { z } from "zod";
+
+/** Visual weight of an admin-facing state. Never widen this for a soft state. */
+export type AttentionTone = "error" | "neutral";
+
+export type Attention = {
+  tone: AttentionTone;
+  /** Short label for a row or a definition list. Never a colour word. */
+  label: string;
+  /** The full reason, shown in text so it is not tooltip-only. */
+  detail?: string;
+};
+
+/**
+ * The reason an admin gives when overriding a submission's status.
+ *
+ * CONTEXT.md R10: two independent first-person accounts in #meta name
+ * copy-pasted rejections with no per-project reason as the single most-cited
+ * YSWS failure. `reviewReason` is the field the maker reads, so a template
+ * written by the server is a rejection nobody can act on. Hence: required,
+ * trimmed, and long enough that "no" or "bad" cannot satisfy it.
+ */
+export const reviewReasonSchema = z
+  .string()
+  .trim()
+  .min(10, "Give the maker a reason they can act on — at least 10 characters.")
+  .max(500, "Reason is too long");
+
+/**
+ * Normalises a stored send error for display.
+ *
+ * Ari's errors are written verbatim into `Submission.ariSendError` and can be
+ * an empty-ish string; a blank reason must still produce something the admin
+ * can read rather than an empty alert.
+ */
+export function formatAriSendError(error: string | null | undefined): string | null {
+  const trimmed = (error ?? "").trim();
+  if (!trimmed) return null;
+  return trimmed;
+}
+
+/**
+ * Ari-forward failure, or `null` when there is nothing wrong.
+ *
+ * This is a real error, always: `ariSendError` is only ever written by a failed
+ * `sendSubmissionToAri`, so unlike the Unified state below it is never the
+ * expected resting condition.
+ */
+export function ariSendAttention(
+  error: string | null | undefined,
+): Attention | null {
+  const detail = formatAriSendError(error);
+  if (!detail) return null;
+  return { tone: "error", label: "Ari send failed", detail };
+}
+
+export type UnifiedAttentionInput = {
+  unifiedAirtableRecordId: string | null;
+  /** ISO string or Date; the list passes strings, the page passes Dates. */
+  unifiedSentAt: string | Date | null;
+  unifiedError: string | null;
+};
+
+function formatSentAt(value: string | Date): string | null {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleString("en-GB");
+}
+
+/**
+ * Where a submission stands with the Unified handoff.
+ *
+ * Most submissions are *never meant* to reach Unified — only an ACCEPTED,
+ * Ari-approved final does — so "not there" is the normal state and is reported
+ * at `neutral` tone. Presenting it as a warning would train admins to ignore
+ * the panel, which is the opposite of what the error line is for.
+ * `unifiedError` remains the only error signal.
+ */
+export function unifiedAttention(input: UnifiedAttentionInput): Attention {
+  const error = (input.unifiedError ?? "").trim();
+  if (error) {
+    return { tone: "error", label: "Unified push failed", detail: error };
+  }
+  if (input.unifiedAirtableRecordId) {
+    const sentAt = input.unifiedSentAt ? formatSentAt(input.unifiedSentAt) : null;
+    return {
+      tone: "neutral",
+      label: "In Unified",
+      detail: sentAt
+        ? `Record ${input.unifiedAirtableRecordId} · pushed ${sentAt}`
+        : `Record ${input.unifiedAirtableRecordId}`,
+    };
+  }
+  return {
+    tone: "neutral",
+    label: "Not in Unified",
+    detail: "Expected — only an accepted, Ari-approved final is forwarded.",
+  };
+}

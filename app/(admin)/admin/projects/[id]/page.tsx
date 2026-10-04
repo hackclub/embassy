@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { hasPIIAccess } from "@/lib/org";
+import { unifiedAttention } from "@/lib/services/admin-attention";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
 import {
@@ -95,6 +96,7 @@ export default async function AdminProjectDetailPage({
           hackatimeSourceProjects: true,
           hackatimeSourceStartDate: true,
           unifiedAirtableRecordId: true,
+          unifiedSentAt: true,
           unifiedError: true,
         },
       },
@@ -208,6 +210,24 @@ export default async function AdminProjectDetailPage({
                       {s.ariSendError && (
                         <p className="text-destructive text-xs">{s.ariSendError}</p>
                       )}
+                      {/* A submission that never reached Unified is the normal
+                          case — only an accepted, Ari-approved final is
+                          forwarded — so the resting state is stated as a plain
+                          fact, never as a warning. The record id is an
+                          Airtable row pointer, not maker PII. */}
+                      {!s.unifiedError && (
+                        <p className="text-muted-foreground text-xs">
+                          {unifiedAttention({
+                            unifiedAirtableRecordId: s.unifiedAirtableRecordId,
+                            unifiedSentAt:
+                              s.unifiedSentAt?.toISOString() ?? null,
+                            // Already branched on above: this branch only runs
+                            // when there is no error, and the error line below
+                            // stays the single error signal.
+                            unifiedError: null,
+                          }).detail}
+                        </p>
+                      )}
                       {s.unifiedError && (
                         <p className="text-destructive text-xs">
                           Unified: {s.unifiedError}
@@ -261,7 +281,14 @@ export default async function AdminProjectDetailPage({
             doubleDipCheckedAt={project.doubleDipCheckedAt?.toISOString() ?? null}
             latestSubmission={
               latest
-                ? { id: latest.id, status: latest.status }
+                ? {
+                    id: latest.id,
+                    status: latest.status,
+                    ariSendError: latest.ariSendError,
+                    unifiedAirtableRecordId: latest.unifiedAirtableRecordId,
+                    unifiedSentAt: latest.unifiedSentAt?.toISOString() ?? null,
+                    unifiedError: latest.unifiedError,
+                  }
                 : null
             }
           />

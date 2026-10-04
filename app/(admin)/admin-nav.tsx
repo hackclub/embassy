@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BoxesIcon,
   FlagIcon,
   HistoryIcon,
   LayoutDashboardIcon,
@@ -41,6 +42,10 @@ const NAV_ITEMS: NavItem[] = [
     match: (p) => p === "/admin",
   },
   { href: "/admin/orders", label: "Passport orders", icon: PackageIcon },
+  // The pick-and-pack run page. It gates itself on requireAdminPage() and is
+  // not SUPERADMIN-only (the legal-name column is withheld inside it instead),
+  // so it sits outside the canAudit filter below rather than inside it.
+  { href: "/admin/batches", label: "Batches", icon: BoxesIcon },
   { href: "/admin/projects", label: "Projects", icon: FolderKanbanIcon },
   { href: "/admin/shop", label: "Shop", icon: StoreIcon },
   {
