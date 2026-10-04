@@ -17,6 +17,7 @@ import {
 import { reopenShopOrdersAction } from "@/app/actions/fulfillment";
 import { useToast } from "@/components/console/toaster";
 import { MetaTag } from "@/components/console/status-pill";
+import { cn } from "@/lib/utils";
 import PageHeader from "@/components/console/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -291,15 +292,15 @@ export default function FulfillmentQueueClient({
               onClick={() => setGroupByItem((v) => !v)}
               aria-pressed={groupByItem}
             >
-              <LayersIcon />
+              <LayersIcon aria-hidden="true" />
               Group by item
             </Button>
             <Button variant="outline" onClick={exportCsv} disabled={sorted.length === 0}>
-              <DownloadIcon />
+              <DownloadIcon aria-hidden="true" />
               Export CSV
             </Button>
             <Button variant="outline" render={<a href="/admin/shop" />}>
-              <StoreIcon />
+              <StoreIcon aria-hidden="true" />
               Manage items
             </Button>
           </>
@@ -316,31 +317,42 @@ export default function FulfillmentQueueClient({
       {groupByItem && <GroupSummary orders={sorted} />}
 
       <div className="mt-6 flex flex-col gap-3">
+        {/*
+          Toggle buttons, not a tablist. These filter one table in place — there
+          is no tabpanel for `aria-controls` to point at — so `role="tab"` would
+          promise the APG's arrow-key roving focus that this component does not
+          implement. `aria-pressed` states the same thing honestly and matches
+          the category chips in the buyer shop's ShopGrid.
+        */}
         <div
-          role="tablist"
+          role="group"
           aria-label="Order status"
-          className="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1"
+          className="flex flex-wrap items-center gap-1 rounded-sm bg-muted p-1"
         >
           {TABS.map((tab) => (
             <button
               key={tab.value}
               type="button"
-              role="tab"
-              aria-selected={status === tab.value}
+              aria-pressed={status === tab.value}
               onClick={() => changeTab(tab.value)}
               className={
+                // No shadow on the active tab: the console has one elevation
+                // level and this isn't it. A border marks it instead, and the
+                // inactive tabs carry a transparent one so nothing shifts.
+                // Focus styling is left to the base layer, which draws GOV.UK's
+                // yellow outline over a black edge — 3:1, where the grey --ring
+                // on white was not.
                 status === tab.value
-                  ? "inline-flex h-7 items-center gap-1.5 rounded-md bg-background px-2.5 text-sm font-medium text-foreground shadow-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                  : "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  ? "inline-flex h-7 items-center gap-1.5 rounded-sm border border-govuk-border bg-background px-2.5 text-sm font-medium text-foreground transition-colors"
+                  : "inline-flex h-7 items-center gap-1.5 rounded-sm border border-transparent px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
               }
             >
               {tab.label}
               <span
-                className={
-                  status === tab.value
-                    ? "rounded-md bg-muted px-1 text-xs tabular-nums text-muted-foreground"
-                    : "rounded-md px-1 text-xs tabular-nums text-muted-foreground/70"
-                }
+                className={cn(
+                  "rounded-sm px-1 text-xs tabular-nums text-muted-foreground",
+                  status === tab.value && "bg-muted",
+                )}
               >
                 {counts[tab.value]}
               </span>
@@ -350,7 +362,15 @@ export default function FulfillmentQueueClient({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-52 flex-1 sm:max-w-72">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <SearchIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            {/* The placeholder is a hint, not a name — a placeholder disappears
+                the moment you type, which fails 3.3.2 (Labels or Instructions). */}
+            <label htmlFor="queue-search" className="sr-only">
+              Search orders by buyer, email, item or order ID
+            </label>
             <Input
               id="queue-search"
               type="search"
@@ -376,7 +396,7 @@ export default function FulfillmentQueueClient({
                 className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label="Clear search"
               >
-                <XIcon className="size-4" />
+                <XIcon className="size-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -424,8 +444,11 @@ export default function FulfillmentQueueClient({
         </div>
 
         {sorted.length === 0 ? (
-          <div className="rounded-lg border border-dashed py-12 text-center">
-            <PackageCheckIcon className="mx-auto size-6 text-muted-foreground/50" />
+          <div className="rounded-sm border border-dashed py-12 text-center">
+            <PackageCheckIcon
+              aria-hidden="true"
+              className="mx-auto size-6 text-muted-foreground/50"
+            />
             <p className="mt-2 text-sm text-muted-foreground">
               {EMPTY_COPY[status]}
             </p>
@@ -496,7 +519,7 @@ export default function FulfillmentQueueClient({
                 onClick={() => setPage(1)}
                 aria-label="First page"
               >
-                <ChevronsLeftIcon />
+                <ChevronsLeftIcon aria-hidden="true" />
               </Button>
               <Button
                 type="button"
@@ -506,7 +529,7 @@ export default function FulfillmentQueueClient({
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 aria-label="Previous page"
               >
-                <ChevronLeftIcon />
+                <ChevronLeftIcon aria-hidden="true" />
               </Button>
               <Button
                 type="button"
@@ -516,7 +539,7 @@ export default function FulfillmentQueueClient({
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 aria-label="Next page"
               >
-                <ChevronRightIcon />
+                <ChevronRightIcon aria-hidden="true" />
               </Button>
               <Button
                 type="button"
@@ -526,7 +549,7 @@ export default function FulfillmentQueueClient({
                 onClick={() => setPage(totalPages)}
                 aria-label="Last page"
               >
-                <ChevronsRightIcon />
+                <ChevronsRightIcon aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -593,7 +616,7 @@ function GroupSummary({ orders }: { orders: QueueOrder[] }) {
   const totalUnits = groups.reduce((n, g) => n + g.units, 0);
 
   return (
-    <div className="mt-4 rounded-lg border bg-card p-3">
+    <div className="mt-4 rounded-sm border bg-card p-3">
       <p className="text-xs font-medium text-muted-foreground">
         Pick and pack · {totalUnits} item{totalUnits === 1 ? "" : "s"} across{" "}
         {groups.length} prize{groups.length === 1 ? "" : "s"}
@@ -602,7 +625,7 @@ function GroupSummary({ orders }: { orders: QueueOrder[] }) {
         {groups.map((group) => (
           <li
             key={group.name}
-            className="flex items-center gap-2 rounded-lg border px-2 py-1"
+            className="flex items-center gap-2 rounded-sm border px-2 py-1"
           >
             <span className="text-sm">{group.name}</span>
             {group.category && <MetaTag>{group.category}</MetaTag>}

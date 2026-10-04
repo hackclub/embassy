@@ -11,7 +11,7 @@ import {
 import type { ShopAdminFormState } from "@/app/actions/shop";
 import PageHeader from "@/components/console/page-header";
 import FormAlerts from "@/components/console/form-alerts";
-import StatusBadge from "@/components/console/status-badge";
+import { StatusPill } from "@/components/console/status-pill";
 import ConsoleImageUpload from "@/components/console/image-upload";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,14 +24,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 type ItemRow = {
   id: string;
@@ -63,13 +55,13 @@ export default function ShopAdminClient({
         description={`${items.length} item${items.length === 1 ? "" : "s"} in the catalogue.`}
         actions={
           <Button render={<Link href="/admin/shop/fulfillment" />}>
-            <PackageCheckIcon />
+            <PackageCheckIcon aria-hidden="true" />
             Fulfillment queue
-            {pendingOrders > 0 && (
-              <span className="ml-1 rounded-md bg-white/20 px-1.5 py-0.5 text-xs tabular-nums">
-                {pendingOrders}
-              </span>
-            )}
+            {/* The count rides in the label rather than in a tinted pill. The
+                button ground is near-black, so an alpha-white pill over it reads
+                as a grey smudge, and a screen reader announces the name anyway —
+                the parenthesised number keeps both in step. */}
+            {pendingOrders > 0 && <> ({pendingOrders} pending)</>}
           </Button>
         }
       />
@@ -101,11 +93,13 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           {item.name}
-          {item.isActive ? (
-            <StatusBadge variant="active" />
-          ) : (
-            <StatusBadge variant="inactive" label="Hidden" />
-          )}
+          {/*
+            Hidden is a state an admin chose, not a fault, so it reads neutral.
+            The old red badge cried wolf on every deliberately unpublished item.
+          */}
+          <StatusPill tone={item.isActive ? "success" : "neutral"}>
+            {item.isActive ? "Active" : "Hidden"}
+          </StatusPill>
         </CardTitle>
         <CardDescription>
           {item.price} credits · {item.category ?? "uncategorized"} ·{" "}
@@ -124,7 +118,7 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
             <form action={deleteShopItemAction}>
               <input type="hidden" name="itemId" value={item.id} />
               <Button type="submit" size="sm" variant="destructive">
-                <TrashIcon />
+                <TrashIcon aria-hidden="true" />
                 Delete
               </Button>
             </form>
@@ -156,10 +150,12 @@ function NewItemForm() {
   >(upsertShopItemAction, undefined);
 
   return (
-    <Card className="border-dashed">
+    // Card's own edge is a ring, not a border, so a bare `border-dashed` takes
+    // currentColor. Name the token.
+    <Card className="border-govuk-border border-dashed">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <PlusIcon className="size-4" />
+          <PlusIcon className="size-4" aria-hidden="true" />
           Add an item
         </CardTitle>
       </CardHeader>
@@ -268,7 +264,7 @@ function ItemFields({
           type="checkbox"
           name="isActive"
           defaultChecked={item?.isActive ?? true}
-          className="size-4 accent-[var(--primary)]"
+          className="size-4 accent-govuk-black"
         />
         Active (visible in the shop)
       </label>

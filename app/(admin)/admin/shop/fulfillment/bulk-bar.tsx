@@ -5,7 +5,6 @@ import { PackageCheckIcon, XIcon } from "lucide-react";
 import {
   fulfillShopOrdersAction,
   refundShopOrdersAction,
-  reopenShopOrdersAction,
 } from "@/app/actions/fulfillment";
 import { useToast } from "@/components/console/toaster";
 import { Button } from "@/components/ui/button";
@@ -63,23 +62,8 @@ export default function BulkBar({
     });
   };
 
-  const undoReopen = (ids: string[]) => {
-    const body = new FormData();
-    for (const id of ids) body.append("orderId", id);
-    startTransition(async () => {
-      const result = await reopenShopOrdersAction(undefined, body);
-      if (result?.error) {
-        toast({
-          title: "Couldn't undo.",
-          description: result.error,
-          tone: "danger",
-        });
-        return;
-      }
-      toast({ title: result?.ok ?? "Reopened." });
-    });
-  };
-
+  // Undo rides the toast's own `onUndo`, which calls the `onReopen` prop and
+  // carries the affected ids with it. This bar never reopens anything itself.
   const refund = () => {
     const body = new FormData();
     for (const id of selectedIds) body.append("orderId", id);
@@ -103,7 +87,11 @@ export default function BulkBar({
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-popover/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-popover/80"
+      // Opaque, not blurred: rows used to show through the bar, and backdrop
+      // blur isn't in the standard. globals.css names this bar as one of the few
+      // things entitled to float, so it takes the sanctioned elevation rather
+      // than inventing one.
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-govuk-white px-4 py-3 shadow-console"
       // Announced so a screen reader hears the selection change that put this
       // bar on screen.
       role="region"
@@ -131,7 +119,7 @@ export default function BulkBar({
             className="h-8 min-w-40 max-w-64"
           />
           <Button size="sm" onClick={deliver} disabled={pending}>
-            <PackageCheckIcon />
+            <PackageCheckIcon aria-hidden="true" />
             {pending ? "Working…" : "Mark delivered"}
           </Button>
           <Button
@@ -145,7 +133,7 @@ export default function BulkBar({
         </div>
 
         <Button size="sm" variant="ghost" onClick={onClear} disabled={pending}>
-          <XIcon />
+          <XIcon aria-hidden="true" />
           Clear selection
         </Button>
       </div>

@@ -173,9 +173,12 @@ export default async function AdminLayout({
         {/* min-w-0 so a wide table scrolls inside its own overflow container
             instead of setting the min width of the page. */}
         {/* pb clears the sticky bulk bar on pages that use one. */}
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
+        {/* A plain div, not a second <main>: SidebarInset already renders the
+            page's single <main> landmark (components/ui/sidebar.tsx), and two
+            nested <main> elements are two landmarks, not one. */}
+        <div className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
           {children}
-        </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
     </ToastProvider>

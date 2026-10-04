@@ -60,13 +60,14 @@ export default function CopyButton({
             size={size}
             onClick={copy}
             aria-label={`Copy ${label}`}
+            className={className}
           />
         }
       >
         {copied ? (
-          <CheckIcon className={cn("text-status-success-dot")} />
+          <CheckIcon className={cn("text-status-success-dot")} aria-hidden="true" />
         ) : (
-          <CopyIcon />
+          <CopyIcon aria-hidden="true" />
         )}
         <span className="sr-only">{copied ? "Copied" : `Copy ${label}`}</span>
       </TooltipTrigger>

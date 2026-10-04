@@ -200,9 +200,13 @@ export default async function DashboardLayout({
             instead of setting the min width of the page, same reasoning as the
             admin layout. TableCell is whitespace-nowrap, so the orders list
             overflowed the viewport on phones without this. */}
-        <main id="main-content" className="min-w-0 flex-1 p-4 md:p-6 lg:p-8">
+        {/* Not a <main>: SidebarInset already renders the page's single <main>
+            landmark (components/ui/sidebar.tsx), and two nested <main>
+            elements are two landmarks, not one. `id="main-content"` is kept
+            so anything anchored to it still resolves. */}
+        <div id="main-content" className="min-w-0 flex-1 p-4 md:p-6 lg:p-8">
           {children}
-        </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
     </ToastProvider>

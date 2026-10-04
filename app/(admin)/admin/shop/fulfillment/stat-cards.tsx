@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  AlertTriangleIcon,
   CoinsIcon,
   GiftIcon,
   TimerIcon,
@@ -124,10 +123,12 @@ function StatCard({
   const body = (
     <>
       <div className="flex items-center gap-1.5">
-        {accent !== "neutral" && (
-          <AlertTriangleIcon className={cn("size-3.5", iconClasses[accent])} />
-        )}
-        <Icon className={cn("size-3.5", iconClasses[accent])} />
+        {/* One icon only. This used to stack an AlertTriangle beside the card's
+            own icon, which said the same thing twice and read as clutter; the
+            escalation is carried by the accent border, the dot colour and the
+            hint text. The label already names the card, so the glyph is
+            decorative either way. */}
+        <Icon className={cn("size-3.5", iconClasses[accent])} aria-hidden="true" />
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
       </div>
       <p
@@ -143,7 +144,7 @@ function StatCard({
   );
 
   const shell =
-    "rounded-lg border bg-card p-3 text-card-foreground text-left transition-colors";
+    "rounded-sm border bg-card p-3 text-card-foreground text-left transition-colors";
 
   if (!onClick) {
     return <div className={cn(shell, accentClasses[accent])}>{body}</div>;
@@ -157,7 +158,10 @@ function StatCard({
       className={cn(
         shell,
         accentClasses[accent],
-        "hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        // Focus styling is left to the base layer, which draws GOV.UK's yellow
+        // outline over a black edge. The grey --ring at 50% was ~1.6:1 on the
+        // white card and so failed WCAG 2.4.11.
+        "hover:bg-muted/50",
       )}
     >
       {body}

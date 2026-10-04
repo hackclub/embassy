@@ -171,7 +171,7 @@ export default function QueueTable({
   };
 
   return (
-    <div className="rounded-lg border">
+    <div className="rounded-sm border">
       {/*
         Select-all is scoped to the filtered view rather than the visible page,
         so it says so. Without the count an admin can't tell whether they're
@@ -206,7 +206,9 @@ export default function QueueTable({
       )}
       <div className="max-h-[70vh] overflow-auto">
         <Table>
-          <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/80">
+          {/* Opaque, not blurred: translucency lets rows show through a sticky
+              header, and blur isn't in the standard. */}
+          <TableHeader className="sticky top-0 z-10 bg-govuk-grey-1">
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-9 w-10">
                 <SelectionCheckbox
@@ -256,7 +258,7 @@ export default function QueueTable({
                 className="w-24"
               />
               <TableHead className="h-9 w-28">Status</TableHead>
-              <TableHead className="h-9 sticky right-0 w-44 text-right bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/80">
+              <TableHead className="h-9 sticky right-0 w-44 bg-govuk-grey-1 text-right">
                 Actions
               </TableHead>
             </TableRow>
@@ -275,15 +277,20 @@ export default function QueueTable({
                   id={`queue-row-${order.id}`}
                   // Rows are activatable, so they're focusable and expose it.
                   tabIndex={isActive ? 0 : -1}
-                  aria-selected={selected}
+                  // No `aria-selected`: this is a plain `table`, and a row may
+                  // only carry that state inside a grid/treegrid. The selection
+                  // is a native checkbox with its own accessible name, which is
+                  // where the state belongs.
                   onClick={() => onOpenDetail(order)}
                   onKeyDown={(e) => handleRowKeyDown(e, index, order)}
                   className={cn(
-                    "h-9 cursor-pointer transition-colors",
+                    "group h-9 cursor-pointer transition-colors",
                     selected
                       ? "bg-status-info-bg hover:bg-status-info-bg"
                       : "hover:bg-muted/50",
-                    "focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset",
+                    // A `tr` isn't matched by the base focus rule, and the grey
+                    // --ring at 60% was ~1.9:1 on white. The blue edge is 4.6:1.
+                    "focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-govuk-blue",
                   )}
                 >
                   <TableCell className="w-10 py-1">
@@ -353,7 +360,15 @@ export default function QueueTable({
                     </StatusPill>
                   </TableCell>
                   <TableCell
-                    className="sticky right-0 bg-popover py-1"
+                    // Pinned, so it paints over the cells scrolling beneath it
+                    // and therefore over the row's own hover tint — which left a
+                    // seam. `group-*` re-tints it in step with the row.
+                    className={cn(
+                      "sticky right-0 py-1",
+                      selected
+                        ? "bg-status-info-bg group-hover:bg-status-info-bg"
+                        : "bg-popover group-hover:bg-muted/50 group-focus-visible:bg-muted/60",
+                    )}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {order.status === "CANCELLED" ? (
@@ -413,12 +428,12 @@ function SortableHead({
         {label}
         {active ? (
           direction === "asc" ? (
-            <ArrowUpIcon className="size-3.5" />
+            <ArrowUpIcon className="size-3.5" aria-hidden="true" />
           ) : (
-            <ArrowDownIcon className="size-3.5" />
+            <ArrowDownIcon className="size-3.5" aria-hidden="true" />
           )
         ) : (
-          <ChevronsUpDownIcon className="size-3.5 opacity-50" />
+          <ChevronsUpDownIcon className="size-3.5 opacity-50" aria-hidden="true" />
         )}
       </Button>
     </TableHead>
@@ -458,7 +473,7 @@ export function SelectionCheckbox({
       checked={checked}
       disabled={disabled}
       onChange={onChange}
-      className="size-4 accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
+      className="size-4 accent-govuk-black disabled:cursor-not-allowed disabled:opacity-40"
     />
   );
 }

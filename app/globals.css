@@ -53,7 +53,14 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Focus ring. Was oklch(0.708 0 0) ≈ #a1a1a1: at the /50 alpha every
+     component/ui primitive and components/console/toaster use, that composites
+     to ≈#d0d0d0 on white — 1.54:1, a halo rather than an indicator, so every
+     keyboard interaction in /admin and /dashboard failed WCAG 2.2 SC 2.4.11.
+     Darkened to oklch(0.45 0 0) ≈ #5c5c5c, which is 7.0:1 on white, so the
+     ring clears 3:1 at full strength. At /50 it still only reaches ~1.74:1 —
+     see the note at the `outline-ring` removal below. */
+  --ring: oklch(0.45 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -709,17 +716,17 @@ details summary::marker {
 .section-rule {
   border: none;
   border-top: 1px solid var(--govuk-grey-2);
-.fade-in {
-  animation: fadeInUp 0.5s ease-out both;
+  margin: 3rem 0;
 }
 
+/* Reduced-motion guard for the fade-in above. This MUST stay at the top level:
+   it used to sit inside `.section-rule` (never closed), which compiled it to
+   `.section-rule .fade-in` — a selector nothing matches — so the animation ran
+   for readers who asked for it to stop. */
 @media (prefers-reduced-motion: reduce) {
   .fade-in {
     animation: none;
   }
-}
-
-  margin: 3rem 0;
 }
 
 /* ---- FAQ hover + indicator ---- */
@@ -1577,8 +1584,13 @@ details[open] .faq-answer {
   background: rgba(36, 26, 14, 0.08);
   color: #241a0e;
 }
+/* Not in the five the audit listed, but it is a `.gl-close:focus-visible` and
+   it is more specific than the base one, so it silently replaced the fix: a
+   50%-alpha ink shadow measures 1.88:1 on this cream sheet and the yellow
+   outline next to it is 1.27:1. The shadow has to be the black edge here,
+   otherwise SC 2.4.11 still fails. */
 .gl-modal--journal .gl-close:focus-visible {
-  box-shadow: 0 0 0 2px rgba(36, 26, 14, 0.5);
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 /* …the edit dialog rides the same paper sheet: transparent ink-on-cream
    fields, hard dashed rules, sheet-language buttons. No markup change —
@@ -1865,9 +1877,13 @@ details[open] .faq-answer {
   background: rgba(255, 251, 241, 0.08);
   color: rgba(255, 251, 241, 0.92);
 }
+/* Replaces a soft green halo that measured 1.92:1 on the cream sheet (#fffbf1)
+   — a glow, not an indicator. Yellow carries it on the dark sheet (14:1) and
+   the 2px black edge carries it on cream (18.5:1), so it clears 3:1 either way. */
 .gl-close:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(0, 107, 63, 0.6);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 .gl-form {
@@ -2005,9 +2021,13 @@ details[open] .faq-answer {
 .gl-btn-primary:hover {
   filter: brightness(1.08);
 }
+/* Replaces a soft green halo that measured 1.92:1 on the cream sheet (#fffbf1).
+   Yellow carries it on the dark sheet (14:1) and the 2px black edge carries it
+   on cream (18.5:1), so it clears 3:1 on both. Hover/active are untouched. */
 .gl-btn-primary:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.4);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 .gl-btn-primary:disabled {
   cursor: not-allowed;
@@ -2038,9 +2058,13 @@ details[open] .faq-answer {
   border-color: rgba(255, 251, 241, 0.3);
   background: rgba(255, 251, 241, 0.04);
 }
+/* Replaces a soft green halo that measured 1.92:1 on the cream sheet (#fffbf1).
+   Yellow carries it on the dark sheet (14:1) and the 2px black edge carries it
+   on cream (18.5:1), so it clears 3:1 on both. Hover/active are untouched. */
 .gl-btn-ghost:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.4);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 .gl-btn-danger {
@@ -2065,9 +2089,14 @@ details[open] .faq-answer {
   background: rgba(255, 90, 90, 0.08);
   border-color: rgba(255, 90, 90, 0.5);
 }
+/* Replaces a soft red halo that measured 1.47:1 on the cream sheet (#fffbf1) —
+   the worst of the five. Yellow carries it on the dark sheet (14:1) and the 2px
+   black edge carries it on cream (18.5:1), so it clears 3:1 on both. Hover is
+   untouched: the red is still there for hovering, only focus is redrawn. */
 .gl-btn-danger:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(255, 90, 90, 0.35);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 .gl-btn-quiet {
@@ -2089,9 +2118,14 @@ details[open] .faq-answer {
 .gl-btn-quiet:hover {
   color: rgba(255, 251, 241, 0.9);
 }
+/* Replaces a soft green halo that measured 1.92:1 on the cream sheet (#fffbf1),
+   on a button whose own text sits at 0.5 alpha — so it was barely a halo at all.
+   Yellow carries it on the dark sheet (14:1) and the 2px black edge carries it
+   on cream (18.5:1), so it clears 3:1 on both. Hover is untouched. */
 .gl-btn-quiet:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.4);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2459,8 +2493,14 @@ body.menu-open .mobile-menu-btn {
 }
 
 @layer base {
+  /* `outline-ring/50` is gone. It set a ~2.58:1 outline colour on EVERY
+     element, so any future `outline` without an explicit colour silently
+     inherited an indicator that fails SC 2.4.11 — and it was the reason the
+     yellow+black rule at the top of this file had to exist at all. Focus is
+     owned by the explicit a/button/summary rule and the per-component
+     :focus-visible rules; nothing implicit. */
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground;

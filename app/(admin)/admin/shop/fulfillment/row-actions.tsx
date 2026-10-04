@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { MoreHorizontalIcon, PackageCheckIcon, UndoIcon } from "lucide-react";
 import {
-  fulfillShopOrdersAction,
   refundShopOrdersAction,
   reopenShopOrderAction,
 } from "@/app/actions/fulfillment";
@@ -18,12 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { FulfillmentNoteField } from "./fulfillment-note-field";
 import type { QueueOrder } from "./order-utils";
 
@@ -48,7 +41,7 @@ export default function RowActions({
 }) {
   if (order.status === "CANCELLED") return null;
   if (order.status === "FULFILLED") {
-    return <ReopenAction order={order} onOpenDetail={onOpenDetail} />;
+    return <ReopenAction order={order} />;
   }
   return (
     <div className="flex items-center justify-end gap-1.5">
@@ -60,7 +53,7 @@ export default function RowActions({
           onOpenDetail?.(order);
         }}
       >
-        <PackageCheckIcon />
+        <PackageCheckIcon aria-hidden="true" />
         Mark delivered
       </Button>
       {isSuperadmin && (
@@ -77,20 +70,16 @@ export default function RowActions({
             onOpenDetail(order);
           }}
         >
-          <MoreHorizontalIcon />
+          <MoreHorizontalIcon aria-hidden="true" />
         </Button>
       )}
     </div>
   );
 }
 
-function ReopenAction({
-  order,
-  onOpenDetail,
-}: {
-  order: QueueOrder;
-  onOpenDetail?: (order: QueueOrder) => void;
-}) {
+// A delivered row's only action is reopen, so it needs no detail handler: the
+// whole row is already the drawer trigger in `queue-table`.
+function ReopenAction({ order }: { order: QueueOrder }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
@@ -124,9 +113,12 @@ function ReopenAction({
           reopen();
         }}
       >
-        <UndoIcon />
+        <UndoIcon aria-hidden="true" />
         {pending ? "Reopening…" : "Reopen"}
       </Button>
+      {/* Mounted only while there is an error. A live region that is always in
+          the DOM announces nothing useful and just costs a screen reader a node
+          on every row of a 25-row page. */}
       {error && (
         <span role="alert" className="sr-only">
           {error}

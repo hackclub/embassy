@@ -106,6 +106,19 @@ export default async function AdminUserDetailPage({
           ysws: { select: { name: true, id: true } },
         },
       },
+      // Double-dip state only: an admin investigating a maker needs to know
+      // which of their projects matched another YSWS programme and which were
+      // never checked at all. No URLs and no description — the feed result is
+      // the finding, and `projectId` links to the detail page that owns the rest.
+      projects: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          doubleDipYsws: true,
+          doubleDipMatchedOn: true,
+          doubleDipCheckedAt: true,
+        },
+      },
     },
   });
 
@@ -132,6 +145,23 @@ export default async function AdminUserDetailPage({
     getBalance(id),
     getTransactionHistory(id, 10),
   ]);
+
+  // Double-dip, at a glance. `recheckDoubleDipAction` only ever runs one project
+  // per submit, so the useful question here is not "is this maker clean?" but
+  // "which of their projects match, and how many were never checked at all?"
+  // Unchecked is counted separately rather than folded into "no match": a
+  // project with no `doubleDipCheckedAt` has not been cleared, it is unknown
+  // (SECURITY_AUDIT_OWASP_2025.md, the "No match. Last checked" card).
+  const projects = targetUser.projects;
+  const dipMatches = projects.filter((p) => p.doubleDipYsws !== null);
+  const dipUnchecked = projects.filter((p) => p.doubleDipCheckedAt === null);
+  const dipLastChecked = projects.reduce<Date | null>(
+    (latest, p) =>
+      p.doubleDipCheckedAt && (!latest || p.doubleDipCheckedAt > latest)
+        ? p.doubleDipCheckedAt
+        : latest,
+    null,
+  );
 
   return (
     <>
@@ -217,6 +247,58 @@ export default async function AdminUserDetailPage({
               </dl>
             </CardContent>
           </Card>
+
+          {projects.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Double-dip check</CardTitle>
+                <CardDescription>
+                  Whether any of this maker&apos;s projects match an approved
+                  entry in another YSWS programme. Recorded for review only — it
+                  never blocks a submission.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {dipMatches.length > 0 ? (
+                  <ul role="list" className="space-y-1.5">
+                    {dipMatches.map((p) => (
+                      <li key={p.id} className="text-sm">
+                        <Link
+                          href={`/admin/projects/${p.id}`}
+                          className="font-mono underline-offset-4 hover:underline"
+                        >
+                          {p.id.slice(0, 8)}…
+                        </Link>{" "}
+                        matches an approved entry in{" "}
+                        <span className="font-medium text-destructive">
+                          {p.doubleDipYsws}
+                        </span>{" "}
+                        ({p.doubleDipMatchedOn}).
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No project of theirs matches an approved entry in another
+                    YSWS programme.
+                  </p>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  {dipLastChecked
+                    ? `Last checked ${dateTimeLabel(dipLastChecked)}.`
+                    : "Never checked."}
+                </p>
+                {dipUnchecked.length > 0 && (
+                  <p className="text-sm text-destructive">
+                    {dipUnchecked.length} project
+                    {dipUnchecked.length === 1 ? " has" : "s have"} never been
+                    checked. Re-check from the project page before treating that
+                    as a clean result.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {targetUser.organizerYSWSes.length > 0 && (
             <Card>

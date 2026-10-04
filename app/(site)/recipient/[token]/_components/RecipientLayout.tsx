@@ -25,11 +25,14 @@ export default function RecipientLayout({ children, order }: RecipientLayoutProp
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-4 py-8">
+      {/* A div, not a <main>: the (site) layout's SiteMain already renders
+          the page's single <main id="main-content"> landmark, so a <main>
+          here would nest a second one inside it. */}
+      <div className="mx-auto max-w-2xl px-4 py-8">
         <div className="bg-white border-2 border-govuk-black rounded-lg p-6 md:p-8">
           {children}
         </div>
-      </main>
+      </div>
 
       <footer className="bg-govuk-grey-1 border-t-2 border-govuk-grey-2 py-6 mt-8">
         <div className="mx-auto max-w-2xl px-4 text-center text-sm text-govuk-grey-4">

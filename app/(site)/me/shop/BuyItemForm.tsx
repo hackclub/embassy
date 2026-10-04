@@ -35,13 +35,14 @@ export default function BuyItemForm({
 
   if (state?.ok && state.trackUrl) {
     return (
-      <div className="border-2 border-pix-yellow bg-pix-yellow/10 px-4 py-3" role="alert">
-        <p className="font-inconsolata font-bold uppercase text-pix-yellow">
-          Your order is in!
-        </p>
-        <p className="text-sm text-govuk-text-muted">{state.ok}</p>
-        <Link href={state.trackUrl} className="pix-link mt-2 inline-block font-inconsolata text-sm font-bold uppercase">
-          Track →
+      <div className="govuk-notification-banner govuk-notification-banner--success" role="alert">
+        <p className="text-base font-bold text-govuk-black">Your order is in!</p>
+        <p className="mt-1 text-sm text-govuk-text-muted">{state.ok}</p>
+        <Link
+          href={state.trackUrl}
+          className="mt-2 inline-block text-sm font-bold text-govuk-blue underline underline-offset-2 hover:text-govuk-blue-hover"
+        >
+          Track <span aria-hidden="true">&rarr;</span>
         </Link>
       </div>
     );
@@ -60,35 +61,44 @@ export default function BuyItemForm({
   return (
     <div>
       {state?.error && (
-        <div className="mb-3 border-2 border-pix-magenta bg-pix-magenta/10 px-3 py-2" role="alert">
-          <p className="font-inconsolata text-sm font-bold uppercase text-pix-magenta">
-            {state.error}
-          </p>
+        <div
+          className="govuk-notification-banner govuk-notification-banner--error"
+          role="alert"
+        >
+          <p className="text-sm font-bold text-govuk-black">{state.error}</p>
         </div>
       )}
       {state?.ok && !state.trackUrl && (
-        <div className="mb-3 border-2 border-pix-yellow bg-pix-yellow/10 px-3 py-2">
-          <p className="font-inconsolata text-sm font-bold uppercase text-pix-yellow">
-            {state.ok}
-          </p>
+        <div
+          className="govuk-notification-banner govuk-notification-banner--success"
+          role="alert"
+        >
+          <p className="text-sm font-bold text-govuk-black">{state.ok}</p>
         </div>
       )}
-      <form action={action} className="flex items-end gap-2">
+      <form action={action} className="flex items-end gap-3">
         <input type="hidden" name="itemId" value={itemId} />
         <div>
           <label
             htmlFor={`qty-${itemId}`}
-            className="mb-1 block font-inconsolata text-xs font-bold uppercase text-govuk-text-muted"
+            className="mb-1 block text-xs font-bold text-govuk-black"
           >
             Qty
           </label>
+          {/* Stays a native <select name="quantity"> because the value is posted
+              to a server action; the base-ui Select is a custom combobox and
+              swapping it in would change what gets submitted. The old
+              `.pix-field` was pure black on a near-black card with a 3.16:1
+              border — this is the GOV.UK select: 2px black edge, white ground,
+              19.59:1 label-to-field contrast, and the same yellow-plus-black
+              focus indicator the rest of the site uses. */}
           <select
             id={`qty-${itemId}`}
             name="quantity"
             value={qty}
             onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
             disabled={pending || requiresPassport || atLimit || !inStock}
-            className="pix-field w-auto px-2 py-1 text-sm"
+            className="w-auto border-2 border-govuk-black bg-white px-2 py-1 text-sm text-govuk-black focus-visible:outline-3 focus-visible:outline-govuk-yellow focus-visible:outline-offset-0 focus-visible:shadow-[0_0_0_2px_var(--govuk-black)] disabled:border-govuk-border disabled:bg-govuk-grey-1 disabled:text-govuk-text-muted"
           >
             {[...Array(maxQty)].map((_, i) => (
               <option key={i + 1} value={i + 1}>
@@ -97,10 +107,18 @@ export default function BuyItemForm({
             ))}
           </select>
         </div>
-        <button type="submit" className="pix-btn pix-btn--sm" disabled={!canBuy}>
-          <span className="pix-btn__label">
-            {pending ? "Buying..." : `Buy for ${total} credits`}
-          </span>
+        <button
+          type="submit"
+          /* .govuk-button has no :disabled rule of its own, so the inactive
+             treatment goes on as a class. pointer-events-none keeps the green
+             :hover rule from firing on a button that cannot be pressed. */
+          className={`govuk-button govuk-button--small disabled:pointer-events-none${
+            canBuy ? "" : " govuk-button--inactive"
+          }`}
+          disabled={!canBuy}
+          aria-busy={pending}
+        >
+          {pending ? "Buying..." : `Buy for ${total} credits`}
         </button>
       </form>
       {!pending && (

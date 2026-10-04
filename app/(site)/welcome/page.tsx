@@ -21,7 +21,10 @@ export default async function WelcomePage({
   if (row?.discoverySource) redirect(next);
 
   return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col justify-center px-6 py-16">
+    // A div, not a <main>: app/(site)/layout.tsx already renders the page's
+    // single <main id="main-content"> (app/components/SiteMain.tsx), so a
+    // <main> here would be a second, nested landmark.
+    <div className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col justify-center px-6 py-16">
       <p className="font-inconsolata text-sm font-bold uppercase tracking-[0.2em] text-pix-purple">
         One quick question
       </p>
@@ -33,6 +36,6 @@ export default async function WelcomePage({
         from.
       </p>
       <WelcomeForm next={next} />
-    </main>
+    </div>
   );
 }
