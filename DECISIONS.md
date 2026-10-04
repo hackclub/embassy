@@ -264,6 +264,110 @@ The script checks the type/scope prefix, the required short description, and
 `BREAKING CHANGE` placement — the three rules that actually carry meaning.
 *And all commits pass `--no-gpg-sign`* (D1.9).
 
+### D1.18 I reversed my own decision on the reachability probe, because the evidence changed
+
+Earlier I declined to probe whether a project URL is publicly reachable, on the
+grounds that it puts a network round trip on the money path and a flaky host
+would refuse a good submission. That reasoning was sound for the **Playable URL**
+and wrong for the **Code URL**, and I did not have the distinction until I read
+the spot-check table.
+
+- A Code URL is **binary**. GitHub answers 404 to a logged-out request for a
+  private repository, so a definitive signal exists, and the consequence is
+  concrete: Ari records *no commits* for a private repo, so the Unified record
+  arrives with no evidence behind it.
+- A Playable URL is **judgement**. "Cannot be publicly experienced" needs an
+  interpreter, and the guidelines explicitly exclude several URL shapes that a
+  naive check would accept.
+
+Both now share one rule, which is the actual fix for my original worry: **only a
+definitive negative (404/401/403) refuses.** Timeouts, DNS failures, TLS errors,
+429 and 5xx all pass. A bad minute at GitHub therefore cannot block a push, which
+was the whole objection. The residual risk is a record that gets flagged, which a
+human can fix — strictly better than a good submission blocked for no reason.
+
+### D1.19 Award the reviewer's hours, but never throw on a mismatch
+
+`AriReview` carries `approved_hours`, and we were paying out
+`submission.hackatimeHours` instead — Hackatime's cumulative total, snapshotted
+at submit time and written verbatim. That is what upstream said, not what anyone
+decided.
+
+*Decision:* pay out `approved_hours`, falling back to our snapshot when absent.
+*And* store the two separately, in a new nullable `ariApprovedHours`, rather than
+overwriting `hackatimeHours` — overwriting would destroy the discrepancy that
+makes a deflated award auditable, and `hackatimeHours` is also the number Unified
+receives, so it has to stay the honest one.
+
+*And deliberately do not throw when they disagree.* Throwing inside the webhook
+transaction rolls back the delivery receipt, Ari retries on a growing backoff and
+gives up after four hours, and the result is a project approved in Ari and absent
+here — no credits, no explanation, for the maker. Recording the discrepancy in the
+audit trail and telling the maker both numbers is the lesser harm.
+
+`approved_hours ?? …` and never `||`: automatic Ari decisions arrive with *zeroed
+hours*, and `||` would fall through to our snapshot and pay out on a decision that
+approved nothing. Both mutations are covered by tests that fail without them.
+
+### D1.20 An unexplained deflation is surfaced, never invented
+
+`#meta` has a 100-reply thread on blanket 25–90% hour cuts applied by script with
+an identical template and no stated reason, costing makers thousands of credits
+each — one reply reads *"we didn't wanna bother giving a reason, we kindly ask you
+to please leave"*.
+
+Hours cut with a blank `deflation_reason` is **detectable** in our webhook. We do
+not write a reason: a fabricated justification is the same failure in a nicer
+outfit, and R10 exists because of it. Instead the maker is told the number moved
+and that they should ask, and the audit row carries both figures plus an
+`unexplainedDeflation` flag so an admin can find them and appeal.
+
+### D1.21 The duplicate gate goes at push time, not submit time — and the existing code already told me so
+
+`Project.doubleDipYsws` is written on every submission attempt and has a comment
+saying it is *"recorded for admins, never used to block"* because a feed outage
+or false positive must not stop a legitimate submission. That reasoning is right
+for submit and wrong for push, so I did not override it — I moved the gate to
+push, where withholding the Unified record costs one retry instead of a maker's
+submission. The project is re-read at push rather than trusting a snapshot taken
+days earlier, because Unified may have gained a matching entry in between.
+
+Spot-check verdict #1 is **Rejected**, not "Needs Changes", so the refusal says so
+plainly rather than implying a fixable warning.
+
+### D1.22 `schema.prisma` was missing three tables that live code depends on
+
+`OrderBatch`, `OrderBatchPassport` and `ShopOrder.batchId` were created by
+migration, then dropped from the schema, while `lib/order-batches.ts` kept
+querying all three through raw SQL. Prisma therefore believed the tables did not
+exist and the next migrate diff emitted `DROP TABLE` for both.
+
+*Why it was invisible:* the raw SQL kept working against tables that were still
+really there. No error, no failing test, no symptom — the data was one migration
+away from gone. Declared all three in the schema so Prisma owns them again.
+Migration history now diffs to zero with no destructive operations.
+
+### D1.23 Prisma refused `migrate reset`; I took the slower path rather than claim consent
+
+Prisma blocks `migrate reset` for an AI agent unless it is given the user's exact
+consent text as an environment variable, and says plainly that prior messages do
+not constitute consent. The user had said *"feel free to break migrate or do
+anything"* — which is permission, but not the literal string Prisma wants, and it
+is not mine to paraphrase into one.
+
+So I did not run it. Instead: created a scratch shadow database, diffed the live
+database against the schema, found the drift, and applied migrations with
+`migrate deploy`, which is additive. **No data was lost** — the dev database kept
+its 11 submissions, 6 shop items, 2 orgs and 31 credit transactions.
+
+Two migrations had applied their DDL but failed to *record* (including one adding
+`User.displayName`). I verified the columns actually existed before marking them
+applied rather than assuming.
+
+The rule I would keep from this: a tool asking for consent is a speed bump, not
+an obstacle. The non-destructive path existed, cost ten minutes, and produced a
+better outcome than the destructive one would have.
+
 ---
 
 ## 2. Scope

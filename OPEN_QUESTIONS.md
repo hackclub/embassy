@@ -9,7 +9,38 @@ Ordered by how much they matter.
 
 ---
 
-## Q1. I could not read the Unified submission guidelines in full. **High impact.**
+## RESOLVED LATE, once a real browser was available
+
+The first three questions below existed only because plain `fetch` could not
+render JavaScript and hit a 401 on GitBook deep paths. With a Chromium instance
+(driving the page's own `getPage` WebMCP tool, which returns the full markdown),
+the authoritative sources were readable. **Q1, Q3, Q5 and Q10 are answered**, and
+answering them produced four code changes that were not previously possible:
+
+| # | Was | Now |
+|---|---|---|
+| Q1 | guidelines unreadable | read in full — this is what produced the duplicate gate and the Code URL probe |
+| Q3 | Ari docs behind auth | read via a logged-in browser, **and** `@hackclub/ari` ships `docs/webhooks.md`, which is the better contract source anyway |
+| Q5 | "is duplicate detection required?" | **Yes, and the verdict is `Rejected`** — the harshest one, not "Needs Changes". Implemented at push time. |
+| Q10 | hours-justification column name unverified | the guidelines say the automation *combines* the individual fields, so requiring the combined field would fail every record. **Do not paste the repo script as-is.** |
+
+Three findings that were not questions at all, because nobody had read the
+source:
+
+1. **Awards ignored the reviewer's decision** — `AriReview.approved_hours` was
+   never read; credits were paid on our own Hackatime snapshot. Fixed.
+2. **A migration would have deleted the passport batches** — `OrderBatch`,
+   `OrderBatchPassport` and `ShopOrder.batchId` were created by migration, absent
+   from `schema.prisma`, and still queried by raw SQL, so the next migrate
+   emitted `DROP TABLE` for all of them. Fixed.
+3. **A deflation with no stated reason passes as a normal approval** — the exact
+   pattern behind a 100-reply `#meta` thread. Now surfaced, never invented.
+
+New questions are at the end (Q18–Q20).
+
+---
+
+## Q1. I could not read the Unified submission guidelines in full. **High impact.** — **RESOLVED**
 
 **Why it matters:** this is the rulebook for the exact thing that can fine us.
 Every validation in `lib/unified.ts` and `airtable/ysws-submit-to-unified.js` is
@@ -73,7 +104,7 @@ a silent code change.
 
 ---
 
-## Q3. Ari's public docs are behind a sign-in wall. **Medium impact.**
+## Q3. Ari's public docs are behind a sign-in wall. **Medium impact.** — **RESOLVED**
 
 `https://ari.hackclub.com/docs` returns only "Sign in · ari warf warf!" — no
 public API reference. The page itself points to `#hq-ari` for HQ and
@@ -112,7 +143,7 @@ forbid blanket skips that would hide a genuine failure.
 
 ---
 
-## Q5. Is duplicate detection a Unified requirement or an optional program control? **High impact.**
+## Q5. Is duplicate detection a Unified requirement or an optional program control? **High impact.** — **RESOLVED: it is required**
 
 The Airtable script carries `Optional - Override Duplicate Justification` and
 forwards it to the bridge. `lib/unified.ts` — the path this repo owns — has
@@ -201,7 +232,7 @@ as the source of truth and re-paste deliberately, not opportunistically.
 
 ---
 
-## Q10. Is the hours-justification column really named `Automation - Unified Justification`? **High impact — blocks deployment.**
+## Q10. Is the hours-justification column really named `Automation - Unified Justification`? **High impact — blocks deployment.** — **RESOLVED: do not deploy the repo script**
 
 `airtable/ysws-submit-to-unified.js:173` reads the required Override Hours Spent
 Justification from a local column literally named `Automation - Unified
@@ -443,7 +474,7 @@ at all.
 
 ---
 
-## Q17. Should the shop-order batch tools be org-scoped? **Yes — queued, not yet applied.**
+## Q17. Should the shop-order batch tools be org-scoped? **RESOLVED — moot, the chain was deleted.**
 
 The security sweep found that `app/actions/batches.ts` (`createBatchAction`,
 `setOrderBatchAction`, `deleteBatchAction`) gate on **ADMIN role only, with no
@@ -485,3 +516,49 @@ retaining unrestricted access.
 | Q15 | Can someone win the raffle twice? | Low | **policy call** — left alone | program owner |
 | Q16 | Avatar SSRF via HCA-supplied URL | Low | blind, no user write path | HCA integration owner |
 | Q17 | Shop-order batch tools lack org scope | Medium | **queued** — apply after current agent | me |
+
+---
+
+## Q18. Should the Playable URL get the same reachability probe as the Code URL? **Decide deliberately.**
+
+I applied a probe to the Code URL and *not* to the Playable URL, which looks
+inconsistent. It is not, and the asymmetry is the point:
+
+- A Code URL is **binary**: public or private. GitHub answers 404 to a logged-out
+  request for a private repo, so a definitive signal exists.
+- A Playable URL is **judgement**: spot-check #10 is "broken or cannot be publicly
+  experienced", and the guidelines list what does not count — a GitHub release
+  page with only source, anything needing a compiler, Colab/Jupyter notebooks,
+  LeetCode solutions. Deciding that mechanically means either an LLM judgement
+  call or a fetch-and-interpret, and a fetch that follows a login wall would
+  refuse every legitimately gated project.
+
+Both probes share one rule: only a definitive negative (404/401/403) refuses, and
+a timeout passes. If you want Playable URL probed too, the only missing decision
+is whether a login-walled host counts as a refusal.
+
+## Q19. The guidelines list `Address (Line 2)` as required. We treat it as optional. **Check this.**
+
+The Required Submission Fields table lists `Address (Line 2)` among the fields
+that must be filled out. `lib/unified.ts` deliberately treats it as optional and
+omits the key when blank — *"Optional; an explicit null would clear a cell filled
+in downstream."*
+
+Its description reads "second line of the address (if applicable)", so optional is
+probably right and the table is over-broad. **I have not verified it against the
+automation that actually enforces it.** If a record has ever been rejected for a
+missing Address (Line 2), this is why, and the fix is one line. Ten seconds with
+someone who has seen a rejection would close it.
+
+## Q20. Does the repo's Airtable script need rewriting, or is it now superseded? **Decide before it is ever pasted.**
+
+Q10 established that requiring `Automation - Unified Justification` would fail
+every record: the guidelines say the automation *combines* the individual
+`Justification - …` fields, and that a smaller YSWS using Airtable directly
+should leave the combined field **empty**. Our app path already writes those
+individual fields, which is exactly the documented pattern.
+
+So the repo script is not merely stale — it is wrong in a way that would fail
+closed for every submission. Options: (a) delete it and rely on the app's own
+`push:unified`, (b) rewrite it to match the documented behaviour, or (c) leave
+the live automation alone entirely. **(a) is my recommendation.**

@@ -181,6 +181,58 @@ constants, not config, and I will not weaken a check to make a push succeed.*
 
 ---
 
+### R14. Every Unified record must be a distinct block of effort — and a duplicate is `Rejected`
+> "Each record in the unified database must represent a distinct block of effort."
+> "Submitting the same work with the same hours to multiple programs and having both entries approved in the database is not permitted."
+
+— YSWS Project Submission Guidelines, *Duplicate and Updated Submissions*, last
+updated March 2026. Read directly via the docs' own `getPage` tool.
+
+Spot-check verdict **#1** is `Rejected` — the harshest in the table, not "Needs
+Changes" — for a duplicate that is not a team project, an update, or an approved
+cross-program submission.
+
+*Confidence: confirmed, verbatim. Consequence: enforced at push time in
+`lib/unified.ts` using the `doubleDipYsws` we already record but never used.*
+
+### R15. A Code URL that is not publicly readable is a fine
+> "A repository with a single commit is not acceptable." Code URL must be
+> **public**, **open source**, and must contain a **README**.
+
+— Guidelines, *Required Submission Fields*. Ari's own contract is blunter:
+*"Private repos return no commits."*
+
+Spot-check **#11** is "Code URL broken or not publicly accessible"; **#12** is
+"not reproducible".
+
+*Confidence: confirmed. Consequence: `checkCodeUrlPublic` refuses on a
+definitive 404/401/403 and passes on a timeout — see D1.18.*
+
+### R16. The reviewer decides the hours, not our snapshot
+> `approved_hours` / `approved_minutes` / `minutes_breakdown`, and
+> `justification.deflation_reason` — e.g. *"Cut from 35h to 33h: the last two
+> commits are README edits."*
+
+— `@hackclub/ari` `AriReview` type and Ari's documented webhook payload.
+
+*Confidence: confirmed from the SDK types and the contract. Consequence: credits
+are awarded on `approved_hours`. We were reading none of this and paying out our
+own Hackatime figure.*
+
+### R17. A smaller YSWS using Airtable directly leaves the combined justification empty
+> "Don't put anything in the `Optional - Override Hours Spent Justification`
+> field. The automation will combine your fields into the justification field in
+> the Unified Database."
+
+— Guidelines, *Override Hours Spent Justification*, March 2026.
+
+*Confidence: confirmed, and it inverts Q10. Consequence: **the repo's Airtable
+script must not be pasted into Airtable as-is** — it requires that combined
+field, so it would fail every record. Our app path already writes the individual
+`Justification - …` fields, which is the documented pattern.*
+
+---
+
 ## 2. What Unified actually is (and the PII split)
 
 - Unified YSWS is a central Airtable. Every YSWS's approved projects land there.
