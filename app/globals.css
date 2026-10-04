@@ -53,14 +53,20 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  /* Focus ring. Was oklch(0.708 0 0) ≈ #a1a1a1: at the /50 alpha every
-     component/ui primitive and components/console/toaster use, that composites
-     to ≈#d0d0d0 on white — 1.54:1, a halo rather than an indicator, so every
-     keyboard interaction in /admin and /dashboard failed WCAG 2.2 SC 2.4.11.
-     Darkened to oklch(0.45 0 0) ≈ #5c5c5c, which is 7.0:1 on white, so the
-     ring clears 3:1 at full strength. At /50 it still only reaches ~1.74:1 —
-     see the note at the `outline-ring` removal below. */
-  --ring: oklch(0.45 0 0);
+  /* Focus ring. Was oklch(0.708 0 0) ≈ #a1a1a1, which at the /50 alpha that
+     every consumer applies (button, input, select, textarea, badge, tabs,
+     input-group, toaster, sidebar-command) composites to ≈#d0d0d0 on white —
+     1.54:1. A halo, not an indicator: every keyboard interaction in /admin and
+     /dashboard failed WCAG 2.2 SC 2.4.11.
+
+     The alpha is the constraint, so the token has to be dark enough to still
+     clear 3:1 *after* being halved. At /50 over white this lands at 3.33:1, and
+     at 3.26:1 over the greyest surface the console puts a focusable control on
+     (muted/secondary/accent, oklch(0.97 0 0)) — oklch(0.45 0 0), the value that
+     reads as "mid grey", only reaches 2.32:1 at this alpha, so darkening the
+     token that far is not enough on its own. At full strength the same token is
+     17.3:1, so `focus-visible:border-ring` is well clear too. */
+  --ring: oklch(0.22 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
