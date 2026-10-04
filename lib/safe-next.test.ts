@@ -178,4 +178,20 @@ describe("safeNext", () => {
       expect(readConsumer(path)).toMatch(/from\s+["']@\/lib\/safe-next["']/);
     }
   });
+
+  // Imports the module and calls it, but still redirects the raw param would
+  // pass the two checks above. Every read of `?next=` has to be the argument of
+  // a safeNext call and nothing else.
+  it("no consumer reads the raw ?next= param outside safeNext", () => {
+    for (const path of CONSUMERS) {
+      const source = readConsumer(path);
+      const reads = source.match(/\.get\(\s*["']next["']\s*\)/g) ?? [];
+      const wrapped =
+        source.match(/safeNext\([^)]*\.get\(\s*["']next["']\s*\)/g) ?? [];
+      expect({ path, unwrapped: reads.length - wrapped.length }).toEqual({
+        path,
+        unwrapped: 0,
+      });
+    }
+  });
 });
