@@ -36,6 +36,16 @@ export type ProjectCardData = {
   hackatimeHours: number | null;
   ariSendError: string | null;
   ariDecision: string | null;
+  /**
+   * Why the Unified push refused, if it did.
+   *
+   * Only ever set on an APPROVED submission, so unlike ariSendError there is
+   * nothing for the maker to retry — an admin has to fix a data problem and
+   * re-push. Which is exactly why it has to be visible: the project otherwise
+   * reads as approved, paid and finished, while the programme has no record of
+   * it in Unified at all.
+   */
+  unifiedError: string | null;
   journalEntries: {
     id: string;
     title: string;
@@ -249,6 +259,25 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                 <button type="button" onClick={() => void retryAri()} disabled={retryPending}>
                   {retryPending ? "Sending…" : "Retry sending to Ari"}
                 </button>
+              </p>
+            </div>
+          )}
+          {/* An approved project that never reached Unified. No retry button on
+              purpose: every one of these refusals is a data or Airtable-side
+              problem, so re-sending would fail identically. Saying so is more
+              honest than a button that appears to work. The reason text is
+              already written for the operator and names the exact remedy, so it
+              is safe to show verbatim — nothing here leaks internals. */}
+          {project.unifiedError && (
+            <div role="alert" className="boarding-error">
+              <p>
+                <strong>Approved, but not in the programme database:</strong>{" "}
+                {project.unifiedError}
+              </p>
+              <p>
+                Your credits are yours either way — this doesn&apos;t affect what
+                you were paid. We&apos;ve got it flagged to sort out. If it
+                doesn&apos;t clear in a few days, ask us.
               </p>
             </div>
           )}

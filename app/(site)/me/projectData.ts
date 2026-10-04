@@ -31,6 +31,10 @@ export type ProjectRow = {
     hackatimeHours: number | null;
     ariSendError: string | null;
     ariDecision: string | null;
+    // Set only when the Unified push refused an APPROVED submission. Surfaces on
+    // the card so an approved project cannot read as finished while the
+    // programme has no record of it in Unified.
+    unifiedError: string | null;
   }[];
 };
 
@@ -49,6 +53,7 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
     hackatimeHours: p.submissions[0]?.hackatimeHours ?? null,
     ariSendError: p.submissions[0]?.ariSendError ?? null,
     ariDecision: p.submissions[0]?.ariDecision ?? null,
+    unifiedError: p.submissions[0]?.unifiedError ?? null,
     journalEntries: p.journalEntries.map((e) => ({
       id: e.id,
       title: e.title,

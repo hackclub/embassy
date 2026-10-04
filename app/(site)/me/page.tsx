@@ -59,6 +59,10 @@ export default async function MeHome({
             hackatimeHours: true,
             ariSendError: true,
             ariDecision: true,
+            // Read so the ProjectCard can tell the maker that an approved
+            // project never reached Unified. Without this the project reads as
+            // done while the programme has no record of it existing.
+            unifiedError: true,
           },
         },
       },
