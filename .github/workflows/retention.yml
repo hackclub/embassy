@@ -13,8 +13,6 @@ permissions:
 jobs:
   purge:
     runs-on: ubuntu-latest
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
       # SHA-pinned: tags are mutable, so a floating @v4 can change under us
       # without a diff. Comment records the version for humans + dependabot.
@@ -26,19 +24,35 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      - run: bun install --frozen-lockfile
+      # --ignore-scripts: no secret is in this step's environment, and nothing
+      # here needs a dependency lifecycle script. bun skips the root
+      # `postinstall: prisma generate`, which the explicit step below replaces.
+      - run: bun install --frozen-lockfile --ignore-scripts
 
+      # `prisma generate` only parses the schema and never connects, so it gets
+      # the same throwaway placeholder ci.yml uses rather than the production
+      # DATABASE_URL (see Dockerfile:29-31 for the same reasoning).
       - name: Generate Prisma client
         run: bunx prisma generate
+        env:
+          DATABASE_URL: "postgresql://placeholder:5432/placeholder"
 
       - name: Run retention purge
         # Skip (don't go red) until the repo configures DATABASE_URL; the
         # script itself must keep failing loudly on real DB errors.
+        #
+        # `--apply` is explicit because `bun run retention` is now dry-run by
+        # default (scripts/run-retention.ts). This weekly job is the one
+        # unattended caller that MUST keep purging — dropping it would silently
+        # stop the recipient-PII scrub, which is the control, not the deletes.
+        # The flag is safe here because runRetentionPurge() rejects windows
+        # under 1 month and deletes in bounded batches, so no single run can
+        # remove an unbounded number of rows.
         run: |
           if [ -z "$DATABASE_URL" ]; then
             echo "DATABASE_URL not configured; skipping purge."
             exit 0
           fi
-          bun run retention
+          bun run retention --apply
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

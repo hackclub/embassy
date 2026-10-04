@@ -5,10 +5,30 @@ import { prisma } from "../lib/prisma";
 import { lockSubmissionUser } from "../lib/submission-accounting";
 import { getAriClient, isAriEnabled, sendSubmissionToAri } from "../lib/ari";
 
-if (!isAriEnabled()) {
-  console.log("ari sync: FEATURE_ARI off or credentials missing, nothing to do");
+const ariFeatureOn = (process.env.FEATURE_ARI ?? "").trim().toLowerCase() === "true";
+
+if (!ariFeatureOn) {
+  console.log("ari sync: FEATURE_ARI off, nothing to do");
   await prisma.$disconnect();
   process.exit(0);
+}
+
+// Fail fast on a half-configured Ari. isAriEnabled() collapses "the flag is
+// off" and "the flag is on but the credentials are missing" into a single
+// false, and the old code exited 0 on both — so a missing ARI_PROGRAM_ID made
+// this hourly fallback report green while correcting nothing, which is the one
+// thing it exists to prevent. Names only; no secret value is ever printed.
+const missing = ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET"].filter(
+  (name) => !(process.env[name] ?? "").trim(),
+);
+if (missing.length > 0 || !isAriEnabled()) {
+  console.error(
+    `ari sync: FEATURE_ARI is on but ${missing.join(", ") || "the Ari credentials"} ` +
+      `not configured. This job exists to correct dropped Ari deliveries; without ` +
+      `credentials it can do nothing, so failing instead of reporting green.`,
+  );
+  await prisma.$disconnect();
+  process.exit(1);
 }
 
 const client = getAriClient()!;
@@ -22,6 +42,9 @@ const unsent = await prisma.submission.findMany({
 });
 
 let resent = 0;
+// Anything in `unsent` that does not come back ok leaves the ship uncorrected,
+// so resent !== unsent.length is a real failure, not an informational count.
+let resendFailures = 0;
 for (const s of unsent) {
   try {
     const result = await sendSubmissionToAri(s.id);
@@ -29,9 +52,11 @@ for (const s of unsent) {
       resent++;
       console.log(`ari sync: resent ${s.id} as ${result.ariId}`);
     } else {
-      console.log(`ari sync: ${s.id} still unsent: ${result.error}`);
+      resendFailures++;
+      console.error(`ari sync: ${s.id} still unsent: ${result.error}`);
     }
   } catch (e) {
+    resendFailures++;
     console.error(`ari sync: resend ${s.id} failed:`, e instanceof Error ? e.message : e);
   }
 }
@@ -54,6 +79,9 @@ let updated = 0;
 let decided = 0;
 let awaitingApproval = 0;
 let healed = 0;
+// Status checks that ended in neither a correction nor a benign race: the ship
+// stays stale in our database and only a human (or the next run) can fix it.
+let checkFailures = 0;
 
 async function reopenForResend(
   id: string,
@@ -173,6 +201,7 @@ for (const s of open) {
       continue;
     }
     console.error(`ari sync: ${s.id} failed:`, e instanceof Error ? e.message : e);
+    checkFailures++;
   }
 }
 
@@ -183,6 +212,16 @@ if (awaitingApproval > 0) {
   );
 }
 console.log(
-  `ari sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}, marked rejected ${decided}, reopened ${healed}`,
+  `ari sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}, marked rejected ${decided}, reopened ${healed}, failed ${resendFailures + checkFailures}`,
 );
+
+// Non-zero when anything stayed uncorrected: a green run that silently fixed
+// nothing is the failure this fallback exists to catch.
+const failures = resendFailures + checkFailures;
+if (failures > 0) {
+  console.error(
+    `ari sync: ${failures} item(s) failed this run; exiting non-zero. Per-item reasons are above.`,
+  );
+  process.exitCode = 1;
+}
 await prisma.$disconnect();

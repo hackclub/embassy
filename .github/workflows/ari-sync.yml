@@ -14,8 +14,12 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    # Mirrors the email-queue.yml:17 guard: the schedule stays inert until the
+    # repo sets the variable, deliberately. 8de683b disabled it by commenting
+    # out `schedule:`, and da695dc — a landing-page commit — put it back with no
+    # reference to 8de683b, which is exactly what a comment cannot survive and a
+    # config flag can. The cron stays in place; only the job is gated.
+    if: ${{ vars.FEATURE_ARI == 'true' }}
     steps:
       # SHA-pinned: tags are mutable, so a floating @v4 can change under us
       # without a diff. Comment records the version for humans + dependabot.
@@ -27,11 +31,21 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      - run: bun install --frozen-lockfile
+      # --ignore-scripts: no secret is in this step's environment, and nothing
+      # here needs a dependency lifecycle script. bun skips the root
+      # `postinstall: prisma generate`, which the explicit step below replaces.
+      - run: bun install --frozen-lockfile --ignore-scripts
 
+      # `prisma generate` only parses the schema and never connects, so it gets
+      # the same throwaway placeholder ci.yml uses rather than the production
+      # DATABASE_URL (see Dockerfile:29-31 for the same reasoning).
       - name: Generate Prisma client
         run: bunx prisma generate
+        env:
+          DATABASE_URL: "postgresql://placeholder:5432/placeholder"
 
+      # Secrets are scoped to the one step that talks to the DB/Ari, so a
+      # compromised or mistyped step above can never read them.
       - name: Sync pending ships from Ari
         run: bun run ari:sync
         env:

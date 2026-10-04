@@ -6,7 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
-import { newRecipientToken } from "@/lib/recipient-token";
+import { newRecipientToken, RECIPIENT_TOKEN_TTL_DAYS } from "@/lib/recipient-token";
 import type { Prisma } from "@/generated/prisma/client";
 import { resolveLapseEvidence } from "@/lib/journal-lapse";
 import {
@@ -16,6 +16,7 @@ import {
 import { SubmissionAccountingError, lockSubmissionUser } from "@/lib/submission-accounting";
 import { buyItemInTx, lockUserPurchases, ShopError } from "@/lib/services/shop.service";
 import { LEADERBOARD_TAG } from "@/lib/services/streak-leaderboard.service";
+import { isPubliclyRoutableHost } from "@/lib/unified";
 
 export type MeFormState = {
   error?: string;
@@ -35,7 +36,20 @@ function optionalString(value: FormDataEntryValue | null): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-// http(s) only: these render as clickable links
+// http(s) only: these render as clickable links.
+//
+// Two rules beyond the scheme, both there because the value is checked again at
+// push time and a refusal there costs the maker a round trip through Unified's
+// spot-check process:
+//
+// - No embedded credentials. `https://user:pass@host/x` is a valid URL that
+//   reads as a normal host, and it forwards the password verbatim into a shared
+//   Airtable with 133 programs in it.
+// - No private/reserved hosts. `http://192.168.1.5/app` is what a maker types
+//   after testing on their own LAN, and a Unified reviewer cannot open it.
+//
+// lib/unified.ts checkProjectUrl enforces the same two rules at push time. This
+// copy exists so the maker is told at the form rather than after review.
 const httpUrl = z
   .string()
   .trim()
@@ -44,7 +58,28 @@ const httpUrl = z
   .refine(
     (v) => v.startsWith("https://") || v.startsWith("http://"),
     "Only http(s) links are allowed"
-  );
+  )
+  .refine((v) => !hasUrlCredentials(v), "Remove the username:password@ from the URL")
+  .refine((v) => isPubliclyRoutableHost(hostOf(v)), "That address isn't reachable from the public internet");
+
+// These two are pure string checks on an already-`httpUrl`-validated value, kept
+// as helpers rather than inlined into the refine chain so the messages above can
+// name the actual problem.
+function hasUrlCredentials(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return Boolean(u.username || u.password);
+  } catch {
+    return false; // let .url() report it
+  }
+}
+function hostOf(value: string): string {
+  try {
+    return new URL(value).hostname;
+  } catch {
+    return "";
+  }
+}
 
 // One field per checked box; a single plain string is accepted too.
 const hackatimeProjectList = z
@@ -779,10 +814,20 @@ export async function buyShopItemAction(
           },
           select: { id: true },
         });
+        // Hand-rolled rather than storeRecipientToken() because that helper writes
+        // through the global prisma client: calling it inside this transaction
+        // would run the UPDATE on a second connection, where the order row
+        // created above is still uncommitted and therefore invisible — the write
+        // would silently match zero rows. What that helper must not lose is the
+        // expiry: this statement used to omit recipientTokenExpiresAt, and a NULL
+        // expiry reads as valid forever in findOrderIdByRecipientToken, so a shop
+        // purchase minted a permanent bearer credential for a minor's /recipient
+        // link. Mirrors storeRecipientToken(); keep the two in step.
         await tx.$executeRawUnsafe(
-          `UPDATE "PassportOrder" SET "recipientToken" = $1, "recipientTokenHash" = $2 WHERE "id" = $3`,
+          `UPDATE "PassportOrder" SET "recipientToken" = $1, "recipientTokenHash" = $2, "recipientTokenExpiresAt" = $3 WHERE "id" = $4`,
           token.enc,
           token.hash,
+          new Date(Date.now() + RECIPIENT_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000),
           order.id,
         );
         await tx.orderEvent.create({

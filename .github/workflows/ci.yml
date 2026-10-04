@@ -32,7 +32,15 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      - run: bun install --frozen-lockfile
+      # --ignore-scripts: this job runs on pull_request, i.e. on code from
+      # anyone who can open a PR. Without it, a dependency's postinstall runs
+      # with this job's environment. The secrets here are placeholders, so the
+      # direct exposure is small — but a lifecycle script is arbitrary code
+      # execution on the runner, and the Dockerfile already installs this way.
+      # Nothing needed a postinstall: the "Generate Prisma client" step below
+      # does it explicitly, @prisma/engines ship vendored, and @sentry/cli's
+      # postinstall only fetches a binary used for source-map upload at release.
+      - run: bun install --frozen-lockfile --ignore-scripts
 
       # Software Composition Analysis gate. Before this step nothing in CI
       # looked at dependency vulnerabilities, so a newly published advisory

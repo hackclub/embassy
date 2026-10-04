@@ -345,8 +345,18 @@ export async function createShipmentAction(
   await deliverOrderEmail(orderId, "shipped");
 
   revalidatePath(`/admin/orders/${orderId}`);
-  const trackRaw = await revealRecipientToken(order.recipientToken);
-  if (trackRaw) revalidatePath(`/track/${trackRaw}`);
+  // This token is a bearer credential for the recipient's address, date of
+  // birth, emergency contact and photo, so decrypting it is PII-tier, not an
+  // ordinary admin field (same rule as the order page). An ADMIN here only needs
+  // the tracking page refreshed, so revalidatePath("/track") covers that without
+  // handing out the plaintext. recipientTokenHash is not selected and cannot
+  // help anyway: revalidatePath() takes a path, not a cache key.
+  if (hasPIIAccess(actor.role)) {
+    const trackRaw = await revealRecipientToken(order.recipientToken);
+    if (trackRaw) revalidatePath(`/track/${trackRaw}`);
+  } else {
+    revalidatePath("/track");
+  }
   revalidatePath("/admin/orders");
 
   if (shippingError) {
