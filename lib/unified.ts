@@ -347,6 +347,17 @@ export interface UnifiedFinalInput {
   hackatimeProjects: string[];
   hackatimeStartDate: string | null;
   lapseLinks: string[];
+  /**
+   * The YSWS program whose entry already claims this project, if any.
+   *
+   * Recorded at submit time by `findDoubleDip` and deliberately not enforced
+   * there: a feed outage or a false positive must never stop a legitimate
+   * submission. It belongs at PUSH time instead, where withholding the Unified
+   * record costs one retry rather than a maker's submission.
+   */
+  doubleDipYsws: string | null;
+  /** Which URL matched: "code_url" | "demo_url". Never the URL itself. */
+  doubleDipMatchedOn: string | null;
 }
 
 // Welcome-question answers, formatted for Unified.
@@ -372,6 +383,87 @@ export function formatDiscovery(
 }
 
 export type UnifiedFields = Record<string, unknown>;
+
+/**
+ * Is the Code URL readable by someone who is not logged in?
+ *
+ * Spot-check verdict #11 is "Code URL broken or not publicly accessible" and #12
+ * is "not reproducible". Ari is blunter: "private repos return no commits". A
+ * private repository therefore produces a Unified record with no evidence behind
+ * it, which is the spot-check finding rather than anything the reviewer did.
+ *
+ * The important design choice is what counts as a refusal. Only a *definitive*
+ * negative refuses:
+ *
+ *   - 404 / 401 / 403 -> not publicly accessible, refuse
+ *   - 2xx / 3xx       -> readable, pass
+ *   - timeout, DNS failure, TLS error, 429, 5xx -> PASS
+ *
+ * That asymmetry is deliberate. Failing closed on our own network trouble would
+ * refuse a perfectly good submission because GitHub had a bad minute, on the one
+ * path where a refusal costs a maker a round trip through Unified's spot-check
+ * process. A timeout is not evidence of a private repo, so it is not treated as
+ * one. The cost of being wrong in this direction is a record that gets flagged,
+ * which a human can fix; the cost of the other direction is a good submission
+ * blocked for no reason.
+ *
+ * GitHub answers 404 to a logged-out request for a private repository, so no
+ * authentication is needed or attempted here.
+ */
+export async function checkCodeUrlPublic(
+  raw: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { ok: false, error: `Code URL is not a valid URL: "${raw}".` };
+  }
+
+  const isGitHub = url.hostname === "github.com" || url.hostname.endsWith(".github.com");
+  // A GitHub tree/blob URL answers 200 for a private repo only when signed in;
+  // the canonical /owner/repo form is what both Ari and Unified fetch, so
+  // normalise to it rather than probing an arbitrary path.
+  const target = isGitHub ? `https://api.github.com/repos${githubRepoPath(url)}` : raw;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(target, {
+      method: isGitHub ? "GET" : "HEAD",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: isGitHub
+        ? { accept: "application/vnd.github+json", "user-agent": "ysws-unified-preflight" }
+        : { "user-agent": "ysws-unified-preflight" },
+    });
+    if (res.status === 404 || res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        error:
+          `Code URL is not publicly accessible -- ${url.hostname} answered ${res.status} to an ` +
+          `unauthenticated request, which is what a private or deleted repository looks like. ` +
+          `Unified spot-check #11 is "Code URL broken or not publicly accessible" and Ari records ` +
+          `no commits for a private repo, so the submission would reach Unified with no evidence ` +
+          `behind it. Make "${raw}" public (or move the code somewhere public) and re-run the push.`,
+      };
+    }
+    // Everything else -- 2xx, 3xx after redirects, 429, 5xx -- passes. See the
+    // comment above: only a definitive negative is evidence.
+    return { ok: true };
+  } catch {
+    return { ok: true };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** "/owner/repo" from any github.com URL shape, with a trailing slash removed. */
+function githubRepoPath(url: URL): string {
+  const [owner, repo] = url.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  if (!owner || !repo) return "/invalid";
+  return `/${owner}/${repo.replace(/\.git$/, "")}`;
+}
 
 export function buildUnifiedFields(
   input: UnifiedFinalInput,
@@ -447,6 +539,40 @@ export function buildUnifiedFields(
   }
   const screenshot = checkScreenshotUpload(input.screenshotUrl);
   if (!screenshot.ok) return { ok: false, error: screenshot.error };
+
+  // Duplicate detection.
+  //
+  // The Unified guidelines are blunt about this: "each record in the unified
+  // database must represent a distinct block of effort", and spot-check verdict
+  // #1 -- the harshest one, Rejected rather than Needs Changes -- is a duplicate
+  // that is not a team project, an update, or an approved cross-program
+  // submission. Submitting the same work with the same hours to two programs and
+  // having both approved is explicitly not permitted.
+  //
+  // The override field is "Optional - Override Duplicate Justification", required
+  // when "the project shares a Code URL with another project in the Unified
+  // Database". Embassy has no such column and must not invent one: it is a
+  // reviewer's judgement made in the ops base. So the refusal names the column.
+  if (input.doubleDipYsws) {
+    return {
+      ok: false,
+      error:
+        `This project's ${input.doubleDipMatchedOn === "demo_url" ? "demo URL" : "code URL"} ` +
+        `already appears in the Unified database via ${input.doubleDipYsws}. Unified rejects a ` +
+        `duplicate outright unless it is a team project, an update to earlier work, or an ` +
+        `approved cross-program submission -- it is not a "needs changes" verdict, so it is not ` +
+        `worth risking. If any of those apply, fill "Optional - Override Duplicate Justification" ` +
+        `on this submission's row in the YSWS Project Submission table (the ops Airtable base), ` +
+        `then re-run the push. If it is genuinely new work, check the URLs differ from that entry.`,
+    };
+  }
+
+  // Code URL reachability is checked by `checkCodeUrlPublic`, NOT here.
+  //
+  // This function is deliberately pure and synchronous: 19 tests call it, and a
+  // network round trip inside would make every one of them reach the internet.
+  // The probe belongs at the push boundary, where I/O already happens.
+  // See pushFinalSubmission.
   const fields: UnifiedFields = {
     "First Name": input.firstName,
     "Last Name": input.lastName,
@@ -575,6 +701,11 @@ export async function pushFinalSubmission(
           githubUrl: true,
           demoUrl: true,
           thumbnailUrl: true,
+          // Read at push time rather than at submit time on purpose: a
+          // submission can be resubmitted days later, and the Unified database
+          // may have gained a matching entry in between.
+          doubleDipYsws: true,
+          doubleDipMatchedOn: true,
           journalEntries: {
             orderBy: { entryDate: "asc" },
             take: 200,
@@ -656,8 +787,18 @@ export async function pushFinalSubmission(
     hackatimeProjects: submission.hackatimeSourceProjects,
     hackatimeStartDate: submission.hackatimeSourceStartDate,
     lapseLinks: lapseLinksFromJournals(submission.project?.journalEntries ?? []),
+    doubleDipYsws: submission.project?.doubleDipYsws ?? null,
+    doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
   });
   if (!built.ok) return fail(built.error);
+
+  // The one network call in the push, deliberately last of the cheap checks so a
+  // malformed submission never reaches out. See checkCodeUrlPublic for why a
+  // timeout passes.
+  const codePublic = await checkCodeUrlPublic(
+    submission.project?.githubUrl ?? "",
+  );
+  if (!codePublic.ok) return fail(codePublic.error);
 
   // Claim before touching Airtable: webhook and operator can race, and two POSTs
   // leave one submission with two Unified records. `unifiedClaimedAt` must be a

@@ -117,7 +117,15 @@ beforeEach(() => {
   process.env.UNIFIED_AIRTABLE_API_KEY = "test-only-key";
   process.env.UNIFIED_AIRTABLE_BASE_ID = "appTESTBASE";
   process.env.R2_PUBLIC_URL = IMAGE_BASE;
-  globalThis.fetch = (async (_input: unknown, init?: Row) => {
+  globalThis.fetch = (async (input: unknown, init?: Row) => {
+    // The push now probes the Code URL for public accessibility before it
+    // touches Airtable. That probe is a different concern and is not recorded
+    // here, so `calls` keeps meaning "requests to Airtable" -- which is what
+    // every assertion in this file is about, several of them positional.
+    const host = String((input as { url?: string })?.url ?? input ?? "");
+    if (!/airtable\.com/.test(host)) {
+      return new Response(JSON.stringify({}), { status: 200 });
+    }
     const method = String(init?.method ?? "GET");
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     calls.push({ method, body });
@@ -362,5 +370,50 @@ describe("revert then re-approve", () => {
   test("a quarantined reset cannot be pushed either", async () => {
     submissions.push(acceptedRow({ status: "REJECTED", creditsAwarded: null, ariDecision: null }));
     expect((await pushFinalSubmission("s1")).ok).toBe(false);
+  });
+});
+
+describe("neither a private repository nor a duplicate may reach Unified", () => {
+  // A private repository reaches Unified as a record with no evidence behind it:
+  // Ari records no commits for one, and spot-check #11 is "Code URL broken or
+  // not publicly accessible".
+  test("a Code URL that is not publicly readable blocks the push", async () => {
+    submissions.push(acceptedRow());
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: unknown) => {
+      const host = String((input as { url?: string })?.url ?? input ?? "");
+      if (!/airtable\.com/.test(host)) return new Response("", { status: 404 });
+      return new Response(JSON.stringify({ records: [{ id: "rec1" }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    try {
+      const r = await pushFinalSubmission("s1");
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.error).toContain("not publicly accessible");
+        // The operator has to be able to act on this without reading the source.
+        expect(r.error).toContain("hackclub/demo");
+      }
+      // Nothing may reach Airtable, and the refusal must be visible to an admin.
+      expect(created).toBe(0);
+      expect(row().unifiedError).toContain("not publicly accessible");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  // Verdict #1 is Rejected, not "Needs Changes" -- the harshest outcome in the
+  // spot-check table, and the one this gate exists to prevent.
+  test("a duplicate against another YSWS program blocks the push", async () => {
+    const fixture = acceptedRow();
+    fixture.project.doubleDipYsws = "Macondo";
+    fixture.project.doubleDipMatchedOn = "code_url";
+    submissions.push(fixture);
+    const r = await pushFinalSubmission("s1");
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toContain("Macondo");
+      expect(r.error).toContain("Optional - Override Duplicate Justification");
+    }
+    expect(created).toBe(0);
   });
 });

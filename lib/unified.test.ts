@@ -3,6 +3,7 @@ import {
   buildUnifiedFields,
   calculateAge,
   checkProjectUrl,
+  checkCodeUrlPublic,
   checkScreenshotUpload,
   isBlank,
   type UnifiedFinalInput,
@@ -45,6 +46,8 @@ const base: UnifiedFinalInput = {
   hackatimeProjects: ["demo"],
   hackatimeStartDate: "2026-06-01",
   lapseLinks: ["https://lapse.hackclub.com/timelapse/abc"],
+  doubleDipYsws: null,
+  doubleDipMatchedOn: null,
 };
 
 describe("buildUnifiedFields", () => {
@@ -314,3 +317,127 @@ describe("checkProjectUrl", () => {
     }
   });
 });
+
+  // Spot-check verdict #1 is Rejected -- not "Needs Changes" -- for a duplicate
+  // that isn't a team project, an update, or an approved cross-program
+  // submission. This is the one gate that prevents the harshest verdict.
+  describe("duplicate detection", () => {
+    it("refuses when the code URL already appears via another YSWS program", () => {
+      const r = buildUnifiedFields({
+        ...base,
+        doubleDipYsws: "Macondo",
+        doubleDipMatchedOn: "code_url",
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.error).toContain("Macondo");
+        // The refusal must name the exact field a human has to fill.
+        expect(r.error).toContain("Optional - Override Duplicate Justification");
+      }
+    });
+
+    it("names the demo URL when that is what matched", () => {
+      const r = buildUnifiedFields({
+        ...base,
+        doubleDipYsws: "Rift",
+        doubleDipMatchedOn: "demo_url",
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("demo URL");
+    });
+
+    it("passes when nothing matched", () => {
+      expect(buildUnifiedFields(base).ok).toBe(true);
+    });
+
+    // A malformed submission must be rejected on its own merits before the
+    // duplicate notice, so the maker is not told to go fill an Airtable column
+    // for a record that cannot be pushed anyway.
+    it("reports missing fields ahead of a duplicate", () => {
+      const r = buildUnifiedFields({
+        ...base,
+        email: null,
+        doubleDipYsws: "Macondo",
+        doubleDipMatchedOn: "code_url",
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("Required fields missing");
+    });
+  });
+
+  // The refusal asymmetry is the whole design: only a definitive negative
+  // refuses, so our own network trouble can never block a good submission.
+  describe("checkCodeUrlPublic", () => {
+    const realFetch = globalThis.fetch;
+    afterEach(() => {
+      globalThis.fetch = realFetch;
+    });
+    const stub = (impl: (url: string, init?: RequestInit) => Promise<unknown>) => {
+      globalThis.fetch = ((url: string, init?: RequestInit) =>
+        impl(String(url), init)) as unknown as typeof fetch;
+    };
+
+    it("refuses a repository that is not publicly readable", async () => {
+      stub(async () => new Response("", { status: 404 }));
+      const r = await checkCodeUrlPublic("https://github.com/maker/private-thing");
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("not publicly accessible");
+    });
+
+    it("accepts a public repository", async () => {
+      stub(async () => new Response("{}", { status: 200 }));
+      expect((await checkCodeUrlPublic("https://github.com/maker/thing")).ok).toBe(true);
+    });
+
+    // Normalisation matters: Ari and Unified both fetch /owner/repo, so probing
+    // a deep tree URL would test the wrong thing.
+    it("probes the canonical owner/repo form for any github URL shape", async () => {
+      let seen = "";
+      stub(async (url) => {
+        seen = url;
+        return new Response("{}", { status: 200 });
+      });
+      await checkCodeUrlPublic("https://github.com/maker/thing/tree/main/src");
+      expect(seen).toBe("https://api.github.com/repos/maker/thing");
+    });
+
+    it("strips a .git suffix", async () => {
+      let seen = "";
+      stub(async (url) => {
+        seen = url;
+        return new Response("{}", { status: 200 });
+      });
+      await checkCodeUrlPublic("https://github.com/maker/thing.git");
+      expect(seen).toBe("https://api.github.com/repos/maker/thing");
+    });
+
+    it("accepts when the network itself fails, so a bad minute cannot block a push", async () => {
+      stub(async () => {
+        throw new Error("ECONNRESET");
+      });
+      expect((await checkCodeUrlPublic("https://github.com/maker/thing")).ok).toBe(true);
+    });
+
+    it("accepts on 429 and 5xx, which are not evidence of privacy", async () => {
+      for (const status of [429, 500, 502, 503]) {
+        stub(async () => new Response("", { status }));
+        expect((await checkCodeUrlPublic("https://github.com/maker/thing")).ok).toBe(true);
+      }
+    });
+
+    it("accepts a non-GitHub host that answers normally", async () => {
+      let seen = "";
+      stub(async (url) => {
+        seen = url;
+        return new Response("", { status: 200 });
+      });
+      expect((await checkCodeUrlPublic("https://codeberg.org/maker/thing")).ok).toBe(true);
+      // Non-GitHub hosts are probed as given, with HEAD.
+      expect(seen).toBe("https://codeberg.org/maker/thing");
+    });
+
+    it("refuses a non-GitHub host that 403s", async () => {
+      stub(async () => new Response("", { status: 403 }));
+      expect((await checkCodeUrlPublic("https://git.example.com/maker/thing")).ok).toBe(false);
+    });
+  });
