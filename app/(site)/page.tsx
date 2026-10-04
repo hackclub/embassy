@@ -95,9 +95,10 @@ export default function Home() {
             <p className="mt-1 text-sm text-govuk-text-muted">
               {page.featuredSectionIntro}
             </p>
-            {/* Same story as the FAQs: these hrefs point at /how-it-works and /faq,
-                neither of which exists any more. Titles are plain headings
-                until real destinations are decided. */}
+            {/* Titles are plain headings: the featured entries used to carry
+                hrefs to /how-it-works and /faq, neither of which exists. Rather
+                than keep 404s in the data, the hrefs are gone until real
+                destinations are decided. */}
             <div className="mt-4">
               {featuredItems.map((item) => (
                 <div key={item.title} className="gem-c-image-card">

@@ -47,7 +47,7 @@ export type ProjectCardData = {
   github?: RepoMeta;
 };
 
-type Dialog = "journal" | "edit" | "submit" | null;
+type Dialog = "journal" | "edit" | "submit" | "review" | null;
 
 /**
  * The printed barcode at the foot of a boarding pass. Decorative only: it
@@ -121,8 +121,22 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
     project.submissionStatus === "REJECTED" && project.ariDecision === "changes"
       ? "border-amber-200 bg-amber-100 text-amber-900"
       : "";
+  // A decision the maker may not have come back to look at. Clears itself: once
+  // they fix the project and resubmit, the latest submission is SUBMITTED again
+  // and this goes away — so it is a marker, not a nag. No counter, no streak.
+  const awaitingMaker = project.submissionStatus === "REJECTED";
+  // The reviewer's own words, for any decision that carries them. An approval can
+  // carry a note too, and it is still the reviewer's note, so nothing here is
+  // gated on the decision being negative.
   const feedback = project.reviewReason?.trim() ? project.reviewReason.trim() : null;
-  const rejectionReason = project.submissionStatus === "REJECTED" ? feedback : null;
+  // What the maker can do next, printed under the note. CONTEXT.md R10: never
+  // emit a rejection a maker cannot act on, so a note without a next step is
+  // only half a message. Both negative decisions are stored as status REJECTED,
+  // and for the maker the next move is identical either way.
+  const nextStep =
+    project.submissionStatus === "ACCEPTED"
+      ? "Your hours for it are credited — you can spend them in the shop."
+      : "Change whatever you want and send the project again, or ask us about it.";
 
   const gh = project.github;
   const blurb = project.description ?? gh?.description ?? null;
@@ -203,15 +217,9 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
         <div className="boarding-content">
           {outcome && (
             <div className="boarding-badge-row">
-              <span
-                className="boarding-tip"
-                data-tip={rejectionReason ?? undefined}
-                tabIndex={rejectionReason ? 0 : undefined}
-              >
-                <Badge variant={outcomeVariant} className={`boarding-badge ${outcomeClass}`}>
-                  {outcome}
-                </Badge>
-              </span>
+              <Badge variant={outcomeVariant} className={`boarding-badge ${outcomeClass}`}>
+                {outcome}
+              </Badge>
             </div>
           )}
           <h3 className="boarding-title">{project.title}</h3>
@@ -219,6 +227,16 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           {gh && (
             <p className="boarding-repo">
               {gh.owner}/{gh.repo}
+            </p>
+          )}
+          {awaitingMaker && (
+            // The persistent, quiet marker on the affected card. Sits with the
+            // decision badge rather than in a modal: a maker who closed the tab
+            // should learn a decision landed from the card itself, without
+            // tapping anything. Not a badge with a count and not a streak — it
+            // disappears on its own once they resubmit.
+            <p className="boarding-awaiting">
+              the reviewer came back on this — their note is on the ticket
             </p>
           )}
           {project.ariSendError && (
@@ -247,6 +265,20 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
         </div>
         <div className="boarding-links">
           <span className="boarding-label">Open build log ↗</span>
+          {/* The one path to the reviewer's words. This used to be a CSS tooltip
+              on the badge (`content: attr(data-tip)` behind :hover), which never
+              appeared on a phone, was clipped at 260px against a 2000-character
+              field, and was unreachable for screen readers. */}
+          {feedback && (
+            <button
+              type="button"
+              className="boarding-note-link"
+              onClick={() => setDialog("review")}
+              aria-haspopup="dialog"
+            >
+              read the reviewer&apos;s note
+            </button>
+          )}
           {!submitted && <button type="button" onClick={() => setDialog("edit")}>Edit</button>}
           {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer">Code</a>}
           {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">Demo</a>}
@@ -285,21 +317,30 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               title={
                 dialog === "journal"
                   ? undefined
-                  : dialog === "edit"
-                    ? "Edit project"
-                    : (
+                  : dialog === "review"
+                    ? (
                       <>
-                        Submit{" "}
+                        {outcome ?? "The reviewer’s note"}{" "}
                         <span className="gl-title-subject">{project.title}</span>
                       </>
                     )
+                    : dialog === "edit"
+                      ? "Edit project"
+                      : (
+                        <>
+                          Submit{" "}
+                          <span className="gl-title-subject">{project.title}</span>
+                        </>
+                      )
               }
               label={
                 dialog === "edit"
                   ? "Edit project"
-                  : dialog === "submit"
-                    ? `Submit ${project.title}`
-                    : `${project.title} build log`
+                  : dialog === "review"
+                    ? `Reviewer's note for ${project.title}`
+                    : dialog === "submit"
+                      ? `Submit ${project.title}`
+                      : `${project.title} build log`
               }
               onClose={closeDialog}
             >
@@ -310,7 +351,19 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                 <h2 className="gl-title gl-title--sheet">Build logs</h2>
               )}
 
-              {dialog === "submit" ? (
+              {dialog === "review" ? (
+                // The reviewer's note, at full length. Real text in the DOM: no
+                // tooltip, no title attribute, no CSS-generated content, and
+                // nothing here clips the note. The sheet itself scrolls
+                // (.gl-modal is max-height 90vh with overflow-y auto), so a
+                // 2000-character note is read by scrolling, never truncated.
+                <div className="boarding-review">
+                  <p className="boarding-review-label">What the reviewer wrote</p>
+                  <div className="boarding-review-note">{feedback}</div>
+                  {/* R10: a reason with no next step is half a message. */}
+                  <p className="boarding-review-next">{nextStep}</p>
+                </div>
+              ) : dialog === "submit" ? (
                 <div className="gl-form">
                   {cutError && (
                     <p role="alert" className="gl-error">

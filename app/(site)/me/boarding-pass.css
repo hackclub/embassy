@@ -308,29 +308,14 @@
 /* The decision and the affordance must survive a cramped column; only the
    note gives way. */
 .boarding-stub-edge > .boarding-stub-caption { flex-shrink: 0; }
-/* The reviewer's note, set as a short vertical run. Clipped rather than
-   wrapped: at 76px wide a second line would eat the decision word above it.
-   Fades out so it reads as "more", not as a cut-off sentence. */
-.boarding-stub-reason {
-  writing-mode: vertical-rl;
-  font-family: var(--font-inconsolata), monospace;
-  font-size: 0.5625rem;
-  line-height: 1.45;
-  letter-spacing: 0.04em;
-  color: var(--ticket-muted);
-  /* One line, clipped. Without nowrap the note wraps into extra vertical
-     columns, which is what spilled it across the ticket. */
-  white-space: nowrap;
-  max-height: 7.5rem;
-  /* The note is the only elastic part of the stub: on a short ticket it
-     shortens (the mask already fades it out) instead of pushing the "Read"
-     hint out of the column. */
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  mask-image: linear-gradient(to bottom, #000 68%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent);
-}
+/* There is deliberately no vertical, clipped "reason" run on the stub any more.
+   That styling existed for exactly this note — 76px wide, `white-space: nowrap`,
+   `max-height: 7.5rem`, faded out with a mask — and it cannot be used: a 76px
+   column has to clip or overflow, and a rejection whose reason is cut off is
+   the failure CONTEXT.md R10 is written about. The note is real text in the
+   receipt dialog instead (`.boarding-review-note`), where it wraps and the
+   sheet scrolls. */
+
 /* A failed hand-off and a reviewer note are the only two tappable states, so
    the whole stub is the target rather than hiding a button in a 76px column. */
 .boarding-stub-edge--action {
@@ -361,36 +346,77 @@
   min-width: 0;
 }
 .boarding-badge { border-radius: 4px; }
-.boarding-tip {
-  position: relative;
-  display: inline-flex;
-  pointer-events: auto;
-  min-width: 0;
+/* The reviewer's note, in full, in the receipt dialog.
+   These replace a CSS tooltip that was the note's only route to the maker:
+   `content: attr(data-tip)` revealed on :hover/:focus-visible, so it never fired
+   on touch, was capped at min(260px, 70vw) against a field that holds 2000
+   characters, and CSS-generated content is not reliably announced. Now it is
+   ordinary text: readable on a phone, selectable, and reachable by a screen
+   reader with no hover and no focus trick.
+
+   Nothing here truncates. `white-space: pre-wrap` keeps the reviewer's own line
+   breaks, `overflow-wrap: anywhere` stops a pasted URL widening the sheet, and
+   the note is allowed to run as long as it runs — the dialog itself scrolls. A
+   clipped reason is the failure CONTEXT.md R10 is written about. */
+.boarding-review {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 4px;
 }
-.boarding-tip[data-tip]:hover::after,
-.boarding-tip[data-tip]:focus-visible::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  right: 0;
-  z-index: 60;
-  min-width: 180px;
-  max-width: min(260px, 70vw);
-  padding: 8px 10px;
-  background: var(--ticket-text);
-  color: var(--ticket-paper);
-  font-family: var(--font-polysans), sans-serif;
-  font-size: 0.75rem;
-  line-height: 1.5;
+.boarding-review-label {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6b5d4a;
+}
+.boarding-review-note {
+  /* A div, not a <p>: a reviewer note can contain line breaks and paragraphs,
+     and pre-wrap already renders them. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  border-radius: 4px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: #241a0e;
+  padding: 14px 16px;
+  border: 1.5px dashed #6b5d4a;
+  background: rgba(107, 93, 74, 0.06);
 }
-.boarding-tip[data-tip]:focus-visible { outline: 2px solid var(--color-pix-purple); outline-offset: 2px; }
-/* Each ticket is its own stacking context, so siblings (later cards, the
-   section header actions) would paint over an open tooltip. Lift the whole
-   hovered ticket above its surroundings while its tooltip is open. */
-.boarding-pass:has(.boarding-tip[data-tip]:hover) { position: relative; z-index: 40; }
+.boarding-review-next {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: #241a0e;
+  padding-top: 12px;
+  border-top: 2px dashed rgba(36, 26, 14, 0.3);
+}
+/* The card's link into the note. Set like its neighbours in .boarding-links —
+   same mono, same underline — but bold, because on a decided ticket this is the
+   only thing on the card that tells the maker what the reviewer actually said. */
+.boarding-note-link { font-weight: 700; }
+.boarding-note-link:hover { color: var(--color-pix-purple); }
+.boarding-note-link:focus-visible {
+  outline: 3px solid var(--color-pix-purple);
+  outline-offset: 3px;
+}
+/* The quiet persistent marker on a decided card: the reason the reviewer came
+   back, said once, in the ticket's own ink. The same slip language as
+   .boarding-note, but with the accent ink rather than the muted one, so it is
+   noticeable on a phone without being a red badge. */
+.boarding-awaiting {
+  margin-top: 10px;
+  padding: 8px 11px;
+  border: 1.5px dashed var(--color-pix-purple);
+  border-radius: 3px;
+  color: var(--color-pix-purple);
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 400px) {
   .boarding-pass { grid-template-columns: minmax(0, 1fr) 62px; }
   .boarding-content { padding: 16px 14px 12px; }
