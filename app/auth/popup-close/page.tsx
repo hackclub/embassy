@@ -2,14 +2,20 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { safeNext } from "@/lib/safe-next";
 
 function PopupCloseInner() {
   const searchParams = useSearchParams();
-  const nextParam = searchParams.get("next");
-  const next =
-    nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
-      ? nextParam
-      : "/me";
+  // One validator for every `?next=` sink in the app. This page used to
+  // hand-roll `startsWith("/") && !startsWith("//")`, which browsers defeat:
+  // `\` resolves as `/` for special schemes, so `/\evil.com` passed and all
+  // three sinks below (`location.href` twice, and the rendered `<a href>`) sent
+  // the visitor to https://evil.com/. The route is in PUBLIC_PATHS, so no
+  // session is required to reach it. safeNext compares the *parsed* origin,
+  // which no separator or encoding trick gets past — see lib/safe-next.ts.
+  // Importable from a client component: plain module, no "use server", no
+  // server-only dependencies.
+  const next = safeNext(searchParams.get("next"));
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {

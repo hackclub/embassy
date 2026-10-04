@@ -1,7 +1,86 @@
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { safeNext } from "./safe-next";
 
 const SITE = "https://embassy.hackclub.com";
+
+/**
+ * The two `?next=` consumers, read as text.
+ *
+ * safeNext being correct is necessary but not sufficient: these pages each fed
+ * its result to a redirect, and popup-close used to carry its own
+ * `startsWith("/") && !startsWith("//")` copy — byte-identical minus the
+ * backslash case that made it wrong. The bug was never in this module, it was
+ * in a caller bypassing it, so the invariant has to be asserted against the
+ * callers' source, not described in a comment here.
+ */
+const CONSUMERS = [
+  "../app/(site)/welcome/page.tsx",
+  "../app/auth/popup-close/page.tsx",
+] as const;
+
+function readConsumer(relativePath: string): string {
+  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
+}
+
+/**
+ * Strip comments and string literals before scanning a consumer.
+ *
+ * Two traps, both of which a regex gets wrong:
+ *
+ * 1. These pages carry comments that name the very pattern being banned (the
+ *    popup-close comment explains the `startsWith("//")` bug it removed), so a
+ *    substring search would fail on prose documenting the fix.
+ * 2. A comment stripper that is not string-aware is itself defeated by the
+ *    pattern: in `!x.startsWith("//")` the first `//` is *inside a string*, so
+ *    a naive strip-to-end-of-line eats the evidence and the guard passes.
+ *
+ * That second trap was not theoretical — this test was mutation-checked by
+ * re-introducing the hand-rolled check, and the naive version stayed green.
+ * So: scan character by character, blanking comments and string bodies, which
+ * leaves only identifiers and operators. The import check below deliberately
+ * runs on the raw text instead, since a module specifier is a string.
+ */
+function executable(relativePath: string): string {
+  const source = readConsumer(relativePath);
+  let out = "";
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i]!;
+    const next = source[i + 1];
+    if (ch === "/" && next === "/") {
+      while (i < source.length && source[i] !== "\n") i++;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) i++;
+      i += 2;
+      out += " ";
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      i++;
+      while (i < source.length) {
+        if (source[i] === "\\") {
+          i += 2;
+          continue;
+        }
+        if (source[i] === ch) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      out += '""';
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
 
 describe("safeNext", () => {
   it("falls back when absent or empty", () => {
@@ -18,7 +97,8 @@ describe("safeNext", () => {
   // The bug this guards: browsers resolve `\` as `/` for special schemes, so a
   // `startsWith("//")` check alone lets `/\evil.com` through and
   // `Location: /\evil.com` navigates off-origin. Both redirect consumers
-  // (/welcome and the OAuth popup-close page) go through this one function.
+  // (/welcome and the OAuth popup-close page) go through this one function —
+  // an assertion on their source, below, rather than a promise.
   it("rejects every backslash form of a protocol-relative URL", () => {
     for (const raw of ["/\\evil.com", "/\\\\evil.com", "\\/evil.com", "/\\@evil.com", "\\\\evil.com"]) {
       expect(safeNext(raw)).toBe("/me");
@@ -71,6 +151,31 @@ describe("safeNext", () => {
     for (const raw of hostile) {
       const resolved = new URL(safeNext(raw), SITE);
       expect(resolved.origin).toBe(SITE);
+    }
+  });
+
+  // What the comment above used to assert as fact. A comment cannot fail; these
+  // can. Each pattern is a way the open redirect came back the last time:
+  // re-declaring the validator locally, or re-inlining the two string checks
+  // that the URL parser exists to replace.
+  it("no consumer re-implements the validator or inlines a raw check", () => {
+    for (const path of CONSUMERS) {
+      const source = executable(path);
+      expect({ path, local: /function\s+safeNext\b|const\s+safeNext\s*=/.test(source) }).toEqual({
+        path,
+        local: false,
+      });
+      expect({ path, raw: source.includes('startsWith("")') }).toEqual({ path, raw: false });
+      expect({ path, rawBackslash: source.includes('startsWith("/")') }).toEqual({
+        path,
+        rawBackslash: false,
+      });
+    }
+  });
+
+  it("every consumer imports safeNext from the module under test", () => {
+    for (const path of CONSUMERS) {
+      expect(readConsumer(path)).toMatch(/from\s+["']@\/lib\/safe-next["']/);
     }
   });
 });

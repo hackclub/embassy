@@ -1,33 +1,8 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { safeNext } from "@/lib/safe-next";
 import WelcomeForm from "./WelcomeForm";
-
-/**
- * Same-origin paths only.
- *
- * Resolved through the URL parser rather than string-prefixed, because browsers
- * treat `\` as `/` for special schemes: a plain `!raw.startsWith("//")` check
- * lets `/\evil.com` through and `Location: /\evil.com` then navigates to
- * https://evil.com/. Comparing the parsed origin is the check that cannot be
- * defeated by an encoding or separator trick.
- */
-function safeNext(raw: string | undefined): string {
-  if (!raw) return "/me";
-  // Cheap rejects first, so the parser only ever sees plausible candidates.
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "/me";
-  let url: URL;
-  try {
-    url = new URL(raw, "https://embassy.invalid");
-  } catch {
-    return "/me";
-  }
-  if (url.origin !== "https://embassy.invalid") return "/me";
-  // Never bounce back onto /welcome: that would re-ask the question forever.
-  if (url.pathname === "/welcome") return "/me";
-  // Re-emit the parsed form so `\` and dot segments are already normalised.
-  return `${url.pathname}${url.search}${url.hash}`;
-}
 
 export default async function WelcomePage({
   searchParams,
