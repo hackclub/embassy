@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { hasPIIAccess } from "@/lib/org";
-import { unifiedAttention } from "@/lib/services/admin-attention";
+import { deflationAttention, unifiedAttention } from "@/lib/services/admin-attention";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
 import {
@@ -92,6 +92,9 @@ export default async function AdminProjectDetailPage({
           ariSendError: true,
           creditsAwarded: true,
           hackatimeHours: true,
+          // What the reviewer actually approved, which is what credits were paid
+          // on. Null on approvals that arrived without a figure.
+          ariApprovedHours: true,
           hackatimeSourceUid: true,
           hackatimeSourceProjects: true,
           hackatimeSourceStartDate: true,
@@ -103,6 +106,29 @@ export default async function AdminProjectDetailPage({
     },
   });
   if (!project) redirect("/admin/projects");
+
+  // Whether each approval carried a stated reason for cutting hours.
+  //
+  // Read from AuditLog.afterValue rather than a column of its own: the webhook
+  // already writes `unexplainedDeflation` there for every approval, so a
+  // dedicated nullable boolean would be a second place to keep in sync for one
+  // bit. `afterValue` is jsonb, so this is one indexed lookup on
+  // (entityType, entityId) rather than a scan.
+  const unexplainedDeflations = new Set<string>();
+  {
+    const rows = await prisma.auditLog.findMany({
+      where: {
+        entityType: "Submission",
+        entityId: { in: project.submissions.map((s) => s.id) },
+        action: "SUBMISSION_ACCEPTED",
+      },
+      select: { entityId: true, afterValue: true },
+    });
+    for (const row of rows) {
+      const value = row.afterValue as { unexplainedDeflation?: unknown } | null;
+      if (value?.unexplainedDeflation === true) unexplainedDeflations.add(row.entityId);
+    }
+  }
 
   // The conditional select above makes `name` optional in Prisma's result type
   // on the non-PII branch; normalize it to null once so both renders below read
@@ -210,6 +236,30 @@ export default async function AdminProjectDetailPage({
                       {s.ariSendError && (
                         <p className="text-destructive text-xs">{s.ariSendError}</p>
                       )}
+                      {/* A cut the reviewer gave no reason for is the one thing
+                          here an admin can still act on: credits have already
+                          been paid on the lower figure, so appealing is the only
+                          remedy left. */}
+                      {(() => {
+                        const cut = deflationAttention({
+                          ariApprovedHours: s.ariApprovedHours,
+                          hackatimeHours: s.hackatimeHours,
+                          unexplained: unexplainedDeflations.has(s.id),
+                        });
+                        if (!cut) return null;
+                        return (
+                          <p
+                            className={
+                              cut.tone === "error"
+                                ? "text-destructive text-xs"
+                                : "text-muted-foreground text-xs"
+                            }
+                          >
+                            <strong className="font-medium">{cut.label}.</strong>{" "}
+                            {cut.detail}
+                          </p>
+                        );
+                      })()}
                       {/* A submission that never reached Unified is the normal
                           case — only an accepted, Ari-approved final is
                           forwarded — so the resting state is stated as a plain

@@ -106,3 +106,64 @@ export function unifiedAttention(input: UnifiedAttentionInput): Attention {
     detail: "Expected — only an accepted, Ari-approved final is forwarded.",
   };
 }
+
+/** Below this, a difference is float noise rather than a decision. */
+const HOURS_EPSILON = 0.05;
+
+export type DeflationInput = {
+  /** What Ari's reviewer approved. Null on deliveries that carried no figure. */
+  ariApprovedHours: number | null;
+  /** Hackatime's cumulative total as snapshotted at submit time. */
+  hackatimeHours: number | null;
+  /** The approval event carried no `justification.deflation_reason`. */
+  unexplained: boolean;
+};
+
+function fmtHours(hours: number): string {
+  return `${Math.round(hours * 10) / 10}h`;
+}
+
+/**
+ * Ari's reviewer awarded fewer hours than Hackatime recorded.
+ *
+ * This is not automatically a mistake — reviewers legitimately cut hours, and
+ * Ari carries a `deflation_reason` precisely so the cut can be explained. But it
+ * is the one number a maker cannot see for themselves, it is irreversible once
+ * credited, and `#meta` has a 100-reply thread on blanket 25–90% cuts applied by
+ * script with an identical template and no stated reason, costing makers
+ * thousands of credits each.
+ *
+ * So it is surfaced at `error` tone rather than `neutral`, because the admin's
+ * job here is to notice and appeal, not to admire. The distinction that matters
+ * is `unexplained`: a cut with a stated reason is a review decision, and one
+ * without is an appeal waiting to happen.
+ *
+ * Returns `null` when there is no cut, so it costs a normal approval nothing.
+ */
+export function deflationAttention(input: DeflationInput): Attention | null {
+  if (input.ariApprovedHours == null || input.hackatimeHours == null) return null;
+  const cut = input.hackatimeHours - input.ariApprovedHours;
+  if (cut < HOURS_EPSILON) return null;
+
+  const approved = fmtHours(input.ariApprovedHours);
+  const recorded = fmtHours(input.hackatimeHours);
+  const cutBy = fmtHours(cut);
+
+  return input.unexplained
+    ? {
+        tone: "error",
+        label: "Hours cut with no reason given",
+        detail:
+          `Ari approved ${approved} of the ${recorded} Hackatime recorded — ${cutBy} cut, ` +
+          `and the approval carried no justification. Check the review in Ari and appeal if it ` +
+          `does not hold up. Embassy's credits already paid out the lower figure, so this is ` +
+          `the only place the two numbers can still be compared.`,
+      }
+    : {
+        tone: "neutral",
+        label: "Hours reduced by the reviewer",
+        detail:
+          `Ari approved ${approved} of the ${recorded} Hackatime recorded — ${cutBy} cut, ` +
+          `with a stated reason. Credits were paid on the approved figure, not ours.`,
+      };
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   ariSendAttention,
+  deflationAttention,
   formatAriSendError,
   reviewReasonSchema,
   unifiedAttention,
@@ -119,5 +120,55 @@ describe("unifiedAttention", () => {
     });
     expect(attention.tone).toBe("neutral");
     expect(attention.detail).toBe("Record rec123");
+  });
+});
+
+describe("deflationAttention", () => {
+  it("returns null when there is no cut, so a normal approval costs nothing", () => {
+    expect(deflationAttention({ ariApprovedHours: 20, hackatimeHours: 20, unexplained: false })).toBeNull();
+    // Approved ABOVE our own figure is not a cut and must not be reported as one.
+    expect(deflationAttention({ ariApprovedHours: 22, hackatimeHours: 20, unexplained: false })).toBeNull();
+  });
+
+  it("returns null when Ari sent no figure", () => {
+    expect(deflationAttention({ ariApprovedHours: null, hackatimeHours: 20, unexplained: false })).toBeNull();
+    expect(deflationAttention({ ariApprovedHours: 12, hackatimeHours: null, unexplained: false })).toBeNull();
+  });
+
+  // Float noise from two different sources is not a decision.
+  it("ignores a difference below the epsilon", () => {
+    expect(deflationAttention({ ariApprovedHours: 20.001, hackatimeHours: 20, unexplained: false })).toBeNull();
+  });
+
+  // The case #meta is full of. Error tone, because noticing it is the job.
+  it("raises an unexplained cut at error tone with both figures", () => {
+    const a = deflationAttention({ ariApprovedHours: 13, hackatimeHours: 35, unexplained: true });
+    expect(a?.tone).toBe("error");
+    expect(a?.label).toContain("no reason");
+    expect(a?.detail).toContain("13h");
+    expect(a?.detail).toContain("35h");
+    expect(a?.detail).toContain("22h");
+    // The remedy, not just the observation.
+    expect(a?.detail).toContain("appeal");
+  });
+
+  // A cut with a stated reason is a review decision, not an incident.
+  it("keeps an explained cut at neutral tone", () => {
+    const a = deflationAttention({ ariApprovedHours: 33, hackatimeHours: 35, unexplained: false });
+    expect(a?.tone).toBe("neutral");
+    expect(a?.label).not.toContain("no reason");
+    expect(a?.detail).toContain("stated reason");
+  });
+
+  it("shows one decimal rather than float noise", () => {
+    const a = deflationAttention({ ariApprovedHours: 33.3333333, hackatimeHours: 35, unexplained: false });
+    expect(a?.detail).toContain("33.3h");
+    expect(a?.detail).not.toContain("33.3333333");
+  });
+
+  // A negative cut must never render as a cut of "-5h".
+  it("never renders a negative cut", () => {
+    const a = deflationAttention({ ariApprovedHours: 30, hackatimeHours: 25, unexplained: false });
+    expect(a).toBeNull();
   });
 });
