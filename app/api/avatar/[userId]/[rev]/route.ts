@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
-import { isHttpUrl, resolveAvatarSource, avatarRevision } from "@/lib/avatar";
+import { isFetchableImageUrl, fetchPublicImage, resolveAvatarSource, avatarRevision } from "@/lib/avatar";
 import logger from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -88,22 +88,40 @@ export async function GET(
     return new NextResponse("Lookup failed", { status: 503 });
   }
   const source = user ? resolveAvatarSource(user) : null;
-  if (!source || !isHttpUrl(source)) return notFound();
+  // A host we will not dial is refused with the SAME 404 as an unusable source,
+  // deliberately. 403 would confirm "that host exists and is private", turning
+  // this route into a scan oracle; 500 would blame our own code. The route sits
+  // behind the proxy's session gate, so there is no need to leak either fact.
+  //
+  // WHAT THIS DOES NOT BUY, so it is not over-read later:
+  //   - A hostname is ALLOWED. `User.image` pointing at `evil.example` which
+  //     resolves to 127.0.0.1 still gets fetched. Closing that needs the
+  //     resolved IP pinned to the connection (custom dispatcher) or an egress
+  //     proxy — real work, and out of scope for a bounded fix.
+  //   - Consequently DNS rebinding is unmitigated: the name is judged once,
+  //     here, and `fetch` resolves it again when it dials.
+  //   - What IS closed is the no-name-resolution case: the address an attacker
+  //     tries first, and the one a bad `User.image` reaches by accident.
+  //   - Nothing else in the codebase that fetches a user-influenced URL is
+  //     affected by this change.
+  if (!source || !isFetchableImageUrl(source)) return notFound();
 
   const key = `avatar:v2:${userId}:${avatarRevision(source)}`;
   const cached = await readCache(key);
   if (cached) return respond(cached, request.headers.get("if-none-match"));
 
-  let res: Response;
+  let res: Response | null;
   try {
-    res = await fetch(source, {
-      redirect: "follow",
-      signal: AbortSignal.timeout(6000),
-      headers: { accept: "image/*" },
-    });
+    // Manual redirect following, with the host check re-run on every hop —
+    // see `fetchPublicImage`. The alternative (`redirect: "follow"`) would let a
+    // public first hop 302 the server at `169.254.169.254` unchecked.
+    res = await fetchPublicImage(source);
   } catch {
     return new NextResponse("Upstream unavailable", { status: 502 });
   }
+  // A hop landed somewhere the host filter refuses. Same 404 as a blocked first
+  // hop, for the same reason: no scan oracle.
+  if (!res) return notFound();
   const type = res.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
   // A profile picture that answers with HTML or JSON is an auth wall or a dead
   // host, not an image. Never pass that through as a 200.
