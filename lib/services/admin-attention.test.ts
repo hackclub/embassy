@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   ariSendAttention,
   deflationAttention,
+  eligibilityAttention,
   formatAriSendError,
   reviewReasonSchema,
   unifiedAttention,
@@ -170,5 +171,29 @@ describe("deflationAttention", () => {
   it("never renders a negative cut", () => {
     const a = deflationAttention({ ariApprovedHours: 30, hackatimeHours: 25, unexplained: false });
     expect(a).toBeNull();
+  });
+});
+
+describe("eligibilityAttention", () => {
+  it("says nothing when the maker is eligible", () => {
+    expect(eligibilityAttention(true)).toBeNull();
+  });
+
+  // Approved, credited, and nobody can be shipped anything.
+  it("raises an error when HCA says the maker is not eligible", () => {
+    const a = eligibilityAttention(false);
+    expect(a?.tone).toBe("error");
+    expect(a?.detail).toContain("Hack Club Accounts");
+    // Editing our copy would not reach Unified, so say so rather than imply a fix here.
+    expect(a?.detail).toContain("will not reach Unified");
+  });
+
+  // Missing data is not the same as a known ineligibility.
+  it("is neutral, not an error, when HCA sent no flag", () => {
+    for (const v of [null, undefined]) {
+      const a = eligibilityAttention(v);
+      expect(a?.tone).toBe("neutral");
+      expect(a?.detail).toContain("no ysws_eligible flag");
+    }
   });
 });

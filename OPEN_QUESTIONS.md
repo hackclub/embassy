@@ -562,3 +562,26 @@ So the repo script is not merely stale — it is wrong in a way that would fail
 closed for every submission. Options: (a) delete it and rely on the app's own
 `push:unified`, (b) rewrite it to match the documented behaviour, or (c) leave
 the live automation alone entirely. **(a) is my recommendation.**
+
+## Q21. Must `ysws_eligible` be true to ship, and is refusing on `null` right? **Confirm — I acted on "likely".**
+
+In `#ask-the-ysws-orgs` (2026-10-04) a maker asked whether `verification_status`
+**and** `ysws_eligible` both have to be true to ship. Two organisers answered —
+ajay: *"both afaik, cuz without those we cannot ship em anything iirc"*; ridit:
+*"Yup"*. The thread then derailed into jokes.
+
+*Confidence: **likely**, not confirmed.* It is two "afaik"-grade replies, not a
+written rule, and "iirc" is doing real work in the first one. But the field
+already exists in our schema, is populated from HCA in `auth.ts:129-132`, and is
+mirrored to Airtable by `lib/airtable-sync.ts` — so it was **stored and displayed
+while nothing enforced it**. We checked `verification_status` and not this.
+
+**Shipped:** the push refuses on an explicit `false`, naming Hack Club Accounts as
+the place to fix it. The project page shows it too.
+
+**The judgement call worth your review:** an explicit `null` — HCA sent no flag at
+all — is allowed through rather than refused, and shown to admins at neutral tone.
+Failing closed there would mean an upstream integration change silently stops the
+entire programme from shipping, and `null` genuinely means "unknown" rather than
+"ineligible". If you would rather it refuse, it is one condition in
+`lib/unified.ts` and one test.

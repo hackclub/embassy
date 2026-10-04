@@ -358,6 +358,16 @@ export interface UnifiedFinalInput {
   doubleDipYsws: string | null;
   /** Which URL matched: "code_url" | "demo_url". Never the URL itself. */
   doubleDipMatchedOn: string | null;
+  /**
+   * HCA's own YSWS eligibility flag, or null when HCA did not send one.
+   *
+   * Two organisers in `#ask-the-ysws-orgs` (2026-10-04) confirmed both
+   * `verification_status` and `ysws_eligible` must be true before a maker can be
+   * shipped anything. We have always checked the first and never the second --
+   * the field was stored and mirrored to Airtable, so it was visible to an admin
+   * and enforced by nothing.
+   */
+  yswsEligible: boolean | null;
 }
 
 // Welcome-question answers, formatted for Unified.
@@ -539,6 +549,21 @@ export function buildUnifiedFields(
   }
   const screenshot = checkScreenshotUpload(input.screenshotUrl);
   if (!screenshot.ok) return { ok: false, error: screenshot.error };
+
+  if (input.yswsEligible === false) {
+    // Only an explicit `false` refuses. `null` means HCA did not send the flag,
+    // which is not the same as "ineligible", and refusing on it would mean an
+    // upstream integration change silently stops the whole programme from
+    // shipping. Null is surfaced to admins instead (see eligibilityAttention).
+    return {
+      ok: false,
+      error:
+        `Hack Club Accounts says this maker is not YSWS-eligible, so they cannot be shipped a ` +
+        `reward even if the record is approved. Both verification_status and ysws_eligible must be ` +
+        `true. Do not edit the flag here -- correct it in Hack Club Accounts first, then re-run ` +
+        `the push.`,
+    };
+  }
 
   // Duplicate detection.
   //
@@ -789,6 +814,7 @@ export async function pushFinalSubmission(
     lapseLinks: lapseLinksFromJournals(submission.project?.journalEntries ?? []),
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
+    yswsEligible: submission.user.yswsEligible,
   });
   if (!built.ok) return fail(built.error);
 

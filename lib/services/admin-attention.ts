@@ -110,6 +110,38 @@ export function unifiedAttention(input: UnifiedAttentionInput): Attention {
 /** Below this, a difference is float noise rather than a decision. */
 const HOURS_EPSILON = 0.05;
 
+/**
+ * Whether Hack Club Accounts says this maker can be shipped a reward.
+ *
+ * `true` is the normal case and says nothing, so it returns null. `false` is an
+ * error: the record is approved and the credits are paid, but nobody can be
+ * shipped anything. `null` is neutral rather than an error, because it means HCA
+ * did not send the flag at all -- that is missing data to check, not a known
+ * ineligibility, and treating it as an error would cry wolf on every maker
+ * signed up before the field existed.
+ */
+export function eligibilityAttention(eligible: boolean | null | undefined): Attention | null {
+  if (eligible === true) return null;
+  if (eligible === false) {
+    return {
+      tone: "error",
+      label: "Not YSWS-eligible",
+      detail:
+        "Hack Club Accounts says this maker cannot be shipped a reward. Both " +
+        "verification_status and ysws_eligible have to be true. Fix it in Hack Club " +
+        "Accounts — editing it here will not reach Unified.",
+    };
+  }
+  return {
+    tone: "neutral",
+    label: "YSWS eligibility unknown",
+    detail:
+      "Hack Club Accounts sent no ysws_eligible flag for this maker, so the push " +
+      "was allowed through rather than blocked. Worth checking if this account is " +
+      "meant to be shipping rewards.",
+  };
+}
+
 export type DeflationInput = {
   /** What Ari's reviewer approved. Null on deliveries that carried no figure. */
   ariApprovedHours: number | null;

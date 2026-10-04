@@ -3,7 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { hasPIIAccess } from "@/lib/org";
-import { deflationAttention, unifiedAttention } from "@/lib/services/admin-attention";
+import {
+  deflationAttention,
+  eligibilityAttention,
+  unifiedAttention,
+} from "@/lib/services/admin-attention";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
 import {
@@ -60,6 +64,9 @@ export default async function AdminProjectDetailPage({
           ...(canViewPII ? { name: true } : { name: false }),
           displayName: true,
           email: true,
+          // HCA eligibility. Stored and mirrored to Airtable but enforced by
+          // nothing until the push started refusing on an explicit false.
+          yswsEligible: true,
           slackId: true,
           hcaId: true,
           hackatimeUid: true,
@@ -257,6 +264,22 @@ export default async function AdminProjectDetailPage({
                           >
                             <strong className="font-medium">{cut.label}.</strong>{" "}
                             {cut.detail}
+                          </p>
+                        );
+                      })()}
+                      {(() => {
+                        const eligible = eligibilityAttention(project.user.yswsEligible);
+                        if (!eligible) return null;
+                        return (
+                          <p
+                            className={
+                              eligible.tone === "error"
+                                ? "text-destructive text-xs"
+                                : "text-muted-foreground text-xs"
+                            }
+                          >
+                            <strong className="font-medium">{eligible.label}.</strong>{" "}
+                            {eligible.detail}
                           </p>
                         );
                       })()}

@@ -48,6 +48,7 @@ const base: UnifiedFinalInput = {
   lapseLinks: ["https://lapse.hackclub.com/timelapse/abc"],
   doubleDipYsws: null,
   doubleDipMatchedOn: null,
+  yswsEligible: true,
 };
 
 describe("buildUnifiedFields", () => {
@@ -362,6 +363,30 @@ describe("checkProjectUrl", () => {
       });
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.error).toContain("Required fields missing");
+    });
+  });
+
+  // Two organisers in #ask-the-ysws-orgs confirmed both flags must be true before a
+  // maker can be shipped anything. We enforced one and never the other.
+  describe("YSWS eligibility", () => {
+    it("refuses when HCA says the maker is not eligible", () => {
+      const r = buildUnifiedFields({ ...base, yswsEligible: false });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.error).toContain("not YSWS-eligible");
+        // The flag belongs to Hack Club Accounts, not to us.
+        expect(r.error).toContain("Hack Club Accounts");
+      }
+    });
+
+    it("passes when eligible", () => {
+      expect(buildUnifiedFields({ ...base, yswsEligible: true }).ok).toBe(true);
+    });
+
+    // An upstream integration change must not be able to silently stop the whole
+    // programme from shipping, so absence is not treated as a refusal.
+    it("passes when HCA sent no flag at all", () => {
+      expect(buildUnifiedFields({ ...base, yswsEligible: null }).ok).toBe(true);
     });
   });
 
