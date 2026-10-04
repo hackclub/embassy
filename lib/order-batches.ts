@@ -77,72 +77,6 @@ export async function generateBatchName(): Promise<string> {
   return `batch-${Date.now().toString(36)}`;
 }
 
-export async function listBatches(): Promise<OrderBatchRow[]> {
-  type Row = { id: string; name: string; createdAt: Date; orderCount: bigint };
-  const rows = await prisma.$queryRaw<Row[]>`
-    SELECT b."id", b."name", b."createdAt",
-           COUNT(o."id")::bigint AS "orderCount"
-    FROM "OrderBatch" b
-    LEFT JOIN "ShopOrder" o ON o."batchId" = b."id"
-    GROUP BY b."id", b."name", b."createdAt"
-    ORDER BY b."createdAt" DESC
-  `;
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    createdAt: r.createdAt.toISOString(),
-    orderCount: Number(r.orderCount),
-  }));
-}
-
-/** orderId -> batch name for the given orders. */
-export async function batchNameByOrder(orderIds: string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  if (orderIds.length === 0) return out;
-  type Row = { orderId: string; batchName: string };
-  const rows = await prisma.$queryRaw<Row[]>`
-    SELECT o."id" AS "orderId", b."name" AS "batchName"
-    FROM "ShopOrder" o
-    JOIN "OrderBatch" b ON b."id" = o."batchId"
-    WHERE o."id" = ANY(${orderIds})
-  `;
-  for (const r of rows) out.set(r.orderId, r.batchName);
-  return out;
-}
-
-export async function createBatch(orderIds: string[], name?: string): Promise<{ id: string; name: string }> {
-  const clean = [...new Set(orderIds.filter(Boolean))];
-  if (clean.length === 0) throw new Error("Select at least one order.");
-  const finalName = name?.trim() || (await generateBatchName());
-  if (await nameTaken(finalName)) throw new Error(`A batch called "${finalName}" already exists.`);
-  type Row = { id: string; name: string };
-  const created = await prisma.$queryRaw<Row[]>`
-    INSERT INTO "OrderBatch" ("id", "name", "createdAt", "updatedAt")
-    VALUES (gen_random_uuid()::text, ${finalName}, now(), now())
-    RETURNING "id", "name"
-  `;
-  const batch = created[0];
-  if (!batch) throw new Error("Couldn't create the batch. Try again.");
-  await prisma.$executeRaw`
-    UPDATE "ShopOrder" SET "batchId" = ${batch.id}, "updatedAt" = now()
-    WHERE "id" = ANY(${clean})
-  `;
-  return batch;
-}
-
-export async function setOrderBatch(orderId: string, batchId: string | null): Promise<void> {
-  if (batchId) {
-    const rows = await prisma.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "OrderBatch" WHERE "id" = ${batchId} LIMIT 1
-    `;
-    if (rows.length === 0) throw new Error("That batch no longer exists.");
-  }
-  await prisma.$executeRaw`
-    UPDATE "ShopOrder" SET "batchId" = ${batchId}, "updatedAt" = now()
-    WHERE "id" = ${orderId}
-  `;
-}
-
 /** Passenger batch support. The table is keyed the same way (membership rows
     pointing at an order id) but the order lives in PassportOrder. */
 
@@ -191,13 +125,44 @@ export async function createPassportBatch(
 }
 
 /** Batches with their passport order counts. */
-export async function listPassportBatches(): Promise<OrderBatchRow[]> {
+/**
+ * Which orgs `actor` may drive through the batch tools and the batch list.
+ *
+ * This is `requireOrderAccess` (app/(admin)/admin/orders/[id]/actions.ts:18)
+ * turned inside out: that helper asks "may this actor touch this one order's
+ * org?", and a batch can span many orgs, so it becomes "which orgs may this
+ * actor touch?" — same exemptions, same reason. SUPERADMIN (and the local
+ * auth-bypass identity) stay unrestricted so one ops team can still ship for
+ * every org; everyone else is limited to the orgs they are a member of.
+ *
+ * `null` means unrestricted; an admin with no memberships gets `[]`, which
+ * matches nothing. Lives here rather than in the action module because the
+ * batch LIST is a read path that needs the same scope as the batch WRITES —
+ * having one copy is the point, since a second copy is a second thing to forget.
+ */
+export async function orgScopeFor(actor: {
+  id: string;
+  role: string;
+}): Promise<OrgScope> {
+  if (actor.role === "SUPERADMIN") return null;
+  const { isBypassUser } = await import("@/lib/bypass");
+  if (isBypassUser(actor.id)) return null;
+  const memberships = await prisma.orgMember.findMany({
+    where: { userId: actor.id },
+    select: { orgId: true },
+  });
+  return memberships.map((m) => m.orgId);
+}
+
+export async function listPassportBatches(orgs: OrgScope): Promise<OrderBatchRow[]> {
   type Row = { id: string; name: string; createdAt: Date; orderCount: bigint };
   const rows = await prisma.$queryRaw<Row[]>`
     SELECT b."id", b."name", b."createdAt",
            COUNT(m."orderId")::bigint AS "orderCount"
     FROM "OrderBatch" b
     LEFT JOIN "OrderBatchPassport" m ON m."batchId" = b."id"
+    LEFT JOIN "PassportOrder" po ON po."id" = m."orderId"
+    WHERE ${scopeFragment(orgs)}
     GROUP BY b."id", b."name", b."createdAt"
     ORDER BY b."createdAt" DESC
   `;
@@ -264,16 +229,3 @@ export async function deletePassportBatch(
 }
 
 /** Deletes the batch, orders stay put, unlinked. */
-export async function deleteBatch(batchId: string): Promise<{ name: string; released: number }> {
-  type Row = { name: string };
-  const found = await prisma.$queryRaw<Row[]>`
-    SELECT "name" FROM "OrderBatch" WHERE "id" = ${batchId} LIMIT 1
-  `;
-  const name = found[0]?.name ?? "batch";
-  const released = await prisma.$executeRaw`
-    UPDATE "ShopOrder" SET "batchId" = NULL, "updatedAt" = now()
-    WHERE "batchId" = ${batchId}
-  `;
-  await prisma.$executeRaw`DELETE FROM "OrderBatch" WHERE "id" = ${batchId}`;
-  return { name, released: Number(released) };
-}

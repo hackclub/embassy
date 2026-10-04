@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { hasPIIAccess } from "@/lib/org";
 import { requireAdminPage } from "@/lib/guards";
-import { listPassportBatches } from "@/lib/order-batches";
+import { listPassportBatches, orgScopeFor } from "@/lib/order-batches";
 import BatchesClient from "./BatchesClient";
 
 export default async function AdminBatchesPage() {
@@ -13,11 +13,19 @@ export default async function AdminBatchesPage() {
   // reason `exportBatchEmailsAction` drops it from the CSV.
   const canViewPII = hasPIIAccess(user.role);
 
+  // Both halves of this page are org-scoped, not just the name column. Without
+  // it an ADMIN who runs one org saw every other org's recipient emails on this
+  // page while the matching CSV export was already org-scoped — so the write
+  // path was careful and the read path was not, which is the worst ordering.
+  const scope = await orgScopeFor(user);
+  const orgFilter = scope === null ? {} : { orgId: { in: [...scope] } };
+
   // Batches are their own page rather than a panel on /admin/orders: mass state
   // changes and recipient exports are a run, not a browse.
   const [batches, orders] = await Promise.all([
-    listPassportBatches(),
+    listPassportBatches(scope),
     prisma.passportOrder.findMany({
+      where: orgFilter,
       orderBy: { createdAt: "desc" },
       take: 500,
       select: {
