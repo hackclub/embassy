@@ -4,6 +4,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import type { AdapterUser, AdapterAccount } from "@auth/core/adapters";
 import type { OIDCConfig } from "@auth/core/providers/oauth";
 import { prisma } from "@/lib/prisma";
+import { splitStreetAddress } from "@/lib/split-street-address";
 import { JWT_MAX_AGE_DAYS } from "@/lib/constants";
 import { redis } from "@/lib/redis";
 import { auditLog } from "@/lib/audit";
@@ -463,8 +464,30 @@ const authResult = NextAuth({
                 (a as Record<string, unknown>).primary === true,
             ) ?? addresses[0]) as Record<string, unknown> | undefined)
           : undefined;
-        take("addressLine1", address?.street_address ?? primaryAddress?.line_1);
-        take("addressLine2", address?.extended_address ?? primaryAddress?.line_2);
+        // Split a multi-line HCA street address across the two columns.
+        //
+        // HCA's OIDC `address.street_address` is free text and routinely carries
+        // "123 Example St\nApt 4B" for US addresses. `Address (Line 1)` is a
+        // one-line field in Unified, so storing the whole string there ships an
+        // embedded newline into a single-line column and leaves Line 2 empty.
+        // Confirmed on our own dev data, not inferred (OPEN_QUESTIONS Q26).
+        //
+        // This mirrors what hackclub/beest's Airtable sync does, which is the
+        // closest working reference we have.
+        //
+        // Split at write time rather than at push time on purpose: the push is
+        // the last place a value can be papered over, and doing it there would
+        // leave every stored row malformed for the next reader. `take` still
+        // means "only overwrite with a present value", so a sign-in without an
+        // address never wipes what is stored.
+        {
+          const parts = splitStreetAddress(
+            str(address?.street_address) ?? str(primaryAddress?.line_1),
+            str(address?.extended_address) ?? str(primaryAddress?.line_2),
+          );
+          take("addressLine1", parts.line1);
+          take("addressLine2", parts.line2);
+        }
         take("addressCity", address?.locality ?? primaryAddress?.city);
         take("addressState", address?.region ?? primaryAddress?.state);
         take("addressPostal", address?.postal_code ?? primaryAddress?.postal_code);
