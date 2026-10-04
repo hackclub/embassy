@@ -71,7 +71,12 @@ const settled = await prisma.$transaction(
         creditsAwarded: credits,
         reviewedById: null,
         reviewedAt: new Date(),
-        reviewReason: "Approved by Ari.",
+        // Credit the humans, not the platform. Ari is where the decision was
+        // recorded; the people of the YSWS org made the call. Matches
+        // APPROVED_WITHOUT_NOTE in app/api/webhooks/ari/route.ts, which this
+        // script duplicates rather than shares -- it runs outside a request, so
+        // it cannot import from a "use server" module.
+        reviewReason: "Shipped! Your project's been approved. Nice one.",
         ariPhase: "reviewed",
         ariDecision: "approved",
       },

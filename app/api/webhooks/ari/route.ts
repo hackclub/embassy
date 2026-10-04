@@ -16,6 +16,34 @@ import {
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Fallback notes for a decision that arrives with no `note_to_maker`.
+ *
+ * These are what the maker actually reads on their ticket, so they are written
+ * for a teenager, not for the log. Three rules they follow:
+ *
+ * 1. Credit the humans, not the platform. Ari is the pipe the review comes
+ *    through; the people of the YSWS org made the call. "Approved by Ari." told
+ *    a maker that a piece of software approved their project.
+ * 2. Never invent a reason. A reviewer who wrote nothing gets an honest "they
+ *    didn't leave a note" — CONTEXT.md R10 is about vague rejections, and
+ *    manufacturing one would be the same failure in a nicer outfit.
+ * 3. Always name a next step. A decision the maker cannot act on is a dead end,
+ *    and the maker's real response to a dead end is a DM to the orgs
+ *    (CONTEXT.md R11). No turnaround time is promised anywhere in this copy —
+ *    we don't control reviewer queue depth and won't promise what we can't
+ *    commit to (OPEN_QUESTIONS Q8).
+ *
+ * There is no reviewer org on a submission to attribute a decision to
+ * (`Submission.orgId` is the maker's own org, and `reviewedById` is null for
+ * every Ari decision), so none is named.
+ */
+const APPROVED_WITHOUT_NOTE = "Shipped! Your project's been approved. Nice one.";
+const CHANGES_WITHOUT_NOTE =
+  "The reviewer asked for changes but didn't write down what. Fix whatever you want and send the project again — or ask us and we'll pass it on.";
+const REJECTED_WITHOUT_NOTE =
+  "Not approved — the reviewer didn't leave a note. You can change whatever you want and send it again, or ask us about it.";
+
 async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<void> {
   if (event.event === "unknown") {
     console.warn(`[ari] unknown event ${event.event_name}, acked`);
@@ -51,7 +79,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         await tx.submission.update({ where: { id: submission.id }, data: {
           ...sync, status: "ACCEPTED", creditsAwarded: credits,
           reviewedById: null, reviewedAt: new Date(),
-          reviewReason: (event.review.note_to_maker || "Approved by Ari.").slice(0, 2000),
+          reviewReason: (event.review.note_to_maker || APPROVED_WITHOUT_NOTE).slice(0, 2000),
           ariPhase: "reviewed", ariDecision: "approved",
         } });
         if (credits > 0) await addCredits({
@@ -66,7 +94,9 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         const decision = event.event === "review.changes" ? "changes" : "rejected";
         await tx.submission.update({ where: { id: submission.id }, data: {
           ...sync, status: "REJECTED", reviewedById: null, reviewedAt: new Date(),
-          reviewReason: (event.review.note_to_maker || "Not approved — the reviewer left no note.").slice(0, 2000),
+          reviewReason: (event.review.note_to_maker
+            || (decision === "changes" ? CHANGES_WITHOUT_NOTE : REJECTED_WITHOUT_NOTE)
+          ).slice(0, 2000),
           ariPhase: "reviewed", ariDecision: decision,
         } });
         return { id: submission.id, action: "SUBMISSION_REJECTED", description: `Ari ${decision} submission "${submission.title}"` };
