@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUserWithRole, hasPIIAccess, hasRole } from "@/lib/org";
+import { isBypassUser } from "@/lib/bypass";
+import { prisma } from "@/lib/prisma";
 import { auditLog } from "@/lib/audit";
 import { ORDER_TRANSITIONS } from "@/lib/constants";
 import { updateOrderState, InvalidOrderTransitionError } from "@/lib/services/order.service";
@@ -11,8 +13,10 @@ import {
   createPassportBatch,
   deletePassportBatch,
   passportOrdersInBatch,
+  type OrgScope,
 } from "@/lib/order-batches";
 import { toCsv } from "@/lib/csv";
+import type { Role } from "@/generated/prisma/client";
 
 export type PassportBatchState = { error?: string; ok?: string } | undefined;
 
@@ -20,6 +24,33 @@ async function requireAdmin() {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin/batches");
   return hasRole(actor.role, "ADMIN") ? actor : null;
+}
+
+/**
+ * Which orgs `actor` may drive through the batch tools.
+ *
+ * This is `requireOrderAccess` (app/(admin)/admin/orders/[id]/actions.ts:18)
+ * turned inside out: that helper asks "may this actor touch this one order's
+ * org?", and a batch can span many orgs, so it becomes "which orgs may this
+ * actor touch?" — same exemptions, same reason. SUPERADMIN (and the local
+ * auth-bypass identity) stay unrestricted so one ops team can still ship for
+ * every org; everyone else is limited to the orgs they are a member of.
+ *
+ * This was missing, not merely wrong. `batchId` and the order ids arrive
+ * straight from FormData and the queries they reached had no `orgId` predicate
+ * at all, so gating on role alone let an ADMIN who runs only org A export
+ * every recipient email in any org as CSV, drive another org's orders to
+ * SHIPPING/DELIVERED/ERROR around the single-order `requireOrderAccess`, and
+ * re-bucket or delete other orgs' batches. `null` is returned only for the
+ * exempt case; an admin with no memberships gets `[]`, which matches nothing.
+ */
+async function orgScopeFor(actor: { id: string; role: Role }): Promise<OrgScope> {
+  if (hasRole(actor.role, "SUPERADMIN") || isBypassUser(actor.id)) return null;
+  const memberships = await prisma.orgMember.findMany({
+    where: { userId: actor.id },
+    select: { orgId: true },
+  });
+  return memberships.map((m) => m.orgId);
 }
 
 function revalidate() {
@@ -41,7 +72,7 @@ export async function createPassportBatchAction(
       ? rawName.trim().slice(0, 60)
       : undefined;
   try {
-    const batch = await createPassportBatch(ids, name);
+    const batch = await createPassportBatch(ids, await orgScopeFor(actor), name);
     await auditLog({
       entityType: "OrderBatch",
       entityId: batch.id,
@@ -67,7 +98,7 @@ export async function deletePassportBatchAction(
   const batchId = formData.get("batchId");
   if (typeof batchId !== "string" || !batchId) return { error: "Missing batch." };
   try {
-    const { name, released } = await deletePassportBatch(batchId);
+    const { name, released } = await deletePassportBatch(batchId, await orgScopeFor(actor));
     await auditLog({
       entityType: "OrderBatch",
       entityId: batchId,
@@ -106,8 +137,13 @@ export async function updateBatchStateAction(
     return { error: "Only superadmins can cancel orders." };
   }
 
-  const orders = await passportOrdersInBatch(batchId);
-  if (orders.length === 0) return { error: "That batch has no orders." };
+  const orders = await passportOrdersInBatch(batchId, await orgScopeFor(actor));
+  if (orders.length === 0) {
+    // Deliberately does not distinguish "empty batch" from "batch belongs to an
+    // org you don't hold": confirming which batches exist elsewhere is itself
+    // a small leak, and the operator's next step is the same either way.
+    return { error: "That batch has no orders you can access." };
+  }
 
   let moved = 0;
   const skipped: string[] = [];
@@ -172,8 +208,12 @@ export async function exportBatchEmailsAction(
   if (!actor) return { error: "You need admin access." };
   const batchId = formData.get("batchId");
   if (typeof batchId !== "string" || !batchId) return { error: "Missing batch." };
-  const orders = await passportOrdersInBatch(batchId);
-  if (orders.length === 0) return { error: "That batch has no orders." };
+  const orders = await passportOrdersInBatch(batchId, await orgScopeFor(actor));
+  if (orders.length === 0) {
+    // Same reasoning as updateBatchStateAction: an out-of-scope batch must not
+    // be distinguishable from an empty one.
+    return { error: "That batch has no orders you can access." };
+  }
   // `recipientName` is the legal name a passport is issued in, and this is a
   // bulk export that leaves the app as a file. Emails are operational and stay
   // at admin tier; the name column is SUPERADMIN-only. Emitting the header
@@ -190,12 +230,25 @@ export async function exportBatchEmailsAction(
         : [o.recipientEmail ?? "", o.id, o.currentState],
     ),
   ];
+  // A bulk PII export is the one action here whose effect is invisible to the
+  // audit trail unless it is written, so it is logged strictly (not
+  // auditLogSafe): if the row cannot be written, the export should not happen.
+  // Nothing identifying goes in — lib/audit.ts hashes anything email-shaped in
+  // both structured values and free text, and the recipient rows themselves are
+  // deliberately not listed. What the trail needs to answer afterwards is how
+  // much left the app and whether the legal-name column rode along.
   await auditLog({
     entityType: "OrderBatch",
     entityId: batchId,
     action: "ORDER_BATCH_EMAILS_EXPORTED",
     actor: actor.id,
     actorType: "ADMIN",
+    afterValue: {
+      rowCount: orders.length,
+      // `recipientName` is Confidential-tier (R6): recording which tier of the
+      // export ran is what makes a later disclosure question answerable.
+      includedRecipientNames: canViewPII,
+    },
     description: `Exported ${orders.length} recipient emails for batch ${batchId}.`,
   });
   // LF, as this export has always emitted; `recipientName` is free text from an

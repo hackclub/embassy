@@ -11,7 +11,8 @@ import { getCurrentUserWithRole, hasRole, type Role } from "@/lib/org";
  * if (!user || !hasRole(user.role, "ADMIN")) redirect("/admin");
  * ```
  *
- * which works, but only if the author remembers it. Two pages did not:
+ * which works, but only if the author remembers it — and, pointed at `/admin`,
+ * only if `/admin` is not itself guarded, which it is. Two pages did not:
  * `app/(admin)/admin/page.tsx` discarded the result of `getCurrentUserWithRole()`
  * without testing it, and `app/(admin)/admin/raffle/page.tsx` had no check at
  * all. Both therefore ran their queries and serialised their props into the RSC
@@ -27,8 +28,23 @@ import { getCurrentUserWithRole, hasRole, type Role } from "@/lib/org";
  * response body at all.
  */
 
-/** Where an unauthorised admin page sends the caller. */
-const ADMIN_HOME = "/admin";
+/**
+ * Where an unauthorised admin page sends the caller.
+ *
+ * Not `/admin`. That looks like the natural home, and it used to be, but
+ * `/admin` is itself guarded by `requireAdminPage()` — so a PARTICIPANT asking
+ * for it was answered with `307 -> /admin`, which asked the same question
+ * again: `307 -> /admin -> /admin -> ...`, an ERR_TOO_MANY_REDIRECTS loop that
+ * surfaced as a browser error page rather than a message. The
+ * "Admin access required" card in `app/(admin)/layout.tsx` renders the denial
+ * correctly and was never reached, because the page's redirect aborted the
+ * render before the layout could return it.
+ *
+ * `/me` is the destination because it is a page every signed-in role can
+ * actually load, and it is the same fallback `safeNext` uses, so an
+ * unauthorised admin request lands somewhere real instead of nowhere.
+ */
+const ADMIN_HOME = "/me";
 
 /**
  * Require at least `minRole`, redirecting otherwise.

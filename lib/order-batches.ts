@@ -239,6 +239,17 @@ export async function deletePassportBatch(
   orgs: OrgScope,
 ): Promise<{ name: string; released: number }> {
   type Row = { name: string };
+  // Deleting a batch unlinks other orgs' orders out of it, so the scope test is
+  // "every order in this batch is mine", not "some of them are". One foreign
+  // order makes the whole batch off-limits rather than half-deletable.
+  const foreign = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT p."id" FROM "OrderBatchPassport" m
+    JOIN "PassportOrder" p ON p."id" = m."orderId"
+    WHERE m."batchId" = ${batchId} AND NOT (${scopeFragment(orgs)})
+  `;
+  if (foreign.length > 0) {
+    throw new Error("That batch includes orders from an org you don't have access to.");
+  }
   const found = await prisma.$queryRaw<Row[]>`
     SELECT "name" FROM "OrderBatch" WHERE "id" = ${batchId} LIMIT 1
   `;
