@@ -612,3 +612,66 @@ Two things deliberately remain:
 
 Neither blocks anything. Both are on the record so the state is not mistaken for
 "done".
+
+## Q23. Is Ari's `approved_hours` a project total or a per-submission delta? **Blocks a money-path change.**
+
+**Found by reading `hackclub/beest`, not our own code.** beest is public, runs
+beest.hackclub.com, and has a real Airtable→Unified push — the closest thing to a
+reference implementation of what we do.
+
+Its `admin.service.ts` treats the reviewer's hours as a **delta added to a running
+total**, never an overwrite:
+
+> On approval, the reviewer's submitted `overrideHours`/`internalHours` are the
+> DELTA for THIS submission — new work since the last approval — and are ADDED on
+> top of the project's existing approved hours, never overwriting.
+
+We treat the same number as a **total** and pay it outright.
+
+**Why this could be our bug:** on a revert-then-reapprove cycle our webhook calls
+`reverseSubmissionCredits`, nulls `creditsAwarded`, and re-reads the *same*
+`hackatimeHours` snapshot — paying the same figure again. If Ari sends a delta,
+a maker is under-paid after any revert. That is the same shape as the `#meta`
+complaints about projects losing thousands of credits.
+
+**Why I have not changed anything:** the SDK types say only
+`approved_hours?: number`, with no statement of which it is. Guessing means either
+double-paying or under-paying real teenagers, and both are worse than the status
+quo.
+
+**One question resolves it, for whoever reviews on Ari:** is `approved_hours` the
+cumulative total for the project, or the increment for this submission?
+
+**Confirmed alongside this:** the cross-program duplicate rule is real, twice, from
+staff — `#ysws` (*"you can't submit the same project to two different programs"*)
+and `#snowglobe-help` (*"your jumpstart project cannot be used for another
+YSWS"*). Our push-time duplicate gate is aimed correctly.
+
+## Q24. Should `approved → approved` be refused, or surfaced? **Low impact, but currently invisible.**
+
+beest refuses outright:
+
+> Project is already approved. Send to "changes needed" first if you need to
+> re-review.
+
+Ours returns `null` from the `review.approved` branch when `creditsAwarded !==
+null`. Idempotent as a guard, correct as an award — but a genuine second approval
+is then silently dropped. An admin looking at the project page sees nothing at
+all, with no indication that a decision arrived and was ignored.
+
+Worth logging rather than changing silently. Not urgent: the credits are correct
+either way.
+
+## Q25. Two reviewer policies in `good-review.md` that we collect but never act on. **Org calls, not code bugs.**
+
+`hackclub/beest/docs/good-review.md` is HQ's actual reviewer guidance and is worth
+reading in full. Two things it says that our data model already supports and
+nothing enforces:
+
+1. **Commit density: "~1 commit per hour."** The concrete form of the guideline's
+   "multiple commits". A heuristic, not a rule — I would not automate it.
+2. **AI usage: "30% declared is the maximum okay amount. I will often halve for
+   AI."** We collect `Project.aiDeclaration` and never read it.
+
+Both are policy decisions for the org, not defects. Recorded so they are not
+mistaken for oversights.
