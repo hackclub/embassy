@@ -8,6 +8,7 @@ import {
   listRecords,
   updateRecords,
   type AirtableFieldSpec,
+  type AirtableRecord,
 } from "./airtable";
 
 export interface MirrorTableConfig {
@@ -17,6 +18,21 @@ export interface MirrorTableConfig {
   // False when rows() returns a capped window (take: N): pruning against a
   // partial read would delete real history from the mirror.
   pruneStale?: boolean;
+  /**
+   * Columns this run deliberately omits because `AIRTABLE_MIRROR_PII` is off.
+   *
+   * Omitting a column stops future writes; it does nothing about the value
+   * already sitting in the base, because an Airtable PATCH that leaves a field
+   * out leaves that cell untouched. `syncMirrorTable` therefore also *reads*
+   * these columns and PATCHes an explicit `null` over any value it finds, so
+   * flipping the flag converges the base instead of stalling at "stopped
+   * adding more".
+   *
+   * This bounds what a flip can clean up — see the limits documented on
+   * `clearedPiiCells`. It cannot recall a value that has already been read,
+   * copied, exported or synced out of Airtable.
+   */
+  withheld?: string[];
 }
 
 const PII_COLUMNS: Record<string, string[]> = {
@@ -27,7 +43,12 @@ const PII_COLUMNS: Record<string, string[]> = {
   Users: ["email", "displayName", "image", "slackId", "hcaId", "hackatimeUid", "lapseUid"],
   Orders: ["recipientName", "recipientEmail"],
   "Shop Orders": ["user"],
-  Submissions: ["user", "noteForReviewer", "reviewedBy", "hackatimeUid"],
+  // hackatimeProjects is the list of the maker's own tracked project names —
+  // R6 classes "linked Hackatime projects" as Sensitive even though no single
+  // name is identifying in isolation. It shipped ungated while the *uid* beside
+  // it was gated, which is backwards: dropping the opaque handle while keeping
+  // the readable one gives away the same linkage more legibly.
+  Submissions: ["user", "noteForReviewer", "reviewedBy", "hackatimeUid", "hackatimeProjects"],
   "Credit Transactions": ["user", "description"],
   // description embeds the recipient's name/email ("Passport order created
   // for …"), so it leaks PII just like Credit Transactions.description.
@@ -35,13 +56,22 @@ const PII_COLUMNS: Record<string, string[]> = {
   Shipments: ["recipientEmail"],
   // errorMessage is the raw provider error, which routinely echoes the address.
   "Email Deliveries": ["recipientEmail", "errorMessage"],
-  Projects: ["user"],
+  Projects: ["user", "hackatimeProjects"],
   "Journal Entries": ["user"],
   Recipients: ["email", "name"],
   "Org Members": ["user"],
 };
 
-function mirrorPiiEnabled(): boolean {
+/**
+ * Whether this run mirrors PII.
+ *
+ * Exported so an operator surface can state the live value instead of leaving
+ * the admin to guess: the flag is the only thing standing between the mirror
+ * and a base full of emails, and "no way to tell" is how it stays on by
+ * accident. Read at call time (not startup) precisely so it can be reported
+ * truthfully — but flipping it still needs the env change to reach the process.
+ */
+export function mirrorPiiEnabled(): boolean {
   const v = (process.env.AIRTABLE_MIRROR_PII ?? "").trim().toLowerCase();
   return v === "true" || v === "1";
 }
@@ -510,6 +540,25 @@ export interface TableSyncResult {
   updated: number;
   deleted: number;
   unchanged: number;
+  /**
+   * Cells blanked because this run withholds the column (`cfg.withheld`).
+   *
+   * Reported separately from `updated` because it is the only number that tells
+   * an operator whether turning `AIRTABLE_MIRROR_PII` off actually did anything.
+   * Zero here with a non-zero `unchanged` means the base was already clean.
+   *
+   * It counts cells this sync could *see* being blanked. It is not a count of
+   * exposure removed: a value already read out of Airtable, exported, or synced
+   * elsewhere is gone from our hands and stays gone.
+   */
+  clearedPiiCells?: number;
+  /**
+   * Set when the base rejected the read of the withheld columns, so this run
+   * cannot tell whether they hold anything. Reported rather than assumed empty:
+   * "the columns are not readable" and "the columns are clean" are different
+   * answers and only one of them is safe to act on.
+   */
+  piiClearUnavailable?: boolean;
   error?: string;
 }
 
@@ -523,9 +572,31 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
   try {
     await ensureTable(cfg.table, cfg.fields);
     const fieldNames = cfg.fields.map((f) => f.name);
+    // Ask for the withheld columns too. Airtable 422s on an unknown `fields[]`
+    // entry, and a column missing from the table is exactly the case where
+    // there is nothing to clear — so tolerate a 422 that names only withheld
+    // columns and fall back to reading just the mirrored ones. Anything else is
+    // a real read failure and still propagates.
+    const withheld = (cfg.withheld ?? []).filter((c) => !fieldNames.includes(c));
+    const readFields = [...fieldNames, ...withheld];
+    let existing: AirtableRecord[];
+    let readable = withheld;
+    try {
+      existing = await listRecords(cfg.table, readFields);
+    } catch (e) {
+      const namesUnknownColumns =
+        e instanceof AirtableError &&
+        e.status === 422 &&
+        withheld.some((c) => e.message.toLowerCase().includes(c.toLowerCase()));
+      if (!namesUnknownColumns) throw e;
+      existing = await listRecords(cfg.table, fieldNames);
+      readable = [];
+      if (withheld.length > 0) result.piiClearUnavailable = true;
+    }
+
     const dbRows = await cfg.rows();
     const byId = new Map(dbRows.map((r) => [String(r.id), r]));
-    const existing = await listRecords(cfg.table, fieldNames);
+    let cleared = 0;
 
     const toCreate: Array<{ fields: Record<string, unknown> }> = [];
     const toUpdate: Array<{ id: string; fields: Record<string, unknown> }> = [];
@@ -537,11 +608,29 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
         seen.add(key);
         const wanted = byId.get(key)!;
         const changed = fieldNames.some((f) => !sameValue(wanted[f], record.fields[f]));
-        if (changed) toUpdate.push({ id: record.id, fields: wanted });
-        else result.unchanged += 1;
+        // A withheld column is absent from `wanted`, so `changed` cannot see it:
+        // a record whose only delta was "this column should not be here"
+        // counts as unchanged and is never PATCHed, which is exactly how the
+        // value outlived the flag being turned off. Detect that here and send an
+        // explicit null, which is how Airtable clears a cell.
+        // "" is as empty as null for this purpose: a blank cell holds nothing,
+        // and nulling it would be a write that changes nothing.
+        const blank = readable.filter(
+          (f) => record.fields[f] !== undefined && record.fields[f] !== null && record.fields[f] !== "",
+        );
+        cleared += blank.length;
+        if (changed || blank.length > 0) {
+          toUpdate.push({
+            id: record.id,
+            // A PATCH is a partial update, so `wanted` keeps the mirrored
+            // columns current and the explicit nulls blank the withheld ones.
+            fields: { ...wanted, ...Object.fromEntries(blank.map((f) => [f, null])) },
+          });
+        } else {
+          result.unchanged += 1;
+        }
       }
     }
-
     // A row with a blank/non-string id fails the match above, so it is neither
     // counted stale nor seen: every DB row looks unseen and each run appends a
     // full duplicate set. Stop instead of growing.
@@ -555,6 +644,9 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
 
     result.created = await createRecords(cfg.table, toCreate);
     result.updated = await updateRecords(cfg.table, toUpdate);
+    // Only once the PATCH has actually been accepted: this is a claim about a
+    // write, and a throw above leaves it at zero.
+    if (cleared > 0) result.clearedPiiCells = cleared;
 
     // Never prune against an empty source read or a capped window that misses
     // part of the table's history.
@@ -574,6 +666,26 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
   return result;
 }
 
+/**
+ * The mirror's field/row shape for the current value of `AIRTABLE_MIRROR_PII`.
+ *
+ * What turning the flag off does and does not accomplish, since the difference
+ * is the whole point of the flag and it used to go unstated:
+ *
+ * - It stops *adding* PII. Always.
+ * - It now also blanks the cells it can see, via `withheld` — but only in
+ *   tables this run reads. `lib/services/retention.ts` bounds nothing here: it
+ *   only ever touches Postgres. The four `pruneStale: false` tables
+ *   (`Credit Transactions`, `Order Events`, `Email Deliveries`,
+ *   `Journal Entries`) are capped at 2000 rows and never pruned, so retention
+ *   deleting an `EmailDelivery` from Postgres leaves its recipient email and
+ *   raw provider error sitting in the base indefinitely. Their withheld columns
+ *   are still cleared — on the rows inside the read window.
+ * - It cannot recall anything. A value already read out of Airtable, exported,
+ *   screenshotted or synced into another tool is outside our control, and
+ *   Airtable keeps its own cell revision history. This reduces a base; it does
+ *   not un-disclose.
+ */
 export function enabledMirrorTables(): MirrorTableConfig[] {
   if (mirrorPiiEnabled()) return MIRROR_TABLES;
   return MIRROR_TABLES.map((cfg) => {
@@ -588,6 +700,9 @@ export function enabledMirrorTables(): MirrorTableConfig[] {
       ...cfg,
       table: cfg.table,
       fields: cfg.fields.filter((f) => !dropSet.has(f.name)),
+      // Only columns the mirror actually declares: a name in PII_COLUMNS that no
+      // field lists is already absent, so there is nothing to clear.
+      withheld: cfg.fields.filter((f) => dropSet.has(f.name)).map((f) => f.name),
       rows: async () => {
         const rows = await cfg.rows();
         return rows.map((r) => {
