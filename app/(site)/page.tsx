@@ -314,10 +314,7 @@ export default function Home() {
             someone who has only read the h1 and the intro already sees other
             people's work, and the "how it works" grid then reads as the detail
             for someone who is now interested. */}
-        <section className="embassy-photos" aria-labelledby="check-these-out">
-          <h2 className="embassy-photos__heading" id="check-these-out">
-            Check these <span>out</span>
-          </h2>
+        <section className="embassy-photos" aria-label="Photos from Hack Club events">
           <div className="embassy-photos__strip">
             {[1, 2, 3, 4, 5].map((n) => (
               <figure className="embassy-photo" key={n}>
