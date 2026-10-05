@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,6 +13,24 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
+export function useConfirmGate<S>(result: S) {
+  const [open, setOpen] = useState(false);
+  const seen = useRef(result);
+
+  useEffect(() => {
+    if (seen.current !== result) {
+      seen.current = result;
+      setOpen(false);
+    }
+  }, [result]);
+
+  return {
+    open,
+    request: () => setOpen(true),
+    dismiss: () => setOpen(false),
+  };
+}
 
 export function ConfirmDialog({
   open,

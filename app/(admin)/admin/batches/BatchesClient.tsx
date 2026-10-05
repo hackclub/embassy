@@ -9,7 +9,7 @@ import {
   updateBatchStateAction,
   type PassportBatchState,
 } from "@/app/actions/passport-batches";
-import { ConfirmDialog } from "@/components/console/confirm-action";
+import { ConfirmDialog, useConfirmGate } from "@/components/console/confirm-action";
 import { useToast } from "@/components/console/toaster";
 import PageHeader from "@/components/console/page-header";
 import SelectField from "@/components/console/select-field";
@@ -151,12 +151,6 @@ function BatchCard({
 }) {
   const { toast } = useToast();
   const deleteFormRef = useRef<HTMLFormElement>(null);
-  // The confirmation stays open until the delete answers. Comparing the action
-  // state by identity closes it without an effect, and stops a stale failure
-  // from wedging the dialog shut on the next attempt.
-  const [deleteReview, setDeleteReview] = useState<{
-    stateBefore?: PassportBatchState;
-  } | null>(null);
   const [updateState, updateAction, updating] = useActionState<PassportBatchState, FormData>(
     updateBatchStateAction,
     undefined,
@@ -165,6 +159,7 @@ function BatchCard({
     deletePassportBatchAction,
     undefined,
   );
+  const confirm = useConfirmGate(deleteState);
   const [exportState, exportAction, exporting] = useActionState<
     { error?: string; ok?: string; csv?: string } | undefined,
     FormData
@@ -187,8 +182,6 @@ function BatchCard({
     });
   }, [csv, batch.name, toast]);
 
-  const deleteOpen = deleteReview !== null && deleteReview.stateBefore !== deleteState;
-
   return (
     <Card>
       <CardContent className="space-y-4 pt-6">
@@ -205,7 +198,7 @@ function BatchCard({
               variant="ghost"
               disabled={deleting}
               aria-label={`Delete batch ${batch.name}`}
-              onClick={() => setDeleteReview({ stateBefore: deleteState })}
+              onClick={confirm.request}
             >
               <Trash2Icon />
             </Button>
@@ -255,8 +248,8 @@ function BatchCard({
         )}
 
         <ConfirmDialog
-          open={deleteOpen}
-          onOpenChange={(next) => setDeleteReview(next ? deleteReview : null)}
+          open={confirm.open}
+          onOpenChange={(next) => (next ? confirm.request() : confirm.dismiss())}
           title={`Delete ${batch.name}?`}
           description={
             <>

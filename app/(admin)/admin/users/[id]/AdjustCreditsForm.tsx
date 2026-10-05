@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import { adjustCreditsAction, type AdminFormState } from "@/app/actions/admin";
-import { ConfirmDialog } from "@/components/console/confirm-action";
+import { ConfirmDialog, useConfirmGate } from "@/components/console/confirm-action";
 import FormAlerts from "@/components/console/form-alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,8 +14,6 @@ function parseAmount(raw: string): number | null {
   const amount = Number(trimmed);
   return amount === 0 ? null : amount;
 }
-
-type Review = { amount: number; stateBefore?: AdminFormState } | null;
 
 export default function AdjustCreditsForm({
   userId,
@@ -29,26 +27,27 @@ export default function AdjustCreditsForm({
     FormData
   >(adjustCreditsAction, undefined);
   const formRef = useRef<HTMLFormElement>(null);
-  const [review, setReview] = useState<Review>(null);
+  const [amount, setAmount] = useState<number | null>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
+  const confirm = useConfirmGate(state);
 
   const startReview = () => {
     const form = formRef.current;
     if (!form || pending) return;
     const raw = new FormData(form).get("amount");
-    const amount = parseAmount(typeof raw === "string" ? raw : "");
-    if (amount === null) {
+    const parsed = parseAmount(typeof raw === "string" ? raw : "");
+    if (parsed === null) {
       setAmountError(
         "Enter a whole number. Positive to add credits, negative to remove them.",
       );
       return;
     }
     setAmountError(null);
-    setReview({ amount, stateBefore: state });
+    setAmount(parsed);
+    confirm.request();
   };
 
-  const open = review !== null && review.stateBefore !== state;
-  const delta = review?.amount ?? 0;
+  const delta = amount ?? 0;
   const removing = delta < 0;
 
   return (
@@ -109,8 +108,8 @@ export default function AdjustCreditsForm({
       </form>
 
       <ConfirmDialog
-        open={open}
-        onOpenChange={(next) => setReview(next ? review : null)}
+        open={confirm.open}
+        onOpenChange={(next) => (next ? confirm.request() : confirm.dismiss())}
         title={
           removing
             ? `Remove ${Math.abs(delta)} credits?`
