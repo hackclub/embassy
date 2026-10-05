@@ -179,10 +179,10 @@ describe("transport guards", () => {
     expect(validateEnv().issues.join("\n")).toContain("rediss");
   });
 
-  it("stays quiet for the in-cluster hosts production actually uses", () => {
+  it("stays quiet for an in-cluster service name", () => {
     base({
-      DATABASE_URL: "postgresql://u:p@pg-whoami-postgres-rw.ysws-whoami.svc.cluster.local:5432/ysws",
-      REDIS_URL: "redis://redis.ysws-whoami.svc.cluster.local:6379",
+      DATABASE_URL: "postgresql://u:p@postgres.app.svc.cluster.local:5432/embassy",
+      REDIS_URL: "redis://redis.app.svc.cluster.local:6379",
     });
     const issues = validateEnv().issues;
     expect(issues.filter((i) => /sslmode|rediss/.test(i))).toEqual([]);
@@ -206,13 +206,44 @@ describe("transport guards", () => {
 });
 
 describe("PII_ENCRYPTION_KEY is required when PII is written", () => {
+  const env = process.env as Record<string, string | undefined>;
+  const savedFeature = env.FEATURE_RECIPIENT;
+  afterEach(() => {
+    if (savedFeature === undefined) delete env.FEATURE_RECIPIENT;
+    else env.FEATURE_RECIPIENT = savedFeature;
+  });
+
   it("is fatal when recipient details are enabled and no key is set", () => {
     base({ PII_ENCRYPTION_KEY: "", FEATURE_ARI: "false" });
+    env.FEATURE_RECIPIENT = "true";
     expect(validateEnv().issues.join("\n")).toContain("PII_ENCRYPTION_KEY");
+  });
+
+  it("is fatal with the flag unset, because the app treats unset as enabled", () => {
+    base({ PII_ENCRYPTION_KEY: "", FEATURE_ARI: "false" });
+    delete env.FEATURE_RECIPIENT;
+    expect(validateEnv().issues.join("\n")).toContain("PII_ENCRYPTION_KEY");
+  });
+
+  it("stays quiet when recipient details are explicitly off and nothing else needs the key", () => {
+    base({ PII_ENCRYPTION_KEY: "", FEATURE_ARI: "false" });
+    env.FEATURE_RECIPIENT = "false";
+    delete env.AUTH_HACKATIME_CLIENT_ID;
+    delete env.AUTH_LAPSE_CLIENT_ID;
+    expect(validateEnv().issues.filter((i) => i.includes("PII_ENCRYPTION_KEY"))).toEqual([]);
+  });
+
+  it("still demands the key when Hackatime or Lapse is linked, whatever the recipient flag says", () => {
+    for (const flag of ["true", "false"]) {
+      base({ PII_ENCRYPTION_KEY: "", FEATURE_ARI: "false", AUTH_HACKATIME_CLIENT_ID: "id" });
+      env.FEATURE_RECIPIENT = flag;
+      expect(validateEnv().issues.join("\n")).toContain("PII_ENCRYPTION_KEY");
+    }
   });
 
   it("accepts a well-formed 32-byte key", () => {
     base({ PII_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") });
+    env.FEATURE_RECIPIENT = "true";
     expect(validateEnv().issues.filter((i) => i.includes("PII_ENCRYPTION_KEY"))).toEqual([]);
   });
 });

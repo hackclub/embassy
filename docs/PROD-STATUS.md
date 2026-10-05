@@ -6,7 +6,7 @@ problems got tangled together and only one of them is an error message.
 ## The deployment
 
 The Embassy app is not a project called "embassy". It is the `main` deployment
-inside the Orchard project `whoami`, namespace `ysws-whoami`, because that
+inside the Orchard project `whoami`, a namespace named for the project, because that
 project's `githubRepo` points at `https://github.com/hackclub/embassy`. Serves
 `embassy.hackclub.com`.
 
@@ -29,8 +29,8 @@ Failed to prepare server Error: An error occurred while loading instrumentation 
 Both are false positives. Production points at Kubernetes service names:
 
 ```
-postgresql://...@pg-whoami-postgres-rw.ysws-whoami.svc.cluster.local:5432/...
-redis://redis.ysws-whoami.svc.cluster.local:6379
+postgresql://...@postgres.<namespace>.svc.cluster.local:5432/...
+redis://redis.<namespace>.svc.cluster.local:6379
 ```
 
 Private hops inside the cluster, where the managed Postgres has no TLS listener.

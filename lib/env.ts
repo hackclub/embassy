@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { imagePublicBase } from "./r2-public-url";
+import { recipientDetailsEnabled } from "./flags";
 
 const PLACEHOLDER_RE =
   /^(generate|placeholder|changeme|change[-_ ]?me|secret|password|passwd|your|example|sample|dummy|todo|fake|replace|insert|xxx+)/i;
@@ -241,7 +242,7 @@ export function validateEnv(): EnvValidation {
   }
 
   const needsPIIKey =
-    flagOn(process.env.FEATURE_RECIPIENT) ||
+    recipientDetailsEnabled() ||
     Boolean(process.env.AUTH_HACKATIME_CLIENT_ID) ||
     Boolean(process.env.AUTH_LAPSE_CLIENT_ID);
   if (needsPIIKey && !(process.env.PII_ENCRYPTION_KEY ?? "").trim()) {

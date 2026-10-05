@@ -369,8 +369,8 @@ built for a human reading a log, it has to survive being truncated.
 production they point at Kubernetes service names:
 
 ```
-postgresql://...@pg-whoami-postgres-rw.ysws-whoami.svc.cluster.local:5432/...
-redis://redis.ysws-whoami.svc.cluster.local:6379
+postgresql://...@postgres.<namespace>.svc.cluster.local:5432/...
+redis://redis.<namespace>.svc.cluster.local:6379
 ```
 
 Both are private network hops inside the cluster, where the managed Postgres has no
