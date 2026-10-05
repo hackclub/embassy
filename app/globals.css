@@ -3322,6 +3322,7 @@ body.menu-open .mobile-menu-btn {
 .jrnl-lapse-more:focus-visible {
   outline: 3px solid var(--govuk-focus);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 .jrnl-count {

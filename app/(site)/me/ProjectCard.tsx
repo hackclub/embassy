@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import LogComposer from "./LogComposer";
@@ -65,6 +65,38 @@ export function SubmitReceipt({ ok }: { ok: string }) {
     <div className="boarding-submitted" data-tone="good">
       <p className="boarding-notif-head">Submitted</p>
       <p className="boarding-submitted-body">{ok}</p>
+    </div>
+  );
+}
+
+function BoardingBarcode({ seed }: { seed: string }) {
+  const bars = useMemo(() => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < seed.length; i++) {
+      h ^= seed.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    const next = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0);
+
+    const out: Array<{ bar: boolean; modules: number }> = [];
+    const RUNS = 21;
+    for (let i = 0; i < RUNS; i++) {
+      const guard = i === 0 || i === RUNS - 1;
+      out.push({ bar: true, modules: guard ? 3 : 1 + (next() % 4) });
+      out.push({ bar: false, modules: 1 });
+    }
+    return out;
+  }, [seed]);
+
+  return (
+    <div className="boarding-barcode" aria-hidden="true">
+      {bars.map((b, i) => (
+        <span
+          key={i}
+          className={b.bar ? "boarding-bar" : "boarding-gap"}
+          style={{ width: `${b.modules * 2}px` }}
+        />
+      ))}
     </div>
   );
 }
@@ -162,7 +194,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           )}
           {awaitingMaker && (
             <p className="boarding-awaiting">
-              the reviewer came back on this — their note is in the messages
+              the reviewer came back on this. Their note is in the messages
             </p>
           )}
         </div>
@@ -172,6 +204,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer">Code</a>}
           {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">Demo</a>}
         </div>
+        <BoardingBarcode seed={project.id} />
       </div>
       {!submitted && (
         <TicketStub
@@ -251,7 +284,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                         value={note}
                         maxLength={2000}
                         onChange={(e) => setNote(e.target.value)}
-                        placeholder="Anything your reviewer should know — where to look, what's demoable."
+                        placeholder="Anything your reviewer should know. Where to look, what's demoable."
                       />
                     </div>
                     <form

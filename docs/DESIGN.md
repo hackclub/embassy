@@ -157,13 +157,45 @@ writing it.
 Where a component must be restyled to GOV.UK colours, restyle the variant in
 `components/ui`, not every call site.
 
+## The project card is a paper ticket, and that is deliberate
+
+The owner asked for the boarding-pass card back after `1cf2775` replaced it with a
+flat GOV.UK card. It is not a stylistic leftover. A project is a thing a maker
+built and handed in, and the ticket is the metaphor for that: cream stock, a
+perforated stub down the right edge, a dashed seam you drag to cut, a barcode.
+`boarding-pass.css` is the stylesheet and it defines its own five values
+(`--ticket-paper`, `--ticket-text`, `--ticket-muted`, `--ticket-alert`,
+`--ticket-accent`). Keep them local to that file. Do not fold them into the
+GOV.UK palette, and do not reintroduce `--color-pix-*` for the card: those
+tokens were remapped onto GOV.UK greens in `b2955b9`, so the names no longer mean
+what they say.
+
+Restoring the look did not mean restoring its bugs. Three things from the old
+version were defects and stayed fixed:
+
+- The stub seam was `rgba(36, 26, 14, 0.4)` over cream, which is 2.38:1. It is
+  0.55 now, 3.53:1, so the dashed line is a perceivable boundary (SC 1.4.11).
+- Card hairlines were `0.15` alpha over cream, 1.34:1. They are `0.3` now. Still
+  decorative, still subtle, but visible on a laptop screen in daylight.
+- The old card put `text-pix-ink` (near-white) on the cream stock in several
+  places, once at 1.00:1. Those are `--ticket-text` now.
+
+Everything inside a dialog is a different question. The journal sheet and the
+build-log views sit on `--color-pix-ink`, not on ticket stock, so they stay on
+GOV.UK colours. The `modern ? ... : ...` branches in `ProjectCard.tsx` that
+still carry ticket styling are dead: `modern` is `dialog !== null`, and every one
+of them is inside a dialog.
+
 ## Things that are not part of the product
 
-`app/(site)/landing/rework.css` and `app/(site)/me/skin/` hold an elaborate
-pixel-art treatment. The git history shows it was deliberately reverted once
-already (commit `bed16fe`, "Revert landing to simple GOV.UK page"). It is being
-retired rather than repaired. Do not invest in polishing it, and do not add to
-it.
+`app/(site)/landing/rework.css` holds a pixel-art treatment. The git history shows
+it was deliberately reverted once already (commit `bed16fe`, "Revert landing to
+simple GOV.UK page"). It is being retired rather than repaired. Do not invest in
+polishing it, and do not add to it.
+
+`app/(site)/me/skin/PixelButton.tsx` was deleted in `1cf2775` and stays deleted.
+Every caller is on the shadcn `Button` now, which is the rule above. The card's
+ticket look does not need it back.
 
 ## Before you commit
 

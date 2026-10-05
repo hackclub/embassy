@@ -1,10 +1,13 @@
 .boarding-pass {
+  --ticket-paper: #e8dfcc;
+  --ticket-text: #241a0e;
+  --ticket-muted: #6b5d4a;
+  --ticket-alert: #a12622;
+  --ticket-accent: #006b3f;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 76px;
   min-width: 0;
-  color: var(--govuk-black);
-  background: var(--govuk-white);
-  border: 1px solid var(--govuk-grey-2);
+  color: var(--ticket-text);
   isolation: isolate;
 }
 .boarding-main {
@@ -12,7 +15,13 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--govuk-white);
+  background: var(--ticket-paper);
+}
+.boarding-pass:has(> .boarding-stub[data-torn="true"]) > .boarding-main,
+.boarding-pass:not(:has(> .boarding-stub)) > .boarding-main {
+  mask:
+    radial-gradient(circle 7px at 100% 14px, transparent 6.5px, #000 7px)
+    right top / 100% 28px repeat-y;
 }
 .boarding-open {
   position: absolute;
@@ -36,21 +45,20 @@
   line-height: 1.4;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--govuk-grey-4);
+  color: var(--ticket-muted);
 }
 .boarding-title {
   font-family: var(--font-pixel-hackers), monospace;
   font-size: clamp(1.35rem, 2vw, 1.75rem);
   line-height: 1.2;
   overflow-wrap: anywhere;
-  color: var(--govuk-black);
 }
 .boarding-description {
   margin-top: 8px;
   font-family: var(--font-polysans), sans-serif;
   font-size: 0.8125rem;
   line-height: 1.6;
-  color: var(--govuk-grey-4);
+  color: var(--ticket-muted);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -62,7 +70,7 @@
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.75rem;
   line-height: 1.5;
-  color: var(--govuk-grey-4);
+  color: var(--ticket-muted);
   overflow-wrap: anywhere;
 }
 .boarding-tracked {
@@ -77,27 +85,28 @@
 }
 .boarding-tracked-time {
   font-weight: 700;
-  color: var(--govuk-black);
+  color: var(--ticket-text);
 }
 .boarding-tracked-label {
   font-weight: 400;
-  color: var(--govuk-grey-4);
+  color: var(--ticket-muted);
 }
 
 .boarding-submitted {
   padding: 14px 16px;
-  border-left: 4px solid var(--govuk-green);
-  background: var(--govuk-grey-1);
+  border: 2px solid var(--ticket-accent);
+  border-radius: 3px;
+  background: rgba(107, 93, 74, 0.06);
 }
 .boarding-submitted .boarding-notif-head {
-  color: var(--govuk-green);
+  color: var(--ticket-accent);
 }
 .boarding-submitted-body {
   margin-top: 6px;
   font-family: var(--font-polysans), sans-serif;
   font-size: 1rem;
   line-height: 1.6;
-  color: var(--govuk-black);
+  color: var(--ticket-text);
   overflow-wrap: anywhere;
 }
 
@@ -115,13 +124,13 @@
   align-items: flex-start;
   gap: 8px;
   padding-left: 14px;
-  border-left: 3px solid var(--govuk-grey-4);
+  border-left: 3px solid var(--ticket-muted);
 }
 .boarding-notif[data-tone="alert"] {
-  border-left-color: var(--govuk-red);
+  border-left-color: var(--ticket-alert);
 }
 .boarding-notif[data-tone="attention"] {
-  border-left-color: var(--govuk-green);
+  border-left-color: var(--ticket-accent);
 }
 .boarding-notif-head {
   font-family: var(--font-inconsolata), monospace;
@@ -130,19 +139,19 @@
   letter-spacing: 0.1em;
   line-height: 1.4;
   text-transform: uppercase;
-  color: var(--govuk-grey-4);
+  color: var(--ticket-muted);
 }
 .boarding-notif[data-tone="alert"] .boarding-notif-head {
-  color: var(--govuk-red);
+  color: var(--ticket-alert);
 }
 .boarding-notif[data-tone="attention"] .boarding-notif-head {
-  color: var(--govuk-green);
+  color: var(--ticket-accent);
 }
 .boarding-notif-body {
   font-family: var(--font-polysans), sans-serif;
   font-size: 1rem;
   line-height: 1.6;
-  color: var(--govuk-black);
+  color: var(--ticket-text);
   overflow-wrap: anywhere;
 }
 .boarding-notif-body > p {
@@ -155,7 +164,7 @@
   display: block;
   margin-top: 10px;
   font-weight: 700;
-  color: var(--govuk-red);
+  color: var(--ticket-alert);
 }
 .boarding-notif-body .boarding-review {
   margin-top: 0;
@@ -168,7 +177,7 @@
   background: none;
   border: 0;
   padding: 13px 0;
-  color: var(--govuk-blue);
+  color: var(--ticket-alert);
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.9375rem;
   font-weight: 700;
@@ -176,7 +185,7 @@
   text-underline-offset: 3px;
 }
 .boarding-notif-action:hover:not(:disabled) {
-  color: var(--govuk-blue-hover);
+  color: var(--ticket-text);
 }
 .boarding-notif-action:disabled {
   cursor: progress;
@@ -186,7 +195,22 @@
   font-family: var(--font-polysans), sans-serif;
   font-size: 1rem;
   line-height: 1.6;
-  color: var(--govuk-grey-4);
+  color: var(--ticket-muted);
+}
+.boarding-barcode {
+  display: flex;
+  align-items: stretch;
+  height: 22px;
+  margin: 0;
+  padding: 0 20px;
+  border-top: 1px solid rgba(36, 26, 14, 0.3);
+  opacity: 0.85;
+}
+.boarding-bar {
+  background: var(--ticket-text);
+}
+.boarding-gap {
+  background: none;
 }
 
 .boarding-links {
@@ -197,7 +221,7 @@
   align-items: center;
   gap: 8px 14px;
   padding: 12px 20px;
-  border-top: 1px solid var(--govuk-grey-2);
+  border-top: 1px solid rgba(36, 26, 14, 0.3);
 }
 .boarding-links > span {
   margin-right: auto;
@@ -208,7 +232,7 @@
   background: none;
   border: 0;
   padding: 4px 0;
-  color: var(--govuk-blue);
+  color: var(--ticket-text);
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.75rem;
   text-decoration: underline;
@@ -217,14 +241,11 @@
 }
 .boarding-links a:hover,
 .boarding-links button:hover {
-  color: var(--govuk-blue-hover);
+  color: var(--ticket-accent);
 }
-
 .boarding-stub {
   position: relative;
   min-height: 228px;
-  border-left: 1px solid var(--govuk-grey-2);
-  background: var(--govuk-grey-1);
 }
 .boarding-stub-paper {
   display: flex;
@@ -233,12 +254,16 @@
   min-height: 228px;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 16px 8px;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 10px 16px 16px;
   border: 0;
-  background: var(--govuk-grey-1);
-  color: var(--govuk-black);
+  background:
+    radial-gradient(circle at 0 0, transparent 9px, var(--ticket-paper) 9.5px) top /
+      100% 51% no-repeat,
+    radial-gradient(circle at 0 100%, transparent 9px, var(--ticket-paper) 9.5px) bottom /
+      100% 51% no-repeat;
+  color: var(--ticket-text);
   transform-origin: bottom left;
   transition: transform 180ms ease-out, filter 180ms ease-out, opacity 180ms ease-out;
 }
@@ -248,19 +273,16 @@
 .boarding-stub-action {
   cursor: pointer;
 }
-.boarding-stub-action:hover:not(:disabled) {
-  color: var(--govuk-green);
+.boarding-stub-action:hover {
+  color: var(--ticket-accent);
 }
 .boarding-stub-caption {
-  max-width: 100%;
+  writing-mode: vertical-rl;
   font-family: var(--font-inconsolata), monospace;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
-  text-align: center;
 }
 .boarding-stub-arrow {
   font-size: 1.4rem;
@@ -284,7 +306,7 @@
   top: 0;
   bottom: 0;
   left: 13px;
-  border-left: 2px solid var(--govuk-grey-4);
+  border-left: 2px dashed rgba(36, 26, 14, 0.55);
 }
 .boarding-cut-line {
   position: absolute;
@@ -292,7 +314,7 @@
   top: 0;
   width: 2px;
   height: calc(var(--cut-progress) * 100%);
-  background: var(--govuk-green);
+  background: var(--ticket-accent);
 }
 .boarding-scissors {
   position: absolute;
@@ -302,8 +324,8 @@
   height: 24px;
   display: grid;
   place-items: center;
-  background: var(--govuk-grey-1);
-  color: var(--govuk-black);
+  background: var(--ticket-paper);
+  color: var(--ticket-text);
   font-size: 1.1rem;
   transform: rotate(90deg);
 }
@@ -317,11 +339,11 @@
     opacity: 1;
   }
   35% {
-    transform: rotate(8deg) translate(6px, 3px);
+    transform: translate(8px, 4px) rotate(6deg);
     opacity: 1;
   }
   100% {
-    transform: rotate(16deg) translate(22px, 34px);
+    transform: translate(24px, 36px) rotate(16deg);
     opacity: 0;
   }
 }
@@ -340,15 +362,6 @@
   outline-offset: -2px;
   box-shadow: 0 2px 0 var(--govuk-black);
 }
-/* The lapse card's ring is declared unlayered in globals.css, where the yellow
-   arrives without its black edge and measures 1.35:1 on white. Scoped one level
-   deeper than the rule it corrects, so it wins without touching that file. */
-.jrnl-lapse-panel .jrnl-lapse-card:focus-visible,
-.jrnl-lapse-panel .jrnl-lapse-more:focus-visible {
-  outline: 3px solid var(--govuk-focus);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--govuk-black);
-}
 .boarding-badge-row {
   display: flex;
   align-items: center;
@@ -358,7 +371,7 @@
   min-width: 0;
 }
 .boarding-badge {
-  border-radius: 0;
+  border-radius: 4px;
 }
 .boarding-review {
   display: flex;
@@ -372,25 +385,25 @@
   font-family: var(--font-polysans), sans-serif;
   font-size: 1rem;
   line-height: 1.65;
-  color: var(--govuk-black);
+  color: var(--ticket-text);
   padding: 14px 16px;
-  border: 1px solid var(--govuk-grey-2);
-  background: var(--govuk-grey-1);
+  border: 1.5px dashed var(--ticket-muted);
+  background: rgba(107, 93, 74, 0.06);
 }
 .boarding-review-next {
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.9375rem;
   line-height: 1.6;
-  color: var(--govuk-black);
+  color: var(--ticket-text);
   padding-top: 12px;
-  border-top: 1px solid var(--govuk-grey-2);
+  border-top: 2px dashed rgba(36, 26, 14, 0.3);
 }
 .boarding-awaiting {
   margin-top: 10px;
   padding: 8px 11px;
-  border-left: 4px solid var(--govuk-green);
-  background: var(--govuk-grey-1);
-  color: var(--govuk-black);
+  border: 1.5px dashed var(--ticket-accent);
+  border-radius: 3px;
+  color: var(--ticket-accent);
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.8125rem;
   line-height: 1.5;
@@ -406,8 +419,9 @@
   .boarding-links {
     padding: 10px 14px;
   }
-  .boarding-stub-caption {
-    font-size: 0.625rem;
+  .boarding-stub-paper > .boarding-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.04em;
   }
 }
 @media (prefers-reduced-motion: reduce) {
