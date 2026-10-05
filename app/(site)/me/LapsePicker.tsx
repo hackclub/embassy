@@ -197,7 +197,9 @@ export default function LapsePicker({
                         aria-pressed={active}
                         disabled={isTaken}
                         title={isTaken ? "Already attached to another journal" : undefined}
-                        className={active ? "jrnl-lapse-card jrnl-lapse-card--on" : "jrnl-lapse-card"}
+                        className={
+                          active ? "jrnl-lapse-card jrnl-lapse-card--on" : "jrnl-lapse-card"
+                        }
                         style={isTaken ? { opacity: 0.45 } : undefined}
                       >
                         {item.thumbnailUrl ? (

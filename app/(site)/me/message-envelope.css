@@ -49,15 +49,15 @@
   padding: 0 3px;
   border: 1.5px solid var(--govuk-white);
   border-radius: 9px;
-  background: var(--color-pix-purple);
-  color: #fffbf1;
+  background: var(--govuk-green);
+  color: var(--govuk-white);
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.625rem;
   font-weight: 700;
   line-height: 1;
 }
 .me-envelope-btn[data-tone="alert"] .me-envelope-count {
-  background: #a12622;
+  background: var(--govuk-red);
 }
 
 .me-envelope-groups {
@@ -79,6 +79,6 @@
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: 0.01em;
-  color: #241a0e;
+  color: var(--govuk-black);
   overflow-wrap: anywhere;
 }

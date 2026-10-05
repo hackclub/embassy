@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import TicketDialog from "./TicketDialog";
 import { useBodyScrollLock } from "./useBodyScrollLock";
-import PixelButton from "./skin/PixelButton";
+import { Button } from "@/components/ui/button";
 import {
   clearProjectDraft,
   readProjectDraft,
@@ -55,25 +55,29 @@ export default function NewProjectButton({
           type="button"
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
-          className="pix-card pix-card--dashed hover:border-pix-ink/60 flex flex-col items-center justify-center gap-2.5 p-4 text-center sm:min-h-[210px]"
+          className="flex flex-col items-center justify-center gap-2.5 border border-govuk-grey-2 bg-white p-4 text-center hover:bg-govuk-grey-1 sm:min-h-[210px]"
         >
           <span
             aria-hidden="true"
-            className="inline-flex h-12 w-12 items-center justify-center bg-pix-yellow text-3xl font-black leading-none text-pix-void"
+            className="inline-flex h-12 w-12 items-center justify-center bg-govuk-green text-3xl font-black leading-none text-govuk-white"
           >
             +
           </span>
-          <span className="font-inconsolata text-sm font-bold uppercase tracking-[0.12em] text-pix-ink">
+          <span className="font-inconsolata text-sm font-bold uppercase tracking-[0.12em] text-govuk-black">
             new project
           </span>
-          <span className="font-inconsolata text-[0.65rem] uppercase tracking-[0.08em] text-pix-ink/45">
+          <span className="font-inconsolata text-[0.65rem] uppercase tracking-[0.08em] text-govuk-grey-4">
             link a repo · import from hackatime
           </span>
         </button>
       ) : (
-        <PixelButton size="lg" cols={10} onClick={() => setOpen(true)}>
+        <Button
+          size="lg"
+          onClick={() => setOpen(true)}
+          className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+        >
           + new project
-        </PixelButton>
+        </Button>
       )}
 
       {open &&

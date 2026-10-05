@@ -7,6 +7,7 @@ import JournalEntryEditForm from "./JournalEntryEditForm";
 import type { LapseEvidenceItem } from "@/lib/journal-lapse";
 import { displayLogTitle, logDateLabel, previewLog, timeAgo } from "./logFormat";
 import { deleteJournalAction } from "@/app/actions/me";
+import { Button } from "@/components/ui/button";
 
 export type LogEntry = {
   id: string;
@@ -44,12 +45,12 @@ export default function JournalEntryRow({
   const { text: preview, truncated } = previewLog(entry.content, 30);
 
   return (
-    <li className="pix-card p-4 sm:p-5">
+    <li className="border border-govuk-grey-2 bg-white p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3
             className={`font-inconsolata text-base font-bold leading-tight ${
-              auto ? "text-pix-ink/70" : "text-pix-ink"
+              auto ? "text-govuk-grey-4" : "text-govuk-black"
             }`}
           >
             {title}
@@ -57,20 +58,21 @@ export default function JournalEntryRow({
           {showProject && entry.project && (
             <Link
               href="/me"
-              className="mt-1 inline-block font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.1em] text-pix-yellow underline decoration-pix-yellow/40 underline-offset-4 hover:text-pix-ink hover:decoration-pix-ink/40"
+              className="mt-1 inline-block font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.1em] text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
             >
               {entry.project.title}
             </Link>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setEditing((e) => !e)}
-            className="pix-action pix-action--muted"
           >
             {editing ? "cancel" : "edit"}
-          </button>
+          </Button>
           <form
             action={async (formData) => {
               if (!window.confirm("Delete this journal entry?")) return;
@@ -79,12 +81,17 @@ export default function JournalEntryRow({
             }}
           >
             <input type="hidden" name="journalId" value={entry.id} />
-            <button type="submit" className="pix-action pix-action--magenta">
+            <Button
+              type="submit"
+              variant="outline"
+              size="sm"
+              className="text-govuk-red hover:text-govuk-red-dark"
+            >
               delete
-            </button>
+            </Button>
           </form>
           {deleteError && (
-            <p role="alert" className="mt-2 text-xs font-semibold text-pix-magenta">
+            <p role="alert" className="mt-2 text-xs font-semibold text-govuk-red">
               {deleteError}
             </p>
           )}
@@ -111,22 +118,24 @@ export default function JournalEntryRow({
           />
         </div>
       ) : open || !truncated ? (
-        <div className="pix-md mt-2 text-sm text-pix-ink/75">
+        <div className="mt-2 text-sm leading-relaxed text-govuk-black">
           <JournalMarkdown content={entry.content} />
         </div>
       ) : (
         <div className="mt-2">
-          <p className="text-sm leading-relaxed text-pix-ink/75">
+          <p className="text-sm leading-relaxed text-govuk-black">
             {preview}
-            <span className="text-pix-ink/40">…</span>
+            <span className="text-govuk-grey-4">…</span>
           </p>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="sm"
             onClick={() => setOpen(true)}
-            className="mt-1.5 font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-pix-lilac underline underline-offset-4 hover:text-pix-yellow"
+            className="mt-1.5 font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-govuk-blue"
           >
             read more
-          </button>
+          </Button>
         </div>
       )}
 
@@ -139,7 +148,7 @@ export default function JournalEntryRow({
                 src={url}
                 alt="Journal entry attachment"
                 loading="lazy"
-                className="h-28 border-2 border-pix-ink/20 object-cover"
+                className="h-28 border border-govuk-grey-2 object-cover"
               />
             </li>
           ))}
@@ -156,7 +165,7 @@ export default function JournalEntryRow({
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-3 border-2 border-pix-ink/20 bg-pix-ink p-2 text-left"
+                  className="group flex items-center gap-3 border border-govuk-grey-2 bg-govuk-grey-1 p-2 text-govuk-black no-underline hover:bg-govuk-grey-2 hover:text-govuk-black"
                 >
                   {lapse.thumbnailUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -164,18 +173,21 @@ export default function JournalEntryRow({
                       src={lapse.thumbnailUrl}
                       alt=""
                       loading="lazy"
-                      className="h-14 w-20 shrink-0 border border-pix-ink/30 object-cover"
+                      className="h-14 w-20 shrink-0 border border-govuk-grey-2 object-cover"
                     />
                   ) : (
-                    <span aria-hidden="true" className="flex h-14 w-20 shrink-0 items-center justify-center border border-pix-ink/30 text-lg">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-14 w-20 shrink-0 items-center justify-center border border-govuk-grey-2 text-lg"
+                    >
                       ⏳
                     </span>
                   )}
                   <span className="min-w-0">
-                    <span className="block truncate font-inconsolata text-xs font-bold text-pix-ink">
+                    <span className="block truncate font-inconsolata text-xs font-bold">
                       {lapse.title}
                     </span>
-                    <span className="block font-inconsolata text-[0.62rem] uppercase tracking-[0.12em] text-pix-lilac group-hover:text-pix-yellow">
+                    <span className="block font-inconsolata text-[0.62rem] uppercase tracking-[0.12em] text-govuk-blue group-hover:text-govuk-blue-hover">
                       watch lapse ↗
                     </span>
                   </span>
@@ -187,25 +199,25 @@ export default function JournalEntryRow({
       )}
 
       {entry.lapseEvidence.length === 0 && entry.lapseIds.length > 0 && !editing && (
-        <p className="mt-3 font-inconsolata text-[0.62rem] uppercase tracking-[0.14em] text-pix-ink/50">
+        <p className="mt-3 font-inconsolata text-[0.62rem] uppercase tracking-[0.14em] text-govuk-grey-4">
           {entry.lapseIds.length} {entry.lapseIds.length === 1 ? "lapse" : "lapses"} attached ·{" "}
           <a
             href="/api/lapse/authorize"
-            className="underline underline-offset-4 hover:text-pix-ink"
+            className="text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
           >
             reconnect Lapse to preview
           </a>
         </p>
       )}
 
-      <p className="mt-3 flex flex-wrap items-baseline gap-x-2 font-inconsolata text-[0.62rem] uppercase tracking-[0.14em] text-pix-ink/50">
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-2 font-inconsolata text-[0.62rem] uppercase tracking-[0.14em] text-govuk-grey-4">
         <span suppressHydrationWarning>{logDateLabel(iso)}</span>
         <span aria-hidden="true">/</span>
         <span suppressHydrationWarning>{timeAgo(iso)} ago</span>
         {entry.capturedSeconds !== null && entry.capturedSeconds > 0 && (
           <>
             <span aria-hidden="true">/</span>
-            <span className="text-pix-ink/70">
+            <span className="text-govuk-grey-4">
               {entry.capturedSeconds < 60
                 ? `${entry.capturedSeconds}s`
                 : `${Math.floor(entry.capturedSeconds / 60)} min`}{" "}

@@ -6,8 +6,14 @@ import { cleanLogTitle } from "./logFormat";
 import InlineImageButton from "./InlineImageButton";
 import LapsePicker from "./LapsePicker";
 import { useImagePaste } from "./useImagePaste";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
-const inputClass = "pix-field";
+const fieldClass =
+  "border-govuk-grey-2 bg-white text-govuk-black focus-visible:border-govuk-blue";
+const labelClass = "text-sm font-bold text-govuk-black";
 
 type JournalEntryData = {
   id: string;
@@ -77,16 +83,16 @@ export default function JournalEntryEditForm({
     <form action={formAction} className="space-y-4" noValidate>
       <input type="hidden" name="journalId" value={entry.id} />
 
-      <div>
-        <label htmlFor={`journal-entry-project-${entry.id}`} className="pix-label">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`journal-entry-project-${entry.id}`} className={labelClass}>
           Project
-        </label>
+        </Label>
         <select
           id={`journal-entry-project-${entry.id}`}
           name="projectId"
           required
           defaultValue={entry.projectId ?? ""}
-          className={inputClass}
+          className={`h-9 w-full rounded-lg border border-govuk-grey-2 bg-white px-2 text-sm text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue`}
         >
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
@@ -96,41 +102,41 @@ export default function JournalEntryEditForm({
         </select>
       </div>
 
-      <div>
-        <label htmlFor={`journal-entry-title-${entry.id}`} className="pix-label">
-          Header <span className="font-normal normal-case tracking-normal opacity-50">(optional)</span>
-        </label>
-        <input
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`journal-entry-title-${entry.id}`} className={labelClass}>
+          Header <span className="font-normal text-govuk-grey-4">(optional)</span>
+        </Label>
+        <Input
           id={`journal-entry-title-${entry.id}`}
           name="title"
           type="text"
           defaultValue={cleanLogTitle(entry.title)}
-          className={inputClass}
+          className={fieldClass}
         />
       </div>
 
-      <div>
-        <label htmlFor={`journal-entry-date-${entry.id}`} className="pix-label">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`journal-entry-date-${entry.id}`} className={labelClass}>
           Entry date
-        </label>
-        <input
+        </Label>
+        <Input
           id={`journal-entry-date-${entry.id}`}
           name="entryDate"
           type="date"
           required
           defaultValue={entry.entryDate}
-          className={inputClass}
+          className={fieldClass}
         />
       </div>
 
-      <div>
+      <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor={`journal-entry-content-${entry.id}`} className="pix-label">
+          <Label htmlFor={`journal-entry-content-${entry.id}`} className={labelClass}>
             What did you work on?
-          </label>
+          </Label>
           <InlineImageButton onInsert={insertAtCursor} />
         </div>
-        <textarea
+        <Textarea
           ref={areaRef}
           id={`journal-entry-content-${entry.id}`}
           name="content"
@@ -140,57 +146,59 @@ export default function JournalEntryEditForm({
           onChange={(e) => setContent(e.target.value)}
           onPaste={(e) => void onPaste(e)}
           onBlur={() => setTouched(true)}
-          className={`${inputClass} ${tooShort ? "border-4 border-pix-magenta" : ""}`}
+          className={`${fieldClass} ${tooShort ? "border-govuk-red border-2" : ""}`}
         />
         {pasting && (
-          <p className="mt-1 text-sm font-semibold text-pix-ink/50" aria-live="polite">
+          <p className="text-sm font-semibold text-govuk-grey-4" aria-live="polite">
             Uploading pasted image…
           </p>
         )}
         {pasteError && (
-          <p role="alert" className="mt-1 text-sm font-semibold text-pix-magenta">
+          <p role="alert" className="text-sm font-semibold text-govuk-red">
             {pasteError}
           </p>
         )}
         {contentLength > 0 && contentLength < 10 && (
-          <p className="mt-2 text-sm font-semibold text-pix-magenta">
+          <p className="text-sm font-semibold text-govuk-red">
             {10 - contentLength} more character{10 - contentLength === 1 ? "" : "s"} needed
           </p>
         )}
       </div>
 
-      <div>
-        <span className="pix-label">Evidence</span>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-1.5">
+        <span className={labelClass}>Evidence</span>
+        <div className="flex flex-wrap items-center gap-3">
           <InlineImageButton onInsert={insertAtCursor} />
           <LapsePicker initialItems={lapseInitial} takenIds={takenIds} />
         </div>
       </div>
 
       {state?.error && (
-        <p role="alert" className="border-l-4 border-pix-magenta bg-pix-magenta/10 px-3 py-2 font-semibold text-pix-magenta">
+        <p
+          role="alert"
+          className="border-l-4 border-govuk-red bg-govuk-grey-1 px-3 py-2 font-semibold text-govuk-black"
+        >
           {state.error}
         </p>
       )}
 
       <div className="flex items-center gap-3">
-        <button
+        <Button
           type="submit"
           disabled={pending || contentLength < 10}
-          className="pix-btn pix-btn--sm"
+          className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
         >
-          <span className="pix-btn__label">
-            {pending ? "Saving..." : "Save changes"}
-          </span>
-        </button>
-        <button
+          {pending ? "Saving..." : "Save changes"}
+        </Button>
+        <Button
           type="button"
           disabled={pending}
+          variant="link"
           onClick={onCancelled}
-          className="font-inconsolata text-sm font-semibold text-pix-ink/50 underline underline-offset-4 hover:text-black"
+          className="text-govuk-blue"
         >
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );

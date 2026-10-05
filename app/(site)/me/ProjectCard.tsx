@@ -1,13 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import LogComposer from "./LogComposer";
 import TicketStub from "./TicketStub";
 import TicketDialog from "./TicketDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
-import PixelButton from "./skin/PixelButton";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
@@ -16,6 +15,7 @@ import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 
 import type { RepoMeta } from "@/lib/github";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 export type SubmissionStatus =
   | "DRAFT"
@@ -56,38 +56,6 @@ export function SubmitReceipt({ ok }: { ok: string }) {
     <div className="boarding-submitted" data-tone="good">
       <p className="boarding-notif-head">Submitted</p>
       <p className="boarding-submitted-body">{ok}</p>
-    </div>
-  );
-}
-
-function BoardingBarcode({ seed }: { seed: string }) {
-  const bars = useMemo(() => {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < seed.length; i++) {
-      h ^= seed.charCodeAt(i);
-      h = Math.imul(h, 0x01000193) >>> 0;
-    }
-    const next = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0);
-
-    const out: Array<{ bar: boolean; modules: number }> = [];
-    const RUNS = 21;
-    for (let i = 0; i < RUNS; i++) {
-      const guard = i === 0 || i === RUNS - 1;
-      out.push({ bar: true, modules: guard ? 3 : 1 + (next() % 4) });
-      out.push({ bar: false, modules: 1 });
-    }
-    return out;
-  }, [seed]);
-
-  return (
-    <div className="boarding-barcode" aria-hidden="true">
-      {bars.map((b, i) => (
-        <span
-          key={i}
-          className={b.bar ? "boarding-bar" : "boarding-gap"}
-          style={{ width: `${b.modules * 2}px` }}
-        />
-      ))}
     </div>
   );
 }
@@ -188,7 +156,6 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer">Code</a>}
           {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">Demo</a>}
         </div>
-        <BoardingBarcode seed={project.id} />
       </div>
       {!submitted && (
         <TicketStub
@@ -325,12 +292,12 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                     className={
                       modern
                         ? "gl-footer mt-5"
-                        : "mt-4 border-t-2 border-dashed border-pix-ink/15 pt-3"
+                        : "mt-4 border-t border-govuk-grey-2 pt-3"
                     }
                   >
                     <input type="hidden" name="projectId" value={project.id} />
                     {deleteError ? (
-                      <p role="alert" className="mb-2 text-sm font-bold text-pix-magenta">
+                      <p role="alert" className="mb-2 text-sm font-bold text-govuk-red">
                         {deleteError}
                       </p>
                     ) : null}
@@ -339,7 +306,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       className={
                         modern
                           ? "gl-btn-danger"
-                          : "font-inconsolata text-sm font-bold uppercase text-pix-magenta underline underline-offset-4 hover:opacity-80"
+                          : "font-inconsolata text-sm font-bold uppercase text-govuk-red underline underline-offset-4 hover:opacity-80"
                       }
                     >
                       Delete project
@@ -385,13 +352,13 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                         return (
                           <li
                             key={entry.id}
-                            className="border-b-2 border-dashed border-[#241a0e]/25 px-4 py-3 last:border-0"
+                            className="border-b border-govuk-grey-4 px-4 py-3 last:border-0"
                           >
                             <p className="jrnl-meta-label">{logDateLabel(iso)}</p>
-                            <p className="mt-1 font-inconsolata text-base font-bold text-[#241a0e]">
+                            <p className="mt-1 font-inconsolata text-base font-bold text-govuk-black">
                               {title}
                             </p>
-                            <p className="mt-1 font-inconsolata text-[0.9375rem] leading-[1.75] text-[#2b2114]">
+                            <p className="mt-1 font-inconsolata text-[0.9375rem] leading-[1.75] text-govuk-black">
                               {text}
                               {truncated && "…"}
                             </p>
@@ -403,7 +370,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                                       href={lapse.href}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-block border border-[#241a0e]/30 bg-[#241a0e]/5 px-2 py-1 font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.08em] text-[#241a0e] underline-offset-4 hover:underline"
+                                      className="inline-block border border-govuk-grey-2 bg-govuk-grey-1 px-2 py-1 font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.08em] text-govuk-black underline-offset-4 hover:underline"
                                     >
                                       ⏳ {lapse.title}
                                     </a>
@@ -416,11 +383,13 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       })}
                     </ul>
                     <div className="jrnl-foot">
-                      <span className="me-primary-actions inline-flex">
-                        <PixelButton type="button" onClick={() => setJournalView("write")}>
-                          Write new journal
-                        </PixelButton>
-                      </span>
+                      <Button
+                        type="button"
+                        onClick={() => setJournalView("write")}
+                        className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+                      >
+                        Write new journal
+                      </Button>
                     </div>
                   </section>
                 </div>
@@ -449,7 +418,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                   className={
                     modern
                       ? "gl-footer mt-5"
-                      : "mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t-2 border-dashed border-pix-ink/15 pt-3"
+                      : "mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-govuk-grey-2 pt-3"
                   }
                 >
                   {!submitted && (
@@ -459,7 +428,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       className={
                         modern
                           ? "gl-btn-ghost"
-                          : "font-inconsolata text-sm font-bold uppercase text-pix-lilac underline underline-offset-4 hover:text-pix-ink"
+                          : "font-inconsolata text-sm font-bold uppercase text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
                       }
                     >
                       back to the log
@@ -473,7 +442,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       className={
                         modern
                           ? "gl-btn-quiet ml-auto"
-                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-pix-ink/60 underline underline-offset-4 hover:text-pix-ink ml-auto"
+                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-govuk-text-muted underline underline-offset-4 hover:text-govuk-black ml-auto"
                       }
                     >
                       code
@@ -487,7 +456,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       className={
                         modern
                           ? "gl-btn-quiet"
-                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-pix-ink/60 underline underline-offset-4 hover:text-pix-ink"
+                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-govuk-text-muted underline underline-offset-4 hover:text-govuk-black"
                       }
                     >
                       demo

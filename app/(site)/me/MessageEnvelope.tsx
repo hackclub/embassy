@@ -190,7 +190,10 @@ export default function MessageEnvelope({ groups }: { groups: ProjectNotices[] }
     }
   }
 
-  const spoken = retryResult?.error ?? "";
+  const pending = retrying ? groups.find((g) => g.id === retrying) : undefined;
+  const spoken = pending
+    ? `Sending ${pending.title} to Ari…`
+    : (retryResult?.error ?? "");
 
   return (
     <>

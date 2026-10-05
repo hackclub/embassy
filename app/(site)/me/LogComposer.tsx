@@ -6,8 +6,8 @@ import AutoGrowTextarea from "./AutoGrowTextarea";
 import InlineImageButton from "./InlineImageButton";
 import JournalMarkdown from "./JournalMarkdown";
 import LapsePicker from "./LapsePicker";
-import PixelButton from "./skin/PixelButton";
 import { useImagePaste } from "./useImagePaste";
+import { Button } from "@/components/ui/button";
 
 export default function LogComposer({
   projectId,
@@ -203,11 +203,13 @@ function ComposerForm({
         </div>
 
         <div className="jrnl-foot">
-          <span className="me-primary-actions inline-flex">
-            <PixelButton type="submit" disabled={pending || !ready}>
-              {pending ? "Logging…" : "Log entry"}
-            </PixelButton>
-          </span>
+          <Button
+            type="submit"
+            disabled={pending || !ready}
+            className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+          >
+            {pending ? "Logging…" : "Log entry"}
+          </Button>
         </div>
 
         {error && (

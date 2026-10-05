@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { buyShopItemAction, type ShopFormState } from "@/app/actions/me";
+import { Button } from "@/components/ui/button";
 
 interface BuyItemFormProps {
   itemId: string;
@@ -37,7 +38,7 @@ export default function BuyItemForm({
     return (
       <div className="govuk-notification-banner govuk-notification-banner--success" role="alert">
         <p className="text-base font-bold text-govuk-black">Your order is in!</p>
-        <p className="mt-1 text-sm text-govuk-text-muted">{state.ok}</p>
+        <p className="mt-1 text-sm text-govuk-black">{state.ok}</p>
         <Link
           href={state.trackUrl}
           className="mt-2 inline-block text-sm font-bold text-govuk-blue underline underline-offset-2 hover:text-govuk-blue-hover"
@@ -91,7 +92,7 @@ export default function BuyItemForm({
             value={qty}
             onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
             disabled={pending || requiresPassport || atLimit || !inStock}
-            className="w-auto border-2 border-govuk-black bg-white px-2 py-1 text-sm text-govuk-black focus-visible:outline-3 focus-visible:outline-govuk-yellow focus-visible:outline-offset-0 focus-visible:shadow-[0_0_0_2px_var(--govuk-black)] disabled:border-govuk-border disabled:bg-govuk-grey-1 disabled:text-govuk-text-muted"
+            className="w-auto rounded-lg border-2 border-govuk-black bg-white px-2 py-1 text-sm text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-focus focus-visible:shadow-[0_2px_0_var(--govuk-black)] disabled:border-govuk-grey-2 disabled:bg-govuk-grey-1 disabled:text-govuk-text-muted"
           >
             {[...Array(maxQty)].map((_, i) => (
               <option key={i + 1} value={i + 1}>
@@ -100,16 +101,15 @@ export default function BuyItemForm({
             ))}
           </select>
         </div>
-        <button
+        <Button
           type="submit"
-          className={`govuk-button govuk-button--small disabled:pointer-events-none${
-            canBuy ? "" : " govuk-button--inactive"
-          }`}
+          size="lg"
           disabled={!canBuy}
           aria-busy={pending}
+          className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark disabled:bg-govuk-grey-1 disabled:text-govuk-grey-4 disabled:hover:bg-govuk-grey-1"
         >
           {pending ? "Buying..." : `Buy for ${total} credits`}
-        </button>
+        </Button>
       </form>
       {!pending && (
         <>

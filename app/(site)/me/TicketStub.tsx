@@ -95,10 +95,9 @@ export default function TicketStub({
         disabled={torn || pending}
         aria-label={`Cut the ticket to submit ${title} for review`}
         aria-haspopup="dialog"
-        title="Click and drag down the dotted line to cut — this submits the project"
+        title="Click and drag down the seam to cut — this submits the project"
       >
-        <span className="boarding-label">Embassy</span>
-        <span className="boarding-stub-caption">Cut to submit</span>
+        <span className="boarding-stub-caption">Submit for review</span>
         <span className="boarding-stub-arrow" aria-hidden="true">↓</span>
       </button>
     </div>

@@ -70,9 +70,15 @@ export function outcomeVariantFor(
 export function outcomeClassFor(
   project: Pick<ProjectCardData, "submissionStatus" | "ariDecision">,
 ): string {
-  return project.submissionStatus === "REJECTED" && project.ariDecision === "changes"
-    ? "border-amber-200 bg-amber-100 text-amber-900"
-    : "";
+  if (project.submissionStatus === "ACCEPTED") {
+    return "border-govuk-green bg-govuk-green text-govuk-white hover:bg-govuk-green-dark";
+  }
+  if (project.submissionStatus === "REJECTED") {
+    return project.ariDecision === "changes"
+      ? "border-govuk-blue bg-govuk-blue text-govuk-white"
+      : "border-govuk-red bg-govuk-red text-govuk-white hover:bg-govuk-red-dark";
+  }
+  return "border-govuk-black bg-govuk-white text-govuk-black";
 }
 
 export function nextStepFor(submissionStatus: SubmissionStatus | null): string {

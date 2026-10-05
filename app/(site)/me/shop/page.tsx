@@ -6,7 +6,8 @@ import { getBalance } from "@/lib/services/credits.service";
 import { revealRecipientToken } from "@/lib/recipient-token";
 import type { StatusVariant } from "@/app/components/status-variant";
 import { mapOrderStateToVariant } from "@/app/components/status-variant";
-import { StatusPill, MetaTag, type StatusTone } from "@/components/console/status-pill";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import MeTabs from "../MeTabs";
 import BuyItemForm from "./BuyItemForm";
 
@@ -26,23 +27,25 @@ const ORDER_LABELS: Record<StatusVariant, string> = {
   default: "Unknown",
 };
 
-const ORDER_TONES: Record<StatusVariant, StatusTone> = {
-  awaiting: "info",
-  "in-progress": "info",
-  ready: "info",
-  pending: "info",
-  delivered: "success",
-  active: "success",
-  cancelled: "danger",
-  error: "danger",
-  inactive: "danger",
-  transit: "neutral",
-  default: "neutral",
+const ORDER_BADGES: Record<StatusVariant, string> = {
+  awaiting: "border-govuk-blue text-govuk-blue",
+  "in-progress": "border-govuk-blue text-govuk-blue",
+  ready: "border-govuk-blue text-govuk-blue",
+  pending: "border-govuk-blue text-govuk-blue",
+  delivered: "border-govuk-green bg-govuk-green text-govuk-white",
+  active: "border-govuk-green bg-govuk-green text-govuk-white",
+  cancelled: "border-govuk-red text-govuk-red",
+  error: "border-govuk-red text-govuk-red",
+  inactive: "border-govuk-red text-govuk-red",
+  transit: "border-govuk-grey-4 text-govuk-grey-4",
+  default: "border-govuk-grey-4 text-govuk-grey-4",
 };
 
-function OrderStatusPill({ variant }: { variant: StatusVariant }) {
+function OrderStatusBadge({ variant }: { variant: StatusVariant }) {
   return (
-    <StatusPill tone={ORDER_TONES[variant]}>{ORDER_LABELS[variant]}</StatusPill>
+    <Badge variant="outline" className={ORDER_BADGES[variant]}>
+      {ORDER_LABELS[variant]}
+    </Badge>
   );
 }
 
@@ -146,9 +149,11 @@ export default async function ShopPage({
       )}
 
       {items.length === 0 ? (
-        <div className="border-2 border-dashed border-govuk-border bg-white px-4 py-12 text-center">
-          <p className="text-govuk-text-muted">There are no items in the shop yet.</p>
-        </div>
+        <Card className="gap-0 py-12 text-center">
+          <CardContent>
+            <p className="text-govuk-text-muted">There are no items in the shop yet.</p>
+          </CardContent>
+        </Card>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => {
@@ -156,11 +161,8 @@ export default async function ShopPage({
             const soldOut = item.stock !== null && item.stock >= 0 && item.stock <= 0;
             const owned = ownedMap.get(item.id) ?? 0;
             return (
-              <div
-                key={item.id}
-                className="flex flex-col border border-govuk-border bg-white p-5"
-              >
-                <div className="mb-3 aspect-4/3 overflow-hidden border border-govuk-border bg-govuk-grey-1">
+              <Card key={item.id} className="gap-3 rounded-none py-0 ring-1 ring-govuk-grey-2">
+                <div className="aspect-4/3 overflow-hidden border-b border-govuk-grey-2 bg-govuk-grey-1">
                   {item.imageUrl ? (
                     <Image
                       src={item.imageUrl}
@@ -175,26 +177,39 @@ export default async function ShopPage({
                     </div>
                   )}
                 </div>
-                <h2 className="mb-1 text-lg font-bold text-govuk-black">
-                  {item.name}
-                </h2>
-                {item.description && (
-                  <p className="mb-2 text-sm leading-relaxed text-govuk-text">
-                    {item.description}
-                  </p>
-                )}
-                <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-bold text-govuk-black">
-                    {item.price} credits
-                  </span>
-                  {soldOut ? (
-                    <StatusPill tone="danger">Sold out</StatusPill>
-                  ) : inStock ? (
-                    <StatusPill tone="success">In stock</StatusPill>
-                  ) : null}
-                  {owned > 0 && <MetaTag>You own {owned}</MetaTag>}
-                </div>
-                <div className="mt-auto">
+                <CardContent className="flex flex-1 flex-col gap-2">
+                  <h2 className="text-lg font-bold text-govuk-black">
+                    {item.name}
+                  </h2>
+                  {item.description && (
+                    <p className="text-sm leading-relaxed text-govuk-black">
+                      {item.description}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-bold text-govuk-black">
+                      {item.price} credits
+                    </span>
+                    {soldOut ? (
+                      <Badge variant="outline" className="border-govuk-red text-govuk-red">
+                        Sold out
+                      </Badge>
+                    ) : inStock ? (
+                      <Badge
+                        variant="outline"
+                        className="border-govuk-green bg-govuk-green text-govuk-white"
+                      >
+                        In stock
+                      </Badge>
+                    ) : null}
+                    {owned > 0 && (
+                      <Badge variant="outline" className="border-govuk-grey-4 text-govuk-grey-4">
+                        You own {owned}
+                      </Badge>
+                    )}
+                  </div>
+                </CardContent>
+                <CardFooter className="rounded-none border-govuk-grey-2 bg-white">
                   <BuyItemForm
                     itemId={item.id}
                     itemName={item.name}
@@ -206,8 +221,8 @@ export default async function ShopPage({
                     requiresPassport={item.category === "passport"}
                     hasActiveOrder={item.category === "passport" && hasActiveOrder}
                   />
-                </div>
-              </div>
+                </CardFooter>
+              </Card>
             );
           })}
         </div>
@@ -222,7 +237,7 @@ export default async function ShopPage({
             {orders.map((order) => (
               <li
                 key={order.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-govuk-border py-4 first:border-t"
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-govuk-grey-2 py-4 first:border-t"
               >
                 <span className="text-sm text-govuk-text-muted">
                   {new Intl.DateTimeFormat("en-GB", {
@@ -231,7 +246,7 @@ export default async function ShopPage({
                     year: "numeric",
                   }).format(order.createdAt)}
                 </span>
-                <OrderStatusPill variant={mapOrderStateToVariant(order.currentState)} />
+                <OrderStatusBadge variant={mapOrderStateToVariant(order.currentState)} />
                 {order.trackHref && (
                   <Link
                     href={`/track/${order.trackHref}`}

@@ -39,7 +39,7 @@ function Avatar({
   return (
     <span
       aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-pix-purple bg-pix-purple/20 font-inconsolata text-xs font-bold text-pix-purple"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-govuk-grey-1 font-inconsolata text-xs font-bold text-govuk-black"
     >
       {initials(name)}
     </span>
@@ -53,11 +53,11 @@ function Row({
 }) {
   return (
     <li className="flex items-center gap-3 px-1 py-2">
-      <span className="w-8 shrink-0 text-center font-inconsolata text-sm tabular-nums text-black/50">
+      <span className="w-8 shrink-0 text-center font-inconsolata text-sm tabular-nums text-govuk-text-muted">
         {entry.rank}
       </span>
       <Avatar name={entry.name} image={entry.image} userId={entry.userId} />
-      <span className="min-w-0 flex-1 truncate text-sm font-bold text-black">
+      <span className="min-w-0 flex-1 truncate text-sm font-bold text-govuk-black">
         {entry.name}
       </span>
     </li>
@@ -93,10 +93,10 @@ export default async function LeaderboardPage() {
     <>
       <MeTabs tone="cream" />
       <div className="mb-6">
-        <h1 className="font-pixel-hackers text-3xl leading-tight text-black sm:text-4xl">
+        <h1 className="font-pixel-hackers text-3xl leading-tight text-govuk-black sm:text-4xl">
           Leaderboard
         </h1>
-        <p className="mt-2 text-sm text-black/60">
+        <p className="mt-2 text-sm text-govuk-text-muted">
           Journal at least {STREAK_DAY_SECONDS / 3600}h a day to keep your streak
           alive. Consecutive days, most recent first.
         </p>
@@ -104,11 +104,11 @@ export default async function LeaderboardPage() {
 
       {latestWinner && latestWinner.publishedAt && (
         <div className="mb-6">
-          <p className="text-sm text-black">
-            <span className="text-black/50">Raffle winner · </span>
+          <p className="text-sm text-govuk-black">
+            <span className="text-govuk-text-muted">Raffle winner · </span>
             <strong>{latestWinner.winnerName}</strong>
           </p>
-          <p className="mt-1 font-inconsolata text-xs tabular-nums text-black/50">
+          <p className="mt-1 font-inconsolata text-xs tabular-nums text-govuk-text-muted">
             {winnerStreak === 0 ? (
               <>no active streak</>
             ) : (
@@ -125,7 +125,7 @@ export default async function LeaderboardPage() {
       )}
 
       {you && you.current > 0 && (
-        <p className="mb-6 font-inconsolata text-sm font-bold uppercase tracking-wide text-[#00703c]">
+        <p className="mb-6 font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-green">
           {`You're on a ${you.current} day streak · best ${you.longest}`}
         </p>
       )}

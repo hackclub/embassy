@@ -60,7 +60,7 @@ export default function MeTabs({ tone = "void" }: { tone?: "void" | "cream" }) {
   const [bar, setBar] = useState<{ left: number; width: number } | null>(() =>
     persisted.index >= 0 ? { left: persisted.left, width: persisted.width } : null,
   );
-  const [backward, setBackward] = useState(
+  const [backward] = useState(
     () => persisted.index >= 0 && activeIndex < persisted.index,
   );
   const [armed, setArmed] = useState(() => persisted.index < 0);
@@ -168,7 +168,7 @@ export default function MeTabs({ tone = "void" }: { tone?: "void" | "cream" }) {
       <ul
         ref={listRef}
         className={`relative flex flex-wrap ${
-          cream ? "gap-3 pb-6" : "gap-1 border-b-2 border-pix-ink/20 pb-3"
+          cream ? "gap-3 pb-6" : "gap-1 border-b border-govuk-grey-2 pb-3"
         }`}
         role="list"
       >

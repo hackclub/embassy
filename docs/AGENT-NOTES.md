@@ -246,3 +246,95 @@ your report and leave the file alone.
 
 `git stash` is the same mistake with more surface area: the working tree holds
 every agent's edits at once, so a stash sweeps up all of them.
+
+---
+
+## `/me` is restyled. The cream ticket is gone; the dialogs are not
+
+`app/(site)/me/**` is committed as `refactor(me): the ticket is a GOV.UK card now`.
+
+What changed, for whoever picks up the next piece:
+
+- `boarding-pass.css` is entirely on `--govuk-*`. The `--ticket-paper`,
+  `--ticket-text` and `--ticket-muted` custom properties are deleted. The
+  perforation (`mask` on `.boarding-main`), the barcode rules and the paper
+  gradient on the stub are gone. The stub is now a grey-1 column with a
+  solid `--govuk-grey-4` seam instead of a dashed one.
+- **`PixelButton` is deleted.** It had six callers, all under `/me`, and all six
+  now use the shadcn `Button`. `lib/pixel/dither.ts` is now unreferenced. That is
+  step 4 of the removal order in `docs/FLOWS.md`, and the step before it
+  (`GliderHero`, `MeBackdrop`, `DitherBand`) has not happened yet, so `dither.ts`
+  is currently dead rather than deleted.
+- The 40px bottom padding `/me` was getting from `GliderHero`'s inline
+  `paddingBottom` now comes from `layout.tsx`'s className, so retiring the
+  treatment will not silently cost it.
+
+### What I could not restyle, because it is in globals.css
+
+**Every `/me` dialog is still cream.** `.gl-modal--journal`, `.gl-modal--ticket`
+and the whole `.jrnl-*` family are declared in `app/globals.css` between lines
+1559 and 3424, not in my directory. The receipt sheet is `#fffbf1` and about
+sixty rules print ink on it. A maker opening New project, Edit, Submit or
+Messages still lands on cream paper, which is most of what remains of the
+boarding-pass look.
+
+That is the single biggest thing left in `/me` and it needs `globals.css`. The
+rules to move are the `.gl-modal--journal` block at 1578, the
+`.gl-modal.gl-modal--ticket` block at 1690, and the `/* Journal sheet */` section
+at 3005. Two of them are in the list of failures in `docs/CONTRAST.md` (failure
+13, the translucent ink between 0.40 and 0.55 alpha) so the move fixes real
+measured defects at the same time.
+
+**One focus ring I fixed from outside the file.** `.jrnl-lapse-card:focus-visible`
+and `.jrnl-lapse-more:focus-visible` at `globals.css:3335` take the yellow with
+no black edge. Rather than edit that file I declared the same pair scoped one
+level deeper, `.jrnl-lapse-panel .jrnl-lapse-card:focus-visible`, in
+`boarding-pass.css`. It wins on specificity and needs no `!important`, but it is a
+workaround: when `globals.css:3335` gets the edge, my rule should be deleted.
+`.jrnl-submit` at 3389 is the other half of that finding and has no TSX consumer
+at all, so it can just be deleted.
+
+### `text-pix-lilac` at 1.61:1 is gone
+
+`ProjectCard.tsx:431`, called out in the notes above, is now `text-govuk-blue` on
+white at 5.17:1. `ProjectForm.tsx` had the same class on a Link Hackatime anchor,
+also now `--govuk-blue`. `InlineImageButton.tsx` had it on the non-ghost variant,
+now `--govuk-blue` too.
+
+### Thirteen `text-pix-magenta` uses: all gone from `/me`
+
+Every one is `--govuk-red` now, or `--govuk-black` on a grey-1 panel where the
+red would only be a border. `ImageUpload.tsx:73` was the `bg-pix-magenta` behind
+a white glyph; that fill is `--govuk-black`, so the glyph is 19.59:1 rather than
+3.43:1.
+
+### Behavioural findings, reported and not fixed
+
+- **`/me` still fetches Hackatime hours and renders nothing.** Already in the
+  notes above, still true, `hackatimeHours` and `topLanguage` have no render site.
+- **`/me/journal` is still unreachable**, still no link to it.
+- **`projectData.ts:103` floors hours to whole numbers**, so the trap the notes
+  describe is still armed if anyone renders the field.
+
+---
+
+## `docs/FLOWS.md` needs a rewrite in three places, and one line is wrong now
+
+I was told to read it in full and report anything wrong. Three sections describe
+things this change removed:
+
+1. **"The ticket visual language"** (the `--ticket-*` table) is now false. Those
+   three custom properties do not exist. The section is also the place to record
+   that the paper metaphor is retired rather than repaired, which is the
+   decision, so it should be rewritten rather than deleted.
+2. **"The submit control is the tearable stub"** still holds, but the accessible
+   name changed from "Cut the ticket to submit" to the same string, while the
+   `title` attribute now says "drag down the seam" because the seam is solid
+   rather than dotted. The stub's caption is "Submit for review", and the
+   "Embassy" label above it is gone.
+3. **`docs/FLOWS.md` says `.jrnl-lapse-card` and `.jrnl-submit` live in
+   `boarding-pass.css`.** They have never been in that file. Both are in
+   `app/globals.css`, at 3335 and 3389. Worth correcting before someone goes
+   looking in the wrong file.
+
+The seam finding is the one that is actually wrong rather than stale.
