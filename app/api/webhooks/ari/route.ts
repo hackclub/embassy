@@ -1,4 +1,4 @@
-import { Ari, type AriWebhookEvent } from "@hackclub/ari";
+import { Ari, type AriReview, type AriWebhookEvent } from "@hackclub/ari";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { addCredits } from "@/lib/services/credits.service";
@@ -35,6 +35,21 @@ function approvedHoursFrom(review: {
     (review.approved_minutes != null ? review.approved_minutes / 60 : undefined);
 }
 
+export function reviewerJustification(review: AriReview): {
+  ariTechnicalFeatures?: string;
+  ariHackatimeProjects?: string;
+} {
+  const justification = review.justification;
+  return {
+    ...(justification?.technical_features?.trim()
+      ? { ariTechnicalFeatures: justification.technical_features }
+      : {}),
+    ...(justification?.hackatime_projects?.trim()
+      ? { ariHackatimeProjects: justification.hackatime_projects }
+      : {}),
+  };
+}
+
 async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<void> {
   if (event.event === "unknown") {
     console.warn(`[ari] unknown event ${event.event_name}, acked`);
@@ -68,7 +83,10 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           );
           await tx.submission.update({
             where: { id: submission.id },
-            data: { ariLastSyncAt: new Date() },
+            data: {
+              ariLastSyncAt: new Date(),
+              ...reviewerJustification(event.review),
+            },
           });
           return {
             id: submission.id,
@@ -87,6 +105,9 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
               status: submission.status,
               creditsAwarded: submission.creditsAwarded,
               approvedHours: approvedHours ?? null,
+              technicalFeaturesCaptured: Boolean(
+                event.review.justification?.technical_features?.trim(),
+              ),
             },
           };
         }
@@ -102,7 +123,10 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           );
           await tx.submission.update({
             where: { id: submission.id },
-            data: { ariLastSyncAt: new Date() },
+            data: {
+              ariLastSyncAt: new Date(),
+              ...reviewerJustification(event.review),
+            },
           });
           return {
             id: submission.id,
@@ -157,7 +181,8 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           : `${note.slice(0, 2000)}${ceilingSuffix}`;
 
         await tx.submission.update({ where: { id: submission.id }, data: {
-          ...sync, status: "ACCEPTED", creditsAwarded: credits,
+          ...sync, ...reviewerJustification(event.review),
+          status: "ACCEPTED", creditsAwarded: credits,
           reviewedById: null, reviewedAt: new Date(),
           reviewReason,
           ariApprovedHours: approvedHours ?? null,
@@ -179,6 +204,9 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
             event: event.event,
             ariId: event.id,
             creditsAwarded: credits,
+            technicalFeaturesCaptured: Boolean(
+              event.review.justification?.technical_features?.trim(),
+            ),
             ...(overCreditCeiling
               ? { overCreditCeiling: true, creditedHours, ceiling: MAX_REVIEWABLE_HOURS }
               : {}),
@@ -198,7 +226,8 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) return null;
         const decision = event.event === "review.changes" ? "changes" : "rejected";
         await tx.submission.update({ where: { id: submission.id }, data: {
-          ...sync, status: "REJECTED", reviewedById: null, reviewedAt: new Date(),
+          ...sync, ...reviewerJustification(event.review),
+          status: "REJECTED", reviewedById: null, reviewedAt: new Date(),
           reviewReason: (event.review.note_to_maker
             || (decision === "changes" ? CHANGES_WITHOUT_NOTE : REJECTED_WITHOUT_NOTE)
           ).slice(0, 2000),

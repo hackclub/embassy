@@ -212,6 +212,52 @@ deliveries routinely and a retry must stay completely silent.
 **Lock order.** The User row is locked first, then any source locks. The journal
 writer takes the same order. Change one without the other and the two deadlock.
 
+### Persisting what the reviewer wrote
+
+Ari's review event carries a `justification` block, and until now we read one
+field out of it (`deflation_reason`). Two more are stored on the submission,
+both nullable, both written from the review event:
+
+| Column | From | Why we keep it |
+| --- | --- | --- |
+| `ariTechnicalFeatures` | `review.justification.technical_features` | The reviewer's own words for `Justification - Specific Technical Features`, the column the Unified push used to leave empty and now refuses to leave empty. |
+| `ariHackatimeProjects` | `review.justification.hackatime_projects` | The reviewer's reading of which Hackatime projects back the award. The base's column description asks for a date range per project and we record one start date for all of them, so the reviewer's line is preferred over ours. |
+
+The other eight keys in that block (`hackatime_user_id`, `lapse_links`,
+`deflation_reason`, `time_evidence`, `supporting_evidence`, `hours_reasoning`,
+`additional_justification`, `unified_db_record`) are not stored. Nothing reads
+them, and a column nobody reads is a schema promise nobody made. Ari's
+`hackatime_user_id` duplicates a value we already require, `lapse_links`
+duplicates the journals, and `deflation_reason` is read straight off the event
+into the deflation audit detail.
+
+**Recorded on every event that carries a decision**, including an approval for an
+already-settled submission and an approval refused for carrying no hours. Both of
+those already existed as recovery paths for an approval we mishandled, and an
+approval arriving again is the obvious way to collect a justification we never
+got. **Not** recorded on `review.reverted` or `review.requeued`: a reset is not a
+judgement, and letting one overwrite what a reviewer already wrote is the wrong
+way round.
+
+**A blank never overwrites a recorded value.** The mapping omits the key when Ari
+sends an empty or whitespace-only string, so a later delivery carrying less than
+an earlier one cannot quietly clear the field. Prisma treats an absent key as
+"do not touch".
+
+**`SUBMISSION_ACCEPTED` carries `technicalFeaturesCaptured`** in `afterValue`, so
+an approval Ari sent with no assessment is visible in `/admin/activity` instead
+of surfacing much later as a push refusal nobody can connect back to the review
+that caused it.
+
+**Ari's `hackatime_projects` format is unverified.** The SDK types it as a
+`string` and says nothing more: `docs/webhooks.md` in the package never mentions
+the justification block, and Ari's own docs are behind the Hack Club Auth wall.
+The value is stored and written verbatim, on the reading that a reviewer typed it
+into a box labelled for this purpose. If it turns out to be a bare
+comma-separated list of names, the column loses the tracking start date we used
+to send and we should fall back to our own value. Check one real approval before
+trusting it.
+
 ---
 
 ## Credits on approval
@@ -390,6 +436,20 @@ to fill an Airtable column for a record that could never go.
      a network round trip on the money path, where a flaky host would refuse a
      perfectly good submission. That trade is logged in OPEN_QUESTIONS.
    - **Identity verified.** `verificationStatus` must be exactly `verified`.
+   - **Technical features.** `Justification - Specific Technical Features` is
+     written from `Submission.ariTechnicalFeatures`, which is the reviewer's own
+     words, recorded at review time from
+     `review.justification.technical_features`. Blank refuses, and the refusal
+     names the column and the ops base. Nothing is substituted for it. Every
+     comparable program puts a reviewer's assessment in that column, one of them
+     runs a linter that blocks approval below 40 characters and on the generic
+     house phrases, and the documented fines name it. The project description is
+     already in the record under `Description`, and repeating it here is the
+     "insufficient to justify the claimed hours" answer, so it is not a
+     fallback. Consequence worth stating plainly: **until Ari sends this field,
+     nothing goes to Unified at all.** A push that used to succeed now refuses,
+     which is the intended direction (R1, R13) but it does mean the handoff
+     depends on Ari's review form rather than on our data.
    - **Age, in UTC on both sides.** A birthdate arrives as a UTC-midnight `Date`
      or as `"1990-01-01"`, which `new Date` also reads as UTC midnight. Reading
      it back with local getters shifts the day backwards everywhere behind UTC
@@ -502,8 +562,21 @@ a cell a human filled in downstream), `City`, `State / Province`,
 `ZIP / Postal Code`, `Country`, `Code URL`, `Playable URL`, `Description`,
 `Screenshot` (url plus filename), `Justification - Hackatime Project Name(s) +
 Date Range(s)`, `Justification - Submitter Hackatime ID`,
-`Justification - Lapse Links, comma-separated`, and `GitHub Username` plus
+`Justification - Lapse Links, comma-separated`,
+`Justification - Specific Technical Features`, and `GitHub Username` plus
 `How did you hear about this?` when we have them.
+
+That list is asserted exactly, key for key, in `lib/unified.test.ts`. A test
+that only checks the columns we expect to be absent still passes when a new one
+appears, and a new one appearing is how a re-push overwrites a human.
+
+`Justification - Hackatime Project Name(s) + Date Range(s)` prefers
+`Submission.ariHackatimeProjects` and falls back to the value we build:
+`"<names joined by comma> (tracking since <one date>)"`. Our own form does not
+match the base's own description, which asks for a range per project, and the
+real fix needs per-project end dates that we do not record at submit time. Only
+one start date exists, so we cannot shape ours closer without inventing an end
+date, which is worse. Ari's string is the reviewer's, verbatim.
 
 Never sent: phone, Slack, or anything else unmapped.
 
@@ -731,6 +804,10 @@ the credits and the active order stops blocking another purchase.
 - Paying an award twice, or reversing one that was never made.
 - Sending `User.name` to Ari, to the mirror, or anywhere else a third party can
   read it.
+- Shipping a record whose `Justification - Specific Technical Features` is empty
+  or holds the maker's pitch. The base's automation concatenates that column
+  unguarded, so a blank arrives at Unified as a heading with nothing under it,
+  and every fine that names a vague justification names this column.
 
 ## The age override was unfixable, and nobody noticed for a week
 
@@ -769,6 +846,16 @@ The relaxed value is a sentinel that only satisfies the gate. It cannot reach
 Airtable, because `Optional - Override Age Justification` is not a field the app
 writes, so a re-push will never overwrite the human's words with a machine's. There
 is a test asserting exactly that.
+
+### How the two gates order
+
+The technical-features refusal runs **before** the age gate, and the seeded row
+carries `Justification - Specific Technical Features` when Ari sent one. The
+alternative ordering looks better and is not: it tells an 18 or over maker to
+fill a column on a row that does not exist yet, which is the bug this section
+is about. In this order a maker missing both hears about the assessment first,
+which is the thing only Ari can produce, and the age path works normally once it
+arrives.
 
 ### The open policy question
 

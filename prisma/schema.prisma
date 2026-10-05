@@ -451,6 +451,9 @@ model Submission {
 
   ariApprovedHours Float?
 
+  ariTechnicalFeatures  String?
+  ariHackatimeProjects  String?
+
   unifiedAirtableRecordId String?
   unifiedError            String?
   unifiedSentAt           DateTime?

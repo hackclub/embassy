@@ -141,6 +141,9 @@ function acceptedRow(overrides: Row = {}): Row {
     hackatimeSourceUid: "ht-maker",
     hackatimeSourceProjects: ["source-1"],
     hackatimeSourceStartDate: "2026-09-01",
+    ariTechnicalFeatures:
+      "Raytracer written from scratch in C++ with a BVH and an OpenGL preview window.",
+    ariHackatimeProjects: null,
     reviewReason: "Approved by Ari.",
     unifiedAirtableRecordId: null,
     unifiedError: null,
@@ -174,6 +177,31 @@ test("an Ari-approved final creates exactly one Airtable record", async () => {
   expect(row().unifiedAirtableRecordId).toBe("rec1");
   expect(row().unifiedError).toBeNull();
   expect(row().unifiedClaimedAt).toBeNull();
+});
+
+test("the reviewer's technical assessment and Hackatime line are the ones that ship", async () => {
+  submissions.push(
+    acceptedRow({ ariHackatimeProjects: "source-1 7/20/2026-7/22/2026" }),
+  );
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  const fields = calls[0]!.body.records[0].fields;
+  expect(fields["Justification - Specific Technical Features"]).toBe(
+    "Raytracer written from scratch in C++ with a BVH and an OpenGL preview window.",
+  );
+  expect(fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+    "source-1 7/20/2026-7/22/2026",
+  );
+});
+
+test("an approval Ari sent no technical assessment for never reaches Airtable", async () => {
+  submissions.push(acceptedRow({ ariTechnicalFeatures: null }));
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("Justification - Specific Technical Features");
+  expect(result.error).toContain("YSWS Project Submission");
+  expect(created).toBe(0);
 });
 
 test("a re-push updates the existing record instead of creating a second one", async () => {

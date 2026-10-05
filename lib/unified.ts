@@ -237,6 +237,8 @@ export interface UnifiedFinalInput {
   hackatimeUid: string | null;
   hackatimeProjects: string[];
   hackatimeStartDate: string | null;
+  reviewerHackatimeProjects: string | null;
+  technicalFeatures: string | null;
   lapseLinks: string[];
   doubleDipYsws: string | null;
   doubleDipMatchedOn: string | null;
@@ -354,6 +356,22 @@ export function buildUnifiedFields(
       error: `Applicant age ${age} is below the minimum of 13. HCA data is final; no override exists.`,
     };
   }
+  if (isBlank(input.technicalFeatures)) {
+    return {
+      ok: false,
+      error:
+        `Ari sent no technical assessment for this submission, so it cannot go to Unified. ` +
+        `"Justification - Specific Technical Features" is a required column on the YSWS Project ` +
+        `Submission table (the ops Airtable base) and the downstream automation renders it ` +
+        `unguarded, so a blank one arrives at Unified as a heading with nothing under it. It has ` +
+        `to be the reviewer's own words: every other YSWS program puts a reviewer's assessment ` +
+        `there, and fines have gone out over justifications that were not specific technical ` +
+        `work. The project description is the wrong filler here, it is already in the record and ` +
+        `it is what "insufficient to justify the claimed hours" reads like. Get the assessment ` +
+        `recorded against the review in Ari (ask in #hq-ari), then re-run the push. Filling the ` +
+        `Airtable column by hand will not help, the next push refuses on the same gap.`,
+    };
+  }
   if (age >= 18 && isBlank(input.ageOverrideJustification)) {
     return {
       ok: false,
@@ -407,14 +425,19 @@ export function buildUnifiedFields(
     Description: input.description,
     Screenshot: [{ url: input.screenshotUrl, filename: screenshot.filename }],
   };
-  if (input.hackatimeProjects.length > 0) {
+  if (input.hackatimeProjects.length > 0 || !isBlank(input.reviewerHackatimeProjects)) {
     fields["Justification - Hackatime Project Name(s) + Date Range(s)"] =
-      input.hackatimeStartDate
+      !isBlank(input.reviewerHackatimeProjects)
+        ? input.reviewerHackatimeProjects!.trim()
+        : input.hackatimeStartDate
         ? `${input.hackatimeProjects.join(", ")} (tracking since ${input.hackatimeStartDate})`
         : input.hackatimeProjects.join(", ");
   }
   if (!isBlank(input.hackatimeUid)) {
     fields["Justification - Submitter Hackatime ID"] = input.hackatimeUid;
+  }
+  if (!isBlank(input.technicalFeatures)) {
+    fields["Justification - Specific Technical Features"] = input.technicalFeatures!.trim();
   }
   if (input.lapseLinks.length > 0) {
     fields["Justification - Lapse Links, comma-separated"] =
@@ -591,6 +614,8 @@ export async function pushFinalSubmission(
     hackatimeUid: submission.hackatimeSourceUid,
     hackatimeProjects: submission.hackatimeSourceProjects,
     hackatimeStartDate: submission.hackatimeSourceStartDate,
+    reviewerHackatimeProjects: submission.ariHackatimeProjects,
+    technicalFeatures: submission.ariTechnicalFeatures,
     lapseLinks: lapseLinksFromJournals(submission.project?.journalEntries ?? []),
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,

@@ -42,6 +42,10 @@ const base: UnifiedFinalInput = {
   hackatimeUid: "12345",
   hackatimeProjects: ["demo"],
   hackatimeStartDate: "2026-06-01",
+  reviewerHackatimeProjects: null,
+  technicalFeatures:
+    "Raytracer written from scratch in C++ with a BVH, a physically based " +
+    "material model and an OpenGL preview window.",
   lapseLinks: ["https://lapse.hackclub.com/timelapse/abc"],
   doubleDipYsws: null,
   doubleDipMatchedOn: null,
@@ -148,6 +152,114 @@ describe("buildUnifiedFields", () => {
     expect(Object.keys(r.fields)).not.toContain(
       "Optional - Override Age Justification",
     );
+  });
+
+  it("sends the reviewer's own technical assessment", () => {
+    const r = buildUnifiedFields(base);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Specific Technical Features"]).toBe(
+      base.technicalFeatures,
+    );
+  });
+
+  it("refuses when Ari sent no technical assessment, and names the column and the base", () => {
+    for (const blank of [null, "", "   \n "]) {
+      const r = buildUnifiedFields({ ...base, technicalFeatures: blank });
+      expect(r.ok).toBe(false);
+      if (r.ok) continue;
+      expect(r.error).toContain("Justification - Specific Technical Features");
+      expect(r.error).toContain("YSWS Project Submission");
+      expect(r.error).toContain("Ari");
+    }
+  });
+
+  it("does not reach for the project description when the assessment is missing", () => {
+    const r = buildUnifiedFields({ ...base, technicalFeatures: null });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).not.toContain(base.description);
+  });
+
+  it("leaves an under-18 applicant who has an assessment unaffected", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2010-06-15T00:00:00Z"),
+      ageOverrideJustification: null,
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Specific Technical Features"]).toBe(
+      base.technicalFeatures,
+    );
+  });
+
+  it("prefers the reviewer's own Hackatime project line over the one we build", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      reviewerHackatimeProjects:
+        "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+      "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+    );
+  });
+
+  it("falls back to our own Hackatime project line when the reviewer sent none", () => {
+    const r = buildUnifiedFields({ ...base, reviewerHackatimeProjects: "  " });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+      "demo (tracking since 2026-06-01)",
+    );
+  });
+
+  it("writes only the columns this program owns, and nothing else", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2000-01-01T00:00:00Z"),
+      ageOverrideJustification: "Applicant is 26.",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(Object.keys(r.fields).sort()).toEqual(
+      [
+        "Address (Line 1)",
+        "Birthday",
+        "City",
+        "Code URL",
+        "Country",
+        "Description",
+        "Email",
+        "First Name",
+        "GitHub Username",
+        "How did you hear about this?",
+        "Justification - Hackatime Project Name(s) + Date Range(s)",
+        "Justification - Lapse Links, comma-separated",
+        "Justification - Specific Technical Features",
+        "Justification - Submitter Hackatime ID",
+        "Last Name",
+        "Playable URL",
+        "Screenshot",
+        "State / Province",
+        "ZIP / Postal Code",
+      ].sort(),
+    );
+    for (const humanOwned of [
+      "Automation - Submit to Unified YSWS",
+      "Automation - Unified Justification",
+      "Optional - Override Hours Spent",
+      "Optional - Override Hours Spent Justification",
+      "Optional - Override Age Justification",
+      "Optional - Override Duplicate Justification",
+      "Justification - Deflation Justification",
+      "Justification - Alternate Tracking Method",
+      "Justification - Additional Justification",
+    ]) {
+      expect(Object.keys(r.fields)).not.toContain(humanOwned);
+    }
   });
 
   it("sends the GitHub handle and discovery answer", () => {
