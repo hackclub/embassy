@@ -325,3 +325,66 @@ it out rather than concluding the provider is broken.
    waiting for a person.
 4. `/api/auth/popup-close` posts a message to the opener, which closes the popup
    and routes to the callback destination.
+
+---
+
+## Reading production logs and env with the orchard MCP
+
+The Railway-looking dashboard in the earlier report is Orchard. The MCP exposes it,
+and it is the only way to see what production actually has. Useful, with the
+permissions that come with the token you are holding:
+
+| Need | Tool |
+| --- | --- |
+| which app is live | `list_projects`, then `list_deployments` |
+| which host serves it | `list_deployments`, read `ingresses[].host` |
+| why is it broken | `get_deployment_logs` |
+| what env does it have | `get_env_vars` |
+| grouped errors | `list_deployment_errors` |
+
+The `main` deployment of project `whoami` is the Embassy app
+(`githubRepo: https://github.com/hackclub/embassy`) and serves
+`embassy.hackclub.com`. The project name is misleading, do not go looking for a
+project called embassy.
+
+`get_env_vars` returns secret values. Do not paste them anywhere. Parse the URL
+and print only scheme and hostname, which is what any diagnosis here actually
+needs.
+
+## An error tracker titles on the first line of a message
+
+This is why `Invalid environment:` appeared with nothing after it, 18 times over
+19 days, telling nobody anything. `assertEnv` built a multi-line message, Sentry
+took the first line as the issue title, and every issue collapsed into one
+unreadable string. `envFailureMessage` in `lib/env.ts` now joins issues with
+`" | "` and a test pins the single-line property, because the readable version is
+the only version anyone acts on.
+
+Always think about what the first line of an error says. If a thrown message is
+built for a human reading a log, it has to survive being truncated.
+
+## The transport checks treated in-cluster DNS as the public internet
+
+`DATABASE_URL` and `REDIS_URL` both demand TLS when the host is not loopback. In
+production they point at Kubernetes service names:
+
+```
+postgresql://...@pg-whoami-postgres-rw.ysws-whoami.svc.cluster.local:5432/...
+redis://redis.ysws-whoami.svc.cluster.local:6379
+```
+
+Both are private network hops inside the cluster, where the managed Postgres has no
+TLS listener at all. So the check fired on every boot, and the only way to silence
+it would have been to add `sslmode=require` and break the connection. The check is
+wrong, not the configuration. `isPrivateHost` now recognises `.svc`,
+`.svc.cluster.local`, `.cluster.local`, `.internal`, `.local` and single-label
+service names.
+
+Note that `new URL()` does populate `hostname` for `redis://`, despite `redis`
+not being a special scheme, so the parsing was never the problem.
+
+Regression coverage matters here more than usual, because the failure mode is
+silent. The tests pin both directions: a host like
+`db.svc.cluster.local.evil.example` still trips the check, and so does
+`cache.example.local.attacker.net`. A check that can be silenced by a hostname is
+worse than no check.

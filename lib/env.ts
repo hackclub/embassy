@@ -193,6 +193,25 @@ export function validateEnv(): EnvValidation {
       return false;
     }
   };
+
+  const isPrivateHost = (raw: string): boolean => {
+    let hostname: string;
+    try {
+      hostname = new URL(raw).hostname.toLowerCase();
+    } catch {
+      return false;
+    }
+    if (!hostname) return false;
+    if (!hostname.includes(".")) return true;
+    return (
+      hostname.endsWith(".svc") ||
+      hostname.endsWith(".svc.cluster.local") ||
+      hostname.endsWith(".cluster.local") ||
+      hostname.endsWith(".internal") ||
+      hostname.endsWith(".local")
+    );
+  };
+
   if (
     flagOn(process.env.FEATURE_AIRTABLE) &&
     !(process.env.AIRTABLE_API_KEY && process.env.AIRTABLE_BASE_ID)
@@ -235,6 +254,7 @@ export function validateEnv(): EnvValidation {
   if (
     databaseUrl &&
     !isLoopbackUrl(databaseUrl) &&
+    !isPrivateHost(databaseUrl) &&
     !/sslmode=(require|verify-ca|verify-full|prefer)/i.test(databaseUrl)
   ) {
     issues.push(
@@ -246,7 +266,12 @@ export function validateEnv(): EnvValidation {
     issues.push(
       "REDIS_URL is required in production. Without it the app falls back to an unauthenticated local Redis and every rate limit degrades.",
     );
-  } else if (redisUrl && !isLoopbackUrl(redisUrl) && !redisUrl.startsWith("rediss://")) {
+  } else if (
+    redisUrl &&
+    !isLoopbackUrl(redisUrl) &&
+    !isPrivateHost(redisUrl) &&
+    !redisUrl.startsWith("rediss://")
+  ) {
     issues.push(
       "REDIS_URL points at a non-loopback host without rediss://; REDIS_PASSWORD would cross the network in cleartext.",
     );
@@ -277,14 +302,18 @@ export function validateEnv(): EnvValidation {
 
 let validated = false;
 
+export function envFailureMessage(issues: string[]): string {
+  return `Invalid environment: ${issues.join(" | ")}`;
+}
+
 export function assertEnv(): void {
   if (validated) return;
   validated = true;
   const { ok, issues } = validateEnv();
   if (ok) return;
-  const message = `Invalid environment:\n- ${issues.join("\n- ")}`;
   if (process.env.NODE_ENV === "production") {
-    throw new Error(message);
+    for (const issue of issues) console.error(`[env] ${issue}`);
+    throw new Error(envFailureMessage(issues));
   }
-  console.warn(`[env] ${message}`);
+  console.warn(`[env] ${envFailureMessage(issues)}`);
 }

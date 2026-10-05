@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { validateEnv } from "./env";
+import { envFailureMessage, validateEnv } from "./env";
 
 const keys = [
   "DATABASE_URL", "AUTH_SECRET", "AUTH_URL", "AUTH_HCA_CLIENT_ID", "AUTH_HCA_CLIENT_SECRET",
@@ -178,6 +178,31 @@ describe("transport guards", () => {
     base({ REDIS_URL: "redis://:pw@cache.example.com:6379" });
     expect(validateEnv().issues.join("\n")).toContain("rediss");
   });
+
+  it("stays quiet for the in-cluster hosts production actually uses", () => {
+    base({
+      DATABASE_URL: "postgresql://u:p@pg-whoami-postgres-rw.ysws-whoami.svc.cluster.local:5432/ysws",
+      REDIS_URL: "redis://redis.ysws-whoami.svc.cluster.local:6379",
+    });
+    const issues = validateEnv().issues;
+    expect(issues.filter((i) => /sslmode|rediss/.test(i))).toEqual([]);
+  });
+
+  it("still catches a public host that merely looks internal", () => {
+    base({ DATABASE_URL: "postgresql://u:p@db.svc.cluster.local.evil.example:5432/d" });
+    expect(validateEnv().issues.join("\n")).toContain("sslmode");
+  });
+
+  it("treats a bare single label host as an in-cluster service name", () => {
+    base({ DATABASE_URL: "postgresql://u:p@postgres:5432/d", REDIS_URL: "redis://redis:6379" });
+    const transport = validateEnv().issues.filter((i) => /sslmode|rediss/.test(i));
+    expect(transport).toEqual([]);
+  });
+
+  it("still catches a public host whose name merely ends in a private suffix", () => {
+    base({ REDIS_URL: "redis://cache.example.local.attacker.net:6379" });
+    expect(validateEnv().issues.join("\n")).toContain("rediss");
+  });
 });
 
 describe("PII_ENCRYPTION_KEY is required when PII is written", () => {
@@ -189,5 +214,40 @@ describe("PII_ENCRYPTION_KEY is required when PII is written", () => {
   it("accepts a well-formed 32-byte key", () => {
     base({ PII_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") });
     expect(validateEnv().issues.filter((i) => i.includes("PII_ENCRYPTION_KEY"))).toEqual([]);
+  });
+});
+
+describe("the failure message stays readable in an error tracker", () => {
+  it("never puts a newline in it, because an error tracker titles on the first line", () => {
+    const message = envFailureMessage(["AUTH_SECRET: too short", "TRUST_PROXY: required"]);
+    expect(message).not.toContain("\n");
+    expect(message.startsWith("Invalid environment: ")).toBe(true);
+  });
+
+  it("names every offending variable, not just the first", () => {
+    const message = envFailureMessage(["AUTH_SECRET: too short", "TRUST_PROXY: required"]);
+    expect(message).toContain("AUTH_SECRET");
+    expect(message).toContain("TRUST_PROXY");
+  });
+
+  it("separates problems so a reader can count them", () => {
+    const message = envFailureMessage(["A: one", "B: two", "C: three"]);
+    expect(message.slice("Invalid environment: ".length).split(" | ")).toHaveLength(3);
+  });
+
+  it("produces the same message the real production config produces", () => {
+    const env = process.env as Record<string, string | undefined>;
+    base({ AUTH_SECRET: "changeme-changeme-changeme-changeme" });
+    delete env.TRUST_PROXY;
+    const saved = env.NODE_ENV;
+    env.NODE_ENV = "production";
+    try {
+      const { issues } = validateEnv();
+      expect(issues.length).toBeGreaterThanOrEqual(2);
+      expect(envFailureMessage(issues)).not.toContain("\n");
+    } finally {
+      if (saved === undefined) delete env.NODE_ENV;
+      else env.NODE_ENV = saved;
+    }
   });
 });
