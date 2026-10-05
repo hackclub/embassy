@@ -128,7 +128,7 @@ export default async function RafflePage() {
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">Email</dt>
                     <dd className="font-mono text-xs">
-                      {review.winner.email ?? "—"}
+                      {review.winner.email ?? "Not set"}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4">
@@ -155,7 +155,7 @@ export default async function RafflePage() {
               </div>
             ) : (
               <p className="text-sm text-destructive">
-                The winning account no longer exists — discard this draft.
+                The winning account no longer exists Not set discard this draft.
               </p>
             )}
 
@@ -165,7 +165,7 @@ export default async function RafflePage() {
               </h3>
               {review.journals.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No journals on record — do not publish until this maker has
+                  No journals on record Not set do not publish until this maker has
                   valid entries.
                 </p>
               ) : (
@@ -245,7 +245,7 @@ export default async function RafflePage() {
         <CardContent>
           {history.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No draws yet — run the raffle above.
+              No draws yet Not set run the raffle above.
             </p>
           ) : (
             <ol className="divide-y">

@@ -169,7 +169,7 @@ export default function AdminActivityClient({
               <>
                 <span className="font-medium">{e.actorName}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {e.actorType ?? "—"}
+                  {e.actorType ?? "Not set"}
                 </span>
               </>
             ),
@@ -179,7 +179,7 @@ export default function AdminActivityClient({
             header: "Details",
             render: (e: AuditRow) => (
               <span className="line-clamp-2 text-muted-foreground">
-                {e.description ?? "—"}
+                {e.description ?? "Not set"}
               </span>
             ),
           },

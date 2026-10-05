@@ -117,7 +117,7 @@ export default function AdminUsersClient({
             header: "Email",
             sortable: true,
             render: (u: UserRow) => (
-              <span className="text-muted-foreground">{u.email ?? "—"}</span>
+              <span className="text-muted-foreground">{u.email ?? "Not set"}</span>
             ),
           },
           {
@@ -138,7 +138,7 @@ export default function AdminUsersClient({
               u.slackId ? (
                 <span className="font-mono text-xs">{u.slackId}</span>
               ) : (
-                "—"
+                "Not set"
               ),
           },
           {
@@ -148,7 +148,7 @@ export default function AdminUsersClient({
               u.hcaId ? (
                 <span className="font-mono text-xs">{u.hcaId}</span>
               ) : (
-                "—"
+                "Not set"
               ),
           },
           {

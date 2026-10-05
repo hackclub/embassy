@@ -59,7 +59,7 @@ export default function StatCards({
         value={
           summary.oldestPendingAt
             ? `${oldestDays} ${oldestDays === 1 ? "day" : "days"}`
-            : "—"
+            : "Not set"
         }
         hint={
           oldestPending
@@ -126,7 +126,7 @@ function StatCard({
       <p
         className={cn(
           "mt-1 text-2xl leading-none font-semibold tracking-tight tabular-nums",
-          value === 0 || value === "—" ? "text-muted-foreground" : "text-foreground",
+          value === 0 || value === "Not set" ? "text-muted-foreground" : "text-foreground",
         )}
       >
         {value}

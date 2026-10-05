@@ -109,7 +109,7 @@ export function MessageList({
                     <>
                       <p>{notice.error}</p>
                       <p>
-                        Your credits are yours either way — this doesn&apos;t
+                        Your credits are yours either way. This doesn&apos;t
                         affect what you were paid. We&apos;ve got it flagged to
                         sort out. If it doesn&apos;t clear in a few days, ask us.
                       </p>

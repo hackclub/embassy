@@ -98,7 +98,7 @@ export default function ProjectDetailForms({
               <p className="text-sm">
                 Flagged{" "}
                 {new Date(flaggedAt).toLocaleString("en-GB")}
-                {flaggedReason ? ` — ${flaggedReason}` : ""}
+                {flaggedReason ? ` (${flaggedReason})` : ""}
               </p>
               <form action={unflagAction}>
                 <input type="hidden" name="id" value={projectId} />
@@ -137,7 +137,7 @@ export default function ProjectDetailForms({
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
             Checks the public YSWS entries feed for an approved project sharing
-            this repo or demo URL. Recorded for review only — it never blocks a
+            this repo or demo URL. Recorded for reviewiew only , it never blocks a
             submission.
           </p>
           {doubleDipYsws ? (
@@ -177,7 +177,7 @@ export default function ProjectDetailForms({
                 <span className="font-medium text-foreground">
                   {latestSubmission.status}
                 </span>
-                . Overrides do not award credits — that stays with Ari.
+                . Overrides do not award credits , that stays with Ari.
               </p>
               <form action={statusAction} className="space-y-2">
                 <input type="hidden" name="submissionId" value={latestSubmission.id} />
@@ -213,7 +213,7 @@ export default function ProjectDetailForms({
                     placeholder="What is wrong, and what would fix it? The maker reads this verbatim."
                   />
                   <p className="text-xs text-muted-foreground">
-                    Required. Stored as the submission&apos;s review reason —
+                    Required. Stored as the submission&apos;s review reason ,
                     a rejection with no actionable reason is the failure mode
                     this exists to prevent.
                   </p>
@@ -247,7 +247,7 @@ export default function ProjectDetailForms({
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">
                 Sends the latest submission to Ari if the original forward
-                failed. A flagged project stays held — the hold is checked
+                failed. A flagged project stays held , the hold is checked
                 before anything is sent. Awards no credits.
               </p>
               {ariError ? (

@@ -313,8 +313,8 @@ export default function FulfillmentQueueClient({
 
       <div className="mt-6 flex flex-col gap-3">
         {/*
-          Toggle buttons, not a tablist. These filter one table in place — there
-          is no tabpanel for `aria-controls` to point at — so `role="tab"` would
+          Toggle buttons, not a tablist. These filter one table in place Not set there
+          is no tabpanel for `aria-controls` to point at Not set so `role="tab"` would
           promise the APG's arrow-key roving focus that this component does not
           implement. `aria-pressed` states the same thing honestly and matches
           the category chips in the buyer shop's ShopGrid.
@@ -335,7 +335,7 @@ export default function FulfillmentQueueClient({
                 // level and this isn't it. A border marks it instead, and the
                 // inactive tabs carry a transparent one so nothing shifts.
                 // Focus styling is left to the base layer, which draws GOV.UK's
-                // yellow outline over a black edge — 3:1, where the grey --ring
+                // yellow outline over a black edge Not set 3:1, where the grey --ring
                 // on white was not.
                 status === tab.value
                   ? "inline-flex h-7 items-center gap-1.5 rounded-sm border border-govuk-border bg-background px-2.5 text-sm font-medium text-foreground transition-colors"
@@ -361,7 +361,7 @@ export default function FulfillmentQueueClient({
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
             />
-            {/* The placeholder is a hint, not a name — a placeholder disappears
+            {/* The placeholder is a hint, not a name Not set a placeholder disappears
                 the moment you type, which fails 3.3.2 (Labels or Instructions). */}
             <label htmlFor="queue-search" className="sr-only">
               Search orders by buyer, email, item or order ID
@@ -572,7 +572,7 @@ export default function FulfillmentQueueClient({
         isSuperadmin={isSuperadmin}
       />
 
-      {/* Prize totals for the current view — what to physically pick and post. */}
+      {/* Prize totals for the current view Not set what to physically pick and post. */}
       {groupByItem && selectedOrders.length === 0 && (
         <p className="sr-only" aria-live="polite">
           {selectedPrizes} prizes selected

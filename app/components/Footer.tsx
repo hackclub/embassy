@@ -94,7 +94,7 @@ export default function Footer() {
         </div>
         <div className="ft-bottom">
           <p className="ft-credit">
-            * POC of Embassy is @barnav —{" "}
+            * POC of Embassy is @barnav,{" "}
             <a href="mailto:barnav@hackclub.com">barnav@hackclub.com</a>
           </p>
         </div>

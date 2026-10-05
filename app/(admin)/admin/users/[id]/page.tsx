@@ -228,7 +228,7 @@ export default async function AdminUserDetailPage({
                 <CardTitle>Double-dip check</CardTitle>
                 <CardDescription>
                   Whether any of this maker&apos;s projects match an approved
-                  entry in another YSWS programme. Recorded for review only — it
+                  entry in another YSWS programme. Recorded for review only Not set it
                   never blocks a submission.
                 </CardDescription>
               </CardHeader>
@@ -290,7 +290,7 @@ export default async function AdminUserDetailPage({
                           href={`/admin/yswses/${m.yswsId}`}
                           className="font-medium underline-offset-4 hover:underline"
                         >
-                          {m.ysws?.name ?? "—"}
+                          {m.ysws?.name ?? "Not set"}
                         </Link>
                       ),
                     },
@@ -298,7 +298,7 @@ export default async function AdminUserDetailPage({
                       key: "org",
                       header: "Org",
                       render: (m: (typeof targetUser.organizerYSWSes)[number]) =>
-                        m.org?.name ?? "—",
+                        m.org?.name ?? "Not set",
                     },
                     {
                       key: "role",
@@ -343,7 +343,7 @@ export default async function AdminUserDetailPage({
                       key: "org",
                       header: "Org",
                       render: (m: (typeof targetUser.orgs)[number]) =>
-                        m.org?.name ?? "—",
+                        m.org?.name ?? "Not set",
                     },
                     {
                       key: "role",
@@ -398,7 +398,7 @@ export default async function AdminUserDetailPage({
                       key: "description",
                       header: "Note",
                       render: (t: (typeof transactions)[number]) =>
-                        t.description ?? "—",
+                        t.description ?? "Not set",
                     },
                     {
                       key: "created",
@@ -443,9 +443,9 @@ export default async function AdminUserDetailPage({
                       header: "Recipient",
                       render: (o: (typeof targetUser.createdOrders)[number]) =>
                         // Withheld names arrive as undefined from the select
-                        // above, so this collapses to the same "—" as a recipient
+                        // above, so this collapses to the same "Not set" as a recipient
                         // who never gave one.
-                        o.recipientName ?? "—",
+                        o.recipientName ?? "Not set",
                     },
                     {
                       key: "ysws",

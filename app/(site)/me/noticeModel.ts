@@ -83,7 +83,7 @@ export function outcomeClassFor(
 
 export function nextStepFor(submissionStatus: SubmissionStatus | null): string {
   return submissionStatus === "ACCEPTED"
-    ? "Your hours for it are credited — you can spend them in the shop."
+    ? "Your hours for it are credited, so you can spend them in the shop."
     : "Change whatever you want and send the project again, or ask us about it.";
 }
 
@@ -118,10 +118,10 @@ export function collectNotices(project: NoticeProject): Notice[] {
       tone: "attention",
       head: note
         ? outcome
-          ? `${outcome} — what the reviewer wrote`
+          ? `${outcome}: what the reviewer wrote`
           : "What the reviewer wrote"
         : outcome
-          ? `${outcome} — no note left`
+          ? `${outcome}: no note left`
           : "The reviewer came back",
       note,
       nextStep: nextStepFor(project.submissionStatus),
@@ -153,7 +153,7 @@ export function noticeSummary(groups: ProjectNotices[]): string {
   const total = noticeTotal(groups);
   const counted = `${total} ${total === 1 ? "message" : "messages"}`;
   const listed = groups
-    .map((g) => `${g.title} — ${g.notices.map((n) => n.head).join(", ")}`)
+    .map((g) => `${g.title}: ${g.notices.map((n) => n.head).join(", ")}`)
     .join("; ");
   return `${counted}: ${listed}`;
 }

@@ -78,7 +78,7 @@ export default async function JournalPage() {
             No projects yet
           </p>
           <p className="mt-1 text-sm text-govuk-black">
-            Create a project first — every build log entry belongs to one.{" "}
+            Create a project first. Every build log entry belongs to one.{" "}
             <a
               href="/me"
               className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
@@ -114,7 +114,7 @@ export default async function JournalPage() {
               <p className="mt-1 text-sm text-govuk-black">
                 {lapseAvailable
                   ? "Connect Lapse, then scroll your timelapses and attach proof to any entry."
-                  : "Lapse linking is being set up — journals will offer lapse attachments once keys are configured."}{" "}
+                  : "Lapse linking is being set up. Journals will offer lapse attachments once keys are configured."}{" "}
                 {lapseAvailable && (
                   <a
                     href="/api/lapse/authorize"

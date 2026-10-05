@@ -41,7 +41,7 @@ function PopupCloseInner() {
       <div className="text-center">
         <p className="text-lg font-semibold">Signed in</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          You can close this window — returning you now…
+          You can close this window. Returning you now…
         </p>
         <a href={next} className="mt-4 inline-block text-sm underline">
           Continue

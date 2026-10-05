@@ -154,7 +154,7 @@ export default function LapsePicker({
         <div className="jrnl-lapse-panel" role="dialog" aria-label="Attach lapses">
           {status === "unconfigured" ? (
             <p className="jrnl-lapse-note">
-              Lapse linking is not set up in this environment yet — attach a lapse once the
+              Lapse linking is not set up in this environment yet. Attach a lapse once the
               keys are configured.
             </p>
           ) : status === "unlinked" ? (
@@ -181,7 +181,7 @@ export default function LapsePicker({
             <p className="jrnl-lapse-note">Loading your lapses…</p>
           ) : items.length === 0 ? (
             <p className="jrnl-lapse-note">
-              No published lapses yet — record one in Lapse, then come back.
+              No published lapses yet. Record one in Lapse, then come back.
             </p>
           ) : (
             <>

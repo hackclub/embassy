@@ -239,14 +239,14 @@ export default function ProjectForm({
             </div>
             {atLimit && (
               <p className={hintCls}>
-                {MAX_HACKATIME_PROJECTS} selected — the maximum.
+                {MAX_HACKATIME_PROJECTS} selected, which is the maximum.
               </p>
             )}
           </>
         ) : (
           <div className="flex flex-col items-start gap-2">
             <p className={selCls} style={{ opacity: 0.6 }}>
-              Hackatime not connected — link it to track time on this project.
+              Hackatime not connected. Link it to track time on this project.
             </p>
             {modern ? (
               <a

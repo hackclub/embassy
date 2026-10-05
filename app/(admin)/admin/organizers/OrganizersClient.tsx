@@ -115,7 +115,7 @@ export default function AdminOrganizersClient({
             getSortValue: (m: OrganizerRow) => m.user.email,
             render: (m: OrganizerRow) => (
               <span className="text-muted-foreground">
-                {m.user.email ?? "—"}
+                {m.user.email ?? "Not set"}
               </span>
             ),
           },

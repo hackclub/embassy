@@ -103,7 +103,7 @@ console.log(json.order); // the created PASSPORT order`
       <CardContent className="space-y-5">
         <div className="flex items-center gap-2">
           <code className="flex-1 rounded-lg border bg-muted/40 px-3 py-2 font-mono text-sm break-all">
-            {fullKey ?? (shown || "No key yet — generate one below.")}
+            {fullKey ?? (shown || "No key yet. Generate one below.")}
           </code>
           {!fullKey && (
             <Button
@@ -155,7 +155,7 @@ console.log(json.order); // the created PASSPORT order`
         )}
         {fullKey && (
           <p className="text-sm font-medium text-emerald-700">
-            New key generated — the full key is shown once above. Copy it now;
+            New key generated Not set the full key is shown once above. Copy it now;
             it can only be replaced, not retrieved, later.
           </p>
         )}

@@ -59,7 +59,7 @@ export default function ShopAdminClient({
             Fulfillment queue
             {/* The count rides in the label rather than in a tinted pill. The
                 button ground is near-black, so an alpha-white pill over it reads
-                as a grey smudge, and a screen reader announces the name anyway —
+                as a grey smudge, and a screen reader announces the name anyway ,
                 the parenthesised number keeps both in step. */}
             {pendingOrders > 0 && <> ({pendingOrders} pending)</>}
           </Button>
@@ -70,7 +70,7 @@ export default function ShopAdminClient({
         <h2 className="text-lg font-semibold">Items</h2>
         {items.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No items yet — add the first one below.
+            No items yet. Add the first one below.
           </p>
         )}
         {items.map((item) => (

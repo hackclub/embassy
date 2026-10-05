@@ -20,7 +20,7 @@ function lapseNotice(status: string): string {
     case "already_linked":
       return "That Lapse account is already linked to another maker.";
     case "unconfigured":
-      return "Lapse linking is not set up in this environment yet — the keys are still placeholders.";
+      return "Lapse linking is not set up in this environment yet. The keys are still placeholders.";
     default:
       return "Try connecting Lapse again.";
   }
@@ -105,8 +105,8 @@ export default async function MeHome({
           </p>
           <p className="text-sm text-govuk-black">
             {awaitingTitles.length === 1
-              ? `“${awaitingTitles[0]}” came back from the reviewer. Their note is on the ticket — have a read.`
-              : `${awaitingTitles.length} projects came back from the reviewer. Their notes are on the tickets — have a read.`}
+              ? `“${awaitingTitles[0]}” came back from the reviewer. Their note is on the ticket, have a read.`
+              : `${awaitingTitles.length} projects came back from the reviewer. Their notes are on the tickets, have a read.`}
           </p>
         </div>
       )}

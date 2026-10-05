@@ -137,7 +137,7 @@ export default async function AdminYSWSDetailPage({
                       />
                     ),
                   },
-                  { label: "Org", value: ysws.org?.name ?? "—" },
+                  { label: "Org", value: ysws.org?.name ?? "Not set" },
                   {
                     label: "Slug",
                     value: (
@@ -152,7 +152,7 @@ export default async function AdminYSWSDetailPage({
                           ? ysws.apiKeyDisplay || "••••"
                           : ysws.apiKeyDisplay
                             ? "wom_" + "•".repeat(24)
-                            : "—"}
+                            : "Not set"}
                       </span>
                     ),
                   },
@@ -185,7 +185,7 @@ export default async function AdminYSWSDetailPage({
                       key: "email",
                       header: "Email",
                       render: (m: (typeof organizerRows)[number]) =>
-                        m.user.email ?? "—",
+                        m.user.email ?? "Not set",
                     },
                     {
                       key: "role",
@@ -201,7 +201,7 @@ export default async function AdminYSWSDetailPage({
                       key: "org",
                       header: "Org",
                       render: (m: (typeof organizerRows)[number]) =>
-                        m.org?.name ?? "—",
+                        m.org?.name ?? "Not set",
                     },
                   ]}
                   data={organizerRows}
@@ -240,7 +240,7 @@ export default async function AdminYSWSDetailPage({
                     // A recipient name is PII, and this is a scalar column on
                     // the order, so the select above could not withhold it.
                     render: (o: (typeof ysws.orders)[number]) =>
-                      redactForRole(o.recipientName, canViewPII) ?? "—",
+                      redactForRole(o.recipientName, canViewPII) ?? "Not set",
                   },
                   {
                     key: "state",

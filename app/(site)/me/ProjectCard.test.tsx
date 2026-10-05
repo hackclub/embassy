@@ -83,7 +83,7 @@ const LONG_NOTE = [
   "The build log is good. Three things before this can be approved.",
   "",
   "1. There is no README, and the guidelines want one.",
-  "2. The demo link 404s for me — check the deploy.",
+  "2. The demo link 404s for me, check the deploy.",
   "3. The hours look inflated against the commit dates.",
   "",
   "None of this is fatal. Fix it, send it again, and I will re-read it.",
@@ -110,7 +110,7 @@ describe("the page envelope", () => {
     expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toMatch(/me-envelope-count[^>]*>2</);
     expect(html).toContain(
-      "2 messages: Kyoumi — Not sent for review; Setsuna — Changes requested — what the reviewer wrote",
+      "2 messages: Kyoumi: Not sent for review; Setsuna: Changes requested: what the reviewer wrote",
     );
   });
 
@@ -127,7 +127,7 @@ describe("the page envelope", () => {
 
   it("uses the singular for one message", () => {
     expect(noticeSummary(collectAllNotices([project({ ariSendError: "x" })]))).toContain(
-      "1 message: Kyoumi — Not sent for review",
+      "1 message: Kyoumi: Not sent for review",
     );
   });
 });
@@ -258,7 +258,7 @@ describe("the notice model", () => {
   it("still files a decision the reviewer left no note on", () => {
     const notices = collectNotices(project({ submissionStatus: "REJECTED" }));
     expect(notices).toHaveLength(1);
-    expect(notices[0]!.head).toBe("Rejected — no note left");
+    expect(notices[0]!.head).toBe("Rejected: no note left");
   });
 
   it("orders faults before the decision", () => {

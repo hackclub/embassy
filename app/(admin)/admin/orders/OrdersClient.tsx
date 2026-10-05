@@ -78,7 +78,7 @@ const COLUMNS = [
         className="block max-w-56 truncate text-sm text-muted-foreground"
         title={o.recipientEmail ?? undefined}
       >
-        {o.recipientEmail ?? "—"}
+        {o.recipientEmail ?? "Not set"}
       </span>
     ),
   },
@@ -114,11 +114,6 @@ export default function AdminOrdersClient({
 }: {
   initialOrders: OrderRow[];
   initialYswses: { id: string; name: string }[];
-  /**
-   * Whether the caller may see recipient legal names. `recipientName` arrives
-   * null for anyone else, so this only drives the search placeholder and the
-   * fallback label — the value itself was already withheld by the server query.
-   */
   canViewPII: boolean;
 }) {
   const [search, setSearch] = useState("");

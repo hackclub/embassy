@@ -279,7 +279,7 @@ export default async function DashboardPage({
             subtitle: o.recipientEmail ?? undefined,
             meta: dateLabel(o.createdAt.toISOString()),
           }))}
-          emptyText="All clear — nothing waiting on you."
+          emptyText="All clear. Nothing is waiting on you."
         />
       </div>
 

@@ -36,7 +36,7 @@ export default function OrderEditForm({
         description={
           canViewName
             ? undefined
-            : "Withheld — a recipient's legal name can only be viewed and changed by a superadmin. Saving will leave it unchanged."
+            : "Withheld. A recipient's legal name can only be viewed and changed by a superadmin. Saving will leave it unchanged."
         }
       >
         <Input

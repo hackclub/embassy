@@ -178,7 +178,7 @@ export default async function AdminOrderDetailPage({
                         {orderUser.name ?? orderUser.email}
                       </Link>
                     ) : (
-                      "—"
+                      "Not set"
                     ),
                   },
                   {
@@ -277,8 +277,8 @@ export default async function AdminOrderDetailPage({
             <CardContent>
               <DescriptionList
                 items={[
-                  { label: "Name", value: recipientNameForDisplay ?? "—" },
-                  { label: "Email", value: order.recipientEmail ?? "—" },
+                  { label: "Name", value: recipientNameForDisplay ?? "Not set" },
+                  { label: "Email", value: order.recipientEmail ?? "Not set" },
                   ...(order.recipientUserId
                     ? [
                         {
@@ -349,31 +349,31 @@ export default async function AdminOrderDetailPage({
                         key: "trackingNumber",
                         header: "Tracking",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.trackingNumber ?? "—",
+                          s.trackingNumber ?? "Not set",
                       },
                       {
                         key: "carrier",
                         header: "Carrier",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.carrier ?? "—",
+                          s.carrier ?? "Not set",
                       },
                       {
                         key: "status",
                         header: "Status",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.status ?? "—",
+                          s.status ?? "Not set",
                       },
                       {
                         key: "shippedAt",
                         header: "Shipped",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.shippedAt ? dateLabel(s.shippedAt) : "—",
+                          s.shippedAt ? dateLabel(s.shippedAt) : "Not set",
                       },
                       {
                         key: "deliveredAt",
                         header: "Delivered",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.deliveredAt ? dateLabel(s.deliveredAt) : "—",
+                          s.deliveredAt ? dateLabel(s.deliveredAt) : "Not set",
                       },
                     ]}
                     data={order.shipments}
@@ -425,7 +425,7 @@ export default async function AdminOrderDetailPage({
                             {e.actor.slice(0, 8)}…
                           </span>
                           <span className="block text-xs text-muted-foreground">
-                            {e.actorType ?? "—"}
+                            {e.actorType ?? "Not set"}
                           </span>
                         </>
                       ),
@@ -434,7 +434,7 @@ export default async function AdminOrderDetailPage({
                       key: "description",
                       header: "Details",
                       render: (e: (typeof order.events)[number]) =>
-                        e.description ?? "—",
+                        e.description ?? "Not set",
                     },
                   ]}
                   data={order.events}

@@ -236,7 +236,7 @@ function DrawerBody({
             <p className="flex-1 text-sm text-muted-foreground">
               {isSuperadmin
                 ? "No address on file. Confirm delivery details with the buyer."
-                : "Withheld — a buyer's home address is only visible to superadmins. Ask a superadmin to confirm delivery details."}
+                : "Withheld. A buyer's home address is only visible to superadmins. Ask a superadmin to confirm delivery details."}
             </p>
           )}
         </div>

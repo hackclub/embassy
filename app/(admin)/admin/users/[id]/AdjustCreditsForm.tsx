@@ -39,7 +39,7 @@ export default function AdjustCreditsForm({
     const amount = parseAmount(typeof raw === "string" ? raw : "");
     if (amount === null) {
       setAmountError(
-        "Enter a whole number — positive to add credits, negative to remove them.",
+        "Enter a whole number. Positive to add credits, negative to remove them.",
       );
       return;
     }
@@ -143,8 +143,8 @@ export default function AdjustCreditsForm({
         // common case, and making that type a number is how a confirmation step
         // gets reflexively dismissed.
         typeToConfirm={removing ? String(delta) : undefined}
-        // `adjustCreditsAction` is not idempotent — its own comment in `admin.ts`
-        // warns that a retry double-applies it — so confirming re-submits this
+        // `adjustCreditsAction` is not idempotent. Its own comment in `admin.ts`
+        // warns that a retry double-applies it Not set so confirming re-submits this
         // form rather than calling the action from a second handler.
         onConfirm={() => formRef.current?.requestSubmit()}
       />

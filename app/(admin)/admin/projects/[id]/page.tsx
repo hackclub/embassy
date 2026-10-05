@@ -30,7 +30,7 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 }
 
 function ExternalLink({ href, label }: { href: string | null; label: string }) {
-  if (!href) return <span className="text-muted-foreground">—</span>;
+  if (!href) return <span className="text-muted-foreground">Not set</span>;
   return (
     <a
       href={href}
@@ -149,10 +149,10 @@ export default async function AdminProjectDetailPage({
               </p>
               <dl>
                 <Detail label="Code URL">
-                  <ExternalLink href={project.githubUrl} label={project.githubUrl ?? "—"} />
+                  <ExternalLink href={project.githubUrl} label={project.githubUrl ?? "Not set"} />
                 </Detail>
                 <Detail label="Demo URL">
-                  <ExternalLink href={project.demoUrl} label={project.demoUrl ?? "—"} />
+                  <ExternalLink href={project.demoUrl} label={project.demoUrl ?? "Not set"} />
                 </Detail>
                 <Detail label="Thumbnail">
                   {project.thumbnailUrl ? (
@@ -163,16 +163,16 @@ export default async function AdminProjectDetailPage({
                       className="max-h-32 rounded border-govuk-border"
                     />
                   ) : (
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-muted-foreground">Not set</span>
                   )}
                 </Detail>
                 <Detail label="Hackatime projects">
                   {project.hackatimeProjects.length > 0
                     ? project.hackatimeProjects.join(", ")
-                    : "—"}
+                    : "Not set"}
                 </Detail>
                 <Detail label="AI declaration">
-                  {project.aiDeclaration ?? "—"}
+                  {project.aiDeclaration ?? "Not set"}
                 </Detail>
                 <Detail label="Created">
                   {project.createdAt.toLocaleString("en-GB")}
@@ -217,7 +217,7 @@ export default async function AdminProjectDetailPage({
                       {s.hackatimeHours !== null && (
                         <p className="text-muted-foreground">
                           {s.hackatimeHours}h from{" "}
-                          {s.hackatimeSourceProjects.join(", ") || "—"}
+                          {s.hackatimeSourceProjects.join(", ") || "Not set"}
                           {s.hackatimeSourceStartDate
                             ? ` (since ${s.hackatimeSourceStartDate})`
                             : ""}
@@ -267,8 +267,8 @@ export default async function AdminProjectDetailPage({
                         );
                       })()}
                       {/* A submission that never reached Unified is the normal
-                          case — only an accepted, Ari-approved final is
-                          forwarded — so the resting state is stated as a plain
+                          case Not set only an accepted, Ari-approved final is
+                          forwarded Not set so the resting state is stated as a plain
                           fact, never as a warning. The record id is an
                           Airtable row pointer, not maker PII. */}
                       {!s.unifiedError && (
@@ -355,11 +355,11 @@ export default async function AdminProjectDetailPage({
             </CardHeader>
             <CardContent>
               <dl>
-                <Detail label="Name">{maker.displayName ?? legalName ?? "—"}</Detail>
-                <Detail label="Email">{maker.email ?? "—"}</Detail>
-                <Detail label="Slack ID">{maker.slackId ?? "—"}</Detail>
-                <Detail label="HCA ID">{maker.hcaId ?? "—"}</Detail>
-                <Detail label="Hackatime UID">{maker.hackatimeUid ?? "—"}</Detail>
+                <Detail label="Name">{maker.displayName ?? legalName ?? "Not set"}</Detail>
+                <Detail label="Email">{maker.email ?? "Not set"}</Detail>
+                <Detail label="Slack ID">{maker.slackId ?? "Not set"}</Detail>
+                <Detail label="HCA ID">{maker.hcaId ?? "Not set"}</Detail>
+                <Detail label="Hackatime UID">{maker.hackatimeUid ?? "Not set"}</Detail>
                 <Detail label="Credits">{maker.creditsBalance}</Detail>
                 <Detail label="Joined">
                   {maker.createdAt.toLocaleDateString("en-GB")}

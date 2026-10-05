@@ -334,7 +334,7 @@ export default function QueueTable({
                         {relativeAge(order.createdAt)}
                       </StatusPill>
                     ) : (
-                      <span className="text-sm text-muted-foreground">—</span>
+                      <span className="text-sm text-muted-foreground">Not set</span>
                     )}
                   </TableCell>
                   <TableCell className="py-1">
@@ -344,7 +344,7 @@ export default function QueueTable({
                   </TableCell>
                   <TableCell
                     // Pinned, so it paints over the cells scrolling beneath it
-                    // and therefore over the row's own hover tint — which left a
+                    // and therefore over the row's own hover tint Not set which left a
                     // seam. `group-*` re-tints it in step with the row.
                     className={cn(
                       "sticky right-0 py-1",
@@ -356,7 +356,7 @@ export default function QueueTable({
                   >
                     {order.status === "CANCELLED" ? (
                       <span className="text-xs text-muted-foreground">
-                        {order.cancelledAt ? formatDate(order.cancelledAt) : "—"}
+                        {order.cancelledAt ? formatDate(order.cancelledAt) : "Not set"}
                       </span>
                     ) : (
                       <RowActions
@@ -424,7 +424,7 @@ function SortableHead({
 }
 
 /**
- * `indeterminate` has no JSX attribute — it only exists as a DOM property, so
+ * `indeterminate` has no JSX attribute Not set it only exists as a DOM property, so
  * it has to be assigned through a ref.
  */
 export function SelectionCheckbox({
