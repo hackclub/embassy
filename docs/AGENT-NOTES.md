@@ -237,6 +237,35 @@ The yellow alone is not an indicator.
 
 ---
 
+## The Unified push now writes a real date range per Hackatime project
+
+Committed as `feat(unified): write a real date range per Hackatime project`.
+`docs/ARI-AND-PUSH.md` has the reasoning under the push section; the short
+version is that `Justification - Hackatime Project Name(s) + Date Range(s)`
+now carries `name 7/20/2026-7/22/2026` per project, from
+`GET /api/v1/users/<uid>/projects/details` with explicit `start` and `end`,
+using the maker's own token.
+
+**`lib/unified-push.test.ts` needed fixtures, and anyone touching that file
+should know why.** It mocked `@/lib/prisma` with a `submission` model only.
+It now also mocks `user` and `account`, because `pushFinalSubmission` calls
+`getLinkedAccount` to get the token, and it sets `PII_ENCRYPTION_KEY` in the
+file because the token it hands back is a real AES-GCM envelope. Its fetch stub
+answers `hackatime.hackclub.com` with a projects payload and `api.github.com`
+with `githubStatus`, both resettable per test.
+
+**Do not `mock.module("@/lib/hackatime")` from that file.** I tried it first
+and it broke 20 tests in `lib/hackatime.test.ts`, because `mock.module` is
+process-global in Bun. Same trap as the three suites `docs/TOOLING.md` lists.
+Drive the real module through the fetch stub instead.
+
+**Anyone who stubs `globalThis.fetch` for the push now has to answer the
+Hackatime endpoint.** A stub that answers every non-Airtable host with `{}` gets
+a "no projects array" refusal from the new code, which reads like a Hackatime
+outage rather than a missing fixture.
+
+---
+
 ## Do not use `git checkout --`
 
 Two agents have reached for it today. It restores from `HEAD`, and `HEAD` is not
