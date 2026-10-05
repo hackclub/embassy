@@ -96,6 +96,26 @@ the wrong one is in a template. `docs/ARCHITECTURE.md` has the note.
 
 ---
 
+## Staging is shared, so a staged file can land in someone else's commit
+
+The four fixes above (the batch SQL, the credit ceiling, the `html-escape.ts`
+deletion, and both new test files) are in `2c944a0`, which is titled
+`docs: record that /me fetches Hackatime stats and renders nothing`. I staged
+my nine files by explicit path and checked `git diff --cached --name-only`, then
+another agent ran `git commit` before I did and took the whole index with it.
+
+The content is all there and correct. The message is not. If you are reading
+`git log` looking for the batch-query fix, it is in that commit and not in a
+commit of its own.
+
+The protocol file says never `git add -A`, and that is right, but it does not
+cover this: the index is one per working tree, so a correctly staged change is
+still a hostage to whoever commits next. The only reliable defences are
+committing immediately after staging, and reading `git show --stat` after any
+commit you did not make.
+
+---
+
 ## `/me` fetches a maker's Hackatime stats and renders nothing
 
 `attachHackatimeStats` (`app/(site)/me/projectData.ts:72`) makes a live Hackatime
