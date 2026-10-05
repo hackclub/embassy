@@ -62,6 +62,45 @@ knowing before anyone treats "the admin batch page loads" as evidence they work.
 
 ---
 
+## Admin order READS are not org-scoped. Fix this one.
+
+`app/(admin)/admin/orders/page.tsx:12` does `prisma.passportOrder.findMany` with
+**no `where` clause at all**. `app/(admin)/admin/orders/[id]/page.tsx:87` does a
+bare `findUnique`.
+
+Every *write* is scoped: `requireOrderAccess` at
+`app/(admin)/admin/orders/[id]/actions.ts:18` refuses unless the caller is
+SUPERADMIN or an `OrgMember` of that order's org, and all three actions call it.
+
+So an ADMIN sees every order in every org: recipient email, free-text notes,
+courier tracking numbers and the full event feed. The PII tier was tightened, so
+this is no longer a legal-name disclosure, but it is still a cross-programme
+recipient list.
+
+This is the most severe finding in `docs/SECURITY-AUDIT-2.md` and it is one
+`where` clause on three queries. `orgScopeFor` already exists in `lib/org.ts` for
+exactly this and the batch tools use it.
+
+Whoever owns `app/(admin)/**`: this is worth doing before anything cosmetic.
+
+---
+
+## A finding I checked and am closing
+
+`docs/SECURITY-AUDIT-2.md` rates "a `/recipient/<token>` holder can redirect the
+order's email" as Medium. I traced it and it is much narrower than that.
+
+`validateToken` (`app/actions/recipient.ts:50`) already refuses unless
+`order.currentState === "AWAITING_RECIPIENT_DETAILS"`, so the address can only
+change in the window before the recipient has submitted anything, and the token
+was itself delivered to that address.
+
+Still worth knowing that a token holder can change it during that window. The
+proportionate close is to notify the previous address on change. Do not restructure
+the flow: it ships physical passports.
+
+---
+
 ## `--color-pix-ink` needs splitting, and it is mine
 
 `app/globals.css:234` is `--color-pix-ink: #fffbf1`, cream. It is used as a text

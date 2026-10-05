@@ -331,3 +331,51 @@ remember.
   `mock.module` problem in `CONTEXT.md` section 7. An agent reported 15 failures
   in `/me` from running it bare; with the authoritative command that directory is
   47 pass, 0 fail.
+
+---
+
+## Security audit, refreshed
+
+Full audit with twelve ranked findings: `docs/SECURITY-AUDIT-2.md`. The prior
+`SECURITY_AUDIT_OWASP_2025.md` is dated 2026-10-04 and much has changed since.
+
+### Fixed already, confirmed present
+
+All 59 mutating server actions re-check authorization themselves. There is not
+one that trusts the page that rendered its form. The rate limiter fails closed,
+the webhook body is capped before the HMAC, tokens expire, the PII key is
+required, the dev bypass stopped trusting a client `Host` header,
+`set-superadmin` requires `--email` and `--yes`, all 22 admin pages guard
+themselves, and CI has a SHA-pinned dependency gate. The Ari webhook HMAC was
+checked against the installed SDK source and matches.
+
+### Open, and the one that matters
+
+**Admin order reads are not org-scoped.** `app/(admin)/admin/orders/page.tsx`
+does a `findMany` with no `where` clause; `orders/[id]/page.tsx` does a bare
+`findUnique`. Every write is scoped through `requireOrderAccess`. So an ADMIN
+sees every order in every org: recipient email, notes, courier tracking numbers
+and the event feed. The PII tier is now correct, so this is a cross-programme
+recipient list rather than a name disclosure, but it is real and it is one
+`where` clause on three queries. `orgScopeFor` already exists for this.
+
+**`SUPERADMIN_EMAILS` grants god mode invisibly.** `lib/org.ts` matches on the
+session email while the database role still reads `PARTICIPANT`. So
+`setRoleAction` cannot see the grant and the last-superadmin guard counts a
+smaller population than the one it is protecting. `.env.example` ships two
+publicly-known addresses in that list.
+
+Whether this is exploitable depends on whether HCA will issue an identity for one
+of those addresses, which could not be checked from here.
+
+### Checked and closed
+
+**"A `/recipient/<token>` holder can redirect the order's email"** is rated
+Medium in the audit. I traced it and it is much narrower.
+`validateToken` (`app/actions/recipient.ts:50`) refuses unless the order is
+`AWAITING_RECIPIENT_DETAILS`, so the address can only change in the window before
+the recipient submits anything, and the token was delivered to that address.
+
+Not closing it, because the proportionate fix (notify the previous address on
+change) touches a flow that ships physical passports and is not a call to make
+unattended. Recorded so it is a decision rather than an oversight.
