@@ -4,6 +4,7 @@ import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { fetchWithTimeout } from "@/lib/http";
 import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
+import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
 
 const OPS_TABLE_ID = process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "tblIZnsWz1Tj07Nnv";
 
@@ -236,7 +237,7 @@ export interface UnifiedFinalInput {
   discoveryDetail: string | null;
   hackatimeUid: string | null;
   hackatimeProjects: string[];
-  hackatimeStartDate: string | null;
+  hackatimeRanges: HackatimeRanges | null;
   reviewerHackatimeProjects: string | null;
   technicalFeatures: string | null;
   lapseLinks: string[];
@@ -267,6 +268,66 @@ export function formatDiscovery(
 }
 
 export type UnifiedFields = Record<string, unknown>;
+
+export type HackatimeRange = { first: string; last: string };
+
+export type HackatimeRanges =
+  | { ok: true; ranges: Map<string, HackatimeRange> }
+  | { ok: false; error: string };
+
+const RANGE_COLUMN = "Justification - Hackatime Project Name(s) + Date Range(s)";
+
+function formatUtcDate(value: string): string | null {
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return null;
+  const d = new Date(parsed);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}/${d.getUTCFullYear()}`;
+}
+
+export function formatHackatimeRanges(
+  names: string[],
+  ranges: Map<string, HackatimeRange> | null,
+): { value: string | null; missing: string[] } {
+  const missing: string[] = [];
+  const parts: string[] = [];
+  for (const name of names) {
+    const range = ranges?.get(name);
+    if (!range) {
+      missing.push(name);
+      continue;
+    }
+    const first = formatUtcDate(range.first);
+    const last = formatUtcDate(range.last);
+    if (!first || !last) {
+      missing.push(name);
+      continue;
+    }
+    parts.push(`${name} ${first}-${last}`);
+  }
+  return missing.length > 0 ? { value: null, missing } : { value: parts.join(", "), missing };
+}
+
+export function buildHackatimeRangeValue(
+  names: string[],
+  result: HackatimeRanges | null,
+): { ok: true; value: string } | { ok: false; error: string } {
+  if (result && !result.ok) return { ok: false, error: result.error };
+  const formatted = formatHackatimeRanges(names, result?.ok ? result.ranges : null);
+  if (formatted.value === null) {
+    return {
+      ok: false,
+      error:
+        `Hackatime did not return a date range for ${formatted.missing.join(", ")}, so this ` +
+        `submission cannot go to Unified. The ${RANGE_COLUMN} column asks for one entry per ` +
+        `project with its own start and end, and the push will not write a bare name list or ` +
+        `the tracking start date in place of a missing end, because a spot-checker verifies ` +
+        `those dates against Hackatime and a wrong one is a rejection with our name on it. ` +
+        `Check that the project is not archived and that the name matches exactly, then ` +
+        `re-run the push.`,
+    };
+  }
+  return { ok: true, value: formatted.value };
+}
 
 export async function checkCodeUrlPublic(
   raw: string,
@@ -425,13 +486,17 @@ export function buildUnifiedFields(
     Description: input.description,
     Screenshot: [{ url: input.screenshotUrl, filename: screenshot.filename }],
   };
-  if (input.hackatimeProjects.length > 0 || !isBlank(input.reviewerHackatimeProjects)) {
-    fields["Justification - Hackatime Project Name(s) + Date Range(s)"] =
-      !isBlank(input.reviewerHackatimeProjects)
-        ? input.reviewerHackatimeProjects!.trim()
-        : input.hackatimeStartDate
-        ? `${input.hackatimeProjects.join(", ")} (tracking since ${input.hackatimeStartDate})`
-        : input.hackatimeProjects.join(", ");
+  const hackatimeNames = [...new Set(input.hackatimeProjects.map((n) => n.trim()).filter(Boolean))];
+  if (hackatimeNames.length > 0 || !isBlank(input.reviewerHackatimeProjects)) {
+    let value: string;
+    if (!isBlank(input.reviewerHackatimeProjects)) {
+      value = input.reviewerHackatimeProjects!.trim();
+    } else {
+      const range = buildHackatimeRangeValue(hackatimeNames, input.hackatimeRanges);
+      if (!range.ok) return { ok: false, error: range.error };
+      value = range.value;
+    }
+    fields[RANGE_COLUMN] = value;
   }
   if (!isBlank(input.hackatimeUid)) {
     fields["Justification - Submitter Hackatime ID"] = input.hackatimeUid;
@@ -592,6 +657,37 @@ export async function pushFinalSubmission(
     }
   };
 
+  const readHackatimeRanges = async (): Promise<HackatimeRanges | null> => {
+    if (!isBlank(submission.ariHackatimeProjects)) return null;
+    const uid = submission.hackatimeSourceUid;
+    const startDate = submission.hackatimeSourceStartDate;
+    const projects = submission.hackatimeSourceProjects.filter(Boolean);
+    if (!uid || !startDate || projects.length === 0) return null;
+    let token: string | null = null;
+    try {
+      const linked = await getLinkedAccount(submission.userId);
+      token = linked?.accessToken ?? null;
+    } catch {
+    }
+    if (!token) {
+      return {
+        ok: false,
+        error:
+          `Hackatime gave us no date range for ${projects.join(", ")} because this maker's ` +
+          `Hackatime token could not be read, so "Justification - Hackatime Project Name(s) + ` +
+          `Date Range(s)" cannot be written honestly. Re-link Hackatime from the maker's ` +
+          `profile page, then re-run the push. Do not fill the column by hand, the next push ` +
+          `refuses on the same gap.`,
+      };
+    }
+    return fetchProjectDateRanges(token, uid, projects, startDate);
+  };
+
+  const [hackatimeRanges, ageOverride] = await Promise.all([
+    readHackatimeRanges(),
+    readAgeOverride(),
+  ]);
+
   const input = {
     email: submission.user.email,
     firstName: maker.firstName,
@@ -613,14 +709,14 @@ export async function pushFinalSubmission(
     discoveryDetail: submission.user.discoveryDetail,
     hackatimeUid: submission.hackatimeSourceUid,
     hackatimeProjects: submission.hackatimeSourceProjects,
-    hackatimeStartDate: submission.hackatimeSourceStartDate,
+    hackatimeRanges,
     reviewerHackatimeProjects: submission.ariHackatimeProjects,
     technicalFeatures: submission.ariTechnicalFeatures,
     lapseLinks: lapseLinksFromJournals(submission.project?.journalEntries ?? []),
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
     yswsEligible: submission.user.yswsEligible,
-    ageOverrideJustification: await readAgeOverride(),
+    ageOverrideJustification: ageOverride,
   };
   const built = buildUnifiedFields(input);
   if (!built.ok) {

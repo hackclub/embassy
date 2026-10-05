@@ -41,7 +41,12 @@ const base: UnifiedFinalInput = {
   discoveryDetail: null,
   hackatimeUid: "12345",
   hackatimeProjects: ["demo"],
-  hackatimeStartDate: "2026-06-01",
+  hackatimeRanges: {
+    ok: true,
+    ranges: new Map([
+      ["demo", { first: "2026-07-20T09:00:00Z", last: "2026-07-22T23:59:00Z" }],
+    ]),
+  },
   reviewerHackatimeProjects: null,
   technicalFeatures:
     "Raytracer written from scratch in C++ with a BVH, a physically based " +
@@ -207,13 +212,95 @@ describe("buildUnifiedFields", () => {
     );
   });
 
-  it("falls back to our own Hackatime project line when the reviewer sent none", () => {
+  it("builds one date range per project when the reviewer sent none", () => {
     const r = buildUnifiedFields({ ...base, reviewerHackatimeProjects: "  " });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
-      "demo (tracking since 2026-06-01)",
+      "demo 7/20/2026-7/22/2026",
     );
+  });
+
+  it("writes a range for every project rather than one date for all of them", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      hackatimeProjects: ["demo", "demo-2"],
+      hackatimeRanges: {
+        ok: true,
+        ranges: new Map([
+          ["demo", { first: "2026-07-20T09:00:00Z", last: "2026-07-22T23:59:00Z" }],
+          ["demo-2", { first: "2026-07-21T01:00:00Z", last: "2026-07-23T12:00:00Z" }],
+        ]),
+      },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+      "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+    );
+  });
+
+  it("refuses rather than write a bare name list when Hackatime gave no range", () => {
+    for (const blank of [null, { ok: true, ranges: new Map() }]) {
+      const r = buildUnifiedFields({
+        ...base,
+        hackatimeRanges: blank as UnifiedFinalInput["hackatimeRanges"],
+      });
+      expect(r.ok).toBe(false);
+      if (r.ok) continue;
+      expect(r.error).toContain("demo");
+      expect(r.error).toContain(
+        "Justification - Hackatime Project Name(s) + Date Range(s)",
+      );
+    }
+  });
+
+  it("refuses when only some of the claimed projects came back", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      hackatimeProjects: ["demo", "demo-2"],
+      hackatimeRanges: {
+        ok: true,
+        ranges: new Map([
+          ["demo", { first: "2026-07-20T09:00:00Z", last: "2026-07-22T23:59:00Z" }],
+        ]),
+      },
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("demo-2");
+  });
+
+  it("passes the Hackatime lookup failure through rather than degrading to a name list", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      hackatimeRanges: {
+        ok: false,
+        error: "GET https://hackatime.hackclub.com/api/v1/users/12345/projects/details answered 500",
+      },
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("projects/details");
+    expect(r.error).toContain("500");
+  });
+
+  it("lets the reviewer's line through even when Hackatime could not be read", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      hackatimeRanges: { ok: false, error: "unreachable" },
+      reviewerHackatimeProjects: "demo 7/20/2026-7/22/2026",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+      "demo 7/20/2026-7/22/2026",
+    );
+  });
+
+  it("never emits a bare name list for the column, whatever the input", () => {
+    const r = buildUnifiedFields({ ...base, hackatimeRanges: null });
+    expect(r.ok).toBe(false);
   });
 
   it("writes only the columns this program owns, and nothing else", () => {

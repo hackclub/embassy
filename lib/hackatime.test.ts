@@ -1,0 +1,306 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { fetchProjectDateRanges } from "./hackatime";
+import { formatHackatimeRanges } from "./unified";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+const ENDPOINT =
+  "https://hackatime.hackclub.com/api/v1/users/12345/projects/details";
+const NOW = new Date("2026-10-06T12:00:00.000Z");
+
+let seenUrl = "";
+
+function respondWith(body: unknown, status = 200): void {
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    seenUrl = typeof input === "string" ? input : String(input);
+    return new Response(status === 200 ? JSON.stringify(body) : "", { status });
+  }) as unknown as typeof fetch;
+}
+
+function respondWithRaw(body: string): void {
+  globalThis.fetch = (async () => new Response(body, { status: 200 })) as unknown as typeof fetch;
+}
+
+const lookup = (projects: string[], startDate = "2026-06-01") =>
+  fetchProjectDateRanges("token", "12345", projects, startDate, NOW);
+
+describe("fetchProjectDateRanges", () => {
+  it("reads a range for every claimed project", async () => {
+    respondWith({
+      projects: [
+        {
+          name: "hackatime-project",
+          first_heartbeat: "2026-07-20T09:00:00Z",
+          last_heartbeat: "2026-07-22T23:59:00Z",
+        },
+        {
+          name: "hackatime-project-2",
+          first_heartbeat: "2026-07-21T01:00:00Z",
+          last_heartbeat: "2026-07-23T12:00:00Z",
+        },
+      ],
+    });
+    const r = await lookup(["hackatime-project", "hackatime-project-2"]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.ranges.get("hackatime-project")).toEqual({
+      first: "2026-07-20T09:00:00Z",
+      last: "2026-07-22T23:59:00Z",
+    });
+  });
+
+  it("asks Hackatime for the window, because omitting it reports a first date a year late", async () => {
+    respondWith({ projects: [] });
+    await lookup(["demo"]);
+    const sent = new URL(seenUrl);
+    expect(`${sent.origin}${sent.pathname}`).toBe(ENDPOINT);
+    expect(sent.searchParams.get("start")).toBe("2026-06-01T00:00:00.000Z");
+    expect(sent.searchParams.get("end")).toBe("2026-10-06T12:00:00.000Z");
+    expect(sent.searchParams.get("projects")).toBe("demo");
+  });
+
+  it("normalises a full ISO start date to the same instant", async () => {
+    respondWith({ projects: [] });
+    await lookup(["demo"], "2026-06-01T09:30:00Z");
+    expect(new URL(seenUrl).searchParams.get("start")).toBe("2026-06-01T09:30:00.000Z");
+  });
+
+  it("sends the maker's own token, and asks for the named projects", async () => {
+    let sentInit: RequestInit | undefined;
+    globalThis.fetch = (async (input: string, init?: RequestInit) => {
+      seenUrl = input;
+      sentInit = init;
+      return new Response(JSON.stringify({ projects: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await lookup(["one", "two"]);
+    const headers = sentInit?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer token");
+    expect(new URL(seenUrl).searchParams.get("projects")).toBe("one,two");
+  });
+
+  it("lists every project in one call, urlencoded", async () => {
+    respondWith({ projects: [] });
+    await lookup(["arcane.fallout", "a b"]);
+    expect(seenUrl).toContain("projects=arcane.fallout%2Ca+b");
+  });
+
+  it("refuses a project with no first_heartbeat, and says which", async () => {
+    respondWith({
+      projects: [
+        {
+          name: "hackatime-project",
+          first_heartbeat: null,
+          last_heartbeat: "2026-07-22T23:59:00Z",
+        },
+      ],
+    });
+    const r = await lookup(["hackatime-project"]);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("hackatime-project");
+    expect(r.error).toContain("first_heartbeat");
+    expect(r.error).toContain(ENDPOINT);
+  });
+
+  it("refuses a project with no last_heartbeat rather than borrowing the end", async () => {
+    respondWith({
+      projects: [
+        {
+          name: "demo",
+          first_heartbeat: "2026-07-20T09:00:00Z",
+          last_heartbeat: null,
+        },
+      ],
+    });
+    const r = await lookup(["demo"]);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("last_heartbeat");
+    expect(r.error).toContain("demo");
+  });
+
+  it("refuses a project absent from the response, and says which", async () => {
+    respondWith({
+      projects: [
+        {
+          name: "hackatime-project",
+          first_heartbeat: "2026-07-20T09:00:00Z",
+          last_heartbeat: "2026-07-22T23:59:00Z",
+        },
+      ],
+    });
+    const r = await lookup(["hackatime-project", "hackatime-project-2"]);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("hackatime-project-2");
+    expect(r.error).toContain("was not in the response");
+  });
+
+  it("refuses an unparseable heartbeat rather than formatting a guess", async () => {
+    respondWith({
+      projects: [
+        { name: "demo", first_heartbeat: "20/07/2026", last_heartbeat: "2026-07-22T00:00:00Z" },
+      ],
+    });
+    const r = await lookup(["demo"]);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("20/07/2026");
+  });
+
+  it("refuses a body with no projects array, naming the endpoint", async () => {
+    respondWith({ data: { projects: [] } });
+    const r = await lookup(["demo"]);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain(ENDPOINT);
+    expect(r.error).toContain("projects");
+  });
+
+  it("refuses a body that is not an object", async () => {
+    respondWith(["demo"]);
+    const r = await lookup(["demo"]);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain(ENDPOINT);
+  });
+
+  it("refuses a 200 that is not JSON", async () => {
+    respondWithRaw("<html>maintenance</html>");
+    const r = await lookup(["demo"]);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("not JSON");
+    expect(r.error).toContain(ENDPOINT);
+  });
+
+  it("refuses a non-200 and reports the status", async () => {
+    for (const status of [401, 403, 404, 500]) {
+      respondWith({}, status);
+      const r = await lookup(["demo"]);
+      expect(r.ok).toBe(false);
+      if (r.ok) continue;
+      expect(r.error).toContain(String(status));
+      expect(r.error).toContain(ENDPOINT);
+    }
+  });
+
+  it("refuses when the network fails", async () => {
+    globalThis.fetch = (async () => {
+      throw new Error("ECONNRESET");
+    }) as unknown as typeof fetch;
+    const r = await lookup(["demo"]);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("could not be reached");
+  });
+
+  it("refuses a start date that is not a date", async () => {
+    const r = await lookup(["demo"], "not-a-date");
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("not-a-date");
+  });
+
+  it("needs no call when there is nothing to look up", async () => {
+    globalThis.fetch = (async () => {
+      throw new Error("should not be called");
+    }) as unknown as typeof fetch;
+    const r = await lookup(["  ", ""]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.ranges.size).toBe(0);
+  });
+});
+
+describe("Hackatime ranges into the Airtable column format", () => {
+  it("writes the format the base describes, one range per project", async () => {
+    respondWith({
+      projects: [
+        {
+          name: "hackatime-project",
+          first_heartbeat: "2026-07-20T09:00:00Z",
+          last_heartbeat: "2026-07-22T23:59:00Z",
+        },
+        {
+          name: "hackatime-project-2",
+          first_heartbeat: "2026-07-21T01:00:00Z",
+          last_heartbeat: "2026-07-23T12:00:00Z",
+        },
+      ],
+    });
+    const r = await lookup(["hackatime-project", "hackatime-project-2"]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const formatted = formatHackatimeRanges(
+      ["hackatime-project", "hackatime-project-2"],
+      r.ranges,
+    );
+    expect(formatted.value).toBe(
+      "hackatime-project 7/20/2026-7/22/2026, hackatime-project-2 7/21/2026-7/23/2026",
+    );
+    expect(formatted.missing).toEqual([]);
+  });
+
+  it("strips leading zeros, so 7/2/2026 and not 07/02/2026", async () => {
+    respondWith({
+      projects: [
+        { name: "demo", first_heartbeat: "2026-07-02T00:00:00Z", last_heartbeat: "2026-09-04T00:00:00Z" },
+      ],
+    });
+    const r = await lookup(["demo"]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(
+      formatHackatimeRanges(["demo"], r.ranges).value,
+    ).toBe("demo 7/2/2026-9/4/2026");
+  });
+
+  it("reads a single-day range as one date on both sides", async () => {
+    respondWith({
+      projects: [
+        { name: "demo", first_heartbeat: "2026-07-20T09:00:00Z", last_heartbeat: "2026-07-20T21:00:00Z" },
+      ],
+    });
+    const r = await lookup(["demo"]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(formatHackatimeRanges(["demo"], r.ranges).value).toBe(
+      "demo 7/20/2026-7/20/2026",
+    );
+  });
+
+  it("carries a range across a year boundary", async () => {
+    respondWith({
+      projects: [
+        { name: "demo", first_heartbeat: "2025-12-30T00:00:00Z", last_heartbeat: "2026-01-02T00:00:00Z" },
+      ],
+    });
+    const r = await lookup(["demo"]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(formatHackatimeRanges(["demo"], r.ranges).value).toBe(
+      "demo 12/30/2025-1/2/2026",
+    );
+  });
+
+  it("converts an explicit offset to UTC rather than guessing a zone", () => {
+    const formatted = formatHackatimeRanges(
+      ["demo"],
+      new Map([["demo", { first: "2026-07-20T20:00:00-05:00", last: "2026-07-21T02:00:00-05:00" }]]),
+    );
+    expect(formatted.value).toBe("demo 7/21/2026-7/21/2026");
+  });
+
+  it("names a project it has no range for instead of writing a bare name", () => {
+    const formatted = formatHackatimeRanges(
+      ["demo", "other"],
+      new Map([["other", { first: "2026-07-20T00:00:00Z", last: "2026-07-21T00:00:00Z" }]]),
+    );
+    expect(formatted.value).toBeNull();
+    expect(formatted.missing).toEqual(["demo"]);
+  });
+});

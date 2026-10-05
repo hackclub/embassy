@@ -221,7 +221,7 @@ both nullable, both written from the review event:
 | Column | From | Why we keep it |
 | --- | --- | --- |
 | `ariTechnicalFeatures` | `review.justification.technical_features` | The reviewer's own words for `Justification - Specific Technical Features`, the column the Unified push used to leave empty and now refuses to leave empty. |
-| `ariHackatimeProjects` | `review.justification.hackatime_projects` | The reviewer's reading of which Hackatime projects back the award. The base's column description asks for a date range per project and we record one start date for all of them, so the reviewer's line is preferred over ours. |
+| `ariHackatimeProjects` | `review.justification.hackatime_projects` | The reviewer's reading of which Hackatime projects back the award. The reviewer's line is preferred over ours, because the reviewer's line is evidence rather than a derivation. Ours, since the per-project ranges landed, is the same shape the base asks for, so the preference is now a choice between two readings of the same work rather than between a good value and a bare name list. |
 
 The other eight keys in that block (`hackatime_user_id`, `lapse_links`,
 `deflation_reason`, `time_evidence`, `supporting_evidence`, `hours_reasoning`,
@@ -254,9 +254,11 @@ that caused it.
 the justification block, and Ari's own docs are behind the Hack Club Auth wall.
 The value is stored and written verbatim, on the reading that a reviewer typed it
 into a box labelled for this purpose. If it turns out to be a bare
-comma-separated list of names, the column loses the tracking start date we used
-to send and we should fall back to our own value. Check one real approval before
-trusting it.
+comma-separated list of names, the column loses the date ranges and we should
+fall back to our own value. That fallback is cheaper now than it used to be, and
+there is a test for it: when the reviewer sent nothing, or sent only whitespace,
+the per-project ranges from Hackatime are what ship. Check one real approval
+before trusting it.
 
 ---
 
@@ -407,6 +409,12 @@ to fill an Airtable column for a record that could never go.
    ledger is behind. A different problem from the one above and it gets a
    different message, because it needs the award settled, not a re-review.
 6. **Source triple missing.** As above.
+6a. **No per-project date range from Hackatime.** The one extra Hackatime call,
+    in parallel with the age-override read, when the reviewer sent no line of
+    their own. Every way it can come back short is a refusal rather than a
+    partial value, and the table below says which. Only reached when the source
+    triple is intact, so the uid and start date it needs are already proven
+    present.
 7. **Decrypt the maker's PII**, then `buildUnifiedFields`, which is pure and
    synchronous and refuses on:
    - **Required fields**, all named at once: email, first and last name,
@@ -571,12 +579,95 @@ that only checks the columns we expect to be absent still passes when a new one
 appears, and a new one appearing is how a re-push overwrites a human.
 
 `Justification - Hackatime Project Name(s) + Date Range(s)` prefers
-`Submission.ariHackatimeProjects` and falls back to the value we build:
-`"<names joined by comma> (tracking since <one date>)"`. Our own form does not
-match the base's own description, which asks for a range per project, and the
-real fix needs per-project end dates that we do not record at submit time. Only
-one start date exists, so we cannot shape ours closer without inventing an end
-date, which is worse. Ari's string is the reviewer's, verbatim.
+`Submission.ariHackatimeProjects` and falls back to the value we build from
+Hackatime's own per-project heartbeats. Ari's string is the reviewer's, verbatim,
+and it wins when present.
+
+### What our own value is, and where the dates come from
+
+The base's column description specifies the shape, and we now write exactly it:
+
+```
+hackatime-project 7/20/2026-7/22/2026, hackatime-project-2 7/21/2026-7/23/2026
+```
+
+One entry per project, each with its own start and end, comma separated, `M/D/YYYY`
+with no leading zeros. That format is not ours: Hackatime's own project page
+renders its start date with `%-m/%-d/%Y`, which produces the same `7/20/2026`.
+
+**The dates are UTC.** Both ends come back from Hackatime as UTC timestamps and
+we format them with the UTC getters, so nothing here is shifted by the server's
+timezone. This is stated because a date in a cell with no timezone next to it
+reads as local, and someone spot-checking `7/20/2026` against their own working
+hours will conclude we are a day out when we are not.
+
+### The call
+
+```
+GET https://hackatime.hackclub.com/api/v1/users/{uid}/projects/details
+    ?projects={urlencoded comma-joined names}&start={ISO 8601}&end={ISO 8601}
+Authorization: Bearer {the maker's stored token}
+```
+
+`start` is the submission's `hackatimeSourceStartDate`, widened to midnight UTC
+when it is a bare date. `end` is the moment of the push. Both are mandatory in
+practice: `ProjectStatsQuery` defaults its window to the last year when they are
+omitted, so a project that started in 2024 reports a first heartbeat a year ago
+and we would write a wrong date into the one field whose entire job is to
+evidence the hours. Omitting them fails silently, which is why there is a test
+that asserts on the outgoing request rather than on the result.
+
+One call covers every claimed project. It runs in parallel with the existing
+age-override read inside `pushFinalSubmission`, so it adds no wall clock. It is
+not cached: the end date is the maker's most recent heartbeat and a cached
+answer would be a stale one, which is the failure this change exists to remove.
+
+The maker's own token is what authorises it, so it works even when the maker has
+public Hackatime stats switched off. Archived projects are excluded by the API
+by default, which matches the filter `fetchProjects` already applies.
+
+### It refuses rather than degrades
+
+Anything short of a real range for **every** claimed project stops the push:
+
+| Case | Result |
+| --- | --- |
+| A named project is absent from the response | Refusal naming the project. The same refusal as a null date, for the same reason: there is no range to write and writing something else is a fabrication. |
+| `first_heartbeat` or `last_heartbeat` is null | Refusal naming the project and which of the two is missing. |
+| A heartbeat is not an ISO 8601 timestamp | Refusal quoting what Hackatime sent. |
+| The body has no `projects` array, is not JSON, or is not an object | Refusal naming the endpoint and what arrived instead. |
+| Non-200 | Refusal carrying the status. 404 usually means the stored uid is not the maker's Hackatime id, 401 that the token stopped working. |
+| The token cannot be decrypted or the account is unlinked | Refusal telling the operator to re-link Hackatime. |
+
+Nothing is guessed. A null end date is never filled with the submission's
+tracking start date, and a name list is never written on its own.
+
+**Why refusing is the right behaviour here.** `CONTEXT.md` R1 makes a submitted
+invalid record our liability rather than HQ's. This column is the evidence a
+spot-checker reads to confirm the hours, so a plausible wrong date in it is
+worse than no record at all: a refusal is recoverable by re-running the push,
+and a wrong range is a rejection that names us. The three causes are also
+differently actionable, which is why each refusal says something different: an
+absent project may be archived, misspelled, renamed or too new for Hackatime to
+have reported it yet (a project can take about an hour to appear, per Kavyansh
+Khaitan in `#twisted` ts `1789902306.322329`), where a null heartbeat on a
+project that is present means Hackatime has no usable timestamps for it.
+
+**A project missing from the response is the same failure as one with null
+dates.** It is worth spelling out because they look different in the body. The
+aggregation behind the endpoint is `MIN(time)` and `MAX(time)` over heartbeats
+inside the queried window, so a project with no heartbeat in that window produces
+no row at all rather than a row with two nulls. Absent and null are two encodings
+of one state, and the only honest handling of that state is the same refusal. The
+one thing that differs is the operator's next step, which is why the two messages
+read differently while the outcome does not.
+
+### What this made stricter
+
+The push previously refused only when the source triple was missing entirely.
+Now it also refuses when the maker's Hackatime account cannot be read, because a
+record whose date range came from nowhere is the thing `CONTEXT.md` R1 is about.
+The recovery is the same as any other push failure: fix the cause and re-run.
 
 Never sent: phone, Slack, or anything else unmapped.
 

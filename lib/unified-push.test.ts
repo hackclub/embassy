@@ -12,6 +12,8 @@ let patched: string[];
 let writeFault: ((data: Row) => string | null) | null;
 let claimGate: Promise<void> | null;
 let onClaimBlocked: (() => void) | null;
+let hackatimeRanges: Row | null;
+let githubStatus: number;
 const realFetch = globalThis.fetch;
 
 const user = {
@@ -48,6 +50,12 @@ function matches(row: Row, where: Row = {}): boolean {
 
 function client() {
   return {
+    user: {
+      findUnique: async () => ({ hackatimeUid: "ht-maker", hackatimeTokenEncrypted: hackatimeToken }),
+    },
+    account: {
+      findUnique: async () => null,
+    },
     submission: {
       findUnique: async ({ where }: Row) => {
         const row = submissions.find((s) => matches(s, where));
@@ -76,6 +84,14 @@ const db = client();
 
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 
+const savedToken = process.env.PII_ENCRYPTION_KEY;
+process.env.PII_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+const { encryptPII } = await import("@/lib/encryption");
+const HACKATIME_TOKEN = await encryptPII("maker-token");
+let hackatimeToken: string | null = HACKATIME_TOKEN;
+
+
+
 const { pushFinalSubmission } = await import("@/lib/unified");
 
 const ENV_KEYS = [
@@ -94,12 +110,23 @@ beforeEach(() => {
   writeFault = null;
   claimGate = null;
   onClaimBlocked = null;
+  hackatimeRanges = {
+    projects: [{ name: "source-1", first_heartbeat: "2026-07-20T09:00:00Z", last_heartbeat: "2026-07-22T23:59:00Z" }],
+  };
+  hackatimeToken = HACKATIME_TOKEN;
+  githubStatus = 200;
   process.env.FEATURE_UNIFIED = "true";
   process.env.UNIFIED_AIRTABLE_API_KEY = "test-only-key";
   process.env.UNIFIED_AIRTABLE_BASE_ID = "appTESTBASE";
   process.env.R2_PUBLIC_URL = IMAGE_BASE;
   globalThis.fetch = (async (input: unknown, init?: Row) => {
     const host = String((input as { url?: string })?.url ?? input ?? "");
+    if (/hackatime\.hackclub\.com/.test(host)) {
+      return new Response(JSON.stringify(hackatimeRanges ?? {}), { status: 200 });
+    }
+    if (/api\.github\.com/.test(host)) {
+      return new Response("", { status: githubStatus });
+    }
     if (!/airtable\.com/.test(host)) {
       return new Response(JSON.stringify({}), { status: 200 });
     }
@@ -124,6 +151,8 @@ afterEach(() => {
     if (savedEnv[key] === undefined) delete process.env[key];
     else process.env[key] = savedEnv[key]!;
   }
+  if (savedToken === undefined) delete process.env.PII_ENCRYPTION_KEY;
+  else process.env.PII_ENCRYPTION_KEY = savedToken;
 });
 
 function acceptedRow(overrides: Row = {}): Row {
@@ -192,6 +221,50 @@ test("the reviewer's technical assessment and Hackatime line are the ones that s
   expect(fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
     "source-1 7/20/2026-7/22/2026",
   );
+});
+
+test("with no reviewer line the per-project range comes from Hackatime itself", async () => {
+  submissions.push(acceptedRow());
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  expect(
+    calls[0]!.body.records[0].fields[
+      "Justification - Hackatime Project Name(s) + Date Range(s)"
+    ],
+  ).toBe("source-1 7/20/2026-7/22/2026");
+});
+
+test("a project Hackatime could not date stops the push rather than shipping a name list", async () => {
+  hackatimeRanges = { projects: [] };
+  submissions.push(acceptedRow());
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("source-1");
+  expect(result.error).toContain("projects/details");
+  expect(created).toBe(0);
+});
+
+test("a project whose heartbeats are null stops the push and names it", async () => {
+  hackatimeRanges = {
+    projects: [{ name: "source-1", first_heartbeat: null, last_heartbeat: null }],
+  };
+  submissions.push(acceptedRow());
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("source-1");
+  expect(created).toBe(0);
+});
+
+test("a maker whose Hackatime token is unreadable is told to re-link", async () => {
+  hackatimeToken = null;
+  submissions.push(acceptedRow());
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("Re-link Hackatime");
+  expect(created).toBe(0);
 });
 
 test("an approval Ari sent no technical assessment for never reaches Airtable", async () => {
@@ -349,24 +422,15 @@ describe("revert then re-approve", () => {
 describe("neither a private repository nor a duplicate may reach Unified", () => {
   test("a Code URL that is not publicly readable blocks the push", async () => {
     submissions.push(acceptedRow());
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: unknown) => {
-      const host = String((input as { url?: string })?.url ?? input ?? "");
-      if (!/airtable\.com/.test(host)) return new Response("", { status: 404 });
-      return new Response(JSON.stringify({ records: [{ id: "rec1" }] }), { status: 200 });
-    }) as unknown as typeof fetch;
-    try {
-      const r = await pushFinalSubmission("s1");
-      expect(r.ok).toBe(false);
-      if (!r.ok) {
-        expect(r.error).toContain("not publicly accessible");
-        expect(r.error).toContain("hackclub/demo");
-      }
-      expect(created).toBe(0);
-      expect(row().unifiedError).toContain("not publicly accessible");
-    } finally {
-      globalThis.fetch = realFetch;
+    githubStatus = 404;
+    const r = await pushFinalSubmission("s1");
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toContain("not publicly accessible");
+      expect(r.error).toContain("hackclub/demo");
     }
+    expect(created).toBe(0);
+    expect(row().unifiedError).toContain("not publicly accessible");
   });
 
   test("a duplicate against another YSWS program blocks the push", async () => {
