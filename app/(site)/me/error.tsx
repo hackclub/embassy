@@ -11,6 +11,7 @@ export default function MeError({
   reset: () => void;
 }) {
   useEffect(() => {
+    // eslint-disable-next-line no-console
     console.error("[me] render failed", error);
   }, [error]);
 

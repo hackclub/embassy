@@ -183,20 +183,44 @@ describe("the org predicate is a complete boolean expression", () => {
   test("each statement qualifies the org column inside the predicate", async () => {
     await createPassportBatch(["order-a"], ["org-1"], "apple-pear");
     const create = flatten(queries[0]!.sql);
-    expect(create).toContain('AND ($2::boolean OR "PassportOrder"."orgId" = ANY($3::text[]))');
-    expect(create.endsWith("))")).toBe(true);
+    expect(create).toContain(
+      'AND ($2::boolean OR COALESCE("PassportOrder"."orgId" = ANY($3::text[]), false))',
+    );
 
     await listPassportBatches(["org-1"]);
     const list = flatten(lastQuery());
-    expect(list).toContain('WHERE ($1::boolean OR "po"."orgId" = ANY($2::text[])) GROUP BY');
+    expect(list).toContain(
+      'WHERE ($1::boolean OR COALESCE("po"."orgId" = ANY($2::text[]), false)) GROUP BY',
+    );
 
     await passportOrdersInBatch("batch-1", ["org-1"]);
     const inBatch = flatten(lastQuery());
-    expect(inBatch).toContain('AND ($2::boolean OR "p"."orgId" = ANY($3::text[])) ORDER BY');
+    expect(inBatch).toContain(
+      'AND ($2::boolean OR COALESCE("p"."orgId" = ANY($3::text[]), false)) ORDER BY',
+    );
 
     queries.length = 0;
     await deletePassportBatch("batch-2", ["org-1"]);
-    expect(flatten(queries[0]!.sql)).toContain('AND NOT (($2::boolean OR "p"."orgId" = ANY($3::text[])))');
+    expect(flatten(queries[0]!.sql)).toContain(
+      'AND NOT (($2::boolean OR COALESCE("p"."orgId" = ANY($3::text[]), false)))',
+    );
+  });
+
+  test("a NULL orgId cannot slip past the foreign-order check", async () => {
+    // `orgId = ANY(...)` is NULL, not false, when orgId is NULL. So the predicate
+    // was NULL, and NOT NULL is NULL, which no WHERE clause treats as true. A row
+    // with a NULL orgId was therefore invisible to the one guard in this file
+    // written to fail closed, and deletePassportBatch would have released it.
+    // orgId is NOT NULL in the schema today, so this could not fire, but the guard
+    // has to be right rather than accidentally right.
+    await createPassportBatch(["order-a"], ["org-1"], "apple-pear");
+    await listPassportBatches(["org-1"]);
+    await passportOrdersInBatch("batch-1", ["org-1"]);
+    queries.length = 0;
+    await deletePassportBatch("batch-2", ["org-1"]);
+    const sql = flatten(queries[0]!.sql);
+    expect(sql).toContain("COALESCE(");
+    expect(sql).not.toMatch(/OR "[^"]+"\.?"?orgId"? = ANY\(/);
   });
 
   test("no statement references a bare orgId that a join could resolve elsewhere", async () => {

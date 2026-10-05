@@ -13,7 +13,7 @@ export type OrderBatchRow = {
 type PassportOrgIdColumn = '"PassportOrder"."orgId"' | '"p"."orgId"' | '"po"."orgId"';
 
 function scopeFragment(orgs: OrgScope, orgIdColumn: PassportOrgIdColumn) {
-  return Prisma.sql`(${orgs === null}::boolean OR ${Prisma.raw(orgIdColumn)} = ANY(${[...(orgs ?? [])]}::text[]))`;
+  return Prisma.sql`(${orgs === null}::boolean OR COALESCE(${Prisma.raw(orgIdColumn)} = ANY(${[...(orgs ?? [])]}::text[]), false))`;
 }
 
 const BATCH_WORDS = [

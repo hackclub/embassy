@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { addCredits } from "@/lib/services/credits.service";
 import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
+import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 import { readBodyWithLimit, BodyTooLargeError } from "@/lib/http";
@@ -127,9 +128,22 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         }
 
         const creditedHours = approvedHours ?? recordedHours;
+        const overCreditCeiling =
+          Number.isFinite(creditedHours) && creditedHours > MAX_REVIEWABLE_HOURS;
         const credits = creditsForHours(creditedHours);
+        if (overCreditCeiling) {
+          console.warn(
+            `[ari] approval for ${submission.id} carried ${creditedHours}h, above the ` +
+              `${MAX_REVIEWABLE_HOURS}h credit ceiling. Awarded nothing and marked ACCEPTED, ` +
+              `so a human has to award it deliberately.`,
+          );
+        }
 
         const note = event.review.note_to_maker || APPROVED_WITHOUT_NOTE;
+        const ceilingSuffix = overCreditCeiling
+          ? ` ${round(creditedHours)}h was above our ${MAX_REVIEWABLE_HOURS}h ceiling for a single ` +
+            `award, so no credits were paid automatically. An admin will sort this out with you.`
+          : "";
         const deflated =
           approvedHours != null && Math.abs(approvedHours - recordedHours) >= 0.05;
         const unexplainedDeflation =
@@ -139,8 +153,8 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
               unexplainedDeflation
                 ? " The reviewer didn't say why, so if that looks wrong, ask us and we'll query it."
                 : ""
-            }`
-          : note.slice(0, 2000);
+            }${ceilingSuffix}`
+          : `${note.slice(0, 2000)}${ceilingSuffix}`;
 
         await tx.submission.update({ where: { id: submission.id }, data: {
           ...sync, status: "ACCEPTED", creditsAwarded: credits,
@@ -156,13 +170,18 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         return {
           id: submission.id,
           action: "SUBMISSION_ACCEPTED",
-          description: deflated
+          description: overCreditCeiling
+            ? `Ari approved submission "${submission.title}" with ${round(creditedHours)}h, above the ${MAX_REVIEWABLE_HOURS}h credit ceiling. Marked ACCEPTED and awarded NOTHING, so this needs a human to award it deliberately.`
+            : deflated
             ? `Ari approved submission "${submission.title}" with ${round(approvedHours)}h of ${round(recordedHours)}h tracked${unexplainedDeflation ? " and no stated reason" : ""}`
             : `Ari approved submission "${submission.title}"`,
           afterValue: {
             event: event.event,
             ariId: event.id,
             creditsAwarded: credits,
+            ...(overCreditCeiling
+              ? { overCreditCeiling: true, creditedHours, ceiling: MAX_REVIEWABLE_HOURS }
+              : {}),
             ...(deflated
               ? {
                   recordedHours,
