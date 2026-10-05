@@ -46,50 +46,163 @@ agent at the time.
 
 ---
 
-## 2. `Override Hours Spent` ships blank, which is a fine
+## 2. `EMAIL_PROVIDER` defaults to mailpit, so a misconfigured deploy reports success and sends nothing
 
-Live Airtable record `recWyuviR9b5hBCAD` has the field absent. Spot-check
-verdict #8 is blank required fields.
+`lib/email/send.ts:19`
 
-The full write-up, the three options and a recommendation are in
-`docs/HOURS-POLICY.md`. It needs the owner's decision because it moves money and
-it contradicts a rule that was deliberately written into the code. Nothing has
-been changed.
+`EMAIL_PROVIDER` defaults to `mailpit`. A production deploy that forgets to set
+it delivers to `http://127.0.0.1:8025` and reports success on every send.
+
+`lib/env.ts:259` does check that a provider is configured when `FEATURE_EMAIL` is
+true, but `MAILPIT_URL` always has a default, so the check passes.
+
+This is the one on this list that fails silently in production and looks like it
+worked. A passport order confirmation that never arrives is a support problem
+with no error anywhere.
+
+Related, and worth knowing before anyone edits a template: with
+`EMAIL_PROVIDER=loops`, `lib/email/providers/loops.ts` sends only `email` and
+`dataVariables`. Subject, HTML and text are discarded and the body comes from a
+Loops dashboard template. So a copy change in `email.service.ts` reaches nobody,
+and nothing in the repo would notice.
 
 ---
 
-## 2a. The stuck record carries a minor's identifying details
+## 3. Duplicate order emails can be sent, silently
+
+`EmailDelivery` has `@@unique([orderId, eventType])`. Two paths do not check it.
+
+`deliverOrderEmail` guards `shipped` and `delivered` with a `findFirst`, but not
+`created` or `details`. `app/actions/org.ts:365` and `app/actions/recipient.ts:350`
+can both fire `details` for the same order, and `app/actions/org.ts` has two
+separate `created` call sites.
+
+On a second call the provider send succeeds, then `prisma.emailDelivery.create`
+throws the unique violation. `sendEmail` catches that, tries to write a `failed`
+row, that throws the same violation, and the bare `catch` swallows it. The
+function returns `{ok: false}`, the log records nothing useful, and the recipient
+has had two emails.
+
+Fix is to make the guard cover every event type, and to catch the unique
+violation on the insert rather than relying on the pre-check.
+
+---
+
+## 4. The credit ceiling permits a million credits in one award
+
+`lib/helpers.ts`, `creditsForHours`
+
+```ts
+return Math.floor(Math.min(Math.max(hours, 0), MAX_REVIEWABLE_HOURS) * CREDITS_PER_HOUR);
+```
+
+`MAX_REVIEWABLE_HOURS` is `100_000` (`lib/constants.ts:172`) and
+`CREDITS_PER_HOUR` is `10` (`lib/constants.ts:14`). So the clamp that exists to
+stop an inflated hours figure allows `1_000_000` credits.
+
+Where the number comes from: `app/api/webhooks/ari/route.ts:130` calls
+`creditsForHours(creditedHours)`, where `creditedHours` is
+`event.review.approved_hours` straight off the webhook, falling back to the
+recorded Hackatime total.
+
+Why it is not an emergency: the webhook is authenticated with the Ari SDK's
+constant-time HMAC, so a maker cannot reach this. It would take a bug at Ari, or
+someone holding the shared secret.
+
+Why it is still wrong: the clamp's stated purpose is to stop an inflated value
+throwing inside the Ari transaction and rolling back the delivery receipt so Ari
+retries the same approval forever. A ceiling of `100_000` does not serve that
+purpose either. It is high enough that it does not bound the payout it was
+introduced to bound.
+
+What I would do: pick a ceiling that means something for this program and record
+the reasoning in `DECISIONS.md`. A gap year is 8760 hours, so something in the
+low thousands covers a legitimate outlier with room to spare. Separately, decide
+whether a figure above the ceiling should clamp silently or refuse the award,
+because clamping silently pays the maximum for a nonsense number and refusing
+leaves the submission stuck.
+
+---
+
+## 5. The pushed record has no screenshot, and it is required
 
 `recWyuviR9b5hBCAD`, the only record in the YSWS Project Submission table.
 
-Its date of birth puts its author at 16. The record carries a full name, a home
-address and that date of birth, and its `Automation - Status` is still
-`1–Pending Submission`.
+`Screenshot` is a `multipleAttachments` column and it is empty. Spot-check
+verdict #8 is a blank required field, so the record would most likely pick up a
+fine the moment anybody releases it.
+
+This is the thing to fix first, ahead of the hours question. It is also a code
+gap: `buildUnifiedFields` (`lib/unified.ts:317-430`) neither writes nor requires
+a screenshot, so nothing in the push path would have caught it.
+
+`Justification - Specific Technical Features` is empty too, and it is the only
+`Justification - ...` field the combined-justification formula does not guard, so
+it renders as a dangling empty heading. Same gap, lower stakes.
 
 Checked against Unified directly: `ships.hackclub.com/api/v1/ysws_entries`
-returns 8405 entries and none of them are ours, under any program name. So the
-record has not been forwarded.
+returns 8405 entries and none are ours, under any program name. The record has
+never been forwarded.
 
-**This is not a code defect.** The over-18 gate in `lib/unified.ts` refuses at 18
-and above, because the Unified override applies to adults, and the minimum-age
-floor is 13. A 16-year-old passes both, which matches the published guidelines,
-which describe no minimum age and only an over-18 override. I read the gate to
-confirm this rather than inferring it from the field name.
+### What is actually blocking the release
 
-Why it is still worth putting at the top of the operational list: the record is
-one automation run away from copying a minor's home address and date of birth
-into a third-party system. And the obvious fix for finding 2 may be what releases
-it, which makes the two decisions one decision.
+A human ticking `Automation - Submit to Unified YSWS`. That checkbox is the
+trigger, and nothing is waiting on the hours fields.
 
-Recorded so it is a deliberate choice rather than an accident. The full reasoning
-is in `docs/HOURS-POLICY.md`.
+`Automation - Status` is a formula whose fallthrough is `1–Pending Submission`, so
+that status is not a state anyone chose. `Automation - Unified Justification` is
+also a formula, so its being populated does not mean the automation ran.
+`Automation - YSWS Record ID` is empty, which settles it.
 
-The personal details themselves are not written down here or in any other file in
-this repo.
+The hours column is `Optional - Override Hours Spent`. The `Optional -` prefix
+means leaving it blank is probably correct rather than an oversight. I got this
+wrong on the first pass and recommended the opposite. The correction and the
+reasoning are in `docs/HOURS-POLICY.md`.
+
+### The privacy point, which stands on its own
+
+The record's date of birth puts its author at 16. It carries a full name, home
+address and that date of birth. The only thing between that and Unified is one
+unticked checkbox, which is a deliberate human gate and the right design.
+
+This is not a code defect. The over-18 gate in `lib/unified.ts` refuses at 18 and
+above, because the Unified override applies to adults, and the minimum-age floor
+is 13. A 16-year-old passes both, which matches the published guidelines. I read
+the gate rather than inferring it from the field name.
+
+The personal details themselves are not written down in this repo.
 
 ---
 
-## 3. Avatar fetch does not defend against DNS rebinding
+## 6. `refundOrders` is not idempotent in one direction
+
+`lib/services/fulfillment.service.ts:222`
+
+It calls `refundOrder` per order and collects failures. `refundOrder` throws
+`already_cancelled` on an order somebody else already refunded, so that id lands
+in `failed` with the message "Order is already cancelled."
+
+The admin sees a partial failure for work that is actually done, and the batch
+result is not distinguishable from a real failure. The fix is to treat
+`already_cancelled` as success in the batch path.
+
+---
+
+## 7. `addCredits` defaults to the global Prisma client
+
+`lib/services/credits.service.ts:29`
+
+The ledger insert and the balance increment then become two autocommit
+statements, so a failure between them leaves a `CreditTransaction` row with no
+matching balance.
+
+Both current callers pass a transaction, so nothing is broken today. But
+`spendCredits` and `adjustCredits` are the ones with a default that bites, and
+this is the same bug that `adjustCredits` once had.
+
+---
+
+## 8. Avatar fetch does not defend against DNS rebinding
 
 `app/api/avatar/[userId]/[rev]/route.ts`
 
@@ -107,7 +220,15 @@ because both are a larger change than this pass should make unasked.
 
 ---
 
-## 4. `POST /api/uploads` compares Origin inline instead of using `isSameOrigin`
+## 9. `retention.ts` duplicates the scrub state list with nothing asserting they agree
+
+`SCRUB_STATES` at the top holds the three enum values. The CTE writes the same
+three as string literals. No test asserts they match, so a change to one is a
+silent behaviour change in an irreversible delete.
+
+---
+
+## 10. `POST /api/uploads` compares Origin inline instead of using `isSameOrigin`
 
 `lib/image-upload-handler.ts`
 
@@ -115,49 +236,98 @@ The other four POST routes were moved off an inline `Origin` comparison to
 `lib/same-origin.ts`, because an inline comparison breaks behind Caddy. This one
 was missed.
 
-Not exploitable today, because the proxy gate covers it. It is a latent bug: the
-day the proxy gate changes, this route behaves differently from its siblings and
-nobody will remember why.
+Not exploitable today, because the proxy gate covers it. Latent: the day the
+proxy gate changes, this route behaves differently from its siblings and nobody
+will remember why.
 
 ---
 
-## 5. `/api/feedback` GET checks admin before the rate limit
+## 11. `/api/feedback` GET checks admin before the rate limit
 
 `app/api/feedback/route.ts`
 
-Every other route rate limits first, then authorises. This one does the reverse.
-The effect is that unauthenticated callers get an authorisation answer instead of
-a rate-limit answer, which is a small information leak about whether the endpoint
-exists and is cheap to assert on.
+Every other route rate limits first, then authorises. This one does the reverse,
+so unauthenticated callers get an authorisation answer instead of a rate-limit
+answer. A small information leak about whether the endpoint exists, and cheap to
+assert on.
 
 ---
 
-## 6. `touchApiKeyLastUsed` swallows every error
+## 12. `touchApiKeyLastUsed` swallows every error
 
 `lib/ysws-context.ts`
 
 Including a write that fails for a reason other than transient network trouble.
-The effect is that `apiKeyLastUsed` silently drifts and nothing surfaces it.
+`apiKeyLastUsed` then drifts silently and nothing surfaces it.
 
 ---
 
-## 7. `tests/api-auth-coverage.test.ts` carries an open `TODO(owner)`
+## 13. `lib/email/templates.ts` is dead and interpolates HTML unescaped
+
+Nothing imports `renderRecipientFormEmail`. It interpolates `recipientName` into
+HTML with no escaping, unlike the `esc` helper in `email.service.ts`.
+
+Dead code that is a trap for whoever finds it next. Delete it rather than fix it.
+
+---
+
+## 14. `lib/services/README.md` has drifted from the code
+
+Three real drifts, found while checking the services:
+
+- It names four services. There are nine. `fulfillment.service.ts` is the
+  biggest omission and it is the one that moves money back out.
+- Principle 1, "framework-agnostic, no `next/cache` imports", is false.
+  `streak-leaderboard.service.ts:1` imports `unstable_cache`. It has to: the
+  route it serves is `force-dynamic`, so `revalidatePath` is a no-op and a
+  full-table GROUP BY ran on every page load.
+- Principle 5, "mutations create audit logs", is half true. Credits, shop,
+  fulfilment and order mutations create no audit rows. The action modules do it,
+  in the same transaction, which is the better design because the service has no
+  idea who the actor is.
+
+---
+
+## 15. `tests/api-auth-coverage.test.ts` carries an open `TODO(owner)`
 
 On whether any avatar source is PII-bearing. Unowned and unresolved.
 
 ---
 
+## 16. The admin PII tier is enforced by convention, not by the type system
+
+Fixed as part of this run in `app/actions/admin.ts`, where two actions rendered a
+maker's legal name to an ADMIN when legal names are SUPERADMIN-only. See commit
+`0b1c32f`.
+
+The wider problem it exposed: twelve call sites apply `hasPIIAccess` plus a
+`select` by hand. A new page that forgets gets no compile error and no test
+failure. A helper that takes the query rather than the result would make the safe
+path the default. Right now the default is unsafe and every author has to
+remember.
+
+---
+
 ## Not defects, recorded so they are not rediscovered
 
-- The single pushed Airtable record has `Override Hours Spent` absent. That is
-  finding 2.
-- `Override Hours Spent Justification` is absent from that record too, and that
-  is expected. R17 in `CONTEXT.md` says a smaller YSWS using Airtable directly
-  should leave the combined field empty and let the automation build it from the
-  individual `Justification - ...` fields. Do not "fix" it.
+- `Optional - Override Hours Spent` being blank on our record is probably correct.
+  The `Optional -` prefix means it is not a required field. See finding 5 and
+  `docs/HOURS-POLICY.md`.
+- `Optional - Override Hours Spent Justification` being absent is expected. R17 in
+  `CONTEXT.md` says a smaller YSWS using Airtable directly should leave the
+  combined field empty and let the formula build it from the individual
+  `Justification - ...` fields. Do not "fix" it.
+- `Automation - Unified Justification` being populated does not mean the
+  automation ran. It is a formula. I believed otherwise for a while.
 - The YSWS guidelines are behind authentication and there is no logged-in browser
   session in this environment. Every guideline claim in these docs comes from an
-  earlier read in this run, when a session existed, not from a check made during
-  this pass. Logged as Q1 in `OPEN_QUESTIONS.md`.
-- The database reset has not been run. It was never authorised. Data is intact and
-  a dump is at `/tmp/opencode/pre-reset/dump.sql`.
+  earlier read in this run, when a session existed. Logged as Q1 in
+  `OPEN_QUESTIONS.md`.
+- The database reset has not been run. Data is intact and a dump is at
+  `/tmp/opencode/pre-reset/dump.sql`.
+- `bun test` run bare manufactures phantom failures, including
+  `Export named 'unstable_cache' not found`. That import does exist, at
+  `lib/services/streak-leaderboard.service.ts:1`. It is the process-global
+  `mock.module` problem in `CONTEXT.md` section 7. An agent reported 15 failures
+  in `/me` from running it bare; with the authoritative command that directory is
+  47 pass, 0 fail.

@@ -1,69 +1,142 @@
 # The hours fields, and who fills them
 
-Open. Needs the owner's decision. Nothing in the code has been changed.
+Open. Needs the owner's decision. Nothing in the code has been changed, and
+nothing in Airtable has been changed.
 
-## The problem
+## What was wrong in the first version of this document
 
-One record has been pushed to the live Airtable base and it is not clean.
+I originally wrote that the record was stuck because the hours field was blank,
+and that filling it might release a minor's personal details into Unified. Both
+claims were wrong. I had inferred the cause from a status value instead of
+reading the field definitions.
+
+- The column is `Optional - Override Hours Spent`. The `Optional -` prefix was
+  dropped throughout this document and in the code comments, which is how the
+  wrong name survived.
+- `Automation - Status` is a **formula**, not a dropdown anyone edits. Its source
+  is `IF({Automation - Submit to Unified YSWS}, "1.5–Processing", IF({Automation -
+  Error}, "0–Error – See Notes", IF({Automation - First Submitted At},
+  "2–Submitted", "1–Pending Submission")))`. So `1–Pending Submission` is the
+  fallthrough state a record sits in before anyone acts.
+- `Automation - Unified Justification` is **also a formula**. Airtable evaluated it
+  the instant the record existed, from the individual `Justification - ...` fields
+  we wrote. I read its presence as proof the automation had run. It proves
+  nothing. `Automation - YSWS Record ID` is empty too, so nothing has run at all.
+
+## What is actually blocking it
+
+A human has to tick the checkbox `Automation - Submit to Unified YSWS`. That is
+the trigger, and it is the only thing that is missing.
+
+Two staff confirm it independently:
+
+- santi in `#hq`, ts `1787613069.526369`: "an human is the one that must press the
+  funny checkbox saying 'Submit to unified'".
+- felix in `#meta`, ts `1784390077.380969`: "I still fill Optional - Override
+  Hours Spent Justification and click Automation - Submit to Unified YSWS".
+
+So the record is unreleased, not stuck. Nobody has made the decision.
+
+## The real blocker, which is worse
+
+`Screenshot` is a `multipleAttachments` column and it is **empty** on our record.
+
+That is a required field, and spot-check verdict #8 is a blank required field. So
+the record would most likely pick up a fine the moment anyone ticks the checkbox.
+The hours field is a much smaller problem than the missing screenshot.
+
+Neither the screenshot nor `Justification - Specific Technical Features` is
+written by `buildUnifiedFields` (`lib/unified.ts:317-430`), and neither is
+required by it. The second is the only `Justification - ...` field the combined
+formula does not guard, so it renders as a dangling empty heading in the ops base.
+
+## The state of the record
 
 ```
-record   recWyuviR9b5hBCAD   (project "button")
-status   1–Pending Submission
-Override Hours Spent   ABSENT
+recWyuviR9b5hBCAD   created 2026-09-30
+  Automation - Status                        1–Pending Submission  (formula fallthrough)
+  Automation - Submit to Unified YSWS        unchecked             <-- the actual blocker
+  Automation - First Submitted At            empty
+  Automation - YSWS Record ID                empty                 <-- nothing has run
+  Automation - Error                         empty
+  Automation - Unified Justification         populated, but a formula
+  Optional - Override Hours Spent            blank
+  Screenshot                                 EMPTY                 <-- required, would fine
+  Justification - Specific Technical Features  empty
 ```
 
-Spot-check verdict #8 in the YSWS guidelines is "one or more required fields are
-missing or blank", and `Override Hours Spent` is listed as required. So this
-record is currently a fine waiting to be spot-checked.
-
-The record has been sitting at `1–Pending Submission` since it was written, and
-it is the only record in the table. Nothing has moved it. The most likely reason
-is that the automation is waiting on a human to fill the hours fields, which
-means it never reached Unified and the gap year has not been paid for it.
-
-## Why it is blank
+## Why the hours field is blank
 
 `lib/unified.ts` deliberately does not write the hours pair. The reasoning when
-that was written: the hours a YSWS claims are a reviewer's judgement, made in the
-ops Airtable base, and an app that fills them would be rubber-stamping a number
-nobody checked.
+that was written: the hours a YSWS claim are a reviewer's judgement, and an app
+that fills them would be rubber-stamping a number nobody checked.
 
-That reasoning is defensible and it is also the reason the field ships empty. So
-there are two ways to be wrong here, and the current code is caught between them:
-the app does not write the field, and no human has written it either.
+That reasoning is defensible, and it is also why the field ships empty. So there
+are two ways to be wrong here, and the code is caught between them: the app does
+not write the field, and no human has written it either.
 
-`Override Hours Spent Justification` is a separate question and may already be
-correct. Per R17 in `CONTEXT.md`, a smaller YSWS using Airtable directly is told
-to leave the combined justification field empty and let the automation combine the
-individual `Justification - ...` fields. So its absence is expected, not a defect.
-Do not "fix" it.
+`Optional - Override Hours Spent Justification` is a separate question and may
+already be correct. Per R17 in `CONTEXT.md`, a smaller YSWS using Airtable
+directly is told to leave the combined justification field empty and let the
+formula build it from the individual `Justification - ...` fields. So its absence
+is expected. Do not "fix" it.
 
-## The three options
+## What is no longer a problem
 
-### 1. A human fills both fields after each push
+I previously wrote that filling the hours field might be what released the
+record, and that it would therefore move a minor's home address and date of birth
+into a third-party system. That was wrong about the mechanism.
+
+Filling the hours field does not release anything. The checkbox does. So the
+hours decision can be made on its own merits, with no PII consequence attached,
+and I have corrected the advice I gave on Slack.
+
+The privacy point still stands on its own, and it is now sharper rather than
+weaker. The record carries a full name, home address and date of birth, its
+author is 16, and the only thing standing between that and Unified is one unticked
+checkbox. That is a deliberate human gate, which is the right design. It should
+stay a human decision, made knowingly.
+
+## The order to do this in
+
+The screenshot is the blocker, not the hours field. Ticking the checkbox with the
+screenshot still empty is what earns the fine.
+
+1. Add a screenshot to the record.
+2. Fill `Justification - Specific Technical Features`, so the combined
+   justification stops rendering a dangling empty heading.
+3. Decide the hours question, then fill the field if the decision is to fill it.
+4. Only then tick `Automation - Submit to Unified YSWS`.
+
+Steps 1 and 2 are Airtable writes in the ops base. I have not made them. The
+screenshot in particular has to come from the maker rather than from me.
+
+## The three options for the hours field
+
+### 1. A human fills the field after each push
 
 Status quo, made explicit. The app keeps its hands off the number.
 
-- Cost: one manual step per approved project, forever, and it is the step that
-  gets forgotten. One record already proves it gets forgotten.
-- Risk: low technical risk, real operational risk. This is the fine we are
-  already sitting on.
-- What it needs: someone has to own it, and the push needs to be visibly marked
-  as incomplete until it is done.
+- Cost: one manual step per approved project, forever.
+- Risk: low technical risk, real operational risk. A field nobody fills stays
+  blank, and one record already proves that happens.
 
-### 2. The app writes `Override Hours Spent` from Ari's approved figure
+### 2. The app writes the field from Ari's approved figure
 
-`event.review.approved_hours` is the reviewer's number. R16 already established
-that it is per ship and post deflation, and the credits webhook already awards on
-it. Writing the same figure into the override field makes the two agree.
+`event.review.approved_hours` is the reviewer's number. R16 established that it is
+per ship and post deflation, and the credits webhook already awards on it.
+Writing the same figure into the override field makes the two agree.
 
 - Cost: none per push.
-- Risk: this is a policy change. It makes the app the source of a number the
-  guidelines treat as a human override. If Ari's figure and the Unified figure
-  ever disagree, the app has silently picked a side.
-- What it needs: sign-off, and a guard so it can only ever write the reviewer's
+- Risk: a policy change. It makes the app the source of a number the guidelines
+  treat as a human override. If Ari's figure and the Unified figure ever disagree,
+  the app has silently picked a side.
+- What it needs: sign-off, plus a guard so it can only ever write the reviewer's
   figure and never the raw Hackatime snapshot. Writing our own snapshot into a
   field called "Override" would be the worst version of this.
+
+The `Optional -` prefix cuts against filling it automatically. Whoever wrote that
+prefix was telling programs the field is not required.
 
 ### 3. The app writes it from the Hackatime snapshot
 
@@ -72,79 +145,46 @@ looked. R1 makes that our liability.
 
 ## What I recommend
 
-Option 2, with the guard, and option 1 as the fallback for the case where a
-project has no `approved_hours` figure at all.
+Option 1, and I have changed my mind about this.
 
-The reasoning: the field is called "Override" and we do have an override. It is
-Ari's `approved_hours`, it is the same number we already pay credits on, and
-having credits and the Unified claim disagree would be its own fine. The
-reviewer's judgement is not being bypassed by writing down what the reviewer
-said.
+I previously recommended option 2. What changed is the column name. It is
+`Optional - Override Hours Spent`. The `Optional -` prefix, sitting on the same
+table as `Optional - Override Duplicate Justification` and `Optional - Override
+Age Justification`, says the field exists for programs that need to override and
+is not part of the required set.
 
-I have not made this change. It moves money and it contradicts a rule that was
-deliberately written into the code, so it is the owner's call.
+On that reading, leaving it blank is correct behaviour rather than an oversight,
+and the fine risk I was worried about may not exist. I cannot confirm that,
+because the guidelines are behind authentication and spot-check verdict #8 is
+quoted second-hand in `CONTEXT.md` R2.
 
-## Before you fill that field, read this
+So: leave it blank, ask `@lfd` whether it is ever required, and spend the effort
+on the missing screenshot, which is unambiguous.
 
-The one record in the table is the program owner's own submission. Its date of
-birth makes its author 16.
+## The question for `@lfd`
 
-That is not a code defect, and nothing in the code is wrong. The over-18 gate in
-`lib/unified.ts` refuses at 18 and above, because the Unified override applies to
-adults. The minimum-age floor is 13. A 16-year-old passes both, which is what
-the published guidelines describe. I read the gate rather than assuming it.
+Paste-ready wording is in `docs/RESEARCH-UNIFIED.md`. Three things:
 
-What it does mean is that the record is carrying a home address, a date of birth
-and a full name, and it is sitting one automation run away from being copied into
-Unified.
-
-I do not know whether the hours field is what is holding the automation. I have
-not read the automation and it is not in this repo. But if filling
-`Override Hours Spent` is what releases it, then "have a human fill the field" is
-not a neutral clerical step. It would move a minor's identifying details into a
-third-party system.
-
-The two decisions are linked, and the order matters:
-
-1. Find out what the automation is actually waiting on, before changing anything.
-2. Then decide the hours policy.
-
-Ask `@lfd` in `#hq-engineering` or `#ask-the-ysws-orgs` what the automation's
-entry condition is. That one answer settles both, and it is a question about
-someone else's automation rather than a change to ours.
-
-## What needs deciding, specifically
-
-1. Which option. If 2, confirm the guard is acceptable: write `approved_hours`,
-   and refuse the push or leave the field blank when there is no figure.
-2. Whether `Override Hours Spent` is genuinely required for every record or only
-   where the hours differ from Hackatime. I could not re-read the guidelines to
-   check, see below.
-3. Who owns filling it, if option 1.
+1. Is `Automation - Submit to Unified YSWS` the only trigger, or does the
+   automation also run a required-field precheck first?
+2. Is `Optional - Override Hours Spent` ever required? The `Optional -` prefix
+   suggests not, but verdict #8 is described as blank required fields and we
+   would rather not find out.
+3. When a run errors, what happens to the checkbox? Does it reset, so a record
+   cannot retry forever in silence?
 
 ## What I could not verify
 
 The YSWS guidelines are behind authentication and there is no logged-in browser
-session available in this environment. I read the relevant passages earlier in
-the run, when a session existed, and they are quoted in `CONTEXT.md` R2, R14, R15
-and R17. I have not been able to re-read them tonight, so treat the claim that
-`Override Hours Spent` is required as coming from that earlier read rather than
-from a check made just now. It is logged as Q1.
+session in this environment. Every guideline claim here comes from an earlier read
+in this run, when a session existed, quoted in `CONTEXT.md` R2, R14, R15 and R17.
+Logged as Q1.
 
-## The record, for reference
+What I did verify tonight, read only against the Airtable API: all 39 column
+definitions, the three formula fields, the checkbox, and the record's own values.
 
-Read-only, checked directly against the Airtable API this run:
+## Not defects, recorded so they are not rediscovered
 
-```
-recWyuviR9b5hBCAD
-  created                    2026-09-30
-  Automation - Status        1–Pending Submission
-  Override Hours Spent       (absent)
-  Override justification     present, built by the automation
-  PII fields present         full name, email, date of birth,
-                             address line 1, city, state, ZIP, country
-```
-
-Two things about that record, both handled in `docs/FINDINGS.md`: it was written
-before the over-18 gate existed, and it carries a minor's identifying details
-where they should not be sitting.
+- `Optional - Override Hours Spent Justification` being blank is expected. See
+  R17.
+- The record's own PII is not written down in this repo. Only its shape is.

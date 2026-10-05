@@ -1,0 +1,263 @@
+# Tooling
+
+Working recipes for the tools in this run, including the traps. Everything here
+was found by hitting the failure, so read it before you start rather than after.
+
+Nothing in this file is a guess. If something here does not work, say so in
+`docs/AGENT-NOTES.md` so the next agent does not trust it either.
+
+---
+
+## Sharing findings with other agents
+
+You are not alone in this repo. If you find something another agent needs, or
+you need something only they can answer, put it in `docs/AGENT-NOTES.md`.
+
+Read it when you start. Append to it when you finish. Keep it short and factual:
+what you found, which file, and what you did about it. It is a channel between
+agents, not a report to me.
+
+If you are waiting on something and cannot proceed, write that in the notes rather
+than idling. Another agent may be able to answer it.
+
+---
+
+## Slack MCP
+
+### Sending a message takes `message`, not `text`
+
+This is the single most common mistake. `text` fails with
+`Invalid arguments for tool: Missing key: message`.
+
+```js
+await tools.slack.slack_send_message({
+  channel_id: "C0BQY00C7HT",
+  message: "the text goes here",
+});
+```
+
+`channel_id` for the reporting channel is `C0BQY00C7HT`, which is `#us-east-1`.
+
+**Do not post to Slack unless a task explicitly says to.** Most tasks here are
+read-only research. Other YSWS programs should not know we are studying them.
+
+### There is no `slack_conversations_history`
+
+It does not exist. The tool you want is `tools.slack.slack_read_channel`, with
+`channel_id` and `limit`. There are 27 Slack tools; call `search` if you are
+unsure of a name rather than guessing.
+
+### Search results are formatted text, not structured data
+
+`slack_search_public_and_private` returns a JSON string whose `results` field
+holds a formatted blob per hit:
+
+```
+### Result 1 of 20
+Channel: #beest-help (ID: C0AQ4T1CWH2)
+From: Rishaan Sharma (ID: U08TRR1KEMD)
+Time: 2026-08-01 23:33:33 IST
+Message_ts: 1785607413.192209
+Permalink: [link](...)
+Text:
+I can override, but then those extra hours can't be submitted...
+```
+
+Parse it with regexes rather than expecting fields:
+
+```js
+const t = typeof r === "string" ? r : JSON.stringify(r);
+const blocks = t.split(/### Result/).slice(1).map(b => {
+  const ch = (b.match(/Channel: (#\S+)/) || [])[1];
+  const tx = (b.match(/Text: \n?([\s\S]{0,300})/) || [])[1] || "";
+  return `${ch}: ${tx.replace(/\s+/g, " ").trim()}`;
+});
+```
+
+A search for a quoted phrase often returns nothing. Slack search does not handle
+quotes the way you expect. Search fewer, better words and filter yourself.
+
+Beware of false friends: searching "Override Hours Spent" returns Hackatime
+hour-override workflow in `#beest-help`, which is a completely different feature
+in a different system. Always check the channel before believing a hit is on
+topic.
+
+### Useful channels
+
+| Channel | ID | What is in it |
+| --- | --- | --- |
+| `#us-east-1` | `C0BQY00C7HT` | Where I report to the owner |
+| `#meta` | `C0188CY57PZ` | The long threads: deflations, reviews, Unified |
+| `#hq-engineering` | `C05SVRTCDGV` | Guidelines, the bridge server, R5 and R8 came from here |
+| `#ask-the-ysws-orgs` | | Programs asking how the handoff works |
+| `#ysws`, `#snowglobe-help` | | Duplicate policy, Unified mechanics |
+
+---
+
+## agent-browser
+
+### Always set a named session. This is not optional.
+
+The default unnamed session is a single shared browser. Every agent on this
+machine uses it. If you use it you will hijack another agent's page, or navigate
+away from something they were reading.
+
+```bash
+export AGENT_BROWSER_SESSION="$(agent-browser session id --scope worktree --prefix yourprefix)"
+```
+
+Read the real guide before your first command:
+
+```bash
+agent-browser skills get core
+```
+
+**Always `agent-browser close` when you finish.** Eleven browsers left running is
+how you overheat a laptop.
+
+### Reading a page that will not render
+
+GitBook hosts are client-rendered, so `snapshot -i` returns nothing. Go straight
+for the text:
+
+```bash
+agent-browser eval "document.body.innerText.slice(0,3000)"
+agent-browser eval "document.title + ' | ' + location.href"
+```
+
+### The YSWS guidelines are behind auth
+
+`hackclub.gitbook.io/ysws-project-submission-guidelines` returns
+`"Authentication missing to access this content"` on an incognito headless
+browser. `webfetch` on any deep path returns 401. `llms.txt` and `llms-full.txt`
+are also 401. There is no logged-in Chromium session available in this
+environment.
+
+An earlier read in this run did get in, using a session that has since been
+closed. The passages it recovered are quoted in `CONTEXT.md` R2, R14, R15 and R17.
+**Cite those as an earlier read, not as something you verified.** Do not claim to
+have read the guidelines if you did not.
+
+---
+
+## The public Unified database
+
+This is the best verification tool in the run and almost nobody knows about it.
+
+```
+https://ships.hackclub.com/api/v1/ysws_entries
+```
+
+Public, no auth, no PII. Returns every approved entry in Unified, about 8405 of
+them, as a flat JSON array. Record shape:
+
+```json
+{
+  "id": "rectammrO1NHWQSva",
+  "ysws": "Sunbeam",
+  "approved_at": 1789689600,
+  "code_url": "https://github.com/...",
+  "demo_url": "...",
+  "description": "...",
+  "github_username": "...",
+  "hours": 12,
+  "screenshot_url": "...",
+  "country": "United States",
+  "display_name": "...",
+  "slack_id": "...",
+  "archived_demo": null,
+  "archived_repo": null
+}
+```
+
+Use it to answer "did our project actually reach Unified", which no local
+database can tell you. It is read-only and public, so it is safe to hit.
+
+Checked on 2026-10-05: 8405 entries, and **zero** matching our program. So the
+one record we pushed has never been forwarded. `docs/HOURS-POLICY.md` has the
+details.
+
+---
+
+## Airtable, read only
+
+Credentials are in `.env`: `UNIFIED_AIRTABLE_API_KEY`,
+`UNIFIED_AIRTABLE_BASE_ID`, `UNIFIED_SUBMISSIONS_TABLE_ID`.
+
+```bash
+set -a; . ./.env; set +a
+curl -sS "https://api.airtable.com/v0/$BASE/$TABLE/recXXX" \
+  -H "Authorization: Bearer $KEY"
+curl -sS "https://api.airtable.com/v0/meta/bases/$BASE/tables" \
+  -H "Authorization: Bearer $KEY"
+```
+
+`curl "…?pageSize=100"` returns an `offset` when there are more pages. Keep
+following it or you will silently see a partial table.
+
+**Read only unless a task explicitly says otherwise.** No creates, no updates, no
+deletes, no field edits.
+
+Base `appHfb…` holds three tables: `YSWS Project Submission`,
+`YSWS Config`, and `Sponsor Config`. The config tables are one record each and
+tell you whether the program is set up downstream at all.
+
+The Airtable API returns only fields that have a value. A missing key in the
+response means blank or unset, not that the column does not exist. To check
+whether a column exists, read the metadata endpoint, not the record.
+
+---
+
+## Prisma, and the database reset
+
+`nix develop` supplies the engines, which are otherwise missing on this Nix
+machine:
+
+```bash
+nix develop --command bash -c '...'
+```
+
+**The flake's `shellHook` hardcodes a placeholder `DATABASE_URL`**
+(`postgresql://whoami:whoami@localhost:5566/whoami`). It is not the real
+database. If you run any Prisma command inside `nix develop` without overriding
+it, you will target the wrong database. Export the real one from `.env` first.
+
+Prisma also refuses destructive migrate commands from an AI agent unless
+`PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` is set to the exact text of the
+user's consent. That is a real gate, not a formality.
+
+`bunx prisma` must run with `PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1` on this
+machine. The flake defines `db:reset` and friends as aliases that set it.
+
+**Do not run any database command that writes unless your task says so.** The
+data is real and a dump exists at `/tmp/opencode/pre-reset/dump.sql`.
+
+---
+
+## Tests
+
+The authoritative command, which CI uses:
+
+```
+bun test --timeout 20000
+```
+
+with three suites run separately first, because `mock.module` is process-global
+in Bun:
+
+```
+bun test --timeout 20000 lib/ari-submission.test.ts
+bun test --timeout 20000 lib/submission-accounting.test.ts
+bun test --timeout 20000 lib/journal-time.test.ts
+```
+
+then the main run with those three ignored via `--path-ignore-patterns`.
+
+A bare `bun test` manufactures phantom failures. Two are known and documented in
+`CONTEXT.md` section 7. If you see one of those, you ran it wrong.
+
+**The timeout must be a CLI flag.** `bunfig.toml`'s `[test] timeout` is silently
+ignored in Bun 1.4.2.
+
+Three tests fail on this machine and always have: the `sharp` suites cannot load
+`libstdc++.so.6`. That is the local Nix environment, not a code defect.
