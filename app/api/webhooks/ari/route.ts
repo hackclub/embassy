@@ -27,12 +27,25 @@ function round(hours: number | null | undefined): string {
   return `${Math.round((hours ?? 0) * 10) / 10}h`;
 }
 
-function approvedHoursFrom(review: {
-  approved_hours?: number | null;
+export type AriReviewWithSeconds = AriReview & {
+  approved_seconds?: number | null;
+  seconds_breakdown?: {
+    hackatime?: number | null;
+    journals?: number | null;
+    lapse?: number | null;
+    program?: number | null;
+  } | null;
+};
+
+export function approvedHoursFrom(review: {
+  approved_seconds?: number | null;
   approved_minutes?: number | null;
+  approved_hours?: number | null;
 }): number | undefined {
-  return review.approved_hours ??
-    (review.approved_minutes != null ? review.approved_minutes / 60 : undefined);
+  if (review.approved_seconds != null) return review.approved_seconds / 3600;
+  if (review.approved_minutes != null) return review.approved_minutes / 60;
+  if (review.approved_hours != null) return review.approved_hours;
+  return undefined;
 }
 
 export function reviewerJustification(review: AriReview): {
@@ -77,7 +90,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
     switch (event.event) {
       case "review.approved": {
         if (submission.creditsAwarded !== null || submission.status === "ACCEPTED") {
-          const approvedHours = approvedHoursFrom(event.review);
+          const approvedHours = approvedHoursFrom(event.review as AriReviewWithSeconds);
           console.warn(
             `[ari] approval for already-settled submission ${submission.id} (delivery ${deliveryId}); credits unchanged`,
           );
@@ -115,7 +128,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         await assertSubmissionCanBeAwarded(tx, submission);
 
         const recordedHours = submission.hackatimeHours ?? 0;
-        const approvedHours = approvedHoursFrom(event.review);
+        const approvedHours = approvedHoursFrom(event.review as AriReviewWithSeconds);
 
         if (approvedHours == null && submission.ariSubmissionId) {
           console.warn(
@@ -133,7 +146,8 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
             action: "SUBMISSION_APPROVAL_WITHOUT_HOURS",
             description:
               `Ari approved submission "${submission.title}" but sent no hours figure ` +
-              `(neither approved_hours nor approved_minutes), and this submission has ` +
+              `(neither approved_hours nor approved_minutes, or the figure is not a ` +
+              `plausible number of hours), and this submission has ` +
               `been through Ari, so its Hackatime total is cumulative rather than ` +
               `per-ship and cannot stand in. Nothing was credited and the ` +
               `submission is still awaiting review. This is an Ari data problem, not ` +
