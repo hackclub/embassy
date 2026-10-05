@@ -12,7 +12,7 @@ export type Attention = {
 export const reviewReasonSchema = z
   .string()
   .trim()
-  .min(10, "Give the maker a reason they can act on — at least 10 characters.")
+  .min(10, "Give the maker a reason they can act on: at least 10 characters.")
   .max(500, "Reason is too long");
 
 export function formatAriSendError(error: string | null | undefined): string | null {
@@ -58,7 +58,7 @@ export function unifiedAttention(input: UnifiedAttentionInput): Attention {
   return {
     tone: "neutral",
     label: "Not in Unified",
-    detail: "Expected — only an accepted, Ari-approved final is forwarded.",
+    detail: "Expected: only an accepted, Ari-approved final is forwarded.",
   };
 }
 
@@ -83,7 +83,7 @@ export function eligibilityAttention(eligible: boolean | null | undefined): Atte
       detail:
         "Hack Club Accounts says this maker cannot be shipped a reward. Both " +
         "verification_status and ysws_eligible have to be true. Fix it in Hack Club " +
-        "Accounts — editing it here will not reach Unified.",
+        "Accounts. Editing it here will not reach Unified.",
     };
   }
   return {
@@ -120,7 +120,7 @@ export function deflationAttention(input: DeflationInput): Attention | null {
         tone: "error",
         label: "Hours cut with no reason given",
         detail:
-          `Ari approved ${approved} of the ${recorded} Hackatime recorded — ${cutBy} cut, ` +
+          `Ari approved ${approved} of the ${recorded} Hackatime recorded: ${cutBy} cut, ` +
           `and the approval carried no justification. Check the review in Ari and appeal if it ` +
           `does not hold up. Embassy's credits already paid out the lower figure, so this is ` +
           `the only place the two numbers can still be compared.`,
@@ -129,7 +129,7 @@ export function deflationAttention(input: DeflationInput): Attention | null {
         tone: "neutral",
         label: "Hours reduced by the reviewer",
         detail:
-          `Ari approved ${approved} of the ${recorded} Hackatime recorded — ${cutBy} cut, ` +
+          `Ari approved ${approved} of the ${recorded} Hackatime recorded: ${cutBy} cut, ` +
           `with a stated reason. Credits were paid on the approved figure, not ours.`,
       };
 }

@@ -197,6 +197,57 @@ polishing it, and do not add to it.
 Every caller is on the shadcn `Button` now, which is the rule above. The card's
 ticket look does not need it back.
 
+## The square Card
+
+`Card` takes a `variant`. `"default"` is what it always was. `"square"` is the
+GOV.UK treatment the maker shop cards were hand-assembling at the call site,
+override class by override class:
+
+- square corners, so no `rounded-xl`
+- a `--govuk-grey-2` hairline instead of the default 10% foreground ring
+- a 12px gap between the card's blocks, not 16px
+- a footer on white with a grey-2 divider and no bottom rounding
+
+Write `<Card variant="square">`, not the classes. That is the rule in the
+Components section above, and the shop page was breaking it on every item.
+
+The footer rules hang off `group/card` rather than taking a `variant` prop of
+their own, so `<CardFooter>` at the call site stays empty.
+
+The token is `--govuk-grey-2`, not `--govuk-border`. Both are `#cecece` in
+`app/globals.css`, so nothing moves visually either way, but `govuk-grey-2` is
+the name the GOV.UK Design System uses and the one the maker side already uses
+everywhere. `app/(admin)/**` picked up `govuk-border`, which reads as a role
+rather than a colour and duplicates the value. Fold those uses onto
+`--govuk-grey-2` the next time you are in those files.
+
+Two things stayed at the call site.
+
+`py-0` is not in the variant. It is there because the card opens with a full
+bleed image wrapper, which is a fact about a shop item rather than about the
+variant. A future square card that is not full bleed would silently lose its
+vertical padding if the variant carried it.
+
+The item cards do not use `size="sm"`, even though it resolves the gap to the
+same 12px. `size="sm"` also drops `--card-spacing` to 12px and both CardContent
+and CardFooter read it, so the text inset and the footer padding would have gone
+from 16px to 12px with it. The variant sets the gap on its own and leaves the
+inset alone.
+
+**The empty state changed shape.** It rendered with rounded corners and the
+default 10% ring while the item cards under it were square, so one page had two
+shapes. It takes `variant="square"` now and matches. If the owner wants the
+rounded version back, that is one word on the empty state Card and nothing else.
+
+The `border-b border-govuk-grey-2` on the image wrapper stayed where it was. It
+divides the image from the text inside the card, so it is a divider between two
+pieces of content, not a restyle of the card's edge.
+
+Still open on the admin side: `ShopAdminClient.tsx` puts
+`border-govuk-border border-dashed` on a default Card for its add item panel,
+so that panel is rounded while the maker's shop cards are square. Someone who
+owns that file should decide whether it wants the variant.
+
 ## Before you commit
 
 - `bunx tsc --noEmit`

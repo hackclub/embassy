@@ -59,7 +59,7 @@ const MUST_DIAL = [
   "localhost.example.com",
 ];
 
-describe("isPubliclyFetchableHost — the cloud-metadata address", () => {
+describe("isPubliclyFetchableHost: the cloud-metadata address", () => {
   test("refuses 169.254.169.254 by name", () => {
     expect(isPubliclyFetchableHost("169.254.169.254")).toBe(false);
   });
@@ -80,7 +80,7 @@ describe("isPubliclyFetchableHost — the cloud-metadata address", () => {
   });
 });
 
-describe("isPubliclyFetchableHost — RFC1918 and the off-by-one", () => {
+describe("isPubliclyFetchableHost: RFC1918 and the off-by-one", () => {
   test("172.32.0.1 is PUBLIC and must pass", () => {
     expect(isPubliclyFetchableHost("172.32.0.1")).toBe(true);
   });
@@ -117,7 +117,7 @@ describe("isPubliclyFetchableHost — RFC1918 and the off-by-one", () => {
   });
 });
 
-describe("isPubliclyFetchableHost — localhost", () => {
+describe("isPubliclyFetchableHost: localhost", () => {
   test("refuses the bare name, case-insensitively", () => {
     expect(isPubliclyFetchableHost("localhost")).toBe(false);
     expect(isPubliclyFetchableHost("LOCALHOST")).toBe(false);
@@ -140,7 +140,7 @@ describe("isPubliclyFetchableHost — localhost", () => {
   });
 });
 
-describe("isPubliclyFetchableHost — IPv6", () => {
+describe("isPubliclyFetchableHost: IPv6", () => {
   test("refuses ::1 and :: bare and bracketed", () => {
     expect(isPubliclyFetchableHost("::1")).toBe(false);
     expect(isPubliclyFetchableHost("[::1]")).toBe(false);
@@ -183,7 +183,7 @@ describe("isPubliclyFetchableHost — IPv6", () => {
   });
 });
 
-describe("isPubliclyFetchableHost — non-canonical IPv4 spellings", () => {
+describe("isPubliclyFetchableHost: non-canonical IPv4 spellings", () => {
   test("refuses the decimal encoding of 127.0.0.1", () => {
     expect(isPubliclyFetchableHost("2130706433")).toBe(false);
     expect(new URL("http://2130706433/").hostname).toBe("127.0.0.1");
@@ -204,7 +204,7 @@ describe("isPubliclyFetchableHost — non-canonical IPv4 spellings", () => {
   });
 });
 
-describe("isPubliclyFetchableHost — multicast and reserved v4", () => {
+describe("isPubliclyFetchableHost: multicast and reserved v4", () => {
   test("refuses 224/4 multicast and everything above it", () => {
     expect(isPubliclyFetchableHost("224.0.0.1")).toBe(false);
     expect(isPubliclyFetchableHost("239.255.255.255")).toBe(false);
@@ -219,7 +219,7 @@ describe("isPubliclyFetchableHost — multicast and reserved v4", () => {
   });
 });
 
-describe("isPubliclyFetchableHost — hosts with ports", () => {
+describe("isPubliclyFetchableHost: hosts with ports", () => {
   test("judges the host, not the port", () => {
     expect(isPubliclyFetchableHost("localhost:6379")).toBe(false);
     expect(isPubliclyFetchableHost("169.254.169.254:80")).toBe(false);
@@ -229,7 +229,7 @@ describe("isPubliclyFetchableHost — hosts with ports", () => {
   });
 });
 
-describe("isPubliclyFetchableHost — malformed input fails closed", () => {
+describe("isPubliclyFetchableHost: malformed input fails closed", () => {
   test("refuses what it cannot parse rather than guessing", () => {
     expect(isPubliclyFetchableHost("")).toBe(false);
     expect(isPubliclyFetchableHost("   ")).toBe(false);
@@ -251,7 +251,7 @@ describe("isPubliclyFetchableHost — malformed input fails closed", () => {
   });
 });
 
-describe("isPubliclyFetchableHost — legitimate avatar hosts", () => {
+describe("isPubliclyFetchableHost: legitimate avatar hosts", () => {
   test.each(MUST_DIAL)("allows %s", (host) => {
     expect(isPubliclyFetchableHost(host)).toBe(true);
   });
@@ -267,7 +267,7 @@ describe("isPubliclyFetchableHost — legitimate avatar hosts", () => {
   });
 });
 
-describe("isPubliclyFetchableHost — what it deliberately does NOT do", () => {
+describe("isPubliclyFetchableHost: what it deliberately does NOT do", () => {
   test("allows an arbitrary attacker-controlled hostname", () => {
     expect(isPubliclyFetchableHost("attacker.example")).toBe(true);
     expect(isPubliclyFetchableHost("a.very.deeply.nested.example.com")).toBe(true);
@@ -353,7 +353,7 @@ describe("resolveAvatarSource", () => {
   });
 });
 
-describe("fetchPublicImage — redirect hops are re-checked", () => {
+describe("fetchPublicImage: redirect hops are re-checked", () => {
   let server: ReturnType<typeof Bun.serve>;
   let origin = "";
   let seen: string[] = [];

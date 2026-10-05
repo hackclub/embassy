@@ -193,8 +193,8 @@ export async function submitProjectAction(
     if (!sent.ok) {
       // The submission row exists and is intact, so the maker has lost nothing
       // and the retry button on their card will pick this up. `sent.error` is an
-      // upstream string (an Ari API error, or one of our own internal phrases) —
-      // it goes to the log for whoever is on call, never into maker-facing copy.
+      // upstream string (an Ari API error, or one of our own internal phrases).
+      // It goes to the log for whoever is on call, never into maker-facing copy.
       logger.warn(
         { submissionId: submission.id, projectId: submission.projectId, ariError: sent.error },
         "submission saved but not forwarded to Ari",

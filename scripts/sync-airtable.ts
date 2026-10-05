@@ -15,7 +15,7 @@ function status(r: TableSyncResult): string {
   if (r.error) return `ERROR ${r.error}`;
   const parts = [`+${r.created} ~${r.updated} -${r.deleted} =${r.unchanged}`];
   if (r.clearedPiiCells) parts.push(`cleared ${r.clearedPiiCells} PII cell(s)`);
-  if (r.piiClearUnavailable) parts.push("PII columns unreadable — not verified clean");
+  if (r.piiClearUnavailable) parts.push("PII columns unreadable: not verified clean");
   return parts.join("  ");
 }
 
@@ -35,8 +35,8 @@ async function main() {
   const pii = mirrorPiiEnabled();
   console.log(
     pii
-      ? "PII mirroring: ON — name/email/handle columns are being written to the base."
-      : "PII mirroring: off — PII columns are withheld and any value this run can see in them is blanked.",
+      ? "PII mirroring: ON. Name/email/handle columns are being written to the base."
+      : "PII mirroring: off. PII columns are withheld and any value this run can see in them is blanked.",
   );
   if (!pii) {
     console.log(
@@ -58,7 +58,7 @@ async function main() {
     console.error(
       `\nCould not read the withheld columns on: ${unverified.join(", ")}.` +
         "\nAirtable rejected the column names, so this run cannot tell whether those cells hold PII." +
-        "\nCheck them by hand in the base — do not read this as \"clean\".",
+        "\nCheck them by hand in the base. Do not read this as \"clean\".",
     );
   }
 

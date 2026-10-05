@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
 
   const rl = await rateLimit(request, RATE_LIMITS.auth);
   if (!rl.allowed) {
-    return createRateLimitResponse(rl, "Too many link attempts — try again in a few minutes.");
+    return createRateLimitResponse(rl, "Too many link attempts. Try again in a few minutes.");
   }
 
   const state = newOAuthState();

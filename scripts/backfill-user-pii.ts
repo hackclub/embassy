@@ -52,7 +52,7 @@ const failures: string[] = [];
 try {
   if (!apply) {
     console.log(
-      "backfill-user-pii: DRY RUN — no row was changed. Re-run with --apply to rewrite.",
+      "backfill-user-pii: DRY RUN. No row was changed. Re-run with --apply to rewrite.",
     );
   }
 
@@ -109,7 +109,7 @@ try {
     console.log(`  ${field.padEnd(16)} ${n}`);
   }
   console.log(
-    "backfill-user-pii: note — birthdate is NOT touched. It is a DateTime column and is " +
+    "backfill-user-pii: note: birthdate is NOT touched. It is a DateTime column and is " +
       "still cleartext (OPEN_QUESTIONS Q22).",
   );
 

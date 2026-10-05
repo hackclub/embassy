@@ -11,7 +11,7 @@ export async function POST(request: Request) {
 
   const rl = await rateLimit(request, RATE_LIMITS.auth);
   if (!rl.allowed) {
-    return createRateLimitResponse(rl, "Too many requests — try again in a few minutes.");
+    return createRateLimitResponse(rl, "Too many requests. Try again in a few minutes.");
   }
 
   const user = await getCurrentUser();

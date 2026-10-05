@@ -145,7 +145,7 @@ export async function reopenShopOrdersAction(
   };
 }
 
-/** Undo a fulfilment — the usual cause is marking the wrong row. */
+/** Undo a fulfilment. The usual cause is marking the wrong row. */
 export async function reopenShopOrderAction(
   _prev: FulfillmentFormState,
   formData: FormData,

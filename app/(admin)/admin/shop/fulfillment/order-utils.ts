@@ -95,7 +95,7 @@ export function displayName(user: QueueOrder["user"]): string {
  * registered address rather than somewhere a prize should be posted.
  *
  * Needed: a `ShopOrder.shippingAddress` (or a JSON column) populated at
- * checkout — ideally confirmed by the buyer, since passport orders already
+ * checkout, ideally confirmed by the buyer, since passport orders already
  * collect an address via `PassportRecipient`. Until then the drawer labels
  * these claims for what they are.
  */

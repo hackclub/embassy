@@ -104,8 +104,8 @@ for (const s of open) {
         s.title,
         status.phase,
         status.phase === "withdrawn"
-          ? "Withdrawn before review — send it again when ready."
-          : "Removed before review — send it again when ready.",
+          ? "Withdrawn before review. Send it again when ready."
+          : "Removed before review. Send it again when ready.",
       );
       continue;
     }
@@ -152,7 +152,7 @@ for (const s of open) {
         if (stillOpen) decided++;
         else {
           console.log(
-            `ari sync: ${s.id} no longer pending — webhook already handled it, leaving it alone`,
+            `ari sync: ${s.id} no longer pending. Webhook already handled it, leaving it alone`,
           );
           continue;
         }
@@ -181,7 +181,7 @@ for (const s of open) {
         s.id,
         s.title,
         "withdrawn",
-        "Removed before review — send it again when ready.",
+        "Removed before review. Send it again when ready.",
       );
       continue;
     }
@@ -193,7 +193,7 @@ for (const s of open) {
 if (awaitingApproval > 0) {
   console.warn(
     `ari sync: ${awaitingApproval} ship(s) approved in Ari but not settled here. ` +
-      `Check the webhook endpoint is publicly reachable — it carries the credit award.`,
+      `Check the webhook endpoint is publicly reachable: it carries the credit award.`,
   );
 }
 console.log(

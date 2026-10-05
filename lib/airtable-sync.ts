@@ -560,7 +560,7 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
     }
     const keyless = existing.filter((r) => typeof r.fields.id !== "string").length;
     if (keyless > 0) {
-      result.error = `${keyless} row(s) in "${cfg.table}" have no usable id value — refusing to create, which would duplicate every row. Fix or delete them in Airtable first.`;
+      result.error = `${keyless} row(s) in "${cfg.table}" have no usable id value: refusing to create, which would duplicate every row. Fix or delete them in Airtable first.`;
       return result;
     }
 

@@ -447,7 +447,7 @@ export async function deleteProjectAction(
   }
 
   // JournalEntry.project is onDelete: Cascade, so deleting the project would
-  // silently destroy every entry attached to it — including the measured ones
+  // silently destroy every entry attached to it, including the measured ones
   // that deleteJournalAction refuses to remove on their own. That protection
   // is only real if it also applies here, otherwise deleting the project is a
   // way around it and it rewrites the maker's own streak and raffle standing.
@@ -793,7 +793,7 @@ export async function buyShopItemAction(
         // Hand-rolled rather than storeRecipientToken() because that helper writes
         // through the global prisma client: calling it inside this transaction
         // would run the UPDATE on a second connection, where the order row
-        // created above is still uncommitted and therefore invisible — the write
+        // created above is still uncommitted and therefore invisible: the write
         // would silently match zero rows. What that helper must not lose is the
         // expiry: this statement used to omit recipientTokenExpiresAt, and a NULL
         // expiry reads as valid forever in findOrderIdByRecipientToken, so a shop
@@ -848,10 +848,10 @@ export async function buyShopItemAction(
     const total = item.price * quantity;
     return result.passport
       ? {
-          ok: `${item.name} ordered — you spent ${total} credits.`,
+          ok: `${item.name} ordered. You spent ${total} credits.`,
           trackUrl: `/track/${result.passport.recipientToken}`,
         }
-      : { ok: `${item.name} purchased — you spent ${total} credits.` };
+      : { ok: `${item.name} purchased. You spent ${total} credits.` };
   } catch (err) {
     if (err instanceof ShopError) return { error: err.message };
     if ((err as { code?: string } | null)?.code === "INSUFFICIENT_CREDITS") {

@@ -32,7 +32,7 @@ const ITEMS = [
   { name: "Lanyard", category: "accessory", price: 15, stock: 50 },
   { name: "Hack Club ID Card", category: "id", price: 30, stock: 200 },
   { name: "Hack Club Passport", category: "passport", price: 50, stock: 100 },
-  { name: "Enamel Pin — Ship", category: "swag", price: 20, stock: 12 },
+  { name: "Enamel Pin (Ship)", category: "swag", price: 20, stock: 12 },
   { name: "Soldering Iron", category: "tech", price: 120, stock: 4 },
 ];
 

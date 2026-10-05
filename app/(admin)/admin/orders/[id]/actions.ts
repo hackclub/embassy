@@ -186,7 +186,7 @@ export async function updateOrderStateAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid details." };
   }
   if (parsed.data.currentState === order.currentState && parsed.data.status === order.status) {
-    return { error: "Nothing to update — the order is already in this state." };
+    return { error: "Nothing to update. The order is already in this state." };
   }
   if (parsed.data.currentState === "CANCELLED" && !hasRole(actor.role, "SUPERADMIN")) {
     return { error: "Only superadmins can cancel an order." };
@@ -323,7 +323,7 @@ export async function createShipmentAction(
     } catch (err) {
       // The shipment row is already written, so this is a partial success. It
       // used to be swallowed entirely, which left the order in its old state
-      // while the recipient was emailed that it had shipped — the tracking page
+      // while the recipient was emailed that it had shipped: the tracking page
       // and the internal pipeline then disagreed with no signal to anyone.
       shippingError = err instanceof Error ? err.message : "unknown error";
       logger.error(
@@ -352,7 +352,7 @@ export async function createShipmentAction(
   if (shippingError) {
     return {
       error:
-        "Shipment saved, but the order could not be moved to shipping. The recipient has been emailed — retry the state change from the order page.",
+        "Shipment saved, but the order could not be moved to shipping. The recipient has been emailed. Retry the state change from the order page.",
     };
   }
   return {

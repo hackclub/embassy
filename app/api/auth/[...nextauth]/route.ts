@@ -8,7 +8,7 @@ async function guard(req: NextRequest): Promise<Response | null> {
   if (!SIGNIN_FLOW.test(new URL(req.url).pathname)) return null;
   const rl = await rateLimit(req, RATE_LIMITS.auth);
   if (rl.allowed) return null;
-  return createRateLimitResponse(rl, "Too many sign-in attempts — try again in a few minutes.");
+  return createRateLimitResponse(rl, "Too many sign-in attempts. Try again in a few minutes.");
 }
 
 export async function GET(req: NextRequest) {

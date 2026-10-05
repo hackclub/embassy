@@ -109,7 +109,7 @@ export async function flagProjectAction(
 
   if (failures.length > 0) {
     return {
-      error: `Flagged "${project.title}", but ${failures.length} submission${failures.length === 1 ? "" : "s"} could not be withdrawn from Ari. The flag still holds them from new forwards — retry the flag later to retry the withdrawal.`,
+      error: `Flagged "${project.title}", but ${failures.length} submission${failures.length === 1 ? "" : "s"} could not be withdrawn from Ari. The flag still holds them from new forwards. Retry the flag later to retry the withdrawal.`,
     };
   }
 
@@ -164,7 +164,7 @@ export async function unflagProjectAction(
     const sent = await sendSubmissionToAri(pending.id);
     released = sent.ok
       ? " Forwarded to Ari."
-      : ` Couldn't forward it yet (${sent.error}) — retry from the project card.`;
+      : ` Couldn't forward it yet (${sent.error}). Retry from the project card.`;
   }
 
   revalidatePath("/admin/projects");
@@ -179,7 +179,7 @@ export async function unflagProjectAction(
  * The gate is the hold check inside `sendSubmissionToAri` itself, not one
  * repeated here: that function refuses a flagged project, an already-decided
  * ship and a non-pending submission, and it is the same path submit and the
- * hourly cron take. It awards no credits — only the webhook does that.
+ * hourly cron take. It awards no credits. Only the webhook does that.
  *
  * This exists because `flagProjectAction` tells the admin to retry, and
  * `unflagProjectAction` tells them to retry "from the project card", and until
@@ -232,7 +232,7 @@ export async function retryAriSendAction(
 
   if (!sent.ok) return { error: sent.error };
   return {
-    ok: `Re-sent "${submission.title}" to Ari${sent.duplicate ? " (Ari already had this ship)" : ""}. It awards no credits — that is the webhook's job.`,
+    ok: `Re-sent "${submission.title}" to Ari${sent.duplicate ? " (Ari already had this ship)" : ""}. It awards no credits. That is the webhook's job.`,
   };
 }
 
@@ -295,7 +295,7 @@ export async function pushToUnifiedAction(
   if (submission.projectId) revalidatePath(`/admin/projects/${submission.projectId}`);
 
   // `result.error` is the validation message from `buildUnifiedFields` or the
-  // claim/Airtable failure — it is already written to `unifiedError` and
+  // claim/Airtable failure: it is already written to `unifiedError` and
   // rendered on this page, so returning it is surfacing it, not adding a
   // second copy.
   if (!result.ok) return { error: result.error };
@@ -311,12 +311,12 @@ const statusSchema = z.object({
   status: z.enum(["DRAFT", "SUBMITTED", "REJECTED", "ACCEPTED"]),
   // R10: an admin-authored status lands in `reviewReason`, which is the field
   // the maker reads. The rule itself lives in lib/services/admin-attention.ts
-  // so it is unit-testable — a `"use server"` module cannot export a non-async
+  // so it is unit-testable: a `"use server"` module cannot export a non-async
   // value, so a schema declared here could not be imported by a test.
   reason: reviewReasonSchema,
 });
 
-/** Status override. Does not touch credits — awarding is Ari's job. */
+/** Status override. Does not touch credits. Awarding is Ari's job. */
 export async function setSubmissionStatusAction(
   _prev: AdminFormState,
   formData: FormData,
@@ -361,7 +361,7 @@ export async function setSubmissionStatusAction(
   //
   // Credits are the payout, so this is the difference between "an admin tidied
   // up a status" and "an admin minted money". An override that wrote ACCEPTED
-  // directly produced a row with no Ari decision behind it — `ariDecision: null`,
+  // directly produced a row with no Ari decision behind it: `ariDecision: null`,
   // which the next line below then set explicitly. Nothing refused it.
   //
   // It did not reach Unified, because `pushFinalSubmission` independently requires
@@ -410,7 +410,7 @@ export async function setSubmissionStatusAction(
     // The reason is in the audit row too: "who flipped this and on what grounds"
     // is the question an audit is for.
     afterValue: { status: parsed.data.status, reason: parsed.data.reason },
-    description: `Submission "${existing.title}": ${existing.status} → ${parsed.data.status} — ${parsed.data.reason}`,
+    description: `Submission "${existing.title}": ${existing.status} → ${parsed.data.status}: ${parsed.data.reason}`,
   });
 
   revalidatePath("/admin/projects");

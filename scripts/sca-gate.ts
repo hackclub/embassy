@@ -93,7 +93,7 @@ if (informational.length) {
 }
 
 if (blocking.length) {
-  console.error(`\nsca-gate: FAILED — ${blocking.length} actionable advisory(ies) at or above "${LEVEL}":`);
+  console.error(`\nsca-gate: FAILED. ${blocking.length} actionable advisory(ies) at or above "${LEVEL}":`);
   for (const { pkg, advisory } of blocking) {
     console.error(`  - ${pkg} ${advisory.severity}: ${advisory.url}`);
     console.error(`      ${advisory.title}`);
@@ -107,6 +107,6 @@ if (blocking.length) {
 }
 
 console.log(
-  `\nsca-gate: PASS — no actionable advisories at or above "${LEVEL}"` +
+  `\nsca-gate: PASS. No actionable advisories at or above "${LEVEL}"` +
     (accepted.length ? ` (${accepted.length} accepted with no upstream fix)` : ""),
 );

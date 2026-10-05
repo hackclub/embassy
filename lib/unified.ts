@@ -619,15 +619,15 @@ export async function pushFinalSubmission(
         `ariDecision="${submission.ariDecision ?? "none"}"), so this submission cannot go to the ` +
         `YSWS Project Submission table: a status of ACCEPTED is not a decision. Embassy forwards ` +
         `only what Ari approved. If Ari did approve it, set the status back to SUBMITTED (it ` +
-        `refuses to settle an ACCEPTED row) and run: bun run settle:approved ${submissionId} ` +
-        `— then re-run the push.`,
+        `refuses to settle an ACCEPTED row) and run: bun run settle:approved ${submissionId}` +
+        `, then re-run the push.`,
     );
   }
   if (submission.creditsAwarded === null) {
     return fail(
       `Ari approved this submission but no credits were awarded (creditsAwarded is empty), ` +
         `so the award did not settle and it cannot go to Unified. Set the status back to ` +
-        `SUBMITTED and settle it: bun run settle:approved ${submissionId} — then re-run the push.`,
+        `SUBMITTED and settle it: bun run settle:approved ${submissionId}, then re-run the push.`,
     );
   }
   if (

@@ -15,7 +15,7 @@ export function isAuthBypassEnabled(): boolean {
   if (enabled && !warned) {
     warned = true;
     console.warn(
-      "[ADMIN_BYPASS] Authentication bypass is ACTIVE — admin pages, dashboard and actions are open without login. Never enable this in production."
+      "[ADMIN_BYPASS] Authentication bypass is ACTIVE: admin pages, dashboard and actions are open without login. Never enable this in production."
     );
   }
   return enabled;

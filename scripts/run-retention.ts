@@ -18,10 +18,10 @@ const apply = args.includes("--apply");
 
 try {
   if (!apply) {
-    console.log("retention: DRY RUN — nothing was deleted. Re-run with --apply to purge.");
+    console.log("retention: DRY RUN. Nothing was deleted. Re-run with --apply to purge.");
     const plan = await previewRetentionPurge();
     console.log(
-      `retention: cutoffs — auditLog before ${plan.auditCutoff.toISOString()}, ` +
+      `retention: cutoffs: auditLog before ${plan.auditCutoff.toISOString()}, ` +
         `emailDelivery before ${plan.emailCutoff.toISOString()}, ` +
         `recipient PII before ${plan.shipCutoff.toISOString()}`,
     );
@@ -29,7 +29,7 @@ try {
     console.log(`retention: would delete ${plan.emailEligible} email rows`);
     console.log(
       `retention: would scrub recipient PII on up to ${plan.scrubEligibleOrders} terminal orders ` +
-        `(upper bound — the scrub also covers recipient/shipment rows for orders past the cutoff)`,
+        `(upper bound: the scrub also covers recipient/shipment rows for orders past the cutoff)`,
     );
   } else {
     const r = await runRetentionPurge();

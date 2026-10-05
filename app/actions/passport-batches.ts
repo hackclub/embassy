@@ -214,7 +214,7 @@ export async function exportBatchEmailsAction(
   // A bulk PII export is the one action here whose effect is invisible to the
   // audit trail unless it is written, so it is logged strictly (not
   // auditLogSafe): if the row cannot be written, the export should not happen.
-  // Nothing identifying goes in — lib/audit.ts hashes anything email-shaped in
+  // Nothing identifying goes in: lib/audit.ts hashes anything email-shaped in
   // both structured values and free text, and the recipient rows themselves are
   // deliberately not listed. What the trail needs to answer afterwards is how
   // much left the app and whether the legal-name column rode along.

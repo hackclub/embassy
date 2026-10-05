@@ -116,7 +116,7 @@ export async function sendSubmissionToAri(
   if (submission.project?.flaggedAt) {
     return {
       ok: false,
-      error: "Held for admin review — this project is flagged and has not been forwarded.",
+      error: "Held for admin review. This project is flagged and has not been forwarded.",
     };
   }
 

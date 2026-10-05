@@ -56,7 +56,7 @@ local ttl = redis.call('PTTL', KEYS[1])
 -- PTTL is -1 when the key exists with no expiry. That happens if the key was
 -- restored from a snapshot taken between INCR and PEXPIRE, or written by other
 -- tooling sharing the key prefix. Left alone the window never closes, the
--- counter grows without bound, and the ttl < 0 check in TS throws — which
+-- counter grows without bound, and the ttl < 0 check in TS throws, which
 -- callers treat as fail-open for every limit that is not failClosed. Re-arm the
 -- window instead.
 if ttl < 0 then
