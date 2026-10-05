@@ -29,7 +29,11 @@ const client = getAriClient()!;
 const BATCH = 100;
 
 const unsent = await prisma.submission.findMany({
-  where: { status: "SUBMITTED", ariSubmissionId: null, ariSendError: { not: null } },
+  where: {
+    status: "SUBMITTED",
+    ariSubmissionId: null,
+    project: { flaggedAt: null },
+  },
   select: { id: true, ariSendError: true },
   orderBy: { createdAt: "asc" },
   take: BATCH,
@@ -37,11 +41,13 @@ const unsent = await prisma.submission.findMany({
 
 let resent = 0;
 let resendFailures = 0;
+let neverAttempted = 0;
 for (const s of unsent) {
   try {
     const result = await sendSubmissionToAri(s.id);
     if (result.ok) {
       resent++;
+      if (s.ariSendError === null || s.ariSendError === undefined) neverAttempted++;
       console.log(`ari sync: resent ${s.id} as ${result.ariId}`);
     } else {
       resendFailures++;
@@ -51,6 +57,11 @@ for (const s of unsent) {
     resendFailures++;
     console.error(`ari sync: resend ${s.id} failed:`, e instanceof Error ? e.message : e);
   }
+}
+if (neverAttempted > 0) {
+  console.log(
+    `ari sync: ${neverAttempted} of these had never been sent at all, because Ari was off when they were submitted`,
+  );
 }
 
 const open = await prisma.submission.findMany({
