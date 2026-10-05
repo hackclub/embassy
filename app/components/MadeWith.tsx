@@ -6,15 +6,15 @@ const OPTIONS = [
   "spills",
   "hackatime",
   "next.js",
-  "vercel",
-  "friendship and love",
-  "the power of awestruck",
+  "orchard",
+  "hack clubbers!",
+  "cloud on a rainy day",
   "kiwis",
   "blackberry jam",
   "acrylic from canal plastics",
   "horse feed electrolytes",
   "pear and prosciutto croissants",
-  "eggz",
+  "orpheus",
 ];
 
 const SLOW_MS = 2500;
