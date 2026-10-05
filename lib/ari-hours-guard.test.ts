@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { approvedHoursFrom } from "../app/api/webhooks/ari/route";
+import { approvedHoursFrom } from "./ari-review-fields";
 
 /**
  * Ari moved its internal time handling to seconds, announced 2026-10-04

@@ -1,4 +1,9 @@
-import { Ari, type AriReview, type AriWebhookEvent } from "@hackclub/ari";
+import { Ari, type AriWebhookEvent } from "@hackclub/ari";
+import {
+  approvedHoursFrom,
+  reviewerJustification,
+  type AriReviewWithSeconds,
+} from "@/lib/ari-review-fields";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { addCredits } from "@/lib/services/credits.service";
@@ -19,49 +24,14 @@ export const dynamic = "force-dynamic";
 
 const APPROVED_WITHOUT_NOTE = "Shipped! Your project's been approved. Nice one.";
 const CHANGES_WITHOUT_NOTE =
-  "The reviewer asked for changes but didn't write down what. Fix whatever you want and send the project again — or ask us and we'll pass it on.";
+  "The reviewer asked for changes but didn't write down what. Fix whatever you want and send the project again, or ask us and we'll pass it on.";
 const REJECTED_WITHOUT_NOTE =
-  "Not approved — the reviewer didn't leave a note. You can change whatever you want and send it again, or ask us about it.";
+  "Not approved: the reviewer didn't leave a note. You can change whatever you want and send it again, or ask us about it.";
 
 function round(hours: number | null | undefined): string {
   return `${Math.round((hours ?? 0) * 10) / 10}h`;
 }
 
-export type AriReviewWithSeconds = AriReview & {
-  approved_seconds?: number | null;
-  seconds_breakdown?: {
-    hackatime?: number | null;
-    journals?: number | null;
-    lapse?: number | null;
-    program?: number | null;
-  } | null;
-};
-
-export function approvedHoursFrom(review: {
-  approved_seconds?: number | null;
-  approved_minutes?: number | null;
-  approved_hours?: number | null;
-}): number | undefined {
-  if (review.approved_seconds != null) return review.approved_seconds / 3600;
-  if (review.approved_minutes != null) return review.approved_minutes / 60;
-  if (review.approved_hours != null) return review.approved_hours;
-  return undefined;
-}
-
-export function reviewerJustification(review: AriReview): {
-  ariTechnicalFeatures?: string;
-  ariHackatimeProjects?: string;
-} {
-  const justification = review.justification;
-  return {
-    ...(justification?.technical_features?.trim()
-      ? { ariTechnicalFeatures: justification.technical_features }
-      : {}),
-    ...(justification?.hackatime_projects?.trim()
-      ? { ariHackatimeProjects: justification.hackatime_projects }
-      : {}),
-  };
-}
 
 async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<void> {
   if (event.event === "unknown") {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { AriReview } from "@hackclub/ari";
-import { reviewerJustification } from "./route";
+import { reviewerJustification } from "@/lib/ari-review-fields";
 
 function review(justification: AriReview["justification"]): AriReview {
   return { note_to_maker: "", reviewer: null, justification };
