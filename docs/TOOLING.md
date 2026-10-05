@@ -366,25 +366,41 @@ built for a human reading a log, it has to survive being truncated.
 ## The transport checks treated in-cluster DNS as the public internet
 
 `DATABASE_URL` and `REDIS_URL` both demand TLS when the host is not loopback. In
-production they point at Kubernetes service names:
+production they point at Kubernetes service names, which are private network hops
+inside the cluster where the managed Postgres has no TLS listener at all. So the
+check fired on every boot, and the only way to silence it would have been to add
+`sslmode=require` and break the connection. The check is wrong, not the
+configuration. `isPrivateHost` now recognises `.svc`, `.svc.cluster.local`,
+`.cluster.local`, `.internal`, `.local` and single-label service names.
 
-```
-postgresql://...@postgres.<namespace>.svc.cluster.local:5432/...
-redis://redis.<namespace>.svc.cluster.local:6379
-```
+The second half of that took longer to find. `REDIS_URL` in production has **no
+scheme at all**, just `host:port`. Given that to `new URL()`, the string parses as
+the protocol and `hostname` comes back empty, so `isPrivateHost` could not see the
+host it was examining and the check fired anyway. `hostnameOf` normalises a bare
+authority before parsing.
 
-Both are private network hops inside the cluster, where the managed Postgres has no
-TLS listener at all. So the check fired on every boot, and the only way to silence
-it would have been to add `sslmode=require` and break the connection. The check is
-wrong, not the configuration. `isPrivateHost` now recognises `.svc`,
-`.svc.cluster.local`, `.cluster.local`, `.internal`, `.local` and single-label
-service names.
+Note that `new URL()` does populate `hostname` for a `redis://` URL with its
+scheme intact, despite `redis` not being a special scheme. So the parsing was only
+wrong for the scheme-less form.
 
-Note that `new URL()` does populate `hostname` for `redis://`, despite `redis`
-not being a special scheme, so the parsing was never the problem.
+Both directions are pinned by tests, because the failure mode is silent and the
+danger is a check that can be silenced by a hostname. A host like
+`db.svc.cluster.local.evil.example` still trips it, `cache.example.local.attacker.net`
+still trips it, a scheme-less public Redis still trips it, and a value that cannot be
+parsed at all is treated as unknown, which means flagged.
 
-Regression coverage matters here more than usual, because the failure mode is
-silent. The tests pin both directions: a host like
-`db.svc.cluster.local.evil.example` still trips the check, and so does
-`cache.example.local.attacker.net`. A check that can be silenced by a hostname is
-worse than no check.
+## A validation error at startup is an outage, not a warning
+
+Next 16 will not serve a request if `instrumentation.ts` throws. `assertEnv` calls
+`validateEnv`, so every failed check means every route returns 500. The pod is
+healthy, uptime is unbroken and the health check is green, because none of those
+exercise a request. Do not read a startup validation error as noise.
+
+## The flag and its guard must answer the same question
+
+`FEATURE_RECIPIENT` is asked twice by two different readers, and they disagreed.
+`lib/flags.ts` treats unset as enabled, because that is the documented default.
+The guard in `lib/env.ts` read the raw variable, where unset is false. So in the
+default configuration, where the flag is not set at all, the app wrote recipient PII
+and the guard never demanded `PII_ENCRYPTION_KEY`. The check was inert exactly when
+it was needed. It calls `recipientDetailsEnabled` now, so there is one answer.
