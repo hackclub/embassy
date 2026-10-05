@@ -1,6 +1,3 @@
-// Pure mapping tests: no Prisma, no signing secret, no network. Every rule here
-// is a rule about what a reviewer is shown, so they are asserted directly
-// rather than through a mocked Ari client.
 import { describe, expect, test } from "bun:test";
 import {
   ARI_JOURNAL_LIMIT,
@@ -34,8 +31,6 @@ describe("capturedSeconds to minutes", () => {
   });
 
   test("minutes round to nearest, not down", () => {
-    // 90s is 1.5 minutes. Flooring would under-report every entry that did not
-    // land on a whole minute, so the total drifts below Hackatime's own figure.
     expect(buildAriJournals([entry({ capturedSeconds: 90 })], SCOPE).journals[0]?.minutes).toBe(2);
     expect(buildAriJournals([entry({ capturedSeconds: 89 })], SCOPE).journals[0]?.minutes).toBe(1);
     expect(buildAriJournals([entry({ capturedSeconds: 150 })], SCOPE).journals[0]?.minutes).toBe(3);
@@ -46,8 +41,6 @@ describe("capturedSeconds to minutes", () => {
   });
 
   test("a measured zero is sent as zero minutes", () => {
-    // capturedSeconds: 0 is a real measurement — Hackatime was readable and had
-    // nothing new. That is different from capturedSeconds: null, below.
     const { journals, skipped } = buildAriJournals([entry({ capturedSeconds: 0 })], SCOPE);
     expect(journals).toHaveLength(1);
     expect(journals[0]?.minutes).toBe(0);
@@ -160,8 +153,6 @@ describe("text", () => {
 
 describe("entries claiming more than 24 hours", () => {
   test("are dropped, not clamped", () => {
-    // 25 hours: almost certainly a Hackatime total that jumped between two
-    // saves. Clamping to 1440 would send a confident wrong number.
     const { journals, skipped } = buildAriJournals(
       [entry({ capturedSeconds: (ARI_JOURNAL_MAX_MINUTES + 60) * 60 })],
       SCOPE,
@@ -208,21 +199,15 @@ describe("the 200 cap", () => {
   });
 
   test("the cap keeps the most recent 200, by entry date", () => {
-    // many(250) numbers entries oldest-first, so j50..j249 are the newest 200.
     const { journals } = buildAriJournals(many(250), SCOPE);
     expect(new Date(journals[0]!.at).toISOString()).toBe("2026-02-20T00:00:00.000Z");
   });
 
   test("it does not keep the largest claims", () => {
-    // Ordering by capturedSeconds would put the 30-hour entries on display and
-    // hide the ordinary ones. Every entry here is 30 minutes, so the newest
-    // must win regardless of size.
     const entries = many(250).map((e, i) =>
       i === 249 ? { ...e, capturedSeconds: 100_000 } : e,
     );
     const { journals } = buildAriJournals(entries, SCOPE);
-    // The oversized one is dropped on its own merits, so the newest 200 valid
-    // entries are what remains.
     expect(journals).toHaveLength(200);
     expect(journals.every((j) => j.minutes === 30)).toBe(true);
   });
@@ -286,8 +271,6 @@ describe("scope", () => {
   });
 
   test("another user's entry on this project is never sent", () => {
-    // JournalEntry.userId is not constrained to Project.userId by the schema,
-    // so this row is representable. Its text is the other maker's words.
     const { journals, skipped } = buildAriJournals(
       [entry({ userId: "someone-else" }), entry({ id: "j2", userId: "maker-1" })],
       SCOPE,
@@ -351,7 +334,7 @@ describe("the exact payload Ari receives", () => {
           title: "Shipped the parser",
           content: "Replaced the tokenizer with a hand-written one.",
           entryDate: new Date("2026-09-14T09:30:00Z"),
-          capturedSeconds: 4500, // 75 minutes
+          capturedSeconds: 4500,
         }),
       ],
       SCOPE,
@@ -366,7 +349,6 @@ describe("the exact payload Ari receives", () => {
       markdown: "Shipped the parser\n\nReplaced the tokenizer with a hand-written one.",
     });
 
-    // Field by field, so a rename or an extra key is a visible failure.
     expect(Object.keys(sent).sort()).toEqual(["at", "markdown", "minutes", "text"]);
     expect(sent.at).toBeInstanceOf(Date);
     expect(new Date(sent.at).toISOString()).toBe("2026-09-14T09:30:00.000Z");
@@ -375,18 +357,12 @@ describe("the exact payload Ari receives", () => {
     expect(typeof sent.text).toBe("string");
     expect(sent.text.trim()).not.toBe("");
 
-    // `hours` and `minutes` are a discriminated union: exactly one may be sent.
     expect("hours" in sent).toBe(false);
 
-    // Solo ship: `email` is for collaborative projects only, and sending it
-    // would put the maker's address into a field Ari validates against
-    // collaborators — which is empty here.
     expect("email" in sent).toBe(false);
   });
 
   test("every sent entry survives Ari's own pre-flight rules", () => {
-    // Mirrors dist/validation.js journal(): date parses, 0 <= minutes <= 1440,
-    // text non-blank and within 10000 chars, no forbidden keys.
     const entries: AriJournalSource[] = [
       entry({ id: "a", capturedSeconds: 1 }),
       entry({ id: "b", capturedSeconds: ARI_JOURNAL_MAX_MINUTES * 60 }),

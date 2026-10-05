@@ -1,24 +1,15 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
-// In-memory doubles only, modelled on lib/submission-accounting.test.ts: never
-// import the database, Redis, auth or a real Airtable client. What is covered
-// here is the claim protocol and the eligibility gates on the money path -- the
-// parts where a wrong answer creates a second Unified record or ships a record
-// a spot-checker fines.
-//
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 
 const IMAGE_BASE = "https://img.example.test";
 
 let submissions: Row[];
-/** Airtable calls, in order. `created` counts the POSTs that reached the table. */
 let calls: Array<{ method: string; body: Row }>;
 let created: number;
 let patched: string[];
-/** Thrown by a matching `updateMany` call, to simulate a dying database. */
 let writeFault: ((data: Row) => string | null) | null;
-/** Awaited before any claim attempt, so a race can be staged deterministically. */
 let claimGate: Promise<void> | null;
 let onClaimBlocked: (() => void) | null;
 const realFetch = globalThis.fetch;
@@ -55,7 +46,6 @@ function matches(row: Row, where: Row = {}): boolean {
   });
 }
 
-// Only the two calls the push makes: a keyed read and a conditional write.
 function client() {
   return {
     submission: {
@@ -64,8 +54,6 @@ function client() {
         return row ? { ...row } : null;
       },
       updateMany: async ({ where, data }: Row) => {
-        // A claim is the only write that sets a truthy unifiedClaimedAt; the
-        // release path writes null and must not be gated.
         if (data.unifiedClaimedAt) {
           const gate = claimGate;
           if (gate) {
@@ -86,13 +74,6 @@ function client() {
 
 const db = client();
 
-// Only the database is doubled. This file deliberately does NOT mock
-// "@hackclub/ari", "@/lib/rate-limit" or "@/app/api/webhooks/ari/route": those
-// mocks are process-global in Bun and lib/submission-accounting.test.ts drives
-// the same webhook with its own doubles, so a second set here leaks into it and
-// breaks its credit assertions. The reset/re-approve transition is therefore
-// exercised through the exact row states the webhook writes (see the last
-// describe block).
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 
 const { pushFinalSubmission } = await import("@/lib/unified");
@@ -118,10 +99,6 @@ beforeEach(() => {
   process.env.UNIFIED_AIRTABLE_BASE_ID = "appTESTBASE";
   process.env.R2_PUBLIC_URL = IMAGE_BASE;
   globalThis.fetch = (async (input: unknown, init?: Row) => {
-    // The push now probes the Code URL for public accessibility before it
-    // touches Airtable. That probe is a different concern and is not recorded
-    // here, so `calls` keeps meaning "requests to Airtable" -- which is what
-    // every assertion in this file is about, several of them positional.
     const host = String((input as { url?: string })?.url ?? input ?? "");
     if (!/airtable\.com/.test(host)) {
       return new Response(JSON.stringify({}), { status: 200 });
@@ -191,8 +168,6 @@ test("an Ari-approved final creates exactly one Airtable record", async () => {
   const result = await pushFinalSubmission("s1");
   expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
   expect(created).toBe(1);
-  // The attachment is named after the stored object, so the downstream
-  // still-image check reads ".webp" instead of trusting a hardcoded "png".
   expect(calls[0]!.body.records[0].fields.Screenshot[0].filename).toBe(
     "0123456789abcdef0123456789abcdef.webp",
   );
@@ -211,9 +186,6 @@ test("a re-push updates the existing record instead of creating a second one", a
 
 describe("the record only leaves the program once Ari approved it", () => {
   test("an admin-set ACCEPTED with no Ari decision never reaches Airtable", async () => {
-    // setSubmissionStatusAction can write ACCEPTED directly (ariDecision null,
-    // creditsAwarded null). That used to be enough to emit a record with blank
-    // Override Hours -- Spot-Check verdict #8.
     submissions.push(acceptedRow({ ariDecision: null, ariPhase: null, creditsAwarded: null }));
     const result = await pushFinalSubmission("s1");
     expect(result.ok).toBe(false);
@@ -230,8 +202,6 @@ describe("the record only leaves the program once Ari approved it", () => {
   });
 
   test("approved but unsettled is reported differently from never approved", async () => {
-    // Different problems, different fixes: this one needs the award settled, not
-    // a re-review.
     submissions.push(acceptedRow({ creditsAwarded: null }));
     const result = await pushFinalSubmission("s1");
     expect(result.ok).toBe(false);
@@ -241,8 +211,6 @@ describe("the record only leaves the program once Ari approved it", () => {
   });
 
   test("a submission with no Hackatime source triple cannot be re-located downstream", async () => {
-    // Unified's published rejection for this is "Required evidence cannot be
-    // located using the information you provided".
     submissions.push(
       acceptedRow({ hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null }),
     );
@@ -261,17 +229,12 @@ describe("the record only leaves the program once Ari approved it", () => {
 
 describe("the claim protocol cannot leave a second Airtable record behind", () => {
   test("a push stalled behind the claim adopts the record the winner created", async () => {
-    // The leak this covers: the pusher's snapshot is read BEFORE the
-    // compare-and-set, so a pusher whose CAS lands after a completed push used
-    // to walk on with a stale null, POST a second record and overwrite the
-    // pointer -- orphaning the first with no trace.
     submissions.push(acceptedRow());
     let release!: () => void;
     claimGate = new Promise<void>((resolve) => { release = resolve; });
     const blocked = new Promise<void>((resolve) => { onClaimBlocked = resolve; });
     const stalled = pushFinalSubmission("s1");
     await blocked;
-    // The stalled pusher has now read a null pointer and is parked at its CAS.
     claimGate = null;
     const winner = await pushFinalSubmission("s1");
     release();
@@ -291,10 +254,6 @@ describe("the claim protocol cannot leave a second Airtable record behind", () =
   });
 
   test("the created record id is stored before anything else can fail", async () => {
-    // Airtable has no idempotent create we can use (performUpsert is PATCH-only
-    // and this table has no field that is unique per submission), so the pointer
-    // is written the instant the POST returns. A crash from here on leaves a
-    // recoverable pointer instead of a silent orphan.
     submissions.push(acceptedRow());
     writeFault = (data) => (data.unifiedSentAt ? "connection reset" : null);
     const failed = await pushFinalSubmission("s1");
@@ -310,8 +269,6 @@ describe("the claim protocol cannot leave a second Airtable record behind", () =
   });
 
   test("if the pointer itself cannot be written, the error names the orphan", async () => {
-    // Nothing can make this recoverable from our side -- the row is the only
-    // record of the id -- so the refusal has to carry it.
     submissions.push(acceptedRow());
     writeFault = (data) => (data.unifiedAirtableRecordId ? "deadlock detected" : null);
     const result = await pushFinalSubmission("s1");
@@ -332,20 +289,12 @@ describe("the claim protocol cannot leave a second Airtable record behind", () =
   });
 });
 
-// The reset/re-approve cycle, through the exact row states the webhook writes.
-// The webhook applies both in ONE update inside ONE transaction
-// (app/api/webhooks/ari/route.ts:51-56 for approval, :85-89 for the reset), so
-// there is no window in which a row is ACCEPTED without an approval, and none in
-// which a re-approval leaves the gate unsatisfied.
 describe("revert then re-approve", () => {
   test("a reset leaves nothing pushable, and a re-approval pushes again", async () => {
-    // Before: pushed and recorded rec1.
     submissions.push(acceptedRow());
     expect(await pushFinalSubmission("s1")).toEqual({ ok: true, recordId: "rec1", updated: false });
     expect(created).toBe(1);
 
-    // review.reverted / review.requeued: status SUBMITTED, creditsAwarded null,
-    // ariDecision null, ariPhase "reverted" (or quarantined to REJECTED).
     row().status = "SUBMITTED";
     row().creditsAwarded = null;
     row().ariDecision = null;
@@ -353,15 +302,11 @@ describe("revert then re-approve", () => {
     expect((await pushFinalSubmission("s1")).ok).toBe(false);
     expect(calls).toHaveLength(1);
 
-    // review.approved again: status ACCEPTED, ariPhase "reviewed", ariDecision
-    // "approved", creditsAwarded set -- all in the same write.
     row().status = "ACCEPTED";
     row().ariPhase = "reviewed";
     row().ariDecision = "approved";
     row().creditsAwarded = 20;
     expect(await pushFinalSubmission("s1")).toEqual({ ok: true, recordId: "rec1", updated: true });
-    // Same Airtable record, corrected. Not a second one: two records for one
-    // project is the duplicate the downstream duplicate-override exists for.
     expect(created).toBe(1);
     expect(patched).toEqual(["rec1"]);
     expect(row().unifiedError).toBeNull();
@@ -374,9 +319,6 @@ describe("revert then re-approve", () => {
 });
 
 describe("neither a private repository nor a duplicate may reach Unified", () => {
-  // A private repository reaches Unified as a record with no evidence behind it:
-  // Ari records no commits for one, and spot-check #11 is "Code URL broken or
-  // not publicly accessible".
   test("a Code URL that is not publicly readable blocks the push", async () => {
     submissions.push(acceptedRow());
     const realFetch = globalThis.fetch;
@@ -390,10 +332,8 @@ describe("neither a private repository nor a duplicate may reach Unified", () =>
       expect(r.ok).toBe(false);
       if (!r.ok) {
         expect(r.error).toContain("not publicly accessible");
-        // The operator has to be able to act on this without reading the source.
         expect(r.error).toContain("hackclub/demo");
       }
-      // Nothing may reach Airtable, and the refusal must be visible to an admin.
       expect(created).toBe(0);
       expect(row().unifiedError).toContain("not publicly accessible");
     } finally {
@@ -401,8 +341,6 @@ describe("neither a private repository nor a duplicate may reach Unified", () =>
     }
   });
 
-  // Verdict #1 is Rejected, not "Needs Changes" -- the harshest outcome in the
-  // spot-check table, and the one this gate exists to prevent.
   test("a duplicate against another YSWS program blocks the push", async () => {
     const fixture = acceptedRow();
     fixture.project.doubleDipYsws = "Macondo";

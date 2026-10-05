@@ -1,13 +1,7 @@
-// Ship-level tests for the journal payload: what actually reaches
-// `ships.create`, and what happens when Ari refuses it.
-//
-// Runs as its own file because Bun module mocks are process-global -- same
-// reason lib/ari-submission.test.ts is isolated (CONTEXT.md §7).
 import { beforeEach, expect, mock, test } from "bun:test";
 
 type Sent = Record<string, unknown>;
 const sent: Sent[] = [];
-/** Ari field to reject the next create() on, or null to accept everything. */
 let rejectOn: { field: string; code: string; status: number } | null = null;
 
 const row = {
@@ -151,8 +145,6 @@ test("journals reach Ari, with devlog claimed because journals were sent", async
 });
 
 test("a maker whose entries are all unmeasured gets no devlog claim", async () => {
-  // Nothing was sent, so claiming the evidence kind would point a reviewer at
-  // evidence that is not on the ship.
   row.project.journalEntries = [journal({ capturedSeconds: null })];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   expect(sent[0]).not.toHaveProperty("journals");
@@ -190,8 +182,6 @@ test("another user's entry on this project is not sent", async () => {
 });
 
 test("an Ari journals rejection costs the journals, not the ship", async () => {
-  // The money path: a maker must not lose a submission because an enrichment we
-  // added disagrees with Ari's validation.
   row.project.journalEntries = [journal()];
   rejectOn = { field: "journals[3].minutes", code: "invalid_payload", status: 422 };
   const result = await sendSubmissionToAri("s1");
@@ -199,8 +189,6 @@ test("an Ari journals rejection costs the journals, not the ship", async () => {
   expect(result).toEqual({ ok: true, ariId: "ari-1", updated: false, duplicate: false });
   expect(sent).toHaveLength(2);
   expect(sent[0]).toHaveProperty("journals");
-  // Second attempt: journals gone, devlog claim gone with them, everything else
-  // identical so the ship is still fully reviewable.
   expect(sent[1]).not.toHaveProperty("journals");
   expect(sent[1]?.evidence).toEqual(["commits"]);
   expect(sent[1]?.repo_url).toBe("https://example.test/code");
@@ -212,8 +200,6 @@ test("an Ari journals rejection costs the journals, not the ship", async () => {
 });
 
 test("a rejection on a field we did not add still fails the ship", async () => {
-  // Fail-open is scoped to journals on purpose. Anything else is a real problem
-  // with the ship and must not be retried into a different, weaker payload.
   row.project.journalEntries = [journal()];
   rejectOn = { field: "hackatime_projects", code: "invalid_payload", status: 422 };
 
@@ -226,12 +212,8 @@ test("a rejection on a field we did not add still fails the ship", async () => {
 });
 
 test("a journals 422 is not retried a second time without journals", async () => {
-  // The fallback is one retry. If that also fails the maker gets the error, not
-  // an unbounded loop against Ari.
   row.project.journalEntries = [journal()];
   rejectOn = { field: "journals", code: "invalid_payload", status: 422 };
-  // rejectOn clears itself after the first throw, so the retry succeeds. Assert
-  // exactly two attempts happened rather than the retry being skipped or repeated.
   const result = await sendSubmissionToAri("s1");
   expect(sent).toHaveLength(2);
   expect(result.ok).toBe(true);

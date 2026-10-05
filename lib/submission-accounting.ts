@@ -3,7 +3,6 @@ import { MAX_PENDING_SUBMISSIONS_PER_USER } from "@/lib/constants";
 
 export class SubmissionAccountingError extends Error {}
 
-/** Lock User before any source lock. */
 export async function lockSubmissionUser(tx: Prisma.TransactionClient, userId: string) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
 }
@@ -14,7 +13,6 @@ export type AccountingSource = {
   hackatimeSourceStartDate: string;
 };
 
-/** Start date excluded from the lock: cumulative periods overlap. */
 export async function assertSubmissionSourceAvailable(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -30,8 +28,6 @@ export async function assertSubmissionSourceAvailable(
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
   }
   const notExcluded = excludeSubmissionId ? { id: { not: excludeSubmissionId } } : {};
-  // Overlap test runs in SQL (GIN-indexed): any shared project under the same
-  // Hackatime uid on a live or awarded submission blocks.
   const overlap = await tx.submission.findFirst({
     where: {
       ...notExcluded,
@@ -45,7 +41,6 @@ export async function assertSubmissionSourceAvailable(
     select: { id: true },
   });
   if (overlap) throw new SubmissionAccountingError(SOURCE_TAKEN);
-  // Never trust mutable Project links to reconstruct legacy identity.
   const legacy = await tx.submission.findFirst({
     where: {
       ...notExcluded,
@@ -93,7 +88,6 @@ export async function assertSubmissionCanBeCreated(
   await assertSubmissionSourceAvailable(tx, userId, source);
 }
 
-/** Must be called inside a user-locked transaction, before awarding credits. */
 export async function assertSubmissionCanBeAwarded(tx: Prisma.TransactionClient, submission: Submission) {
   const { hackatimeSourceUid, hackatimeSourceProjects, hackatimeSourceStartDate } = submission;
   if (!hackatimeSourceUid || hackatimeSourceProjects.length === 0 || !hackatimeSourceStartDate) {
@@ -104,7 +98,6 @@ export async function assertSubmissionCanBeAwarded(tx: Prisma.TransactionClient,
   }, submission.id);
 }
 
-/** Debt is intentional: never clamp on reversal. */
 export async function reverseSubmissionCredits(tx: Prisma.TransactionClient, submission: Submission) {
   if (submission.creditsAwarded === null || submission.creditsAwarded <= 0) return;
   await tx.creditTransaction.create({ data: {

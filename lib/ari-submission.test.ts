@@ -1,10 +1,8 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 
-// Run separately from submission-accounting.test.ts: Bun module mocks are global.
 let payload: Record<string, unknown> | undefined;
 let afterSend: (() => void) | undefined;
 let afterStatus: (() => void) | undefined;
-// Per-call overrides for ships.status: consumed in order, then processing.
 let statusQueue: Array<{ phase: string } | { code: string } | { error: true }> = [];
 class AriApiError extends Error { code?: string }
 const row = {
@@ -69,7 +67,6 @@ test("the stored phase comes from Ari's own status, not a hardcoded guess", asyn
   expect(row.ariPhase).toBe("processing");
 });
 test("a webhook phase that lands during the create→status window is preserved", async () => {
-  // A real webhook sets the Ari ID before the late create response is stored.
   afterStatus = () => { row.ariSubmissionId = "ari-1"; row.ariPhase = "reviewed"; row.ariDecision = "approved"; };
   await sendSubmissionToAri("s1");
   expect(row.ariPhase).toBe("reviewed");
@@ -101,7 +98,6 @@ test("reviewers receive the journaled lapse links without them touching the time
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   const meta = payload?.meta as Record<string, unknown>;
   expect(meta.lapse_links).toEqual(["https://lapse.test/watch/lapse-a"]);
-  // Lapse links are informational: hours still come from the accounted source.
   expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
 });
 test("a submission with no lapse attachments sends no lapse_links key", async () => {

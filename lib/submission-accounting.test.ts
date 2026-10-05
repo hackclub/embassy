@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// In-memory doubles only. Never import the database, Redis, auth or Ari clients;
-// these cover our actions and event transitions, not webhook verification.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 let submissions: Row[];
@@ -45,7 +43,6 @@ function client() {
     project: {
       findFirst: async ({ where }: Row) => projects.find((p) => matches(p, where)) ?? null,
       findUnique: async ({ where }: Row) => projects.find((p) => matches(p, where)) ?? null,
-      // Stands in for the double-dip bookkeeping written by submitProjectAction.
       update: async ({ where, data }: Row) => {
         const row = projects.find((p) => matches(p, where));
         if (!row) throw new Error("missing project");
@@ -118,8 +115,6 @@ function client() {
 const db = {
   ...client(),
   $transaction: async (fn: (tx: ReturnType<typeof client> & { $queryRaw: () => Promise<Row[]> }) => Promise<unknown>) => {
-    // Lock only when production requests a database lock, so unlocked races
-    // remain observable. PostgreSQL integration testing is still required.
     let release: (() => void) | undefined;
     const tx = { ...client(), $queryRaw: async () => {
       if (!release) {
@@ -150,10 +145,6 @@ mock.module("@/lib/ari", () => ({
   sendSubmissionToAri: async () => ({ ok: true, ariId: "ari-1" }),
   withdrawSubmissionFromAri: async () => {},
 }));
-// Captured rather than discarded, so a test can assert that a decision was
-// *surfaced* and not merely swallowed. This is the existing no-op mock with a
-// recorder behind it -- same module, same exported name, so it cannot leak
-// anything into other suites the way an added `mock.module` could.
 let audits: Row[] = [];
 mock.module("@/lib/audit", () => ({
   auditLog: async (params: Row) => { audits.push(params); },
@@ -171,7 +162,6 @@ mock.module("@hackclub/ari", () => ({ Ari: { webhooks: { createHandler: ({ on_ev
   return async () => new Response("ok");
 } } } }));
 const { submitProjectAction } = await import("@/app/actions/submissions");
-// Capture the post-verification callback without sending HTTP requests.
 const ariMock = await import("@/lib/ari");
 mock.module("@/lib/ari", () => ({ ...ariMock, isAriEnabled: () => true }));
 const { POST } = await import("@/app/api/webhooks/ari/route");
@@ -253,9 +243,6 @@ describe("submission accounting (isolated)", () => {
   });
   test("approval and reset serialize to consistent state and ledger", async () => {
     seed({ ariSubmissionId: "ari-1" });
-    // An explicit figure, because an approval on a submission that has been
-    // through Ari is refused without one (see the Q27 tests below). The race
-    // being tested is award-vs-reversal, so the award has to actually happen.
     await Promise.all([
       event("review.approved", "approval-a", "s1", { approved_hours: 2 }),
       event("review.reverted", "reset-a"),
@@ -317,9 +304,6 @@ describe("submission accounting (isolated)", () => {
     expect(submissions[0]!.creditsAwarded).toBeNull();
   });
 
-  // The seed carries hackatimeHours: 2 and CREDITS_PER_HOUR is 10, so an award
-  // on our own snapshot is 20 credits. Each of these fails against code that
-  // ignores `approved_hours`, which is exactly what it used to do.
   test("awards on the reviewer's approved hours, not our own snapshot", async () => {
     seed();
     await event("review.approved", "deflated", "s1", { approved_hours: 1 });
@@ -331,12 +315,9 @@ describe("submission accounting (isolated)", () => {
   test("derives hours from approved_minutes when approved_hours is absent", async () => {
     seed();
     await event("review.approved", "minutes", "s1", { approved_minutes: 90 });
-    expect(submissions[0]!.creditsAwarded).toBe(15); // 1.5h
+    expect(submissions[0]!.creditsAwarded).toBe(15);
   });
 
-  // Automatic Ari decisions arrive with zeroed hours. `||` here would fall
-  // through to hackatimeHours and pay 20 credits on a decision that approved
-  // nothing at all.
   test("a reviewer approving zero hours awards nothing", async () => {
     seed();
     await event("review.approved", "zero", "s1", { approved_hours: 0 });
@@ -351,11 +332,6 @@ describe("submission accounting (isolated)", () => {
     expect(submissions[0]!.ariApprovedHours).toBeNull();
   });
 
-  // --- Q24: a second approval on a settled submission ------------------------
-  //
-  // The receipt dedupe already separates the two cases, so the settled guard
-  // below it is only ever reached by a genuinely NEW delivery id: a repeat of
-  // the same id is a total no-op at the receipt, before the switch runs.
   function auditFor(action: string) {
     return audits.filter((a) => a.action === action);
   }
@@ -365,8 +341,6 @@ describe("submission accounting (isolated)", () => {
     await event("review.approved", "repeat", "s1", { approved_hours: 2 });
     const afterFirst = audits.length;
     await event("review.approved", "repeat", "s1", { approved_hours: 2 });
-    // Nothing at all: not an award, not a "second approval" note. A retry is
-    // routine -- Ari retries deliveries -- so it must stay completely silent.
     expect(audits).toHaveLength(afterFirst);
     expect(auditFor("SUBMISSION_APPROVAL_ALREADY_SETTLED")).toHaveLength(0);
     expect(balance).toBe(20);
@@ -376,15 +350,11 @@ describe("submission accounting (isolated)", () => {
   test("a new approval on a settled submission is surfaced, not swallowed", async () => {
     seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" }); balance = 20;
     await event("review.approved", "genuine-second", "s1", { approved_hours: 9 });
-    // Surfaced: its own audit action, so an admin finds it in /admin/activity by
-    // action name, by this submission's id, or by the words in the description.
     const [row] = auditFor("SUBMISSION_APPROVAL_ALREADY_SETTLED");
     expect(row).toBeDefined();
     expect(row!.entityId).toBe("s1");
     expect(row!.description).toContain("Fixture");
     expect(row!.afterValue).toMatchObject({ deliveryId: "genuine-second", creditsAwarded: 20, approvedHours: 9 });
-    // The earlier award stands untouched: no second award, no reversal, and no
-    // path onward to Unified (a settled project must not be re-pushed).
     expect(submissions[0]!.status).toBe("ACCEPTED");
     expect(submissions[0]!.creditsAwarded).toBe(20);
     expect(balance).toBe(20);
@@ -392,21 +362,12 @@ describe("submission accounting (isolated)", () => {
     expect(auditFor("SUBMISSION_ACCEPTED")).toHaveLength(0);
   });
 
-  // --- Q27: an approval with no hours figure ---------------------------------
-  //
-  // The fallback to `hackatimeHours` is only sound for a submission that has
-  // never been through Ari. Ours is Hackatime's cumulative total; Ari's is
-  // scoped to the ship. On a resubmission they diverge and the fallback
-  // over-pays, so an already-sent submission with no figure is refused.
-
   test("a no-figure approval on an already-sent submission refuses and blames Ari", async () => {
     seed({ ariSubmissionId: "ari-1" });
     await event("review.approved", "arnofigure");
     expect(balance).toBe(0);
     expect(ledger).toHaveLength(0);
     expect(submissions[0]!.creditsAwarded).toBeNull();
-    // Still awaiting review, so a corrected delivery can settle it. Nothing is
-    // stranded and nothing needs reversing.
     expect(submissions[0]!.status).toBe("SUBMITTED");
     const [row] = auditFor("SUBMISSION_APPROVAL_WITHOUT_HOURS");
     expect(row).toBeDefined();
@@ -416,9 +377,6 @@ describe("submission accounting (isolated)", () => {
     expect(auditFor("SUBMISSION_ACCEPTED")).toHaveLength(0);
   });
 
-  // Zero is a figure. `approvedHours == null` rather than falsiness is what keeps
-  // a reviewer approving nothing on an already-sent submission from tripping the
-  // contract-violation guard -- that decision awards 0, it does not get refused.
   test("a zero-hours approval on an already-sent submission is a decision, not a contract violation", async () => {
     seed({ ariSubmissionId: "ari-1" });
     await event("review.approved", "zero-sent", "s1", { approved_hours: 0 });
@@ -427,7 +385,6 @@ describe("submission accounting (isolated)", () => {
     expect(balance).toBe(0);
   });
 
-  // Same guard, other half of the field: minutes are a figure too.
   test("a minutes-only approval on an already-sent submission still pays", async () => {
     seed({ ariSubmissionId: "ari-1" });
     await event("review.approved", "minutes-sent", "s1", { approved_minutes: 90 });
@@ -446,8 +403,6 @@ describe("submission accounting (isolated)", () => {
     expect(submissions[0]!.reviewReason).toContain("Reviewed");
   });
 
-  // #meta has a 100-reply thread on blanket deflations with no reason given.
-  // We must not invent one, but the maker has to be told the number moved.
   test("an unexplained deflation says so instead of passing as normal", async () => {
     seed();
     await event("review.approved", "noreason", "s1", { approved_hours: 1 });
@@ -464,8 +419,6 @@ describe("submission accounting (isolated)", () => {
     expect(submissions[0]!.reviewReason).not.toContain("didn't say why");
   });
 
-  // An empty string is the shape a template-driven batch cut actually arrives
-  // in, so it must read as "no reason", not as a reason.
   test("a blank justification counts as no reason given", async () => {
     seed();
     await event("review.approved", "blankreason", "s1", {

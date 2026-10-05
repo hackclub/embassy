@@ -1,4 +1,3 @@
-// Client-safe: no secrets. One list for server + UI.
 export const ARI_PENDING_PHASES: ReadonlySet<string> = new Set([
   "processing",
   "fraud_review",
@@ -7,7 +6,6 @@ export const ARI_PENDING_PHASES: ReadonlySet<string> = new Set([
   "second_pass",
 ]);
 
-/** Unknown phases count as pending. */
 export function isAriShipUpdatable(
   ariSubmissionId: string | null,
   ariPhase: string | null,

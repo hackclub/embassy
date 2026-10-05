@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { spendCredits } from "./credits.service";
 
-/** Kept in sync with PASSPORT_CATEGORY in app/actions/me.ts. */
 const PASSPORT_CATEGORY = "passport";
 
 export class ShopError extends Error {
@@ -19,7 +18,6 @@ export interface BuyItemResult {
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
-// per-user advisory lock; call before any read-then-write check
 export async function lockUserPurchases(tx: Tx, userId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`embassy:buy:${userId}`}))`;
 }
@@ -110,7 +108,6 @@ export async function buyItemInTx(
   }
 
   if (item.stock !== null && item.stock >= 0) {
-    // conditional decrement, stock can't go negative
     const decremented = await tx.shopItem.updateMany({
       where: { id: item.id, stock: { gte: quantity } },
       data: { stock: { decrement: quantity } },
@@ -123,7 +120,6 @@ export async function buyItemInTx(
   return { orderId: order.id, newBalance };
 }
 
-// prefer buyItemInTx inside a transaction; this opens its own
 export async function buyItem(
   userId: string,
   itemId: string,
@@ -143,22 +139,11 @@ export async function refundOrder(orderId: string): Promise<void> {
     });
     if (!order) throw new ShopError("not_found", "Order not found.");
 
-    // Claim the cancellation so concurrent refunds can't both pay.
-    //
-    // The predicate must be `PENDING`, not `not: "CANCELLED"`. A FULFILLED
-    // order means the prize was already handed over (or the grant link sent),
-    // so refunding it would pay the buyer back *and* return the stock to
-    // sellable -- they keep the prize and the credits. The passport branch
-    // below already refused DELIVERED for exactly this reason; the shop order
-    // needs the same floor. Returning an already-shipped prize is a separate
-    // operation with its own transition, not a refund.
     const claimed = await tx.shopOrder.updateMany({
       where: { id: orderId, status: "PENDING" },
       data: { status: "CANCELLED" },
     });
     if (claimed.count === 0) {
-      // Distinguish "someone already cancelled it" from "it was already
-      // fulfilled", because the two need different operator action.
       const current = await tx.shopOrder.findUnique({
         where: { id: orderId },
         select: { status: true },
@@ -197,8 +182,6 @@ export async function refundOrder(orderId: string): Promise<void> {
       });
     }
 
-    // A refunded passport must stop being fulfilled, or the buyer keeps both the
-    // passport and the refunded credits and the active order blocks another buy.
     if (order.item.category === PASSPORT_CATEGORY) {
       await tx.passportOrder.updateMany({
         where: {
@@ -206,8 +189,6 @@ export async function refundOrder(orderId: string): Promise<void> {
           currentState: { notIn: ["DELIVERED", "CANCELLED", "ERROR"] },
         },
         data: {
-          // OrderTransition carries the lifecycle; OrderStatus is only the
-          // PENDING/CONFIRMED/SHIPPED fulfilment flag, owned by order transitions.
           currentState: "CANCELLED",
           note: "Cancelled and refunded from the Embassy shop.",
         },
