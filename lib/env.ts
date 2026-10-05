@@ -181,27 +181,31 @@ export function validateEnv(): EnvValidation {
 
   const flagOn = (v: string | undefined) => (v ?? "").trim().toLowerCase() === "true";
 
-  const isLoopbackUrl = (raw: string): boolean => {
+  const hostnameOf = (raw: string): string => {
+    const value = raw.trim();
+    if (!value) return "";
+    const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(value)
+      ? value
+      : `redis://${value}`;
     try {
-      const { hostname } = new URL(raw);
-      return (
-        hostname === "localhost" ||
-        hostname === "127.0.0.1" ||
-        hostname === "::1" ||
-        hostname === "0.0.0.0"
-      );
+      return new URL(withScheme).hostname.toLowerCase();
     } catch {
-      return false;
+      return "";
     }
   };
 
+  const isLoopbackUrl = (raw: string): boolean => {
+    const hostname = hostnameOf(raw);
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "0.0.0.0"
+    );
+  };
+
   const isPrivateHost = (raw: string): boolean => {
-    let hostname: string;
-    try {
-      hostname = new URL(raw).hostname.toLowerCase();
-    } catch {
-      return false;
-    }
+    const hostname = hostnameOf(raw);
     if (!hostname) return false;
     if (!hostname.includes(".")) return true;
     return (

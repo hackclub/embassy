@@ -188,6 +188,26 @@ describe("transport guards", () => {
     expect(issues.filter((i) => /sslmode|rediss/.test(i))).toEqual([]);
   });
 
+  it("stays quiet when the connection string has no scheme at all", () => {
+    base({
+      DATABASE_URL: "postgresql://u:p@postgres.app.svc.cluster.local:5432/embassy",
+      REDIS_URL: "redis.app.svc.cluster.local:6379",
+    });
+    const issues = validateEnv().issues;
+    expect(issues.filter((i) => /sslmode|rediss/.test(i))).toEqual([]);
+  });
+
+  it("still catches a scheme-less public Redis", () => {
+    base({ REDIS_URL: "cache.example.com:6379" });
+    expect(validateEnv().issues.join("\n")).toContain("rediss");
+  });
+
+  it("still catches an unparseable value rather than waving it through", () => {
+    base({ DATABASE_URL: "://///", REDIS_URL: "://///" });
+    const transport = validateEnv().issues.filter((i) => /sslmode|rediss/.test(i));
+    expect(transport.length).toBe(2);
+  });
+
   it("still catches a public host that merely looks internal", () => {
     base({ DATABASE_URL: "postgresql://u:p@db.svc.cluster.local.evil.example:5432/d" });
     expect(validateEnv().issues.join("\n")).toContain("sslmode");
