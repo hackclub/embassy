@@ -149,7 +149,7 @@ export default async function ShopPage({
       )}
 
       {items.length === 0 ? (
-        <Card className="gap-0 py-12 text-center">
+        <Card variant="square" className="py-12 text-center">
           <CardContent>
             <p className="text-govuk-text-muted">There are no items in the shop yet.</p>
           </CardContent>
@@ -161,7 +161,7 @@ export default async function ShopPage({
             const soldOut = item.stock !== null && item.stock >= 0 && item.stock <= 0;
             const owned = ownedMap.get(item.id) ?? 0;
             return (
-              <Card key={item.id} className="gap-3 rounded-none py-0 ring-1 ring-govuk-grey-2">
+              <Card key={item.id} variant="square" className="py-0">
                 <div className="aspect-4/3 overflow-hidden border-b border-govuk-grey-2 bg-govuk-grey-1">
                   {item.imageUrl ? (
                     <Image
@@ -209,7 +209,7 @@ export default async function ShopPage({
                     )}
                   </div>
                 </CardContent>
-                <CardFooter className="rounded-none border-govuk-grey-2 bg-white">
+                <CardFooter>
                   <BuyItemForm
                     itemId={item.id}
                     itemName={item.name}
