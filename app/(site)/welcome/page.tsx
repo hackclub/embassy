@@ -27,8 +27,7 @@ export default async function WelcomePage({
         How did you discover Embassy?
       </h1>
       <p className="mt-3 text-sm text-black/60">
-        Asked once — never again. It helps us understand where makers come
-        from.
+        One question, once. It helps us understand our users.
       </p>
       <WelcomeForm next={next} />
     </div>

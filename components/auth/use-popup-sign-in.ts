@@ -18,6 +18,33 @@ function isAuthComplete(data: unknown): data is { next?: string } {
   );
 }
 
+async function postToProvider(popup: Window, callbackUrl: string): Promise<boolean> {
+  const csrfRes = await fetch("/api/auth/csrf", { credentials: "same-origin" });
+  if (!csrfRes.ok) return false;
+  const body = (await csrfRes.json()) as { csrfToken?: unknown };
+  const csrfToken = typeof body.csrfToken === "string" ? body.csrfToken : null;
+  if (!csrfToken) return false;
+
+  const doc = popup.document;
+  const form = doc.createElement("form");
+  form.method = "POST";
+  form.action = `/api/auth/signin/${HACKCLUB_PROVIDER_ID}`;
+  const fields: Array<[string, string]> = [
+    ["csrfToken", csrfToken],
+    ["callbackUrl", callbackUrl],
+  ];
+  for (const [name, value] of fields) {
+    const input = doc.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  }
+  doc.body.appendChild(form);
+  form.submit();
+  return true;
+}
+
 export function usePopupSignIn() {
   const router = useRouter();
   const popupRef = useRef<Window | null>(null);
@@ -82,13 +109,16 @@ export function usePopupSignIn() {
           redirect: false,
           callbackUrl: popupCloseUrl(callbackUrl),
         });
-        if (res?.url) {
+        if (res?.url && /^https:\/\/auth\.hackclub\.com\//.test(res.url)) {
           popup.location.href = res.url;
         } else {
-          popup.close();
-          popupRef.current = null;
-          sourceRef.current = null;
-          window.location.href = signInPageUrl(callbackUrl);
+          const submitted = await postToProvider(popup, popupCloseUrl(callbackUrl));
+          if (!submitted) {
+            popup.close();
+            popupRef.current = null;
+            sourceRef.current = null;
+            window.location.href = signInPageUrl(callbackUrl);
+          }
         }
       } catch {
         try {

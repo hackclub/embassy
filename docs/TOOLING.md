@@ -261,3 +261,67 @@ ignored in Bun 1.4.2.
 
 Three tests fail on this machine and always have: the `sharp` suites cannot load
 `libstdc++.so.6`. That is the local Nix environment, not a code defect.
+
+---
+
+## Auth: how sign-in actually works here, and three traps
+
+Verified in a real browser on 2026-10-06, not inferred.
+
+### The route that works is a POST, not a GET
+
+NextAuth's own sign-in page renders a form whose action is:
+
+```html
+<form action="http://localhost:3000/api/auth/signin/hackclub" method="post">
+  <input name="csrfToken" type="hidden">
+  <input name="callbackUrl" type="hidden">
+</form>
+```
+
+The provider is in the path and the method is POST. That matters:
+
+- `GET /api/auth/signin/hackclub` returns **500** with
+  `UnknownAction: Unsupported action` in the log.
+- `POST /api/auth/signin/hackclub` with `csrfToken` and `callbackUrl` redirects
+  straight to `auth.hackclub.com` with a correct PKCE challenge.
+- `POST /api/auth/signin` (no provider in the path) **302s back to itself**, which
+  is the middleman page and, if a client follows it in a loop, a redirect loop.
+
+So: never navigate to the provider path with a GET, and never POST to the bare
+signin path expecting it to start a flow. `usePopupSignIn` posts the form into the
+popup window instead, which is why "Start now" now opens HCA directly.
+
+### One dev server, and it must match AUTH_URL
+
+A redirect loop on `/admin` or on sign-in is almost always this. Next.js picks
+3001 when 3000 is taken, `AUTH_URL` stays pinned to 3000, the cookie is set for a
+different origin than the browser is on, and Auth.js loops.
+
+Check before debugging anything else:
+
+```bash
+ss -lptn | grep -E ':300[0-9]'      # more than one line means two servers
+grep '^AUTH_URL=' .env               # must match the port you actually load
+```
+
+`bun run dev` is `next dev -H localhost`, which binds one stack only. If the
+browser resolves `localhost` to the other family, the connection simply fails.
+Pass an explicit host when it matters: `bun run dev -p 3000`.
+
+### The auth endpoints rate limit, and debugging trips it
+
+`/api/auth/signin` and its siblings return **429** after a handful of requests, so a
+loop caused by something else looks like a rate limit once you start probing. Wait
+it out rather than concluding the provider is broken.
+
+### The chain that works end to end
+
+1. `/admin` redirects to `/api/auth/signin?callbackUrl=/admin`.
+2. Posting that form, or posting directly to the provider path, goes to
+   `auth.hackclub.com` with `redirect_uri` back at `/api/auth/callback/hackclub`.
+3. HCA asks the human to sign in. In a fresh browser profile it shows the email
+   step and prefills nothing useful, so it looks like a loop but is just HCA
+   waiting for a person.
+4. `/api/auth/popup-close` posts a message to the opener, which closes the popup
+   and routes to the callback destination.
