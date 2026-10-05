@@ -202,7 +202,7 @@ export async function submitProjectAction(
       revalidatePath("/me");
       revalidatePath("/me/leaderboard");
       return {
-        error: "Saved, but it hasn't gone out for review yet — nothing is lost. Try again from your project card in a moment.",
+        error: "Saved, but it hasn't gone out for review yet. Nothing is lost. Try again from the message envelope at the top of this page in a moment.",
       };
     }
   }
@@ -244,7 +244,7 @@ export async function retryAriSendAction(
       { submissionId: submission.id, projectId, ariError: sent.error },
       "ari resend failed",
     );
-    return { error: "Still couldn't send that one. Nothing is lost — try again in a moment." };
+    return { error: "Still couldn't send that one. Nothing is lost. Try again in a moment." };
   }
   return sent.updated
     ? { ok: "Sent your updated details to Ari." }

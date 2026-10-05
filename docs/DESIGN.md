@@ -33,42 +33,76 @@ Everything already in the codebase resolves to one of these.
 | `--govuk-grey-4` | `#484949` | Secondary text, never body copy |
 | `--govuk-focus` | `#ffdd00` | The focus ring fill. Always paired with a black edge |
 
-Measured contrast for the pairs above, so nobody has to re-derive them:
+Measured contrast for the pairs above, so nobody has to re-derive them. Every
+figure here was computed with the WCAG relative-luminance formula. Contrast is
+symmetric, so "A on B" and "B on A" are the same number. The first version of
+this table got two wrong by writing the reverse direction as if it were a
+different pair, and an audit caught it.
 
 | Pair | Ratio | |
 | --- | --- | --- |
-| black on white | 19.59 | AA, comfortably |
-| blue on white | 5.17 | AA |
+| black on white | 19.59 | AA |
+| black on grey-1 | 17.52 | AA |
+| grey-4 on white | 9.03 | AA |
+| grey-4 on grey-1 | 8.08 | AA |
 | green on white | 6.61 | AA |
-| grey-4 on white | 8.10 | AA |
-| white on green | 6.40 | AA |
-| white on blue | 5.13 | AA |
-| yellow on white | 1.35 | **Never use.** Focus only, and only with the black edge |
+| white on green | 6.61 | AA |
+| blue on white | 5.17 | AA |
+| white on blue | 5.17 | AA |
+| blue on grey-1 | 4.62 | AA, and the tightest link colour in the product |
+| yellow on white | 1.35 | **Never use as text.** Focus ring fill only, always with the black edge |
+| grey-2 on white | 1.57 | Border only. Never text, never a fill behind text |
+
+Values that look alarming and are not:
+
+- `grey-2` at 1.57 is a border colour. SC 1.4.11 asks for 3:1 on the boundary of a
+  UI component, but a decorative divider between two blocks of text is not a
+  component boundary and is exempt. Do not darken `--govuk-grey-2` to chase 3:1:
+  it draws every divider in the product and doing that would visibly change the
+  design.
+- `--color-pix-magenta` at 3.43 clears the large-text bar and fails body text. Not
+  usable for prose.
+- `--hc-red` at 4.11 clears large text and misses body text, so all 30
+  `text-hc-red` uses fail SC 1.4.3 as body copy.
+- `--hc-blue` at 2.20 fails everything, including white text sitting on it.
+
+The full audit, with every measured pair and thirteen proposed diffs, is in
+`docs/CONTRAST.md`.
 
 ## The legacy token trap
 
 Several tokens predate this file and are named after colours they no longer are.
-They still resolve, so nothing breaks, but the names lie and that is how the
-next person reintroduces the drift:
+The mappings below are the intent. **Several have not been applied yet**, and the
+"actual" column is what is in the file right now. Treat the intent column as the
+target and the actual column as the work still to do.
 
-| Legacy token | Resolves to | Note |
-| --- | --- | --- |
-| `--color-pix-purple` | `--govuk-green` | The name is wrong. It has been green since it was introduced |
-| `--color-pix-ink` | `--govuk-black` | Was cream |
-| `--color-pix-void` | `--govuk-black` | |
-| `--color-pix-yellow` | `--govuk-yellow` | |
-| `--color-pix-blue` | `--govuk-blue` | Unused |
-| `--color-pix-magenta` | `--govuk-blue` | No GOV.UK equivalent. Never passable as text on white (3.43:1) |
-| `--color-pix-lilac` | `--govuk-grey-1` | Unusable as text on white at 1.61:1 |
-| `--color-pix-line` | `--govuk-border` | |
+| Legacy token | Intent | Actual today | Note |
+| --- | --- | --- | --- |
+| `--color-pix-purple` | `--govuk-green` | `#006b3f` | Already green. The name is wrong and always has been |
+| `--color-pix-ink` | split in two | `#fffbf1`, cream | **Not changed.** An earlier version of this file claimed it was already black. It was not |
+| `--color-pix-void` | `--govuk-black` | `#000000` | Equivalent in effect |
+| `--color-pix-yellow` | `--govuk-yellow` | `#ffee00` | Close enough, but not the token |
+| `--color-pix-blue` | `--govuk-blue` | `#0084ff` | Unused |
+| `--color-pix-magenta` | `--govuk-blue` | `#ff00cc` | 3.43 on white. Large text at best |
+| `--color-pix-lilac` | `--govuk-grey-1` | `#efb9ff` | 1.61 on white. Unusable as text |
+| `--color-pix-line` | `--govuk-border` | `rgba(0,0,0,0.07)` | Unused |
 
-If you touch a file that uses these, rename the usage to the `--govuk-*` token
-while you are there. Do not add new usages.
+`--color-pix-ink` cannot simply be remapped, and that is the interesting one. It
+is used as a text colour for the dark half of the theme, where it sits on
+`--color-pix-void` and measures 20.32, and as a paper colour for the cream half.
+Those two uses are mutually exclusive on a single element, and
+`app/(site)/me/JournalEntryRow.tsx` puts `bg-pix-ink` and `text-pix-ink` on the
+same anchor, which measures **1.00:1**. A timelapse title is rendering as nothing.
 
-The `--rw-*` tokens in `app/(site)/landing/rework.css` are the same problem in a
-different file: `--rw-navy #12133A`, `--rw-paper #FFFDF5`, `--rw-gray #E0E1E8`,
-`--rw-yellow #FFD21F`, `--rw-red #D92B45`, `--rw-muted #55587A`. They resolve
-onto the GOV.UK set as they are retired.
+Splitting it into a text token and a surface token is the fix. Renaming is
+optional; splitting is not.
+
+If you touch a file that uses these, move the usage to the `--govuk-*` token while
+you are there. Do not add new usages of a legacy name.
+
+The `--rw-*` tokens in `app/(site)/landing/rework.css` were the same problem in a
+different file. That file has been rewritten; the footer's `.ft-*` rules are the
+only live part left in it.
 
 ## Body, footer and the seam
 
