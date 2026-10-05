@@ -467,3 +467,41 @@ things this change removed:
    looking in the wrong file.
 
 The seam finding is the one that is actually wrong rather than stale.
+
+---
+
+## Decisions the owner has made, that agents must not relitigate
+
+### The shop currency is called stamps
+
+Stated by the owner on 2026-10-06. The codebase currently says "credits"
+everywhere: `creditsSpent` on ShopOrder, `CreditTransaction`, `lib/services/credits.service.ts`,
+and the word in the shop UI.
+
+Scope, confirmed with the owner rather than assumed:
+
+- **Maker-facing shop only.** `app/(site)/me/shop/**` says stamps. The admin console,
+  the fulfilment queue, the emails and the database keep saying credits.
+- **1 stamp = 1 credit.** A rename, not a revaluation. Balances and prices do not move,
+  so no maker's existing balance changes value and nothing needs reconciling.
+- Do not migrate the schema. `creditsSpent` and `CreditTransaction` stay as they are.
+  The word and the column name are allowed to disagree, and that is the deliberate
+  trade: a schema migration on a live database to change a noun is not worth it.
+- `getBalance` and the shop service are not renamed. Only the strings a maker reads.
+
+The eight maker-facing strings to change are all in `app/(site)/me/shop/`:
+
+```
+page.tsx:57    "Your credits are ready to spend here."
+page.tsx:133   "Spend your credits on real things."
+page.tsx:137   {balance} credits
+page.tsx:191   {item.price} credits
+BuyItemForm.tsx:83   Buy for {total} credits
+BuyItemForm.tsx:96   You need {n} more credit(s).
+```
+
+Watch the plural. "1 stamp", "2 stamps". The existing code already pluralises the
+"more credit(s)" line, so carry that through rather than making everything "stamps".
+
+`app/(site)/me/page.tsx`, `MessageEnvelope.tsx` and `ProjectCard.test.tsx` also say
+"credits". They are maker-facing but OUT OF SCOPE. Leave them.
