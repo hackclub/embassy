@@ -6,15 +6,6 @@ import { safeNext } from "@/lib/safe-next";
 
 function PopupCloseInner() {
   const searchParams = useSearchParams();
-  // One validator for every `?next=` sink in the app. This page used to
-  // hand-roll `startsWith("/") && !startsWith("//")`, which browsers defeat:
-  // `\` resolves as `/` for special schemes, so `/\evil.com` passed and all
-  // three sinks below (`location.href` twice, and the rendered `<a href>`) sent
-  // the visitor to https://evil.com/. The route is in PUBLIC_PATHS, so no
-  // session is required to reach it. safeNext compares the *parsed* origin,
-  // which no separator or encoding trick gets past — see lib/safe-next.ts.
-  // Importable from a client component: plain module, no "use server", no
-  // server-only dependencies.
   const next = safeNext(searchParams.get("next"));
   const [failed, setFailed] = useState(false);
 
@@ -29,11 +20,8 @@ function PopupCloseInner() {
         window.location.origin,
       );
     } catch {
-      // cross-origin opener: fall through to full redirect below
     }
     window.close();
-    // If the browser refused to close (or postMessage failed), navigate
-    // this window to the destination after a beat.
     const id = window.setTimeout(() => {
       if (!window.closed) setFailed(true);
     }, 400);

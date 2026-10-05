@@ -26,24 +26,6 @@ async function requireAdmin() {
   return hasRole(actor.role, "ADMIN") ? actor : null;
 }
 
-/**
- * Which orgs `actor` may drive through the batch tools.
- *
- * This is `requireOrderAccess` (app/(admin)/admin/orders/[id]/actions.ts:18)
- * turned inside out: that helper asks "may this actor touch this one order's
- * org?", and a batch can span many orgs, so it becomes "which orgs may this
- * actor touch?" — same exemptions, same reason. SUPERADMIN (and the local
- * auth-bypass identity) stay unrestricted so one ops team can still ship for
- * every org; everyone else is limited to the orgs they are a member of.
- *
- * This was missing, not merely wrong. `batchId` and the order ids arrive
- * straight from FormData and the queries they reached had no `orgId` predicate
- * at all, so gating on role alone let an ADMIN who runs only org A export
- * every recipient email in any org as CSV, drive another org's orders to
- * SHIPPING/DELIVERED/ERROR around the single-order `requireOrderAccess`, and
- * re-bucket or delete other orgs' batches. `null` is returned only for the
- * exempt case; an admin with no memberships gets `[]`, which matches nothing.
- */
 async function orgScopeFor(actor: { id: string; role: Role }): Promise<OrgScope> {
   if (hasRole(actor.role, "SUPERADMIN") || isBypassUser(actor.id)) return null;
   const memberships = await prisma.orgMember.findMany({
@@ -58,7 +40,6 @@ function revalidate() {
   revalidatePath("/admin/orders");
 }
 
-/** Piles the selected passport orders into a new randomly named batch. */
 export async function createPassportBatchAction(
   _prev: PassportBatchState,
   formData: FormData,

@@ -18,8 +18,6 @@ function redirectTo(status: string): NextResponse {
   return res;
 }
 
-/** Every refusal is logged and persisted: these statuses are otherwise the
- * only trace of a CSRF'd link attempt or an account-takeover probe. */
 async function reject(
   request: NextRequest,
   status: string,
@@ -51,11 +49,6 @@ export async function GET(request: NextRequest) {
     return reject(request, "state_mismatch", user.id);
   }
 
-  // The state cookie outlives the session that created it (it has its own 10
-  // minute TTL). On a shared browser, a flow one maker started and abandoned
-  // would otherwise resolve against whoever is signed in when the provider
-  // redirect lands, binding the first maker's Hackatime to the second's
-  // account. The state must belong to *this* session.
   if (bound.userId !== user.id) {
     return reject(request, "state_mismatch", user.id);
   }
@@ -74,7 +67,6 @@ export async function GET(request: NextRequest) {
     return reject(request, "token_error", user.id);
   }
 
-  // Only link accounts matching the user's verified email.
   const userEmail = user.email?.toLowerCase().trim();
   const meEmails = me.emails.map((e) => e.toLowerCase().trim());
   if (!userEmail || !meEmails.includes(userEmail)) {

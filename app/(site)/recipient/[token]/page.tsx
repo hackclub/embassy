@@ -8,13 +8,10 @@ import RecipientLayout from "./_components/RecipientLayout";
 import RecipientProgressTracker from "./_components/RecipientProgressTracker";
 import RecipientStep from "./_components/RecipientStep";
 
-// token in the URL — keep out of search indexes
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Renders decrypted PII off a bearer token, so never serve it from a static or
-// cached render.
 export const dynamic = "force-dynamic";
 
 const STEPS = [

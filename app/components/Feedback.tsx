@@ -2,11 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-/**
- * One key per page path, so answering on /me doesn't suppress the prompt on
- * /. Set only after the server accepts (2xx) — a failed or rate-limited
- * request must stay answerable.
- */
 function keyFor(page: string): string {
   return `embassy:feedback:${page}`;
 }

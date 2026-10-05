@@ -8,14 +8,6 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/**
- * The linkable logout destination.
- *
- * This is a page, not a handler, precisely so that GET does not clear the
- * session: an <img src="/logout"> on another site would otherwise sign anyone
- * out. The confirm button is a real form POST to /api/logout, which is where
- * the same-origin check and the actual signOut live.
- */
 export default async function LogoutPage() {
   const user = await getCurrentUser();
 
@@ -37,7 +29,6 @@ export default async function LogoutPage() {
         </p>
 
         {user ? (
-          // method/action, not a JS onClick: this has to work before hydration.
           <form method="POST" action="/api/logout">
             <button type="submit" className="govuk-button">
               Log out

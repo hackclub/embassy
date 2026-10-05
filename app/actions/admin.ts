@@ -176,7 +176,7 @@ export async function setRoleAction(
     if (otherSupers === 0 && !actorIsEnvSuper) {
       return {
         error:
-          "This is the last superadmin — promote another account first so admin access isn't lost.",
+          "This is the last superadmin. Promote another account first so admin access isn't lost.",
       };
     }
   }

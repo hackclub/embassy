@@ -13,8 +13,6 @@ import { findDoubleDip } from "@/lib/double-dip";
 import { isAdminSettableStatus, reviewReasonSchema } from "@/lib/services/admin-attention";
 import type { AdminFormState } from "./admin";
 
-// Flag/hold, status overrides, a manual double-dip re-check, and the two
-// retries that used to require a shell on the box.
 
 async function requireAdmin() {
   const actor = await getCurrentUserWithRole();
@@ -105,10 +103,6 @@ export async function flagProjectAction(
     description: `Flagged project "${project.title}"${parsed.data.reason ? `: ${parsed.data.reason}` : ""}`,
   });
 
-  // The flag is already live at this point, on both the success and the
-  // partial-failure path. Revalidating only below the failure branch left the
-  // admin looking at a list that still showed the project as unflagged,
-  // immediately after flagging it.
   revalidatePath("/admin/projects");
   revalidatePath(`/admin/projects/${project.id}`);
   revalidatePath("/admin");
@@ -124,7 +118,6 @@ export async function flagProjectAction(
   };
 }
 
-/** Clears a flag, forwarding a held submission that never reached Ari. */
 export async function unflagProjectAction(
   _prev: AdminFormState,
   formData: FormData,
@@ -161,7 +154,6 @@ export async function unflagProjectAction(
     description: `Cleared the flag on project "${project.title}"`,
   });
 
-  // Failures are reported, not swallowed — the flag is cleared either way.
   let released = "";
   const pending = await prisma.submission.findFirst({
     where: { projectId: project.id, status: "SUBMITTED", ariSubmissionId: null },
@@ -244,14 +236,6 @@ export async function retryAriSendAction(
   };
 }
 
-/**
- * Re-runs the Unified push for one submission from the panel instead of
- * `bun run push:unified <id>` on the box.
- *
- * `pushFinalSubmission` owns every validation and the idempotency claim, and
- * nothing here weakens or duplicates it: the action is admin-gated, rate
- * limited, audited, and then calls the same function the script calls.
- */
 export async function pushToUnifiedAction(
   _prev: AdminFormState,
   formData: FormData,
@@ -265,9 +249,6 @@ export async function pushToUnifiedAction(
   const parsed = idSchema.safeParse({ id: formData.get("submissionId") });
   if (!parsed.success) return { error: "Invalid submission." };
 
-  // Same message the CLI prints, so the admin is not told "not configured" and
-  // then handed a stack trace. Checked before the query: no point reading a row
-  // that cannot be pushed.
   if (!isUnifiedEnabled()) {
     return {
       error:
@@ -372,7 +353,7 @@ export async function setSubmissionStatusAction(
   if (existing.creditsAwarded !== null && parsed.data.status !== "ACCEPTED") {
     return {
       error:
-        "This submission has already awarded credits — reversing those is a credits adjustment, not a status change.",
+        "This submission has already awarded credits. Reversing those is a credits adjustment, not a status change.",
     };
   }
 
@@ -398,7 +379,7 @@ export async function setSubmissionStatusAction(
   if (!isAdminSettableStatus(parsed.data.status)) {
     return {
       error:
-        "ACCEPTED is not a status you can set — approval has to come from Ari. " +
+        "ACCEPTED is not a status you can set. Approval has to come from Ari. " +
         "If Ari has approved it, the webhook will settle it, or run: bun run settle:approved " +
         `${parsed.data.submissionId}. If Ari has NOT approved it, set it to SUBMITTED or REJECTED.`,
     };

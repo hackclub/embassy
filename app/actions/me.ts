@@ -21,10 +21,6 @@ import { isPubliclyRoutableHost } from "@/lib/unified";
 export type MeFormState = {
   error?: string;
   ok?: string;
-  /**
-   * The new row's id. Clients key a remount on this: keying on the repeated
-   * `ok` text leaves the form mounted with its old value and re-posts.
-   */
   savedId?: string;
 } | undefined;
 
@@ -36,20 +32,6 @@ function optionalString(value: FormDataEntryValue | null): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-// http(s) only: these render as clickable links.
-//
-// Two rules beyond the scheme, both there because the value is checked again at
-// push time and a refusal there costs the maker a round trip through Unified's
-// spot-check process:
-//
-// - No embedded credentials. `https://user:pass@host/x` is a valid URL that
-//   reads as a normal host, and it forwards the password verbatim into a shared
-//   Airtable with 133 programs in it.
-// - No private/reserved hosts. `http://192.168.1.5/app` is what a maker types
-//   after testing on their own LAN, and a Unified reviewer cannot open it.
-//
-// lib/unified.ts checkProjectUrl enforces the same two rules at push time. This
-// copy exists so the maker is told at the form rather than after review.
 const httpUrl = z
   .string()
   .trim()
@@ -62,15 +44,12 @@ const httpUrl = z
   .refine((v) => !hasUrlCredentials(v), "Remove the username:password@ from the URL")
   .refine((v) => isPubliclyRoutableHost(hostOf(v)), "That address isn't reachable from the public internet");
 
-// These two are pure string checks on an already-`httpUrl`-validated value, kept
-// as helpers rather than inlined into the refine chain so the messages above can
-// name the actual problem.
 function hasUrlCredentials(value: string): boolean {
   try {
     const u = new URL(value);
     return Boolean(u.username || u.password);
   } catch {
-    return false; // let .url() report it
+    return false;
   }
 }
 function hostOf(value: string): string {
@@ -81,7 +60,6 @@ function hostOf(value: string): string {
   }
 }
 
-// One field per checked box; a single plain string is accepted too.
 const hackatimeProjectList = z
   .union([z.string(), z.array(z.string())])
   .nullish()
@@ -122,8 +100,6 @@ const imageUrlList = z
   .max(4, "Attach at most 4 images")
   .default([]);
 
-// One comma-joined hidden field from the picker, or repeated fields. IDs are
-// opaque here; only resolved IDs become review evidence.
 const selectedLapseIds = z
   .union([z.string(), z.array(z.string())])
   .nullish()
@@ -482,7 +458,7 @@ export async function deleteProjectAction(
   if (measured) {
     return {
       error:
-        "This project has journal entries that claimed Hackatime time, so it can't be deleted — deleting it would return that time to the pool. Delete the unmeasured entries first, or edit them instead.",
+        "This project has journal entries that claimed Hackatime time, so it can't be deleted. Deleting it would return that time to the pool. Delete the unmeasured entries first, or edit them instead.",
     };
   }
 
@@ -540,7 +516,7 @@ function claimMessage(capturedSeconds: number | null, status: JournalClaimStatus
     case "unlinked":
       return "link Hackatime to start claiming tracked time.";
     case "unavailable":
-      return "Hackatime couldn't be read, so nothing was claimed — your next entry picks it up.";
+      return "Hackatime couldn't be read, so nothing was claimed. Your next entry picks it up.";
   }
 }
 
@@ -688,7 +664,7 @@ export async function deleteJournalAction(
   if (existing.capturedSeconds !== null && existing.capturedSeconds > 0) {
     return {
       error:
-        "This entry claimed Hackatime time, so it can't be deleted — deleting it would let that time be claimed again. Edit the entry instead.",
+        "This entry claimed Hackatime time, so it can't be deleted. Deleting it would let that time be claimed again. Edit the entry instead.",
     };
   }
 

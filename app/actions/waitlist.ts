@@ -30,6 +30,6 @@ export async function joinWaitlistAction(
     await addWaitlistEmail(parsed.data);
     return { ok: "You're on the list. Watch your inbox." };
   } catch {
-    return { error: "Couldn't save that — try again in a bit." };
+    return { error: "Couldn't save that. Try again in a bit." };
   }
 }

@@ -3,7 +3,6 @@
 import { useState, useMemo } from "react";
 import { ChevronUpIcon, ChevronDownIcon } from "lucide-react";
 
-// aria-sort is valid on button elements for sortable column headers
 /* eslint-disable jsx-a11y/role-supports-aria-props */
 
 type SortDirection = "asc" | "desc" | null;

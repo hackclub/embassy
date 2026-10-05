@@ -35,8 +35,6 @@ export default function HeaderBehavior() {
       });
     }
 
-    // Hover is pure CSS (an underline), so there is nothing to attach listeners
-    // for.
 
     if (menuToggle && menu) {
       function openMenu() {
@@ -53,10 +51,6 @@ export default function HeaderBehavior() {
         menuToggle!.setAttribute("aria-expanded", "false");
         menuToggle!.setAttribute("aria-label", "Open menu");
         document.body.classList.remove("menu-open");
-        // Only clear the inline overflow if no modal currently holds the page.
-        // Blanking it unconditionally lets the page scroll behind an open
-        // dialog whose own scroll lock is still live (useBodyScrollLock owns
-        // that state; see its refcount).
         if (!isBodyScrollLocked()) document.body.style.overflow = "";
       }
       function toggleMenu() {

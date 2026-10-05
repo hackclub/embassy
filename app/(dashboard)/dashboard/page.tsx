@@ -73,7 +73,6 @@ export default async function DashboardPage({
   const params = await searchParams;
   const context = await getYSWSContext();
 
-  // The layout guarantees a usable context before rendering this page.
   if (!context || context.accessibleYSWSes.length === 0) {
     return null;
   }
@@ -96,24 +95,13 @@ export default async function DashboardPage({
   const view =
     params.view === "orders" || params.view === "api" ? params.view : "overview";
 
-  // `context.role` is the caller's role: the page is reachable at ORGANIZER (the
-  // layout gates it) and PII is deliberately narrower than that.
   const canViewPII = hasPIIAccess(context.role);
 
-  // `user.name` is the account holder's legal name, so it is selected only for
-  // a superadmin: the rows below go to a client component, which means a name
-  // fetched-then-masked would still be shipped in the RSC payload. An organizer
-  // or admin still gets the email fallback on the "created by" column.
   const record = await prisma.ySWS.findUnique({
     where: { id: activeYSWS.yswsId },
     include: {
       orders: {
         orderBy: { createdAt: "desc" },
-        // `select`, not `include`: `recipientName` is the legal name printed on
-        // the passport, so it is fetched only for a superadmin. The rows below
-        // go to a client component, which means a name fetched-then-masked
-        // would still ship in the RSC payload. An organizer gets the email
-        // instead, which is the identifier they match on anyway.
         select: {
           id: true,
           totalQuantity: true,
@@ -133,7 +121,6 @@ export default async function DashboardPage({
     },
   });
 
-  // generate the first API key on view so organizers never see an empty panel
   let apiKeyDisplay = activeYSWS.yswsApiKeyDisplay;
   if (record && !record.apiKeyHash) {
     const gen = await generateApiKeyWithHash();
@@ -157,16 +144,9 @@ export default async function DashboardPage({
     NEEDS_ATTENTION_STATES.includes(o.currentState),
   );
 
-  // Prisma omits columns selected as `false`, so on the non-PII branch `name`
-  // is absent from the result type. Read it as nullable data instead, which
-  // collapses "withheld" into the same email fallback the render already had.
   const createdByName = (u: (typeof orderList)[number]["user"]) =>
     (u as { name?: string | null } | null)?.name ?? null;
 
-  // Same story for `recipientName`: absent from the result type on the
-  // non-superadmin branch, so read it as nullable data. A null here collapses
-  // into the email fallback the render already had, which is what an
-  // organiser wants to see anyway.
   const recipientNameOf = (o: (typeof orderList)[number]) =>
     (o as { recipientName?: string | null }).recipientName ?? null;
 

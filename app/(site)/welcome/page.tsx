@@ -12,8 +12,6 @@ export default async function WelcomePage({
   const session = await auth();
   if (!session?.user) redirect("/api/auth/signin?callbackUrl=%2Fwelcome");
   const next = safeNext((await searchParams).next);
-  // Stale-cookie case: the answer is already stored (another tab, a failed
-  // session refresh), so there is nothing to ask — move along.
   const row = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: { discoverySource: true },
@@ -21,9 +19,6 @@ export default async function WelcomePage({
   if (row?.discoverySource) redirect(next);
 
   return (
-    // A div, not a <main>: app/(site)/layout.tsx already renders the page's
-    // single <main id="main-content"> (app/components/SiteMain.tsx), so a
-    // <main> here would be a second, nested landmark.
     <div className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col justify-center px-6 py-16">
       <p className="font-inconsolata text-sm font-bold uppercase tracking-[0.2em] text-pix-purple">
         One quick question

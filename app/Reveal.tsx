@@ -3,7 +3,6 @@
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 
-// motion.div types are broken against React 19, cast to the props used here
 const MotionDiv = motion.div as unknown as (props: {
   className?: string;
   children?: ReactNode;

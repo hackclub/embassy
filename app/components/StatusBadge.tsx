@@ -2,17 +2,6 @@
 
 import type { StatusVariant } from "./status-variant";
 
-/* These variants used to be "govuk-tag govuk-tag--yellow" and friends, but
-   globals.css only ever defined .govuk-tag and .govuk-tag--grey. The four
-   colour modifiers did not exist, so every state fell through to the base
-   .govuk-tag blue on the public tracking page: Delivered, Cancelled, Error,
-   Pending and Awaiting were all the same tag, and the colour was carrying
-   meaning it did not have. Repointed at the --color-status-* pairs, which
-   globals.css documents as clearing AA on their own tinted backgrounds.
-
-   The tag shape (uppercase, tight tracking, small) is kept in local classes
-   rather than reusing .govuk-tag, because .govuk-tag hardcodes the blue
-   background and that is exactly what we are removing. */
 const SHAPE =
   "inline-block px-2.5 py-1 text-xs font-bold uppercase tracking-[0.03em] whitespace-nowrap";
 

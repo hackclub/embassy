@@ -82,9 +82,6 @@ export default async function DashboardLayout({
 
   const activeUser = user;
   const activeContext = context;
-  // Only the caller's own handle: the header shows a person their own name,
-  // which is in scope, but the community handle is what staff recognise and it
-  // is not PII. `activeUser.name` is the legal name and stays the fallback.
   const selfProfile = await prisma.user.findUnique({
     where: { id: activeUser.id },
     select: { displayName: true },
@@ -107,9 +104,6 @@ export default async function DashboardLayout({
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
-                {/* bg-hc-blue (#01bbff) is not in the palette and put white on
-                    it at 2.20:1. bg-primary is the console's own near-black,
-                    which is what the primary Button already uses. */}
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <span className="font-hc text-sm leading-none">E</span>
                 </div>

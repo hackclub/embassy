@@ -50,7 +50,6 @@ function FooterLink({
 }
 
 export default function Footer() {
-  // Grid pattern on /me pages only; the landing footer stays flat.
   const pathname = usePathname();
   const onMe = pathname === "/me" || pathname.startsWith("/me/");
   return (

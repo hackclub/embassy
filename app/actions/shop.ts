@@ -17,7 +17,6 @@ async function requireAdmin(): Promise<{ id: string } | null> {
   return actor;
 }
 
-// destructive shop changes (delete, cancel & refund) are superadmin-only
 async function requireSuperadmin(): Promise<{ id: string } | null> {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin/shop");

@@ -27,9 +27,6 @@ function Form({ next }: { next: string }) {
   useEffect(() => {
     if (state?.ok && !advanced.current) {
       advanced.current = true;
-      // The session cookie still carries discoverySource: null. update()
-      // triggers the jwt callback, which re-reads the row and re-issues the
-      // cookie — only then does the proxy gate let us through to `next`.
       update()
         .catch(() => undefined)
         .finally(() => router.push(next));

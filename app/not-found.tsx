@@ -13,7 +13,6 @@ export default function NotFound() {
     <>
       <Header />
       <HeaderHeightProbe />
-      {/* clearance for the fixed ported header (see (site)/layout.tsx) */}
       <main
         id="main-content"
         className="flex flex-1 items-center justify-center px-6 pb-16 pt-[calc(4rem+var(--site-header-h,48px))]"

@@ -1,16 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
-/**
- * `safeNext` guards the only redirect in the app whose target comes from user
- * input (`?next=` on /welcome).
- *
- * Duplicated rather than imported: the real function is module-private inside a
- * server component that imports `next/navigation` and `@/auth`, neither of which
- * loads under `bun test`. Keep in sync with the source.
- */
 function safeNext(raw: string | undefined): string {
   if (!raw) return "/me";
-  // Cheap rejects first, so the parser only ever sees plausible candidates.
   if (!raw.startsWith("/") || raw.startsWith("//")) return "/me";
   let url: URL;
   try {
@@ -19,9 +10,7 @@ function safeNext(raw: string | undefined): string {
     return "/me";
   }
   if (url.origin !== "https://embassy.invalid") return "/me";
-  // Never bounce back onto /welcome: that would re-ask the question forever.
   if (url.pathname === "/welcome") return "/me";
-  // Re-emit the parsed form so `\` and dot segments are already normalised.
   return `${url.pathname}${url.search}${url.hash}`;
 }
 

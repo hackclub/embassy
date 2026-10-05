@@ -31,11 +31,6 @@ export default async function Header() {
             className="header-glider text-black inline-flex items-center transition-opacity hover:opacity-70"
             aria-label="Home"
           >
-            {/* The wordmark, not the passport mark. PassportLogoIntro flies the
-                passport mark into this corner on load and this cross-fades up in
-                its place, so the header slot has to hold the resting mark — and
-                holding it here (rather than as a second fixed overlay) keeps the
-                two aligned without duplicating the header's padding. */}
             <Image
               src="/embassy-logo.png"
               alt="Embassy"

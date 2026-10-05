@@ -65,11 +65,6 @@ export default function NewOrderButton({
           orgId={active.orgId}
           yswsId={active.yswsId}
           onCreated={() => {
-            /* The form's success branch used to be unreachable: this callback
-               closed the dialog, so the {state?.ok && <FormAlerts .../>} it
-               was meant to paint never rendered. The organiser's only feedback
-               that the order existed was that the dialog disappeared. Toast
-               first, then close, so the confirmation outlives the dialog. */
             toast({
               title: "Order created",
               description: `Passport order created for ${active.label}.`,

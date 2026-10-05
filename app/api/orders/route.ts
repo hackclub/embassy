@@ -12,10 +12,6 @@ import { readBodyWithLimit, BodyTooLargeError } from "@/lib/http";
 
 export const runtime = "nodejs";
 
-/**
- * Cap on the JSON body. An order is a handful of short fields, so 8 KiB is
- * generous; the route handler would otherwise buffer whatever it was sent.
- */
 const MAX_ORDER_BODY_BYTES = 8 * 1024;
 
 const createOrderSchema = z.object({
@@ -24,14 +20,6 @@ const createOrderSchema = z.object({
   note: z.string().max(300).optional(),
 });
 
-/**
- * `recipientName` is the legal name a passport is issued in, so it is PII.
- *
- * An API-key caller supplied that name itself in the POST body and already
- * receives the recipient's email, so it keeps both — it is the org's own
- * fulfilment pipeline talking to itself. A *session* caller is a person with a
- * role, and only a superadmin may read a maker's legal name.
- */
 function orderFields(canViewNames: boolean) {
   return {
     id: true,
@@ -51,8 +39,6 @@ function orderFields(canViewNames: boolean) {
 const ORDER_FIELDS = orderFields(true);
 
 export async function POST(req: Request) {
-  // An API-key caller is not a browser and sends no Origin, so this only
-  // rejects cross-site browser posts, which is what CSRF needs.
   if (!isSameOrigin(req, getBaseUrl())) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -70,9 +56,6 @@ export async function POST(req: Request) {
     );
   }
 
-  // Route handlers have no bodySizeLimit, so req.json() would buffer an
-  // arbitrarily large body. An order is a handful of short fields; 8 KiB is
-  // generous. Mirrors the capped read in app/api/feedback.
   let body: unknown;
   try {
     const raw = await readBodyWithLimit(req, MAX_ORDER_BODY_BYTES);

@@ -20,8 +20,6 @@ function redirectTo(status: string): NextResponse {
   return res;
 }
 
-/** Every refusal is logged and persisted: these statuses are otherwise the
- * only trace of a CSRF'd link attempt or an account-takeover probe. */
 async function reject(
   request: NextRequest,
   status: string,
@@ -54,8 +52,6 @@ export async function GET(request: NextRequest) {
     return reject(request, "state_mismatch", user.id);
   }
 
-  // See hackatime/callback: the state cookie is not scoped to the session that
-  // made it, so it also has to name the user it is being redeemed by.
   if (bound.userId !== user.id) {
     return reject(request, "state_mismatch", user.id);
   }
@@ -74,16 +70,6 @@ export async function GET(request: NextRequest) {
     return reject(request, "token_error", user.id);
   }
 
-  // Lapse exposes no verified email on /api/user/myself, so the identity gate
-  // is the Hack Club Slack id it does expose. Both sides come from the same
-  // Hack Club identity system, so an equal, non-empty Slack id means the maker
-  // who started this flow is the maker Lapse just authorised — the direct
-  // analogue of Hackatime's verified-email check. Fails closed: a maker whose
-  // HCA profile carries no Slack id, or a Lapse account with none registered,
-  // is refused rather than linked to whoever is signed in.
-  //
-  // The session's slackId is read defensively: the local dev bypass identity
-  // has none, and this is a claim, not a field getCurrentUser guarantees.
   const userSlackId =
     (user as { slackId?: string | null }).slackId?.trim().toUpperCase() ?? "";
   const lapseSlackId = me.slackId?.trim().toUpperCase() ?? "";

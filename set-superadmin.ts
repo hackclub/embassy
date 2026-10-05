@@ -53,9 +53,6 @@ function fail(message: string): never {
 }
 
 async function main() {
-  // Same guard as prisma/seed.ts: promoting an account to SUPERADMIN against a
-  // production database is legitimate (that's how the first one is created) but
-  // must never happen as a side effect of a typo'd or unset DATABASE_URL.
   if (process.env.NODE_ENV === "production" && process.env.FORCE_SUPERADMIN !== "1") {
     fail(
       "Refusing to run against a production database (NODE_ENV=production).\n" +
@@ -84,9 +81,6 @@ async function main() {
     fail(`No user found for email: ${email}. Nothing was changed.`);
   }
 
-  // Print the resolved target BEFORE writing, so the operator can see exactly
-  // which account is about to gain god-mode (and abort) rather than finding out
-  // from the audit log afterwards.
   console.log("Resolved target:");
   console.log(`  id:       ${user.id}`);
   console.log(`  email:    ${user.email}`);
@@ -110,18 +104,6 @@ async function main() {
 
   console.log("\nUpdated to SUPERADMIN:", updated);
 
-  // Audit the promotion. This is the whole point of using this script instead of
-  // a raw `psql update`: app/actions/admin.ts writes a ROLE_CHANGED row for
-  // every in-app role change, and a promotion made outside the app must be just
-  // as traceable.
-  //
-  // lib/audit.ts resolves request context (ip, user-agent, request id) through
-  // next/headers, which has no request scope in a CLI process and throws
-  // "`headers` was called outside a request scope". So try the shared helper
-  // first (correct redaction + logging when it is reachable), and fall back to
-  // writing the row directly rather than leaving the promotion unaudited. The
-  // fallback deliberately omits the raw email to keep the PII redaction that
-  // auditLog() would otherwise apply.
   const auditParams = {
     entityType: "User",
     entityId: updated.id,

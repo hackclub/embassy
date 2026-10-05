@@ -22,11 +22,6 @@ const FADE_MS = 200;
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-// The words rotate forever, which is WCAG 2.2 SC 2.2.2: a screen reader or
-// magnifier user has no way to hold a word still and read it, and the interval
-// keeps this subtree awake for the life of the page. The rotation is unchanged
-// for everyone else — it just stops when someone points at it, takes focus, or
-// has asked for less motion.
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false);
 
@@ -47,8 +42,6 @@ export default function MadeWith() {
   const [held, setHeld] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
 
-  // Hover, focus and reduced motion all stop the rotation. Reduced motion
-  // means the interval is never created at all, so nothing is polling.
   const running = !held && !reducedMotion;
 
   useEffect(() => {
@@ -67,8 +60,6 @@ export default function MadeWith() {
       }, FADE_MS);
     }, SLOW_MS);
 
-    // Both timers go, so a swap in flight can never rewrite the word after the
-    // rotation has been held.
     return () => {
       clearInterval(id);
       if (swap !== undefined) clearTimeout(swap);

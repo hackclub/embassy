@@ -15,8 +15,6 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-// Renders decrypted PII off a bearer token, so never serve it from a static or
-// cached render.
 export const dynamic = "force-dynamic";
 
 function dateLabel(d: Date) {
@@ -94,7 +92,6 @@ export default async function TrackPage({
           <p className="text-lg text-govuk-grey-4">Track your passport order</p>
         </header>
 
-        {/* Current status */}
         <Section title="Current status" divider={false}>
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <StatusBadge variant={mapOrderStateToVariant(order.currentState)} />
@@ -104,7 +101,6 @@ export default async function TrackPage({
           </div>
         </Section>
 
-        {/* Timeline */}
         <Section title="Timeline" divider={false}>
           <div className="tl">
             {TIMELINE_STEPS.map((step, index) => {

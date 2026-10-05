@@ -24,7 +24,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/me?lapse=unconfigured", getBaseUrl()));
   }
 
-  // Every hit mints a fresh state, PKCE verifier and cookie pair.
   const rl = await rateLimit(request, RATE_LIMITS.auth);
   if (!rl.allowed) {
     return createRateLimitResponse(rl, "Too many link attempts — try again in a few minutes.");
@@ -36,8 +35,6 @@ export async function GET(request: NextRequest) {
   const cookie = { httpOnly: true, sameSite: "lax" as const, path: "/", maxAge: 600, secure };
 
   const res = NextResponse.redirect(await buildAuthorizeUrl(state, verifier));
-  // See hackatime/authorize: the cookie carries the initiating user, the
-  // provider only ever sees the random half.
   res.cookies.set(stateCookieName(), bindStateToUser(user.id, state), cookie);
   res.cookies.set(verifierCookieName(), verifier, cookie);
   return res;

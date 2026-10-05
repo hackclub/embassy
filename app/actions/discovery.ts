@@ -19,15 +19,13 @@ const discoverySchema = z
       ctx.addIssue({
         code: "custom",
         path: ["detail"],
-        message: "Tell us where — a few words is enough.",
+        message: "Tell us where. A few words is enough.",
       });
     }
   });
 
 export type DiscoveryFormState = { error?: string; ok?: string } | undefined;
 
-/** Saves the welcome answer. Idempotent: re-answering overwrites, and a
- * non-"other" source clears a stale detail. */
 export async function saveDiscoveryAction(
   _prev: DiscoveryFormState,
   formData: FormData,

@@ -26,8 +26,6 @@ export async function createOrderAction(
 ): Promise<OrderFormState> {
   const user = await getCurrentUserWithRole();
   if (!user) redirect("/api/auth/signin?callbackUrl=/dashboard");
-  // OrgMember rows and User.role are independent, so check the role too: a
-  // demoted organizer would otherwise keep minting passports.
   if (!hasRole(user.role, "ORGANIZER")) {
     return { error: "Only organizers can create passport orders." };
   }
