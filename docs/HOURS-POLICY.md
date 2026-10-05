@@ -84,6 +84,35 @@ said.
 I have not made this change. It moves money and it contradicts a rule that was
 deliberately written into the code, so it is the owner's call.
 
+## Before you fill that field, read this
+
+The one record in the table is the program owner's own submission. Its date of
+birth makes its author 16.
+
+That is not a code defect, and nothing in the code is wrong. The over-18 gate in
+`lib/unified.ts` refuses at 18 and above, because the Unified override applies to
+adults. The minimum-age floor is 13. A 16-year-old passes both, which is what
+the published guidelines describe. I read the gate rather than assuming it.
+
+What it does mean is that the record is carrying a home address, a date of birth
+and a full name, and it is sitting one automation run away from being copied into
+Unified.
+
+I do not know whether the hours field is what is holding the automation. I have
+not read the automation and it is not in this repo. But if filling
+`Override Hours Spent` is what releases it, then "have a human fill the field" is
+not a neutral clerical step. It would move a minor's identifying details into a
+third-party system.
+
+The two decisions are linked, and the order matters:
+
+1. Find out what the automation is actually waiting on, before changing anything.
+2. Then decide the hours policy.
+
+Ask `@lfd` in `#hq-engineering` or `#ask-the-ysws-orgs` what the automation's
+entry condition is. That one answer settles both, and it is a question about
+someone else's automation rather than a change to ours.
+
 ## What needs deciding, specifically
 
 1. Which option. If 2, confirm the guard is acceptable: write `approved_hours`,
@@ -108,15 +137,14 @@ Read-only, checked directly against the Airtable API this run:
 
 ```
 recWyuviR9b5hBCAD
-  Email                       cloudglides@proton.me
-  Code URL                    https://github.com/cloudglides/kyoumi
-  Playable URL                https://github.com/cloudglides/kyoumi
-  Automation - Status         1–Pending Submission
-  Override Hours Spent        (absent)
-  PII fields present          First Name, Last Name, Birthday,
-                              Address (Line 1), City, ZIP / Postal Code
+  created                    2026-09-30
+  Automation - Status        1–Pending Submission
+  Override Hours Spent       (absent)
+  Override justification     present, built by the automation
+  PII fields present         full name, email, date of birth,
+                             address line 1, city, state, ZIP, country
 ```
 
-The PII is in there. It is the maker's own record and the base is the private
-ops base, so that is where it belongs, but it is worth knowing that the record
-carries a home address and a date of birth while it waits.
+Two things about that record, both handled in `docs/FINDINGS.md`: it was written
+before the over-18 gate existed, and it carries a minor's identifying details
+where they should not be sitting.

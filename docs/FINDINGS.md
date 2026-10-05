@@ -58,6 +58,37 @@ been changed.
 
 ---
 
+## 2a. The stuck record carries a minor's identifying details
+
+`recWyuviR9b5hBCAD`, the only record in the YSWS Project Submission table.
+
+Its date of birth puts its author at 16. The record carries a full name, a home
+address and that date of birth, and its `Automation - Status` is still
+`1–Pending Submission`.
+
+Checked against Unified directly: `ships.hackclub.com/api/v1/ysws_entries`
+returns 8405 entries and none of them are ours, under any program name. So the
+record has not been forwarded.
+
+**This is not a code defect.** The over-18 gate in `lib/unified.ts` refuses at 18
+and above, because the Unified override applies to adults, and the minimum-age
+floor is 13. A 16-year-old passes both, which matches the published guidelines,
+which describe no minimum age and only an over-18 override. I read the gate to
+confirm this rather than inferring it from the field name.
+
+Why it is still worth putting at the top of the operational list: the record is
+one automation run away from copying a minor's home address and date of birth
+into a third-party system. And the obvious fix for finding 2 may be what releases
+it, which makes the two decisions one decision.
+
+Recorded so it is a deliberate choice rather than an accident. The full reasoning
+is in `docs/HOURS-POLICY.md`.
+
+The personal details themselves are not written down here or in any other file in
+this repo.
+
+---
+
 ## 3. Avatar fetch does not defend against DNS rebinding
 
 `app/api/avatar/[userId]/[rev]/route.ts`
