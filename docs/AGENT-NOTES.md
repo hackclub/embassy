@@ -505,3 +505,39 @@ Watch the plural. "1 stamp", "2 stamps". The existing code already pluralises th
 
 `app/(site)/me/page.tsx`, `MessageEnvelope.tsx` and `ProjectCard.test.tsx` also say
 "credits". They are maker-facing but OUT OF SCOPE. Leave them.
+
+### The Shop heading is set in Zarathustra
+
+Stated by the owner on 2026-10-06, in the same breath as the shop rework. The pattern
+already exists: `.font-hc` is Zarathustra, `app/layout.tsx` loads
+`zarathustra.otf` as `--font-zarathustra`, and the landing page already sets its
+`Embassy` h1 in it.
+
+`app/(site)/me/shop/page.tsx` h1 currently reads:
+
+```
+<h1 className="text-3xl font-bold leading-tight text-govuk-black sm:text-4xl">
+  Shop
+</h1>
+```
+
+It should carry `font-hc`, matching the landing page. Note that `font-bold` goes. The
+landing page does not bold its Zarathustra, because it is a display face and the
+browser synthesised bold on it looks wrong. Keep the existing responsive sizes, this is
+a page heading and not a hero, so `text-3xl sm:text-4xl` is right.
+
+Open question the owner has not answered: whether the item names inside the shop cards
+should also be Zarathustra. Do not assume. Ask before changing card typography, because
+the card rework is landing at the same time and churning it twice wastes the work.
+
+The earlier footer's "made with" fix is the precedent worth knowing about. The word
+carried `font-hc` all along and still was not in Zarathustra, because a rule in
+`app/(site)/landing/rework.css` was overriding it back to the inherited sans:
+
+```
+.ft-madewith .font-hc { font-family: inherit; }
+```
+
+If the Shop heading comes out in the wrong face, look for a competing rule before
+assuming the class is missing. `rework.css` is loaded for the whole site area from
+`app/(site)/layout.tsx`, so anything it declares can reach the shop.
