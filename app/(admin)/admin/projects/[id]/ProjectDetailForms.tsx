@@ -13,16 +13,13 @@ import {
 import type { AdminFormState } from "@/app/actions/admin";
 import { ADMIN_SETTABLE_STATUSES, ariSendAttention, unifiedAttention } from "@/lib/services/admin-attention";
 import FormAlerts from "@/components/console/form-alerts";
+import SelectField from "@/components/console/select-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-/**
- * What the status/forward controls need about the latest submission. No maker
- * PII crosses this boundary — ids and pipeline state only.
- */
 type SubmissionSummary = {
   id: string;
   status: string;
@@ -32,13 +29,6 @@ type SubmissionSummary = {
   unifiedError?: string | null;
 };
 
-/**
- * Flag toggle, double-dip re-check, status override, and the two retries that
- * used to need a shell on the box, for one project.
- *
- * The override never awards credits (Ari's job), refuses to move an
- * already-awarded submission, and requires a reason the maker can act on.
- */
 export default function ProjectDetailForms({
   projectId,
   projectTitle,
@@ -83,9 +73,6 @@ export default function ProjectDetailForms({
     FormData
   >(pushToUnifiedAction, undefined);
 
-  // Computed once rather than per-render-site: these are pure derivations of
-  // props, and repeating them three times is how a neutral state accidentally
-  // diverges from an error state.
   const ariError = ariSendAttention(latestSubmission?.ariSendError);
   const unified = unifiedAttention({
     unifiedAirtableRecordId: latestSubmission?.unifiedAirtableRecordId ?? null,
@@ -195,19 +182,16 @@ export default function ProjectDetailForms({
               <form action={statusAction} className="space-y-2">
                 <input type="hidden" name="submissionId" value={latestSubmission.id} />
                 <div className="space-y-1.5">
-                  <Label htmlFor="status-override">Set status</Label>
-                  <select
-                    id="status-override"
+                  <Label>Set status</Label>
+                  <SelectField
                     name="status"
+                    aria-label="Set status"
+                    options={ADMIN_SETTABLE_STATUSES.map((s) => ({
+                      value: s,
+                      label: s,
+                    }))}
                     defaultValue={latestSubmission.status}
-                    className="h-9 w-full rounded-lg border bg-background px-3 text-sm"
-                  >
-                    {ADMIN_SETTABLE_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
                 {/* ACCEPTED is not offered, and the server refuses it too. Ari
                     returns the approval; an admin cannot write one, because
@@ -285,7 +269,7 @@ export default function ProjectDetailForms({
               <FormAlerts error={ariState?.error} ok={ariState?.ok} />
             </div>
 
-            <div className="space-y-2 border-t pt-4">
+            <div className="space-y-2 border-t border-govuk-border pt-4">
               {/* Neutral on purpose: most submissions are never meant to reach
                   Unified, so "not in Unified" is information, not a fault.
                   Only `unifiedError` is styled as an error. */}

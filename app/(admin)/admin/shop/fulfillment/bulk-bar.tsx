@@ -12,11 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RefundDialog } from "./row-actions";
 
-/**
- * Sticky bulk bar. Only appears while something is selected, and always shows
- * the count and the credits a refund would return — a bulk destructive action
- * has to state its blast radius.
- */
 export default function BulkBar({
   selectedIds,
   credits,
@@ -25,9 +20,7 @@ export default function BulkBar({
   onReopen,
 }: {
   selectedIds: string[];
-  /** Credits the refund would return — shown in the confirmation. */
   credits: number;
-  /** Physical units the selection represents. */
   prizeCount: number;
   onClear: () => void;
   onReopen: (ids: string[]) => void;
@@ -37,7 +30,6 @@ export default function BulkBar({
   const [note, setNote] = useState("");
   const [refundOpen, setRefundOpen] = useState(false);
 
-  // Hooks must run on every render, so the early return can't come first.
   const deliver = () => {
     const body = new FormData();
     for (const id of selectedIds) body.append("orderId", id);
@@ -62,8 +54,6 @@ export default function BulkBar({
     });
   };
 
-  // Undo rides the toast's own `onUndo`, which calls the `onReopen` prop and
-  // carries the affected ids with it. This bar never reopens anything itself.
   const refund = () => {
     const body = new FormData();
     for (const id of selectedIds) body.append("orderId", id);
@@ -87,13 +77,7 @@ export default function BulkBar({
 
   return (
     <div
-      // Opaque, not blurred: rows used to show through the bar, and backdrop
-      // blur isn't in the standard. globals.css names this bar as one of the few
-      // things entitled to float, so it takes the sanctioned elevation rather
-      // than inventing one.
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-govuk-white px-4 py-3 shadow-console"
-      // Announced so a screen reader hears the selection change that put this
-      // bar on screen.
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-govuk-border bg-govuk-white px-4 py-3 shadow-console"
       role="region"
       aria-label="Bulk actions"
     >

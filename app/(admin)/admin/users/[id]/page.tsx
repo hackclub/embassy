@@ -49,17 +49,8 @@ export default async function AdminUserDetailPage({
   const user = await requireAdminPage();
   const { id } = await params;
 
-  // `requireAdminPage()` clears the ADMIN bar. A user's legal name is a
-  // separate, higher tier — SUPERADMIN only.
   const canViewPII = hasPIIAccess(user.role);
 
-  // Explicit `select`, not `include`.
-  //
-  // A bare `include` fetches every User column — firstName, lastName,
-  // birthdate, all six address columns, verificationStatus, yswsEligible and
-  // both encrypted provider tokens — for any admin who guessed a cuid. None of
-  // it is rendered here. The nested order lists had the same problem: `include`
-  // there pulled `recipientToken`/`recipientTokenHash` per order.
   const targetUser = await prisma.user.findUnique({
     where: { id },
     select: {
@@ -96,9 +87,6 @@ export default async function AdminUserDetailPage({
         take: 10,
         select: {
           id: true,
-          // `recipientName` is deliberately not selected here: this table
-          // renders id/YSWS/state/date only, so fetching the maker's legal name
-          // would put it in the payload for no reason.
           status: true,
           currentState: true,
           createdAt: true,
@@ -106,10 +94,6 @@ export default async function AdminUserDetailPage({
           ysws: { select: { name: true, id: true } },
         },
       },
-      // Double-dip state only: an admin investigating a maker needs to know
-      // which of their projects matched another YSWS programme and which were
-      // never checked at all. No URLs and no description — the feed result is
-      // the finding, and `projectId` links to the detail page that owns the rest.
       projects: {
         orderBy: { createdAt: "desc" },
         select: {
@@ -126,12 +110,8 @@ export default async function AdminUserDetailPage({
     redirect("/admin/users");
   }
 
-  // The conditional select makes the result a union in which `name` is absent
-  // on the non-PII branch; coerce once so the rest reads as nullable data and a
-  // null here already means "withheld".
   const legalName = (targetUser as { name?: string | null }).name ?? null;
 
-  // An admin gets the email as the heading rather than a withheld name.
   const displayName = legalName ?? targetUser.email ?? "User";
   const initials = displayName
     .split(/\s+/)
@@ -146,12 +126,6 @@ export default async function AdminUserDetailPage({
     getTransactionHistory(id, 10),
   ]);
 
-  // Double-dip, at a glance. `recheckDoubleDipAction` only ever runs one project
-  // per submit, so the useful question here is not "is this maker clean?" but
-  // "which of their projects match, and how many were never checked at all?"
-  // Unchecked is counted separately rather than folded into "no match": a
-  // project with no `doubleDipCheckedAt` has not been cleared, it is unknown
-  // (SECURITY_AUDIT_OWASP_2025.md, the "No match. Last checked" card).
   const projects = targetUser.projects;
   const dipMatches = projects.filter((p) => p.doubleDipYsws !== null);
   const dipUnchecked = projects.filter((p) => p.doubleDipCheckedAt === null);
@@ -166,8 +140,8 @@ export default async function AdminUserDetailPage({
   return (
     <>
       <div className="mb-6 flex items-center gap-4">
-        <Avatar className="size-12 rounded-xl">
-          <AvatarFallback className="rounded-xl bg-hc-red/10 text-hc-red">
+        <Avatar className="size-12">
+          <AvatarFallback className="bg-govuk-grey-1 text-govuk-black">
             {initials}
           </AvatarFallback>
         </Avatar>
@@ -407,7 +381,7 @@ export default async function AdminUserDetailPage({
                       render: (t: (typeof transactions)[number]) => (
                         <span
                           className={`font-semibold tabular-nums ${
-                            t.amount > 0 ? "text-emerald-600" : "text-red-600"
+                            t.amount > 0 ? "text-govuk-green" : "text-destructive"
                           }`}
                         >
                           {t.amount > 0 ? "+" : ""}

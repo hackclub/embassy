@@ -12,6 +12,7 @@ import {
 import { ConfirmDialog } from "@/components/console/confirm-action";
 import { useToast } from "@/components/console/toaster";
 import PageHeader from "@/components/console/page-header";
+import SelectField from "@/components/console/select-field";
 import StatusBadge from "@/components/console/status-badge";
 import { mapOrderStateToVariant } from "@/components/console/status-variant";
 import { Button } from "@/components/ui/button";
@@ -41,11 +42,8 @@ const STATE_LABEL: Record<string, string> = {
   ERROR: "Error",
 };
 
-/**
- * "Select the newest N" / "select the oldest N" with the count typed in, rather
- * than a fixed set of preset buttons. Enter submits, so the whole control can
- * be driven from the keyboard.
- */
+const DEFAULT_BATCH_STATE = "DRAFTING";
+
 function NumberSelect({
   label,
   value,
@@ -152,7 +150,6 @@ function BatchCard({
   isSuperadmin: boolean;
 }) {
   const { toast } = useToast();
-  const [stateTarget, setStateTarget] = useState<string>("DRAFTING");
   const deleteFormRef = useRef<HTMLFormElement>(null);
   // The confirmation stays open until the delete answers. Comparing the action
   // state by identity closes it without an effect, and stops a stale failure
@@ -218,25 +215,18 @@ function BatchCard({
         <form action={updateAction} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="batchId" value={batch.id} />
           <div className="space-y-1.5">
-            <label
-              htmlFor={`state-${batch.id}`}
-              className="text-xs font-medium text-muted-foreground"
-            >
+            <label className="text-xs font-medium text-muted-foreground">
               Move whole batch to
             </label>
-            <select
-              id={`state-${batch.id}`}
+            <SelectField
               name="currentState"
-              value={stateTarget}
-              onChange={(e) => setStateTarget(e.target.value)}
-              className="h-8 rounded-lg border bg-background px-2 text-sm"
-            >
-              {ORDER_TRANSITIONS.filter((s) => isSuperadmin || s !== "CANCELLED").map((s) => (
-                <option key={s} value={s}>
-                  {STATE_LABEL[s] ?? s}
-                </option>
-              ))}
-            </select>
+              aria-label="Move whole batch to"
+              className="w-48"
+              options={ORDER_TRANSITIONS.filter(
+                (s) => isSuperadmin || s !== "CANCELLED",
+              ).map((s) => ({ value: s, label: STATE_LABEL[s] ?? s }))}
+              defaultValue={DEFAULT_BATCH_STATE}
+            />
           </div>
           <Button type="submit" size="sm" variant="outline" disabled={updating}>
             {updating ? "Updating…" : "Apply to batch"}
@@ -469,7 +459,7 @@ export default function BatchesClient({
                   checked={selected.includes(order.id)}
                   onChange={() => toggle(order.id)}
                   aria-label={`Select order ${order.id}`}
-                  className="size-4"
+                  className="size-4 accent-govuk-black"
                 />
                 <span className="min-w-0 flex-1 truncate text-sm">
                   {/* `recipientName` is null below SUPERADMIN: the page's query

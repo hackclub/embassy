@@ -10,11 +10,6 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-/**
- * Copy-to-clipboard with inline confirmation. Falls back to a hidden textarea
- * when the async clipboard API is unavailable (older Safari, insecure origins)
- * so the pick-and-pack flow never dead-ends.
- */
 export default function CopyButton({
   value,
   label,
@@ -46,7 +41,6 @@ export default function CopyButton({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard permission denied — the value stays visible and selectable.
     }
   };
 

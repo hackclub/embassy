@@ -53,7 +53,7 @@ export default async function AdminLayout({
       <div className="grid min-h-svh place-items-center bg-muted/40 p-6">
         <Card className="w-full max-w-sm">
           <CardHeader>
-            <CardTitle className="font-hc text-2xl text-hc-red">Embassy</CardTitle>
+            <CardTitle className="text-2xl">Embassy</CardTitle>
             <CardDescription>
               Sign in with Hack Club to manage organizers, orders and the
               shop. Project review happens in Ari.
@@ -89,14 +89,10 @@ export default async function AdminLayout({
     );
   }
 
-  // Cheap count so the fulfillment nav item shows queue depth from any page.
   const [pendingFulfillments, selfProfile] = await Promise.all([
     prisma.shopOrder.count({
       where: { status: "PENDING" },
     }),
-    // Only the caller's own handle: the header shows a person their own name,
-    // which is in scope, but the community handle is what staff recognise and
-    // it is not PII.
     prisma.user.findUnique({
       where: { id: user.id },
       select: { displayName: true },
@@ -121,11 +117,13 @@ export default async function AdminLayout({
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link href="/admin" />}>
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-hc-red text-white">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-govuk-black text-govuk-white">
                   <span className="font-hc text-sm leading-none">E</span>
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-hc text-base text-hc-red">Embassy</span>
+                  <span className="text-base font-semibold text-govuk-black">
+                    Embassy
+                  </span>
                   <span className="text-xs text-muted-foreground">
                     Admin console
                   </span>
@@ -152,7 +150,7 @@ export default async function AdminLayout({
       </Sidebar>
 
       <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-govuk-border bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <SidebarTrigger className="-ml-1" />
           <Separator
             orientation="vertical"
@@ -170,12 +168,6 @@ export default async function AdminLayout({
             </Button>
           </div>
         </header>
-        {/* min-w-0 so a wide table scrolls inside its own overflow container
-            instead of setting the min width of the page. */}
-        {/* pb clears the sticky bulk bar on pages that use one. */}
-        {/* A plain div, not a second <main>: SidebarInset already renders the
-            page's single <main> landmark (components/ui/sidebar.tsx), and two
-            nested <main> elements are two landmarks, not one. */}
         <div className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
           {children}
         </div>

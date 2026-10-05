@@ -27,7 +27,6 @@ export default function AdminCommand({ canAudit }: { canAudit: boolean }) {
           links: [
             { label: "Overview", href: "/admin", icon: LayoutDashboardIcon },
             { label: "Passport orders", href: "/admin/orders", icon: PackageIcon },
-            // Gated on requireAdminPage() in its own page, not SUPERADMIN-only.
             { label: "Batches", href: "/admin/batches", icon: BoxesIcon },
             { label: "Projects", href: "/admin/projects", icon: FolderKanbanIcon },
             { label: "Shop", href: "/admin/shop", icon: StoreIcon },
@@ -41,8 +40,6 @@ export default function AdminCommand({ canAudit }: { canAudit: boolean }) {
             { label: "Organizers", href: "/admin/organizers", icon: UsersRoundIcon },
             { label: "Users & roles", href: "/admin/users", icon: UsersIcon },
             { label: "Streak raffle", href: "/admin/raffle", icon: TrophyIcon },
-            // SUPERADMIN-only, and stays that way: the whole /admin/roles and
-            // /admin/activity surface is audit data.
             ...(canAudit
               ? [
                   {

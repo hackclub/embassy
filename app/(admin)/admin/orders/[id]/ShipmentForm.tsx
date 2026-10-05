@@ -17,7 +17,7 @@ export default function ShipmentForm({ orderId }: { orderId: string }) {
   return (
     <form
       action={formAction}
-      className="rounded-lg border border-dashed bg-muted/30 p-4"
+      className="rounded-lg border-govuk-border border border-dashed bg-muted/30 p-4"
     >
       <p className="mb-3 text-sm font-medium">Add shipment</p>
       <input type="hidden" name="orderId" value={orderId} />

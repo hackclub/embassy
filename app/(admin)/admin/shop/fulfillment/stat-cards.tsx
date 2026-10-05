@@ -10,7 +10,6 @@ import { ageTone } from "@/components/console/status-pill";
 import { cn } from "@/lib/utils";
 import { formatDate, waitingDays, type QueueSummary } from "./order-utils";
 
-/** Only the three accents a stat card can escalate to. */
 type Accent = "neutral" | "warning" | "danger";
 
 const accentClasses: Record<Accent, string> = {
@@ -25,13 +24,6 @@ const iconClasses: Record<Accent, string> = {
   danger: "text-status-danger-dot",
 };
 
-/**
- * The queue at a glance. Each card is a shortcut: the pending card jumps to the
- * pending tab, the age card opens the order that's been waiting longest.
- *
- * Cards only render as buttons when they actually go somewhere — an
- * unclickable "card" is just a box, and a box that looks clickable isn't.
- */
 export default function StatCards({
   summary,
   oldestPending,

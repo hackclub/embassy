@@ -45,15 +45,6 @@ const STATUS_LABEL = {
   CANCELLED: "Cancelled",
 } as const;
 
-/**
- * The queue table.
- *
- * Built inline rather than via the shared `DataTable` because it needs row
- * activation (drawer), keyboard traversal, shift-click ranges, sticky header
- * and pinned edge columns — all of which would turn that component into a
- * configuration surface nobody could read. The other admin pages still use
- * `DataTable` unchanged.
- */
 export default function QueueTable({
   orders,
   selectedIds,
@@ -84,10 +75,6 @@ export default function QueueTable({
   onClearSelection: () => void;
 }) {
   const [lastToggledIndex, setLastToggledIndex] = useState<number | null>(null);
-  // State, not a ref: the roving tabindex is rendered from this, and writing a
-  // ref triggers no re-render -- so the DOM focus would move to the new row
-  // while React still believed row 0 was active, and the next unrelated render
-  // would reconcile `tabIndex` against that stale value.
   const [activeId, setActiveId] = useState<string | null>(null);
   const pageRows = useMemo(
     () => orders.slice(page * pageSize, page * pageSize + pageSize),
@@ -108,7 +95,6 @@ export default function QueueTable({
       let next: string[];
 
       if (shiftKey && lastToggledIndex !== null) {
-        // Range select between the last click and this one.
         const [from, to] =
           lastToggledIndex < index
             ? [lastToggledIndex, index]
@@ -138,11 +124,6 @@ export default function QueueTable({
 
   const toggleAll = onSelectAllPending;
 
-  /**
-   * Arrow keys walk the visible page, Enter opens the drawer, Space toggles the
-   * row. Only one row is tabbable at a time (roving tabindex) so Tab moves out
-   * of the table rather than through 25 rows.
-   */
   const handleRowKeyDown = (
     event: React.KeyboardEvent<HTMLTableRowElement>,
     index: number,
@@ -171,14 +152,14 @@ export default function QueueTable({
   };
 
   return (
-    <div className="rounded-sm border">
+    <div className="rounded-sm border-govuk-border border">
       {/*
         Select-all is scoped to the filtered view rather than the visible page,
         so it says so. Without the count an admin can't tell whether they're
         about to post 12 orders or 120.
       */}
       {selectedCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 border-govuk-border border-b bg-muted/40 px-3 py-2">
           <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
             {selectedCount} order{selectedCount === 1 ? "" : "s"} selected ·{" "}
             {prizeCount} prize{prizeCount === 1 ? "" : "s"} to post
@@ -288,9 +269,11 @@ export default function QueueTable({
                     selected
                       ? "bg-status-info-bg hover:bg-status-info-bg"
                       : "hover:bg-muted/50",
-                    // A `tr` isn't matched by the base focus rule, and the grey
-                    // --ring at 60% was ~1.9:1 on white. The blue edge is 4.6:1.
-                    "focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-govuk-blue",
+                    // A `tr` isn't matched by the base focus rule, so it carries the
+                    // same GOV.UK pair the rest of the product does: a 3px yellow
+                    // outline over a black inset edge. The yellow alone is 1.35:1
+                    // on white, so the black edge is what carries it.
+                    "focus-visible:bg-muted/60 focus-visible:outline-3 focus-visible:-outline-offset-2 focus-visible:outline-govuk-yellow focus-visible:shadow-[inset_0_0_0_2px_var(--govuk-black)]",
                   )}
                 >
                   <TableCell className="w-10 py-1">
@@ -315,7 +298,7 @@ export default function QueueTable({
                   <TableCell className="py-1">
                     <div className="flex items-center gap-2">
                       <Avatar size="sm">
-                        <AvatarFallback className="text-[10px]">
+                        <AvatarFallback>
                           {initialsFor(order.user?.name ?? null, order.user?.email ?? null)}
                         </AvatarFallback>
                       </Avatar>

@@ -78,9 +78,6 @@ export default function FulfillmentQueueClient({
   const searchParams = useSearchParams();
   const { toast } = useToast();
 
-  // Tabs and filters live in the URL so the view survives a refresh and can be
-  // linked to. readParams is the single source of truth; local state only
-  // exists for things that don't belong in a shareable link.
   const readParam = useCallback(
     (key: string) => searchParams.get(key) ?? "",
     [searchParams],
@@ -106,8 +103,6 @@ export default function FulfillmentQueueClient({
       const next = new URLSearchParams(searchParams.toString());
       if (value) next.set(key, value);
       else next.delete(key);
-      // Replace rather than push: typing in the search box shouldn't fill the
-      // back button with one entry per keystroke.
       router.replace(`${pathname}?${next.toString()}`, { scroll: false });
     },
     [pathname, router, searchParams],
@@ -444,7 +439,7 @@ export default function FulfillmentQueueClient({
         </div>
 
         {sorted.length === 0 ? (
-          <div className="rounded-sm border border-dashed py-12 text-center">
+          <div className="rounded-sm border-govuk-border border border-dashed py-12 text-center">
             <PackageCheckIcon
               aria-hidden="true"
               className="mx-auto size-6 text-muted-foreground/50"
@@ -616,7 +611,7 @@ function GroupSummary({ orders }: { orders: QueueOrder[] }) {
   const totalUnits = groups.reduce((n, g) => n + g.units, 0);
 
   return (
-    <div className="mt-4 rounded-sm border bg-card p-3">
+    <div className="mt-4 rounded-sm border-govuk-border border bg-card p-3">
       <p className="text-xs font-medium text-muted-foreground">
         Pick and pack · {totalUnits} item{totalUnits === 1 ? "" : "s"} across{" "}
         {groups.length} prize{groups.length === 1 ? "" : "s"}
@@ -625,7 +620,7 @@ function GroupSummary({ orders }: { orders: QueueOrder[] }) {
         {groups.map((group) => (
           <li
             key={group.name}
-            className="flex items-center gap-2 rounded-sm border px-2 py-1"
+            className="flex items-center gap-2 rounded-sm border-govuk-border border px-2 py-1"
           >
             <span className="text-sm">{group.name}</span>
             {group.category && <MetaTag>{group.category}</MetaTag>}

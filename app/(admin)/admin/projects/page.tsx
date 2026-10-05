@@ -4,7 +4,6 @@ import { hasPIIAccess } from "@/lib/org";
 import PageHeader from "@/components/console/page-header";
 import AdminProjectsClient from "./AdminProjectsClient";
 
-/** Every project, newest first, with maker and latest submission. One query, no N+1. */
 export default async function AdminProjectsPage({
   searchParams,
 }: {
@@ -15,7 +14,6 @@ export default async function AdminProjectsPage({
 
   const { flagged } = await searchParams;
 
-  // "flagged" is a real filter, not a client toggle, so the URL is shareable.
   const onlyFlagged = flagged === "1";
 
   const projects = await prisma.project.findMany({
@@ -26,10 +24,6 @@ export default async function AdminProjectsPage({
       user: {
         select: {
           id: true,
-          // `name` is the maker's legal name, so it is selected only for a
-          // superadmin. The rows below are handed to a client component, which
-          // means a redacted render would still ship the name in the RSC
-          // payload — the column has to stay out of the query.
           ...(canViewPII ? { name: true } : { name: false }),
           displayName: true,
           email: true,
@@ -58,10 +52,6 @@ export default async function AdminProjectsPage({
 
   const rows = projects.map((p) => {
     const submission = p.submissions[0] ?? null;
-    // Prisma omits columns selected as `false`, so on the non-PII branch the
-    // conditional select above leaves `name` out of the type entirely. Coerce
-    // once here to keep the fallback chain below reading as ordinary nullable
-    // data: null means "withheld", not "never set".
     const legalName = (p.user as { name?: string | null }).name ?? null;
     return {
       id: p.id,
@@ -83,9 +73,6 @@ export default async function AdminProjectsPage({
       submissionCount: p._count.submissions,
       user: {
         id: p.user.id,
-        // `displayName` is the community handle and stays visible to an ADMIN;
-        // the legal name only joins the chain when this caller may read it, so
-        // an ADMIN still falls through to the email.
         name: p.user.displayName ?? legalName ?? p.user.email ?? "Unknown",
         email: p.user.email,
         slackId: p.user.slackId,

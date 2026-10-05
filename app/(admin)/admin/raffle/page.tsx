@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import PageHeader from "@/components/console/page-header";
 import { DrawRaffleButton, DiscardDrawButton, PublishDrawButton } from "./RaffleClient";
 
 type EntryView = { userId: string; name: string; tickets: number };
@@ -74,15 +75,12 @@ export default async function RafflePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-hc text-3xl text-hc-red">Streak raffle</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          One ticket per active streak day (journal at least{" "}
-          {STREAK_DAY_SECONDS / 3600}h a day). A draw stores an unpublished
-          draft — verify the winner&apos;s journals below, then publish to show
-          them on the leaderboard.
-        </p>
-      </div>
+      <PageHeader
+        title="Streak raffle"
+        description={`One ticket per active streak day (journal at least ${
+          STREAK_DAY_SECONDS / 3600
+        }h a day). A draw stores an unpublished draft, verify the winner's journals below, then publish to show them on the leaderboard.`}
+      />
 
       <Card>
         <CardHeader>
@@ -98,7 +96,7 @@ export default async function RafflePage() {
       </Card>
 
       {review && (
-        <Card className="border-hc-red/40">
+        <Card className="border border-govuk-black">
           <CardHeader>
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle>Draft awaiting review</CardTitle>
@@ -116,12 +114,12 @@ export default async function RafflePage() {
           </CardHeader>
           <CardContent className="space-y-6">
             {review.winner ? (
-              <div className="rounded-lg border p-4">
+              <div className="rounded-lg border-govuk-border border p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-lg font-bold">{review.draw.winnerName}</p>
                   <Link
                     href={`/admin/users/${review.winner.id}`}
-                    className="text-sm text-hc-red underline underline-offset-4"
+                    className="text-sm underline underline-offset-4"
                   >
                     Open maker in Users &amp; roles
                   </Link>
@@ -156,7 +154,7 @@ export default async function RafflePage() {
                 </dl>
               </div>
             ) : (
-              <p className="text-sm text-hc-red">
+              <p className="text-sm text-destructive">
                 The winning account no longer exists — discard this draft.
               </p>
             )}
@@ -171,7 +169,7 @@ export default async function RafflePage() {
                   valid entries.
                 </p>
               ) : (
-                <ol className="divide-y rounded-lg border">
+                <ol className="divide-y rounded-lg border-govuk-border border">
                   {review.journals.map((journal) => (
                     <li key={journal.id} className="px-4 py-3">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -198,11 +196,11 @@ export default async function RafflePage() {
 
             {entries.length > 0 && (
               <details>
-                <summary className="cursor-pointer text-sm font-semibold text-hc-red">
+                <summary className="cursor-pointer text-sm font-semibold">
                   Draw weights ({entries.length} makers,{" "}
                   {review.draw.totalTickets} tickets)
                 </summary>
-                <ol className="mt-2 max-h-64 divide-y overflow-y-auto rounded-lg border">
+                <ol className="mt-2 max-h-64 divide-y overflow-y-auto rounded-lg border-govuk-border border">
                   {entries.map((entry) => (
                     <li
                       key={entry.userId}

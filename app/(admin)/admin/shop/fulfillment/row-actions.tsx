@@ -20,16 +20,10 @@ import {
 import { FulfillmentNoteField } from "./fulfillment-note-field";
 import type { QueueOrder } from "./order-utils";
 
-/** Builds the hidden-id form body both the dialog and the drawer submit. */
 export function orderIdFields(orderId: string) {
   return <input type="hidden" name="orderId" value={orderId} />;
 }
 
-/**
- * Per-row actions. Pending rows act inline — the queue is a work list, and a
- * confirmation step on the happy path is friction. Refund is the exception:
- * it returns credits, so it always confirms and states the amount.
- */
 export default function RowActions({
   order,
   isSuperadmin,

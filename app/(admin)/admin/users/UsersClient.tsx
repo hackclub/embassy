@@ -25,11 +25,6 @@ export default function AdminUsersClient({
   canViewPII,
 }: {
   initialUsers: UserRow[];
-  /**
-   * Whether the caller may see legal names. `name` arrives null for anyone
-   * else, so this only drives the search placeholder and the fallback label —
-   * the value itself was already withheld by the server query.
-   */
   canViewPII: boolean;
 }) {
   const [search, setSearch] = useState("");
@@ -37,8 +32,6 @@ export default function AdminUsersClient({
 
   const filteredUsers = useMemo(() => {
     return initialUsers.filter((u) => {
-      // `name` is null unless the caller is a superadmin, in which case this arm
-      // is inert — email search still works for an admin.
       const name = (u.name ?? "").toLowerCase();
       const email = (u.email ?? "").toLowerCase();
       const matchesSearch =

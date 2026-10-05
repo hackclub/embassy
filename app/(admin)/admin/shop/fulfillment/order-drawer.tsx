@@ -39,11 +39,6 @@ import {
 } from "./order-utils";
 import { RefundDialog } from "./row-actions";
 
-/**
- * Order detail drawer: everything needed to post a prize without leaving the
- * queue. Opens on row click, closes on Escape (handled by the Sheet), and
- * keeps its actions identical to the row's.
- */
 export default function OrderDrawer({
   order,
   open,
@@ -88,12 +83,6 @@ function DrawerBody({
   const [note, setNote] = useState(order.fulfillmentNote ?? "");
   const [refundOpen, setRefundOpen] = useState(false);
 
-  // No effect needed to re-sync `note` when the drawer is pointed at a
-  // different order: the caller keys this component on order.id, so a new
-  // order remounts it and useState initialises from the fresh prop. An effect
-  // here used to clobber in-progress typing whenever `fulfillmentNote`
-  // changed -- which it does right after `deliver()` revalidates -- rendering
-  // one frame with the stale value before overwriting what the admin typed.
 
   const deliver = () => {
     const body = new FormData();
@@ -334,7 +323,7 @@ function DrawerBody({
         </ol>
       </section>
 
-      <SheetFooter className="border-t pt-4">
+      <SheetFooter className="border-t border-govuk-border pt-4">
         {order.status === "PENDING" && (
           <div className="flex flex-col gap-3">
             <FulfillmentNoteField

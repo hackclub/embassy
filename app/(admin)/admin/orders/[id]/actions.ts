@@ -25,10 +25,6 @@ async function requireOrderAccess(actor: { id: string; role: string }, orgId: st
 }
 
 const editOrderSchema = z.object({
-  // Optional at the schema level: a caller without PII access is never sent the
-  // stored legal name, so the edit form omits the field entirely and this
-  // arrives undefined. The stored name is preserved rather than blanked, which
-  // is why the length floor moved out of zod and into the branch below.
   recipientName: z
     .string()
     .trim()
@@ -72,12 +68,6 @@ export async function updateOrderDetailsAction(
   const email = parsed.data.recipientEmail.toLowerCase();
   const emailChanged = email !== order.recipientEmail;
 
-  // A superadmin supplies the name — it is what gets printed on the passport —
-  // and must supply a usable one. Everyone else keeps whatever is already
-  // stored, including null, so editing an email or a note never depends on a
-  // field this caller is not allowed to see. A submitted name from a
-  // non-superadmin is refused outright rather than quietly dropped, so a stale
-  // or crafted form cannot write one.
   const canViewPII = hasPIIAccess(actor.role);
   const submittedName = parsed.data.recipientName;
   if (!canViewPII && submittedName) {

@@ -16,14 +16,6 @@ export default function OrderEditForm({
   note,
 }: {
   orderId: string;
-  /**
-   * Whether the caller may read and write the recipient's legal name.
-   *
-   * When false the input renders disabled *and* without a `name` attribute, so
-   * the withheld state is never submitted back as an empty string — the server
-   * action treats an absent name as "leave the stored one alone", which is what
-   * keeps an admin able to edit the email and note on this form.
-   */
   canViewName: boolean;
   recipientName: string;
   recipientEmail: string;

@@ -37,7 +37,6 @@ const STATE_OPTIONS = [
   { value: "ERROR", label: "Error" },
 ];
 
-/** Hoisted so COLUMNS can live at module scope. */
 const dateFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -48,12 +47,6 @@ function dateLabel(d: string) {
   return dateFormatter.format(new Date(d));
 }
 
-/**
- * Hoisted to module scope so the array identity is stable across renders.
- * DataTable's sort memo depends on `columns`, and an inline literal here made
- * that identity change every render, so the memo never hit and each keystroke
- * in the filter bar re-sorted the full result set.
- */
 const COLUMNS = [
   {
     key: "createdAt",

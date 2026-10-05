@@ -14,9 +14,6 @@ export default async function AdminOrderEditPage({
   const user = await requireAdminPage();
   const { id } = await params;
 
-  // `recipientName` is the legal name the passport is issued in. It is used as
-  // an editable input's default value, so it must not be fetched — let alone
-  // prefilled into the DOM — for anyone below SUPERADMIN.
   const canViewPII = hasPIIAccess(user.role);
 
   const order = await prisma.passportOrder.findUnique({

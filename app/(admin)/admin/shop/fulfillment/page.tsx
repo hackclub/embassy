@@ -12,8 +12,6 @@ export default async function AdminShopFulfillmentPage({
 }) {
   const user = await requireAdminPage();
 
-  // `requireAdminPage()` clears the ADMIN bar. A buyer's legal name and home
-  // address are a separate, higher tier — SUPERADMIN only.
   const canViewPII = hasPIIAccess(user.role);
 
   const [orders, params] = await Promise.all([
@@ -23,15 +21,8 @@ export default async function AdminShopFulfillmentPage({
         user: {
           select: {
             id: true,
-            // Legal name and home address are PII. Selected only for a
-            // superadmin: the user object is serialized verbatim into the
-            // client payload below, so masking at render time would still ship
-            // the address to the browser (and into the CSV export it drives).
             ...(canViewPII ? { name: true } : { name: false }),
             email: true,
-            // HCA-verified address claims, NOT a confirmed shipping address for
-            // this prize. Surfaced in the drawer behind a visible caveat until
-            // shop orders capture their own delivery address.
             ...(canViewPII
               ? {
                   addressLine1: true,
@@ -60,8 +51,6 @@ export default async function AdminShopFulfillmentPage({
             imageUrl: true,
           },
         },
-        // Staff attribution for the audit trail, not buyer PII: admins need to
-        // know which colleague actioned an order, so this stays at admin tier.
         fulfilledBy: { select: { id: true, name: true, email: true } },
         cancelledBy: { select: { id: true, name: true, email: true } },
       },
@@ -71,20 +60,8 @@ export default async function AdminShopFulfillmentPage({
 
   const summary = summarizeQueue(orders);
 
-  // Columns selected as `false` come back absent, so normalize to the shape
-  // `QueueOrder` declares. `null` here means "withheld", which is what keeps
-  // both the drawer and `ordersToCsv` empty rather than printing a placeholder.
-  //
-  // Address columns are decrypted here because auth.ts encrypts them at rest.
-  // Without this the shipping label would print `v1:iv:ct` — and this is a
-  // post-office run, so the failure mode is a parcel with no address on it.
-  // decryptPIIFields returns null for a field it cannot read rather than the
-  // envelope, which lands in the same withheld path as a missing column.
   const userForOrder = async (o: (typeof orders)[number]) => {
     if (!o.user) return null;
-    // Only the six address columns, not all of USER_PII_FIELDS: this select does
-    // not fetch firstName/lastName, and decryptPIIFields only needs the list to
-    // name what to touch.
     const user = await decryptPIIFields(o.user, [
       "addressLine1",
       "addressLine2",

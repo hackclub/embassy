@@ -39,10 +39,10 @@ export default async function AdminOrderStatePage({
       />
 
       {isTerminal && (
-        <Alert className="mb-6 border-amber-300 bg-amber-50 text-amber-950">
-          <AlertTriangleIcon className="text-amber-600" />
+        <Alert className="mb-6 border-govuk-black bg-govuk-yellow text-govuk-black">
+          <AlertTriangleIcon />
           <AlertTitle>This order is already delivered</AlertTitle>
-          <AlertDescription>
+          <AlertDescription className="text-govuk-black">
             Updating the state will move it back into the pipeline and notify
             anyone watching the tracking page.
           </AlertDescription>

@@ -8,11 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-/**
- * Mirrors the server's `adjustCreditsSchema` for the preview only — the action
- * revalidates everything, so this decides whether there is a sensible
- * before → after to show, not whether the adjustment is allowed.
- */
 function parseAmount(raw: string): number | null {
   const trimmed = raw.trim();
   if (!/^-?\d+$/.test(trimmed)) return null;
@@ -20,12 +15,6 @@ function parseAmount(raw: string): number | null {
   return amount === 0 ? null : amount;
 }
 
-/**
- * The amount awaiting confirmation, plus the action state as it stood when the
- * dialog was opened. A new state object means the action answered, which closes
- * the dialog — no effect involved, and no stale result wedging the next
- * adjustment shut.
- */
 type Review = { amount: number; stateBefore?: AdminFormState } | null;
 
 export default function AdjustCreditsForm({
@@ -43,9 +32,6 @@ export default function AdjustCreditsForm({
   const [review, setReview] = useState<Review>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
 
-  // The fields stay uncontrolled, as they were, so React clears them when the
-  // action completes — a credit adjustment is not idempotent and the second
-  // click must not be one repeat of the first.
   const startReview = () => {
     const form = formRef.current;
     if (!form || pending) return;
@@ -61,9 +47,6 @@ export default function AdjustCreditsForm({
     setReview({ amount, stateBefore: state });
   };
 
-  // Whichever answer arrives, the dialog's job is done and the result belongs in
-  // the form where the rest of the feedback lives. Identity, not the message: two
-  // identical adjustments must both close the dialog.
   const open = review !== null && review.stateBefore !== state;
   const delta = review?.amount ?? 0;
   const removing = delta < 0;
@@ -84,9 +67,6 @@ export default function AdjustCreditsForm({
         noValidate
         onKeyDown={(e) => {
           if (e.key !== "Enter") return;
-          // The trigger is a `type="button"`, so Enter in a field would otherwise
-          // do nothing at all. Held here rather than in onSubmit so that stopping
-          // the submission never depends on how React orders the action.
           startReview();
         }}
       >
@@ -142,7 +122,7 @@ export default function AdjustCreditsForm({
             : "Adds to this balance. It is written to the credit history against your name."
         }
         preview={
-          <p className="rounded-lg border bg-muted/50 px-3 py-2 text-sm">
+          <p className="rounded-lg border-govuk-border border bg-muted/50 px-3 py-2 text-sm">
             <span className="tabular-nums text-muted-foreground">{balance}</span>
             <span aria-hidden="true" className="px-1.5 text-muted-foreground">
               →

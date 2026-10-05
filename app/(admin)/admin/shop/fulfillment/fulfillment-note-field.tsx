@@ -3,11 +3,6 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-/**
- * The delivery pointer an admin records when posting a prize: a grant link, a
- * tracking URL, or where the item was handed over. Shared by the row dialog,
- * the bulk bar and the drawer so the field means the same thing everywhere.
- */
 export default function FulfillmentNoteField({
   id = "fulfillmentNote",
   defaultValue,
@@ -17,13 +12,6 @@ export default function FulfillmentNoteField({
 }: {
   id?: string;
   defaultValue?: string;
-  /**
-   * Optional controlled mode. Pass with `onChange` when the caller needs to read
-   * the typed value -- e.g. the drawer builds its own FormData on submit, so an
-   * uncontrolled field there would silently drop whatever the admin typed and
-   * save the previous note instead. Omit both to keep the uncontrolled
-   * `defaultValue` behaviour used inside a plain form.
-   */
   value?: string;
   onChange?: (value: string) => void;
   className?: string;

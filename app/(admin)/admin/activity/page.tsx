@@ -8,9 +8,6 @@ export default async function AdminActivityPage() {
   const logs = await prisma.auditLog.findMany({
     orderBy: { createdAt: "desc" },
     take: 500,
-    // Without a select, all 500 rows carried `beforeValue` and `afterValue`
-    // JSON blobs across the wire and into hydration. Only the nine fields
-    // mapped into AuditRow below are ever rendered.
     select: {
       id: true,
       createdAt: true,

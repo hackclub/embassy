@@ -11,7 +11,9 @@ import {
 import type { AdminFormState } from "@/app/actions/admin";
 import { ariSendAttention } from "@/lib/services/admin-attention";
 import FormAlerts from "@/components/console/form-alerts";
+import SelectField from "@/components/console/select-field";
 import StatusBadge from "@/components/console/status-badge";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -36,12 +38,6 @@ export type AdminProjectRow = {
   submissionCount: number;
   user: {
     id: string;
-    /**
-     * Already-gated label for the maker: the server resolves it to
-     * `displayName ?? legalName ?? email`, where the legal name is only present
-     * for a superadmin caller. Nothing raw reaches this component, so the
-     * `User.name` PII rule is enforced in the query that feeds it.
-     */
     name: string;
     email: string | null;
     slackId: string | null;
@@ -59,6 +55,8 @@ export type AdminProjectRow = {
     createdAt: string;
   } | null;
 };
+
+const STATUS_ALL = "__all__";
 
 function submissionVariant(status: string) {
   switch (status) {
@@ -257,7 +255,7 @@ export default function AdminProjectsClient({
                   : "/admin/projects";
                 window.history.replaceState(null, "", url);
               }}
-              className="size-4"
+              className="size-4 accent-govuk-black"
             />
             Flagged only
           </label>
@@ -266,21 +264,23 @@ export default function AdminProjectsClient({
               type="checkbox"
               checked={flaggedUserOnly}
               onChange={(e) => setFlaggedUserOnly(e.target.checked)}
-              className="size-4"
+              className="size-4 accent-govuk-black"
             />
             Maker has a flagged project
           </label>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
+          <SelectField
+            name="submissionStatus"
             aria-label="Filter by submission status"
-            className="h-9 rounded-lg border bg-background px-3 text-sm"
-          >
-            <option value="">Any status</option>
-            <option value="SUBMITTED">Submitted</option>
-            <option value="ACCEPTED">Accepted</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
+            className="w-40"
+            options={[
+              { value: STATUS_ALL, label: "Any status" },
+              { value: "SUBMITTED", label: "Submitted" },
+              { value: "ACCEPTED", label: "Accepted" },
+              { value: "REJECTED", label: "Rejected" },
+            ]}
+            defaultValue={STATUS_ALL}
+            onChange={(next) => setStatus(next === STATUS_ALL ? "" : next)}
+          />
         </div>
 
         <p className="text-sm text-muted-foreground">
@@ -291,9 +291,12 @@ export default function AdminProjectsClient({
           {filtered.map((p) => (
             <li
               key={p.id}
-              className={`rounded-lg border p-4 ${
-                p.flaggedAt ? "border-destructive/40 bg-destructive/5" : ""
-              }`}
+              className={cn(
+                "rounded-lg border p-4",
+                p.flaggedAt
+                  ? "border-destructive/40 bg-destructive/5"
+                  : "border-govuk-border",
+              )}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -347,7 +350,7 @@ export default function AdminProjectsClient({
                 </div>
               </div>
 
-              <div className="mt-3 grid gap-3 border-t pt-3 md:grid-cols-2">
+              <div className="mt-3 grid gap-3 border-t border-govuk-border pt-3 md:grid-cols-2">
                 <FlagControls project={p} />
                 <DoubleDipCell project={p} />
               </div>

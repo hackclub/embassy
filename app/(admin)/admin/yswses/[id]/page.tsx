@@ -57,10 +57,6 @@ export default async function AdminYSWSDetailPage({
 
   const canViewPII = hasPIIAccess(user.role);
 
-  // `User.name` is a legal name, so it is selected only for a superadmin.
-  // `recipientName` is a scalar column on the order and so cannot be withheld
-  // by the select — it is redacted on the way to the view instead. Emails and
-  // org roles are operational and stay at admin tier.
   const ysws = await prisma.ySWS.findUnique({
     where: { id },
     include: {
@@ -99,10 +95,6 @@ export default async function AdminYSWSDetailPage({
     redirect("/admin/yswses");
   }
 
-  // Prisma omits columns selected as `false`, so on the non-PII branch `name`
-  // is absent from the result type. Normalize it once here so the organizers
-  // table below can read `user.name` as ordinary nullable data, where null
-  // already means "withheld because this caller is not a superadmin".
   const organizerRows = ysws.organizerMemberships.map((m) => ({
     ...m,
     user: {

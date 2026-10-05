@@ -10,6 +10,7 @@ import {
 } from "@/lib/services/admin-attention";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -19,7 +20,7 @@ import {
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b py-2 last:border-b-0">
+    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-govuk-border py-2 last:border-b-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="max-w-md text-right text-sm font-medium break-words">
         {children}
@@ -52,9 +53,6 @@ export default async function AdminProjectDetailPage({
 
   const { id } = await params;
 
-  // `name` is the maker's legal name, so it is selected only for a superadmin.
-  // The column stays out of the query entirely for an ADMIN rather than being
-  // masked at render time, so the two renders below can treat it as absent.
   const project = await prisma.project.findUnique({
     where: { id },
     include: {
@@ -64,8 +62,6 @@ export default async function AdminProjectDetailPage({
           ...(canViewPII ? { name: true } : { name: false }),
           displayName: true,
           email: true,
-          // HCA eligibility. Stored and mirrored to Airtable but enforced by
-          // nothing until the push started refusing on an explicit false.
           yswsEligible: true,
           slackId: true,
           hcaId: true,
@@ -99,8 +95,6 @@ export default async function AdminProjectDetailPage({
           ariSendError: true,
           creditsAwarded: true,
           hackatimeHours: true,
-          // What the reviewer actually approved, which is what credits were paid
-          // on. Null on approvals that arrived without a figure.
           ariApprovedHours: true,
           hackatimeSourceUid: true,
           hackatimeSourceProjects: true,
@@ -114,13 +108,6 @@ export default async function AdminProjectDetailPage({
   });
   if (!project) redirect("/admin/projects");
 
-  // Whether each approval carried a stated reason for cutting hours.
-  //
-  // Read from AuditLog.afterValue rather than a column of its own: the webhook
-  // already writes `unexplainedDeflation` there for every approval, so a
-  // dedicated nullable boolean would be a second place to keep in sync for one
-  // bit. `afterValue` is jsonb, so this is one indexed lookup on
-  // (entityType, entityId) rather than a scan.
   const unexplainedDeflations = new Set<string>();
   {
     const rows = await prisma.auditLog.findMany({
@@ -137,10 +124,6 @@ export default async function AdminProjectDetailPage({
     }
   }
 
-  // The conditional select above makes `name` optional in Prisma's result type
-  // on the non-PII branch; normalize it to null once so both renders below read
-  // as ordinary nullable data. `displayName` (the community handle) and email
-  // stay visible to an ADMIN.
   const maker = project.user as typeof project.user & { name?: string | null };
   const legalName = maker.name ?? null;
   const latest = project.submissions[0] ?? null;
@@ -177,7 +160,7 @@ export default async function AdminProjectDetailPage({
                     <img
                       src={project.thumbnailUrl}
                       alt=""
-                      className="max-h-32 rounded border"
+                      className="max-h-32 rounded border-govuk-border"
                     />
                   ) : (
                     <span className="text-muted-foreground">—</span>
@@ -399,24 +382,17 @@ export default async function AdminProjectDetailPage({
                   ))}
                 </ul>
               )}
-              <ButtonLink href={`/admin/users/${maker.id}`}>
+              <Button
+                className="mt-4"
+                variant="outline"
+                render={<Link href={`/admin/users/${maker.id}`} />}
+              >
                 Open maker
-              </ButtonLink>
+              </Button>
             </CardContent>
           </Card>
         </aside>
       </div>
     </div>
-  );
-}
-
-function ButtonLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="mt-4 inline-flex h-8 items-center rounded-lg border px-3 text-sm font-medium hover:bg-accent"
-    >
-      {children}
-    </Link>
   );
 }

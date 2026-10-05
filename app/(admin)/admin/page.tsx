@@ -7,12 +7,8 @@ import AirtableMirrorPanel from "./AirtableMirrorPanel";
 import EmailQueuePanel from "./EmailQueuePanel";
 
 export default async function AdminPage() {
-  // Was `await getCurrentUserWithRole();` with the result discarded, so the page ran
-  // its queries and serialised stats/recentOrders into the RSC payload for any
-  // signed-in participant. The layout's role check is not a security boundary.
   const user = await requireAdminPage();
 
-  // `recipientName` is the legal name on the passport — SUPERADMIN only.
   const canViewPII = hasPIIAccess(user.role);
 
   const [
@@ -29,9 +25,6 @@ export default async function AdminPage() {
     prisma.passportOrder.findMany({
       orderBy: { createdAt: "desc" },
       take: 25,
-      // `select`, not `include`: `include` pulls every PassportOrder column,
-      // including `recipientToken`/`recipientTokenHash`, into memory for a list
-      // that renders four fields.
       select: {
         id: true,
         ...(canViewPII ? { recipientName: true } : { recipientName: false }),

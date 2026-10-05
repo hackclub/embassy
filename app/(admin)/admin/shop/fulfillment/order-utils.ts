@@ -42,12 +42,10 @@ export type QueueSummary = {
   oldestPendingAt: string | null;
 };
 
-/** The four views the status tabs expose. */
 export type StatusTab = OrderStatus | "ALL";
 
 export const DAY_MS = 86_400_000;
 
-/** Whole days since an order landed. The queue is judged on this. */
 export function waitingDays(createdAt: string, now = Date.now()): number {
   return Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / DAY_MS));
 }
@@ -169,7 +167,6 @@ export function ordersToCsv(orders: QueueOrder[]): string {
 }
 
 export function downloadCsv(filename: string, csv: string): void {
-  // A BOM so Excel opens the UTF-8 file without mangling buyer names.
   const blob = new Blob(["﻿", csv], {
     type: "text/csv;charset=utf-8;",
   });
