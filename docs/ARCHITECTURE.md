@@ -65,7 +65,6 @@ sibling area covered elsewhere.
 | File | For |
 | --- | --- |
 | `pii.ts` | `maskEmail`, for pages with no session to gate on. |
-| `html-escape.ts` | `escHtml` for interpolated email HTML. |
 | `split-street-address.ts` | Splitting a multi-line Hack Club address into two single-line columns. |
 
 **Hackatime and Lapse**
@@ -380,17 +379,21 @@ nothing about whether this viewer was allowed to see it. Using `maskEmail` in
 place of the role check on an authed page makes that page readable by anyone who
 reaches it, and the output looks deliberate.
 
-## html-escape.ts
+## HTML escaping in email
 
-`escHtml` escapes `&`, `<`, `>`, `"` and `'`. It is what stops a value such as
+The only escaping helper in the app is the local `esc` at the top of
+`lib/services/email.service.ts`, and every email template interpolates through
+it. It escapes `&`, `<`, `>`, `"` and `'`, which is what stops a value such as
 `Ada<img src=x onerror=...>` becoming markup in an email body, where there is no
 sanitiser downstream and the recipient's mail client is the last thing between
 the value and a script.
 
-One caveat. `lib/services/email.service.ts` has its own local `esc` and the
-templates interpolate through that, not through this module. The two are
-identical today. Having one implementation means one place to answer "did we
-escape it?", and it is not currently one place.
+There was a second, identical `escHtml` in `lib/html-escape.ts` with no callers.
+It is gone. Two copies of an escaping helper is a trap rather than redundancy:
+the next person reaches for the exported one, and the day the two drift the
+wrong one is the one in a template. If a second call site ever needs to escape
+HTML, move `esc` out of `email.service.ts` and import it, rather than adding a
+third spelling.
 
 ## security-headers.ts
 
@@ -556,24 +559,26 @@ rather than a timestamp: both are scoped to one specific source, so the year-lon
 ## creditsForHours
 
 `lib/helpers.ts` has one function. It takes Hackatime's cumulative hours and
-returns `floor(min(max(hours, 0), MAX_REVIEWABLE_HOURS) * CREDITS_PER_HOUR)`.
+returns `floor(hours * CREDITS_PER_HOUR)`, or 0 for anything it will not pay
+for: null, a negative, a non-finite, or more than `MAX_REVIEWABLE_HOURS`.
 
-The facts, since this is being looked at separately:
-
-- `CREDITS_PER_HOUR` is `10`, in `lib/constants.ts`.
-- `MAX_REVIEWABLE_HOURS` is `100_000`, in the same file, alongside
-  `MAX_CREDIT_ADJUSTMENT` at the same value.
+- `CREDITS_PER_HOUR` is `10` and `MAX_REVIEWABLE_HOURS` is `2_000`, so the most
+  one award can be is 20,000 credits. Both are in `lib/constants.ts`.
 - The input is not chosen here. `hours` is Hackatime's cumulative total, written
   verbatim at submit time, so it is upstream data. `creditsForHours` has one
   caller, `app/api/webhooks/ari/route.ts`, applied to `approvedHours ??
-  recordedHours`.
-- The ceiling therefore permits an award of up to 1,000,000 credits. Both
-  `CreditTransaction.amount` and `User.creditsBalance` are Postgres `integer`,
-  so 1,000,000 fits with a lot of headroom.
-- The clamp was added because an inflated value would make the `creditsBalance`
-  increment throw inside the Ari webhook transaction. That would roll back the
-  delivery receipt as well and leave Ari retrying the same approval forever with
-  no terminal state.
+  recordedHours`, plus `scripts/settle-approved.ts`.
+- The ceiling was originally `100_000`, which bounded nothing. It permitted an
+  award of 1,000,000 credits, and both `CreditTransaction.amount` and
+  `User.creditsBalance` are Postgres `integer`, so the column would not have
+  rejected it either. 100,000 hours is 11.4 years of continuous waking life.
+- A figure above the ceiling pays **zero**, and does not throw. Throwing is the
+  failure the clamp existed to prevent: the call sits inside the Ari webhook
+  transaction, so a throw rolls back the delivery receipt as well as the award
+  and Ari retries the same approval with no terminal state. Zero commits the
+  receipt, marks the submission accepted with `creditsAwarded: 0`, and is
+  visible to a human in a way that 20,000 credits for a nonsense number is not.
+  `DECISIONS.md` D1.24 has the full reasoning and the cost.
 
 ## ysws-context.ts
 
@@ -641,12 +646,32 @@ Reads and writes both take the scope, and `passportOrdersInBatch` applies it on
 `PassportOrder."orgId"` beside the join rather than trusting the caller to have
 filtered, because `batchId` is attacker-supplied.
 
-One thing to know before editing this file. `scopeFragment` emits an unqualified
-`"orgId"`, and each caller is expected to qualify it, but the qualification is
-appended after the fragment rather than inside it. As written,
-`createPassportBatch` and `passportOrdersInBatch` produce SQL that ends in
-`... ) ON "PassportOrder"."orgId"`, which Postgres will not parse, and
-`listPassportBatches` references `"orgId"` against a join where only
-`PassportOrder` has that column. `OrderBatch` has no `orgId` of its own. Worth
-running the batch tools against a database before trusting them, and
-`docs/FINDINGS.md` is where the detail belongs.
+`scopeFragment` takes the qualified column as an argument and interpolates it
+with `Prisma.raw`, so the qualification is part of the expression rather than
+something a caller appends afterwards. The type of that argument is a union of
+the three legal spellings (`"PassportOrder"."orgId"`, `"p"."orgId"`,
+`"po"."orgId"`), so a caller cannot interpolate an arbitrary identifier. It used
+to emit a bare `"orgId"` and expect each caller to append its own qualifier,
+which produced `... ) ON "PassportOrder"."orgId"` in three of the four queries
+and left the fourth relying on `"orgId"` happening to be unambiguous. Three
+statements did not parse and threw on every call.
+
+`OrderBatch` has no `orgId` of its own, which is the design question underneath
+the syntax. A batch spans whatever orders were put in it, so a batch can hold
+orders from two orgs at once, and there is no single org to scope the batch row
+by. The tools therefore scope on the joined orders:
+
+| Function | Scopes on | Consequence |
+| --- | --- | --- |
+| `listPassportBatches` | `po."orgId"` through a LEFT JOIN | A mixed batch is listed for both orgs, with `orderCount` counting only the caller's own orders. Two admins see different counts for the same batch. |
+| `passportOrdersInBatch` | `p."orgId"` | A scoped admin acting on a mixed batch changes only their own org's orders. The other org's orders sit in the same batch untouched, which is the safe direction. |
+| `deletePassportBatch` | negates the same predicate | A scoped admin cannot delete a mixed batch at all, because releasing it would release the other org's orders. |
+| `createPassportBatch` | `PassportOrder."orgId"` | A scoped admin cannot form a mixed batch, and cannot take an order out of one that already exists. |
+
+So the leak is bounded: nobody outside an org can see, move, or delete an order,
+and the only oddity is cosmetic, a `orderCount` that is relative to the viewer.
+The alternative, giving `OrderBatch` an `orgId` and a foreign key, would make
+mixed batches impossible at the schema level, at the cost of a migration and of
+a rule that a superadmin can no longer batch across orgs. See
+`docs/FINDINGS.md` for the open question about whether that trade is worth
+making.

@@ -405,6 +405,59 @@ better outcome than the destructive one would have.
 
 ---
 
+### D1.24 The credit ceiling is 2,000 hours, and a figure above it pays nothing
+
+`creditsForHours` clamps Hackatime hours before converting them at
+`CREDITS_PER_HOUR`. The clamp was `MAX_REVIEWABLE_HOURS = 100_000`, which is not a
+ceiling in any sense that matters: 100,000 hours is 11.4 years of continuous
+waking life, and at 10 credits per hour it permits a single award of 1,000,000
+credits. `User.creditsBalance` and `CreditTransaction.amount` are Postgres
+`integer`, so the value is not even rejected by the column. It is a shape that
+looks like a bound and does not bound anything.
+
+**The ceiling is now 2,000 hours, or 20,000 credits.** A gap year of tracked work
+is 8,760 hours, so 2,000 is roughly a quarter of that: several times anything a
+real maker accumulates on a first project, and well inside the range of a
+long-standing account with a large cumulative Hackatime total. Anything above it
+is an inflated upstream figure or a bug, not an achievement, and 2,000 is high
+enough that no legitimate submission touches it. `MAX_CREDIT_ADJUSTMENT` stays at
+100,000 because a human making a deliberate manual adjustment is a different
+decision from an unattended webhook, and a superadmin who needs to pay more can.
+
+**A figure above the ceiling returns 0 credits. It does not clamp to the ceiling
+and it does not throw.** Both of the obvious alternatives are worse:
+
+- Clamping to the ceiling pays 20,000 credits for a nonsense number. The award
+  looks entirely legitimate, `creditsAwarded` reads as a real figure, and nothing
+  anywhere says the input was rejected. A bug that quietly mints 20,000 credits is
+  discovered by someone noticing a balance, which is to say by a maker.
+- Throwing is the specific failure the clamp was added to prevent. The call is
+  inside the Ari webhook transaction, so a throw rolls back the delivery receipt
+  as well as the award, and Ari retries the same approval indefinitely with no
+  terminal state. Paying zero commits the receipt, marks the submission accepted
+  with `creditsAwarded: 0`, and stops the loop.
+
+Paying nothing is visible. `0` on an accepted submission is an anomaly a human
+notices, and the existing admin credit-adjustment path (bounded by
+`MAX_CREDIT_ADJUSTMENT`) is the fix if the figure turns out to have been real.
+The failure mode is one underpaid submission that gets corrected by a person,
+rather than one overpaid submission that nobody corrects.
+
+*Cost, stated plainly:* a maker whose approved hours really are above 2,000 gets
+zero until a human notices and adjusts. That is a deliberate trade. The ceiling
+is high enough that this should not happen, and if it does, the log-free zero is
+the signal that the number deserves a look.
+
+*What I did not do:* `MAX_REVIEWABLE_HOURS` is read from `lib/constants.ts` and
+`creditsForHours` stays pure, so the whole policy is one branch in one function
+and the call sites in `app/api/webhooks/ari/route.ts` and
+`scripts/settle-approved.ts` are unchanged. What is missing is a log line when
+the ceiling is hit, because the one caller that could carry it is not mine to
+edit. A submission accepted with zero credits and no explanation is recoverable
+only if a human goes looking for it.
+
+---
+
 ## 2. Scope
 
 ### D2.1 The bridge server is out of scope, and I say so rather than guessing

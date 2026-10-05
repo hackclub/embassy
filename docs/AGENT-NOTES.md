@@ -37,28 +37,104 @@ this from outside, it is already being handled.
 
 ---
 
-## `lib/order-batches.ts` generates invalid SQL in three of four queries
+## `lib/order-batches.ts` SQL: fixed, and there is now a test
 
-`scopeFragment` at `lib/order-batches.ts:13` builds a boolean expression:
+The three broken statements are fixed. `scopeFragment` takes the qualified
+column as a `Prisma.raw` argument typed as a union of the three legal
+spellings, so the qualification is inside the expression. All four queries were
+rendered with `Prisma.sql` and run against the dev database in a `READ ONLY`
+transaction: three failed `42601 syntax error at or near "ON"` before, all four
+parse and return correctly filtered rows now. `lib/order-batches.test.ts` asserts
+on the rendered statement (paren balance, no orphan `ON`, the exact qualified
+predicate) as well as on behaviour, and I confirmed it fails when the old
+fragment is reinstated.
 
-```ts
-Prisma.sql`(${orgs === null}::boolean OR "orgId" = ANY(${[...(orgs ?? [])]}::text[]))`
-```
+### Still worth someone's attention: a batch has no org of its own
 
-Then three callers append a table qualifier **after** the fragment's closing
-paren, inside a `WHERE` clause:
+`OrderBatch` has no `orgId`, so a batch can hold orders from two orgs at once.
+The tools scope on the joined orders instead, which is sound but has two odd
+consequences: `listPassportBatches` shows a mixed batch to both orgs with an
+`orderCount` that differs per viewer, and `passportOrdersInBatch` means a
+scoped admin's bulk state change touches only their own org's orders in a mixed
+batch. Neither leaks anything. Giving `OrderBatch` an `orgId` would fix the
+cosmetic half and forbid a superadmin batching across orgs, which is a
+migration plus a policy call. `docs/FINDINGS.md` is the right place for it.
 
-```
-WHERE "id" = ANY($1::text[]) AND ($2::boolean OR "orgId" = ANY($3::text[])) ON "PassportOrder"."orgId"
-```
+---
 
-There is no `JOIN` in that statement. The trailing `ON` is a syntax error, so
-`createPassportBatch`, `passportOrdersInBatch` and `listPassportBatches` all throw
-on every call. Only `deletePassportBatch` works, and only because `"orgId"` is
-unambiguous there.
+## The credit ceiling is now 2,000 hours, and over-ceiling pays nothing
 
-This looks like the batch tools have never been run against a database. Worth
-knowing before anyone treats "the admin batch page loads" as evidence they work.
+`MAX_REVIEWABLE_HOURS` was `100_000`, which is 1,000,000 credits and bounded
+nothing. It is now `2_000`, so the most one award can be is 20,000 credits, and
+`creditsForHours` returns 0 rather than clamping for a figure above it. The
+reason it does not throw is the reason the clamp existed at all: the call is
+inside the Ari webhook transaction, so a throw rolls back the delivery receipt
+and Ari retries forever. Zero commits the receipt and is visible as
+`creditsAwarded: 0` on an accepted submission.
+
+**For whoever owns `app/api/webhooks/ari/route.ts`:** the function is pure and
+the call site is unchanged, so nothing is broken, but there is no log line when
+the ceiling is hit. `const credits = creditsForHours(creditedHours);` is the
+line, and a zero award is currently only discoverable by a human going looking
+for one. One `if (creditedHours !== null && creditedHours > MAX_REVIEWABLE_HOURS)`
+logged before the transaction would close that. Reasoning is `DECISIONS.md`
+D1.24.
+
+**`docs/FINDINGS.md` is now stale and I could not edit it.** Sections 1 and 4
+are both the credit-ceiling finding, written against the old clamp, and both
+need marking fixed. `MAX_REVIEWABLE_HOURS` is at `lib/constants.ts:162` if a
+line reference needs correcting.
+
+---
+
+## `lib/html-escape.ts` is deleted, do not re-add it
+
+`escHtml` had no callers. `lib/services/email.service.ts` has its own local
+`esc` and every template interpolates through that. Two identical escaping
+helpers is a trap: the next person uses the exported one and the day they drift
+the wrong one is in a template. `docs/ARCHITECTURE.md` has the note.
+
+---
+
+## `/me` fetches a maker's Hackatime stats and renders nothing
+
+`attachHackatimeStats` (`app/(site)/me/projectData.ts:72`) makes a live Hackatime
+API call for every project on every `/me` load, and sets `hackatimeHours` and
+`topLanguage` on each card.
+
+`ProjectCard.tsx` mentions `hackatimeHours` exactly once, at line 37, in its props
+type. `topLanguage` appears zero times outside the data layer. So the fetch happens
+and neither value is ever shown to a maker.
+
+Two things follow, and whoever owns `app/(site)/me/` should decide which:
+
+1. **Render them.** This is what makers ask about most, and it is not
+   hypothetical. In `#third-space-help` ts `1789955204.419869` a maker wrote "YO my
+   friend has 10.7 hrs on hackatime but its not updating on the thirdspace
+   WEBSITE!!". We make the same call and show nothing.
+2. **Or stop fetching them.** An unused network call per project per page load is
+   latency and rate-limit budget spent on nothing.
+
+**The trap if you render it:** `projectData.ts:103` does
+`Math.floor(total / 3600)`, which discards the minutes, so 8.7 hours renders as
+"8". That is the exact shape of the complaint above: a maker with 10.7 hours seeing
+a smaller integer and concluding the site is broken. Render hours *and* minutes, or
+you recreate the bug you are fixing.
+
+### Also worth doing while you are in there
+
+- **Preflight the submit check.** `submitProjectAction` already computes a precise
+  missing-fields list, but only surfaces it after the maker tears the stub and
+  confirms. Show the same list on the card, before they commit. Keep it advisory:
+  do not reuse `checkCodeUrlPublic`'s network verdict as a hard block.
+- **`/me/journal` is unreachable.** A whole-tree grep returns three hits, all
+  `revalidatePath` writes. Nothing links to it, and its functionality is duplicated
+  inside the reachable card dialog. Either put it in the tab bar or delete it.
+- **How long a submission has been waiting.** `createdAt` is already on the
+  submission, so this is free. Print the age, not an estimate. The failure mode is
+  an age with no estimate, which reads as "this has been too long" after a week.
+
+Full ranking in `docs/ROADMAP.md`.
 
 ---
 

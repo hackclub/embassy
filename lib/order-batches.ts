@@ -10,8 +10,10 @@ export type OrderBatchRow = {
   orderCount: number;
 };
 
-function scopeFragment(orgs: OrgScope) {
-  return Prisma.sql`(${orgs === null}::boolean OR "orgId" = ANY(${[...(orgs ?? [])]}::text[]))`;
+type PassportOrgIdColumn = '"PassportOrder"."orgId"' | '"p"."orgId"' | '"po"."orgId"';
+
+function scopeFragment(orgs: OrgScope, orgIdColumn: PassportOrgIdColumn) {
+  return Prisma.sql`(${orgs === null}::boolean OR ${Prisma.raw(orgIdColumn)} = ANY(${[...(orgs ?? [])]}::text[]))`;
 }
 
 const BATCH_WORDS = [
@@ -57,7 +59,7 @@ export async function createPassportBatch(
   if (clean.length === 0) throw new Error("Select at least one order.");
   const visible = await prisma.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "PassportOrder"
-    WHERE "id" = ANY(${clean}::text[]) AND ${scopeFragment(orgs)} ON "PassportOrder"."orgId"
+    WHERE "id" = ANY(${clean}::text[]) AND ${scopeFragment(orgs, '"PassportOrder"."orgId"')}
   `;
   if (visible.length !== clean.length) {
     throw new Error("Some of those orders aren't yours to batch.");
@@ -107,7 +109,7 @@ export async function listPassportBatches(orgs: OrgScope): Promise<OrderBatchRow
     FROM "OrderBatch" b
     LEFT JOIN "OrderBatchPassport" m ON m."batchId" = b."id"
     LEFT JOIN "PassportOrder" po ON po."id" = m."orderId"
-    WHERE ${scopeFragment(orgs)}
+    WHERE ${scopeFragment(orgs, '"po"."orgId"')}
     GROUP BY b."id", b."name", b."createdAt"
     ORDER BY b."createdAt" DESC
   `;
@@ -131,7 +133,7 @@ export async function passportOrdersInBatch(
     SELECT p."id", p."recipientName", p."recipientEmail", p."currentState"
     FROM "OrderBatchPassport" m
     JOIN "PassportOrder" p ON p."id" = m."orderId"
-    WHERE m."batchId" = ${batchId} AND ${scopeFragment(orgs)} ON p."orgId"
+    WHERE m."batchId" = ${batchId} AND ${scopeFragment(orgs, '"p"."orgId"')}
     ORDER BY p."createdAt" ASC
   `;
   return rows;
@@ -145,7 +147,7 @@ export async function deletePassportBatch(
   const foreign = await prisma.$queryRaw<{ id: string }[]>`
     SELECT p."id" FROM "OrderBatchPassport" m
     JOIN "PassportOrder" p ON p."id" = m."orderId"
-    WHERE m."batchId" = ${batchId} AND NOT (${scopeFragment(orgs)})
+    WHERE m."batchId" = ${batchId} AND NOT (${scopeFragment(orgs, '"p"."orgId"')})
   `;
   if (foreign.length > 0) {
     throw new Error("That batch includes orders from an org you don't have access to.");
