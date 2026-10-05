@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import PixelButton from "./skin/PixelButton";
+import { Button } from "@/components/ui/button";
 
 export default function MeError({
   error,
@@ -17,7 +17,7 @@ export default function MeError({
 
   return (
     <div className="py-16 text-center" role="alert">
-      <h1 className="font-pixel-hackers noselect text-3xl leading-tight text-black">
+      <h1 className="font-pixel-hackers noselect text-3xl leading-tight text-govuk-black">
         Something broke on this page
       </h1>
       <p className="mx-auto mt-4 max-w-md text-govuk-text-muted">
@@ -26,8 +26,19 @@ export default function MeError({
         have been submitted without confirmation.
       </p>
       <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-        <PixelButton onClick={reset}>Try again</PixelButton>
-        <PixelButton href="/me">Back to my projects</PixelButton>
+        <Button
+          onClick={reset}
+          className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+        >
+          Try again
+        </Button>
+        <Button
+          render={<a href="/me" />}
+          variant="outline"
+          className="border-govuk-black text-govuk-black hover:bg-govuk-grey-1"
+        >
+          Back to my projects
+        </Button>
       </div>
       {error.digest && (
         <p className="mt-8 font-inconsolata text-xs text-govuk-text-muted">

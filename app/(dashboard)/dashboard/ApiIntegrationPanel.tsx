@@ -45,7 +45,6 @@ export default function ApiIntegrationPanel({
       ? "wom_" + apiKeyDisplay.padStart(4, "•")
       : "wom_" + "•".repeat(24)
     : "";
-  // regenerate returns the one-time full key in state.ok
   const fullKey = typeof state?.ok === "string" ? state.ok : null;
 
   async function copy() {
@@ -55,7 +54,6 @@ export default function ApiIntegrationPanel({
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Clipboard API can be unavailable in non-secure contexts.
     }
   }
 

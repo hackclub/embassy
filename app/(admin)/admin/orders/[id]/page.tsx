@@ -1,5 +1,5 @@
 import { requireAdminPage } from "@/lib/guards";
-import { hasPIIAccess, redactForRole } from "@/lib/org";
+import { hasPIIAccess, orgScopeForActor, orgScopeWhere, redactForRole } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { revealRecipientToken } from "@/lib/recipient-token";
 import { redirect } from "next/navigation";
@@ -82,16 +82,10 @@ export default async function AdminOrderDetailPage({
   const user = await requireAdminPage();
   const { id } = await params;
 
-  // `requireAdminPage()` clears the ADMIN bar; it says nothing about identity
-  // data. Legal names, addresses, dates of birth, recipient photos and
-  // emergency contacts are a separate, higher tier — SUPERADMIN only.
   const canViewPII = hasPIIAccess(user.role);
 
-  // `name` is the maker's legal name. It is selected only when the caller may
-  // read it, because these rows are props on client components: redacting after
-  // the fetch would still put the name in the RSC payload the browser receives.
-  const order = await prisma.passportOrder.findUnique({
-    where: { id },
+  const order = await prisma.passportOrder.findFirst({
+    where: { id, ...orgScopeWhere(await orgScopeForActor(user)) },
     include: {
       org: { select: { name: true, slug: true, id: true } },
       ysws: { select: { name: true, slug: true, isActive: true, id: true } },
@@ -122,27 +116,16 @@ export default async function AdminOrderDetailPage({
     redirect("/admin/orders");
   }
 
-  // The magic-link token is a bearer credential for the recipient's address,
-  // date of birth, emergency contact and photo — opening /recipient/<token>
-  // discloses every one of them. Handing it to an ADMIN would route around the
-  // whole tier, so decrypting it is gated as PII rather than treated as an
-  // ordinary admin field.
   const trackHref = canViewPII
     ? await revealRecipientToken(order.recipientToken)
     : null;
 
-  // The conditional `select` makes Prisma's result a union in which `name` is
-  // absent on the non-PII branch. Coerce once, here, so the render code below
-  // reads as ordinary nullable data and a null `name` already means "withheld
-  // because this caller is not a superadmin".
   const orderUser = order.user as {
     id: string;
     email: string | null;
     name: string | null;
   };
 
-  // `recipientName` is a scalar column on PassportOrder, so the include above
-  // cannot withhold it — redact on the way to the view instead.
   const recipientNameForDisplay = redactForRole(order.recipientName, canViewPII);
 
   const currentStateIndex = TIMELINE_STEPS.findIndex(
@@ -234,7 +217,7 @@ export default async function AdminOrderDetailPage({
               <CardTitle>Timeline</CardTitle>
             </CardHeader>
             <CardContent>
-              <ol className="relative space-y-6 border-l pl-6">
+              <ol className="relative space-y-6 border-l border-govuk-border pl-6">
                 {TIMELINE_STEPS.map((step, index) => {
                   const isComplete = index <= currentStateIndex;
                   const isCurrent = index === currentStateIndex;
@@ -248,17 +231,17 @@ export default async function AdminOrderDetailPage({
                         aria-hidden="true"
                         className={`absolute top-1 -left-[calc(1.5rem+5px)] size-2.5 rounded-full ring-2 ring-card ${
                           isCurrent
-                            ? "bg-hc-red"
+                            ? "bg-govuk-blue"
                             : isComplete
-                              ? "bg-emerald-500"
-                              : "bg-zinc-300"
+                              ? "bg-govuk-green"
+                              : "bg-govuk-grey-4"
                         }`}
                       />
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <p
                           className={`text-sm font-medium ${
                             isCurrent
-                              ? "text-hc-red"
+                              ? "text-govuk-blue"
                               : isComplete
                                 ? "text-foreground"
                                 : "text-muted-foreground"
@@ -272,7 +255,7 @@ export default async function AdminOrderDetailPage({
                           </span>
                         )}
                         {isCurrent && (
-                          <Badge className="border-hc-red/20 bg-hc-red/10 font-normal normal-case text-hc-red">
+                          <Badge className="border-govuk-blue/20 bg-govuk-blue/10 font-normal normal-case text-govuk-blue">
                             Current
                           </Badge>
                         )}

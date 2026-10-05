@@ -3,7 +3,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import type { Role, OrgRole } from "../generated/prisma/client";
 import { auditLog } from "./audit";
-import { isAuthBypassEnabled, bypassRole, BYPASS_USER } from "./bypass";
+import { isAuthBypassEnabled, bypassRole, isBypassUser, BYPASS_USER } from "./bypass";
 import { setSentryUserContext, captureAPIError } from "./sentry";
 import logger from "./logger";
 import { hash, verify } from "@node-rs/argon2";
@@ -19,6 +19,44 @@ export const ROLE_RANK: Record<Role, number> = {
 
 export function hasPIIAccess(role: Role): boolean {
   return hasRole(role, "SUPERADMIN");
+}
+
+/**
+ * Which orgs an actor may see rows for.
+ *
+ * `null` means every org, and only SUPERADMIN and the local bypass identity get
+ * it. An array means exactly those orgs, and an empty array means none, which is
+ * the correct answer for an admin who belongs to no org.
+ *
+ * This exists because the read and write paths disagreed. Every order write went
+ * through `requireOrderAccess`, which checks org membership, while the order list
+ * and the order detail page queried with no `where` clause at all. An ADMIN could
+ * therefore read every order in every program while being unable to change any of
+ * them. Reads need the same scoping writes have always had.
+ *
+ * `lib/order-batches.ts` and `app/actions/passport-batches.ts` each had their own
+ * copy of this logic before it moved here. They still have them; point them at
+ * this one.
+ */
+export async function orgScopeForActor(actor: {
+  id: string;
+  role: Role;
+}): Promise<string[] | null> {
+  if (hasRole(actor.role, "SUPERADMIN") || isBypassUser(actor.id)) return null;
+  const memberships = await prisma.orgMember.findMany({
+    where: { userId: actor.id },
+    select: { orgId: true },
+  });
+  return memberships.map((m) => m.orgId);
+}
+
+/** A Prisma `where` fragment restricting a query to the actor's orgs. */
+export function orgScopeWhere(
+  scope: string[] | null,
+  column = "orgId",
+): Record<string, unknown> {
+  if (scope === null) return {};
+  return { [column]: { in: scope } };
 }
 
 export const REDACTED = "withheld";
