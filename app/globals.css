@@ -200,27 +200,27 @@
      together when adding a status: a pill is only readable as a pair. */
   --color-status-neutral-fg: oklch(0.37 0.01 260);
   --color-status-neutral-bg: oklch(0.97 0.003 260);
-  --color-status-neutral-border: oklch(0.88 0.005 260);
+  --color-status-neutral-border: oklch(0.645 0.005 260);
   --color-status-neutral-dot: oklch(0.52 0.01 260);
 
   --color-status-info-fg: oklch(0.42 0.11 250);
   --color-status-info-bg: oklch(0.96 0.02 250);
-  --color-status-info-border: oklch(0.85 0.06 250);
+  --color-status-info-border: oklch(0.635 0.06 250);
   --color-status-info-dot: oklch(0.55 0.14 250);
 
   --color-status-success-fg: oklch(0.4 0.09 160);
   --color-status-success-bg: oklch(0.96 0.03 160);
-  --color-status-success-border: oklch(0.85 0.07 160);
+  --color-status-success-border: oklch(0.63 0.07 160);
   --color-status-success-dot: oklch(0.55 0.12 160);
 
   --color-status-warning-fg: oklch(0.44 0.11 70);
   --color-status-warning-bg: oklch(0.97 0.04 80);
-  --color-status-warning-border: oklch(0.87 0.08 80);
+  --color-status-warning-border: oklch(0.645 0.08 80);
   --color-status-warning-dot: oklch(0.62 0.14 65);
 
   --color-status-danger-fg: oklch(0.45 0.16 25);
   --color-status-danger-bg: oklch(0.96 0.03 25);
-  --color-status-danger-border: oklch(0.87 0.07 25);
+  --color-status-danger-border: oklch(0.64 0.07 25);
   --color-status-danger-dot: oklch(0.58 0.19 25);
 
   /* Single elevation level. Anything that needs to float over the page

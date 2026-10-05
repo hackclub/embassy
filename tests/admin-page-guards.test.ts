@@ -72,11 +72,7 @@ describe("admin page guards", () => {
   });
 });
 
-const UNSCOPED_ORDER_READS = [
-  "/admin/orders/[id]/edit",
-  "/admin/orders/[id]/state",
-  "/admin",
-];
+const UNSCOPED_ORDER_READS: string[] = [];
 
 describe("admin order read scoping", () => {
   const orderPages = PAGES.filter((p) => p.source.includes("passportOrder."));
@@ -118,11 +114,26 @@ describe("admin order read scoping", () => {
     }
   });
 
-  test("the three known gaps are still there, so this is not a false pass", () => {
+  test("no known gaps remain, and the list is not silently repopulated", () => {
+    // This list started with three routes: /admin, /admin/orders/[id]/edit and
+    // /admin/orders/[id]/state. All three are scoped now, so the list is empty.
+    // It stays as a named list rather than being deleted, because if a fourth
+    // unscoped read appears the test above fails and adding it here is a
+    // deliberate decision to accept a leak, which is the point.
     for (const route of UNSCOPED_ORDER_READS) {
       const page = orderPages.find((p) => p.route === route);
       expect(page, `${route} no longer reads orders, delete it from the list`).toBeDefined();
       expect(/orgScopeWhere|orgScopeFor/.test(page!.source)).toBe(false);
+    }
+  });
+
+  test("every order-reading page scopes its read, with no exemptions", () => {
+    expect(UNSCOPED_ORDER_READS).toEqual([]);
+    for (const page of orderPages) {
+      expect(
+        /orgScopeWhere|orgScopeFor/.test(page.source),
+        `${page.route} reads orders without scoping them to the actor's org`,
+      ).toBe(true);
     }
   });
 });

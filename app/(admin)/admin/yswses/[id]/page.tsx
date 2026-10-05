@@ -1,6 +1,6 @@
 import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
-import { hasPIIAccess, redactForRole } from "@/lib/org";
+import { hasPIIAccess, orgScopeForActor, orgScopeWhere, redactForRole } from "@/lib/org";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import PageHeader from "@/components/console/page-header";
@@ -57,8 +57,8 @@ export default async function AdminYSWSDetailPage({
 
   const canViewPII = hasPIIAccess(user.role);
 
-  const ysws = await prisma.ySWS.findUnique({
-    where: { id },
+  const ysws = await prisma.ySWS.findFirst({
+    where: { id, ...orgScopeWhere(await orgScopeForActor(user), "orgId") },
     include: {
       org: { select: { name: true, slug: true, id: true } },
       organizerMemberships: {

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { getCurrentUserWithRole, hasRole, orgScopeForActor, orgScopeWhere } from "@/lib/org";
 import { requireAdminPage } from "@/lib/guards";
 import { redirect } from "next/navigation";
 import { AlertTriangleIcon } from "lucide-react";
@@ -18,8 +18,8 @@ export default async function AdminOrderStatePage({
   const user = await requireAdminPage();
   const { id } = await params;
 
-  const order = await prisma.passportOrder.findUnique({
-    where: { id },
+  const order = await prisma.passportOrder.findFirst({
+    where: { id, ...orgScopeWhere(await orgScopeForActor(user)) },
     select: { id: true, currentState: true, status: true },
   });
 

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requireAdminPage } from "@/lib/guards";
-import { hasPIIAccess } from "@/lib/org";
+import { hasPIIAccess, orgScopeForActor, orgScopeWhere } from "@/lib/org";
 import { isAirtableConfigured } from "@/lib/airtable";
 import AdminOverviewClient from "./AdminOverviewClient";
 import AirtableMirrorPanel from "./AirtableMirrorPanel";
@@ -10,6 +10,7 @@ export default async function AdminPage() {
   const user = await requireAdminPage();
 
   const canViewPII = hasPIIAccess(user.role);
+  const scope = await orgScopeForActor(user);
 
   const [
     orgCount,
@@ -19,10 +20,11 @@ export default async function AdminPage() {
     recentOrders,
   ] = await Promise.all([
     prisma.org.count(),
-    prisma.passportOrder.count(),
+    prisma.passportOrder.count({ where: orgScopeWhere(scope) }),
     prisma.user.count({ where: { role: { in: ["ORGANIZER", "ADMIN"] } } }),
     prisma.user.count(),
     prisma.passportOrder.findMany({
+      where: orgScopeWhere(scope),
       orderBy: { createdAt: "desc" },
       take: 25,
       select: {

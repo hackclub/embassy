@@ -1,5 +1,5 @@
 import { requireAdminPage } from "@/lib/guards";
-import { hasPIIAccess } from "@/lib/org";
+import { hasPIIAccess, orgScopeForActor, orgScopeWhere } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import PageHeader from "@/components/console/page-header";
@@ -16,8 +16,8 @@ export default async function AdminOrderEditPage({
 
   const canViewPII = hasPIIAccess(user.role);
 
-  const order = await prisma.passportOrder.findUnique({
-    where: { id },
+  const order = await prisma.passportOrder.findFirst({
+    where: { id, ...orgScopeWhere(await orgScopeForActor(user)) },
     select: {
       id: true,
       ...(canViewPII ? { recipientName: true } : { recipientName: false }),
