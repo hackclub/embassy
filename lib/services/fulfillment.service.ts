@@ -175,6 +175,7 @@ export async function reopenOrder(orderId: string): Promise<void> {
 
 export interface RefundResult {
   refunded: string[];
+  creditsRefunded: Record<string, number>;
   failed: { id: string; reason: string }[];
 }
 
@@ -182,12 +183,16 @@ export async function refundOrders(
   orderIds: string[],
   options: { actorId: string },
 ): Promise<RefundResult> {
-  const result: RefundResult = { refunded: [], failed: [] };
+  const result: RefundResult = { refunded: [], creditsRefunded: {}, failed: [] };
   const now = new Date();
 
   for (const id of orderIds) {
     try {
-      await refundOrder(id);
+      const refund = await refundOrder(id, {
+        id: options.actorId,
+        actorType: "ADMIN",
+      });
+      result.creditsRefunded[id] = refund.creditsRefunded;
       await prisma.shopOrder.updateMany({
         where: { id, status: "CANCELLED", cancelledAt: null },
         data: { cancelledAt: now, cancelledById: options.actorId },

@@ -278,6 +278,54 @@ every agent's edits at once, so a stash sweeps up all of them.
 
 ---
 
+## Every credit movement now writes an audit row with its amount
+
+`CREDITS_SPENT`, `CREDITS_AWARDED`, `CREDITS_REFUNDED` and `CREDITS_REVERSED`
+are new `SCREAMING_SNAKE` actions in `AuditLog`. All four carry a **signed**
+`amount` in `afterValue`, plus `balanceBefore` and `balanceAfter`, so a maker's
+balance can be reconciled by summing the column instead of reading the action
+name. Debits are negative.
+
+The audit write goes **inside the same transaction** as the balance change in
+every case, using `auditLog` with the transaction client and never
+`auditLogSafe`. So an audit insert that fails now rolls back the purchase,
+refund or award. That is deliberate, and `docs/CREDIT-FLOW.md` has the
+reasoning and the risk.
+
+**Signatures changed, so callers outside my area may need updating:**
+
+- `refundOrder(orderId)` is now `refundOrder(orderId, actor: CreditActor)` and
+  returns `{ creditsRefunded: number }`. `refundOrders` was updated. If you
+  call it directly you must pass an actor, or the refund is attributed to
+  nobody.
+- `RefundResult` gained a required `creditsRefunded: Record<string, number>`.
+  `app/(admin)/admin/shop/fulfillment` may want it for the refund toast.
+- `AddCreditsInput` and `SpendCreditsInput` gained optional `actor`, and
+  `SpendCreditsInput` gained `itemId` / `itemName` / `quantity` so the audit row
+  can name what was bought. All optional, so existing calls still compile.
+- `reverseSubmissionCredits(tx, submission)` gained a third optional `actor`
+  param defaulting to `{ id: "ari", actorType: "SYSTEM" }`.
+
+`CREDITS_ADJUSTED` was already correct and I left it alone. `app/actions/admin.ts`
+is outside my area, so it keeps carrying `amount` but no `balanceBefore` /
+`balanceAfter`. Documented as a hole rather than closed, because closing it means
+editing a file another agent owns.
+
+Tests are `tests/credits-audit.test.ts`, which spawns
+`tests/fixtures/credits-audit.ts` in a child process so the mocks cannot leak
+(the `mock.module` trap). It asserts on the arguments passed to the audit
+helper, and separately asserts the transaction boundary by making the audit
+write fail and checking the balance rolled back too.
+
+I verified the boundary tests actually bite by moving an `auditLog` call outside
+its transaction and swapping one for `auditLogSafe`. Both failed as intended
+before I put the code back.
+
+Full reasoning, the reconciliation walkthrough and the known holes are in
+`docs/CREDIT-FLOW.md`.
+
+---
+
 ## `/me` is restyled. The cream ticket is gone; the dialogs are not
 
 `app/(site)/me/**` is committed as `refactor(me): the ticket is a GOV.UK card now`.

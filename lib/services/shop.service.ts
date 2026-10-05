@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { auditLog } from "@/lib/audit";
 import { spendCredits } from "./credits.service";
+import type { CreditActor } from "./credits.service";
 
 const PASSPORT_CATEGORY = "passport";
 
@@ -102,6 +104,10 @@ export async function buyItemInTx(
         amount: total,
         shopOrderId: order.id,
         description: description ?? `Bought ${quantity} × ${item.name}`,
+        actor: { id: userId, actorType: "RECIPIENT" },
+        itemId: item.id,
+        itemName: item.name,
+        quantity,
       },
       tx,
     );
@@ -131,8 +137,15 @@ export async function buyItem(
   );
 }
 
-export async function refundOrder(orderId: string): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+export interface RefundOrderResult {
+  creditsRefunded: number;
+}
+
+export async function refundOrder(
+  orderId: string,
+  actor: CreditActor,
+): Promise<RefundOrderResult> {
+  return prisma.$transaction(async (tx) => {
     const order = await tx.shopOrder.findUnique({
       where: { id: orderId },
       include: { item: true },
@@ -169,10 +182,35 @@ export async function refundOrder(orderId: string): Promise<void> {
         },
       });
 
-      await tx.user.update({
+      const refunded = await tx.user.update({
         where: { id: order.userId },
         data: { creditsBalance: { increment: order.creditsSpent } },
+        select: { creditsBalance: true },
       });
+
+      await auditLog(
+        {
+          entityType: "ShopOrder",
+          entityId: order.id,
+          action: "CREDITS_REFUNDED",
+          actor: actor.id,
+          actorType: actor.actorType,
+          beforeValue: { status: "PENDING", creditsSpent: order.creditsSpent },
+          afterValue: {
+            status: "CANCELLED",
+            amount: order.creditsSpent,
+            balanceBefore: refunded.creditsBalance - order.creditsSpent,
+            balanceAfter: refunded.creditsBalance,
+            userId: order.userId,
+            itemId: order.itemId,
+            quantity: order.quantity,
+          },
+          description:
+            `Refunded ${order.creditsSpent} credits for cancelled order ` +
+            `"${order.item.name}"`,
+        },
+        tx,
+      );
     }
 
     if (order.item.stock !== null && order.item.stock >= 0) {
@@ -194,5 +232,7 @@ export async function refundOrder(orderId: string): Promise<void> {
         },
       });
     }
+
+    return { creditsRefunded: order.creditsSpent };
   });
 }

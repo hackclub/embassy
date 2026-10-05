@@ -193,14 +193,15 @@ export async function refundShopOrdersAction(
   const result = await refundOrders(orderIds, { actorId: actor.id });
 
   for (const id of result.refunded) {
+    const credits = result.creditsRefunded[id] ?? 0;
     await auditLog({
       entityType: "ShopOrder",
       entityId: id,
       action: "SHOP_ORDER_CANCELLED",
       actor: actor.id,
       actorType: "ADMIN",
-      afterValue: { status: "CANCELLED" },
-      description: "Cancelled shop order and refunded credits",
+      afterValue: { status: "CANCELLED", creditsRefunded: credits },
+      description: `Cancelled shop order and refunded ${credits} credits`,
     });
   }
 
