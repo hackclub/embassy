@@ -443,3 +443,88 @@ Worth knowing for next time: `prisma migrate diff --from-migrations` needs
 `shadowDatabaseUrl` set in `prisma.config.ts`, which it is not. Diffing the live
 datasource against the schema needs no shadow database and answers the same
 question.
+
+---
+
+## `Justification - Specific Technical Features`: needs a reviewer, not a derivation
+
+Marked "Always required" in the guidelines, spot-check #14, and we never write it.
+`grep -c 'Specific Technical Features' lib/unified.ts` is 0.
+
+Full research in `docs/RESEARCH-JUSTIFICATION.md`. The short version:
+
+**It cannot honestly be derived.** Ari sends `note_to_maker`, which is prose
+addressed to the maker. Four other programs all fill this field with a reviewer's
+words, never the maker's, and one of them runs a linter that blocks
+builder-addressed text because fines called it out specifically.
+
+**Our data has nothing usable anyway.** Both ACCEPTED submissions have
+`ariApprovedHours` null and `reviewReason` equal to the 16-character string
+`Approved by Ari.`
+
+**What the other programs do**, which is the useful part:
+
+| Program | What it writes |
+| --- | --- |
+| `hackclub/playground` | A `review_judgement` field its own model refuses to be blank |
+| `hackclub/3am-ysws` | Project description plus the reviewer's note to the maker |
+| `hackclub/forge` | A required box, 40 character floor, with a linter for phrases that drew fines |
+| `hackclub/breadboard`, `hackclub/fallout` | Skip it and fill the override field instead, so the formula takes the other branch |
+
+House style across all of them: an inventory of concrete implementation, named as
+the work that accounts for the hours. Never a project title, never a language list.
+
+**What I did not do.** I did not invent prose. There is no reviewer surface for
+this in our app, so there is nothing to derive from, and the column is documented as
+having no description in the base either, so nothing in the table constrains it.
+
+The order that makes sense: ask Ari in `#hq-ari` why it sends no hours figure and
+no review prose we can use, then give a reviewer somewhere to write this, then add
+roughly ten lines to `buildUnifiedFields` that refuse rather than invent.
+
+---
+
+## The Hackatime date-range field does not match the base's own documented format
+
+`Justification - Hackatime Project Name(s) + Date Range(s)`.
+
+The base describes the column like this:
+
+```
+hackatime-project 7/20/2026-7/22/2026, hackatime-project-2 7/21/2026-7/23/2026
+```
+
+Comma-separated, each project with **its own** start and end date.
+
+`lib/unified.ts:409` writes one date for every project:
+
+```
+ara, arcane.fallout, button (tracking since 2026-09-01)
+```
+
+So both the granularity and the shape are wrong against the authoritative
+description. Three other programs emit per-project ranges.
+
+**We cannot fix this properly without new data.** `ProjectHackatimeClaim` records
+`name` and `createdAt` only, and the submission carries a single
+`hackatimeSourceStartDate`. There is no per-project range anywhere in the schema,
+and no end date for anything.
+
+So the options are: start recording per-project tracking ranges, which is a schema
+change and a maker-facing input, or accept a non-conforming format knowingly. I
+have not invented end dates, because a fabricated date range in a field whose whole
+purpose is to evidence hours is worse than an honest gap.
+
+---
+
+## Correction: three fields are unguarded in the formula, not one
+
+`docs/HOURS-POLICY.md` said `Justification - Specific Technical Features` is the
+only `Justification - ...` field the combined formula does not guard. Reading the
+formula directly: three are bare concatenations, that one plus
+`Justification - Submitter Hackatime ID` and
+`Justification - Hackatime Project Name(s) + Date Range(s)`.
+
+Harmless for us, since the push refuses any submission without a Hackatime source,
+so the latter is always present. The conclusion in that document stands; its
+mechanism was wrong.
