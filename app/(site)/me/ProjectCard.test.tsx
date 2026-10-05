@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import ProjectCard, { SubmitReceipt, type ProjectCardData } from "./ProjectCard";
@@ -448,6 +448,78 @@ describe("the retry", () => {
   it("is announced by a role=status region that is empty on mount", () => {
     const html = envelope([project({ ariSendError: "down" })]);
     expect(html).toMatch(/<p class="sr-only" role="status"><\/p>/);
+  });
+});
+
+describe("the tracked hours", () => {
+  const tracked = (html: string) =>
+    html.match(/<p class="boarding-tracked">[\s\S]*?<\/p>/)?.[0];
+
+  async function cardWithStats(
+    seconds: Record<string, number>,
+    names: string[],
+  ): Promise<string> {
+    const stats = new Map<string, { totalSeconds: number; topLanguage: string }>();
+    for (const name of names) {
+      stats.set(name, { totalSeconds: seconds[name] ?? 0, topLanguage: "TypeScript" });
+    }
+    mock.module("@/lib/hackatime", () => ({
+      getLinkedAccount: async () => ({ hackatimeUid: "ht_1", accessToken: "t" }),
+      getProjectStatsMap: async () => stats,
+    }));
+    const { attachHackatimeStats } = await import("./projectData");
+    const [withStats] = await attachHackatimeStats(
+      [project({ hackatimeProjects: names })],
+      "u_1",
+    );
+    return card(withStats!);
+  }
+
+  it("keeps the minutes Hackatime reported, in the data layer not just the card", async () => {
+    const html = await cardWithStats({ kyoumi: 31152 }, ["kyoumi"]);
+    expect(tracked(html)).toContain("8h 39m");
+    expect(tracked(html)).not.toContain(">8h<");
+  });
+
+  it("carries the minutes of a 10.7 hour project into the card", async () => {
+    const html = await cardWithStats({ kyoumi: 38520 }, ["kyoumi"]);
+    expect(tracked(html)).toContain("10h 42m");
+  });
+
+  it("keeps the minutes, so 8.7 hours is not 8", () => {
+    const html = flow(card(project({ hackatimeHours: 8.7 })));
+    expect(tracked(card(project({ hackatimeHours: 8.7 })))).toContain("8h 42m");
+    expect(html).toContain("8h 42m");
+    expect(html).not.toMatch(/>8</);
+  });
+
+  it("says what the figure is, so it cannot be read as the approved one", () => {
+    expect(tracked(card(project({ hackatimeHours: 10.7 })))).toContain(
+      "tracked on Hackatime",
+    );
+  });
+
+  it("drops a minutes remainder of zero rather than writing a bare 0", () => {
+    expect(tracked(card(project({ hackatimeHours: 8 })))).toContain(">8h<");
+    expect(tracked(card(project({ hackatimeHours: 1.4 })))).toContain(">1h 24m<");
+  });
+
+  it("carries a rounded-up 60 minutes into the hour instead of printing 9h 60m", () => {
+    expect(tracked(card(project({ hackatimeHours: 9.999 })))).toContain(">10h<");
+    expect(tracked(card(project({ hackatimeHours: 8.99 })))).toContain(">8h 59m<");
+  });
+
+  it("renders nothing when the hours are unknown", () => {
+    for (const hours of [null, 0, -2, Number.NaN]) {
+      const html = card(project({ hackatimeHours: hours }));
+      expect(tracked(html)).toBeUndefined();
+      expect(html).not.toContain("0h");
+      expect(html).not.toContain("tracked on Hackatime");
+    }
+  });
+
+  it("reads in minutes for a maker under an hour", () => {
+    expect(tracked(card(project({ hackatimeHours: 0.5 })))).toContain(">30m<");
   });
 });
 

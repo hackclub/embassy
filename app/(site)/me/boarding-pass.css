@@ -65,6 +65,24 @@
   color: var(--govuk-grey-4);
   overflow-wrap: anywhere;
 }
+.boarding-tracked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-top: 10px;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.boarding-tracked-time {
+  font-weight: 700;
+  color: var(--govuk-black);
+}
+.boarding-tracked-label {
+  font-weight: 400;
+  color: var(--govuk-grey-4);
+}
 
 .boarding-submitted {
   padding: 14px 16px;

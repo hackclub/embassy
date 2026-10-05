@@ -100,7 +100,7 @@ export async function attachHackatimeStats(
     return {
       ...c,
       topLanguage: topLanguage || null,
-      hackatimeHours: Math.floor(total / 3600),
+      hackatimeHours: Math.round((total / 3600) * 100) / 100,
     };
   });
 }

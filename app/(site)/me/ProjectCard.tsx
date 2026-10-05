@@ -51,6 +51,15 @@ export type ProjectCardData = {
 
 type Dialog = "journal" | "edit" | "submit" | null;
 
+export function formatTrackedHours(hours: number | null): string | null {
+  if (hours === null || !Number.isFinite(hours) || hours <= 0) return null;
+  const whole = Math.floor(hours);
+  const minutes = Math.round((hours - whole) * 60);
+  if (minutes === 60) return `${whole + 1}h`;
+  if (whole === 0) return minutes < 1 ? null : `${minutes}m`;
+  return minutes === 0 ? `${whole}h` : `${whole}h ${minutes}m`;
+}
+
 export function SubmitReceipt({ ok }: { ok: string }) {
   return (
     <div className="boarding-submitted" data-tone="good">
@@ -76,6 +85,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const gh = project.github;
   const blurb = project.description ?? gh?.description ?? null;
   const modern = dialog !== null;
+  const tracked = formatTrackedHours(project.hackatimeHours);
 
   const [cutPending, setCutPending] = useState(false);
   const [cutError, setCutError] = useState<string | null>(null);
@@ -139,6 +149,12 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           )}
           <h3 className="boarding-title">{project.title}</h3>
           <p className="boarding-description">{blurb || "No description yet."}</p>
+          {tracked && (
+            <p className="boarding-tracked">
+              <span className="boarding-tracked-time">{tracked}</span>{" "}
+              <span className="boarding-tracked-label">tracked on Hackatime</span>
+            </p>
+          )}
           {gh && (
             <p className="boarding-repo">
               {gh.owner}/{gh.repo}
