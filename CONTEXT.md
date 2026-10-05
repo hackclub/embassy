@@ -1,12 +1,12 @@
-# CONTEXT.md — `embassy`
+# CONTEXT.md: `embassy`
 
 Everything here was gathered **before** any code change. Each item carries a
 source and a confidence level.
 
 **Confidence key**
-- `confirmed` — stated directly by a staff member, in an official doc, or in code I read.
-- `likely` — consistent across several sources, or strongly implied, but not stated outright.
-- `unclear` — single unverified source, or sources conflict. Treated as *not* a rule.
+- `confirmed`: stated directly by a staff member, in an official doc, or in code I read.
+- `likely`: consistent across several sources, or strongly implied, but not stated outright.
+- `unclear`: single unverified source, or sources conflict. Treated as *not* a rule.
 
 ---
 
@@ -29,20 +29,27 @@ Flow, end to end:
 
 *Source: `README.md`, `lib/unified.ts:1-3`, `.env.example` (`FEATURE_UNIFIED`). Confidence: confirmed.*
 
-### The two Unified paths (important — they are different)
+### The two Unified paths (they are different)
 
 | Path | Owner | Code in this repo |
 | --- | --- | --- |
 | Embassy app → *YSWS Project Submission* table (ops base) → automation → Unified | this repo | `lib/unified.ts`, `scripts/push-unified.ts` |
-| Program's own Airtable → automation → **bridge server** → Unified | external | `airtable/ysws-submit-to-unified.js` only |
+| Program's own Airtable → automation → **bridge server** → Unified | external | nothing; the repo script was deleted (Q20) |
 
-The bridge server referenced by `SERVER_URL` / `SHARED_SECRET` in
-`airtable/ysws-submit-to-unified.js` is **not in this repository**. I cannot
-audit or change it. *Confidence: confirmed (grepped whole tree, 4 hits, all in that one file).*
+The bridge server that `SERVER_URL` / `SHARED_SECRET` pointed at is **not in this
+repository**, and since the script that called it is gone there is no longer any
+reference to those symbols in the tree. I cannot audit or change that server.
+*Confidence: confirmed (whole-tree grep; the only hits were in the deleted script,
+which `git log --diff-filter=D` puts at commit `f374eca`, "chore: delete the
+Airtable bridge script rather than deploy it").*
+
+Any rule in this file that used to cite `airtable/ysws-submit-to-unified.js` by
+line number now rests on the guideline text itself. I have marked each one
+below.
 
 ---
 
-## 1. Hard rules — extracted from `#meta` and staff
+## 1. Hard rules extracted from `#meta` and staff
 
 These are the practices that have caused or could cause criticism against us.
 They bind me and every subagent.
@@ -51,7 +58,7 @@ They bind me and every subagent.
 > "the responsibility for vetting these hours falls only on the (paid, hq) YSWS
 > organizers that are making the final decisions"
 
-*Source: `#hq-engineering`, quoted in `airtable/ysws-submit-to-unified.js:13-16`. Confidence: confirmed.*
+*Source: `#hq-engineering`, quoted in the now-deleted `airtable/ysws-submit-to-unified.js:13-16`. Same quotation still readable at `f374eca^:airtable/ysws-submit-to-unified.js:13-16`. Confidence: confirmed.*
 
 **Consequence:** every row we emit into Unified must already satisfy the published
 submission rules. Fails *closed*.
@@ -61,26 +68,27 @@ The Unified guidelines publish a Spot-Checks list (verdict #8 = blank
 Override Hours Spent, #9 = non-image/animated screenshot, #10/#11 = malformed
 or non-public URLs). Each is a fine.
 
-*Source: `airtable/ysws-submit-to-unified.js:99-151, 207-221` citing
+*Source: the deleted script at `f374eca^:airtable/ysws-submit-to-unified.js:99-151, 207-221`, citing
 `hackclub.gitbook.io/ysws-project-submission-guidelines`. Confidence: confirmed
-that the checks exist; I could **not** re-read the live page (see OPEN_QUESTIONS.md Q1).*
+that the checks exist. I have since read the guidelines page itself (Q1); this
+claim no longer rests on the second-hand quote.*
 
 ### R3. Age gate is "over 18 **at review**", not at submission
 Someone 18 today can be 19 when a reviewer opens the record. The gate must be
 pulled forward to 18 so the justification exists *before* review.
-*Source: `airtable/ysws-submit-to-unified.js:281-291`. Confidence: confirmed.*
+*Source: the deleted script at `f374eca^:airtable/ysws-submit-to-unified.js:281-291`, which reasons this out in a comment. Guideline text: "over 18 at review". Confidence: confirmed.*
 
 ### R4. Age arithmetic must be UTC on both sides
 Airtable date fields read back as `"1990-01-01"`, which `new Date` parses as UTC
 midnight. Using *local* getters shifts the calendar day backwards west of UTC and
-makes `age` one day too small — which silently skips the age override for a
+makes `age` one day too small, which silently skips the age override for a
 submitter who turns 19 tomorrow. This is the exact case R3 exists to catch.
 *Source: `lib/unified.ts:25-42`. Confidence: confirmed.*
 
 ### R5. Don't show reviewers PII
 > "Also its not great if you have a review team since everyone can see addresses too"
 
-— felix (`U07AGEVSTD2`), org of `mc-modding`, one of the oldest YSWS, in
+felix (`U07AGEVSTD2`), org of `mc-modding`, one of the oldest YSWS:
 `#hq-engineering`, 2026-10-04.
 
 *Source: `#hq-engineering` C05SVRTCDGV ts `1791060887.014779`. Confidence: confirmed.*
@@ -95,18 +103,22 @@ address. `README.md`: "Review itself is reviewer-only… never a link out to Ari
   (file paths, machine names), **addresses**, **birth dates**, financial/identity data.
 
 *Source: `#meta` C0188CY57PZ ts `1782097824.822749`, 2026-06-22, 301 replies.
-Confidence: likely — it is one member's proposal drawing on a bank risk meeting,
+Confidence: likely. It is one member's proposal drawing on a bank risk meeting,
 not an adopted HC policy.*
 
 > **CORRECTION (added after the PII audit).** I originally wrote in this file
 > that "addresses/birthdays are encrypted at rest". **That is true for
-> `PassportRecipient` and false for `User`.** Every maker's HCA legal name,
-> date of birth and full home address land in `User` in **cleartext**
+> `PassportRecipient` and was false for `User`.** Every maker's HCA legal name,
+> date of birth and full home address landed in `User` in **cleartext**
 > (`prisma/schema.prisma:105-113`, written by `auth.ts:230-251` / `:253-296` /
-> `:415-465`). Only `hackatimeTokenEncrypted` and `lapseTokenEncrypted` carry an
-> envelope on `User`. So a `pg_dump`, backup, replica or leaked DB credential
-> discloses every maker's home address and DOB in one query. See Q13 — this is
-> the top open engineering item, not a solved problem.
+> `:415-465`). Only `hackatimeTokenEncrypted` and `lapseTokenEncrypted` carried
+> an envelope on `User`. So a `pg_dump`, backup, replica or leaked DB credential
+> disclosed every maker's home address and DOB in one query.
+>
+> **Since this was written:** the eight `String` columns on `User` (legal first
+> and last name, all six address columns) are now encrypted at rest, on the same
+> key and envelope `PassportRecipient` has always used. `birthdate` is still a
+> cleartext `DateTime?`. Existing rows are not backfilled yet. See Q13 and Q22.
 
 **Consequence:** I treat this taxonomy as a **design prior**, which is why
 addresses/birthdays are encrypted for the *passport recipient* flow and why
@@ -117,7 +129,7 @@ evidence that the tier covers storage.
 > "unlisted lapses should only be seen by ysws staff, not the public. thats why
 > theyre unlisted"
 
-— xvcf (`U092C7GG64Q`), `#meta` ts `1789410861.761769`.
+xvcf (`U092C7GG64Q`), `#meta` ts `1789410861.761769`.
 
 *Confidence: confirmed as a stated norm. Note `xvcf` is a persistently critical
 voice in `#meta`; the *norm* is uncontroversial even where the surrounding
@@ -127,7 +139,7 @@ argument is not.*
 > "you probably shouldn't create things you don't need, if you don't need to have
 > admin tools on the site, you probably shouldn't just open up a possibly vuln"
 
-— Elliott-entity (`U096KJYT1PU`), `#hq-engineering` ts `1791060672.259769`.
+Elliott-entity (`U096KJYT1PU`), `#hq-engineering` ts `1791060672.259769`.
 
 *Confidence: confirmed. Bears directly on the "make the admin panel more
 convenient" task: convenience must never widen the PII or authz surface.*
@@ -159,7 +171,7 @@ store currency. `autumn every single day` (ts `1791053460.038649`) asks HQ for
 transparency on understaffed review teams.
 
 *Confidence: confirmed. Consequence: admin tooling should reduce reviewer toil
-(queue triage, bulk actions) — that is the *legitimate* version of R8.*
+(queue triage, bulk actions). That is the *legitimate* version of R8.*
 
 ### R12. Reputation risk from "AI-ish" code is real and specific
 exd (`#meta` ts `1791021879.911709`):
@@ -174,23 +186,23 @@ down. Operates as a review criterion for this run.*
 ### R13. Don't change evaluation criteria to meet a deadline
 > "Rules should be locked in from day one, not modified to fit backlog deadlines."
 
-— Visual Studio Code, `#meta` ts `1791055184.159459`.
+Visual Studio Code, `#meta` ts `1791055184.159459`.
 
 *Confidence: confirmed. Consequence: validation rules in `lib/unified.ts` are
 constants, not config, and I will not weaken a check to make a push succeed.*
 
 ---
 
-### R14. Every Unified record must be a distinct block of effort — and a duplicate is `Rejected`
+### R14. Every Unified record must be a distinct block of effort, and a duplicate is `Rejected`
 > "Each record in the unified database must represent a distinct block of effort."
 > "Submitting the same work with the same hours to multiple programs and having both entries approved in the database is not permitted."
 
-— YSWS Project Submission Guidelines, *Duplicate and Updated Submissions*, last
+YSWS Project Submission Guidelines, *Duplicate and Updated Submissions*, last
 updated March 2026. Read directly via the docs' own `getPage` tool.
 
-Spot-check verdict **#1** is `Rejected` — the harshest in the table, not "Needs
-Changes" — for a duplicate that is not a team project, an update, or an approved
-cross-program submission.
+Spot-check verdict **#1** is `Rejected`, the harshest in the table rather than
+"Needs Changes", for a duplicate that is not a team project, an update, or an
+approved cross-program submission.
 
 *Confidence: confirmed, verbatim. Consequence: enforced at push time in
 `lib/unified.ts` using the `doubleDipYsws` we already record but never used.*
@@ -199,37 +211,43 @@ cross-program submission.
 > "A repository with a single commit is not acceptable." Code URL must be
 > **public**, **open source**, and must contain a **README**.
 
-— Guidelines, *Required Submission Fields*. Ari's own contract is blunter:
+Guidelines, *Required Submission Fields*. Ari's own contract is blunter:
 *"Private repos return no commits."*
 
 Spot-check **#11** is "Code URL broken or not publicly accessible"; **#12** is
 "not reproducible".
 
 *Confidence: confirmed. Consequence: `checkCodeUrlPublic` refuses on a
-definitive 404/401/403 and passes on a timeout — see D1.18.*
+definitive 404/401/403 and passes on a timeout. See D1.18.*
 
 ### R16. The reviewer decides the hours, not our snapshot
 > `approved_hours` / `approved_minutes` / `minutes_breakdown`, and
-> `justification.deflation_reason` — e.g. *"Cut from 35h to 33h: the last two
+> `justification.deflation_reason`, e.g. *"Cut from 35h to 33h: the last two
 > commits are README edits."*
 
-— `@hackclub/ari` `AriReview` type and Ari's documented webhook payload.
+`@hackclub/ari` `AriReview` type and Ari's documented webhook payload.
 
 *Confidence: confirmed from the SDK types and the contract. Consequence: credits
 are awarded on `approved_hours`. We were reading none of this and paying out our
 own Hackatime figure.*
 
-### R17. A smaller YSWS using Airtable directly leaves the combined justification empty
+### R17. The combined hours-justification field is an automation output, not an input
 > "Don't put anything in the `Optional - Override Hours Spent Justification`
 > field. The automation will combine your fields into the justification field in
 > the Unified Database."
 
-— Guidelines, *Override Hours Spent Justification*, March 2026.
+Guidelines, *Override Hours Spent Justification*, March 2026.
 
-*Confidence: confirmed, and it inverts Q10. Consequence: **the repo's Airtable
-script must not be pasted into Airtable as-is** — it requires that combined
-field, so it would fail every record. Our app path already writes the individual
-`Justification - …` fields, which is the documented pattern.*
+*Confidence: confirmed from the guideline text. **Correction to my earlier entry
+in this file:** I first wrote that the repo's Airtable script "would fail every
+record" because `Automation - Unified Justification` does not exist. That is
+wrong. Reading the live base metadata settles it: the column is present, exactly
+as named (Q10). The script's actual defect was narrower and different: it listed
+the combined field in `requiredFields`, so any record following the guideline
+(leave it empty) would have tripped our own required check. The guideline text
+above is still the load-bearing fact, and our app path already writes the
+individual `Justification - …` fields, which is the documented pattern. The
+script was deleted rather than deployed (Q20).*
 
 ---
 
@@ -237,7 +255,7 @@ field, so it would fail every record. Our app path already writes the individual
 
 - Unified YSWS is a central Airtable. Every YSWS's approved projects land there.
   "When a project is in unified is when it can actually get money."
-  — Raygen Rupe (`U08R4KDL6UF`), `#meta` ts `1774408192.822949`.
+  Raygen Rupe (`U08R4KDL6UF`), `#meta` ts `1774408192.822949`.
 - There is **no published full schema**. Raygen, same thread:
   "There is no full schema anywhere I don't believe." *Confidence: confirmed.*
 - The public copy is the same DB **with PII stripped**:
@@ -252,21 +270,23 @@ field, so it would fail every record. Our app path already writes the individual
   ts `1791110030.858609`: "Ur sponsor will push projects to unified".
   *Confidence: confirmed.*
 - To check whether a project reached Unified without PII, use
-  `ships.hackclub.com`. — `ridit` ts `1791112144.284759`. *Confidence: confirmed.*
+  `ships.hackclub.com`. (`ridit` ts `1791112144.284759`.) *Confidence: confirmed.*
 - Weighted grant economics (cloudglides, `#lounge` ts `1789361123.944399`):
   gap years get **$85 per 10 hours** shipped to Unified (i.e. $8.50/h) and spend
-  $5/h running the program. *Confidence: likely — self-reported by the run's
+  $5/h running the program. *Confidence: likely. Self-reported by the run's
   owner, not confirmed by HQ in anything I read.*
 
 ### Live-DB facts the hardening is calibrated against
-From `airtable/ysws-submit-to-unified.js:10-11, 50-53, 74-76` and
-`lib/unified.ts:54-73` — 8450 entries / 133 programs:
+Surveyed 2026-10-04 against 8450 entries / 133 programs, via
+`https://ships.hackclub.com/api/v1/ysws_entries`. The survey code was in the
+deleted script (`f374eca^:airtable/ysws-submit-to-unified.js:10-11, 50-53, 74-76`);
+the findings are in `lib/unified.ts:54-73`:
 - 42% of `github_username` values are the literal string `"null"`.
 - 26 playable URLs are scheme-less (`github.com/foo/bar`); 19 have leading whitespace.
 - 2 are `file:///C:/Users/...` local paths submitted as public demos.
 - Every screenshot is an **extensionless** `v5.airtableusercontent.com` link.
 - Airtable CDN links expire in ~2h (felix, `#hq-engineering` ts `1775935308.816419`).
-  *Confidence: likely — "I think".*
+  *Confidence: likely. "I think".*
 
 **Consequences encoded in code:** never extension-sniff a screenshot URL; treat
 stringified nulls as blank; normalise schemes.
@@ -300,12 +320,12 @@ reverted**. *Confidence: confirmed from git history.*
 
 GOV.UK house style, for reference:
 `https://design-system.service.gov.uk/styles/typography/`,
-`.../styles/colour/`, `.../patterns/` — high contrast, one accent blue
+`.../styles/colour/`, `.../patterns/`: high contrast, one accent blue
 (`#1d70b8`), near-black text (`#0b0c0c`), generous whitespace, no gradients,
 no decorative shadows. *Confidence: confirmed (well-documented public design system).*
 
 **Open design question:** the shop "doesn't follow this color scheme, so fix it"
-(owner's instruction). The shop currently has its own palette — I have not yet
+(owner's instruction). The shop currently has its own palette. I have not yet
 established which, so that is a task, not a finding.
 
 ---
@@ -313,8 +333,8 @@ established which, so that is a task, not a finding.
 ## 5. Design-system reference material available locally
 
 `/home/cloudglides/.local/share/opencode/repos/github.com/VoltAgent/awesome-design-md`
-— curated `DESIGN.md` files for 70+ real brand design systems (Vercel, Linear,
-Stripe, Notion, Apple). Available to any subagent that needs a concrete
+holds curated `DESIGN.md` files for 70+ real brand design systems (Vercel,
+Linear, Stripe, Notion, Apple). Available to any subagent that needs a concrete
 reference. GOV.UK is not in that set, so use the live design-system docs above.
 
 ---
@@ -366,14 +386,14 @@ Authoritative baseline, using CI's exact sequence:
 | `bun run lint` | 0 errors, 33 warnings |
 | `bun run build` | clean |
 
-**Genuine failure 1 of 2 — `lib/submission-accounting.test.ts`, a timeout.**
+**Genuine failure 1 of 2: `lib/submission-accounting.test.ts`, a timeout.**
 `concurrent duplicate submits create only one row` exceeds Bun's default 5000ms
 test timeout. It is **slow, not deadlocked**: with `--timeout 60000` all 19 pass
 and the file completes in 6.2s, with that one test at 9.3s. This is the
-"time awarded once" invariant test — the one the README says must never be
+"time awarded once" invariant test, the one the README says must never be
 weakened. Cause not yet established.
 
-**Genuine failure 2 of 4 — `sharp` cannot load.** `lib/r2.test.ts`,
+**Genuine failure 2 of 4: `sharp` cannot load.** `lib/r2.test.ts`,
 `lib/image-upload.test.ts`, `lib/image-upload-handler.test.ts`:
 `ERR_DLOPEN_FAILED: libstdc++.so.6: cannot open shared object file`. Local Nix
 environment, not a code defect. Whether CI is affected is **unclear** (Q4).
@@ -387,7 +407,7 @@ timeout is **unclear**.*
 
 | Conflict | Resolution |
 | --- | --- |
-| Published guidelines say "over 18 at review"; a naive reading gates at submission. | Trusted the *purpose* (R3): gate at 18 at submission. `airtable/ysws-submit-to-unified.js:281-291` already reasons this out. |
+| Published guidelines say "over 18 at review"; a naive reading gates at submission. | Trusted the *purpose* (R3): gate at 18 at submission. The deleted script reasoned this out at `f374eca^:airtable/ysws-submit-to-unified.js:281-291`; `lib/unified.ts` now carries the same gate. |
 | `lib/unified.ts` documents a minimum age of 13 but admits "the published guidelines state no minimum age at all… it should be confirmed with HQ". | Kept the floor (it can only ever prevent a bad submission), flagged as **unverified** in OPEN_QUESTIONS.md Q2. Did not present it to users as a Hack Club rule. |
 | `xvcf` and `Anson Chung` openly disagree in `#meta` about whether the live.hackclub.com PII thread was a real leak. | Did not adjudicate. Took only the uncontroversial norm (R7). No code depends on the dispute. |
 | Seba's `#meta` post argues PII-bounty-hunting is over-triggered; `xvcf`/`Anson` push back on tone and on unlisted lapses. | Trusted the shared substance (unlisted stays unlisted), ignored the ad hominem on both sides. |
@@ -399,12 +419,12 @@ timeout is **unclear**.*
 
 | Area | Who |
 | --- | --- |
-| `embassy` program + code | cloudglides (`U0A2EKA9FAL`) — the run owner |
+| `embassy` program + code | cloudglides (`U0A2EKA9FAL`), the run owner |
 | Unified DB schema/behaviour | Hack Club HQ (`#hq`, `#hq-engineering`) |
 | Quality & Integrity | see `https://news.hackclub.com/essays/quality-integrity-manager/` |
 | Security reporting | `security.hackclub.com`; Anson Chung (`U06P19MEXEZ`) points PII reports there |
 | Ari | `ari.hackclub.com`; issues → `#hq-ari`, contractors → `#hq-ari-embassy` |
-| Oldest reference implementations | felix (`U07AGEVSTD2`) — `mc-modding` |
+| Oldest reference implementations | felix (`U07AGEVSTD2`), `mc-modding` |
 
 *Note on Ari:* `https://ari.hackclub.com/docs` renders a sign-in wall. Public
 docs were not readable → Q3.
