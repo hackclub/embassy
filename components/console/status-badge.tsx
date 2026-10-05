@@ -2,17 +2,25 @@ import { Badge } from "@/components/ui/badge";
 import type { StatusVariant } from "./status-variant";
 
 const variantClasses: Record<StatusVariant, string> = {
-  awaiting: "border-amber-200 bg-amber-100 text-amber-900",
-  "in-progress": "border-sky-200 bg-sky-100 text-sky-900",
-  ready: "border-sky-200 bg-sky-100 text-sky-900",
-  transit: "border-zinc-200 bg-zinc-100 text-zinc-700",
-  delivered: "border-emerald-200 bg-emerald-100 text-emerald-900",
-  cancelled: "border-red-200 bg-red-100 text-red-800",
-  error: "border-red-200 bg-red-100 text-red-800",
-  pending: "border-amber-200 bg-amber-100 text-amber-900",
-  active: "border-emerald-200 bg-emerald-100 text-emerald-900",
-  inactive: "border-red-200 bg-red-100 text-red-800",
-  default: "border-zinc-200 bg-zinc-50 text-zinc-600",
+  awaiting:
+    "border-status-warning-border bg-status-warning-bg text-status-warning-fg",
+  "in-progress":
+    "border-status-info-border bg-status-info-bg text-status-info-fg",
+  ready: "border-status-info-border bg-status-info-bg text-status-info-fg",
+  transit:
+    "border-status-neutral-border bg-status-neutral-bg text-status-neutral-fg",
+  delivered:
+    "border-status-success-border bg-status-success-bg text-status-success-fg",
+  cancelled:
+    "border-status-danger-border bg-status-danger-bg text-status-danger-fg",
+  error: "border-status-danger-border bg-status-danger-bg text-status-danger-fg",
+  pending:
+    "border-status-warning-border bg-status-warning-bg text-status-warning-fg",
+  active:
+    "border-status-success-border bg-status-success-bg text-status-success-fg",
+  inactive:
+    "border-status-danger-border bg-status-danger-bg text-status-danger-fg",
+  default: "border-govuk-grey-2 text-govuk-grey-4",
 };
 
 const variantLabels: Record<StatusVariant, string> = {

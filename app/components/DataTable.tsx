@@ -57,7 +57,7 @@ function SortableHeader<T>({
       <button
         type="button"
         onClick={() => onSort(column.key)}
-        className="flex items-center gap-1 w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-govuk-focus"
+        className="flex items-center gap-1 w-full text-left"
         aria-sort={isActive ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
       >
         {column.header}
