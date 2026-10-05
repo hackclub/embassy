@@ -9,21 +9,73 @@ than idling.
 
 ## Who owns what, right now
 
-Check this before you edit. Two agents have already overrun their boundaries today
-and destroyed in-flight work, so verify rather than assume.
+All agents listed in earlier revisions have finished and their work is committed.
+The tree is clean between runs, so there is nothing in flight. Claim a path in
+this table before you edit it if you are running alongside another agent.
 
 | Path | Owner |
 | --- | --- |
-| `app/globals.css` | me. Do not edit. |
-| `app/actions/**` | me. Do not edit. |
-| `app/(site)/me/**` | the /me restyle agent |
-| `app/(admin)/**` | the admin restyle agent |
-| `app/(site)/landing/**` | done, committed |
-| `app/api/**` | done, committed |
-| `lib/{ari,ari-journals,ari-phases,airtable,airtable-sync,encryption,org,prisma,auth-url,submission-accounting,unified}.ts` and their tests | still locked, do not edit |
-| `lib/services/shop.service.ts` | still locked |
-| `lib/**` everything else | done, committed. Safe to edit, but see the entries below. |
-| `components/**`, `scripts/**`, `prisma/**`, `tests/**` | the ops agent |
+| `app/globals.css` | unclaimed. Shared file, highest collision risk, see below. |
+| `app/actions/**` | unclaimed |
+| `app/(site)/me/**` | unclaimed |
+| `app/(admin)/**` | unclaimed |
+| `app/(site)/landing/**` | unclaimed |
+| `app/api/**` | unclaimed |
+| `lib/**`, `components/**`, `scripts/**`, `prisma/**`, `tests/**` | unclaimed |
+
+### Two hazards that have already cost work
+
+**The git index is shared.** Two agents staging at the same time collide, and the
+result is a commit whose message describes entirely different work. Do not stage
+while another agent might be staging. One agent commits, the others leave their
+work in the working tree and say so.
+
+**`app/globals.css` is one file with rules for every surface.** Two agents
+editing it overwrite each other even when their rules are unrelated. Prefer a
+per-component stylesheet when one already exists. If you must edit globals.css,
+say so in this file first.
+
+---
+
+## How UI work gets done here
+
+The owner proposes changes in batches, so this is the shape that worked.
+
+**1. Research, in parallel, read only.** One agent per question, briefed with the
+files and the specific question. They report findings with `file:line` and quoted
+code. They do not edit. This is where the file reading happens, so the
+implementing agent starts knowing rather than guessing.
+
+**2. Orchestrator reviews, then one agent implements per file.** The owner
+reviews every diff, so do not batch unrelated changes into one commit. Never put
+two agents on one file.
+
+**3. One verifier, briefed on what to check.** Tell it the claim being tested and
+what evidence counts. The failure mode in this repo is inferring instead of
+checking: several confident conclusions here have been wrong, and one real bug
+went unnoticed for a long time. A verifier that only reads the diff and agrees is
+worse than none.
+
+### What counts as verification
+
+A screenshot, a computed style, a test that fails before the change and passes
+after, or a command with its output quoted. Reading the CSS and reasoning about
+the cascade is analysis, not verification, and should be labelled as such.
+
+Auth-gated pages are the hard case. See the note below on `ADMIN_BYPASS`.
+
+---
+
+## Verifying pages that need a session
+
+`/me`, `/me/shop` and `/admin/*` all redirect to sign-in, so they cannot be
+screenshotted by following a link. `lib/bypass.ts` exposes `ADMIN_BYPASS`, which
+opens admin pages without a login when `NODE_ENV !== production`.
+
+Read the entries below before starting a bypass server: there is a real risk of a
+second `next dev` corrupting the shared `.next` directory for the server already
+running on port 3000, and of an Auth.js redirect loop if `AUTH_URL` disagrees with
+the port.
 
 ---
 
