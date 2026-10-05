@@ -20,6 +20,7 @@ afterEach(() => {
 });
 
 const base: UnifiedFinalInput = {
+  ageOverrideJustification: null,
   email: "heidi@example.test",
   firstName: "Heidi",
   lastName: "Trashworth",
@@ -105,6 +106,48 @@ describe("buildUnifiedFields", () => {
       birthdate: new Date("2010-06-15T00:00:00Z"),
     });
     expect(r.ok).toBe(true);
+  });
+
+  it("opens once the age override justification exists", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2000-01-01T00:00:00Z"),
+      ageOverrideJustification: "Applicant is 26 and a Hack Club gap year participant.",
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("treats a whitespace-only age override as absent", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2000-01-01T00:00:00Z"),
+      ageOverrideJustification: "   \n  ",
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it("ignores a missing age override for an under-18 applicant", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2010-06-15T00:00:00Z"),
+      ageOverrideJustification: null,
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("never writes the age override column into the record it builds", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2000-01-01T00:00:00Z"),
+      ageOverrideJustification: "Applicant is 26.",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // The column belongs to whoever fills it by hand. If the app also wrote it,
+    // a re-push would overwrite the human's words with a machine's.
+    expect(Object.keys(r.fields)).not.toContain(
+      "Optional - Override Age Justification",
+    );
   });
 
   it("sends the GitHub handle and discovery answer", () => {

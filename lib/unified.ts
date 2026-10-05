@@ -241,6 +241,7 @@ export interface UnifiedFinalInput {
   doubleDipYsws: string | null;
   doubleDipMatchedOn: string | null;
   yswsEligible: boolean | null;
+  ageOverrideJustification: string | null;
 }
 
 const DISCOVERY_LABELS: Record<string, string> = {
@@ -353,14 +354,14 @@ export function buildUnifiedFields(
       error: `Applicant age ${age} is below the minimum of 13. HCA data is final; no override exists.`,
     };
   }
-  if (age >= 18) {
+  if (age >= 18 && isBlank(input.ageOverrideJustification)) {
     return {
       ok: false,
       error:
         `Applicant is ${age}, so the Unified "over 18 at review" override applies. ` +
-        `Embassy has no column for it: fill "Optional - Override Age Justification" on this ` +
-        `submission's row in the YSWS Project Submission table (the ops Airtable base), then ` +
-        `re-run the push. Do not edit the birthdate -- HCA data is final.`,
+        `Fill "Optional - Override Age Justification" on this submission's row in the ` +
+        `YSWS Project Submission table (the ops Airtable base), then re-run the push. ` +
+        `Do not edit the birthdate, HCA data is final.`,
     };
   }
   const screenshot = checkScreenshotUpload(input.screenshotUrl);
@@ -433,7 +434,11 @@ async function airtableRequest(
   method: string,
   path: string,
   body?: unknown,
-): Promise<{ records: Array<{ id: string }> }> {
+): Promise<{
+  records?: Array<{ id: string; fields?: Record<string, unknown> }>;
+  id?: string;
+  fields?: Record<string, unknown>;
+}> {
   const key = process.env.UNIFIED_AIRTABLE_API_KEY!;
   const base = process.env.UNIFIED_AIRTABLE_BASE_ID!;
   const retryable = new Set([429, 500, 502, 503, 504]);
@@ -550,7 +555,21 @@ export async function pushFinalSubmission(
     );
   }
 
-  const built = buildUnifiedFields({
+  const readAgeOverride = async (): Promise<string | null> => {
+    if (!submission.unifiedAirtableRecordId) return null;
+    try {
+      const rec = await airtableRequest(
+        "GET",
+        `${OPS_TABLE_ID}/${submission.unifiedAirtableRecordId}`,
+      );
+      const value = rec?.fields?.["Optional - Override Age Justification"];
+      return typeof value === "string" && value.trim() ? value : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const input = {
     email: submission.user.email,
     firstName: maker.firstName,
     lastName: maker.lastName,
@@ -576,8 +595,41 @@ export async function pushFinalSubmission(
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
     yswsEligible: submission.user.yswsEligible,
-  });
-  if (!built.ok) return fail(built.error);
+    ageOverrideJustification: await readAgeOverride(),
+  };
+  const built = buildUnifiedFields(input);
+  if (!built.ok) {
+    if (
+      !submission.unifiedAirtableRecordId &&
+      built.error.includes("Optional - Override Age Justification")
+    ) {
+      const seeded = buildUnifiedFields({
+        ...input,
+        ageOverrideJustification: "awaiting",
+      });
+      if (seeded.ok) {
+        try {
+          const created = await airtableRequest("POST", OPS_TABLE_ID, {
+            records: [{ fields: seeded.fields }],
+          });
+          const newId = created.records?.[0]?.id ?? null;
+          if (newId) {
+            await prisma.submission.updateMany({
+              where: { id: submissionId },
+              data: { unifiedAirtableRecordId: newId },
+            });
+            return fail(
+              `${built.error} Row ${newId} has been created so you have somewhere to write it. ` +
+                `It stays at 1–Pending Submission and nothing has gone to Unified.`,
+            );
+          }
+        } catch {
+          return fail(built.error);
+        }
+      }
+    }
+    return fail(built.error);
+  }
 
   const codePublic = await checkCodeUrlPublic(
     submission.project?.githubUrl ?? "",
@@ -615,7 +667,7 @@ export async function pushFinalSubmission(
       const created = await airtableRequest("POST", OPS_TABLE_ID, {
         records: [{ fields: built.fields }],
       });
-      recordId = created.records[0]?.id ?? null;
+      recordId = created.records?.[0]?.id ?? null;
       if (!recordId) {
         return fail("Airtable did not return a record ID. Nothing was created downstream; re-run the push once Airtable is healthy.", { releaseClaim: true });
       }

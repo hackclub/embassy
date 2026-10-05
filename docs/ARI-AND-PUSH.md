@@ -731,3 +731,49 @@ the credits and the active order stops blocking another purchase.
 - Paying an award twice, or reversing one that was never made.
 - Sending `User.name` to Ari, to the mirror, or anywhere else a third party can
   read it.
+
+## The age override was unfixable, and nobody noticed for a week
+
+`CONTEXT.md` R3 says the over-18 gate exists so the justification is written
+*before* review. The gate refused at 18 and told the human what to do:
+
+> Fill "Optional - Override Age Justification" on this submission's row in the
+> YSWS Project Submission table, then re-run the push.
+
+That instruction could never be followed. `buildUnifiedFields` is a pure function
+and had no way to see Airtable, so it refused at `age >= 18` on every call. The
+column was never read back anywhere in the codebase: `grep -rn 'Optional - Override
+Age Justification' lib app scripts` returned the error string and a test asserting
+the error string, and nothing else.
+
+So a maker aged 18 or over could never be shipped to Unified at all. Every re-run
+produced the identical refusal. There was also no row to fill, because the row is
+only created after validation passes, so even a human with Airtable open had
+nothing to write in.
+
+This is consistent with the program having zero entries in Unified.
+
+### How it works now
+
+`UnifiedFinalInput` takes `ageOverrideJustification`. `pushFinalSubmission` reads
+it from the existing Airtable row before validating, and the gate refuses only
+when the applicant is 18 or over **and** that column is blank.
+
+When there is no row yet and the applicant needs an override, the push creates the
+row first, using the field set built with the gate relaxed, and then fails with the
+row id. The row sits at `1–Pending Submission` and nothing has gone to Unified. The
+human fills the column, re-runs, and the second attempt reads the column, passes,
+and PATCHes the same row.
+
+The relaxed value is a sentinel that only satisfies the gate. It cannot reach
+Airtable, because `Optional - Override Age Justification` is not a field the app
+writes, so a re-push will never overwrite the human's words with a machine's. There
+is a test asserting exactly that.
+
+### The open policy question
+
+R3's wording implies the app should *write* the justification, since the point is
+that it "exists before review". If that is right, the column should be populated
+with a factual line derived from the applicant's age, rather than being a column a
+human has to find. That is a product decision, not a bug fix, so it has not been
+made. What is fixed is that the documented recovery now actually works.
