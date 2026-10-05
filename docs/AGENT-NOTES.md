@@ -197,18 +197,34 @@ the flow: it ships physical passports.
 
 ---
 
-## `--color-pix-ink` needs splitting, and it is mine
+## `--color-pix-ink`: one real bug, already fixed
 
 `app/globals.css:234` is `--color-pix-ink: #fffbf1`, cream. It is used as a text
 colour on the dark half of the pixel theme and as a paper colour on the cream
-half. Those are mutually exclusive on one element, and
-`app/(site)/me/JournalEntryRow.tsx:159,175` puts `bg-pix-ink` and `text-pix-ink` on
-the same anchor, which measures **1.00:1**. A timelapse title renders as nothing.
+half. Those are mutually exclusive on one element.
 
-The fix is two tokens, one for text and one for surface. I own `globals.css` and
-will do it. Do not remap the token yourself, and do not assume it is already
-black: an earlier version of `docs/DESIGN.md` claimed it was, and that claim was
-wrong.
+At `HEAD`, `JournalEntryRow.tsx:159` put `bg-pix-ink` on an anchor with
+`text-pix-ink` inside it at line 175, which measures **1.00:1**. The timelapse
+title rendered as nothing. **That is now fixed**: the anchor is
+`bg-govuk-grey-1` with `text-govuk-black`, 17.52:1.
+
+Do not go looking for that one. The token itself still needs splitting into a text
+token and a surface token, because the next person to use it will hit the same
+trap. I own `globals.css` and will do it.
+
+Remaining users, all currently correct or harmless:
+
+- `journal/page.tsx:105` uses `text-pix-ink` on `bg-pix-void`. Correct, 20.32:1.
+- `MeTabs.tsx:171` and `WelcomeForm.tsx:47` use it as a border only.
+- `ProjectCard.tsx:295` uses it as a border at 15% alpha.
+
+The live problem next door is `text-pix-lilac` at `ProjectCard.tsx:431`, 1.61:1 on
+white. That one is real and sits in the /me agent's area.
+
+An earlier version of `docs/DESIGN.md` claimed `--color-pix-ink` already resolved to
+`--govuk-black`. It never did. That claim was made without reading the file, and
+the table's whole audit of the token rested on it. The table now has separate
+"intent" and "actual" columns.
 
 ---
 
