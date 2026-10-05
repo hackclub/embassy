@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import { isSameOrigin } from "./same-origin";
 
-// baseUrl stands in for AUTH_URL, deliberately different from the request origin
-// so the two independent accept-paths are exercised apart.
 const BASE = "https://auth-url.example";
 const ORIGIN = "https://request-host.example";
 
@@ -32,12 +30,10 @@ test("rejects sec-fetch-site: cross-site even when Origin matches", () => {
 
 test("accepts baseUrl as an origin when it differs from the request host", () => {
   expect(isSameOrigin(req({ origin: BASE }), BASE)).toBe(true);
-  // Trailing slash is not an origin; must not slip through the baseUrl compare.
   expect(isSameOrigin(req({ origin: `${BASE}/` }), BASE)).toBe(false);
 });
 
 test("anchors on the forwarded host behind the reverse proxy", () => {
-  // An attacker cannot borrow the real host by sending a forwarded Host header.
   expect(
     isSameOrigin(req({ origin: "https://evil.example", forwardedHost: "request-host.example" }), BASE),
   ).toBe(false);
@@ -55,8 +51,6 @@ test("takes the first entry of a comma-delimited forwarded host list", () => {
 });
 
 test("falls back to the request URL when no Host header survives", () => {
-  // A Request built in-process carries no Host (it is a forbidden header), which
-  // is exactly the case that must not fail every request closed.
   expect(isSameOrigin(req({ origin: ORIGIN }), BASE)).toBe(true);
 });
 

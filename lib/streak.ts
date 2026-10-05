@@ -7,9 +7,7 @@ const CACHE_TTL_SECONDS = 600;
 
 export type DailyStreak = {
   linked: boolean;
-  /** Last 7 days, oldest first; null when the sync failed. */
   days: boolean[] | null;
-  /** Consecutive qualifying days through today (or yesterday if today is short). */
   streak: number | null;
 };
 
@@ -43,7 +41,6 @@ export async function getDailyStreak(userId: string): Promise<DailyStreak> {
       }
     }
   } catch {
-    // cache is best effort, fall through to live
   }
 
   const linked = await getLinkedAccount(userId);
@@ -70,7 +67,6 @@ export async function getDailyStreak(userId: string): Promise<DailyStreak> {
   try {
     await redis.set(cacheKey, JSON.stringify({ days, streak }), "EX", CACHE_TTL_SECONDS);
   } catch {
-    // non-fatal
   }
   return { linked: true, days, streak };
 }

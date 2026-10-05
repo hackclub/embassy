@@ -36,7 +36,6 @@ type TotalRead =
   | { kind: "unlinked" }
   | { kind: "unavailable" };
 
-/** Remote read, always performed before any row lock is taken. */
 async function readProjectTotal(
   userId: string,
   hackatimeProjects: string[],
@@ -73,7 +72,6 @@ export async function saveJournalWithTime(
 
   return prisma.$transaction(
     async (tx) => {
-      // Same lock order as submissions (user first).
       await lockSubmissionUser(tx, userId);
       const prior = await tx.journalEntry.aggregate({
         where: { userId, projectId: project.id, capturedSeconds: { not: null } },
@@ -90,7 +88,6 @@ export async function saveJournalWithTime(
       } else if (read.kind === "unavailable") {
         claimStatus = "unavailable";
       } else {
-        // Hackatime totals can shrink; never claim negative.
         const delta = Math.max(0, Math.floor(read.seconds - alreadyClaimed));
         capturedSeconds = delta;
         claimStatus = delta > 0 ? "claimed" : "nothing-new";

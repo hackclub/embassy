@@ -80,7 +80,6 @@ export async function sendEmail(opts: {
         },
       });
     } catch {
-      // DB itself down — nothing more we can do
     }
     return { ok: false, error: message };
   }

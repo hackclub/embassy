@@ -5,15 +5,6 @@ import logger from "@/lib/logger";
 
 export type RecipientTokenRecord = { raw: string; hash: string; enc: string };
 
-/**
- * Lifetime of a recipient magic link.
- *
- * Long enough to cover a real overseas passport application (the form asks for
- * a photo, a date of birth and an emergency contact), short enough that a
- * forwarded or leaked URL is not a durable credential. The link is the only
- * thing authorising /recipient/[token], which renders decrypted PII, so this
- * bound is the whole access-control story for that surface.
- */
 export const RECIPIENT_TOKEN_TTL_DAYS = 90;
 
 export function hashRecipientToken(raw: string): string {
@@ -41,14 +32,6 @@ export async function storeRecipientToken(
   );
 }
 
-/**
- * Resolve a raw token to its order, honouring expiry.
- *
- * Rows written before the expiry column existed have NULL and are still
- * accepted: backdating a live order into an unusable state would be worse than
- * the gap it closes, and those tokens are independently bounded by the order
- * leaving AWAITING_RECIPIENT_DETAILS plus the retention sweep.
- */
 export async function findOrderIdByRecipientToken(
   rawToken: string,
 ): Promise<string | null> {
@@ -70,10 +53,6 @@ export async function revealRecipientToken(
   try {
     return await decryptPII(stored);
   } catch (err) {
-    // Callers treat null as "nothing to do" and return quietly, so a rotated or
-    // wrong PII_ENCRYPTION_KEY used to stop every transactional email with zero
-    // signal — and left recipient tracking pages stale after a shipment was
-    // added. Make the failure loud.
     logger.error(
       { err: err instanceof Error ? err.message : String(err) },
       "recipient_token_decrypt_failed",

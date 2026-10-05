@@ -54,7 +54,6 @@ export async function spendCredits(
 ): Promise<number> {
   if (input.amount <= 0) throw new Error("amount must be +ve");
 
-  // conditional update so concurrent spends can't overdraw
   const updated = await tx.user.updateMany({
     where: { id: input.userId, creditsBalance: { gte: input.amount } },
     data: { creditsBalance: { decrement: input.amount } },
@@ -81,20 +80,6 @@ export async function spendCredits(
   return user.creditsBalance;
 }
 
-/**
- * Move credits and record the ledger row atomically.
- *
- * Pass `tx` to compose this into a larger transaction -- specifically so the
- * caller's audit write can join the same transaction. Previously the mutation
- * committed on its own and the audit insert was a separate statement, so a
- * transient failure between them returned a 500 for an adjustment that had
- * already been applied; the admin's natural response was to retry, and because
- * the action is not idempotent that applied the adjustment twice (up to the
- * ±100k ceiling).
- *
- * With `tx` supplied, the caller owns commit/rollback: either the balance moves
- * and the audit row exists, or neither happened.
- */
 export async function adjustCredits(
   userId: string,
   amount: number,

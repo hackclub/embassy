@@ -1,11 +1,9 @@
 export const STREAK_DAY_SECONDS = 3600;
 
-/** `YYYY-MM-DD` in UTC. */
 export function dayKeyUTC(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** The UTC day keys for the last `n` days, newest first. */
 export function recentDayKeys(now: Date, n: number): string[] {
   return Array.from({ length: n }, (_, i) => {
     const d = new Date(now);
@@ -21,20 +19,17 @@ function shiftDayKey(dayKey: string, byDays: number): string {
   return dayKeyUTC(d);
 }
 
-/** Day keys on which the maker cleared the bar. */
 export function qualifyingDays(
   secondsByDay: ReadonlyMap<string, number>,
   threshold: number = STREAK_DAY_SECONDS,
 ): Set<string> {
   const out = new Set<string>();
   for (const [day, seconds] of secondsByDay) {
-    // NaN/negative can't happen from SUM, but a bad row must not qualify.
     if (Number.isFinite(seconds) && seconds >= threshold) out.add(day);
   }
   return out;
 }
 
-/** Consecutive qualifying days through today (yesterday counts if today is empty). */
 export function currentStreak(
   qualifying: ReadonlySet<string>,
   todayKey: string,
@@ -48,7 +43,6 @@ export function currentStreak(
   return streak;
 }
 
-/** Longest run of consecutive qualifying days anywhere in the set. */
 export function longestStreak(qualifying: ReadonlySet<string>): number {
   const days = [...qualifying].sort();
   let best = 0;
@@ -63,13 +57,9 @@ export function longestStreak(qualifying: ReadonlySet<string>): number {
 }
 
 export type StreakSummary = {
-  /** Consecutive qualifying days through today (or yesterday). */
   current: number;
-  /** Best run ever. */
   longest: number;
-  /** How many days have ever cleared the bar. */
   totalDays: number;
-  /** Journaled seconds across all qualifying days. */
   totalSeconds: number;
 };
 

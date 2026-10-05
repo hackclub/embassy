@@ -1,15 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
 
-// `mock.module` is global in bun, so the mocked prisma has to live in its own
-// process — the same reason tests/defensive-security.test.ts spawns a fixture
-// child rather than mocking in-process. The program is passed with `-e` so this
-// file stays the only new artefact.
-//
-// Three things are asserted, all without a database:
-//   1. a sub-month RETENTION_*_MONTHS is refused BEFORE any statement runs,
-//   2. no single DELETE is unbounded, and
-//   3. the dry-run plan issues no DELETE at all.
 const CHILD = `
 import { mock } from "bun:test";
 const calls = [];
@@ -101,7 +92,6 @@ describe("retention sweep safety", () => {
       { model: "auditLog", limit: 1000 },
       { model: "emailDelivery", limit: 1000 },
     ]);
-    // 1000 from the full batch plus 0 from the short one that ended the loop.
     expect(out.result.auditPurged).toBe(1000);
     expect(out.result.emailPurged).toBe(0);
   });
@@ -112,8 +102,6 @@ describe("retention sweep safety", () => {
     expect(out.result.auditEligible).toBe(7);
     expect(out.result.emailEligible).toBe(9);
     expect(out.result.scrubEligibleOrders).toBe(3);
-    // The window defaults to 12 months, so the cutoff is a year back, not now.
-    // A cutoff of "now" is exactly the typo this whole change guards against.
     const age = Date.now() - new Date(out.result.auditCutoff).getTime();
     expect(age).toBeGreaterThan(300 * 24 * 60 * 60 * 1000);
     expect(age).toBeLessThan(400 * 24 * 60 * 60 * 1000);

@@ -1,5 +1,3 @@
-// Local/preview auth bypass only — never in production.
-
 export const BYPASS_USER_ID = "cmu5z5we60000lbgqogqg2cxe";
 export const BYPASS_USER = {
   id: BYPASS_USER_ID,
@@ -27,15 +25,6 @@ export function isBypassUser(userId: string): boolean {
   return isAuthBypassEnabled() && userId === BYPASS_USER_ID;
 }
 
-/**
- * Role granted to the bypass identity.
- *
- * Defaults to PARTICIPANT rather than SUPERADMIN. The permissive case used to
- * be the default case, so flipping ADMIN_BYPASS on anywhere gave the highest
- * role in the app; now reaching an admin surface under the bypass requires an
- * explicit second opt-in. Paired with the loopback AUTH_URL check in
- * lib/org.ts, a staging box is no longer one header away from full admin.
- */
 export function bypassRole(): "PARTICIPANT" | "ORGANIZER" | "ADMIN" | "SUPERADMIN" {
   const raw = (process.env.ADMIN_BYPASS_ROLE ?? "").trim().toUpperCase();
   if (
@@ -45,7 +34,5 @@ export function bypassRole(): "PARTICIPANT" | "ORGANIZER" | "ADMIN" | "SUPERADMI
     raw === "SUPERADMIN"
   )
     return raw;
-  // Default to the least privilege. The permissive case used to be the default
-  // case, so merely enabling ADMIN_BYPASS granted the highest role in the app.
   return "PARTICIPANT";
 }

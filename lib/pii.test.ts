@@ -14,8 +14,6 @@ describe("maskEmail", () => {
   });
 
   test("never leaks a multi-character local part", () => {
-    // Guards the /track regression specifically: the local part must collapse to
-    // one character whatever its length.
     for (const local of ["a", "ab", "jane.doe", "averylonglocalpart"]) {
       const masked = maskEmail(`${local}@example.com`) ?? "";
       expect(masked).toBe(`${local[0]}***@example.com`);

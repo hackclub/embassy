@@ -13,7 +13,6 @@ export interface EmailTemplate {
   text: string;
 }
 
-// escape all user-supplied values before interpolating into HTML
 function esc(value: string | null | undefined): string {
   return (value ?? "")
     .toString()
@@ -249,7 +248,6 @@ export async function deliverOrderEmail(
             ? "SHIPMENT_CREATED"
             : "STATUS_CHANGED";
 
-    // send shipped/delivered at most once per order
     if (kind === "shipped" || kind === "delivered") {
       const already = await prisma.emailDelivery.findFirst({
         where: { orderId: order.id, eventType },
@@ -319,7 +317,6 @@ export async function deliverOrderEmail(
   }
 }
 
-// retry pending/failed deliveries; run from cron or the admin button
 export async function processEmailQueue(): Promise<{ sent: number; failed: number }> {
   if (!emailFeatureEnabled()) return { sent: 0, failed: 0 };
 

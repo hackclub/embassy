@@ -1,7 +1,7 @@
 "use client";
 
 const CONSENT_COOKIE = "embassy_analytics";
-const MAX_AGE_SECONDS = 60 * 60 * 24 * 180; // 180 days
+const MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
 
 export type AnalyticsConsent = "granted" | "denied";
 

@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// Lapse attachment is additive evidence on top of the journal save path:
-// IDs are authoritative, the snapshot is a frozen review convenience.
 const linked = { lapseUid: "lapse-user-1", accessToken: "test-only" };
 let timelapses: Array<{ id: string; name: string }>;
 let reachable: boolean;

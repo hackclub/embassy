@@ -1,6 +1,3 @@
-// Split out of lib/ari.ts to break an import cycle: ari dynamically imports
-// unified, which needs this. Declared in ari.ts it was undefined at init.
-
 const LAPSE_LINK_LIMIT = 50;
 const LAPSE_FALLBACK_BASE = "https://lapse.hackclub.com/timelapse/";
 

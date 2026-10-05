@@ -1,17 +1,6 @@
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
-/**
- * The orgs a batch query is allowed to touch.
- *
- * `null` means unrestricted, and is only ever produced by the caller for a
- * SUPERADMIN (or the local auth-bypass identity). It is a *required* argument
- * rather than a default so a batch function added later cannot silently inherit
- * "every org": forgetting to scope is a type error rather than a data leak.
- *
- * An empty array is a real scope — it matches nothing — which is what makes a
- * non-member admin fail closed rather than fall through to unrestricted.
- */
 export type OrgScope = readonly string[] | null;
 
 export type OrderBatchRow = {
@@ -21,27 +10,10 @@ export type OrderBatchRow = {
   orderCount: number;
 };
 
-/**
- * SQL fragment restricting a query to `orgs`.
- *
- * Written as a boolean flag rather than a conditional `Prisma.sql` so there is
- * one statement rather than two divergent ones, and the org ids stay *bound
- * parameters* — string-building this fragment would put a caller-influenced
- * value into the SQL text.
- *
- * The cast is what makes it work: the first parameter binds `true` when
- * unrestricted and `false` otherwise, and `TRUE OR <anything>` is TRUE in SQL's
- * three-valued logic, so an unrestricted caller keeps every row while a scoped
- * one is filtered. `?? []` guarantees the array parameter is never null, so an
- * empty scope compares against `= ANY('{}')` → false (no rows) rather than NULL
- * (unknown, which would *pass* a WHERE clause). Callers qualify `"orgId"` to
- * whichever table the predicate belongs to.
- */
 function scopeFragment(orgs: OrgScope) {
   return Prisma.sql`(${orgs === null}::boolean OR "orgId" = ANY(${[...(orgs ?? [])]}::text[]))`;
 }
 
-/** Word pool for batch names like apple-orange. */
 const BATCH_WORDS = [
   "apple", "orange", "mango", "peach", "grape", "lemon", "melon", "berry",
   "comet", "rocket", "planet", "star", "moon", "cloud", "river", "forest",
@@ -67,7 +39,6 @@ async function nameTaken(name: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** A unique apple-orange style name, with a numeric suffix on collision. */
 export async function generateBatchName(): Promise<string> {
   for (let attempt = 0; attempt < 25; attempt++) {
     const base = randomName();
@@ -77,10 +48,6 @@ export async function generateBatchName(): Promise<string> {
   return `batch-${Date.now().toString(36)}`;
 }
 
-/** Passenger batch support. The table is keyed the same way (membership rows
-    pointing at an order id) but the order lives in PassportOrder. */
-
-/** Drops a passport order into a batch, moving it out of any other first. */
 export async function createPassportBatch(
   orderIds: string[],
   orgs: OrgScope,
@@ -88,11 +55,6 @@ export async function createPassportBatch(
 ): Promise<{ id: string; name: string }> {
   const clean = [...new Set(orderIds.filter(Boolean))];
   if (clean.length === 0) throw new Error("Select at least one order.");
-  // Re-bucketing is a write to someone else's order, so the ids are checked
-  // against the caller's scope before the batch row exists. A partial match is
-  // refused rather than trimmed: silently dropping the ids an admin may not
-  // touch would make a batch mean something different from what was asked for,
-  // and would let a foreign order be quietly *un*filed from its existing batch.
   const visible = await prisma.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "PassportOrder"
     WHERE "id" = ANY(${clean}::text[]) AND ${scopeFragment(orgs)} ON "PassportOrder"."orgId"
@@ -112,7 +74,6 @@ export async function createPassportBatch(
   `;
   const batch = created[0];
   if (!batch) throw new Error("Couldn't create the batch. Try again.");
-  // A batch is one pile: clear any prior membership first, then insert.
   await prisma.$executeRaw`
     DELETE FROM "OrderBatchPassport"
     WHERE "orderId" = ANY(${clean})
@@ -124,22 +85,6 @@ export async function createPassportBatch(
   return batch;
 }
 
-/** Batches with their passport order counts. */
-/**
- * Which orgs `actor` may drive through the batch tools and the batch list.
- *
- * This is `requireOrderAccess` (app/(admin)/admin/orders/[id]/actions.ts:18)
- * turned inside out: that helper asks "may this actor touch this one order's
- * org?", and a batch can span many orgs, so it becomes "which orgs may this
- * actor touch?" — same exemptions, same reason. SUPERADMIN (and the local
- * auth-bypass identity) stay unrestricted so one ops team can still ship for
- * every org; everyone else is limited to the orgs they are a member of.
- *
- * `null` means unrestricted; an admin with no memberships gets `[]`, which
- * matches nothing. Lives here rather than in the action module because the
- * batch LIST is a read path that needs the same scope as the batch WRITES —
- * having one copy is the point, since a second copy is a second thing to forget.
- */
 export async function orgScopeFor(actor: {
   id: string;
   role: string;
@@ -174,14 +119,6 @@ export async function listPassportBatches(orgs: OrgScope): Promise<OrderBatchRow
   }));
 }
 
-/**
- * Passport orders in a batch, for status updates and email export.
- *
- * Scoped on `PassportOrder."orgId"` — the same column the single-order form
- * checks via `requireOrderAccess` — rather than trusting the caller to have
- * filtered. `batchId` is attacker-supplied, so the predicate belongs here,
- * beside the join that would otherwise hand back every org's recipients.
- */
 export async function passportOrdersInBatch(
   batchId: string,
   orgs: OrgScope,
@@ -200,15 +137,11 @@ export async function passportOrdersInBatch(
   return rows;
 }
 
-/** Deletes a passport batch, its orders are untouched, unlinked. */
 export async function deletePassportBatch(
   batchId: string,
   orgs: OrgScope,
 ): Promise<{ name: string; released: number }> {
   type Row = { name: string };
-  // Deleting a batch unlinks other orgs' orders out of it, so the scope test is
-  // "every order in this batch is mine", not "some of them are". One foreign
-  // order makes the whole batch off-limits rather than half-deletable.
   const foreign = await prisma.$queryRaw<{ id: string }[]>`
     SELECT p."id" FROM "OrderBatchPassport" m
     JOIN "PassportOrder" p ON p."id" = m."orderId"
@@ -227,5 +160,3 @@ export async function deletePassportBatch(
   await prisma.$executeRaw`DELETE FROM "OrderBatch" WHERE "id" = ${batchId}`;
   return { name, released: Number(released) };
 }
-
-/** Deletes the batch, orders stay put, unlinked. */

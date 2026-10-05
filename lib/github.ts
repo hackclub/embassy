@@ -93,7 +93,7 @@ export async function getRepoMeta(
       const refresh = fetchRepo(parsed.owner, parsed.repo)
         .then((meta) => {
           cache.set(key, {
-            meta: meta ?? hit.meta, // keep last-good on failure
+            meta: meta ?? hit.meta,
             expires: Date.now() + (meta ? FRESH_MS : FAILURE_MS),
           });
           return meta;

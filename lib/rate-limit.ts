@@ -5,13 +5,6 @@ export interface RateLimitConfig {
   windowMs: number;
   maxRequests: number;
   keyPrefix: string;
-  /**
-   * Allow the request through when the quota store is unreachable.
-   *
-   * Defaults to **false**. This was `failClosed?: boolean`, which defaulted to
-   * fail-*open*: a Redis blip silently removed the throttle from every limit
-   * that had not opted in, which was all but three of them.
-   */
   failOpen?: boolean;
 }
 
@@ -20,19 +13,10 @@ export interface RateLimitResult {
   remaining: number;
   resetTime: number;
   totalRequests: number;
-  /** set when the quota store was unavailable */
   degraded?: boolean;
 }
 
 
-/**
- * In-process fallback quota, used when Redis is unreachable.
- *
- * Failing closed outright turns a Redis blip into a total outage; failing open
- * removes the limit entirely. So we keep enforcing, just per process: across N
- * replicas the ceiling during an outage is maxRequests * N rather than unbounded.
- * Degraded accuracy instead of absent control.
- */
 const localBuckets = new Map<string, { count: number; resetTime: number }>();
 const LOCAL_BUCKET_SWEEP_MS = 60_000;
 let lastSweep = 0;
@@ -58,13 +42,11 @@ function consumeLocalQuota(
   return existing;
 }
 
-/** Exported for tests: clears the in-process fallback state. */
 export function __resetLocalQuotas(): void {
   localBuckets.clear();
   lastSweep = 0;
 }
 
-/** Exported so the window-repair path can be tested against real Redis. */
 export const QUOTA_LUA = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then
@@ -141,7 +123,6 @@ export async function rateLimitIdentifier(
         degraded: true,
       };
     }
-    // Keep enforcing per-process rather than dropping the limit entirely.
     return {
       ...evaluate(consumeLocalQuota(key, config.windowMs), config),
       degraded: true,

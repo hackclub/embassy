@@ -1,10 +1,7 @@
-// Server-only: holds OAuth secrets and PII tokens.
 import { prisma } from "@/lib/prisma";
 import { encryptPII, decryptPII } from "@/lib/encryption";
 import { getBaseUrl, logLinkEvent } from "@/lib/hackatime";
 
-// The OAuth state <-> user binding is provider-agnostic and lives with the
-// Hackatime helpers; re-exported here so the Lapse routes keep one import.
 export {
   getBaseUrl,
   newOAuthState,
@@ -114,16 +111,6 @@ export type LapseMe = {
   id: string;
   handle: string;
   displayName: string;
-  /**
-   * Hack Club Slack user id registered on the Lapse account.
-   *
-   * `/api/user/myself` returns no email (checked against Lapse's published
-   * OpenAPI schema: id, createdAt, handle, displayName, profilePictureUrl,
-   * bio, urls, hackatimeId, slackId, private), so this is the only
-   * provider-asserted claim that can bind the authorised Lapse identity to the
-   * maker who started the flow: same Slack id in the same Hack Club identity
-   * system, same person.
-   */
   slackId: string | null;
 };
 
@@ -357,7 +344,6 @@ export async function getLinkedAccount(
           prisma.user.update({ where: { id: userId }, data: { lapseTokenEncrypted: next } }),
         ]);
       } catch {
-        // Persisting the refreshed token is best-effort; the in-memory token is still valid.
       }
       return { lapseUid: user.lapseUid, accessToken: refreshed.access_token };
     }

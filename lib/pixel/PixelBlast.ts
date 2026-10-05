@@ -1,12 +1,4 @@
-/**
- * PixelBlast – interactive Bayer-dithering overlay (inspired by github.com/zavalit/bayer-dithering-webgl-demo).
- * Vanilla TS version for use in Astro; mounts to a container and returns a cleanup function.
- */
 import * as THREE from 'three';
-// Type-only: erased at compile time, so `postprocessing` never enters the
-// initial chunk. The runtime value is pulled via a dynamic import in the
-// (currently unused) liquid branch — the `if (opts.liquid)` block in
-// initPixelBlast.
 import type { EffectComposer, Effect } from 'postprocessing';
 
 const SHAPE_MAP: Record<string, number> = {
@@ -375,7 +367,6 @@ const DEFAULT_OPTIONS: PixelBlastOptions = {
 
 export interface PixelBlastHandle {
   dispose: () => void;
-  /** Merge new options and push them into the live uniforms (no re-init). */
   update: (patch: Partial<PixelBlastOptions>) => void;
 }
 
@@ -390,19 +381,10 @@ export function initPixelBlast(
     canvas,
     antialias: opts.antialias,
     alpha: true,
-    // 'high-performance' rather than 'low-power': this shader animates
-    // continuously and covers a large area, so it wants the discrete/integrated
-    // GPU path. The low-power hint can hand back a throttled or software
-    // rasteriser, which shows up as stutter on exactly the frames that matter.
     powerPreference: 'high-performance',
   });
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
-  // Capped at 1.5 rather than 2. The fragment shader quantises to
-  // `pixelSize * pixelRatio`, so the dither cells keep the same on-screen size
-  // either way — the only thing a higher ratio buys here is smoother edges on
-  // cells that are hard-cut by `step()` anyway. Halving the fragment count for
-  // no visible change is the cheaper trade.
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   container.appendChild(renderer.domElement);
   if (opts.transparent) renderer.setClearAlpha(0);
@@ -473,16 +455,9 @@ export function initPixelBlast(
   let touch: ReturnType<typeof createTouchTexture> | null = null;
   let liquidEffect: ReturnType<typeof createLiquidEffect> | null = null;
   let composer: EffectComposer | null = null;
-  // Declared up here rather than beside the rAF bookkeeping below: the lazy
-  // liquid import resolves after this function has returned, and it must be
-  // able to observe disposal that happened in the meantime.
   let stopped = false;
 
   if (opts.liquid) {
-    // Deferred: `postprocessing` is ~620KB raw and the only consumer of this
-    // branch. Loading it on demand keeps it out of the initial chunk for the
-    // (current) `liquid: false` callers. The plain renderer draws until the
-    // import resolves, so there is no blank frame either way.
     void (async () => {
       try {
         const { EffectComposer, EffectPass, RenderPass, Effect } = await import(
@@ -502,7 +477,6 @@ export function initPixelBlast(
         composer.addPass(effectPass);
         composer.setSize(renderer.domElement.width, renderer.domElement.height);
       } catch {
-        // Keep the plain renderer rather than leaving a half-built composer.
         touch = null;
         composer = null;
         liquidEffect = null;
@@ -514,9 +488,6 @@ export function initPixelBlast(
   const resizeObserver = new ResizeObserver(setSize);
   resizeObserver.observe(container);
 
-  // Compile the shader now, off the animation loop. Without this the driver
-  // compiles on the first draw, which lands as a long frame right when the
-  // canvas first appears — the exact moment a stutter is most visible.
   renderer.compile(scene, camera);
 
   const mapToPixels = (e: { clientX: number; clientY: number }) => {
@@ -524,7 +495,6 @@ export function initPixelBlast(
     const scaleX = renderer.domElement.width / rect.width;
     const scaleY = renderer.domElement.height / rect.height;
     const fx = (e.clientX - rect.left) * scaleX;
-    // WebGL fragCoord has Y origin at bottom; convert from top-down client coords
     const fy = (rect.height - (e.clientY - rect.top)) * scaleY;
     return {
       fx,
@@ -555,7 +525,6 @@ export function initPixelBlast(
     passive: true,
   });
 
-  // pause when tab is not active or element is off-screen to save energy
   let isTabVisible = !document.hidden;
   const handleVisibilityChange = () => {
     isTabVisible = !document.hidden;
@@ -566,9 +535,6 @@ export function initPixelBlast(
   const intersectionObserver = new IntersectionObserver(
     (entries) => {
       isInViewport = entries.some((e) => e.isIntersecting);
-      // Coming into view is the frame the user is watching for it, so warm the
-      // pipeline there rather than only at construction: by this point the
-      // canvas has usually been resized and the driver state has changed.
       if (isInViewport) renderer.render(scene, camera);
     },
     { rootMargin: '200px' }
@@ -580,7 +546,6 @@ export function initPixelBlast(
     if (stopped) return;
 
     if (isTabVisible && isInViewport) {
-      // NOTE: reads opts.speed live so update() takes effect immediately.
       uniforms.uTime.value = timeOffset + clock.getElapsedTime() * opts.speed;
       if (liquidEffect) {
         liquidEffect.uniforms.get('uTime')!.value = uniforms.uTime.value;

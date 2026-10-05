@@ -2,9 +2,6 @@ import { describe, expect, it } from "bun:test";
 import { csvCell, csvGuard, toCsv } from "./csv";
 
 describe("csvCell", () => {
-  // The bug this guards: quoting for CSV *syntax* does not stop Excel evaluating
-  // a formula, so `=cmd|'/c calc'!A1` from a recipient name reached an admin's
-  // spreadsheet intact and legacy Excel DDE turned it into command execution.
   it("neutralises every leading formula trigger", () => {
     for (const raw of [
       "=1+1",
@@ -17,7 +14,6 @@ describe("csvCell", () => {
     ]) {
       expect(csvCell(raw)).toBe(`'${raw}`);
     }
-    // A leading CR forces the quotes, so the apostrophe lands inside the field.
     expect(csvCell("\r=1+1")).toBe(`"'${"\r=1+1"}"`);
   });
 
@@ -32,7 +28,6 @@ describe("csvCell", () => {
     expect(csvCell("Lovelace, Ada")).toBe('"Lovelace, Ada"');
     expect(csvCell('Ada "Countess"')).toBe('"Ada ""Countess"""');
     expect(csvCell("line\nbreak")).toBe('"line\nbreak"');
-    // Guarded first, then quoted: the apostrophe has to be inside the field.
     expect(csvCell("=1,2")).toBe(`"'=1,2"`);
   });
 });

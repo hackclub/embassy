@@ -15,11 +15,6 @@ afterEach(() => {
 let evalSpy: ReturnType<typeof spyOn<typeof redis, "eval">> | undefined;
 
 describe("rate limits", () => {
-  // An outage in the quota store must not be the cheapest way to remove a
-  // limit. The limiter used to fail *open* here (failClosed defaulted to false),
-  // so a Redis blip silently removed throttling from every bucket that had not
-  // opted in -- which was all but three of them, including `auth` and `orders`.
-  // It now degrades to an in-process quota: still enforced, just per process.
   it("still enforces the quota when quota storage is unavailable", async () => {
     evalSpy = spyOn(redis, "eval").mockRejectedValue(new Error("offline"));
     __resetLocalQuotas();
@@ -31,7 +26,6 @@ describe("rate limits", () => {
     expect(underQuota.every((r) => r.allowed)).toBe(true);
     expect(underQuota.every((r) => r.degraded)).toBe(true);
 
-    // The bucket still fills, so the abuse ceiling survives the outage.
     const overQuota = await rateLimitIdentifier("user:example", config);
     expect(overQuota.allowed).toBe(false);
     expect(overQuota.degraded).toBe(true);
@@ -43,7 +37,6 @@ describe("rate limits", () => {
     for (let i = 0; i < config.maxRequests; i++) {
       await rateLimitIdentifier("user:a", config);
     }
-    // A different caller must not inherit a's exhausted bucket.
     expect((await rateLimitIdentifier("user:b", config)).allowed).toBe(true);
   });
 
@@ -80,24 +73,18 @@ describe("rate limits", () => {
     for (let i = 0; i < config.maxRequests; i++) {
       await rateLimitIdentifier("user:example", config);
     }
-    // A malformed response must not read as "no quota consumed".
     expect((await rateLimitIdentifier("user:example", config)).allowed).toBe(false);
   });
 
-  // A bucket key can exist with no expiry (restored from a snapshot taken between
-  // INCR and PEXPIRE, or written by other tooling on the prefix). PTTL then
-  // returns -1, the guard reads it as an outage, and non-failClosed limits fail
-  // open. Asserted on the real script, since a mock cannot see Lua.
   it("re-arms a quota window that has no expiry", async () => {
     const reachable = await redis
       .ping()
       .then(() => true)
       .catch(() => false);
-    if (!reachable) return; // no Redis in this environment
+    if (!reachable) return;
 
     const key = "ratelimit:test:no-ttl-window";
     await redis.del(key);
-    // INCR without PEXPIRE reproduces the restored-snapshot state.
     await redis.incr(key);
     expect(await redis.pttl(key)).toBe(-1);
 
@@ -110,10 +97,8 @@ describe("rate limits", () => {
 
     expect(ttl).toBeGreaterThan(0);
     expect(ttl).toBeLessThanOrEqual(60000);
-    // The key is now self-healing: a real window exists.
     expect(await redis.pttl(key)).toBeGreaterThan(0);
 
-    // And a second call must count down, not reset the window.
     const [, ttl2] = (await redis.eval(
       QUOTA_LUA,
       1,

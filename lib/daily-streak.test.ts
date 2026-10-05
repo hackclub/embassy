@@ -9,12 +9,10 @@ import {
   summariseStreak,
 } from "./daily-streak";
 
-// A fixed "now" so nothing depends on the wall clock.
 const NOW = new Date("2026-03-15T12:00:00.000Z");
-const TODAY = dayKeyUTC(NOW); // 2026-03-15
+const TODAY = dayKeyUTC(NOW);
 const HOUR = STREAK_DAY_SECONDS;
 
-/** Totals keyed by how many days before today. */
 const days = (spec: Record<number, number>): Map<string, number> => {
   const out = new Map<string, number>();
   for (const [ago, seconds] of Object.entries(spec)) {
@@ -42,7 +40,6 @@ describe("qualifying days", () => {
   });
 
   it("never counts a day whose total is unknown or negative", () => {
-    // A corrupt row must not silently qualify or crash the board.
     const bad = new Map([["2026-03-15", Number.NaN], ["2026-03-14", -50]]);
     expect(qualifyingDays(bad).size).toBe(0);
   });
@@ -54,7 +51,6 @@ describe("current streak", () => {
   });
 
   it("survives a day that hasn't been journalled yet", () => {
-    // Otherwise every maker's streak would read as broken each morning.
     expect(currentStreak(qualifyingDays(days({ 1: HOUR, 2: HOUR })), TODAY)).toBe(2);
   });
 
@@ -74,7 +70,6 @@ describe("current streak", () => {
 
 describe("longest streak", () => {
   it("finds the best historical run, not just the current one", () => {
-    // A 3-day run, a gap, then a 5-day run ending today.
     const q = qualifyingDays(days({ 0: HOUR, 1: HOUR, 2: HOUR, 3: HOUR, 4: HOUR, 6: HOUR, 7: HOUR, 8: HOUR }));
     expect(currentStreak(q, TODAY)).toBe(5);
     expect(longestStreak(q)).toBe(5);
@@ -98,7 +93,6 @@ describe("summary", () => {
     expect(s.current).toBe(2);
     expect(s.longest).toBe(2);
     expect(s.totalDays).toBe(2);
-    // The 30-minute day is under the bar, so its time isn't counted either.
     expect(s.totalSeconds).toBe(HOUR * 3);
   });
 

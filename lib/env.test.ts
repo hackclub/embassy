@@ -16,15 +16,6 @@ afterEach(() => {
   }
 });
 
-/**
- * A complete, valid Ari-on production config; override per case.
- *
- * The secrets here must satisfy the same validation production does, otherwise
- * this fixture asserts against a config that could never boot: AUTH_SECRET
- * needs 32 bytes of real entropy (a 40-char run of "s" decodes to 30 bytes of
- * base64, which is why it is a real base64 string now), provider secrets must
- * not look like placeholders, and a non-loopback DATABASE_URL needs sslmode.
- */
 function base(over: Record<string, string> = {}) {
   for (const k of keys) delete process.env[k];
   Object.assign(process.env, {
@@ -41,7 +32,6 @@ function base(over: Record<string, string> = {}) {
     R2_ACCESS_KEY_ID: "k",
     R2_SECRET_ACCESS_KEY: "r2SecretAccessKey7e3f1a9c5b2d",
     R2_BUCKET: "b",
-    // Recipient details are on by default, so a valid config needs a real key.
     PII_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
     ...over,
   });
@@ -50,8 +40,6 @@ function base(over: Record<string, string> = {}) {
 const imageIssues = () => validateEnv().issues.filter((i) => /image base|R2_PUBLIC_URL/.test(i));
 
 describe("TRUST_PROXY is required in production", () => {
-  // NODE_ENV is typed readonly by @types/node; validateEnv() reads it off
-  // process.env, so swap it through a widened reference.
   const env = process.env as Record<string, string | undefined>;
   const savedNodeEnv = process.env.NODE_ENV;
   const savedTrustProxy = process.env.TRUST_PROXY;
@@ -62,8 +50,6 @@ describe("TRUST_PROXY is required in production", () => {
     else env.TRUST_PROXY = savedTrustProxy;
   });
 
-  // Off => clientIpFrom returns a constant, so every per-IP quota shares one
-  // Redis key and one visitor can lock everyone out of signing in for 15 minutes.
   it("rejects a production config that does not trust the proxy", () => {
     base();
     env.NODE_ENV = "production";
@@ -100,8 +86,6 @@ describe("R2_PUBLIC_URL is optional and defaults to the app's own origin", () =>
   });
 
   it("treats a blank value as unset rather than rejecting it as a bad URL", () => {
-    // Blank is how a .env file says "unset", and imagePublicBase() reads it that
-    // way; rejecting it fails boot with a confusing "Invalid URL".
     base({ R2_PUBLIC_URL: "" });
     expect(validateEnv().issues).toEqual([]);
   });
@@ -122,8 +106,6 @@ describe("R2_PUBLIC_URL is optional and defaults to the app's own origin", () =>
   });
 
   it("catches a loopback base whether explicit or derived", () => {
-    // Ari fetches thumbnail_url itself, so loopback means broken images for
-    // every reviewed project and nothing in the UI can explain why.
     base({ R2_PUBLIC_URL: "http://localhost:3000/api/images" });
     expect(imageIssues().join(" ")).toContain("loopback");
 
@@ -148,10 +130,6 @@ describe("R2_PUBLIC_URL is optional and defaults to the app's own origin", () =>
 });
 
 describe("secrets must be real, not merely long", () => {
-  // The .env.example AUTH_SECRET literal is 36 characters, so the original
-  // `z.string().min(32)` accepted it. A deployer who copied the example and
-  // filled in everything else ran on a publicly-known JWE key, which makes every
-  // session cookie in the deployment forgeable. Length is not a security check.
   it("rejects the literal shipped in .env.example", () => {
     base({ AUTH_SECRET: "generate-with-openssl-rand-base64-32" });
     expect(validateEnv().issues.join("\n")).toContain("placeholder");
@@ -170,7 +148,6 @@ describe("secrets must be real, not merely long", () => {
   });
 
   it("rejects a long secret that does not carry enough entropy", () => {
-    // 44 base64 characters, but only 30 bytes of real content.
     base({ AUTH_SECRET: Buffer.from("s".repeat(30)).toString("base64") });
     expect(validateEnv().issues.join("\n")).toContain("entropy");
   });

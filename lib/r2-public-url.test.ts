@@ -45,8 +45,6 @@ describe("image public base", () => {
   });
 });
 
-// Uploaded URLs freeze the origin that existed at upload time, so on localhost
-// Ari cannot fetch the thumbnail and a ship reviews with a broken image.
 describe("resolvePublicImageUrl", () => {
   beforeEach(() => {
     delete process.env.R2_PUBLIC_URL;
@@ -72,8 +70,6 @@ describe("resolvePublicImageUrl", () => {
   });
 
   it("leaves a deliberately external thumbnail alone", () => {
-    // If the bucket later gets a public domain of its own, those URLs are right
-    // and must not be rewritten back onto the app's proxy.
     const external = "https://pub.example.com/thumbnails/u1/abc.webp";
     expect(resolvePublicImageUrl(external)).toBe(external);
   });
@@ -86,7 +82,6 @@ describe("resolvePublicImageUrl", () => {
   });
 
   it("leaves a loopback URL alone when no public base is known", () => {
-    // No AUTH_URL and no override: guessing would be worse than the known-stale value.
     delete process.env.AUTH_URL;
     expect(resolvePublicImageUrl("http://localhost:3000/api/images/thumbnails/u1/abc.webp"))
       .toBe("http://localhost:3000/api/images/thumbnails/u1/abc.webp");

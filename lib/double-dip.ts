@@ -1,12 +1,7 @@
 import { redis } from "@/lib/redis";
 
-// Looks for a repo already approved under another programme in the YSWS feed.
-// Matches code_url/demo_url only; github_username would flag most returning
-// makers. Recorded, never used to block.
-
 const ENDPOINT = "https://ships.hackclub.com/api/v1/ysws_entries";
 const CACHE_KEY = "ysws:entries:v1";
-// The feed is ~5.5MB, so it is cached.
 const CACHE_TTL_SECONDS = 60 * 60 * 12;
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -28,12 +23,10 @@ export type DoubleDipMatch = {
   approvedAt: number | null;
 };
 
-/** Lowercase host and path, no scheme, no trailing slash, no `.git`. */
 export function normaliseRepoUrl(raw: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  // Tolerate bare "github.com/user/repo" as well as a full URL.
   const withScheme = /^https?:\/\//i.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;
@@ -49,7 +42,6 @@ export function normaliseRepoUrl(raw: string | null): string | null {
   return `${url.host.toLowerCase()}${path.toLowerCase()}`;
 }
 
-/** Exported for tests: coerces an untrusted feed payload into typed rows. */
 export function toEntries(value: unknown): YswsEntry[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((row) => {
@@ -72,7 +64,6 @@ export function toEntries(value: unknown): YswsEntry[] {
   });
 }
 
-/** Cached feed. Returns [] when the fetch fails — callers treat that as unknown. */
 export async function loadYswsEntries(): Promise<YswsEntry[]> {
   try {
     const cached = await redis.get(CACHE_KEY);
@@ -81,7 +72,6 @@ export async function loadYswsEntries(): Promise<YswsEntry[]> {
       if (Array.isArray(parsed)) return toEntries(parsed);
     }
   } catch {
-    // Redis down: fall through to a live fetch rather than failing closed.
   }
 
   try {
@@ -97,7 +87,6 @@ export async function loadYswsEntries(): Promise<YswsEntry[]> {
     try {
       await redis.set(CACHE_KEY, JSON.stringify(entries), "EX", CACHE_TTL_SECONDS);
     } catch {
-      // Cache write is best-effort.
     }
     return entries;
   } catch {
@@ -105,7 +94,6 @@ export async function loadYswsEntries(): Promise<YswsEntry[]> {
   }
 }
 
-/** Approved entries elsewhere sharing a repo URL. [] if the feed is down. */
 export async function findDoubleDip(
   urls: { codeUrl?: string | null; demoUrl?: string | null },
 ): Promise<DoubleDipMatch[]> {

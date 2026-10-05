@@ -1,4 +1,3 @@
-// Validate bytes, not client-declared MIME types.
 export type DetectedImageMime = "image/jpeg" | "image/png" | "image/webp";
 
 export function detectImageMime(b: Uint8Array): DetectedImageMime | null {
@@ -23,7 +22,6 @@ export function detectImageMime(b: Uint8Array): DetectedImageMime | null {
   ) {
     return "image/png";
   }
-  // RIFF____WEBP
   if (
     b.length >= 12 &&
     b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&

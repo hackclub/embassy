@@ -1,18 +1,5 @@
-/**
- * Ordered-dither band math, lifted from the site2026 glider sim
- * (buildDitherMask in gliderSim.ts) so the hero's static fallback band is
- * literally the same dither as the live sim band: same 16×16 Bayer matrix,
- * same pow-ramp, same wobble waterline, same near-threshold "twinkle"
- * marking.
- *
- * Mask values match the sim's encoding:
- *   0 = empty, 85 = empty but near threshold (may twinkle on),
- *   170 = ink near threshold (may twinkle off), 255 = ink.
- */
 
 export const BAND_COLS = 16;
-/** matches gliderSim's DITHER_BAND_ROWS — trimmed 30 → 20 for a calmer
- *  cream→black transition */
 export const BAND_ROWS = 20;
 export const BAND_CELL = 10;
 
@@ -47,7 +34,6 @@ function hash2(x: number, y: number) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-
 function valueNoise(x: number, seed: number) {
   const i = Math.floor(x);
   const f = x - i;
@@ -62,20 +48,9 @@ function waterline(col: number) {
   );
 }
 
-/**
- * Density shaping for the ramp. Defaults reproduce the original band exactly
- * (hero fallback + footer seam are pixel-identical). Fields stretched over
- * tall areas (the footer body) override it so the progression stays legible
- * at that height: start structured (not empty), pass through the boring
- * uniform-checker mid densities quickly, end dense at the bottom.
- */
 export type BandProfile = {
-  /** level at the very top, 0..1 (default 0 = band behaviour) */
   floor?: number;
-  /** level at the very bottom; keep below SOLID_LEVEL to end in dense
-   *  halftone instead of full ink */
   ceiling?: number;
-  /** curvature of the sparse→dense progression (default RAMP_EASE = 2.0) */
   ease?: number;
 };
 
@@ -117,4 +92,3 @@ export function buildBandMask(
   }
   return mask;
 }
-

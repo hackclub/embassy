@@ -1,12 +1,3 @@
-/**
- * Contextual, time-of-day greeting for the /me profile surface.
- *
- * Deterministic per visit window (day + hour + 20-minute block) so the page
- * doesn't reshuffle on every re-render, but rotates through each bucket's
- * phrases over a session. `{name}` templates only surface when the account
- * actually provides a display name; nameless phrases (like "Late night
- * session") intentionally carry none.
- */
 
 const MORNING = [
   "Good morning, {name}",
@@ -57,7 +48,7 @@ export function pickGreeting(
   name: string | null,
 ): string {
   const hour = now.getHours();
-  const weekday = now.getDay(); // 0 Sun … 6 Sat
+  const weekday = now.getDay();
 
   let pool: string[];
   if (hour >= 22 || hour < 5) pool = LATE_NIGHT;
@@ -65,14 +56,12 @@ export function pickGreeting(
   else if (hour < 17) pool = AFTERNOON;
   else pool = EVENING;
 
-  // sprinkle in generic session phrases ~third of the time
   const buckets = [...pool];
   const seed = seedFrom(
     `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${hour}-${Math.floor(now.getMinutes() / 20)}`,
   );
   if (seed % 3 === 0) buckets.push(...GENERIC);
 
-  // day-of-week flavor: dedicated pools, no name templating needed
   const dayName = weekday === 0 ? "Sunday session" : weekday === 6 ? "Saturday session" : null;
   const dayPool = dayName
     ? [dayName, dayName, "Weekend session", ...buckets]

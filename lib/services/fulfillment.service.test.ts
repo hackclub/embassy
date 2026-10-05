@@ -47,7 +47,6 @@ describe("parseBulkOrderIds", () => {
 
   it("caps the batch so one selection can't write unbounded rows", () => {
     const many = Array.from({ length: 250 }, () => ID_A);
-    // deduped to one, but a batch of distinct ids is what matters here
     const distinct = Array.from(
       { length: 250 },
       (_, i) => `ckq${String(i).padStart(22, "0")}`,
@@ -78,7 +77,6 @@ describe("summarizeQueue", () => {
     expect(summary.pending).toBe(2);
     expect(summary.fulfilled).toBe(1);
     expect(summary.cancelled).toBe(1);
-    // a fulfilled or refunded order no longer owes anything
     expect(summary.pendingCredits).toBe(150);
     expect(summary.unitsToShip).toBe(3);
   });

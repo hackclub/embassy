@@ -27,39 +27,19 @@ export function stateCookieName(): string {
 
 const oauthLogger = createLogger({ component: "oauth-link" });
 
-// --- OAuth state <-> user binding ----------------------------------------
-//
-// Shared with the Lapse flow (lib/lapse.ts re-exports these).
-
-/** 32 CSPRNG bytes, hex. This exact value is what goes to the provider. */
 export function newOAuthState(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
 }
 
-// `state` is 64 lowercase hex chars; a user id is a cuid. Neither can contain
-// the separator, so `<userId>.<state>` round-trips unambiguously.
 const STATE_HEX_RE = /^[0-9a-f]{64}$/;
 const USER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
-/**
- * The state cookie holds `<userId>.<state>`; only the bare `state` goes to the
- * provider, so the binding never leaves this origin.
- *
- * Why: the state cookie has its own 10 minute TTL and is *not* tied to the
- * session that created it. On a shared browser, maker A can start a link flow,
- * abandon it, log out, and let maker B sign in — A's provider redirect then
- * lands while B is authenticated and resolves `getCurrentUser()` to B, binding
- * A's third-party identity to B's account. Verifying the embedded user id
- * against the current session user makes the abandoned cookie inert for anyone
- * but the maker who created it.
- */
 export function bindStateToUser(userId: string, state: string): string {
   return `${userId}.${state}`;
 }
 
-/** Inverse of `bindStateToUser`; null when the cookie is absent or malformed. */
 export function readBoundState(
   raw: string | undefined | null,
 ): { userId: string; state: string } | null {
@@ -72,12 +52,6 @@ export function readBoundState(
   return { userId, state };
 }
 
-/**
- * A callback that refused to link. These status strings go to the browser and
- * are otherwise the only trace of a CSRF'd link attempt or an account-takeover
- * probe, so they are logged at `warn` and persisted. Never pass a token, key or
- * cookie here.
- */
 export async function logLinkRejection(params: {
   provider: string;
   userId: string | null;
@@ -106,11 +80,9 @@ export async function logLinkRejection(params: {
       description: `${params.provider} link rejected (${params.reason})`,
     });
   } catch {
-    // An audit write must never turn a refused link into a 500.
   }
 }
 
-/** Successful link/unlink. No token, cookie or email is recorded. */
 export async function logLinkEvent(params: {
   action: string;
   userId: string;
@@ -131,7 +103,6 @@ export async function logLinkEvent(params: {
           : `${params.provider} account unlinked`,
     });
   } catch {
-    // best-effort: never fail a link/unlink over an audit write
   }
 }
 
@@ -155,14 +126,12 @@ export function getBaseUrl(origin?: string): string {
     try {
       return new URL(envUrl).origin;
     } catch {
-      // fall through
     }
   }
   if (origin) {
     try {
       return new URL(origin).origin;
     } catch {
-      // fall through
     }
   }
   return "http://localhost:3000";
@@ -329,7 +298,6 @@ export async function linkUser(
   userId: string,
   hackatimeUid: string,
   token: { access_token: string },
-  /** GitHub handle from the Hackatime profile; null when they have none. */
   githubUsername?: string | null,
 ): Promise<void> {
   const accessToken = await encryptPII(token.access_token);
@@ -382,8 +350,6 @@ export async function linkUser(
         hackatimeUid,
         hackatimeLinkedAt: new Date(),
         hackatimeTokenEncrypted: accessToken,
-        // Only ever written here, and only when Hackatime actually has one:
-        // an absent handle must clear a stale value from a previous link.
         hackatimeGithubUsername: githubUsername ?? null,
       },
     });
@@ -419,7 +385,6 @@ export async function getLinkedAccount(
 
   let accessToken: string;
   try {
-    // value may be legacy plaintext, decryptPII falls back to raw
     const plain = await decryptPII(stored);
     accessToken = plain || stored;
   } catch {
@@ -487,11 +452,9 @@ async function getSingleProjectStats(
           };
         }
       } catch {
-        // fall through
       }
     }
   } catch {
-    // ignore redis errors
   }
 
   try {
@@ -542,7 +505,6 @@ async function getSingleProjectStats(
     try {
       await redis.set(cacheKey, JSON.stringify(result), "EX", 300);
     } catch {
-      // ignore redis errors
     }
     return result;
   } catch {
@@ -550,8 +512,6 @@ async function getSingleProjectStats(
   }
 }
 
-// sha256, not a 32-bit rolling hash: a collision in a cache key serves one
-// maker's project stats to another.
 function hashString(s: string): string {
   return createHash("sha256").update(s).digest("hex").slice(0, 32);
 }

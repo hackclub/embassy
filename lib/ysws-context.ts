@@ -28,12 +28,6 @@ export interface AccessibleYSWS {
   orgName: string;
   orgSlug: string;
   role: OrgRole;
-  /**
-   * Populated by `getYSWSContext` for the dashboard YSWS switcher. Left unset
-   * by `verifyYSWSAccess`, which is an authorization check called on order
-   * mutations — a COUNT(*) over every passport order in the YSWS has no
-   * business running on that path.
-   */
   orderCount?: number;
   isActive: boolean;
 }
@@ -204,19 +198,6 @@ export const verifyYSWSAccess = cache(async (
 
 const LAST_USED_THROTTLE_MS = 5 * 60 * 1000;
 
-/**
- * Every refusal here used to collapse into a bare `null` → 401, which is
- * indistinguishable from "no such key" and leaves nothing to investigate when
- * someone is probing keys or replaying a rotated one.
- *
- * The key itself is never logged, in any form: not the value, not a prefix of
- * it, not a hash of it. Only the branch that refused it, plus the IP.
- *
- * A durable AuditLog row is written only when the presented key was *recognised*
- * (`yswsId` known) — that is an attributable, attributable-actor event. The
- * unauthenticated branches (malformed/unknown/absent) log to pino only: a row
- * per attempt is a database write amplifier reachable without credentials.
- */
 async function denied(
   req: Request,
   reason: string,
@@ -240,7 +221,6 @@ async function denied(
       description: `API key rejected (${reason})`,
     });
   } catch {
-    // best-effort: an audit write must not change the auth outcome
   }
 }
 
@@ -252,7 +232,6 @@ async function touchApiKeyLastUsed(yswsId: string, lastUsed: Date | null): Promi
       data: { apiKeyLastUsed: new Date() },
     });
   } catch {
-    // best-effort
   }
 }
 
@@ -280,8 +259,6 @@ export async function resolveAPIKeyContext(
     for (const ysws of candidates) {
       if (!ysws.apiKeyHash || !ysws.orgId) continue;
       if (!(await verifyApiKeyHash(apiKey, ysws.apiKeyHash))) continue;
-      // From here the presented key is a real, recognised key, so the refusal
-      // can be attributed to a specific YSWS and is worth a durable row.
       if (ysws.apiKeyExpiresAt && ysws.apiKeyExpiresAt.getTime() < Date.now()) {
         await denied(req, "expired_key", ysws.id);
         return null;
@@ -311,8 +288,6 @@ export async function resolveAPIKeyContext(
     await denied(req, "no_credentials");
     return null;
   }
-  // A demoted user keeps their OrgMember row, so membership alone is not
-  // revocation: the session branch needs the same role gate as the API-key one.
   if (!hasRole(user.role, "ORGANIZER") && !isBypassUser(user.id)) {
     await denied(req, "insufficient_role", null, { role: user.role });
     return null;

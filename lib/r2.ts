@@ -32,11 +32,6 @@ export function isR2Enabled(): boolean {
   return getR2Config() !== null;
 }
 
-/**
- * Memoised per R2 account. The AWS SDK keeps a connection pool inside the
- * client, so constructing one per request paid a fresh TLS handshake and threw
- * that pool away on every upload and every image GET.
- */
 const globalForR2 = globalThis as unknown as {
   r2Client?: S3Client;
   r2ClientAccountId?: string;
@@ -62,7 +57,6 @@ export function r2Client(config: R2Config): S3Client {
   return client;
 }
 
-/** Called only after authentication and atomic quota reservation in /api/uploads. */
 export async function storeImageUpload(input: {
   userId: string;
   prefix: UploadPrefix;
@@ -77,8 +71,6 @@ export async function storeImageUpload(input: {
   const random = crypto.randomUUID().replace(/-/g, "");
   const key = `${input.prefix}/${input.userId}/${random}.webp`;
   const client = r2Client(config);
-  // No `finally { client.destroy() }`: the client is a process-wide singleton
-  // now, so tearing it down would break the next request's pooled connection.
   await client.send(new PutObjectCommand({
     Bucket: config.bucket,
     Key: key,
