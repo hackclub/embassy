@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { buyShopItemAction, type ShopFormState } from "@/app/actions/me";
 import { Button } from "@/components/ui/button";
 
@@ -32,7 +32,6 @@ export default function BuyItemForm({
     buyShopItemAction,
     undefined
   );
-  const [quantity, setQuantity] = useState(1);
 
   if (state?.ok && state.trackUrl) {
     return (
@@ -51,12 +50,7 @@ export default function BuyItemForm({
 
   const remaining = maxPerUser < 0 ? Infinity : Math.max(0, maxPerUser - owned);
   const atLimit = remaining <= 0;
-  const maxQty = Math.min(
-    5,
-    requiresPassport ? 1 : remaining === Infinity ? 5 : Math.floor(remaining)
-  );
-  const qty = requiresPassport ? 1 : Math.min(Math.max(1, quantity), Math.max(1, maxQty));
-  const total = price * qty;
+  const total = price;
   const canBuy = !pending && inStock && !atLimit && !hasActiveOrder && balance >= total;
 
   return (
@@ -79,28 +73,6 @@ export default function BuyItemForm({
       )}
       <form action={action} className="flex items-end gap-3">
         <input type="hidden" name="itemId" value={itemId} />
-        <div>
-          <label
-            htmlFor={`qty-${itemId}`}
-            className="mb-1 block text-xs font-bold text-govuk-black"
-          >
-            Qty
-          </label>
-          <select
-            id={`qty-${itemId}`}
-            name="quantity"
-            value={qty}
-            onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
-            disabled={pending || requiresPassport || atLimit || !inStock}
-            className="w-auto rounded-lg border-2 border-govuk-black bg-white px-2 py-1 text-sm text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-focus focus-visible:shadow-[0_2px_0_var(--govuk-black)] disabled:border-govuk-grey-2 disabled:bg-govuk-grey-1 disabled:text-govuk-text-muted"
-          >
-            {[...Array(maxQty)].map((_, i) => (
-              <option key={i + 1} value={i + 1}>
-                {i + 1}
-              </option>
-            ))}
-          </select>
-        </div>
         <Button
           type="submit"
           size="lg"
