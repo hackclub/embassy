@@ -18,11 +18,7 @@ export default function GliderHero({
 }: {
   children: React.ReactNode;
   className?: string;
-  /** "govuk" recolours the pixellated areas (band ink + glider cells) to
-      GOV.UK green; "ink" keeps the original black. */
   tone?: "ink" | "govuk";
-  /** Set false to run the sim without the dither band (gliders fall off the
-      hero's bottom edge instead of landing in the ramp). */
   dither?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -43,7 +39,6 @@ export default function GliderHero({
         cellSize: GLIDER_CELL_SIZE,
         speedMs: 100,
         ditherRows: dither ? DITHER_BAND_ROWS : 0,
-        // #006B3F: the dither band ink and the glider cells share this colour.
         cellColor: govuk ? [0, 107 / 255, 63 / 255] : undefined,
       });
     } catch {

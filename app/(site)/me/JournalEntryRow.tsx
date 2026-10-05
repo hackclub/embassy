@@ -12,14 +12,12 @@ export type LogEntry = {
   id: string;
   title: string;
   content: string;
-  /** ISO date or datetime of the entry */
   entryDate: string;
   projectId: string | null;
   project: { id: string; title: string } | null;
   imageUrls: string[];
   lapseIds: string[];
   lapseEvidence: LapseEvidenceItem[];
-  /** Seconds of Hackatime time this entry claimed; null when unmeasured. */
   capturedSeconds: number | null;
 };
 
@@ -76,8 +74,6 @@ export default function JournalEntryRow({
           <form
             action={async (formData) => {
               if (!window.confirm("Delete this journal entry?")) return;
-              // The action refuses entries that claimed Hackatime time, so the reason has to
-              // reach the maker.
               const result = await deleteJournalAction(formData);
               setDeleteError(result?.error ?? null);
             }}

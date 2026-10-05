@@ -41,8 +41,6 @@ export default function PixelButton({
     Array.from({ length: count }, (_, i) => i)
   );
 
-  // shuffle once on first interaction: keeps SSR/hydration markup identical
-  // while still powering the pixels on in random order
   const [randomized, setRandomized] = useState(false);
   const randomize = () => {
     if (randomized) return;

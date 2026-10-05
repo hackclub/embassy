@@ -1,4 +1,3 @@
-/* Embassy project tickets. The perforation is the submission control. */
 .boarding-pass {
   --ticket-paper: #e8dfcc;
   --ticket-text: #241a0e;
@@ -16,7 +15,6 @@
   min-width: 0;
   background: var(--ticket-paper);
 }
-/* Reveal the torn edge only after cutting or when the submitted stub is absent. */
 .boarding-pass:has(> .boarding-stub[data-torn="true"]) > .boarding-main,
 .boarding-pass:not(:has(> .boarding-stub)) > .boarding-main {
   mask:
@@ -74,32 +72,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The message sheet, and the one thing left in the card's own flow.
-   These rules replaced four blocks that sat inline in .boarding-content — a red
-   `role="alert"` slip for each of ariSendError, unifiedError and cutError, a
-   dashed receipt for cutOk, and a "read the reviewer's note" link in the links
-   row. Every one of them made the card taller, and taller *by how much text the
-   server happened to send*, so two cards in the same list for the same project
-   came out different heights. The fault slips in particular were a bordered red
-   box on cream paper, which read as a different component bolted onto the ticket.
-
-   The rule now: **nothing that arrives from the server is allowed to affect the
-   card's height.** It is collected on the server for every project at once and
-   listed behind one envelope at the top-right of /me — see ./MessageEnvelope and
-   ./noticeModel — so a card cannot grow by however long a refusal ran.
-
-   `.boarding-notifs` and everything below it style that sheet's entries. They
-   live here rather than in message-envelope.css because the *entries* are still
-   the ticket's own visual language (cream paper, ink spines, the reviewer's note
-   in its dashed block); only the envelope's frame and the per-project headings
-   moved. Nothing in the card reads any of it any more, which is why the card's
-   markup is now identical whether it has a message or not. */
-
-/* The submit receipt, printed in the dialog the submit was made from. It is the
-   one message deliberately *not* filed in the page envelope, and the reasoning
-   is on `SubmitReceipt` in ProjectCard.tsx: a receipt for a click the maker just
-   made has to land where they are looking, or the absence of any change reads as
-   the submission having had no effect. */
 .boarding-submitted {
   padding: 14px 16px;
   border: 2px solid var(--color-pix-purple);
@@ -116,10 +88,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The sheet's contents. Spines rather than boxes: on a cream receipt a row of
-   bordered red boxes is heavy, and the maker's problem here is reading prose,
-   not finding it. Type is up from the card's 0.8125rem because this is where
-   the reading actually happens now. */
 .boarding-notifs {
   display: flex;
   flex-direction: column;
@@ -158,28 +126,14 @@
 }
 .boarding-notif-body > p { margin: 0; }
 .boarding-notif-body > p + p { margin-top: 10px; }
-/* A refusal that only arrives once the maker presses Retry. Set apart from the
-   error above it so the newest line is the one that reads as new. */
 .boarding-notif-fresh {
   display: block;
   margin-top: 10px;
   font-weight: 700;
   color: #a12622;
 }
-/* The reviewer's note keeps the treatment it was given when it lived in the
-   review dialog, only one step down in weight: it is long, so it wants the
-   smaller measure of the two. */
 .boarding-notif-body .boarding-review { margin-top: 0; }
 .boarding-notif-body .boarding-review-note { font-size: 0.9375rem; }
-/* The one action a message can carry, and the only retryable fault in the set.
-   Running text in the fault's own red rather than a filled control: the sheet is
-   a letter, and a solid button here would out-shout the note it belongs to. The
-   block padding is what makes it a target — on the card this was the same words
-   with `padding: 0`, about 19px tall, the smallest thing on the ticket and the
-   only way out of a failure. Measured in a browser at its old width: 130×48.5px.
-   Its focus ring is `.gl-modal--ticket :is(button, …):focus-visible` from
-   globals.css, the same 2px ink ring plus black edge every other control in this
-   receipt already draws. */
 .boarding-notif-action {
   cursor: pointer;
   background: none;
@@ -194,8 +148,6 @@
 }
 .boarding-notif-action:hover:not(:disabled) { color: var(--ticket-text); }
 .boarding-notif-action:disabled { cursor: progress; opacity: 0.6; }
-/* Only reachable after an action inside the sheet clears the thing that opened
-   it — retrying a send that then succeeds, on the last project that had one. */
 .boarding-notif-clear {
   font-family: var(--font-polysans), sans-serif;
   font-size: 1rem;
@@ -216,11 +168,6 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-/* The printed barcode at the foot of the pass. Decorative: it encodes nothing,
-   so it is aria-hidden in the markup and never focusable.
-   Full-bleed to both edges and flush to the bottom, so it sits on the card's
-   edge like print on a ticket instead of floating as a bordered element. The
-   faint rule above it continues the divider the links row already draws. */
 .boarding-barcode {
   display: flex;
   align-items: stretch;
@@ -272,8 +219,6 @@
   gap: 14px;
   padding: 20px 10px 16px 16px;
   border: 0;
-  /* Paper (with the punched notches) lives on the animated layer so the
-     whole stub tears away, not just its lettering. */
   background:
     radial-gradient(circle at 0 0, transparent 9px, var(--ticket-paper) 9.5px) top / 100% 51% no-repeat,
     radial-gradient(circle at 0 100%, transparent 9px, var(--ticket-paper) 9.5px) bottom / 100% 51% no-repeat;
@@ -282,7 +227,6 @@
   transition: transform 180ms ease-out, filter 180ms ease-out, opacity 180ms ease-out;
 }
 .boarding-stub[data-cutting="true"] .boarding-stub-paper {
-  /* Keep the paper and cut track aligned until the cut completes. */
   transform: none;
 }
 .boarding-stub-action { cursor: pointer; }
@@ -355,40 +299,21 @@
   width: 100%;
   height: 100%;
   min-height: 228px;
-  /* The grid track is a fixed 76px, but a grid item's default min-width:auto
-     would let the note's min-content width push the column wider. */
   min-width: 0;
   overflow: hidden;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  /* Without this the decision and the note run together as one string
-     ("IN REVIEWT he README…") — vertical text needs the separation more
-     than horizontal does. */
   gap: 6px;
   padding: 20px 10px 16px 16px;
   border-left: 2px solid var(--ticket-paper);
-  /* Paper background identical to the cuttable stub, minus the notches:
-     the torn edge is what signals "already submitted". */
   background: var(--ticket-paper);
 }
-/* Once submitted the stub is a read-out, not a control. */
 .boarding-stub-caption[data-tone="good"] { color: var(--color-pix-purple); }
 .boarding-stub-caption[data-tone="alert"] { color: var(--color-pix-magenta); }
 .boarding-stub-caption[data-tone="muted"] { color: var(--ticket-muted); }
-/* The decision and the affordance must survive a cramped column; only the
-   note gives way. */
 .boarding-stub-edge > .boarding-stub-caption { flex-shrink: 0; }
-/* There is deliberately no vertical, clipped "reason" run on the stub any more.
-   That styling existed for exactly this note — 76px wide, `white-space: nowrap`,
-   `max-height: 7.5rem`, faded out with a mask — and it cannot be used: a 76px
-   column has to clip or overflow, and a rejection whose reason is cut off is
-   the failure CONTEXT.md R10 is written about. The note is real text in the
-   receipt dialog instead (`.boarding-review-note`), where it wraps and the
-   sheet scrolls. */
 
-/* A failed hand-off and a reviewer note are the only two tappable states, so
-   the whole stub is the target rather than hiding a button in a 76px column. */
 .boarding-stub-edge--action {
   width: 100%;
   border: 0;
@@ -410,12 +335,6 @@
   outline: 3px solid var(--color-pix-purple);
   outline-offset: -3px;
 }
-/* The top-right row: the status badge, and nothing else. It used to hold the
-   per-card envelope beside it, which is why it needed `align-items: center`
-   (to centre a 20px badge against a 44px target) and the negative block margins
-   that stop that target reaching the card. Both are gone with the envelope; the
-   row is back to a single badge, 20px tall whether the ticket has one message or
-   thirty. */
 .boarding-badge-row {
   display: flex;
   align-items: center;
@@ -425,19 +344,6 @@
   min-width: 0;
 }
 .boarding-badge { border-radius: 4px; }
-/* The reviewer's note, in full — as one entry in the page's message sheet rather
-   than a dialog of its own, and alongside every other project's mail.
-   These replace a CSS tooltip that was the note's only route to the maker:
-   `content: attr(data-tip)` revealed on :hover/:focus-visible, so it never fired
-   on touch, was capped at min(260px, 70vw) against a field that holds 2000
-   characters, and CSS-generated content is not reliably announced. Now it is
-   ordinary text: readable on a phone, selectable, and reachable by a screen
-   reader with no hover and no focus trick.
-
-   Nothing here truncates. `white-space: pre-wrap` keeps the reviewer's own line
-   breaks, `overflow-wrap: anywhere` stops a pasted URL widening the sheet, and
-   the note is allowed to run as long as it runs — the dialog itself scrolls. A
-   clipped reason is the failure CONTEXT.md R10 is written about. */
 .boarding-review {
   display: flex;
   flex-direction: column;
@@ -445,8 +351,6 @@
   margin-top: 4px;
 }
 .boarding-review-note {
-  /* A div, not a <p>: a reviewer note can contain line breaks and paragraphs,
-     and pre-wrap already renders them. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: var(--font-polysans), sans-serif;
@@ -465,21 +369,6 @@
   padding-top: 12px;
   border-top: 2px dashed rgba(36, 26, 14, 0.3);
 }
-/* The quiet persistent marker on a decided card: the reason the reviewer came
-   back, said once, in the ticket's own ink. Dashed like the old .boarding-note
-   slip, but in the accent ink rather than the muted one, so it is noticeable on
-   a phone without being a red badge.
-
-   Kept inline on purpose, and this is the one deliberate exception to the rule
-   the rest of this file now follows. It is a fixed sentence — it cannot grow
-   with a reason string, so it was never part of the height problem — and it is
-   the strongest thing on the card: words in the ticket's own ink saying a
-   decision landed, read without a tap. With the envelope moved to the top-right
-   of the page, this line is now the only thing on the card that says so, which is
-   the argument for keeping it at its strongest rather than filing it away.
-   CONTEXT.md R11 names the outcome of that trade by heart: a maker who cannot
-   tell a decision landed ends up DMing the orgs. The note it points at is one tap
-   away, in the page's message sheet. */
 .boarding-awaiting {
   margin-top: 10px;
   padding: 8px 11px;

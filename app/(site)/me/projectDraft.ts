@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * The New Project draft: typed-but-unsaved form input, stashed in localStorage
- * before the Hackatime OAuth round-trip (a full navigation that would otherwise
- * wipe the open dialog). NewProjectButton restores it on /me?hackatime=linked and
- * drops it afterwards.
- */
-
 export interface ProjectDraft {
   title?: string;
   description?: string;
@@ -18,8 +11,6 @@ export interface ProjectDraft {
 }
 
 const DRAFT_KEY = "embassy:new-project-draft-v1";
-// A draft is only ever restored right after the OAuth return. Anything older is
-// abandoned, so it must never pop the dialog open on a later visit.
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_PROJECTS = 10;
 
@@ -44,11 +35,9 @@ export function saveProjectDraft(draft: ProjectDraft): void {
       }),
     );
   } catch {
-    // Storage full or blocked: linking still works, the form comes back empty.
   }
 }
 
-/** Returns the draft when it is fresh, otherwise null (stale drafts are dropped). */
 export function readProjectDraft(): ProjectDraft | null {
   try {
     const raw = window.localStorage.getItem(DRAFT_KEY);
@@ -93,6 +82,5 @@ export function clearProjectDraft(): void {
   try {
     window.localStorage.removeItem(DRAFT_KEY);
   } catch {
-    // Already gone or storage blocked.
   }
 }

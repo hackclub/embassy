@@ -89,7 +89,6 @@ export default function ProjectForm({
     };
   }, [pickerOpen]);
 
-  // Already-linked names stay selectable even if Hackatime no longer lists them.
   const options = [
     ...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b));
@@ -105,11 +104,6 @@ export default function ProjectForm({
     );
   }
 
-  /**
-   * Stash the in-progress form before the Hackatime OAuth round-trip: the link
-   * is a full navigation that unmounts this dialog. Edit forms skip it, since
-   * there is no edit dialog to restore them into.
-   */
   function stashDraft() {
     if (projectId) return;
     const form = formRef.current;
@@ -189,9 +183,6 @@ export default function ProjectForm({
             (select all that this project covers)
           </span>
         </span>
-        {/* Tells the server the picker has rendered, so an empty selection means
-            "deselected all" rather than "not loaded yet". Saving mid-load
-            would otherwise wipe the linked projects. */}
         <input
           type="hidden"
           name="hackatimeProjectsReady"
@@ -219,7 +210,6 @@ export default function ProjectForm({
                 </span>
                 <span aria-hidden="true">{pickerOpen ? "▴" : "▾"}</span>
               </button>
-              {/* Stay mounted while closed so checked boxes still submit. */}
               <ul
                 id={`hackatime-picker-${projectId ?? "new"}`}
                 hidden={!pickerOpen}
@@ -256,8 +246,6 @@ export default function ProjectForm({
             <p className={selCls} style={{ opacity: 0.6 }}>
               Hackatime not connected — link it to track time on this project.
             </p>
-            {/* Plain anchor, not a submit: clicking leaves for the OAuth flow
-                (stashDraft runs first via onClick) without submitting. */}
             {modern ? (
               <a
                 href="/api/hackatime/authorize"

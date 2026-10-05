@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-/** Structural shape of one row from /api/lapse/timelapses (a Lapse timelapse). */
 export type LapsePickerItem = {
   id: string;
   title: string;
@@ -11,10 +10,8 @@ export type LapsePickerItem = {
   duration: number;
 };
 
-/** An already-attached lapse, from a saved entry's frozen evidence. */
 export type LapseSelection = { id: string; title: string };
 
-/** One page from the Lapse API, normalised away from HTTP status codes. */
 type LapsePage =
   | { kind: "ok"; items: LapsePickerItem[]; nextCursor: string | null }
   | { kind: "error"; message: string }
@@ -37,19 +34,15 @@ export default function LapsePicker({
 }: {
   fieldName?: string;
   initialItems?: LapseSelection[];
-  /** IDs already attached to other journals — shown but not selectable. */
   takenIds?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<LapsePickerItem[]>([]);
-  // Seeded with what the entry already has, so editing never silently drops
-  // attachments.
   const [selected, setSelected] = useState<LapseSelection[]>(initialItems);
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "unlinked" | "unconfigured">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  /** I/O only, no state, so the open-effect and click handlers share one path. */
   async function fetchPage(nextCursor?: string): Promise<LapsePage> {
     const url = nextCursor
       ? `/api/lapse/timelapses?cursor=${encodeURIComponent(nextCursor)}`
@@ -91,7 +84,6 @@ export default function LapsePicker({
     setError(null);
   }
 
-  /** User-initiated fetch: the click already announced the loading state. */
   async function load(nextCursor?: string) {
     try {
       applyPage(await fetchPage(nextCursor), nextCursor);
@@ -102,8 +94,6 @@ export default function LapsePicker({
   }
 
   useEffect(() => {
-    // The toggle parks us in "loading" before flipping `open`, making this the only
-    // place the first page is fetched.
     if (!open || items.length > 0 || status !== "loading") return;
     let cancelled = false;
     void (async () => {

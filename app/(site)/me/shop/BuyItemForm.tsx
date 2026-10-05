@@ -85,13 +85,6 @@ export default function BuyItemForm({
           >
             Qty
           </label>
-          {/* Stays a native <select name="quantity"> because the value is posted
-              to a server action; the base-ui Select is a custom combobox and
-              swapping it in would change what gets submitted. The old
-              `.pix-field` was pure black on a near-black card with a 3.16:1
-              border — this is the GOV.UK select: 2px black edge, white ground,
-              19.59:1 label-to-field contrast, and the same yellow-plus-black
-              focus indicator the rest of the site uses. */}
           <select
             id={`qty-${itemId}`}
             name="quantity"
@@ -109,9 +102,6 @@ export default function BuyItemForm({
         </div>
         <button
           type="submit"
-          /* .govuk-button has no :disabled rule of its own, so the inactive
-             treatment goes on as a class. pointer-events-none keeps the green
-             :hover rule from firing on a button that cannot be pressed. */
           className={`govuk-button govuk-button--small disabled:pointer-events-none${
             canBuy ? "" : " govuk-button--inactive"
           }`}

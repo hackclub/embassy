@@ -48,13 +48,8 @@ export default function InlineImageButton({
         onClick={() => fileRef.current?.click()}
         className={
           ghost
-            ? /* Only LogComposer passes ghost, and it sits on .jrnl-sheet, which
-               is cream #fffbf1. The void-side ink at 50% composited to exactly
-               1.00:1 there, so the label was invisible. */
-              "font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-govuk-text-muted underline underline-offset-4 hover:text-govuk-black disabled:opacity-50"
-            : /* The default variant is used inside the dark .pix-card journal
-               rows, where lilac clears 11:1, so it keeps the pixel language. */
-              "font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-pix-lilac underline underline-offset-4 hover:text-pix-yellow disabled:opacity-50"
+            ? "font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-govuk-text-muted underline underline-offset-4 hover:text-govuk-black disabled:opacity-50"
+            : "font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-pix-lilac underline underline-offset-4 hover:text-pix-yellow disabled:opacity-50"
         }
       >
         {uploading ? "uploading…" : "+ image"}

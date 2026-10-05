@@ -27,8 +27,6 @@ function Avatar({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        // Same-origin and immutably cacheable, so a hard reload paints these
-        // from the browser cache instead of twenty Slack CDN round trips.
         src={avatarProxyUrl(userId, image)}
         alt=""
         width={40}
@@ -70,18 +68,12 @@ export default async function LeaderboardPage() {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  // These are independent reads; the raffle draws have no bearing on the
-  // leaderboard query. `getPublishedHistory` was previously awaited here and
-  // the result never rendered, so it was a wasted round trip on every view.
   const [entries, latestWinner] = await Promise.all([
     getStreakLeaderboard(),
     getLatestPublished(),
   ]);
   const you = entries.find((e) => e.userId === user.id);
 
-  // The winner's actual streak, so a zero-streak win does not read as a
-  // 1-day streak. Draws stored before the streak was recorded fall back to
-  // the ticket count.
   let winnerStreak: number | null = null;
   if (latestWinner?.winnerId && Array.isArray(latestWinner.entries)) {
     for (const record of latestWinner.entries) {

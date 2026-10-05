@@ -4,10 +4,6 @@ import { getLinkedAccount } from "@/lib/hackatime";
 import { getProjectStatsMap } from "@/lib/hackatime";
 import { asLapseEvidence } from "@/lib/journal-lapse";
 
-/**
- * The Prisma project row shape from the /me pages' shared query (project +
- * journal entries + latest submission), mapped to the client card's data type.
- */
 export type ProjectRow = {
   id: string;
   title: string;
@@ -31,9 +27,6 @@ export type ProjectRow = {
     hackatimeHours: number | null;
     ariSendError: string | null;
     ariDecision: string | null;
-    // Set only when the Unified push refused an APPROVED submission. Surfaces on
-    // the card so an approved project cannot read as finished while the
-    // programme has no record of it in Unified.
     unifiedError: string | null;
   }[];
 };
@@ -65,11 +58,6 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
   };
 }
 
-/**
- * Enrich cards with GitHub repo metadata (cached server-side, see
- * lib/github.ts). Never rejects: a repo without a usable URL, or a GitHub
- * failure, just leaves the card without `github`.
- */
 export async function attachGithubMeta(
   cards: ProjectCardData[],
 ): Promise<ProjectCardData[]> {
@@ -102,8 +90,6 @@ export async function attachHackatimeStats(
 
   return cards.map((c) => {
     if (c.hackatimeProjects.length === 0) return c;
-    // The card's hours are the sum over its linked projects, matching what a
-    // submission or journal claim on this project reserves.
     const total = c.hackatimeProjects.reduce(
       (sum, name) => sum + (statsMap.get(name)?.totalSeconds ?? 0),
       0,

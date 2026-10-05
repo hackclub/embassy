@@ -66,8 +66,6 @@ export default function JournalEntryEditForm({
 
   const { onPaste, pasting, pasteError } = useImagePaste(insertAtCursor);
 
-  // Resolved attachments keep their real titles; unresolvable IDs (Lapse was down
-  // at save time) stay as plain chips so saving an edit can't drop them.
   const lapseInitial = [
     ...entry.lapseEvidence.map((l) => ({ id: l.id, title: l.title })),
     ...entry.lapseIds

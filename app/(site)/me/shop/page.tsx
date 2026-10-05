@@ -12,14 +12,6 @@ import BuyItemForm from "./BuyItemForm";
 
 const ACTIVE_STATES = ["DELIVERED", "CANCELLED", "ERROR"];
 
-/* These two tables replace a `.pix-tag` that picked pix-yellow / pix-magenta /
-   pix-lilac by hand. On white those were 1.20:1, 3.43:1 and 1.61:1
-   respectively, so the three states a buyer most needs to tell apart were the
-   three hardest to read, and the "Unknown" fallback was cream on white at
-   1.02:1 — inside a 20px chip that forced Inconsolata, uppercase and a 2px
-   border, which is two design systems in one box. `StatusPill` is the console's
-   own vocabulary and is built as fg-on-tinted-bg pairs that clear AA on their
-   own grounds (7.0:1 to 9.5:1), so each state maps straight onto one tone. */
 const ORDER_LABELS: Record<StatusVariant, string> = {
   awaiting: "Awaiting details",
   "in-progress": "In progress",
@@ -138,21 +130,12 @@ export default async function ShopPage({
             Spend your credits on real things.
           </p>
         </div>
-        {/* No glyph in front of the number. The black draughts king that used to
-            sit there is a Unicode symbol, not an icon: it renders differently on
-            every platform and a screen reader announces "black draughts king"
-            before the credit amount. The sentence carries the meaning on its
-            own, so the character is simply gone. */}
         <p className="text-lg font-bold text-govuk-green">
           {balance} credits
         </p>
       </div>
 
       {banner && (
-        /* role="status", not "alert". This is server-rendered from ?hackatime=,
-           so the live region is already in the accessibility tree by the time
-           the browser looks for it and an alert never fires; status is the role
-           that announces on insertion. */
         <div
           className={`govuk-notification-banner govuk-notification-banner--${banner.variant}`}
           role="status"
@@ -179,10 +162,6 @@ export default async function ShopPage({
               >
                 <div className="mb-3 aspect-4/3 overflow-hidden border border-govuk-border bg-govuk-grey-1">
                   {item.imageUrl ? (
-                    /* No `imageRendering: "pixelated"`. That forced nearest-
-                       neighbour upscaling on every product photo an admin
-                       uploads, so real photographs came out blocky — a data-
-                       legibility bug, not a style choice. */
                     <Image
                       src={item.imageUrl}
                       alt={item.name}

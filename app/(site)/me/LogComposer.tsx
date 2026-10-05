@@ -19,7 +19,6 @@ export default function LogComposer({
   projectId?: string;
   projects?: { id: string; title: string }[];
   tall?: boolean;
-  /** Lapse IDs already attached to other journals — offered as taken in the picker. */
   takenLapseIds?: string[];
   onSuccess?: () => void;
 }) {
@@ -28,9 +27,6 @@ export default function LogComposer({
     undefined,
   );
 
-  // Remounting ComposerForm on success clears its controlled title/content. Keyed
-  // on the saved row's id, not state.ok — that message repeats across saves, so
-  // the form stays mounted with its old text and submit re-posts a duplicate.
   useEffect(() => {
     if (state?.ok) onSuccess?.();
   }, [state, onSuccess]);
@@ -47,8 +43,6 @@ export default function LogComposer({
         tall={tall}
         takenLapseIds={takenLapseIds}
       />
-      {/* The saved message is the only confirmation a maker gets — the entry
-          list is ordered newest-first, so a new entry lands above the fold. */}
       {state?.ok && (
         <p role="status" className="gl-note">
           {state.ok}

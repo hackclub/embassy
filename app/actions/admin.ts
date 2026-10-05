@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import logger from "@/lib/logger";
-import { generateApiKeyWithHash, getCurrentUserWithRole, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
+import { generateApiKeyWithHash, getCurrentUserWithRole, hasPIIAccess, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
 import { auditLog } from "@/lib/audit";
 import { isBypassUser } from "@/lib/bypass";
 import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
@@ -95,7 +95,6 @@ export async function addOrganizerAction(
         create: { orgId: org.id, userId: user.id, role: "OWNER" },
         update: { role: "OWNER" },
       });
-      // don't downgrade env superadmins
       const currentUser = await tx.user.findUnique({
         where: { id: user.id },
         select: { role: true, email: true },
@@ -289,9 +288,17 @@ export async function issuePassportAdminAction(
 
   revalidatePath("/admin");
   revalidatePath("/dashboard");
+  // The admin typed the recipient's name in, so echoing it leaks nothing. The
+  // linked account holder's legal name is a different person's name that the
+  // admin never supplied, and legal names sit behind hasPIIAccess.
+  const linkedUserLabel = linkedUser
+    ? hasPIIAccess(actor.role)
+      ? linkedUser.name
+      : linkedUser.email
+    : null;
   return {
     ok: linkedUser
-      ? `Order created for ${linkedUser.name ?? email}.`
+      ? `Order created for ${linkedUserLabel ?? email}.`
       : `Order created for ${parsed.data.recipientName} (${email}).`,
   };
 }
@@ -382,8 +389,14 @@ export async function adjustCreditsAction(
 
   revalidatePath(`/admin/users/${target.id}`);
   revalidatePath("/admin/activity");
+  // The target's legal name is PII and this action is open to ADMIN, not just
+  // SUPERADMIN. The admin supplied a user id, not a name, so reading it back to
+  // them crosses the tier. The audit row below keeps the email, which the
+  // CREDITS_ADJUSTED trail needs and which /admin/activity already gates behind
+  // SUPERADMIN.
+  const targetLabel = hasPIIAccess(actor.role) ? target.name : target.email;
   return {
-    ok: `${sign}${amount} credits applied to ${target.name ?? target.email}.`,
+    ok: `${sign}${amount} credits applied to ${targetLabel ?? "that account"}.`,
   };
 }
 // useActionState passes (prev, formData); both unused here

@@ -10,9 +10,6 @@ export default function TicketStub({
 }: {
   title: string;
   pending: boolean;
-  // A completed tear doesn't have to submit — the card opens a confirmation
-  // instead — so a void return is valid and leaves the stub torn. The card
-  // re-keys this component to restore the perforation.
   onCut: () => void | Promise<{ error?: string } | undefined>;
 }) {
   const [progress, setProgress] = useState<number | null>(null);
@@ -35,7 +32,6 @@ export default function TicketStub({
     timer.current = setTimeout(async () => {
       const result = await onCut();
       if (result?.error) {
-        // Submission failed — the stub flies back onto the ticket.
         setTorn(false);
       }
       setProgress(null);
@@ -59,7 +55,7 @@ export default function TicketStub({
           event.preventDefault();
           const bounds = event.currentTarget.getBoundingClientRect();
           const y = (event.clientY - bounds.top) / bounds.height;
-          if (y > 0.15) return; // cuts only start at the top of the perforation
+          if (y > 0.15) return;
           dragging.current = true;
           progressRef.current = Math.max(0, y);
           setProgress(progressRef.current);
