@@ -27,9 +27,6 @@
   line-height: 1.5;
   color: var(--govuk-black);
 }
-.ft-madewith .font-hc {
-  font-family: inherit;
-}
 .ft-nonprofit {
   margin: 0;
   font-size: 1rem;
