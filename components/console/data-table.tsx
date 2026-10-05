@@ -23,13 +23,6 @@ import { cn } from "@/lib/utils";
 
 type SortDirection = "asc" | "desc";
 
-/**
- * One collator for the whole module. `String.prototype.localeCompare` with the
- * `numeric` option rebuilds its comparison tables on every call, and this sort
- * runs O(n log n) times over the full row set on every re-render. An
- * `Intl.Collator` is constructed once and reused. Same pattern as
- * `app/(site)/me/logFormat.ts`.
- */
 const collator = new Intl.Collator(undefined, { numeric: true });
 
 type Column<T> = {
@@ -54,10 +47,6 @@ type DataTableProps<T> = {
   pageSize?: number;
   toolbar?: React.ReactNode;
   footerHint?: string;
-  /**
-   * Adds a leading checkbox column. Selection is owned by the caller so the
-   * bulk-action bar can live in `toolbar` alongside the filters.
-   */
   selectable?: boolean;
   selectedIds?: string[];
   onSelectionChange?: (ids: string[]) => void;
@@ -127,8 +116,6 @@ export default function DataTable<T>({
     return sortedData.slice(start, start + pageSize);
   }, [sortedData, showPagination, currentPage, pageSize]);
 
-  // "Select all" only ever covers the visible page — selecting across pages
-  // silently is the kind of thing that ships the wrong box of stickers.
   const pageIds = useMemo(
     () =>
       paginatedData.map(
@@ -324,7 +311,6 @@ export default function DataTable<T>({
   );
 }
 
-/** Add every page id that isn't selected yet; drop the ones that are. */
 function toggleAll(pageIds: string[], selectedIds: string[]): string[] {
   const allSelected = pageIds.every((id) => selectedIds.includes(id));
   return allSelected
@@ -332,10 +318,6 @@ function toggleAll(pageIds: string[], selectedIds: string[]): string[] {
     : [...new Set([...selectedIds, ...pageIds])];
 }
 
-/**
- * `indeterminate` has no JSX attribute — it only exists as a DOM property, so
- * it has to be assigned through a ref.
- */
 function SelectionCheckbox({
   label,
   checked,

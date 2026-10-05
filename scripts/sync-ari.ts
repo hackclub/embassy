@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-// usage: bun run ari:sync   (cron fallback for missed webhooks)
 
 import { prisma } from "../lib/prisma";
 import { lockSubmissionUser } from "../lib/submission-accounting";
@@ -13,11 +12,6 @@ if (!ariFeatureOn) {
   process.exit(0);
 }
 
-// Fail fast on a half-configured Ari. isAriEnabled() collapses "the flag is
-// off" and "the flag is on but the credentials are missing" into a single
-// false, and the old code exited 0 on both — so a missing ARI_PROGRAM_ID made
-// this hourly fallback report green while correcting nothing, which is the one
-// thing it exists to prevent. Names only; no secret value is ever printed.
 const missing = ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET"].filter(
   (name) => !(process.env[name] ?? "").trim(),
 );
@@ -42,8 +36,6 @@ const unsent = await prisma.submission.findMany({
 });
 
 let resent = 0;
-// Anything in `unsent` that does not come back ok leaves the ship uncorrected,
-// so resent !== unsent.length is a real failure, not an informational count.
 let resendFailures = 0;
 for (const s of unsent) {
   try {
@@ -79,8 +71,6 @@ let updated = 0;
 let decided = 0;
 let awaitingApproval = 0;
 let healed = 0;
-// Status checks that ended in neither a correction nor a benign race: the ship
-// stays stale in our database and only a human (or the next run) can fix it.
 let checkFailures = 0;
 
 async function reopenForResend(
@@ -130,9 +120,6 @@ for (const s of open) {
     if (status.decision && status.decision !== s.ariDecision) {
       data.ariDecision = status.decision;
       if (status.decision === "rejected" || status.decision === "changes") {
-        // Re-check under the user lock: `open` was read unlocked, so a webhook can
-        // approve and award in between and this unconditional REJECTED would land
-        // on a credited submission with no reversal path.
         const stillOpen = await prisma.$transaction(async (tx) => {
           const fresh = await tx.submission.findUnique({
             where: { id: s.id },
@@ -169,7 +156,6 @@ for (const s of open) {
           );
           continue;
         }
-        // The rejection was written above; skip the generic update.
         if (changed) {
           updated++;
           console.log(`ari sync: ${s.id} ${s.ariPhase} -> ${status.phase}`);
@@ -177,7 +163,6 @@ for (const s of open) {
         console.log(`ari sync: ${s.id} "${s.title}" rejected by Ari (no webhook arrived)`);
         continue;
       }
-      // Never award credits from cron; webhooks pay.
       awaitingApproval++;
     }
 
@@ -215,8 +200,6 @@ console.log(
   `ari sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}, marked rejected ${decided}, reopened ${healed}, failed ${resendFailures + checkFailures}`,
 );
 
-// Non-zero when anything stayed uncorrected: a green run that silently fixed
-// nothing is the failure this fallback exists to catch.
 const failures = resendFailures + checkFailures;
 if (failures > 0) {
   console.error(

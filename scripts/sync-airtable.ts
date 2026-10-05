@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-// usage: bun run sync:airtable [<table>]   (no arg = all tables)
 
 import {
   enabledMirrorTables,
@@ -12,7 +11,6 @@ import { prisma } from "../lib/prisma";
 
 const arg = process.argv[2];
 
-// Column names and counts only. Never echo a mirrored value.
 function status(r: TableSyncResult): string {
   if (r.error) return `ERROR ${r.error}`;
   const parts = [`+${r.created} ~${r.updated} -${r.deleted} =${r.unchanged}`];
@@ -34,10 +32,6 @@ async function main() {
     process.exit(1);
   }
 
-  // Say what this run is actually doing before it does it. An operator who
-  // cannot tell whether PII is being mirrored cannot tell whether a base is
-  // safe, and "we added transparency" is worth nothing if the transparency is
-  // not on the screen where the sync is run.
   const pii = mirrorPiiEnabled();
   console.log(
     pii

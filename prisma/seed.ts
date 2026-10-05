@@ -9,10 +9,6 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
-// Matches randomApiKey()/API_KEY_PREFIX_LEN in lib/org.ts, which is what
-// resolveAPIKeyContext() expects to find in `apiKeyPrefix` / `apiKeyDisplay`.
-// Duplicated rather than imported because lib/org.ts pulls in auth()/Next
-// request-scoped modules that a standalone CLI script cannot load.
 const API_KEY_PREFIX_LEN = 8;
 
 function randomHex(bytes: number): string {
@@ -29,7 +25,6 @@ async function main() {
 
   console.log("Starting database seed...");
 
-  // No user row: it would collide with first OAuth sign-in.
   const org = await prisma.org.upsert({
     where: { slug: "hackclub" },
     update: {},
@@ -41,19 +36,8 @@ async function main() {
   });
   console.log(`Organization created/updated: ${org.name}`);
 
-  // The YSWS API key is generated fresh at seed time and only its Argon2 hash
-  // is stored. It used to be the repo-known literal "wom_dev_key_placeholder"
-  // with isActive: true, which meant anyone who could read the repo could
-  // authenticate against every seeded environment.
-  //
-  // It is also created INACTIVE: a seeded key is a development credential and
-  // should be an explicit, audited act to enable it, not a side effect of
-  // running the seed. Rotate/activate it from the admin UI.
   const newApiKey = `wom_${randomHex(24)}`;
 
-  // Print the plaintext exactly once, and only when the row is actually being
-  // created — re-running the seed must not rotate the key out from under a
-  // developer who already stored it (upsert below uses `update: {}`).
   const existingYsws = await prisma.ySWS.findUnique({ where: { slug: "hackclub" } });
   if (!existingYsws) {
     console.log("");
@@ -213,7 +197,7 @@ async function main() {
       description: "Freshly baked stickers",
       price: 10,
       category: "swag",
-      stock: -1, // infinite
+      stock: -1,
       maxPerUser: -1,
     },
     {

@@ -1,26 +1,4 @@
 #!/usr/bin/env bun
-// Re-writes existing User rows so their HCA identity and address fields are
-// encrypted at rest.
-//
-//   bun scripts/backfill-user-pii.ts            (dry run — the default)
-//   bun scripts/backfill-user-pii.ts --apply    (actually rewrite)
-//
-// Why this is a separate script and not a migration: encrypting needs
-// PII_ENCRYPTION_KEY, which is a runtime secret and must never appear in a
-// migration file or in the migration history. A Prisma migration runs DDL only
-// and has no access to application secrets by design, so the backfill has to be
-// an application-level operation.
-//
-// Dry run by default for the same reason `run-retention.ts` is: this rewrites
-// identity columns on every user, and a mistake here is not recoverable from a
-// backup you can be sure is current. Preview the exact row and column counts
-// first.
-//
-// Idempotent. A field that is already an envelope is left alone, so re-running
-// is safe and an interrupted run can simply be repeated.
-//
-// PII is never printed. Counts, ids and field names only — a backfill that logs
-// the values it is protecting would undo itself.
 
 import { prisma } from "../lib/prisma";
 import { encryptIfPlaintext, isEncryptedEnvelope, USER_PII_FIELDS } from "../lib/encryption";
@@ -37,13 +15,6 @@ if (unknown.length > 0) {
 }
 const apply = args.includes("--apply");
 
-// Checked before anything else, and required in BOTH modes.
-//
-// A dry run that reported "0 rows need rewriting" purely because the key was
-// missing would be worse than useless: it looks like a clean bill of health for
-// the one thing this script exists to check. The count is only meaningful if the
-// classifier can tell an envelope from plaintext, which needs no key -- but the
-// run is pointless without one, since nobody is going to apply it.
 if (!process.env.PII_ENCRYPTION_KEY) {
   console.error(
     "backfill-user-pii: PII_ENCRYPTION_KEY is not set, so this run cannot tell you " +
@@ -57,7 +28,6 @@ if (!process.env.PII_ENCRYPTION_KEY) {
 
 type Row = Record<string, string | null>;
 
-/** Which of USER_PII_FIELDS hold something, and which of those are plaintext. */
 function classify(user: Row) {
   const present: string[] = [];
   const plaintext: string[] = [];
@@ -86,12 +56,8 @@ try {
     );
   }
 
-  // Cursor pagination rather than offset: this runs while people are signing in,
-  // and offset skips rows as the table shifts underneath it.
   let cursor: string | undefined;
   for (;;) {
-    // Built from USER_PII_FIELDS rather than hardcoded, so adding a field to
-    // that list cannot be silently missed here.
     const select = Object.fromEntries(
       ["id", ...USER_PII_FIELDS].map((f) => [f, true]),
     ) as { id: true } & Record<(typeof USER_PII_FIELDS)[number], true>;
@@ -123,9 +89,6 @@ try {
         });
         written++;
       } catch (e) {
-        // One bad row must not abandon the rest: a single encrypted value that
-        // cannot be written would otherwise leave the run permanently
-        // half-done with no record of which rows still need it.
         failed++;
         if (failures.length < 20) {
           failures.push(`${user.id}: ${(e as Error).message.slice(0, 160)}`);
@@ -145,9 +108,6 @@ try {
   for (const [field, n] of [...byField.entries()].sort()) {
     console.log(`  ${field.padEnd(16)} ${n}`);
   }
-  // birthdate is excluded from USER_PII_FIELDS on purpose: it is a DateTime
-  // column and calculateAge -- the over-18 gate -- does arithmetic on it.
-  // Printed so nobody reads a clean run as "all PII is now encrypted".
   console.log(
     "backfill-user-pii: note — birthdate is NOT touched. It is a DateTime column and is " +
       "still cleartext (OPEN_QUESTIONS Q22).",

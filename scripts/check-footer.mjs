@@ -1,9 +1,3 @@
-/**
- * Footer-only verification for the Embassy landing page.
- *
- * Usage: node scripts/check-footer.mjs [--url=http://127.0.0.1:3000/]
- * Screenshots: ./screenshots/footer-{375,768,1440}.png (footer element).
- */
 import { chromium } from "playwright-core";
 import { mkdir } from "node:fs/promises";
 
@@ -26,13 +20,11 @@ const fail = (w, msg) => {
 };
 const pass = (w, msg) => console.log(`  PASS [${w}] ${msg}`);
 
-/** Runs inside the page. Returns failures as plain objects. */
 const AUDIT = () => {
   const problems = [];
   const foot = document.querySelector("footer.ft");
   if (!foot) return { problems: [{ check: "footer-missing", detail: "no footer.ft" }] };
 
-  // Page container: the hero's centered max-w-5xl block.
   const pageBox =
     document.querySelector("main .mx-auto") ??
     document.querySelector("main [class*='max-w-5xl']") ??
@@ -49,7 +41,6 @@ const AUDIT = () => {
     return r.left + parseFloat(getComputedStyle(el).paddingLeft);
   };
 
-  // (1) left edges match the page container's content edge within 4px.
   const edgeEls = {
     "links-left": foot.querySelector(".ft-links > div"),
     credit: foot.querySelector(".ft-credit"),
@@ -63,7 +54,6 @@ const AUDIT = () => {
     if (d > 4) problems.push({ check: "left-edge", detail: `${name} off by ${d.toFixed(1)}px` });
   }
 
-  // (4) siblings never intersect.
   const walk = (parent) => {
     const kids = [...parent.children].filter((k) => {
       const r = k.getBoundingClientRect();
@@ -83,8 +73,6 @@ const AUDIT = () => {
   };
   walk(foot);
 
-  // (5) font floor + contrast for every text/background pair in the footer.
-  // Decorative aria-hidden glyphs (wordmark letters) are skipped.
   const lum = (rgb) => {
     const m = rgb.match(/[\d.]+/g).map(Number);
     const [r, g, b] = m.slice(0, 3).map((v) => {
@@ -130,7 +118,6 @@ const AUDIT = () => {
     }
   }
 
-  // (7) page-level horizontal overflow.
   const de = document.documentElement;
   if (de.scrollWidth > de.clientWidth) {
     problems.push({ check: "horizontal-overflow", detail: `${de.scrollWidth - de.clientWidth}px past viewport` });
@@ -158,8 +145,6 @@ for (const width of WIDTHS) {
   for (const p of problems) fail(width, `${p.check}: ${p.detail}`);
   if (!problems.length) pass(width, "audit clean");
 
-  // (6) touch targets >= 36px at 375 (user override: tighter nav spacing
-  // replaced the earlier 44px rule for footer nav links).
   const small = await page.evaluate(() => {
     const out = [];
     for (const el of document.querySelectorAll("footer.ft .ft-list a")) {
@@ -173,8 +158,6 @@ for (const width of WIDTHS) {
     else pass(width, "all footer nav links >= 36px tall");
   }
 
-  // (8) visible focus ring: 3px yellow outline + 2px offset + outer ring.
-  // The button shadow transitions over 100ms, so read the settled state.
   const focusFails = await page.evaluate(async () => {
     const bad = [];
     for (const el of document.querySelectorAll("footer.ft a, footer.ft button")) {

@@ -6,8 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-// Single-image variant of the maker-facing ImageUpload, which is multi-image
-// and uses /me pixel tokens.
 export default function ConsoleImageUpload({
   name,
   prefix = "shop",
@@ -41,7 +39,6 @@ export default function ConsoleImageUpload({
       setError(e instanceof Error ? e.message : "Upload failed. Try again.");
     } finally {
       setUploading(false);
-      // Reset so re-picking the same file still fires a change event.
       if (fileRef.current) fileRef.current.value = "";
     }
   }

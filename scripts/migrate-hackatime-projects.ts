@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-// One-off, idempotent migration (raw SQL; no Prisma engine).
 import { readFile } from "node:fs/promises";
 import { prisma } from "../lib/prisma";
 
@@ -47,7 +46,6 @@ for (const sql of statements) {
   console.log("applied:", sql.split("\n")[0]!.slice(0, 80));
 }
 
-// Keep the migration ledger in step so a later `migrate deploy` is a no-op.
 const dir = new URL("../prisma/migrations/", import.meta.url);
 const file = await readFile(new URL(`${MIGRATION}/migration.sql`, dir), "utf8");
 await prisma.$executeRawUnsafe(

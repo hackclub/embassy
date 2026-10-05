@@ -68,17 +68,10 @@ enum SubmissionStatus {
 model User {
   id            String    @id @default(cuid())
   name          String?
-  // Community handle: the HCA identity display name (Slack name), refreshed
-  // at sign-in. Shown on the leaderboard instead of `name`, which may hold a
-  // legal name — never render `name` publicly.
   displayName   String?
-  // How the maker discovered Embassy (slack | email | friend | other),
-  // asked once in the login flow. Mirrored to Airtable with the user row.
   discoverySource String?
-  // Free text when discoverySource is "other".
   discoveryDetail String?
   email         String?   @unique
-  // Hackatime project names this user has already claimed across projects.
   hackatimeClaims ProjectHackatimeClaim[]
   emailVerified DateTime?
   image         String?
@@ -89,8 +82,6 @@ model User {
   hackatimeUid            String?   @unique
   hackatimeLinkedAt       DateTime?
   hackatimeTokenEncrypted String?
-  // GitHub handle from the Hackatime profile at link time. Read-only, and only
-  // used for the Unified submission push.
   hackatimeGithubUsername String?
 
   lapseUid            String?   @unique
@@ -99,9 +90,6 @@ model User {
 
   creditsBalance Int @default(0)
 
-  // HCA identity claims captured at sign-in (sessions are JWT; provider
-  // tokens are never persisted). Source of truth for Unified submission.
-  // Null until the user re-authenticates with the widened scopes.
   firstName           String?
   lastName            String?
   birthdate           DateTime?
@@ -138,7 +126,6 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // The admin users list orders by createdAt; the overview counts by role.
   @@index([createdAt])
   @@index([role])
 }
@@ -217,8 +204,8 @@ model YSWS {
   name            String
   slug            String    @unique
   apiKeyHash      String?   @unique
-  apiKeyPrefix    String?   @unique // First 8 chars for fast lookup
-  apiKeyDisplay   String? // Last 4 chars for display only
+  apiKeyPrefix    String?   @unique
+  apiKeyDisplay   String?
   apiKeyExpiresAt DateTime?
   apiKeyScopes    String[]  @default(["orders:read", "orders:write"])
   apiKeyLastUsed  DateTime?
@@ -264,25 +251,12 @@ model PassportOrder {
   recipientUserId String?
   createdFrom     String
 
-  // Set when this order came from a shop purchase. Without it a refund of the
-  // shop order returned the credits while leaving the passport queued for
-  // fulfilment, and the buyer permanently blocked from buying another.
   shopOrderId String?
 
   recipientName  String?
   recipientEmail String?
-  // magic-link token: `recipientToken` holds the AES-GCM ciphertext (needed to
-  // rebuild /track & /recipient URLs at email time); lookups go through
-  // `recipientTokenHash` (SHA-256) so a DB dump yields no working link.
   recipientToken     String?
   recipientTokenHash String?   @unique
-  // Expiry for the /track and /recipient magic links. The token is the ONLY
-  // thing authorising those pages, which render the recipient's decrypted
-  // address, date of birth, emergency contact and photo -- so an unbounded
-  // token is a permanent bearer URL for PII, and one that travels in a URL
-  // path (browser history, proxy access logs, Referer on outbound links).
-  // Previously the only thing bounding it was incidental: the order leaving
-  // AWAITING_RECIPIENT_DETAILS, or the 6-month retention sweep.
   recipientTokenExpiresAt DateTime?
   archivedAt         DateTime?
 
@@ -322,7 +296,7 @@ model PassportRecipient {
   city             String?
   stateProvince    String?
   postalCode       String?
-  country          String? // ISO 3166-1 alpha-2
+  country          String?
   dateOfBirth      DateTime?
   emergencyContact String?
   photoUrl         String?
@@ -406,8 +380,6 @@ model AuditLog {
   createdAt   DateTime  @default(now())
 
   @@index([entityType, entityId, createdAt])
-  // The activity feed orders by createdAt and retention range-deletes on it;
-  // the composite index above cannot serve either.
   @@index([createdAt])
 }
 
@@ -416,7 +388,7 @@ model EmailDelivery {
   orderId        String?
   recipientEmail String
   eventType      EventType
-  status         String // "sent" | "failed" | "retrying" | "pending"
+  status         String
   attempts       Int       @default(0)
   lastAttemptAt  DateTime?
   sentAt         DateTime?
@@ -427,26 +399,9 @@ model EmailDelivery {
   @@index([eventType])
   @@index([createdAt])
   @@index([status, createdAt])
-  // One shipment/delivery notice per order. The dedupe was previously a
-  // findFirst in application code with nothing at the database level, so two
-  // concurrent order transitions could each create a row and send twice.
-  // Nullable orderId means non-order emails are unconstrained (Postgres treats
-  // NULLs as distinct), which is what we want.
   @@unique([orderId, eventType])
 }
 
-/// One row per (user, Hackatime project name) a Project claims.
-///
-/// The "one Hackatime project per Embassy project" rule used to be enforced by
-/// an unlocked read-then-write (a findFirst, then a separate create) with only a
-/// NON-unique GIN index behind it. Two concurrent creates both passed the check,
-/// so one Hackatime name could back two projects -- and because cumulative
-/// tracked seconds are the only input to the leaderboard and to raffle ticket
-/// weights, double-counting a name is direct control of raffle odds.
-///
-/// A unique constraint makes the invariant atomic regardless of application
-/// bug or race. The advisory lock in lib/submission-accounting.ts remains as a
-/// friendly-error path; this is the backstop that actually holds.
 model ProjectHackatimeClaim {
   id        String   @id @default(cuid())
   userId    String
@@ -494,36 +449,16 @@ model Submission {
   ariLastSyncAt   DateTime?
   ariSendError    String?
 
-  // The hours Ari's reviewer actually approved, when they differ from the
-  // Hackatime total we snapshotted at submit time.
-  //
-  // Deliberately NOT overwriting hackatimeHours with this: that column is
-  // Hackatime's cumulative figure written verbatim, so it is the record of what
-  // upstream said rather than of what someone decided. Overwriting it would
-  // destroy the discrepancy that makes a deflated award auditable -- and it is
-  // also the number pushed to Unified YSWS, so it has to stay the honest one.
-  // Kept nullable: deliveries predating this, and any approval that arrives
-  // without a figure, leave it null and callers fall back to hackatimeHours.
   ariApprovedHours Float?
 
-  // Unified YSWS handoff: Embassy creates the row in the YSWS Project
-  // Submission table on ACCEPTED; a human-run automation forwards it.
-  // The checkbox is never set by Embassy.
   unifiedAirtableRecordId String?
   unifiedError            String?
   unifiedSentAt           DateTime?
-  // Compare-and-set token guarding the Unified create. Null means "not
-  // claimed". A push claims the row (this set to a timestamp) before POSTing to
-  // Airtable and clears it afterwards, so the webhook and an operator running
-  // `push:unified` at the same moment cannot both create a record. Clearing it
-  // on failure is what keeps a retry possible.
   unifiedClaimedAt DateTime?
 
   reviewer           User?               @relation("ReviewedSubmissions", fields: [reviewedById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
 
-  // Immutable accounting identity. Null means legacy/unknown; never infer it
-  // from a mutable Project when deciding whether time can be rewarded.
   hackatimeSourceUid       String?
   hackatimeSourceProjects  String[] @default([])
   hackatimeSourceStartDate String?
@@ -537,7 +472,6 @@ model Submission {
   @@index([projectId])
   @@index([hackatimeSourceUid])
   @@index([hackatimeSourceProjects], type: Gin)
-  // assertSubmissionCanBeCreated filters on both together.
   @@index([userId, status])
 }
 
@@ -563,27 +497,19 @@ model Project {
   githubUrl        String?
   demoUrl          String?
   hackatimeProjects String[] @default([])
-  // Unique (userId, name) claims backing the one-name-per-project rule.
   hackatimeClaims  ProjectHackatimeClaim[]
   aiDeclaration    String?
   thumbnailUrl     String?
 
-  // Immutable source for journal-gated time capture.
   journalSourceUid       String?
   journalSourceProject   String?
   journalSourceStartDate String?
 
-  // Admin review hold. A flagged project is never forwarded to Ari and its
-  // pending submissions stay undecided until an admin clears the flag — it is a
-  // hold, not a rejection, so no status is written here.
   flaggedAt       DateTime?
   flaggedReason   String?
   flaggedById     String?
   flaggedBy       User?     @relation("ProjectFlaggedBy", fields: [flaggedById], references: [id], onDelete: SetNull)
 
-  // Double-dip: an approved entry in another YSWS programme sharing this
-  // project's repo or demo URL. Recorded, never used to hard-block — an admin
-  // decides. Refreshed on each submission attempt.
   doubleDipYsws      String?
   doubleDipMatchedOn String?
   doubleDipCheckedAt DateTime?
@@ -597,10 +523,6 @@ model Project {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
-  // Queried with `hasSome` on every create/update to stop two projects
-  // claiming the same Hackatime name. Created by
-  // 20261002020000_project_flag_and_double_dip; declared here so `migrate dev`
-  // does not try to drop it.
   @@index([flaggedAt])
   @@index([hackatimeProjects], type: Gin)
 }
@@ -613,22 +535,15 @@ model RaffleDraw {
   createdById String
   createdBy   User   @relation("RaffleDrawsCreated", fields: [createdById], references: [id], onDelete: Restrict)
 
-  // Snapshot of the draw: [{ userId, name, tickets }]. Names are frozen here
-  // so renaming later can't rewrite history, and the ticket counts make the
-  // draw auditable after the fact.
   entries      Json
   totalTickets Int
 
   winnerId      String?
   winner        User?   @relation("RaffleDrawsWon", fields: [winnerId], references: [id], onDelete: SetNull)
-  // Frozen at draw time (displayName snapshot); the live User row may change.
   winnerName    String
   winnerTickets Int
-  // 1-based position of the winning ticket in the draw order.
   winningTicket Int
 
-  // Null until an admin verifies the winner and publishes: only published
-  // draws appear on the leaderboard page.
   publishedAt DateTime?
 
   @@index([publishedAt])
@@ -642,13 +557,7 @@ model JournalEntry {
   entryDate DateTime
   projectId String?
   imageUrls String[] @default([])
-  // Attached Lapse timelapse IDs + frozen review snapshot (URLs/thumbnails).
   lapseIds String[] @default([])
-  // Seconds of Hackatime time this entry claimed: the delta between the
-  // project's tracked total and the sum of earlier claims on that project.
-  // Null means no measurement was possible (legacy entry, unlinked Hackatime,
-  // or a failed read); never infer a duration from it, and never let it
-  // subtract from a later claim.
   capturedSeconds Int?
   lapseEvidence Json?
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -659,8 +568,6 @@ model JournalEntry {
 
   @@index([userId])
   @@index([projectId])
-  // querySecondsByUserDay() groups the whole table by day on every leaderboard
-  // view and raffle draw; neither of the indexes above can serve that.
   @@index([entryDate])
 }
 
@@ -674,7 +581,7 @@ enum CreditTransactionType {
 model CreditTransaction {
   id           String                @id @default(cuid())
   userId       String
-  amount       Int // + earn, - spend
+  amount       Int
   type         CreditTransactionType
   submissionId String?
   shopOrderId  String?
@@ -697,8 +604,8 @@ model ShopItem {
   imageUrl    String?
   price       Int
   category    String?
-  stock       Int? // null or -1 = unlimited
-  maxPerUser  Int         @default(-1) // -1 = unlimited
+  stock       Int?
+  maxPerUser  Int         @default(-1)
   isActive    Boolean     @default(true)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
@@ -718,12 +625,7 @@ model ShopOrder {
   quantity     Int             @default(1)
   creditsSpent Int
   status       ShopOrderStatus @default(PENDING)
-  // What the buyer typed at checkout, if anything.
   note         String?
-  // Admin-side fulfilment record. `fulfillmentNote` carries the delivery
-  // pointer that makes the order resolvable later — a grant link, a tracking
-  // URL, or where the prize was handed over. Kept separate from `note` so a
-  // buyer's text never masquerades as an admin's.
   fulfillmentNote  String?
   fulfilledAt      DateTime?
   fulfilledById    String?
@@ -746,17 +648,6 @@ model ShopOrder {
   @@index([batchId])
 }
 
-/// Named piles of orders for a post-office / pick-and-pack run.
-///
-/// Two tables here were created by migration but then dropped from this schema,
-/// while live code kept querying them through raw SQL in `lib/order-batches.ts`.
-/// That is the worst possible combination: Prisma believed the tables did not
-/// exist, so the next `migrate dev` emitted `DROP TABLE "OrderBatch"` and
-/// `DROP TABLE "OrderBatchPassport"` -- destroying every batch, including the
-/// passport batches the fulfilment run depends on. The gap was invisible because
-/// the raw SQL kept working against the tables that were still really there.
-///
-/// Declared here so Prisma owns them again. See DECISIONS.md.
 model OrderBatch {
   id        String   @id @default(cuid())
   name      String   @unique
@@ -769,14 +660,6 @@ model OrderBatch {
   @@map("OrderBatch")
 }
 
-/// Join table so a batch can be created or emptied without touching the orders
-/// themselves -- an order's own state is the record of what happened to it.
-///
-/// `orderId` points at `PassportOrder` but carries **no foreign key**, matching
-/// what the migration actually built. Left that way deliberately: adding the FK
-/// now would mean a PassportOrder delete could start failing on a constraint
-/// that no code expects, and the batch membership is disposable. The index is
-/// what makes the "which batch is this order in" lookup cheap.
 model OrderBatchPassport {
   batchId String
   orderId String

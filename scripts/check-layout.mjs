@@ -1,17 +1,3 @@
-/**
- * Layout verification for the Embassy landing page.
- *
- * Runs a headless browser over the page at three widths, saves full-page
- * screenshots, and asserts the invariants that are invisible in a screenshot:
- * no horizontal overflow, nothing clipped inside its own box, sibling cards in
- * a row sharing a top edge and a height, and no text under the 14px floor.
- *
- * Elements opt in with attributes, so this only checks what a step built:
- *   [data-check]        a card/tile/row: its own content must fit inside it
- *   [data-check-group]  a container whose children are siblings to compare
- *
- * Usage:  node scripts/check-layout.mjs [--step=1] [--url=http://127.0.0.1:3000/]
- */
 import { chromium } from "playwright-core";
 import { mkdir } from "node:fs/promises";
 
@@ -37,7 +23,6 @@ const fail = (w, msg) => {
 };
 const pass = (w, msg) => console.log(`  PASS [${w}] ${msg}`);
 
-/** Runs inside the page. Returns every failed check as a plain object. */
 const AUDIT = () => {
   const problems = [];
   const label = (el) => {
@@ -51,11 +36,9 @@ const AUDIT = () => {
     return r.width > 0 && r.height > 0;
   };
 
-  // (b) horizontal overflow
   const de = document.documentElement;
   const overflow = de.scrollWidth - de.clientWidth;
   if (overflow > 0) {
-    // Name the widest offender so the failure is actionable.
     let worst = null;
     for (const el of document.querySelectorAll("body *")) {
       const r = el.getBoundingClientRect();
@@ -69,9 +52,6 @@ const AUDIT = () => {
     });
   }
 
-  // (c) [data-check]: content fits inside its own box.
-  // Absolutely positioned descendants (tooltips, tags) are exempt: they are
-  // allowed to overflow visually and never affect in-flow layout.
   const isAbs = (el) => {
     const p = getComputedStyle(el).position;
     return p === "absolute" || p === "fixed";
@@ -85,12 +65,10 @@ const AUDIT = () => {
         detail: `${s} scrollHeight ${el.scrollHeight} > clientHeight ${el.clientHeight}`,
       });
     }
-    // No in-flow child's box may stick out of the parent's, on any side.
     const p = el.getBoundingClientRect();
     for (const child of el.children) {
       if (!visible(child) || isAbs(child)) continue;
       const c = child.getBoundingClientRect();
-      // 1px tolerance: sub-pixel layout is normal, not a bug.
       if (
         c.bottom > p.bottom + 1 ||
         c.top < p.top - 1 ||
@@ -106,13 +84,11 @@ const AUDIT = () => {
     }
   }
 
-  // (d) [data-check-group]: siblings share a top and a height, and never overlap
   for (const group of document.querySelectorAll("[data-check-group]")) {
     const g = label(group);
     const kids = [...group.children].filter(visible);
     if (kids.length < 2) continue;
     const boxes = kids.map((k) => ({ k, r: k.getBoundingClientRect() }));
-    // Bucket by top edge (~1px) to find the rows.
     const rows = [];
     for (const b of boxes) {
       const row = rows.find((r) => Math.abs(r.top - b.r.top) <= 1);
@@ -138,7 +114,6 @@ const AUDIT = () => {
         });
       }
     }
-    // Overlap check across the whole group.
     for (let i = 0; i < boxes.length; i++) {
       for (let j = i + 1; j < boxes.length; j++) {
         const a = boxes[i].r;
@@ -155,15 +130,13 @@ const AUDIT = () => {
     }
   }
 
-  // (e) nothing visible below 14px (aria-hidden decoration excluded)
   for (const el of document.querySelectorAll(".rw-root *, .rw-foot *")) {
     if (!visible(el)) continue;
     if (el.closest('[aria-hidden="true"]')) continue;
-    if (el.children.length > 0) continue; // leaf nodes only
+    if (el.children.length > 0) continue;
     const text = (el.textContent ?? "").trim();
     if (!text) continue;
     const size = parseFloat(getComputedStyle(el).fontSize);
-    // The "?" glyph is explicitly allowed to be 12px.
     if (el.closest("[data-allow-small]")) continue;
     if (size < 14) {
       problems.push({
@@ -191,8 +164,6 @@ for (const width of WIDTHS) {
   page.on("pageerror", (e) => consoleErrors.push(String(e)));
 
   await page.goto(URL, { waitUntil: "networkidle", timeout: 60000 });
-  // Let the scroll-reveal observer settle so hidden elements are not
-  // measured mid-transition.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(900);
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -204,8 +175,6 @@ for (const width of WIDTHS) {
 
   const { problems, checked } = await page.evaluate(AUDIT);
 
-  // Rework-specific measurements: fitText widths, hero/passport separation,
-  // shop record integrity, and contrast of the four critical pairs.
   const extra = await page.evaluate(() => {
     const out = { fit: [], contrast: [], shop: [], intersect: null };
     const lum = (rgb) => {
@@ -221,7 +190,6 @@ for (const width of WIDTHS) {
       const b = lum(bg);
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
-    // (5) fitText: wordmark width within 1% of its container.
     for (const sel of [".rw-hero__word .rw-fit", ".rw-foot__word"]) {
       const el = document.querySelector(sel);
       if (!el) {
@@ -234,7 +202,6 @@ for (const width of WIDTHS) {
       const diff = Math.abs(textW - contW) / contW;
       out.fit.push({ sel, ok: diff <= 0.01, detail: `text=${textW}px container=${contW}px diff=${(diff * 100).toFixed(2)}%` });
     }
-    // (7) hero wordmark and passport must not intersect.
     const word = document.querySelector(".rw-hero__word");
     const art = document.querySelector(".rw-hero__art img");
     if (word && art) {
@@ -244,14 +211,12 @@ for (const width of WIDTHS) {
       const iy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
       out.intersect = { ok: !(ix > 1 && iy > 1), detail: `overlap=${Math.max(0, Math.round(ix))}x${Math.max(0, Math.round(iy))}px` };
     }
-    // (8) shop: every card's name/image/price from one record.
     for (const card of document.querySelectorAll(".rw-card")) {
       const name = card.querySelector(".rw-card__name")?.textContent?.trim() ?? "";
       const price = card.querySelector(".rw-card__price b")?.textContent?.trim() ?? "";
       const img = card.querySelector(".rw-card__media img");
       const hasImg = !!img;
       const initialsEl = card.querySelector(".rw-card__initials");
-      // Next rewrites src to /_next/image?url=...: compare the url param.
       let renderedImg = "initials";
       if (hasImg) {
         try {
@@ -274,7 +239,6 @@ for (const width of WIDTHS) {
             : card.dataset.img === "initials" && !!initialsEl),
       });
     }
-    // Opaque background: walk up past transparent layers to the section tone.
     const opaqueBg = (el) => {
       let n = el;
       while (n && n !== document.documentElement) {
@@ -289,7 +253,6 @@ for (const width of WIDTHS) {
       }
       return "rgb(255, 255, 255)";
     };
-    // (6) contrast pairs: [fg selector, bg selector, min ratio, label].
     const pairs = [
       [".rw-marquee__run span", ".rw-marquee", 4.5, "navy-on-yellow marquee"],
       [".rw-hero__stat-num", ".rw-hero", 4.5, "yellow-on-navy stat"],

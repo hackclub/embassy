@@ -22,8 +22,6 @@ if (mode === "retention") {
   mock.module("../../lib/prisma", () => ({ prisma }));
   const { runRetentionPurge } = await import("../../lib/services/retention");
   expect(await runRetentionPurge()).toEqual({ auditPurged: 3, emailPurged: 4, recipientPiiScrubbed: 2 });
-  // One statement is the atomic boundary: no token/hash or child updates may
-  // escape it, and eligibility must be checked while locking the order rows.
   expect(statements).toHaveLength(1);
   const { sql, values } = statements[0]!;
   expect(values.some((value) => value instanceof Date)).toBe(true);
@@ -33,8 +31,6 @@ if (mode === "retention") {
   expect(sql).toContain("'DELIVERED', 'CANCELLED', 'ERROR'");
   expect(sql).toMatch(/LIMIT 1000/i);
   expect(sql).toContain('o."recipientTokenHash" IS NOT NULL');
-  // Some order entry points store the recipient identity in the creator link.
-  // It must make otherwise-anonymised orders eligible and be cleared atomically.
   expect(sql).toContain('o."createdByUserId" IS NOT NULL');
   expect(sql).toContain('"createdByUserId" = NULL');
   expect(sql).toContain('FROM "PassportRecipient"');

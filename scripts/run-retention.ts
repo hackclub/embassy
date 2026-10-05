@@ -1,18 +1,8 @@
 #!/usr/bin/env bun
-// usage:
-//   bun run retention            (dry run — the default; deletes nothing)
-//   bun run retention --apply    (actually purge)
-//
-// Dry run by default because every delete here is irreversible and there is no
-// archive: a mistyped RETENTION_*_MONTHS used to be able to empty the audit
-// trail in one scheduled run. Preview first, then commit with --apply.
 
 import { previewRetentionPurge, runRetentionPurge } from "../lib/services/retention";
 import { prisma } from "../lib/prisma";
 
-// Reject anything unrecognised rather than ignore it: a typo like `--aplly`
-// must not read as "no --apply" and quietly do nothing on the one path that
-// does mutate. Only --apply is accepted.
 const args = process.argv.slice(2);
 const unknown = args.filter((arg) => arg !== "--apply");
 if (unknown.length > 0) {
@@ -28,8 +18,6 @@ const apply = args.includes("--apply");
 
 try {
   if (!apply) {
-    // Printed before the first query so the banner is on the record even if the
-    // database is unreachable and the run aborts: nothing was deleted.
     console.log("retention: DRY RUN — nothing was deleted. Re-run with --apply to purge.");
     const plan = await previewRetentionPurge();
     console.log(

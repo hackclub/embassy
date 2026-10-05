@@ -1,17 +1,5 @@
 #!/usr/bin/env bun
 
-/**
- * Fills the admin fulfillment queue with realistic orders so the page can be
- * exercised end to end: ageing pending orders, a mix of statuses, multi-unit
- * orders, and buyers that repeat.
- *
- * Re-running is safe. Every row this script writes is tagged with
- * SEED_MARKER in its note, and tagged rows are cleared first.
- *
- *   bun scripts/seed-fulfillment.ts
- *   bun scripts/seed-fulfillment.ts --reset   # also drop the test catalogue
- */
-
 import { PrismaClient } from "../generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
@@ -48,9 +36,7 @@ const ITEMS = [
   { name: "Soldering Iron", category: "tech", price: 120, stock: 4 },
 ];
 
-/** Days-ago offset pairs [buyerIndex, itemIndex, quantity, daysAgo, status]. */
 const ORDERS: [number, number, number, number, "PENDING" | "FULFILLED" | "CANCELLED"][] = [
-  // A long tail of pending work so the queue reads like a real backlog.
   [0, 2, 1, 21, "PENDING"],
   [4, 5, 1, 17, "PENDING"],
   [2, 0, 4, 14, "PENDING"],
@@ -66,8 +52,6 @@ const ORDERS: [number, number, number, number, "PENDING" | "FULFILLED" | "CANCEL
   [2, 2, 1, 1, "PENDING"],
   [3, 0, 3, 1, "PENDING"],
   [1, 1, 1, 0, "PENDING"],
-
-  // Recently handled, so the "fulfilled"/"cancelled" filters have rows.
   [4, 2, 1, 8, "FULFILLED"],
   [0, 0, 2, 7, "FULFILLED"],
   [2, 1, 1, 6, "FULFILLED"],
@@ -84,9 +68,6 @@ const ORDERS: [number, number, number, number, "PENDING" | "FULFILLED" | "CANCEL
 async function main() {
   console.log("Seeding fulfillment queue...");
 
-  // Clear previously seeded orders, unwinding exactly what the create pass did:
-  // PENDING/FULFILLED rows still hold the buyer's credits and the item's stock,
-  // while CANCELLED rows were already refunded and restocked (net zero).
   const tagged = await prisma.shopOrder.findMany({
     where: { note: { startsWith: SEED_MARKER } },
     select: {
@@ -144,8 +125,6 @@ async function main() {
         creditsBalance: buyer.credits,
       },
     });
-    // Top up rather than reset: the delete pass above already returned prior
-    // spends, so this only ever grants the intended opening balance.
     await prisma.user.update({
       where: { id: user.id },
       data: { creditsBalance: buyer.credits },
@@ -191,8 +170,6 @@ async function main() {
       },
     });
 
-    // Mirror the ledger a real purchase writes, so cancelling one of these
-    // through the admin panel refunds exactly like a live order.
     await prisma.creditTransaction.create({
       data: {
         userId: user.id,

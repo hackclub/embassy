@@ -59,8 +59,6 @@ function DropdownMenuLabel({
 }: MenuPrimitive.GroupLabel.Props & {
   inset?: boolean
 }) {
-  // Base UI requires GroupLabel inside a Group (or RadioGroup) context, so the
-  // wrapper owns that contract for every call site.
   return (
     <MenuPrimitive.Group data-slot="dropdown-menu-group">
       <MenuPrimitive.GroupLabel

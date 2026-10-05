@@ -2,24 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// Every app/api route must authenticate its callers, or be an explicitly
-// documented exception below. proxy.ts only redirects *pages* — it does not
-// 401 unknown API routes — so a new route that forgets auth would be silently
-// public. This test fails CI until the author adds auth or documents why the
-// route is public.
-
 const API_ROOT = join(import.meta.dir, "..", "app", "api");
 
-// Substrings that count as authentication. Keep tight: rate limiting alone is
-// not authentication (see the feedback exception below).
 const AUTH_MARKERS = [
-  "getCurrentUser", // session auth (also matches getCurrentUserWithRole)
-  "createHandler", // Ari webhook HMAC verification
-  "getServerSession", // Auth.js session
-  "timingSafeEqual", // constant-time key/secret comparison
+  "getCurrentUser",
+  "createHandler",
+  "getServerSession",
+  "timingSafeEqual",
 ];
 
-// route dir (relative to app/api, without /route.ts) -> why it is public.
 const KNOWN_PUBLIC: Record<string, string> = {
   "auth/[...nextauth]": "Auth.js-owned signin/signout handlers",
   logout:

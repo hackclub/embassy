@@ -1,6 +1,5 @@
 import { expect, mock } from "bun:test";
 import { NextRequest } from "next/server";
-// Real auth loads Prisma; this fixture tests only the proxy header boundary.
 mock.module("../../auth", () => ({ auth: async () => null }));
 mock.module("../../lib/bypass", () => ({ isAuthBypassEnabled: () => false }));
 const { proxy } = await import("../../proxy");
@@ -11,8 +10,6 @@ const request = () => new NextRequest("http://localhost/", {
 });
 const response = await proxy(request());
 const report = response.headers.get("content-security-policy-report-only");
-// The nonce policy is now enforced, not merely reported. It still contains
-// `frame-ancestors 'none'`, so this is a strict superset of the old baseline.
 const enforced = response.headers.get("content-security-policy");
 expect(enforced).toBe(report);
 expect(enforced).toContain("'strict-dynamic'");

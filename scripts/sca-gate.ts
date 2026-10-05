@@ -1,22 +1,3 @@
-/**
- * Software Composition Analysis gate.
- *
- * Why this exists instead of a bare `bun audit`: `bun audit` exits non-zero for
- * ANY advisory it cannot help with, including ones where no patched version has
- * ever been published. Wiring that straight into CI produces a gate that is red
- * forever and therefore gets ignored or blanket-disabled with `|| true` -- which
- * is worse than no gate, because it looks like coverage.
- *
- * So: fail on everything actionable, and for the remainder require an explicit
- * entry below carrying a reason and a review date. An unfixable advisory is a
- * decision someone has to make and write down, not something CI silently
- * tolerates forever.
- *
- * Exits non-zero when an actionable advisory is at or above the threshold.
- *
- *   bun scripts/sca-gate.ts [--level high] [--json]
- */
-
 import { spawnSync } from "node:child_process";
 
 type Advisory = {
@@ -36,20 +17,10 @@ const SEVERITY_RANK: Record<string, number> = {
   critical: 4,
 };
 
-/**
- * Advisories we accept, with the reasoning that has to survive review.
- *
- * Keep entries minimal. Each one is a claim that "we looked and there is
- * nothing to upgrade to"; if a fix appears, delete the entry and let the gate
- * do its job.
- */
 const ACCEPTED_UNFIXABLE: Record<
   string,
   { reason: string; reviewed: string; scope: string }
 > = {
-  // Keys are upper-cased on lookup: GHSA ids are canonically mixed-case but
-  // case-insensitive, and normalising both sides avoids a silent mismatch that
-  // would make an accepted advisory look actionable.
   "GHSA-VFJ7-8CJW-P6XM": {
     reason:
       "braces 3.0.3 is the latest published version, so no upgrade closes this. Reachable only through fast-glob > micromatch, which runs at BUILD/LINT time on glob patterns that come from this repo, never from user input and never in the production runtime closure. It is CWE-674 stack exhaustion (availability), triggered by an attacker-controlled glob pattern -- there is none here.",
@@ -73,9 +44,6 @@ if (res.error) {
   process.exit(1);
 }
 
-// `bun audit --json` exits non-zero when it finds anything, which is expected
-// here: the point of this script is to interpret the result, not be stopped by
-// it. A hard failure to produce JSON is not expected, though.
 let report: Record<string, Advisory[]>;
 try {
   report = JSON.parse(res.stdout || "{}");
@@ -114,7 +82,6 @@ for (const { pkg, advisory, meta } of accepted) {
   console.warn(`  reviewed: ${meta.reviewed}`);
 }
 
-// Below-threshold advisories are reported but never block, so they stay visible.
 const informational = actionable.filter(
   (e) => (SEVERITY_RANK[e.advisory.severity] ?? 0) < minRank,
 );

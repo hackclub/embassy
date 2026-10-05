@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 
-// Module mocks replace process-wide state, so the fixture runs in its own
-// process (the same reason tests/org-order-security.test.ts does).
 test("passport batch tools are org-scoped", async () => {
   const child = Bun.spawn(
     [

@@ -1,4 +1,3 @@
-// Opt-in integration checks. Only the dedicated disposable database is allowed.
 import assert from "node:assert/strict";
 import { readdir } from "node:fs/promises";
 import { Pool } from "pg";
@@ -23,7 +22,6 @@ try {
     const ysws = await prisma.ySWS.create({ data: { name: "Integration", slug: "integration", orgId: org.id } });
     const old = new Date("2020-01-01");
     const recipient = await prisma.user.create({ data: { email: "recipient@example.test" } });
-    // No other PII or children: the creator link alone must qualify for purge.
     const linkOnly = await prisma.passportOrder.create({ data: {
       orgId: org.id, yswsId: ysws.id, totalQuantity: 1, currentState: "CANCELLED", createdFrom: "test", updatedAt: old,
       createdByUserId: recipient.id,

@@ -1,8 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
 
-// Each fixture has its own module registry. Prisma/Sentry mocks cannot leak to
-// unrelated suites and no real database, Redis or telemetry client is loaded.
 describe("defensive security integration", () => {
   for (const mode of ["retention", "sentry"]) {
     it(`${mode} uses the safe boundary`, async () => {

@@ -6,15 +6,6 @@ import {
   readBoundState,
 } from "../lib/hackatime";
 
-// CI guard for the `allowDangerousEmailAccountLinking` invariant.
-//
-// That flag makes Auth.js attach a provider identity to an existing `User` row
-// purely on a matching email. With one provider that is safe (the row was
-// created by that same verified provider). The moment a second provider is
-// added, every sign-in becomes an account-takeover oracle for any email the new
-// provider asserts, so this test has to fail on the same commit that adds one —
-// forcing the author through the steps in the comment above the flag.
-
 describe("auth provider invariant", () => {
   test("hackclub is the only configured provider", () => {
     expect(authProviders.length).toBe(1);
@@ -25,8 +16,6 @@ describe("auth provider invariant", () => {
     for (const provider of authProviders) {
       const linking = (provider as { allowDangerousEmailAccountLinking?: boolean })
         .allowDangerousEmailAccountLinking;
-      // Left on only for the single hackclub provider; a second provider must
-      // have it deleted (and an explicit, audited link flow in its place).
       expect(linking === true ? provider.id : true).toBe("hackclub");
     }
   });
@@ -46,8 +35,6 @@ describe("OAuth state is bound to the initiating user", () => {
   });
 
   test("a cookie minted for another maker still parses, but does not match", () => {
-    // The point of the binding: the stale cookie is well-formed, so the
-    // callback must compare the embedded id, not just the state.
     const state = newOAuthState();
     const stale = readBoundState(bindStateToUser("user-a", state));
     expect(stale?.userId).toBe("user-a");

@@ -2,24 +2,6 @@ import { mock } from "bun:test";
 import assert from "node:assert/strict";
 import type { Role } from "../../generated/prisma/enums";
 
-/**
- * Cross-org checks for the passport batch tools.
- *
- * `batchId` and the order ids are FormData, so every batch query has to carry
- * the org predicate itself. Before this was fixed, the actions gated on role
- * only and the queries joined OrderBatchPassport -> PassportOrder with no
- * `orgId` filter at all, which let an ADMIN who administers one org export any
- * org's recipient emails and drive its orders around the single-order
- * `requireOrderAccess` check.
- *
- * There is no database here, so this fixture emulates the one predicate that
- * matters. It does *not* re-implement the check — it reads the bound parameters
- * out of the SQL that `scopeFragment` produced and applies Postgres' semantics
- * to them, so the assertions below are about the real query text and the real
- * values. What this cannot prove is that Postgres parses the fragment the way
- * the emulation assumes; that needs a live DB and is called out in the report.
- */
-
 const ORG_A = "org-alpha";
 const ORG_B = "org-beta";
 
@@ -83,8 +65,6 @@ function reset() {
   statements = [];
 }
 
-// --- a very small `$queryRaw` -----------------------------------------------
-
 type Sql = { strings: string[]; values: unknown[] };
 
 function isSql(value: unknown): value is Sql {
@@ -96,7 +76,6 @@ function isSql(value: unknown): value is Sql {
   );
 }
 
-/** Inline nested `Prisma.sql` fragments, renumbering their placeholders. */
 function flatten(
   strings: readonly string[],
   values: readonly unknown[],
@@ -122,13 +101,6 @@ function flatten(
   return { sql, values: bound };
 }
 
-/**
- * Read the org scope back out of the SQL `scopeFragment` produced.
- *
- * Deliberately parses the fragment rather than taking `orgs` from the caller:
- * a test that reuses the same value it fed in proves nothing about whether the
- * query carries it.
- */
 function scopeOf(sql: string, values: unknown[]) {
   const flag = sql.match(/\$(\d+)::boolean/);
   assert.ok(flag, `expected a boolean scope flag in: ${sql}`);
@@ -141,7 +113,6 @@ function scopeOf(sql: string, values: unknown[]) {
   return { unrestricted, orgs };
 }
 
-/** `NOT (...)` inverts the scope, which is how the delete guard finds foreigners. */
 function scopeNegated(sql: string) {
   return /AND NOT \(/.test(sql);
 }
@@ -164,7 +135,6 @@ const prisma = {
     statements.push(sql);
 
     if (sql.includes('SELECT "id" FROM "PassportOrder"')) {
-      // createPassportBatch: the ids being asked about, then the scope.
       const asked = values[0] as string[];
       return visible(
         orders.filter((o) => asked.includes(o.id)),
@@ -262,7 +232,6 @@ mock.module("../../lib/bypass", () => ({
 mock.module("../../lib/org", () => ({
   getCurrentUserWithRole: async () => ({ id: "actor-1", role }),
   hasRole: (actual: Role, required: Role) => RANK.indexOf(actual) >= RANK.indexOf(required),
-  // Mirrors lib/org.ts: identity data is SUPERADMIN-only, narrower than ADMIN.
   hasPIIAccess: (actual: Role) => RANK.indexOf(actual) >= RANK.indexOf("SUPERADMIN"),
   isOrgMember: async (userId: string, orgId: string) => memberships.includes(orgId),
   ROLE_RANK: { PARTICIPANT: 0, ORGANIZER: 1, ADMIN: 2, SUPERADMIN: 3 },
@@ -316,13 +285,10 @@ async function check(name: string, run: () => Promise<void>) {
 
 const batch = { batchId: "batch-b" };
 
-// --- the finding ------------------------------------------------------------
-
 await check("an org-A admin cannot export an org-B batch's emails", async () => {
   const result = await exportBatchEmailsAction(undefined, form(batch));
   assert.ok(result.error, "expected a refusal");
   assert.equal(result.csv, undefined, "a CSV left the app");
-  // An out-of-scope batch must be indistinguishable from an empty one.
   assert.ok(!/beta-one@example\.test/.test(JSON.stringify(result)));
   assert.deepEqual(audits, [], "a denied export was logged as if it happened");
 });
@@ -367,8 +333,6 @@ await check("an admin with no orgs is scoped to nothing", async () => {
   assert.deepEqual(audits, []);
 });
 
-// --- the happy path is unchanged -------------------------------------------
-
 await check("an org-A admin still works on their own batch", async () => {
   const exported = await exportBatchEmailsAction(undefined, form({ batchId: "batch-a" }));
   assert.ok(exported.csv, JSON.stringify(exported));
@@ -394,8 +358,6 @@ await check("an org-A admin still works on their own batch", async () => {
     form({ orderId: ["order-a1"], batchName: "apple-orange-2" }),
   );
   assert.ok(created?.ok, JSON.stringify(created));
-  // A batch is one pile: re-filing moves the order, it does not delete the old
-  // batch, and order-a2 is still in it.
   assert.deepEqual(batchMembers.get("batch-a"), ["order-a2"]);
   assert.equal(
     [...batchNames.values()].filter((n) => n === "apple-orange-2").length,
@@ -406,14 +368,11 @@ await check("an org-A admin still works on their own batch", async () => {
   assert.ok(!batchNames.has("batch-a"));
 });
 
-// --- SUPERADMIN keeps unrestricted reach -----------------------------------
-
 await check("a superadmin still reaches every org", async () => {
   role = "SUPERADMIN";
   const exported = await exportBatchEmailsAction(undefined, form(batch));
   assert.ok(exported.csv, JSON.stringify(exported));
   assert.ok(exported.csv!.includes("beta-one@example.test"));
-  // SUPERADMIN is the only tier that sees the legal name column.
   assert.ok(exported.csv!.includes("beta-one@example.test,Beta One"));
   assert.deepEqual(audits[0]!.afterValue, { rowCount: 1, includedRecipientNames: true });
 
@@ -450,11 +409,7 @@ await check("only a superadmin may still cancel a batch", async () => {
   assert.ok(allowed?.ok, JSON.stringify(allowed));
 });
 
-// --- the predicate itself ---------------------------------------------------
-
 await check("every scoped query binds the org ids instead of inlining them", async () => {
-  // A string-built fragment would put an org id in the SQL text; this asserts
-  // it never does, for either a scoped or an unrestricted caller.
   reset();
   await exportBatchEmailsAction(undefined, form({ batchId: "batch-a" }));
   role = "SUPERADMIN";

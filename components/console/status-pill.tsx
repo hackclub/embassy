@@ -2,11 +2,6 @@ import { cn } from "@/lib/utils";
 
 export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
 
-/**
- * The console's one status vocabulary. `fg`/`bg`/`border` come from the
- * `--status-*` tokens in globals.css so a pill, a badge and a card edge stay
- * in step, and every combination clears WCAG AA on its tinted background.
- */
 const toneClasses: Record<StatusTone, string> = {
   neutral:
     "bg-status-neutral-bg text-status-neutral-fg border-status-neutral-border",
@@ -26,11 +21,6 @@ const dotClasses: Record<StatusTone, string> = {
   danger: "bg-status-danger-dot",
 };
 
-/**
- * A status pill with a leading dot. The dot carries the signal for anyone who
- * can't separate the tints; the label is always present so it's never colour
- * alone.
- */
 export function StatusPill({
   tone,
   children,
@@ -57,7 +47,6 @@ export function StatusPill({
   );
 }
 
-/** A neutral count/metadata tag. Not a status — never colour-coded. */
 export function MetaTag({
   children,
   className,
@@ -77,12 +66,6 @@ export function MetaTag({
   );
 }
 
-/**
- * Severity for how long something has been sitting unhandled. Narrower than
- * `StatusTone` on purpose: ageing escalates through neutral → warning →
- * danger and nothing else, so callers can't accidentally render an age as
- * "success".
- */
 export type AgeTone = "neutral" | "warning" | "danger";
 
 export function ageTone(days: number): AgeTone {

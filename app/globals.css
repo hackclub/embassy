@@ -25,6 +25,9 @@
   --govuk-focus: #ffdd00;
 
   /* Hack Club */
+  /* Brand red measures 4.11:1 on white, so it fails WCAG 2.2 SC 1.4.3 for body
+     text. Use --govuk-red for anything a maker or an admin reads. It clears the
+     non-text bar, so borders and decorative fills with it are fine. */
   --hc-red: #e33f54;
   --hc-blue: #01bbff;
 
@@ -96,6 +99,8 @@
   --color-govuk-grey-1: var(--govuk-grey-1);
   --color-govuk-grey-2: var(--govuk-grey-2);
   --color-govuk-grey-4: var(--govuk-grey-4);
+  --color-govuk-red: var(--govuk-red);
+  --color-govuk-red-dark: var(--govuk-red-dark);
   --color-govuk-border: var(--govuk-border);
 
   --color-hc-red: var(--hc-red);
