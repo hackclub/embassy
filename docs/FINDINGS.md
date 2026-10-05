@@ -12,37 +12,22 @@ Ordered by how much it would hurt if it went wrong.
 
 ---
 
-## 1. The pushed Airtable record cannot be released
+## 1. Resolved: the pushed record is gone
 
-`recWyuviR9b5hBCAD`, the only record in the YSWS Project Submission table, still
-has no Screenshot, no technical assessment, and an unticked release checkbox.
+The owner deleted `recWyuviR9b5hBCAD`, the only row in the YSWS Project
+Submission table. Verified: the table now returns zero records and the record id
+returns 403.
 
-```
-Screenshot                                 null
-Justification - Specific Technical Features  null
-Automation - Submit to Unified YSWS         null
-Automation - Status                        1–Pending Submission
-```
+That was the right call and it was mine to recommend. The row was a test record: a
+37-character keyboard mash as the description, the same repository as both Code URL
+and Playable URL, no screenshot, no technical assessment. The only submissions
+behind it had `ariApprovedHours` null and a `reviewReason` of `Approved by Ari.`
 
-**The code is not at fault.** It writes the screenshot and requires it
-(`lib/unified.ts`), and it writes the technical assessment from Ari. I said
-otherwise twice before checking; both halves were wrong.
+There was no honest way to complete it, and releasing it would have copied a test
+entry carrying a real home address and date of birth into Unified.
 
-**It is also a test record.** Its description is 37 characters of keyboard mashing,
-its Code URL and Playable URL are the same repository, and the two submissions
-behind it have `ariApprovedHours` null with a `reviewReason` of `Approved by Ari.`
-
-So there is no honest way to complete this row, and releasing it would put a test
-entry carrying a real home address and date of birth into Unified. My
-recommendation is to delete it rather than repair it. That is a write to a shared
-ops base, so it is the owner's call and nothing has been done.
-
-Whether anything has reached Unified: no. `ships.hackclub.com` returns 8405 entries
-and none are ours.
-
-Full reasoning in `docs/HOURS-POLICY.md`.
-
----
+The table being empty also means there is nothing pending there at all, so the
+release checkbox has nothing to be ticked on.
 
 ## 2. The justification refusal switches the handoff off
 
