@@ -1,0 +1,150 @@
+/* The page-level envelope: one stamp in the top-right of /me, and the sheet it
+   opens. Imported by MessageEnvelope.tsx rather than globals.css, so the styles
+   travel with the component that needs them and nothing outside /me pays for
+   them.
+
+   The rule this file exists to hold, inherited from the per-card envelope it
+   replaces: **a card's height may not depend on what the server said.** That is
+   now enforced by construction — nothing in a card reads a notice any more — so
+   there is no bleed-the-target-into-the-padding trick here to get wrong. What
+   is left is the target itself, and the stamp drawn inside it. */
+
+.me-envelope {
+  flex: none;
+}
+
+/* 44×44 is the thumb target; the stamp drawn inside it is 30px, and the icon
+   inside that is 26px. The differences are the point: the thing the maker aims at
+   is bigger than the thing they see, and every control in the sheet it opens is
+   measured against the same 44px floor. */
+.me-envelope-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* No frame. The stamp that carried a 1.5px border round the glyph was carried
+   over from the per-card envelope, and the owner asked for it gone — the glyph
+   already reads as an envelope on its own, and the box was reading as a button
+   that happened to contain a picture. The icon ships with its own two-tone ink
+   (#343C54 at 40% on the lower path), which is what gives it depth; a border on
+   top of that competes with it rather than helping.
+   Kept: the size box, so the 44px target and the 26px glyph keep their
+   relationship, and so the count badge still has a corner to punch out of. */
+.me-envelope-stamp {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  transition: transform 120ms ease-out;
+}
+.me-envelope-stamp svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+/* Hover is a nudge, not a colour change: with no border to tint, recolouring
+   would need `color` to reach the paths, and the icon's fills are hardcoded. A
+   1px lift says "pressable" without fighting the drawing. */
+.me-envelope-btn:hover .me-envelope-stamp {
+  transform: translateY(-1px);
+}
+
+/* No tone rule on the glyph itself. There was one — `color: #a12622` when
+   something had failed — and it never rendered: the icon's two paths carry
+   `fill="#343C54"` literally, so `color` had nothing to reach, and the
+   per-card version's border was the only thing that had ever shown the tone
+   here. With that border gone the honest statement is that the glyph does not
+   change colour, and the red count badge below is what carries "something
+   failed". Recolouring would need `fill="currentColor"` on both paths, which
+   would give up the 0.4 opacity flap that makes it read as an envelope. */
+/* globals.css gives every button this pair already (`@layer base`, 3px yellow
+   plus the 2px black edge that carries it — yellow on its own is 1.27:1 on this
+   cream paper). Restated rather than inherited because this file is imported
+   unlayered and so outranks it, and because the ring has to be drawn around the
+   whole 44px target, not around the 30px stamp inside it. */
+.me-envelope-btn:focus-visible {
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
+  border-radius: 6px;
+}
+
+/* The count, punched over the stamp's corner like a cancellation mark — the same
+   treatment the per-card count had. Red when something failed, accent when the
+   worst of it is a decision, so a glance separates "something broke" from
+   "someone has an opinion about your hours". */
+.me-envelope-count {
+  position: absolute;
+  top: 5px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  /* The page ground here is white (see app/(site)/me/layout.tsx), not the
+     ticket's cream paper, so the badge is punched out of white. A cream ring
+     around a red dot on white reads as a printing fault. */
+  border: 1.5px solid var(--govuk-white);
+  border-radius: 9px;
+  background: var(--color-pix-purple);
+  color: #fffbf1;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.me-envelope-btn[data-tone="alert"] .me-envelope-count {
+  background: #a12622;
+}
+
+/* The sheet: one section per project, title above its messages.
+   Minimal on request. Two things earn their place here: the project heading,
+   because the maker cannot otherwise tell which ticket a message is about, and
+   the coloured spine on each entry, which is the only thing separating "something
+   broke" from "someone has an opinion about your hours". Everything else was
+   decoration and is gone — the rules under the headings, the 26px inter-project
+   gap, the letterspacing. Grouping is carried by spacing alone now, which is
+   quieter and is one fewer thing to decode.
+   `.boarding-notifs` / `.boarding-notif` and everything under them come from
+   boarding-pass.css — the entry treatment is unchanged, because the reading
+   experience is the same thing in a bigger list. */
+.me-envelope-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.me-envelope-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.me-envelope-project {
+  /* The ticket's printed label, not a heading in the site's display face: this is
+     a caption on a receipt. No rule under it — the gap above does that job, and
+     a dashed line read as a second thing to decode. */
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: #241a0e;
+  overflow-wrap: anywhere;
+}
+
+/* `.me-envelope-stamp` is a plain size box now with no border and no colour of
+   its own — it exists only so the 26px glyph sits centred in the 44px target
+   and the count has a corner to hang off. If it ever needs nothing but that, the
+   two rules collapse into `.me-envelope-btn > svg`. Left separate because the
+   hover lift below is the one thing that still targets it. */

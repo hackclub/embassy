@@ -11,7 +11,8 @@ import PixelButton from "./skin/PixelButton";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
-import { submitProjectAction, retryAriSendAction, type SubmitFormState } from "@/app/actions/submissions";
+import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
+import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 
 import type { RepoMeta } from "@/lib/github";
 import { Badge } from "@/components/ui/badge";
@@ -57,189 +58,50 @@ export type ProjectCardData = {
   github?: RepoMeta;
 };
 
-type Dialog = "journal" | "edit" | "submit" | "notify" | null;
+type Dialog = "journal" | "edit" | "submit" | null;
 
 /**
- * One thing waiting on this ticket.
+ * The submission receipt, printed where the submit happened.
  *
- * Every notification lives in the message sheet behind the envelope in the
- * card's top corner, never in the card's own flow. That is the whole point: a
- * card in a list must not grow taller because an error string ran to four
- * lines, so two cards for the same project differ only in content and never in
- * height.
+ * Exported so the test can render it: it only exists behind a click, and the
+ * judgement call it embodies is not visible in a screenshot.
  *
- * `tone` picks the rule the sheet draws the entry's spine in:
- *   alert     — something failed and is either retryable or escalated
- *   attention — a decision landed; the maker owes it a response
- *   info      — a receipt for something they just did
+ * This is the half of the notification set that does **not** go in the page's
+ * envelope, and the reason is worth stating plainly because the envelope is
+ * otherwise the obvious home for it:
+ *
+ * `cutOk` is the answer to a click the maker made *on this card, seconds ago*,
+ * and it is a success. Filing a success receipt in a mailbox the maker has to go
+ * and find means the maker who just submitted sees their card unchanged — no
+ * receipt on it, nothing new in the corner, because the corner they would have
+ * looked at is on a different card, or on the page, which they are not looking
+ * at because they are looking at the dialog they just confirmed in. That is a
+ * maker being told, by the absence of any change, that their submission may as
+ * well not have happened. A submit is the single most consequential action in
+ * the product and its receipt belongs in the place the action was taken, at the
+ * size it was taken at.
+ *
+ * The same reasoning covers `cutError`, the refusal half of the same action.
+ *
+ * The page-level envelope holds only what came out of the database — see
+ * ./noticeModel. That split is not a convenience: the two halves have genuinely
+ * different lifetimes. A server-derived notice is true whether or not anybody is
+ * looking, so it can be collected for every project at once and would be
+ * identical on the next page load. A receipt is true only for the few seconds
+ * after one person's click, it belongs to one card, and putting it in a shared
+ * list would also be actively misleading to anyone else reading the same list.
+ *
+ * The `role="status"` region below is how the receipt is announced, and it is
+ * empty on first paint — which is the case that actually announces, unlike a
+ * live region that already has content when the server renders it.
  */
-type Notice = {
-  key: string;
-  tone: "alert" | "attention" | "info";
-  /** Short headline. Uppercased by the sheet, and read by a screen reader. */
-  head: string;
-  body: React.ReactNode;
-  action?: React.ReactNode;
-};
-
-/**
- * The message sheet: everything waiting on this ticket, one entry each, on the
- * same receipt the rest of the dialogs use.
- *
- * Nothing here is clipped, clamped or ellipsed. `.gl-modal` is max-height 90vh
- * with `overflow-y: auto`, so a 2000-character rejection or a four-line Airtable
- * refusal is read by scrolling — which is the whole of CONTEXT.md R10's original
- * fix for the reviewer's note, and it must not come back as a truncation when
- * the note moved in here.
- *
- * The empty state is reachable after all: an action taken inside the sheet can
- * clear the very thing that opened it (retrying a send that then succeeds), so
- * it says so plainly rather than rendering an empty box or yanking the sheet out
- * from under a maker who is still reading it.
- *
- * Exported with `collectNotices` so the test can render the sheet's contents
- * without a DOM: the sheet only exists behind a click, and these two invariants —
- * that the note is real text in ordinary flow, and that none of this text is in
- * the card — are exactly what a screenshot or a happy-path test cannot see.
- */
-export function NoticeList({ notices }: { notices: Notice[] }) {
-  if (notices.length === 0) {
-    return (
-      <p className="boarding-notif-clear">
-        Nothing waiting on this ticket any more.
-      </p>
-    );
-  }
+export function SubmitReceipt({ ok }: { ok: string }) {
   return (
-    <ul className="boarding-notifs" role="list">
-      {notices.map((notice) => (
-        <li key={notice.key} className="boarding-notif" data-tone={notice.tone}>
-          <p className="boarding-notif-head">{notice.head}</p>
-          <div className="boarding-notif-body">{notice.body}</div>
-          {notice.action}
-        </li>
-      ))}
-    </ul>
+    <div className="boarding-submitted" data-tone="good">
+      <p className="boarding-notif-head">Submitted</p>
+      <p className="boarding-submitted-body">{ok}</p>
+    </div>
   );
-}
-
-/** The live state the notices read, kept out of `collectNotices`'s signature as
- *  one object so the function stays a pure derivation of it. */
-export type NoticeState = {
-  /** "Approved" / "Changes requested" / … — headlines the reviewer's note. */
-  outcome: string | null;
-  nextStep: string;
-  cutError: string | null;
-  cutOk: string | null;
-  retryError: string | null;
-  retryPending: boolean;
-  onRetry: () => void;
-};
-
-/**
- * Everything waiting on a ticket, in the order a maker would act on it: faults
- * first, then the decision, then receipts.
- *
- * Length is unbounded and deliberately so — nothing in this list is ever
- * rendered into the card, so however many lines a refusal runs to, the card
- * below is the same height. That is the whole reason this function exists in
- * place of six inline blocks.
- */
-export function collectNotices(project: ProjectCardData, state: NoticeState): Notice[] {
-  const { outcome, nextStep, cutError, cutOk, retryError, retryPending, onRetry } = state;
-  const notices: Notice[] = [];
-
-  if (project.ariSendError) {
-    notices.push({
-      key: "ari-send",
-      tone: "alert",
-      head: "Not sent for review",
-      body: (
-        <>
-          {project.ariSendError}
-          {retryError && <span className="boarding-notif-fresh">{retryError}</span>}
-        </>
-      ),
-      // The retry travels with the fault it retries. It used to sit in a red
-      // box on the card at 0.8125rem with no padding at all, which made it the
-      // smallest target on the ticket and the only way out of a failure.
-      action: (
-        <button
-          type="button"
-          className="boarding-notif-action"
-          onClick={onRetry}
-          disabled={retryPending}
-        >
-          {retryPending ? "Sending…" : "Retry sending to Ari"}
-        </button>
-      ),
-    });
-  }
-
-  // An approved project that never reached Unified. No retry button on purpose:
-  // every one of these refusals is a data or Airtable-side problem, so re-sending
-  // would fail identically. Saying so is more honest than a button that appears
-  // to work. The reason text is already written for the operator and names the
-  // exact remedy, so it is safe to show verbatim — nothing here leaks internals.
-  if (project.unifiedError) {
-    notices.push({
-      key: "unified",
-      tone: "alert",
-      head: "Approved, but not in the programme database",
-      body: (
-        <>
-          <p>{project.unifiedError}</p>
-          <p>
-            Your credits are yours either way — this doesn&apos;t affect what you
-            were paid. We&apos;ve got it flagged to sort out. If it doesn&apos;t
-            clear in a few days, ask us.
-          </p>
-        </>
-      ),
-    });
-  }
-
-  if (cutError) {
-    notices.push({
-      key: "cut-error",
-      tone: "alert",
-      head: "Not submitted",
-      body: <p>{cutError}</p>,
-    });
-  }
-
-  // The reviewer's own words, as one entry among the rest of the mail, in place
-  // of the old "read the reviewer's note" link. Nothing here is gated on the
-  // decision being negative: an approval can carry a note too, and it is still
-  // the reviewer's note. It keeps the `.boarding-review*` treatment rather than
-  // being restyled, because that is already the thing a 2000-character note is
-  // read in — real text, its own line breaks kept, nothing clipped, the sheet
-  // scrolls (CONTEXT.md R10).
-  if (project.reviewReason?.trim()) {
-    notices.push({
-      key: "review",
-      tone: "attention",
-      head: outcome ? `${outcome} — what the reviewer wrote` : "What the reviewer wrote",
-      body: (
-        <div className="boarding-review">
-          <div className="boarding-review-note">{project.reviewReason.trim()}</div>
-          {/* R10: a reason with no next step is half a message. */}
-          <p className="boarding-review-next">{nextStep}</p>
-        </div>
-      ),
-    });
-  }
-
-  if (cutOk) {
-    notices.push({
-      key: "cut-ok",
-      tone: "info",
-      head: "Submitted",
-      body: <p>{cutOk}</p>,
-    });
-  }
-
-  return notices;
 }
 
 /**
@@ -292,41 +154,17 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
     project.submissionStatus === "SUBMITTED" ||
     project.submissionStatus === "ACCEPTED";
 
-  const outcome =
-    project.submissionStatus === "ACCEPTED"
-      ? "Approved"
-      : project.submissionStatus === "REJECTED"
-        ? project.ariDecision === "changes"
-          ? "Changes requested"
-          : "Rejected"
-        : project.submissionStatus === "SUBMITTED"
-          ? "In review"
-          : null;
-  const outcomeVariant =
-    project.submissionStatus === "ACCEPTED"
-      ? "default"
-      : project.submissionStatus === "REJECTED"
-        ? project.ariDecision === "changes"
-          ? "outline"
-          : "destructive"
-        : "outline";
-  const outcomeClass =
-    project.submissionStatus === "REJECTED" && project.ariDecision === "changes"
-      ? "border-amber-200 bg-amber-100 text-amber-900"
-      : "";
+  // The status badge's wording, weight and colour all come from ./noticeModel,
+  // because the page envelope headlines its entries with the same string. If
+  // these were derived twice they would drift, and a maker would read "Rejected"
+  // on the card and "Changes requested" in the mail for the same submission.
+  const outcome = outcomeFor(project);
+  const outcomeVariant = outcomeVariantFor(project);
+  const outcomeClass = outcomeClassFor(project);
   // A decision the maker may not have come back to look at. Clears itself: once
   // they fix the project and resubmit, the latest submission is SUBMITTED again
   // and this goes away — so it is a marker, not a nag. No counter, no streak.
   const awaitingMaker = project.submissionStatus === "REJECTED";
-  // What the maker can do next, printed under the note inside the message sheet.
-  // CONTEXT.md R10: never emit a rejection a maker cannot act on, so a note
-  // without a next step is only half a message. Both negative decisions are
-  // stored as status REJECTED, and for the maker the next move is identical
-  // either way.
-  const nextStep =
-    project.submissionStatus === "ACCEPTED"
-      ? "Your hours for it are credited — you can spend them in the shop."
-      : "Change whatever you want and send the project again, or ask us about it.";
 
   const gh = project.github;
   const blurb = project.description ?? gh?.description ?? null;
@@ -338,25 +176,8 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const [note, setNote] = useState("");
   // Bumped when the confirmation is dismissed so the perforation comes back.
   const [tearReset, setTearReset] = useState(0);
-  const [retryPending, setRetryPending] = useState(false);
-  const [retryError, setRetryError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [journalView, setJournalView] = useState<"list" | "write">("list");
-
-  async function retryAri(): Promise<void> {
-    setRetryPending(true);
-    setRetryError(null);
-    try {
-      const formData = new FormData();
-      formData.set("projectId", project.id);
-      const result = await retryAriSendAction(undefined, formData);
-      if (result?.error) setRetryError(result.error);
-    } catch {
-      setRetryError("Couldn't reach the server. Try again in a moment.");
-    } finally {
-      setRetryPending(false);
-    }
-  }
 
   function closeDialog() {
     // Dismissing must put the stub back, or the maker has cut the perforation for
@@ -368,15 +189,6 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   function openJournal() {
     setJournalView(project.journalEntries.length > 0 ? "list" : "write");
     setDialog("journal");
-  }
-
-  function openNotifications() {
-    // Reached two ways — the envelope in the corner, and the submit receipt
-    // handing over to the sheet so its own message is read rather than filed
-    // somewhere on the card. Both go through here so the tear bookkeeping above
-    // still applies if we ever come from the stub.
-    if (dialog === "submit") setTearReset((n) => n + 1);
-    setDialog("notify");
   }
 
   async function cutAndSubmit(): Promise<SubmitFormState> {
@@ -402,50 +214,28 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
     }
   }
 
-  const notices = collectNotices(project, {
-    outcome,
-    nextStep,
-    cutError,
-    cutOk,
-    retryError,
-    retryPending,
-    onRetry: () => void retryAri(),
-  });
-
-  // The envelope's accessible name. It enumerates what is waiting rather than
-  // only counting it: "2 messages" tells a screen-reader user that a control
-  // exists and nothing about what is behind it, and this card's whole failure
-  // mode is a maker not learning that a decision landed (CONTEXT.md R11).
-  const noticeSummary =
-    notices.length === 0
-      ? ""
-      : `${notices.length} ${notices.length === 1 ? "message" : "messages"} for ${project.title}: ${notices
-          .map((n) => n.head)
-          .join("; ")}`;
-
-  const hasFault = notices.some((n) => n.tone === "alert");
-
-  // The one live region on the card, and the only message that announces.
+  // The one live region on the card, and the only thing on it that speaks.
   //
-  // The faults and the decision used to be `role="alert"` blocks in this very
-  // flow. Moving them behind the envelope means they are no longer in the DOM
-  // when the page paints, so they cannot announce themselves on arrival — and on
-  // server-rendered HTML a live region that already has content is silent
-  // anyway, which is why that was never reliable to begin with. What replaces it
-  // is split by what each is actually for:
+  // The server-derived notices used to be `role="alert"` blocks in this very
+  // flow. They are collected on the server now and listed in the page envelope,
+  // so they are not in the DOM when the page paints and cannot announce
+  // themselves on arrival — and on server-rendered HTML a live region that
+  // already has content is silent anyway, which is why that was never reliable
+  // to begin with. What replaces it is split by what each is actually for:
   //
   //   · the static ones (ariSendError, unifiedError, the reviewer's note) are
-  //     carried by the envelope's accessible name, which a screen-reader user
-  //     reaches by tab or rotor without anything interrupting them;
+  //     carried by the page envelope's accessible name, which a screen-reader
+  //     user reaches by tab or rotor without anything interrupting them;
   //   · the ones that arrive because the maker did something — a refused submit,
-  //     a failed retry, a receipt — are spoken here, because a live region that
-  //     is empty on mount and filled afterwards is exactly the case that does
-  //     announce, and it does so at the same moment the old role="alert" did.
+  //     a receipt — are spoken here, because a live region that is empty on
+  //     mount and filled afterwards is exactly the case that does announce, and
+  //     it does so at the same moment the old role="alert" did.
   //
-  // All three are already component state, so this needs no extra state and no
+  // Both are already component state, so this needs no extra state and no
   // effect: the paragraph is empty on first paint and gets its text when the
-  // action it is reporting on resolves.
-  const spoken = [retryError, cutError, cutOk].filter(Boolean).join(" ");
+  // action it is reporting on resolves. The retry result is announced by the
+  // envelope's own region, because that is where the retry button now lives.
+  const spoken = [cutError, cutOk].filter(Boolean).join(" ");
 
   return (
     <div className="boarding-pass" data-status={project.submissionStatus ?? "DRAFT"}>
@@ -462,58 +252,15 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               the whole of the announcement story and not a second copy of the
               envelope's name. */}
           <p className="sr-only" role="status">{spoken}</p>
-          {/* The corner row. It exists for the status badge and the envelope
-              together, so an unflagged card looks exactly as it did and a
-              flagged one gains no height either — the envelope's 44px target is
-              bled into this row's own padding and bottom margin in CSS. */}
-          {(outcome || notices.length > 0) && (
+          {/* The corner row. Back to holding only the status badge: the per-card
+              envelope is gone, replaced by one button at the top-right of the
+              page (see ./MessageEnvelope), so a card with three messages waiting
+              is now markup-identical to one with none. */}
+          {outcome && (
             <div className="boarding-badge-row">
-              {outcome && (
-                <Badge variant={outcomeVariant} className={`boarding-badge ${outcomeClass}`}>
-                  {outcome}
-                </Badge>
-              )}
-              {notices.length > 0 && (
-                <button
-                  type="button"
-                  className="boarding-notif-btn"
-                  onClick={openNotifications}
-                  aria-haspopup="dialog"
-                  aria-label={noticeSummary}
-                  data-tone={hasFault ? "alert" : "attention"}
-                >
-                  <span className="boarding-notif-stamp" aria-hidden="true">
-                    {/* Drawn rather than typed: an envelope glyph is not in the
-                        mono face this ticket is set in, and a text character
-                        renders as emoji on half the phones that would see it. */}
-                    <svg viewBox="0 0 24 24" width="15" height="15" focusable="false">
-                      <rect
-                        x="2.75"
-                        y="5.25"
-                        width="18.5"
-                        height="13.5"
-                        rx="1.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                      />
-                      <path
-                        d="M3.6 6.6 12 13.2 20.4 6.6"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                        strokeLinecap="square"
-                      />
-                    </svg>
-                  </span>
-                  {/* The count, not just a dot: it is the only thing on the card
-                      that distinguishes one thing waiting from three, and it is
-                      what tells a maker the corner is worth opening at all. */}
-                  <span className="boarding-notif-count" aria-hidden="true">
-                    {notices.length}
-                  </span>
-                </button>
-              )}
+              <Badge variant={outcomeVariant} className={`boarding-badge ${outcomeClass}`}>
+                {outcome}
+              </Badge>
             </div>
           )}
           <h3 className="boarding-title">{project.title}</h3>
@@ -529,11 +276,11 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
             // vary with a reason string, so it is not the height problem the
             // error blocks were — and it is the strongest signal on the card:
             // words in the ticket's own ink that a decision landed, readable
-            // without a single tap. Filing that behind a 30px stamp reverses the
-            // decision on purpose (see the comment in boarding-pass.css) and
-            // hands CONTEXT.md R11's failure — a maker who cannot tell a
-            // decision landed ends up DMing the orgs — a fresh cause. The note
-            // itself is one tap away, in the sheet.
+            // without a single tap. The envelope now lives a page away rather
+            // than in this corner, which makes that more true, not less: filing
+            // it behind a stamp would hand CONTEXT.md R11's failure — a maker who
+            // cannot tell a decision landed ends up DMing the orgs — a fresh
+            // cause. The note itself is one tap away, in the page's messages.
             <p className="boarding-awaiting">
               the reviewer came back on this — their note is in the messages
             </p>
@@ -579,30 +326,21 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               title={
                 dialog === "journal"
                   ? undefined
-                  : dialog === "notify"
-                    ? (
+                  : dialog === "edit"
+                    ? "Edit project"
+                    : (
                       <>
-                        Messages{" "}
+                        Submit{" "}
                         <span className="gl-title-subject">{project.title}</span>
                       </>
                     )
-                    : dialog === "edit"
-                      ? "Edit project"
-                      : (
-                        <>
-                          Submit{" "}
-                          <span className="gl-title-subject">{project.title}</span>
-                        </>
-                      )
               }
               label={
                 dialog === "edit"
                   ? "Edit project"
-                  : dialog === "notify"
-                    ? `Messages for ${project.title}`
-                    : dialog === "submit"
-                      ? `Submit ${project.title}`
-                      : `${project.title} build log`
+                  : dialog === "submit"
+                    ? `Submit ${project.title}`
+                    : `${project.title} build log`
               }
               onClose={closeDialog}
             >
@@ -613,58 +351,69 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                 <h2 className="gl-title gl-title--sheet">Build logs</h2>
               )}
 
-              {dialog === "notify" ? (
-                <NoticeList notices={notices} />
-              ) : dialog === "submit" ? (
-                <div className="gl-form">
-                  {cutError && (
-                    // No role here. The card's own live region announces this the
-                    // instant it is set, and this inline copy is the same text
-                    // sitting in front of the maker's eyes — two announcements of
-                    // one failure is worse than one.
-                    <p className="gl-error">
-                      <span aria-hidden="true">▲</span>
-                      <span>{cutError}</span>
-                    </p>
-                  )}
-                  <div className="gl-field">
-                    <label htmlFor={`submit-note-${project.id}`} className="gl-label">
-                      Note to reviewer <span className="font-normal opacity-60">(optional)</span>
-                    </label>
-                    <AutoGrowTextarea
-                      id={`submit-note-${project.id}`}
-                      rows={3}
-                      value={note}
-                      maxLength={2000}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder="Anything your reviewer should know — where to look, what's demoable."
-                    />
+              {dialog === "submit" ? (
+                cutOk ? (
+                  // The receipt replaces the form in the dialog the submit was
+                  // made from, and the dialog's own close button is the way out.
+                  // Deliberately *not* handed over to the page envelope: see the
+                  // argument on `SubmitReceipt`. R10 applies to this too — a
+                  // message the maker cannot reach is half a message, and this
+                  // one is read the instant it lands because it lands here.
+                  <div className="gl-form">
+                    <SubmitReceipt ok={cutOk} />
+                    <div className="gl-footer">
+                      <button
+                        type="button"
+                        className="gl-btn-primary"
+                        onClick={closeDialog}
+                      >
+                        Done
+                      </button>
+                    </div>
                   </div>
-                  <form
-                    action={async () => {
-                      const result = await cutAndSubmit();
-                      if (result?.error) setCutError(result.error);
-                      else {
-                        // Hand over to the sheet rather than closing on it. The
-                        // receipt is now filed in the corner instead of printed on
-                        // the card, so closing here would file a message the maker
-                        // never sees. R10: a message with no route to read it is
-                        // half a message.
-                        openNotifications();
-                        setNote("");
-                      }
-                    }}
-                    className="gl-footer"
-                  >
-                    <button
-                      type="submit"
-                      className="gl-btn-primary"
-                      disabled={cutPending}
+                ) : (
+                  <div className="gl-form">
+                    {cutError && (
+                      // No role here. The card's own live region announces this the
+                      // instant it is set, and this inline copy is the same text
+                      // sitting in front of the maker's eyes — two announcements of
+                      // one failure is worse than one.
+                      <p className="gl-error">
+                        <span aria-hidden="true">▲</span>
+                        <span>{cutError}</span>
+                      </p>
+                    )}
+                    <div className="gl-field">
+                      <label htmlFor={`submit-note-${project.id}`} className="gl-label">
+                        Note to reviewer <span className="font-normal opacity-60">(optional)</span>
+                      </label>
+                      <AutoGrowTextarea
+                        id={`submit-note-${project.id}`}
+                        rows={3}
+                        value={note}
+                        maxLength={2000}
+                        onChange={(e) => setNote(e.target.value)}
+                        placeholder="Anything your reviewer should know — where to look, what's demoable."
+                      />
+                    </div>
+                    <form
+                      action={async () => {
+                        const result = await cutAndSubmit();
+                        if (result?.error) setCutError(result.error);
+                        else setNote("");
+                      }}
+                      className="gl-footer"
                     >
-                      {cutPending ? "Submitting…" : "Confirm submission"}
-                    </button>
-                  </form>
-                </div>
+                      <button
+                        type="submit"
+                        className="gl-btn-primary"
+                        disabled={cutPending}
+                      >
+                        {cutPending ? "Submitting…" : "Confirm submission"}
+                      </button>
+                    </form>
+                  </div>
+                )
               ) : dialog === "edit" ? (
                 <div className={modern ? "mt-5" : undefined}>
                   <ProjectForm

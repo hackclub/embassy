@@ -5,6 +5,8 @@ import NewProjectButton from "./NewProjectButton";
 import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
 import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
+import MessageEnvelope from "./MessageEnvelope";
+import { collectAllNotices } from "./noticeModel";
 import PixelButton from "./skin/PixelButton";
 // The Lapse callback reports failures through ?lapse=<status>; every one needs a
 // message, otherwise a failed link looks like a no-op.
@@ -100,12 +102,26 @@ export default async function MeHome({
     .filter((p) => p.submissions[0]?.status === "REJECTED")
     .map((p) => p.title);
 
+  // Every message on every ticket, collected here rather than per card. This is
+  // why the envelope is one button and not one per card: the page already has
+  // every project's data in hand at this point, so the whole set costs one pass
+  // and zero extra queries. Only server-derived notices land here — a submit
+  // receipt or a retry result is client state produced by the maker seconds ago
+  // and stays with the control that produced it (see ./noticeModel).
+  const noticeGroups = collectAllNotices(projectCards);
+
   return (
     <>
-      <header className="mb-6 flex flex-col items-start gap-3">
+      {/* The greeting row, with the envelope in its corner. One control for every
+          message on the page: the maker cannot tell which ticket a message
+          belongs to from a stamp in each card's corner (CONTEXT.md R11), and this
+          is the one place that can name all of them. Renders nothing at all when
+          there is nothing waiting. */}
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-black sm:text-5xl lg:text-6xl">
           {pickGreeting(new Date(), firstName)}
         </h1>
+        <MessageEnvelope groups={noticeGroups} />
       </header>
 
       <MeTabs tone="cream" />
@@ -127,6 +143,11 @@ export default async function MeHome({
           </p>
         </div>
       )}
+      {/* This banner and the envelope above it are not two copies of one thing.
+          This one is prose that survives a reload and names the projects; the
+          envelope is the route to the note itself, and it also carries the two
+          faults a card cannot show. Either can go without losing anything the
+          other has. */}
 
       {hackatime === "linked" && (
         <div

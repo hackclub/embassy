@@ -74,8 +74,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The envelope in the card's top corner, and the message sheet it opens.
-   These two replaced four blocks that sat inline in .boarding-content — a red
+/* The message sheet, and the one thing left in the card's own flow.
+   These rules replaced four blocks that sat inline in .boarding-content — a red
    `role="alert"` slip for each of ariSendError, unifiedError and cutError, a
    dashed receipt for cutOk, and a "read the reviewer's note" link in the links
    row. Every one of them made the card taller, and taller *by how much text the
@@ -83,96 +83,38 @@
    came out different heights. The fault slips in particular were a bordered red
    box on cream paper, which read as a different component bolted onto the ticket.
 
-   The rule now: nothing that arrives from the server is allowed to affect the
-   card's height. It goes in the corner, behind an envelope that says how many
-   things are waiting, and it is read in the sheet at full size. */
+   The rule now: **nothing that arrives from the server is allowed to affect the
+   card's height.** It is collected on the server for every project at once and
+   listed behind one envelope at the top-right of /me — see ./MessageEnvelope and
+   ./noticeModel — so a card cannot grow by however long a refusal ran.
 
-/* 44×44 is the thumb target; the stamp drawn inside it is 30px. The negative
-   block margins are the load-bearing part and not a fudge. This button shares
-   its row with a 20px status badge, so without them the row would be 44px
-   instead of 20px — and every card that has any message at all would be 24px
-   taller than one that doesn't, which is the exact complaint this affordance
-   exists to fix. Bleeding the target 12px above and below puts the overflow into
-   .boarding-content's 20px top padding and into this row's own 8px bottom
-   margin, never onto the title's glyphs, so the row stays exactly 20px tall
-   either way. Measured in a browser: the row is 20px with and without the
-   envelope, and the stamp overlaps the title by 0px. */
-.boarding-notif-btn {
-  position: relative;
-  /* Same escape hatch the old "Retry sending to Ari" used, for the same reason:
-     .boarding-content is pointer-events: none so the full-bleed .boarding-open
-     behind it takes the click, and this control has to opt back in or the click
-     opens the build log instead. Being later in the DOM than .boarding-open is
-     what puts it on top; no z-index needed, and none of the neighbours here use
-     one. */
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  margin: -12px -2px -12px 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ticket-text);
-  cursor: pointer;
-}
-.boarding-notif-stamp {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1.5px solid var(--ticket-text);
+   `.boarding-notifs` and everything below it style that sheet's entries. They
+   live here rather than in message-envelope.css because the *entries* are still
+   the ticket's own visual language (cream paper, ink spines, the reviewer's note
+   in its dashed block); only the envelope's frame and the per-project headings
+   moved. Nothing in the card reads any of it any more, which is why the card's
+   markup is now identical whether it has a message or not. */
+
+/* The submit receipt, printed in the dialog the submit was made from. It is the
+   one message deliberately *not* filed in the page envelope, and the reasoning
+   is on `SubmitReceipt` in ProjectCard.tsx: a receipt for a click the maker just
+   made has to land where they are looking, or the absence of any change reads as
+   the submission having had no effect. */
+.boarding-submitted {
+  padding: 14px 16px;
+  border: 2px solid var(--color-pix-purple);
   border-radius: 3px;
-  background: var(--ticket-paper);
+  background: rgba(107, 93, 74, 0.06);
 }
-.boarding-notif-btn:hover .boarding-notif-stamp {
-  border-color: var(--color-pix-purple);
-  color: var(--color-pix-purple);
+.boarding-submitted .boarding-notif-head { color: var(--color-pix-purple); }
+.boarding-submitted-body {
+  margin-top: 6px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #241a0e;
+  overflow-wrap: anywhere;
 }
-.boarding-notif-btn[data-tone="alert"] .boarding-notif-stamp {
-  border-color: #a12622;
-  color: #a12622;
-}
-.boarding-notif-btn[data-tone="alert"]:hover .boarding-notif-stamp {
-  border-color: var(--ticket-text);
-  color: var(--ticket-text);
-}
-/* globals.css gives every button this pair already (`@layer base`, 3px yellow
-   plus the 2px black edge that carries it — yellow on its own is 1.27:1 on this
-   cream paper). Restated rather than inherited because this file is imported
-   unlayered and so outranks it, and because the ring has to be drawn around the
-   whole 44px target, not around the 30px stamp inside it. */
-.boarding-notif-btn:focus-visible {
-  outline: 3px solid var(--govuk-focus);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--govuk-black);
-  border-radius: 6px;
-}
-/* The count, punched over the stamp's corner like a cancellation mark. Red
-   because it is the only red thing left on a quiet card, and green when nothing
-   failed, so a glance separates "something broke" from "someone has an opinion
-   about your hours". */
-.boarding-notif-count {
-  position: absolute;
-  top: 5px;
-  right: 2px;
-  display: grid;
-  place-items: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
-  border: 1.5px solid var(--ticket-paper);
-  border-radius: 8px;
-  background: var(--color-pix-purple);
-  color: #fffbf1;
-  font-family: var(--font-inconsolata), monospace;
-  font-size: 0.5625rem;
-  font-weight: 700;
-  line-height: 1;
-}
-.boarding-notif-btn[data-tone="alert"] .boarding-notif-count { background: #a12622; }
 
 /* The sheet's contents. Spines rather than boxes: on a cream receipt a row of
    bordered red boxes is heavy, and the maker's problem here is reading prose,
@@ -181,7 +123,7 @@
 .boarding-notifs {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -229,12 +171,12 @@
    smaller measure of the two. */
 .boarding-notif-body .boarding-review { margin-top: 0; }
 .boarding-notif-body .boarding-review-note { font-size: 0.9375rem; }
-/* The one action a notification can carry, and the only retryable fault in the
-   set. Running text in the fault's own red rather than a filled control: the
-   sheet is a letter, and a solid button here would out-shout the note it belongs
-   to. The block padding is what makes it a target — on the card this was the
-   same words with `padding: 0`, about 19px tall, the smallest thing on the
-   ticket and the only way out of a failure. Measured in a browser: 130×48.5px.
+/* The one action a message can carry, and the only retryable fault in the set.
+   Running text in the fault's own red rather than a filled control: the sheet is
+   a letter, and a solid button here would out-shout the note it belongs to. The
+   block padding is what makes it a target — on the card this was the same words
+   with `padding: 0`, about 19px tall, the smallest thing on the ticket and the
+   only way out of a failure. Measured in a browser at its old width: 130×48.5px.
    Its focus ring is `.gl-modal--ticket :is(button, …):focus-visible` from
    globals.css, the same 2px ink ring plus black edge every other control in this
    receipt already draws. */
@@ -253,7 +195,7 @@
 .boarding-notif-action:hover:not(:disabled) { color: var(--ticket-text); }
 .boarding-notif-action:disabled { cursor: progress; opacity: 0.6; }
 /* Only reachable after an action inside the sheet clears the thing that opened
-   it — retrying a send that then succeeds. */
+   it — retrying a send that then succeeds, on the last project that had one. */
 .boarding-notif-clear {
   font-family: var(--font-polysans), sans-serif;
   font-size: 1rem;
@@ -468,10 +410,12 @@
   outline: 3px solid var(--color-pix-purple);
   outline-offset: -3px;
 }
-/* The top-right row: the status badge and, when there is anything to say, the
-   envelope. `align-items: center` is what keeps the 20px badge centred against
-   the envelope's 44px target; the envelope's negative block margins (above) are
-   what stop that 44px from reaching the card. */
+/* The top-right row: the status badge, and nothing else. It used to hold the
+   per-card envelope beside it, which is why it needed `align-items: center`
+   (to centre a 20px badge against a 44px target) and the negative block margins
+   that stop that target reaching the card. Both are gone with the envelope; the
+   row is back to a single badge, 20px tall whether the ticket has one message or
+   thirty. */
 .boarding-badge-row {
   display: flex;
   align-items: center;
@@ -481,9 +425,8 @@
   min-width: 0;
 }
 .boarding-badge { border-radius: 4px; }
-/* The reviewer's note, in full, in the receipt dialog — now as one entry in the
-   message sheet rather than a dialog of its own, reached from the same envelope
-   as everything else waiting on the ticket.
+/* The reviewer's note, in full — as one entry in the page's message sheet rather
+   than a dialog of its own, and alongside every other project's mail.
    These replace a CSS tooltip that was the note's only route to the maker:
    `content: attr(data-tip)` revealed on :hover/:focus-visible, so it never fired
    on touch, was capped at min(260px, 70vw) against a field that holds 2000
@@ -531,10 +474,12 @@
    the rest of this file now follows. It is a fixed sentence — it cannot grow
    with a reason string, so it was never part of the height problem — and it is
    the strongest thing on the card: words in the ticket's own ink saying a
-   decision landed, read without a tap. Filing it behind a 30px stamp would trade
-   a constant ~37px for a silent corner badge, and CONTEXT.md R11 names the
-   outcome of that trade by heart: a maker who cannot tell a decision landed ends
-   up DMing the orgs. The note it points at is one tap away, in the sheet. */
+   decision landed, read without a tap. With the envelope moved to the top-right
+   of the page, this line is now the only thing on the card that says so, which is
+   the argument for keeping it at its strongest rather than filing it away.
+   CONTEXT.md R11 names the outcome of that trade by heart: a maker who cannot
+   tell a decision landed ends up DMing the orgs. The note it points at is one tap
+   away, in the page's message sheet. */
 .boarding-awaiting {
   margin-top: 10px;
   padding: 8px 11px;
