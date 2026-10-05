@@ -189,6 +189,14 @@ export was already org-scoped, so the write path was careful and the read path
 was not, which is the worst ordering. An ADMIN who ran one org saw every other
 org's recipient emails on the page.
 
+**`/admin` carries the attention panel.** A card between the counters and the
+recent-orders table that answers what needs a human right now, which until then
+was only visible as raw JSON on `/admin/activity`, a SUPERADMIN page. Detection
+is a pure function over plain data with no database access, the queries are a
+separate module, and two of the eight checks are withheld from an ADMIN because
+their source is the audit log. `docs/ADMIN-ATTENTION.md` has the ranking, the
+checks that were left out, and the PII reasoning.
+
 ## The shop
 
 The maker-facing shop is `/me/shop`. The admin side is `/admin/shop` (catalogue)

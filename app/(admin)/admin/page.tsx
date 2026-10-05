@@ -2,8 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminPage } from "@/lib/guards";
 import { hasPIIAccess, orgScopeForActor, orgScopeWhere } from "@/lib/org";
 import { isAirtableConfigured } from "@/lib/airtable";
+import { loadAttentionInput } from "@/lib/services/admin-attention-panel.query";
+import { detectAttention } from "@/lib/services/admin-attention-panel";
 import AdminOverviewClient from "./AdminOverviewClient";
 import AirtableMirrorPanel from "./AirtableMirrorPanel";
+import AttentionPanel from "./AttentionPanel";
 import EmailQueuePanel from "./EmailQueuePanel";
 
 export default async function AdminPage() {
@@ -18,6 +21,7 @@ export default async function AdminPage() {
     organizerCount,
     userCount,
     recentOrders,
+    attentionInput,
   ] = await Promise.all([
     prisma.org.count(),
     prisma.passportOrder.count({ where: orgScopeWhere(scope) }),
@@ -36,6 +40,7 @@ export default async function AdminPage() {
         ysws: { select: { name: true } },
       },
     }),
+    loadAttentionInput({ superadmin: canViewPII }),
   ]);
 
   const recentOrdersRows = recentOrders.map((o) => ({
@@ -47,12 +52,15 @@ export default async function AdminPage() {
     createdAt: o.createdAt.toISOString(),
   }));
 
+  const attention = detectAttention(attentionInput);
+
   return (
     <div className="space-y-6">
       <AdminOverviewClient
         stats={{ orgCount, orderCount, organizerCount, userCount }}
         recentOrders={recentOrdersRows}
       />
+      <AttentionPanel result={attention} />
       <div className="space-y-4">
         <AirtableMirrorPanel configured={isAirtableConfigured()} />
         <EmailQueuePanel />
