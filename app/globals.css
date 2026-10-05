@@ -1422,25 +1422,18 @@ details[open] .faq-answer {
   box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
-/* …restoring the Embassy half: the staggered pixel wash on hover. The
-   overlay is pixel-driven (same engine as .pix-btn), CSS-only here. */
+/* The pixel wash on hover is gone at the owner's request. It painted a dithered
+   rgba(0, 0, 0, 0.06) block behind the tab, which read as a dirty smudge on
+   cream rather than as a hover state. The underline below is the whole affordance
+   now. Kept as an explicit no-op rather than deleted, because the attribute is
+   still on the element and a bare rule would let the base .pix-tab:hover fill
+   through instead. */
 .me-tabs .pix-tab[data-pixel-wash="on"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-conic-gradient(
-    var(--pixel-color) 0% 25%,
-    transparent 0% 50%
-  );
-  background-size: 12px 12px;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  z-index: -1;
-  pointer-events: none;
+  content: none;
 }
-.me-tabs .pix-tab[data-pixel-wash="on"]:hover::after,
-.me-tabs .pix-tab[data-pixel-wash="on"]:focus-visible::after {
-  opacity: 1;
+.me-tabs .pix-tab:hover,
+.me-tabs .pix-tab:focus-visible {
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1452,9 +1445,6 @@ details[open] .faq-answer {
   }
   .me-tabs__trail {
     display: none;
-  }
-  .me-tabs .pix-tab[data-pixel-wash="on"]::after {
-    transition: none;
   }
 }
 
