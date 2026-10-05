@@ -20,6 +20,13 @@ regexes = [
   "your-domain\\.com",
   "postgresql://placeholder",
   "postgresql://build:build@localhost",
+  # The transport-guard tests in lib/env.test.ts need a connection string whose
+  # host is not loopback and not a private suffix, otherwise the check under test
+  # never runs. The credential there is literally "u:p" and the host is invented,
+  # but the database-url rule only looks at the shape, so it fires anyway. This
+  # matches the fake credential and nothing else: not a path, not a whole file, and
+  # not a broad test/example exemption, which is what hid real secrets before.
+  "postgresql://u:p@",
   # dev compose creds (user matches the docker-compose service); written as a
   # pattern so this file never contains a credential-shaped string
   "postgresql://whoami:[^@\\s]+@(localhost|whoami-postgres)",
