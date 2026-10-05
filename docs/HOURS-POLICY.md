@@ -45,10 +45,20 @@ That is a required field, and spot-check verdict #8 is a blank required field. S
 the record would most likely pick up a fine the moment anyone ticks the checkbox.
 The hours field is a much smaller problem than the missing screenshot.
 
-Neither the screenshot nor `Justification - Specific Technical Features` is
-written by `buildUnifiedFields` (`lib/unified.ts:317-430`), and neither is
-required by it. The second is the only `Justification - ...` field the combined
-formula does not guard, so it renders as a dangling empty heading in the ops base.
+**The code is fine.** I said otherwise twice before checking, and both halves were
+wrong. `buildUnifiedFields` does write the field (`lib/unified.ts:407`, since
+`da695dc` on 2026-10-01) and `checkScreenshotUpload` does require it (since
+`5a9cb21` on 2026-10-04), refusing a blank, non-https, foreign-hosted or
+unverifiable one. The record was created 2026-09-30, before either existed. So
+this is one stale row to backfill, not a defect to fix.
+
+The gate is demonstrably live: the other ACCEPTED submission in the database failed
+with `Required fields missing: Screenshot`, which is that check refusing to push.
+
+`Justification - Specific Technical Features` **is** a genuine code gap. The app
+never writes it, `grep` returns 0 in `lib/unified.ts`, and the combined formula
+does not guard it, so it renders as a dangling empty heading. The guidelines mark
+it "Always required" and spot-check #14 hits it.
 
 ## The state of the record
 

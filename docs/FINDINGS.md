@@ -124,7 +124,7 @@ leaves the submission stuck.
 
 ---
 
-## 5. The pushed record has no screenshot, and it is required
+## 5. The pushed record has no screenshot
 
 `recWyuviR9b5hBCAD`, the only record in the YSWS Project Submission table.
 
@@ -132,13 +132,31 @@ leaves the submission stuck.
 verdict #8 is a blank required field, so the record would most likely pick up a
 fine the moment anybody releases it.
 
-This is the thing to fix first, ahead of the hours question. It is also a code
-gap: `buildUnifiedFields` (`lib/unified.ts:317-430`) neither writes nor requires
-a screenshot, so nothing in the push path would have caught it.
+### The code is not at fault, and I said it was
 
-`Justification - Specific Technical Features` is empty too, and it is the only
-`Justification - ...` field the combined-justification formula does not guard, so
-it renders as a dangling empty heading. Same gap, lower stakes.
+I told the owner twice, here and on Slack, that `buildUnifiedFields` neither
+writes nor requires a screenshot. Both halves are wrong and I repeated it without
+checking:
+
+- It **does** write the field. `lib/unified.ts:407` has
+  `Screenshot: [{ url: input.screenshotUrl, filename: screenshot.filename }]`, and
+  has done since `da695dc` on 2026-10-01.
+- It **does** require it. `checkScreenshotUpload` refuses a blank or non-https URL,
+  refuses one not hosted under the program's own upload path, and refuses one this
+  deployment cannot verify. Added in `5a9cb21` on 2026-10-04.
+
+The record was created 2026-09-30, before either. So this is one stale record, not
+a code gap, and the fix is to backfill the field on that row rather than to change
+any code.
+
+The gate is demonstrably live: the other ACCEPTED submission in the database failed
+with `Required fields missing: Screenshot`, which is that check refusing to push.
+
+`Justification - Specific Technical Features` is empty on the record too, and that
+one **is** a real code gap: `grep -c 'Specific Technical Features' lib/unified.ts`
+returns 0, so the app never writes it and the combined-justification formula does
+not guard it, which is why it renders as a dangling empty heading. The guidelines
+mark it "Always required".
 
 Checked against Unified directly: `ships.hackclub.com/api/v1/ysws_entries`
 returns 8405 entries and none are ours, under any program name. The record has
