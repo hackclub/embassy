@@ -10,8 +10,15 @@
     "img": "/featured-find-a-job.png"
   },
   {
-    "title": "Hack Club Slack",
-    "desc": "#embassy is where the makers are, and it's where I hang out too.",
-    "img": "/featured-cost-of-living.png"
+    "title": "Support",
+    "desc": "Questions about your ID or Passport, or something not going to plan? Email us, or come say hi in #embassy.",
+    "img": "/featured-cost-of-living.png",
+    "links": [
+      {
+        "label": "Email passports@hackclub.com",
+        "href": "mailto:passports@hackclub.com",
+        "external": false
+      }
+    ]
   }
 ]

@@ -85,6 +85,23 @@ export default function Home() {
                       {item.title}
                     </h3>
                     <p className="gem-c-image-card__description">{item.desc}</p>
+                    {item.links?.length ? (
+                      <ul className="mt-1 space-y-0.5">
+                        {item.links.map((link) => (
+                          <li key={link.href}>
+                            <a
+                              href={link.href}
+                              {...(link.external
+                                ? { target: "_blank", rel: "noopener noreferrer" }
+                                : {})}
+                              className="text-sm text-govuk-grey-4 underline underline-offset-4 hover:text-govuk-black"
+                            >
+                              {link.label}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                 </div>
               ))}
