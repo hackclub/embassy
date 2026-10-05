@@ -397,3 +397,49 @@ the recipient submits anything, and the token was delivered to that address.
 Not closing it, because the proportionate fix (notify the previous address on
 change) touches a flow that ships physical passports and is not a call to make
 unattended. Recorded so it is a decision rather than an oversight.
+
+---
+
+## Done: the database was reset, and the schema is verified clean
+
+Run 2026-10-05, on the owner's authorisation. `prisma migrate reset --force`
+inside `nix develop`, with the real `DATABASE_URL` overriding the placeholder the
+flake's `shellHook` injects, and
+`PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` set to the owner's own words.
+
+Result: 0 submissions, 0 users, 0 projects, 42 migrations applied, 29 tables. The
+11 submissions that were there included two ACCEPTED ones, so those are gone. The
+Airtable record that referenced one of them is untouched, since it lives in
+Airtable, not here.
+
+Backups, both intact:
+
+- `/tmp/opencode/pre-reset/dump.sql`, taken earlier in the run
+- `/tmp/opencode/pre-reset-2/dump.sql`, taken immediately before this reset,
+  1.8 MB, 29 tables
+
+No seed ran. `prisma.config.ts` declares no seed, so this is a complete wipe
+rather than a reset-and-repopulate, which is what "completely" asked for. If you
+want demo data back, `prisma/seed.ts` refuses without `FORCE_SEED=1`.
+
+### The schema landmine is closed, and now proven rather than asserted
+
+Earlier in the run, tables were created by migrations but never declared in
+`schema.prisma`, so the next migrate would have emitted `DROP TABLE` for them. They
+are declared now.
+
+The proof is not an inspection of the schema, it is a diff:
+
+```
+prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma
+No difference detected.
+```
+
+The live database was built entirely from migrations, so if any table existed in
+one and not the other, this would show it. `OrderBatch` and `OrderBatchPassport`
+both exist as tables, and `Submission.ariApprovedHours` exists.
+
+Worth knowing for next time: `prisma migrate diff --from-migrations` needs
+`shadowDatabaseUrl` set in `prisma.config.ts`, which it is not. Diffing the live
+datasource against the schema needs no shadow database and answers the same
+question.
