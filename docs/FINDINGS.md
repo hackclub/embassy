@@ -503,17 +503,35 @@ ara, arcane.fallout, button (tracking since 2026-09-01)
 ```
 
 So both the granularity and the shape are wrong against the authoritative
-description. Three other programs emit per-project ranges.
+description.
 
-**We cannot fix this properly without new data.** `ProjectHackatimeClaim` records
-`name` and `createdAt` only, and the submission carries a single
-`hackatimeSourceStartDate`. There is no per-project range anywhere in the schema,
-and no end date for anything.
+**Correction: I claimed three other programs emit per-project ranges. That is
+wrong.** Reading their code rather than their READMEs, of the five reachable repos
+only `playground` writes this column at all, and its value carries a range that is
+`ProgramWindow`, the program's own constant, shared across every project and read
+from its own snapshot rather than from Hackatime. `3am-ysws`, `forge`, `fallout`
+and `breadboard` write no `Justification - ` fields at all; they take the
+override-justification branch instead.
 
-So the options are: start recording per-project tracking ranges, which is a schema
-change and a maker-facing input, or accept a non-conforming format knowingly. I
-have not invented end dates, because a fabricated date range in a field whose whole
-purpose is to evidence hours is worse than an honest gap.
+Slack agrees rather than contradicting this. felix describes reviewers hand-typing
+project names and then going to find date ranges, and Jolly answers a maker asking
+which range to submit by giving them the program's own dates. Recurring across
+every help channel: makers asking about a start date mean when the programme began
+counting, not when their project began.
+
+So the column description is a specification, not a description of what anyone
+does. That reframes it. We are not behind a de facto standard; we are the only ones
+taking the description literally, which is either diligence or a mistake depending
+on whether a spot-checker reads it the same way.
+
+**The data exists, so it is fixable.** Full research in
+`docs/RESEARCH-HACKATIME-RANGES.md`. Hackatime's
+`/api/v1/users/{uid}/projects/details` returns `first_heartbeat` and `last_heartbeat`
+per project, which is exactly the range the column wants. It needs the maker's own
+token, which we already store, and it works with public stats disabled.
+
+The trap is that `start` and `end` must be passed explicitly, because omitted they
+default to the last year and silently report a wrong first date.
 
 ---
 
