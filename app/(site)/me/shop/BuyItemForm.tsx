@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useId, useState } from "react";
 import { buyShopItemAction, type ShopFormState } from "@/app/actions/me";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -43,32 +43,58 @@ export function addressLines(address: MakerAddress | null | undefined): string[]
 }
 
 export function HcaAddress({ address }: { address?: MakerAddress | null }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
   const lines = addressLines(address);
   return (
     <div>
-      <p className="text-sm font-bold text-govuk-black">Your HCA address</p>
-      {lines.length === 0 ? (
-        <p className="mt-1 text-sm text-govuk-text-muted">
-          There is no address on your Hack Club account yet, so we have nowhere
-          to post this. Add one to your Hack Club account and sign in again and
-          it will show up here. If you are buying a passport we will email you
-          a link to confirm where it ships.
-        </p>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="flex w-full items-center justify-between gap-3 text-left text-sm font-bold text-govuk-black"
+      >
+        <span>Your HCA address</span>
+        <span
+          aria-hidden="true"
+          className="text-xs font-bold tracking-widest text-govuk-blue uppercase"
+        >
+          {open ? "Hide" : "Show"}
+        </span>
+      </button>
+      {open ? (
+        <div id={panelId} className="mt-2">
+          {lines.length === 0 ? (
+            <p className="text-sm text-govuk-text-muted">
+              There is no address on your Hack Club account yet, so we have
+              nowhere to post this. Add one to your Hack Club account and sign in
+              again and it will show up here. If you are buying a passport we
+              will email you a link to confirm where it ships.
+            </p>
+          ) : (
+            <>
+              <address className="text-sm leading-relaxed text-govuk-black not-italic">
+                {lines.map((line, i) => (
+                  <span key={i} className="block">
+                    {line}
+                  </span>
+                ))}
+              </address>
+              <p className="mt-1 text-sm text-govuk-text-muted">
+                This is the address on your Hack Club account. Staff use it to
+                post the prize, and for a passport we still email you a link to
+                confirm where it ships.
+              </p>
+            </>
+          )}
+        </div>
       ) : (
-        <>
-          <address className="mt-1 text-sm leading-relaxed text-govuk-black not-italic">
-            {lines.map((line, i) => (
-              <span key={i} className="block">
-                {line}
-              </span>
-            ))}
-          </address>
-          <p className="mt-1 text-sm text-govuk-text-muted">
-            This is the address on your Hack Club account. Staff use it to post
-            the prize, and for a passport we still email you a link to confirm
-            where it ships.
-          </p>
-        </>
+        <p className="mt-1 text-sm text-govuk-text-muted">
+          {lines.length === 0
+            ? "None on file yet."
+            : "Hidden. We post the prize here."}
+        </p>
       )}
     </div>
   );
