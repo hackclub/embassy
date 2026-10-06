@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import PageHeader from "@/components/console/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { revokeAllSessionsAction } from "./revokeSessionsAction";
+import { revokeAllSessionsAction } from "./revokeSessions.server";
 
 const CONFIRMATION = "i am sure about this action";
 
