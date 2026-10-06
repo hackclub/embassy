@@ -4,7 +4,7 @@ import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
 import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
-import { Button } from "@/components/ui/button";
+
 import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
 import MessageEnvelope from "./MessageEnvelope";
 import { collectAllNotices } from "./noticeModel";
@@ -39,7 +39,7 @@ export default async function MeHome({
   const [dbUser, projects] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
-      select: { hackatimeUid: true, name: true },
+      select: { name: true },
     }),
     prisma.project.findMany({
       where: { userId: user.id },
@@ -64,8 +64,6 @@ export default async function MeHome({
       },
     }),
   ]);
-  const linked = Boolean(dbUser?.hackatimeUid);
-
   const projectCount = projects.length;
 
   const cardData = projects.map(toProjectCardData);
@@ -181,14 +179,6 @@ export default async function MeHome({
             Your projects
           </h2>
           <div className="me-primary-actions flex flex-wrap items-center gap-3">
-            {!linked && (
-              <Button
-                render={<a href="/api/hackatime/authorize" />}
-                className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
-              >
-                link hackatime
-              </Button>
-            )}
             <NewProjectButton />
           </div>
         </div>
