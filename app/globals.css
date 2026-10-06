@@ -607,8 +607,9 @@ body {
 
 .embassy-hero__cta {
   z-index: 1;
-  justify-content: center;
-  margin-top: clamp(28px, 4vh, 52px);
+  justify-content: flex-start;
+  max-width: 620px;
+  margin-top: 24px;
   display: flex;
   position: relative;
 }

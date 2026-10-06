@@ -297,15 +297,15 @@ export default function Home() {
               works with Attend for checking in at Hack Club events, or you can
               keep it as a keepsake.
             </p>
+            <div className="embassy-hero__cta">
+              <a className="start-now start-now--green" href="/submit">
+                Start now
+              </a>
+            </div>
           </div>
           <div className="embassy-hero__art">
             <HeroBook />
           </div>
-        </div>
-        <div className="embassy-hero__cta">
-          <a className="start-now start-now--green" href="/submit">
-            Start now
-          </a>
         </div>
       </header>
 
