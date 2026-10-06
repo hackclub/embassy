@@ -55,16 +55,16 @@ export default function NewProjectButton({
           type="button"
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
-          className="flex flex-col items-center justify-center gap-2.5 border border-govuk-grey-2 bg-white p-4 text-center hover:bg-govuk-grey-1 sm:min-h-[210px]"
+          className="flex min-h-[210px] flex-col items-center justify-center gap-2.5 border border-govuk-grey-2 bg-white p-4 text-center hover:bg-govuk-grey-1"
         >
           <span
             aria-hidden="true"
-            className="inline-flex h-12 w-12 items-center justify-center bg-govuk-green text-3xl font-black leading-none text-govuk-white"
+            className="inline-flex size-12 items-center justify-center bg-govuk-green text-3xl font-black leading-none text-govuk-white"
           >
             +
           </span>
           <span className="font-inconsolata text-sm font-bold uppercase tracking-[0.12em] text-govuk-black">
-            new project
+            ship a project
           </span>
           <span className="font-inconsolata text-[0.65rem] uppercase tracking-[0.08em] text-govuk-grey-4">
             link a repo · import from hackatime
@@ -74,9 +74,9 @@ export default function NewProjectButton({
         <Button
           size="lg"
           onClick={() => setOpen(true)}
-          className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+          className="rounded-none bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
         >
-          + new project
+          + ship a project
         </Button>
       )}
 
@@ -89,8 +89,8 @@ export default function NewProjectButton({
           >
             <TicketDialog
               variant="project"
-              title="New project"
-              label="New project"
+              title="Ship a project"
+              label="Ship a project"
               onClose={close}
             >
               <div className="mt-5">
