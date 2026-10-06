@@ -58,7 +58,7 @@ export default function Home() {
 
         <section className="grid grid-cols-1 gap-10 md:grid-cols-3">
           <div className="md:col-span-2">
-            <h2 className="text-xl font-bold">FAQs</h2>
+            <h2 className="font-hc text-xl">FAQs</h2>
             <p className="mt-1 text-sm text-govuk-text-muted">
               {page.faqSectionIntro}
             </p>
@@ -75,7 +75,7 @@ export default function Home() {
           </div>
 
           <div>
-            <h2 className="text-xl font-bold">Featured</h2>
+            <h2 className="font-hc text-xl">Featured</h2>
             <p className="mt-1 text-sm text-govuk-text-muted">
               {page.featuredSectionIntro}
             </p>
