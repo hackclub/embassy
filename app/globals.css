@@ -382,13 +382,6 @@ body {
   color: var(--embassy-ink);
   font-family: var(--font-departure), "Departure Mono", monospace;
   image-rendering: pixelated;
-  --embassy-rows: repeating-linear-gradient(
-    80deg,
-    #17152f12 0,
-    #17152f12 22px,
-    #17152f00 22px,
-    #17152f00 68px
-  );
   background-color: #fff;
   position: relative;
   overflow: hidden;
@@ -774,10 +767,6 @@ body {
 
 .embassy-section#how {
   background-color: #fff;
-  background-image: var(--embassy-rows);
-  background-clip: padding-box;
-  border-top: 10px solid #17152f12;
-  border-bottom: 10px solid #17152f12;
 }
 
 .embassy-steps {
@@ -848,7 +837,6 @@ body {
 }
 
 .embassy-section--passport {
-  border-bottom: 16px solid #17152f12;
   padding-bottom: clamp(72px, 9vw, 130px);
 }
 
