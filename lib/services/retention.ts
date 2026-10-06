@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { OrderTransition } from "@/generated/prisma/enums";
 
 export const RETENTION_MIN_MONTHS = 1;
 
 export const RETENTION_PURGE_BATCH = 1000;
 
-const SCRUB_STATES: OrderTransition[] = [
+export const SCRUB_STATES: OrderTransition[] = [
   OrderTransition.DELIVERED,
   OrderTransition.CANCELLED,
   OrderTransition.ERROR,
@@ -86,7 +87,7 @@ export async function runRetentionPurge(): Promise<RetentionResult> {
   const [scrubbed] = await prisma.$queryRaw<{ count: number }[]>`
     WITH eligible AS MATERIALIZED (
       SELECT o."id" FROM "PassportOrder" o
-      WHERE o."currentState" IN ('DELIVERED', 'CANCELLED', 'ERROR')
+      WHERE o."currentState" IN (${Prisma.join(SCRUB_STATES)})
         AND o."updatedAt" < ${shipCutoff}
         AND (
           o."recipientName" IS NOT NULL OR o."recipientEmail" IS NOT NULL
@@ -110,30 +111,29 @@ export async function runRetentionPurge(): Promise<RetentionResult> {
           )
         )
         ORDER BY o."updatedAt", o."id"
-        LIMIT 1000
+        LIMIT ${RETENTION_PURGE_BATCH}
         FOR UPDATE OF o SKIP LOCKED
+      ), orders AS (
+        UPDATE "PassportOrder" o SET
+          "recipientName" = NULL, "recipientEmail" = NULL,
+          "recipientToken" = NULL, "recipientTokenHash" = NULL,
+          "recipientUserId" = NULL, "createdByUserId" = NULL
+        FROM eligible e WHERE o."id" = e."id"
+        RETURNING o."id"
+      ), recipients AS (
+        UPDATE "PassportRecipient" r SET
+          "email" = 'purged-' || r."id" || '@retention.invalid',
+          "name" = NULL, "userId" = NULL,
+          "addressLine1" = NULL, "addressLine2" = NULL,
+          "city" = NULL, "stateProvince" = NULL, "postalCode" = NULL,
+          "country" = NULL, "dateOfBirth" = NULL, "emergencyContact" = NULL, "photoUrl" = NULL
+        FROM eligible e WHERE r."orderId" = e."id"
+        RETURNING r."id"
+      ), shipments AS (
+        UPDATE "Shipment" s SET "recipientEmail" = NULL
+        FROM eligible e WHERE s."orderId" = e."id"
+        RETURNING s."id"
       )
-    ), orders AS (
-      UPDATE "PassportOrder" o SET
-        "recipientName" = NULL, "recipientEmail" = NULL,
-        "recipientToken" = NULL, "recipientTokenHash" = NULL,
-        "recipientUserId" = NULL, "createdByUserId" = NULL
-      FROM eligible e WHERE o."id" = e."id"
-      RETURNING o."id"
-    ), recipients AS (
-      UPDATE "PassportRecipient" r SET
-        "email" = 'purged-' || r."id" || '@retention.invalid',
-        "name" = NULL, "userId" = NULL,
-        "addressLine1" = NULL, "addressLine2" = NULL,
-        "city" = NULL, "stateProvince" = NULL, "postalCode" = NULL,
-        "country" = NULL, "dateOfBirth" = NULL, "emergencyContact" = NULL, "photoUrl" = NULL
-      FROM eligible e WHERE r."orderId" = e."id"
-      RETURNING r."id"
-    ), shipments AS (
-      UPDATE "Shipment" s SET "recipientEmail" = NULL
-      FROM eligible e WHERE s."orderId" = e."id"
-      RETURNING s."id"
-    )
     SELECT COUNT(*)::integer AS count FROM orders
   `;
 
