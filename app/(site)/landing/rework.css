@@ -10,8 +10,6 @@
   --rw-paper: #FFFDF5;
   --rw-white: #FFFFFF;
   --rw-muted: #55587A;
-  /* User-requested footer ground: a light cool gray. */
-  --rw-gray: #E0E1E8;
 }
 
 .rw-root {
@@ -758,7 +756,7 @@
    Background is --rw-paper #FFFDF5, the darkish-white token already in the
    palette — no new colors. Foregrounds flip to navy for contrast. */
 .ft {
-  background: var(--rw-gray);
+  background: #FDFCFC;
   color: var(--rw-navy);
   padding-top: 96px;
   padding-bottom: 24px;
@@ -772,7 +770,7 @@
 /* Grid pattern, /me pages only: the same 10px /me body grid (1px lines at 7%
    alpha, 10px cells), in navy so it stays inside the palette. */
 .ft--grid {
-  background-color: var(--rw-gray);
+  background-color: #FDFCFC;
   background-image:
     linear-gradient(to right, rgba(18, 19, 58, 0.07) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(18, 19, 58, 0.07) 1px, transparent 1px);
