@@ -81,6 +81,13 @@
 .ft-bottom {
   border-top: 1px solid var(--govuk-grey-2);
   padding: 24px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ft-bottom-theme {
+  flex-shrink: 0;
 }
 .ft-credit {
   margin: 0;

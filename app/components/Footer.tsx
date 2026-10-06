@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import ThemeToggle from "@/components/theme/ThemeToggle";
 import MadeWith from "./MadeWith";
 
 const HELP: { label: string; href: string; external?: boolean }[] = [
@@ -97,6 +98,9 @@ export default function Footer() {
             * POC of Embassy is @barnav,{" "}
             <a href="mailto:barnav@hackclub.com">barnav@hackclub.com</a>
           </p>
+          <div className="ft-bottom-theme">
+            <ThemeToggle />
+          </div>
         </div>
       </div>
     </footer>
