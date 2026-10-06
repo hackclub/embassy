@@ -7,10 +7,12 @@ export default function TicketStub({
   title,
   pending,
   onCut,
+  settled,
 }: {
   title: string;
   pending: boolean;
   onCut: () => void | Promise<{ error?: string } | undefined>;
+  settled?: { tone: "sent" | "unsent"; label: string } | null;
 }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [torn, setTorn] = useState(false);
@@ -45,13 +47,15 @@ export default function TicketStub({
       data-torn={torn}
       data-cutting={progress !== null && !torn}
       data-pending={pending}
+      data-locked={Boolean(settled) || undefined}
+      data-tone={settled?.tone}
       style={{ "--cut-progress": progress ?? 0 } as React.CSSProperties}
     >
       <div
         className="boarding-seam"
         aria-hidden="true"
         onPointerDown={(event) => {
-          if (cutting.current || pending || !event.isPrimary || event.button !== 0) return;
+          if (cutting.current || pending || settled || !event.isPrimary || event.button !== 0) return;
           event.preventDefault();
           const bounds = event.currentTarget.getBoundingClientRect();
           const y = (event.clientY - bounds.top) / bounds.height;
@@ -88,19 +92,26 @@ export default function TicketStub({
         <span className="boarding-cut-line" />
         <span className="boarding-scissors" aria-hidden="true">✂</span>
       </div>
-      <button
-        type="button"
-        className="boarding-stub-paper boarding-stub-action"
-        onClick={() => void completeCut()}
-        disabled={torn || pending}
-        aria-label={`Cut the ticket to submit ${title} for review`}
-        aria-haspopup="dialog"
-        title="Click and drag down the dotted line to cut. This submits the project"
-      >
-        <span className="boarding-label">Embassy</span>
-        <span className="boarding-stub-caption">Cut to submit</span>
-        <span className="boarding-stub-arrow" aria-hidden="true">↓</span>
-      </button>
+      {settled ? (
+        <div className="boarding-stub-paper boarding-stub-settled">
+          <span className="boarding-label">Embassy</span>
+          <span className="boarding-stub-caption">{settled.label}</span>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="boarding-stub-paper boarding-stub-action"
+          onClick={() => void completeCut()}
+          disabled={torn || pending}
+          aria-label={`Cut the ticket to submit ${title} for review`}
+          aria-haspopup="dialog"
+          title="Click and drag down the dotted line to cut. This submits the project"
+        >
+          <span className="boarding-label">Embassy</span>
+          <span className="boarding-stub-caption">Cut to submit</span>
+          <span className="boarding-stub-arrow" aria-hidden="true">↓</span>
+        </button>
+      )}
     </div>
   );
 }

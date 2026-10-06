@@ -24,6 +24,20 @@
   --govuk-border: #cecece;
   --govuk-focus: #ffdd00;
 
+  /* Ink for text that sits ON a filled accent (the yellow focus fill, a green
+     or red pill). Deliberately outside the dark override: the yellow, green
+     and red fills all climb to the light end of their hue in dark mode, so
+     this token must stay dark in both themes or the focused GOV.UK button
+     becomes #f3f2f1 on #ffdd00 at 1.15:1. */
+  --govuk-accent-ink: #0b0c0c;
+
+  /* Notification banner washes. Near-white tints in light mode, near-black
+     tints of the same accent in dark mode, so the 4px left rule keeps doing
+     the identifying work in both themes. */
+  --govuk-warning-wash: #fff3cd;
+  --govuk-success-wash: #e8f5e9;
+  --govuk-alert-wash: #fdf3f4;
+
   /* Hack Club */
   /* Brand red measures 4.11:1 on white, so it fails WCAG 2.2 SC 1.4.3 for body
      text. Use --govuk-red for anything a maker or an admin reads. It clears the
@@ -41,6 +55,15 @@
   --dashboard-sidebar-sticky-offset: calc(
     var(--dashboard-header-height) + 1rem
   );
+
+  /* The console's single elevation level. Kept as a var rather than inline in
+     @theme so dark mode can swap the recipe: a black shadow is invisible on a
+     near-black sheet, so the dark twin trades the drop shadow for a hairline
+     top edge. */
+  --console-shadow:
+    0 1px 2px 0 oklch(0 0 0 / 0.05),
+    0 4px 12px -2px oklch(0 0 0 / 0.08);
+
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -70,7 +93,13 @@
      (muted/secondary/accent, oklch(0.97 0 0)): oklch(0.45 0 0), the value that
      reads as "mid grey", only reaches 2.32:1 at this alpha, so darkening the
      token that far is not enough on its own. At full strength the same token is
-     17.3:1, so `focus-visible:border-ring` is well clear too. */
+     17.3:1, so `focus-visible:border-ring` is well clear too.
+
+     The dark twin runs the same argument backwards. Halving a light token on a
+     near black sheet moves it toward black, so it has to be bright enough that
+     the halved value still clears 3:1: #a6a6a6 composites to #858585 over the
+     sheet (5.36:1) and #656565 over popover (4.99:1), and 8.05:1 at full
+     strength. Same consumer list, mirrored constraint. */
   --ring: oklch(0.22 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -224,9 +253,10 @@
   --color-status-danger-dot: oklch(0.58 0.19 25);
 
   /* Single elevation level. Anything that needs to float over the page
-     (sticky bar, drawer, dialog) uses this; nothing invents its own shadow. */
-  --shadow-console: 0 1px 2px 0 oklch(0 0 0 / 0.05),
-    0 4px 12px -2px oklch(0 0 0 / 0.08);
+     (sticky bar, drawer, dialog) uses this; nothing invents its own shadow.
+     The recipe itself lives on --console-shadow in :root so dark mode can
+     replace it. */
+  --shadow-console: var(--console-shadow);
 
   /* Spacing: Tailwind's 4px scale already gives 4/8/12/16/24/32 as
      p-1 / p-2 / p-3 / p-4 / p-6 / p-8. These two aren't on that grid. */
@@ -261,17 +291,25 @@ html {
   }
 }
 
-body {
-  background: var(--govuk-white);
-  color: var(--govuk-black);
-  font-family: var(--font-gds);
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
+/* In `@layer base` on purpose. Unlayered author rules outrank every layered rule
+   regardless of specificity, so leaving this outside would beat both the utility
+   classes on <body> and the `.dark` token overrides, and the site would stay white
+   in dark mode no matter what the palette said. */
+@layer base {
+  body {
+    background: var(--govuk-white);
+    color: var(--govuk-black);
+    font-family: var(--font-gds);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
 ::selection {
   background: var(--govuk-yellow);
-  color: var(--govuk-black);
+  /* Dark ink on yellow in both themes: yellow is the one fill that does not
+     move, so it does not get to use the flipping ink token. */
+  color: var(--govuk-accent-ink);
 }
 
 /* ---- Zarathustra ---- */
@@ -321,8 +359,11 @@ body {
   outline: 3px solid var(--govuk-focus);
   outline-offset: 0;
   background: var(--govuk-focus);
+  /* The hard edge under the yellow follows the theme (a black edge on the light
+     sheet, a light edge on the dark one). The ink ON the yellow does not: it is
+     --govuk-accent-ink so it stays dark in both. */
   box-shadow: 0 4px 0 var(--govuk-black);
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
 }
 
 /* ---- GOV.UK panel (for CTA boxes) ---- */
@@ -338,15 +379,15 @@ body {
 
 .start-now--on-dark {
   background: var(--govuk-yellow);
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
 .start-now--on-dark:hover {
   background: #ffeb3b;
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
 }
 .start-now--on-dark:focus-visible {
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
 }
 
 /* hard green override for hero start button */
@@ -359,8 +400,10 @@ body {
   background-color: var(--govuk-green-dark) !important;
   color: var(--govuk-white) !important;
 }
+/* The fill is green in light mode and the lightened green in dark mode, and
+   --govuk-white is the sheet in both, so the ink on it tracks automatically. */
 .start-now.start-now--green:focus-visible {
-  color: var(--govuk-black) !important;
+  color: var(--govuk-accent-ink) !important;
 }
 .start-now.start-now--green::after {
   border-color: var(--govuk-white) !important;
@@ -435,7 +478,7 @@ body {
   color: var(--govuk-white) !important;
 }
 .start-now.start-now--green:focus-visible {
-  color: var(--govuk-black) !important;
+  color: var(--govuk-accent-ink) !important;
 }
 
 /* ---- GOV.UK Panel ---- */
@@ -541,7 +584,7 @@ body {
 
 /* GOV.UK warning/notification styles */
 .govuk-warning-text {
-  background: #fff3cd;
+  background: var(--govuk-warning-wash);
   border-left: 4px solid var(--govuk-yellow);
   padding: 1rem;
   margin: 1rem 0;
@@ -551,7 +594,7 @@ body {
   width: 1.5rem;
   height: 1.5rem;
   background: var(--govuk-yellow);
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
   font-weight: 700;
   text-align: center;
   line-height: 1.5rem;
@@ -563,7 +606,7 @@ body {
 
 /* GOV.UK error summary */
 .govuk-error-summary {
-  background: #fdf3f4;
+  background: var(--govuk-alert-wash);
   border: 2px solid var(--hc-red);
   border-radius: 0;
   padding: 1rem;
@@ -592,15 +635,15 @@ body {
   border-radius: 0;
 }
 .govuk-notification-banner--success {
-  background: #e8f5e9;
+  background: var(--govuk-success-wash);
   border-left: 4px solid var(--govuk-green);
 }
 .govuk-notification-banner--warning {
-  background: #fff3cd;
+  background: var(--govuk-warning-wash);
   border-left: 4px solid var(--govuk-yellow);
 }
 .govuk-notification-banner--error {
-  background: #fdf3f4;
+  background: var(--govuk-alert-wash);
   border-left: 4px solid var(--hc-red);
 }
 
@@ -831,9 +874,12 @@ details[open] .faq-answer {
   outline: 3px solid var(--govuk-focus);
   outline-offset: 0;
   background: var(--govuk-focus);
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
   box-shadow: 0 2px 0 var(--govuk-black);
 }
+/* Outlined secondary button. Sheet and ink swap together, so this inverts on
+   its own: a dark plate with a light edge and light ink, which is the correct
+   dark-mode form of an outlined button. */
 .govuk-button--secondary {
   background: var(--govuk-white);
   color: var(--govuk-black);
@@ -851,7 +897,10 @@ details[open] .faq-answer {
   outline: 3px solid var(--govuk-focus);
   outline-offset: 0;
   background: var(--govuk-focus);
-  color: var(--govuk-black);
+  /* The fill turns yellow here, so the ink cannot follow the theme. The
+     border-color does: a black keyline on the light sheet, a light keyline
+     where the dark sheet needs to see the button's own edge. */
+  color: var(--govuk-accent-ink);
   border-color: var(--govuk-black);
   box-shadow: none;
 }
@@ -1076,7 +1125,10 @@ details[open] .faq-answer {
   align-items: center;
   gap: 0.75rem;
   background: var(--govuk-green);
-  color: #fff;
+  /* Dark ink on the green fill: the fill lightens in dark mode, so the white
+     literal that used to sit on it would be 2.7:1 there. The 8px white ring
+     stays white, because a light ring is what a dark sheet needs. */
+  color: var(--govuk-accent-ink);
   font-weight: 800;
   font-size: 1rem;
   border: 8px solid #ffffff;
@@ -1321,7 +1373,9 @@ details[open] .faq-answer {
   letter-spacing: normal;
   font-size: 1.125rem;
   line-height: 1.3;
-  color: #1d70b8;
+  /* Token, not the literal #1d70b8: the row sits on the page sheet, so the
+     link colour has to follow the theme the way every other blue does. */
+  color: var(--govuk-blue);
   padding: 0.375rem 0.125rem;
   border: 0;
   /* 6px, not 4px: the active bar is a 4px block with a 2px notched strip above
@@ -1334,7 +1388,7 @@ details[open] .faq-answer {
 }
 .me-tabs .pix-tab:hover,
 .me-tabs .pix-tab:focus-visible {
-  color: #0b0c0c;
+  color: var(--govuk-black);
   text-decoration: underline;
   text-decoration-thickness: 0.0625rem;
   text-underline-offset: 0.25rem;
@@ -1346,7 +1400,7 @@ details[open] .faq-answer {
 }
 .me-tabs .pix-tab-active,
 .me-tabs .pix-tab[aria-current="page"] {
-  color: #0b0c0c;
+  color: var(--govuk-black);
   background: transparent;
   text-decoration: none;
   /* The marker is a single element that travels between tabs (see MeTabs), so
@@ -1370,11 +1424,11 @@ details[open] .faq-answer {
   background:
     repeating-linear-gradient(
         to right,
-        #0b0c0c 0 6px,
+        var(--govuk-black) 0 6px,
         transparent 6px 8px
       )
       no-repeat top / 100% 2px,
-    #0b0c0c;
+    var(--govuk-black);
   /* Duration only: the timing function is a spring supplied per-move from
      MeTabs, so it can overshoot. `width` keeps the plain curve: the bar only
      changes width between tabs of different label lengths and overshooting that
@@ -1401,7 +1455,7 @@ details[open] .faq-answer {
   width: 4px;
   z-index: 0;
   pointer-events: none;
-  background: #0b0c0c;
+  background: var(--govuk-black);
   opacity: 0;
   animation: me-tab-trail 300ms steps(4, end) forwards;
 }
@@ -2461,38 +2515,256 @@ body.menu-open .mobile-menu-btn {
     2px 2px;
 }
 
+/* ==========================================================================
+   Dark mode.
+
+   One palette, inverted. The two poles swap outright: the page ground becomes
+   GOV.UK's own black (#0b0c0c) and the ink becomes GOV.UK grey-1 (#f3f2f1).
+   That single swap is what lets 121 `bg-govuk-white` / `text-govuk-text` pairs
+   and 70 `text-govuk-black` labels work with no `dark:` variant anywhere in
+   the markup, and it is why the black header band, the black badge and the
+   outlined secondary button all keep their contrast automatically: each of
+   them is a `--govuk-black` fill under `--govuk-white` ink, and inverting both
+   halves of the pair inverts the pair.
+
+   The accents do not swap, they climb. Their hues are the same numbers they
+   were in light mode (green 153 degrees, blue 208, red 7), only the lightness
+   moves, because a dark accent is unreadable as text on a dark sheet. The
+   symmetry below is the whole trick: on the dark sheet the ground IS the light
+   mode's ink, so a pair that used to be ink-on-accent is now the same accent
+   under the same ink at the same ratio.
+
+     green  #006b3f -> #2f9e6b   5.81:1 as text on the sheet, 5.81:1 as a
+                                    fill under the sheet's black ink
+     blue   #1d70b8 -> #6ea8dc   7.74:1 both ways
+     red    #d4351c -> #f4796a   7.27:1 both ways
+
+   Where a pair cannot satisfy both directions at 4.5:1 with one token, the
+   fix is to split the token, not to fudge the number. `text-govuk-green` needs
+   a light green on a dark sheet; the lightened green at 5.81:1 clears it, so
+   no split is needed. But the HOVER shades cannot: `--govuk-green-dark`
+   (#004e2d) is 1.98:1 under the sheet ink, so in dark mode the hover moves up
+   the ramp to #5cc48f (9.09:1) instead of down. That is why the tokens
+   carrying "hover" invert their direction while the tokens carrying "brand"
+   do not, and it is the only place in this file where a token's name stops
+   matching its behaviour.
+
+   The paper artefacts are excluded from all of this, see the block below. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  /* Paint the canvas as well as the document. `color-scheme` alone fixes the
+     native controls and the scrollbars; this fixes the area outside <body>,
+     the overscroll gutter and the iOS rubber band, which otherwise flash the
+     light sheet before the first paint. */
+  background-color: var(--govuk-white);
+
+  /* ---- GOV.UK, on a dark sheet ---- */
+  /* The ground. GOV.UK black, the same #0b0c0c the ink used to be, so the
+     dark sheet and the light sheet share exactly one black and one white. */
+  --govuk-white: #0b0c0c;
+  /* The ink. GOV.UK grey-1 rather than pure white: 17.52:1 on the sheet,
+     which is far past AA, and the softer value stops long dark pages from
+     glaring. This token also carries the "edge" role in every focus ring and
+     hard shadow in this file, which is why the 2px --govuk-black edge under
+     the yellow focus outline works here without a single override: on a dark
+     sheet it resolves to a light edge at 17.52:1 against the ground, which is
+     the same job the black edge does at 18.95:1 on cream. */
+  --govuk-black: #f3f2f1;
+  /* One step off the sheet. Stands in for the pale tint grey-1 is in light
+     mode: invisible as a fill in isolation, which is the point, it only has to
+     read as a raised plane. Muted ink on it is 8.17:1. */
+  --govuk-grey-1: #1c1c1c;
+  /* Structural rules, table cells, the timeline line, the inset bar. A solid
+     grey here would be a fifth neutral competing with the ink, so this is a
+     light alpha instead: 24% white composites to #464646 on the sheet (2.08:1)
+     and #525252 on grey-1 (2.18:1). That is deliberately stronger than light
+     mode's #cecece on white at 1.57:1, because a 1px divider on a dark sheet
+     loses apparent contrast faster than the same divider on a light one. */
+  --govuk-grey-2: rgb(255 255 255 / 24%);
+  --govuk-border: rgb(255 255 255 / 24%);
+  /* Secondary text: hints, captions, labels, the timeline legend. 9.40:1 on
+     the sheet, 8.17:1 on grey-1, 7.45:1 on popover. */
+  --govuk-grey-4: #b1b4b6;
+  /* Links and focusable blue. Light mode's #1d70b8 is only 3.79:1 as text on
+     this sheet, under AA, so the same hue (208 degrees in both) is carried up
+     to #6ea8dc at 7.74:1. Hover goes lighter rather than darker for the
+     reason GOV.UK's hover goes darker on white: the state has to move toward
+     the end of the ramp that separates it from the resting colour. */
+  --govuk-blue: #6ea8dc;
+  --govuk-blue-hover: #a3c9ec;
+  /* The brand accent. Still recognisably GOV.UK green: the hue moves 3 degrees,
+     155 to 152, which is imperceptible, and only the lightness changes. It
+     clears 3:1 as a non-text mark on #0b0c0c at 5.81:1, and it also has to
+     work as a fill under the sheet ink, because `bg-govuk-green
+     text-govuk-white` is the maker-facing success button in nine places and
+     the sheet is what `text-govuk-white` resolves to here. Both directions
+     land at 5.81:1, which is the only reason one token can serve both. */
+  --govuk-green: #2f9e6b;
+  /* The name says dark and the value goes up the ramp. See the block comment. */
+  --govuk-green-dark: #5cc48f;
+  --govuk-red: #f4796a;
+  --govuk-red-dark: #ff9c8f;
+  /* Yellow is unchanged, and it has to be: #ffdd00 is already at the top of
+     the ramp, so there is nothing to lighten, and at 14.55:1 on this sheet it
+     is the one accent that clears 3:1 on its own (12.66:1 even on grey-1). It
+     is also the focus colour, and the GOV.UK focus colour is not a theme
+     choice: it is the one colour that reads on white, black, green and blue at
+     once. */
+  --govuk-yellow: #ffdd00;
+  --govuk-focus: #ffdd00;
+
+  /* Notification washes: the same accents at low alpha over the sheet rather
+     than over white, so the 4px left rule still carries the tone. */
+  --govuk-warning-wash: rgb(255 221 0 / 12%);
+  --govuk-success-wash: rgb(47 158 107 / 14%);
+  --govuk-alert-wash: rgb(227 63 84 / 14%);
+
+  /* A black shadow cannot lift anything off a near-black sheet, so elevation
+     comes from a hairline top edge instead of a drop shadow. The console only
+     has one elevation level, so there is nothing to keep in step. */
+  --console-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 6%),
+    0 8px 24px -8px oklch(0 0 0 / 80%);
+
+  /* ---- shadcn primitives, retuned onto the palette above ----
+     These were stock shadcn values: a neutral grey ramp that has nothing to do
+     with GOV.UK, so `bg-background`, `bg-card` and `bg-muted` each landed on a
+     slightly different neutral from `bg-govuk-white` and `bg-govuk-grey-1`, and
+     every elevation read as a separate brand. They are pinned to the GOV.UK
+     dark values instead (hex rather than oklch so the two systems cannot
+     drift), and the light-to-dark relationships are preserved rather than the
+     stock ones: primary stays the highest contrast block on the page, muted
+     stays the quietest surface, the chart ramp still runs light to dark but
+     from the light end. */
+  --background: #0b0c0c;
+  --foreground: #f3f2f1;
+  --card: #1c1c1c;
+  --card-foreground: #f3f2f1;
+  --popover: #242424;
+  --popover-foreground: #f3f2f1;
+  --primary: #f3f2f1;
+  --primary-foreground: #0b0c0c;
+  --secondary: #242424;
+  --secondary-foreground: #f3f2f1;
+  --muted: #242424;
+  --muted-foreground: #b1b4b6;
+  --accent: #2f2f2f;
+  --accent-foreground: #f3f2f1;
+  /* GOV.UK red rather than stock shadcn red, so an error reads as the same red
+     as every other error on the site. 6.32:1 on card. */
+  --destructive: #f4796a;
+  /* The hairline. Same 24% white as --govuk-grey-2, on purpose: `*` inherits
+     border-border, so a card edge and a GOV.UK table rule have to be the same
+     colour or the console and the marketing pages read as two products. */
+  --border: rgb(255 255 255 / 24%);
+  /* Above --border, deliberately. A card edge is decoration and can be quiet;
+     a form field's border is the only thing that says "this is a control", so
+     it has to clear 3:1 against the sheet on its own, which 24% white does not
+     (2.08:1) and 36% white does (3.26:1). */
+  --input: rgb(255 255 255 / 36%);
+  /* Halved by every consumer, so the token is chosen after the halving, not
+     before: see the --ring comment in :root for the full argument. */
+  --ring: #a6a6a6;
+  /* Light mode runs this ramp dark to light (oklch 0.87 down to 0.269) because
+     the ground is white. On a dark ground it has to run the other way, and
+     every step has to stay above 3:1 on the sheet, which is why the darkest
+     step here is 3.68:1 and not the stock oklch(0.269), which is 1.35:1 on
+     this sheet and therefore invisible as a data series. */
+  --chart-1: #f3f2f1;
+  --chart-2: #b1b4b6;
+  --chart-3: #949494;
+  --chart-4: #7d7d7d;
+  --chart-5: #6b6b6b;
+  --sidebar: #1c1c1c;
+  --sidebar-foreground: #f3f2f1;
+  /* Was a saturated blue that appeared nowhere else in the product. The
+     sidebar's active item is the same high-contrast block as --primary. */
+  --sidebar-primary: #f3f2f1;
+  --sidebar-primary-foreground: #0b0c0c;
+  --sidebar-accent: #2f2f2f;
+  --sidebar-accent-foreground: #f3f2f1;
+  --sidebar-border: rgb(255 255 255 / 24%);
+  --sidebar-ring: #a6a6a6;
+
+  /* Deliberately NOT inverted: the console status pairs
+     (--color-status-{neutral,info,success,warning,danger}-{fg,bg,border,dot}).
+     They travel together as an fg-on-bg pair at >= 4.5:1, so they are legible
+     on a dark sheet as-is, they just read as bright chips. Inverting them
+     properly means converting that whole @theme block to var-backed values,
+     which is a separate change with its own contrast budget per status, and a
+     half-inverted status pill set is worse than a light one. */
+}
+
+/* ---- Printed artefacts stay printed ----
+   A boarding pass, a journal sheet and a project receipt are objects, not
+   surfaces: cream stock with dark ink on it, the way a real ticket is. They
+   do not invert. What dark mode does to them is put a dark sheet behind them,
+   which is exactly what a photograph of a paper ticket looks like on a dark
+   table, and inverting them would mean printing white ink on cream paper.
+
+   Ink is inherited through custom properties, so one re-declaration restores
+   the whole light palette inside those subtrees and nothing below has to know
+   dark mode exists. That covers, without touching boarding-pass.css, the
+   ticket's focus edge (outline: 3px yellow plus a 2px --govuk-black shadow at
+   boarding-pass.css:363, which would otherwise become a #f3f2f1 edge on #e8dfcc
+   paper at 1.18:1, a regression from the 14.79:1 it has today) and every
+   ink-on-paper rule in the journal sheet, the journal dialog and the project
+   receipt.
+
+   Deliberate consequences, so nobody reads them as oversights:
+     - the journal dialog and the receipt stay paper in both themes, they do not
+       pick up the pixel sheet's dark chrome when the theme flips;
+     - --govuk-grey-4 goes back to the dark #484949, because a muted label on
+       cream is printed ink rather than sheet-relative muted text (8.74:1 on
+       the journal cream, against 1.08:1 if it were left at #f3f2f1);
+     - the receipt keeps its white ground, so a `bg-govuk-white` inside it stays
+       white (19.59:1 for its ink). */
+.dark
+  :is(
+    .boarding-pass,
+    .jrnl-sheet,
+    .jrnl-lapse-panel,
+    .gl-modal--journal,
+    .gl-modal--ticket,
+    .pix-artifact
+  ) {
+  --govuk-white: #ffffff;
+  --govuk-black: #0b0c0c;
+  --govuk-grey-2: #cecece;
+  --govuk-grey-4: #484949;
+}
+
+/* ---- Hardcoded white surfaces ----
+   Nineteen call sites reach for Tailwind's `white` rather than `govuk-white`:
+   the /me backdrop, the project and journal cards, the legacy inputs, the card
+   variant footer. Left alone they are white slabs carrying the new light ink:
+   #f3f2f1 on #ffffff is 1.05:1.
+
+   Two things keep this a stopgap rather than a second design system.
+   `:where()` drops the selector to one class of specificity, and the rule sits
+   in the utilities layer, so a `dark:bg-*` utility added to the markup later
+   (which compiles to two classes) beats it outright instead of losing to an
+   unlayered rule. Once the markup is migrated this catches nothing and can
+   go. */
+@layer utilities {
+  .dark :where(.bg-white) {
+    background-color: var(--govuk-grey-1);
+  }
+}
+
+/* ---- Graph paper ----
+   Same 10px cell and same rhythm as the light versions, only the ink swaps:
+   black lines at 7% are invisible on #0b0c0c, so the dark twin is white at
+   9%, which reads at the same strength the black line does on cream. */
+.dark .landing-grid {
+  --landing-grid-line: rgb(255 255 255 / 9%);
+}
+/* The /me graph paper is graph paper drawn on cream. On the dark sheet it is no
+   longer a texture, it is a grid of faint lines floating over the content, and it
+   fights the hero shader that sits behind the same area. Removed rather than
+   recoloured, so there is one less thing moving behind the text on /me. */
+.dark .hero-grid {
+  display: none;
 }
 
 @layer base {

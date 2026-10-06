@@ -47,44 +47,28 @@ export type ProjectNotices = {
 };
 
 export function outcomeFor(
-  project: Pick<
-    ProjectCardData,
-    "submissionStatus" | "ariDecision" | "ariSendError"
-  >,
+  project: Pick<ProjectCardData, "submissionStatus" | "ariDecision">,
 ): string | null {
   if (project.submissionStatus === "ACCEPTED") return "Approved";
   if (project.submissionStatus === "REJECTED") {
     return project.ariDecision === "changes" ? "Changes requested" : "Rejected";
   }
-  // SUBMITTED only means "the row was saved". Until Ari has it, no reviewer has
-  // seen it, so "In review" would be a claim nobody is true to make.
-  if (project.submissionStatus === "SUBMITTED") {
-    return project.ariSendError ? "Not sent for review" : "In review";
-  }
+  if (project.submissionStatus === "SUBMITTED") return "In review";
   return null;
 }
 
 export function outcomeVariantFor(
-  project: Pick<
-    ProjectCardData,
-    "submissionStatus" | "ariDecision" | "ariSendError"
-  >,
+  project: Pick<ProjectCardData, "submissionStatus" | "ariDecision">,
 ): "default" | "outline" | "destructive" {
   if (project.submissionStatus === "ACCEPTED") return "default";
   if (project.submissionStatus === "REJECTED") {
     return project.ariDecision === "changes" ? "outline" : "destructive";
   }
-  if (project.submissionStatus === "SUBMITTED" && project.ariSendError) {
-    return "destructive";
-  }
   return "outline";
 }
 
 export function outcomeClassFor(
-  project: Pick<
-    ProjectCardData,
-    "submissionStatus" | "ariDecision" | "ariSendError"
-  >,
+  project: Pick<ProjectCardData, "submissionStatus" | "ariDecision">,
 ): string {
   if (project.submissionStatus === "ACCEPTED") {
     return "border-govuk-green bg-govuk-green text-govuk-white hover:bg-govuk-green-dark";
@@ -93,9 +77,6 @@ export function outcomeClassFor(
     return project.ariDecision === "changes"
       ? "border-govuk-blue bg-govuk-blue text-govuk-white"
       : "border-govuk-red bg-govuk-red text-govuk-white hover:bg-govuk-red-dark";
-  }
-  if (project.submissionStatus === "SUBMITTED" && project.ariSendError) {
-    return "border-govuk-red bg-govuk-red text-govuk-white hover:bg-govuk-red-dark";
   }
   return "border-govuk-black bg-govuk-white text-govuk-black";
 }
