@@ -57,6 +57,7 @@ export default async function MeHome({
             reviewReason: true,
             hackatimeHours: true,
             ariSendError: true,
+            creditsAwarded: true,
             ariDecision: true,
             unifiedError: true,
           },

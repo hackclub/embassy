@@ -116,11 +116,13 @@ export function MessageList({
                   ) : notice.key === "unified" ? (
                     <>
                       <p>{notice.error}</p>
-                      <p>
-                        Your credits are yours either way. This doesn&apos;t
-                        affect what you were paid. We&apos;ve got it flagged to
-                        sort out. If it doesn&apos;t clear in a few days, ask us.
-                      </p>
+                      {notice.creditsSettled && (
+                        <p>
+                          Your credits are yours either way. This doesn&apos;t
+                          affect what you were paid. We&apos;ve got it flagged to
+                          sort out. If it doesn&apos;t clear in a few days, ask us.
+                        </p>
+                      )}
                     </>
                   ) : notice.key === "review" ? (
                     <div className="boarding-review">

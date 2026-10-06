@@ -27,6 +27,7 @@ function project(over: Partial<ProjectCardData> = {}): ProjectCardData {
     reviewReason: null,
     hackatimeHours: 3,
     ariSendError: null,
+    creditsAwarded: null,
     ariDecision: null,
     unifiedError: null,
     journalEntries: [],
@@ -284,7 +285,8 @@ describe("the notice model", () => {
       project({
         ariSendError: "Ari is down.",
         unifiedError: "Airtable 404.",
-        submissionStatus: "REJECTED",
+        submissionStatus: "ACCEPTED",
+        creditsAwarded: 100,
         reviewReason: "Not yet.",
       }),
     );
@@ -293,7 +295,7 @@ describe("the notice model", () => {
 
   it("marks only the Ari fault retryable", () => {
     const notices = collectNotices(
-      project({ ariSendError: "down", unifiedError: "404" }),
+      project({ ariSendError: "down", unifiedError: "404", submissionStatus: "ACCEPTED" }),
     );
     expect(notices.find((n) => n.key === "ari-send")).toMatchObject({ retry: true });
     expect(notices.find((n) => n.key === "unified")).toMatchObject({ retry: false });
@@ -312,7 +314,7 @@ describe("the notice model", () => {
     const groups = collectAllNotices([
       project({ ariSendError: "down" }),
       project({ id: "p_quiet", title: "Quiet" }),
-      project({ id: "p_setsuna", title: "Setsuna", unifiedError: "404" }),
+      project({ id: "p_setsuna", title: "Setsuna", unifiedError: "404", submissionStatus: "ACCEPTED" }),
     ]);
     expect(groups.map((g) => g.title)).toEqual(["Kyoumi", "Setsuna"]);
     expect(noticeTotal(groups)).toBe(2);
@@ -351,12 +353,38 @@ describe("the message sheet", () => {
     expect(sheet([])).toContain("Nothing waiting on your tickets any more.");
   });
 
-  it("prints a refused Unified push beside the reassurance that credits are safe", () => {
-    const html = sheet([
+  // The reassurance is only true when credits actually settled. It used to print
+  // unconditionally, so a maker whose award never landed was told their money was safe.
+  it("says credits are safe only when they were awarded", () => {
+    const settled = sheet([
+      project({
+        submissionStatus: "ACCEPTED",
+        unifiedError: "Airtable 404.",
+        creditsAwarded: 552,
+      }),
+    ]);
+    expect(settled).toContain("Airtable 404.");
+    expect(settled).toContain("Your credits are yours either way");
+
+    const notSettled = sheet([
       project({ submissionStatus: "ACCEPTED", unifiedError: "Airtable 404." }),
     ]);
-    expect(html).toContain("Airtable 404.");
-    expect(html).toContain("Your credits are yours either way");
+    expect(notSettled).toContain("Airtable 404.");
+    expect(notSettled).not.toContain("Your credits are yours either way");
+  });
+
+  // A rejected project's Unified error only says it is not an accepted final, which
+  // is the rejection restated. It was also headed "Approved", on a rejection.
+  it("does not raise a Unified notice for a rejected project", () => {
+    const html = sheet([
+      project({
+        submissionStatus: "REJECTED",
+        ariDecision: "rejected",
+        unifiedError: "Only ACCEPTED finals go to the YSWS Project Submission table.",
+      }),
+    ]);
+    expect(html).not.toContain("Approved, but not in the programme database");
+    expect(html).not.toContain("Only ACCEPTED finals");
   });
 });
 

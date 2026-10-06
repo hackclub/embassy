@@ -36,6 +36,7 @@ export type ProjectCardData = {
   reviewReason: string | null;
   hackatimeHours: number | null;
   ariSendError: string | null;
+  creditsAwarded: number | null;
   ariDecision: string | null;
   unifiedError: string | null;
   journalEntries: {

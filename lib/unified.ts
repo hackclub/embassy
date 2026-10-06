@@ -5,6 +5,7 @@ import { fetchWithTimeout } from "@/lib/http";
 import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
 import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
+import { splitPreferredName } from "@/lib/split-preferred-name";
 
 const OPS_TABLE_ID = process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "tblIZnsWz1Tj07Nnv";
 
@@ -688,10 +689,16 @@ export async function pushFinalSubmission(
     readAgeOverride(),
   ]);
 
+  const nameParts = splitPreferredName(
+    submission.user.displayName,
+    maker.firstName,
+    maker.lastName,
+  );
+
   const input = {
     email: submission.user.email,
-    firstName: maker.firstName,
-    lastName: maker.lastName,
+    firstName: nameParts?.firstName ?? maker.firstName,
+    lastName: nameParts?.lastName ?? maker.lastName,
     birthdate: submission.user.birthdate,
     verificationStatus: submission.user.verificationStatus,
     addressLine1: maker.addressLine1,

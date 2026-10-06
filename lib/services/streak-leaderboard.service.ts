@@ -7,8 +7,28 @@ import {
   type StreakSummary,
 } from "@/lib/daily-streak";
 import { LEADERBOARD_TAG, LEADERBOARD_TOP_N } from "@/lib/constants";
+import { fetchSlackDisplayName } from "@/lib/slack-avatar";
 
 export { LEADERBOARD_TAG } from "@/lib/constants";
+
+const SLACK_NAME_LOOKUP_BUDGET_MS = 1500;
+
+async function resolveSlackNames(
+  slackIds: (string | null)[],
+): Promise<Map<string, string>> {
+  const wanted = [...new Set(slackIds.filter((id): id is string => Boolean(id)))];
+  const found = new Map<string, string>();
+  await Promise.all(
+    wanted.map(async (slackId) => {
+      const name = await Promise.race([
+        fetchSlackDisplayName(slackId),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), SLACK_NAME_LOOKUP_BUDGET_MS)),
+      ]);
+      if (name) found.set(slackId, name);
+    }),
+  );
+  return found;
+}
 
 const LEADERBOARD_REVALIDATE_SECONDS = 300;
 
@@ -79,9 +99,18 @@ async function computeStreakLeaderboard(
 
   const users = await prisma.user.findMany({
     where: { id: { in: scored.map((row) => row.userId) } },
-    select: { id: true, displayName: true, image: true },
+    select: { id: true, displayName: true, slackId: true, image: true },
   });
   const nameById = new Map(users.map((u) => [u.id, u]));
+
+  // The leaderboard is public, so it never shows the legal name. A maker who has set
+  // a preferred name in Hack Club Accounts is shown that. Otherwise their Hack Club
+  // Slack display name is used, which is the handle other members already know them
+  // by and is public by nature. The Slack lookup is Redis cached for a day by the
+  // helper, and it is given a short budget so a slow Slack cannot hold the page.
+  const slackNames = await resolveSlackNames(
+    users.filter((u) => !u.displayName).map((u) => u.slackId),
+  );
 
   let prevKey: string | null = null;
   let rank = 0;
@@ -93,7 +122,7 @@ async function computeStreakLeaderboard(
     return {
       ...row,
       rank,
-      name: user?.displayName ?? "Anonymous",
+      name: user?.displayName || slackNames.get(user?.slackId ?? "") || "Anonymous",
       image: user?.image ?? null,
     };
   });

@@ -13,6 +13,7 @@ export type Notice =
       tone: "alert";
       head: string;
       error: string;
+      creditsSettled: boolean;
       retry: false;
     }
   | {
@@ -38,6 +39,7 @@ export type NoticeProject = Pick<
   | "ariSendError"
   | "ariDecision"
   | "unifiedError"
+  | "creditsAwarded"
 >;
 
 export type ProjectNotices = {
@@ -101,12 +103,20 @@ export function collectNotices(project: NoticeProject): Notice[] {
     });
   }
 
-  if (project.unifiedError) {
+  // A failed Unified push is only worth telling a maker about when they were actually
+// approved. For a rejected project it just says the submission is not an accepted
+// final, which is the rejection restated and tells them nothing new. It was also
+// headed "Approved" unconditionally, on a project that had been rejected.
+if (project.unifiedError && project.submissionStatus === "ACCEPTED") {
     notices.push({
       key: "unified",
       tone: "alert",
       head: "Approved, but not in the programme database",
       error: project.unifiedError,
+      // Only say the credits are safe when credits were actually awarded. This line
+      // used to print unconditionally, so a maker whose award never settled was told
+      // their money was fine.
+      creditsSettled: project.creditsAwarded !== null,
       retry: false,
     });
   }
