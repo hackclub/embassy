@@ -252,28 +252,24 @@ const authResult = NextAuth({
   trustHost: true,
   providers,
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.jti = newSessionId();
         const slackId = (user as { slackId?: string | null }).slackId;
         if (slackId !== undefined) token.slackId = slackId;
-        const seeded = (user as { discoverySource?: string | null }).discoverySource;
-        if (seeded !== undefined) {
-          token.discoverySource = seeded;
-          token.discoverySourceChecked = true;
-        }
       }
-      if (
-        token.id &&
-        (token.discoverySourceChecked !== true || trigger === "update")
-      ) {
+      // discoverySource is written at runtime by saveDiscoveryAction, so a token
+      // that remembers it stays wrong for the whole 30 day life of the cookie. The
+      // proxy gate reads it on every request, so a stale null bounces the user to
+      // /welcome, /welcome then redirects them back, and they loop until re-login.
+      // One indexed primary key lookup per call is cheaper than that.
+      if (token.id) {
         const row = await prisma.user.findUnique({
           where: { id: token.id as string },
           select: { discoverySource: true },
         });
         token.discoverySource = row?.discoverySource ?? null;
-        token.discoverySourceChecked = true;
       }
 
       if (await isSessionRevoked(token.jti)) {

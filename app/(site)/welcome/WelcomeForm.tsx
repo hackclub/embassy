@@ -20,6 +20,8 @@ function Form({ next }: { next: string }) {
     FormData
   >(saveDiscoveryAction, undefined);
   const [source, setSource] = useState<DiscoverySource | null>(null);
+  const [advancing, setAdvancing] = useState(false);
+  const [advanceError, setAdvanceError] = useState<string | null>(null);
   const { update } = useSession();
   const router = useRouter();
   const advanced = useRef(false);
@@ -27,9 +29,24 @@ function Form({ next }: { next: string }) {
   useEffect(() => {
     if (state?.ok && !advanced.current) {
       advanced.current = true;
+      setAdvancing(true);
       update()
-        .catch(() => undefined)
-        .finally(() => router.push(next));
+        .then((session) => {
+          if (!session) {
+            setAdvanceError(
+              "Your answer is saved, but your sign-in would not refresh. Reload the page to carry on.",
+            );
+            setAdvancing(false);
+            return;
+          }
+          router.push(next);
+        })
+        .catch(() => {
+          setAdvanceError(
+            "Your answer is saved, but your sign-in would not refresh. Reload the page to carry on.",
+          );
+          setAdvancing(false);
+        });
     }
   }, [state, update, router, next]);
 
@@ -91,12 +108,18 @@ function Form({ next }: { next: string }) {
         </p>
       )}
 
+      {advanceError && (
+        <p role="alert" className="text-sm font-bold text-pix-magenta">
+          {advanceError}
+        </p>
+      )}
+
       <button
         type="submit"
-        disabled={pending || !source}
+        disabled={pending || advancing || !source}
         className="gl-btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {pending ? "Saving…" : "Continue"}
+        {pending ? "Saving…" : advancing ? "Moving on…" : "Continue"}
       </button>
     </form>
   );

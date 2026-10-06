@@ -22,6 +22,5 @@ declare module "next-auth/jwt" {
     id?: string;
     slackId?: string | null;
     discoverySource?: string | null;
-    discoverySourceChecked?: boolean;
   }
 }

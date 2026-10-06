@@ -1,18 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-function safeNext(raw: string | undefined): string {
-  if (!raw) return "/me";
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "/me";
-  let url: URL;
-  try {
-    url = new URL(raw, "https://embassy.invalid");
-  } catch {
-    return "/me";
-  }
-  if (url.origin !== "https://embassy.invalid") return "/me";
-  if (url.pathname === "/welcome") return "/me";
-  return `${url.pathname}${url.search}${url.hash}`;
-}
+import { safeNext } from "@/lib/safe-next";
 
 const SITE = "https://embassy.hackclub.com";
 
@@ -54,6 +42,36 @@ describe("safeNext", () => {
     expect(safeNext("/welcome")).toBe("/me");
     expect(safeNext("/welcome?next=/welcome")).toBe("/me");
     expect(safeNext("/welcome#x")).toBe("/me");
+  });
+
+  // The guard used to be an exact compare on url.pathname, so any spelling the
+  // router resolves back to /welcome got through and re-entered the loop.
+  it("never bounces back onto /welcome however it is spelled", () => {
+    for (const raw of [
+      "/welcome/",
+      "/welcome///",
+      "/%77elcome",
+      "/%2Fwelcome",
+      "/welcome/../welcome",
+    ]) {
+      expect(safeNext(raw)).toBe("/me");
+    }
+  });
+
+  it("does not send anyone back through the auth endpoints", () => {
+    for (const raw of [
+      "/api/auth/signin",
+      "/api/auth/signin?callbackUrl=/me",
+      "/api/auth/callback/hackclub",
+      "/api/auth/session",
+    ]) {
+      expect(safeNext(raw)).toBe("/me");
+    }
+  });
+
+  it("falls back rather than throwing on malformed percent encoding", () => {
+    expect(safeNext("/%E0%A4%A")).toBe("/me");
+    expect(safeNext("/%")).toBe("/me");
   });
 
   it("keeps legitimate same-origin destinations intact", () => {
