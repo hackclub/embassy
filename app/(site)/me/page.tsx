@@ -110,19 +110,6 @@ export default async function MeHome({
         </div>
       )}
 
-      {hackatime === "linked" && (
-        <div
-          className="mb-6 border-l-4 border-govuk-green bg-govuk-grey-1 px-4 py-3"
-          role="alert"
-        >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-green">
-            Hackatime linked
-          </p>
-          <p className="text-sm text-govuk-black">
-            Your credits are ready to spend in the shop.
-          </p>
-        </div>
-      )}
       {lapse === "linked" && (
         <div
           className="mb-6 border-l-4 border-govuk-green bg-govuk-grey-1 px-4 py-3"
