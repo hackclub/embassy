@@ -31,8 +31,7 @@ export interface ShopItem {
 const STICKER_FILTER =
   "grayscale(1) " +
   "drop-shadow(0_0_2px_rgb(255_255_255)) " +
-  "drop-shadow(0_0_8px_rgba(255,255,255,0.9)) " +
-  "drop-shadow(0_1px_2px_rgba(11,12,12,0.4))";
+  "drop-shadow(0_0_8px_rgba(255,255,255,0.9))";
 
 function StickerImage({
   name,
@@ -43,7 +42,7 @@ function StickerImage({
   imageUrl: string | null;
   dim: boolean;
 }) {
-  const frame = `flex aspect-square w-full items-center justify-center p-8 sm:p-10${
+  const frame = `flex aspect-square w-full items-center justify-center${
     dim ? " opacity-55" : ""
   }`;
   if (!imageUrl) {
@@ -201,7 +200,7 @@ export default function ShopItemCard({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
-        className="flex w-full cursor-pointer flex-col items-center gap-3 rounded-xl text-center"
+        className="flex w-full cursor-pointer flex-col items-center gap-3 bg-transparent text-center"
         aria-label={`${item.name}, ${item.price} ${stamps(item.price)}.${
           blocker ? ` ${blocker}` : ""
         }`}
