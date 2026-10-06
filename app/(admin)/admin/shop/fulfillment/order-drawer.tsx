@@ -38,6 +38,7 @@ import {
   type QueueOrder,
 } from "./order-utils";
 import { RefundDialog } from "./row-actions";
+import { preferredName } from "@/lib/user-name";
 
 export default function OrderDrawer({
   order,
@@ -100,7 +101,7 @@ function DrawerBody({
       }
       toast({
         title: "Order marked delivered.",
-        description: `${order.item.name} · ${order.user?.name ?? order.user?.email ?? "buyer"}`,
+        description: `${order.item.name} · ${displayName(order.user)}`,
         undoLabel: "Undo",
         onUndo: () => void undo(order.id),
       });
@@ -282,9 +283,7 @@ function DrawerBody({
                 label="Delivered"
                 at={order.fulfilledAt}
                 detail={
-                  order.fulfilledBy
-                    ? `by ${order.fulfilledBy.name ?? order.fulfilledBy.email}`
-                    : null
+                  order.fulfilledBy ? `by ${preferredName(order.fulfilledBy)}` : null
                 }
                 done
               />
@@ -306,9 +305,7 @@ function DrawerBody({
               label="Cancelled & refunded"
               at={order.cancelledAt ?? null}
               detail={
-                order.cancelledBy
-                  ? `by ${order.cancelledBy.name ?? order.cancelledBy.email}`
-                  : null
+                order.cancelledBy ? `by ${preferredName(order.cancelledBy)}` : null
               }
               done
               tone="danger"

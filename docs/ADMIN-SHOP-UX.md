@@ -232,6 +232,11 @@ rather than floating at the top of a cell it does not fill.
   already on port 3000 and a second causes an Auth.js redirect loop. The
   pending labels, the form reset, the eight second expiry and the live region
   are reasoned from the React and DOM behaviour, not observed.
+- **No action was invoked.** Nothing was submitted to a real server action, so
+  `describeIssues`, the guarded `updateMany` and the `ok` strings have not run
+  against the dev database. The Zod schema and `describeIssues` were exercised
+  on their own through throwaway scripts, which is where the message strings in
+  this document came from.
 - **The reset is the least certain thing here.** The `key` bump is a standard
   remount and `ConsoleImageUpload` seeds its state from `defaultValue`, so a
   remount clears it, but a real create-then-type-then-create round trip has not
@@ -244,12 +249,19 @@ rather than floating at the top of a cell it does not fill.
   not staged against the dev database. No shop item or order was created,
   modified or deleted; the database still has the single "Passport" item with
   zero orders.
-- **No test exists for any of this.** There is no DOM harness installed (no
-  jsdom, no happy-dom, no testing-library), so interaction cannot be tested
-  here at all. A `renderToStaticMarkup` test could assert the rendered
-  headings, the `aria-describedby` wiring and the character counter, and would
-  not touch any of the above. I did not add one: it needs a fourth file I do
-  not own, and a static render cannot see a pending state or a timer.
+- **No test file was added for any of this.** There is no DOM harness
+  installed (no jsdom, no happy-dom, no testing-library), so interaction cannot
+  be tested here at all, and a test would be a fourth file nobody here owns.
+- **What a throwaway static render did confirm**, using
+  `renderToStaticMarkup` with one active item and one hidden one:
+  headings render `h1 h2 h3 h3 h3` with nothing skipped, `aria-describedby`
+  points at both hint ids, the counter reads "20 of 300 characters", the
+  sentinel paragraph is present twice, no `novalidate` survives, `maxLength` is
+  on the name input and the textarea, the description cell comes before the
+  stock cell, the image uploader is last, the header summary shows
+  "no per-user limit" and "1 per user", and the toggle labels are "Hide" and
+  "Show". That render was a scratch script, run and deleted, not a committed
+  test. It cannot see a pending state, a timer or a reset.
 - **Screen reader behaviour is reasoned, not tested.** `role="status"` on a
   container that is present before the text lands is the correct pattern and
   matches `BatchesClient`, but it has not been checked in NVDA or VoiceOver.

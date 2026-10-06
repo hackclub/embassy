@@ -1,3 +1,5 @@
+import { preferredName } from "@/lib/user-name";
+
 export type OrderStatus = "PENDING" | "FULFILLED" | "CANCELLED";
 
 export type QueueOrder = {
@@ -12,6 +14,7 @@ export type QueueOrder = {
   cancelledAt: string | null;
   user: {
     id: string;
+    displayName: string | null;
     name: string | null;
     email: string | null;
     addressLine1: string | null;
@@ -28,8 +31,18 @@ export type QueueOrder = {
     category: string | null;
     imageUrl: string | null;
   };
-  fulfilledBy: { id: string; name: string | null; email: string | null } | null;
-  cancelledBy: { id: string; name: string | null; email: string | null } | null;
+  fulfilledBy: {
+    id: string;
+    displayName: string | null;
+    name: string | null;
+    email: string | null;
+  } | null;
+  cancelledBy: {
+    id: string;
+    displayName: string | null;
+    name: string | null;
+    email: string | null;
+  } | null;
 };
 
 export type QueueSummary = {
@@ -86,7 +99,7 @@ export function initialsFor(name: string | null, email: string | null): string {
 }
 
 export function displayName(user: QueueOrder["user"]): string {
-  return user?.name?.trim() || user?.email?.trim() || "Unknown user";
+  return preferredName(user, "Unknown user");
 }
 
 /**

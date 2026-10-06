@@ -39,7 +39,7 @@ export default async function MeHome({
   const [dbUser, projects] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
-      select: { name: true },
+      select: { name: true, displayName: true },
     }),
     prisma.project.findMany({
       where: { userId: user.id },
@@ -77,7 +77,8 @@ export default async function MeHome({
     ...withHackatime[i],
   }));
 
-  const firstName = dbUser?.name ? (dbUser.name.split(" ")[0] ?? null) : null;
+  const selfName = dbUser?.displayName ?? dbUser?.name ?? null;
+  const firstName = selfName ? (selfName.split(" ")[0] ?? null) : null;
 
   const awaitingTitles = projects
     .filter((p) => p.submissions[0]?.status === "REJECTED")

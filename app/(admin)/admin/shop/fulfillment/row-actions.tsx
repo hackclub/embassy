@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FulfillmentNoteField } from "./fulfillment-note-field";
-import type { QueueOrder } from "./order-utils";
+import { displayName, type QueueOrder } from "./order-utils";
 
 export function orderIdFields(orderId: string) {
   return <input type="hidden" name="orderId" value={orderId} />;
@@ -139,7 +139,7 @@ function RefundButton({ order }: { order: QueueOrder }) {
       }
       toast({
         title: "Order cancelled and refunded.",
-        description: `${order.creditsSpent} credit${order.creditsSpent === 1 ? "" : "s"} returned to ${order.user?.name ?? "the buyer"}.`,
+        description: `${order.creditsSpent} credit${order.creditsSpent === 1 ? "" : "s"} returned to ${order.user ? displayName(order.user) : "the buyer"}.`,
       });
     });
   };
@@ -164,7 +164,7 @@ function RefundButton({ order }: { order: QueueOrder }) {
         onConfirm={confirm}
         count={1}
         credits={order.creditsSpent}
-        description={`${order.item.name} × ${order.quantity} · ${order.user?.name ?? order.user?.email ?? "Unknown buyer"}`}
+        description={`${order.item.name} × ${order.quantity} · ${displayName(order.user)}`}
       />
     </>
   );

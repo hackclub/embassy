@@ -21,6 +21,7 @@ export default async function AdminShopFulfillmentPage({
         user: {
           select: {
             id: true,
+            displayName: true,
             ...(canViewPII ? { name: true } : { name: false }),
             email: true,
             ...(canViewPII
@@ -51,8 +52,12 @@ export default async function AdminShopFulfillmentPage({
             imageUrl: true,
           },
         },
-        fulfilledBy: { select: { id: true, name: true, email: true } },
-        cancelledBy: { select: { id: true, name: true, email: true } },
+        fulfilledBy: {
+          select: { id: true, displayName: true, name: true, email: true },
+        },
+        cancelledBy: {
+          select: { id: true, displayName: true, name: true, email: true },
+        },
       },
     }),
     searchParams,
@@ -72,6 +77,7 @@ export default async function AdminShopFulfillmentPage({
     ]);
     return {
       id: user.id,
+      displayName: user.displayName ?? null,
       name: user.name ?? null,
       email: user.email,
       addressLine1: user.addressLine1 ?? null,

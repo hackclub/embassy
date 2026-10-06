@@ -299,7 +299,10 @@ export default function QueueTable({
                     <div className="flex items-center gap-2">
                       <Avatar size="sm">
                         <AvatarFallback>
-                          {initialsFor(order.user?.name ?? null, order.user?.email ?? null)}
+                          {initialsFor(
+                            order.user?.displayName ?? order.user?.name ?? null,
+                            order.user?.email ?? null,
+                          )}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">

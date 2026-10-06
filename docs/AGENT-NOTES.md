@@ -587,3 +587,66 @@ Points an implementer should decide and justify rather than guess:
   not rely on the badge alone.
 - Do not reintroduce a container. If the layout needs a wrapper for the click target, it
   must be invisible, and that is worth stating in the code's shape rather than assumed.
+
+---
+
+## The recipient-PII scrub has never run. One stray `)` in the retention CTE
+
+`lib/services/retention.ts` had **one closing paren too many** in the scrub
+statement. `WITH eligible AS MATERIALIZED (` was closed on its own line and then
+closed *again* on the next one, at `), orders AS (`. Postgres rejected the whole
+statement with `42601 syntax error at or near ")"`.
+
+Consequences, all verified rather than reasoned about:
+
+- `runRetentionPurge()` throws on the scrub, which is the **first** thing it
+  does, before the `AuditLog` and `EmailDelivery` purges. So the weekly
+  `retention.yml` job purged nothing at all, ever, and the recipient PII control
+  in `docs/OPS.md` and `docs/ARCHITECTURE.md` has never been exercised.
+- Nothing in CI caught it, because the only test that runs real SQL against a
+  real database is `tests/security-database.integration.ts`, and **nothing
+  references that file**. Not `package.json`, not `ci.yml`, no workflow. It
+  also asserts `DATABASE_URL` must point at `/audit` with
+  `ALLOW_DISPOSABLE_DB_RESET=embassy-audit-postgres`, so it can only ever run
+  against a throwaway database someone has to build by hand.
+- The unit tests mocked prisma and asserted on substrings of the statement, so
+  balanced or not, they were happy.
+
+Fixed, and pinned by rendering the statement through `Prisma.sql` and asserting
+it parses: `lib/services/retention.test.ts`, the test named "the scrub statement
+is syntactically whole". I confirmed it fails when the extra paren goes back in.
+`assertParses` is the same shape as the one in `lib/order-batches.test.ts`, which
+exists because that file's SQL was also generated and never run.
+
+I verified the fixed statement on the dev database inside a transaction that was
+rolled back: it parses, it returns 1 for a DELIVERED order full of PII, it
+scrubs that order's order row and recipient row and preserves `updatedAt`, it
+leaves a SHIPPING order's `recipientName` alone, a second run returns 0, and no
+probe rows survived the rollback.
+
+**Whoever owns CI:** the real problem is the gap, not this one instance. A raw
+statement that runs unattended on a schedule should either have a database-backed
+test that actually runs, or the raw SQL should be impossible to write. The
+existing integration file is the right idea and it is switched off.
+
+### Also in that file, same class of bug
+
+`LIMIT 1000` was a literal copy of `RETENTION_PURGE_BATCH`. It is a bound
+parameter now.
+
+### Not mine to fix, please someone pick these up
+
+`lib/services/shop.service.ts` has a **third** copy of the terminal-state list:
+`currentState: { notIn: ["DELIVERED", "CANCELLED", "ERROR"] }` when a refunded
+passport shop order cancels its linked `PassportOrder`. Same three states as
+`retention.ts`'s `SCRUB_STATES`, same drift risk, different file. `SCRUB_STATES`
+is exported now, so that one can import it. It is a slightly different concept
+though, because the shop one is about not clobbering a finished order rather than
+about PII, so read it before you merge the two.
+
+`docs/LIB-SUBDIRS.md` says `SCRUB_STATES` is written twice as string literals and
+"there is no test that would catch a drift". Both halves of that are now false.
+It also calls `retention.ts` "the only code in the repo that deletes things
+permanently", which is not right: `lib/hackatime.ts` and `lib/lapse.ts` delete
+`Account` rows on provider disconnect and `raffle.service.ts` discards
+unpublished draws.

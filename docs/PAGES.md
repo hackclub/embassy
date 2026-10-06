@@ -88,6 +88,12 @@ That narrower tier is the point. An admin account, or a compromised one, cannot
 read the identity of the makers it administers. `REDACTED` is the placeholder
 string a withheld field renders as.
 
+The tier is also a type. `hasPIIAccess` returns a `PIIAccess`, a branded boolean,
+and `redactForRole` will not take a plain `boolean`. Passing
+`hasRole(role, "ADMIN")` where the PII tier belongs is a compile error, which is
+the mistake this repo shipped twice before the brand existed. See `lib/org.ts` and
+`docs/FINDINGS.md` item 11.
+
 A third constraint cuts across both: **org membership**. An ADMIN who is a
 member of org A sees org A's orders. `requireOrderAccess` in
 `app/(admin)/admin/orders/[id]/actions.ts` enforces this per order, and

@@ -9,11 +9,13 @@ import FilterBar from "@/components/console/filter-bar";
 import StatusBadge from "@/components/console/status-badge";
 import { mapUserRoleToVariant } from "@/components/console/status-variant";
 import { Button } from "@/components/ui/button";
+import { preferredName } from "@/lib/user-name";
 
 type OrganizerRow = {
   id: string;
   user: {
     id: string;
+    displayName: string | null;
     name: string | null;
     email: string | null;
     role: string;
@@ -32,7 +34,7 @@ export default function AdminOrganizersClient({
 
   const filteredOrganizers = useMemo(() => {
     return initialOrganizers.filter((m) => {
-      const name = (m.user.name ?? "").toLowerCase();
+      const name = preferredName(m.user, "").toLowerCase();
       const email = (m.user.email ?? "").toLowerCase();
       const matchesSearch =
         !search ||
@@ -98,13 +100,13 @@ export default function AdminOrganizersClient({
             key: "name",
             header: "Name",
             sortable: true,
-            getSortValue: (m: OrganizerRow) => m.user.name ?? m.user.email,
+            getSortValue: (m: OrganizerRow) => preferredName(m.user),
             render: (m: OrganizerRow) => (
               <Link
                 href={`/admin/users/${m.user.id}`}
                 className="font-medium underline-offset-4 hover:underline"
               >
-                {m.user.name ?? m.user.email}
+                {preferredName(m.user)}
               </Link>
             ),
           },

@@ -1,6 +1,7 @@
 import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { hasPIIAccess, orgScopeForActor, orgScopeWhere, redactForRole } from "@/lib/org";
+import { preferredName } from "@/lib/user-name";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import PageHeader from "@/components/console/page-header";
@@ -66,6 +67,7 @@ export default async function AdminYSWSDetailPage({
           user: {
             select: {
               ...(canViewPII ? { name: true } : { name: false }),
+              displayName: true,
               email: true,
               role: true,
               id: true,
@@ -99,6 +101,7 @@ export default async function AdminYSWSDetailPage({
     ...m,
     user: {
       id: m.user.id,
+      displayName: m.user.displayName ?? null,
       name: (m.user as { name?: string | null }).name ?? null,
       email: m.user.email,
       role: m.user.role,
@@ -177,7 +180,7 @@ export default async function AdminYSWSDetailPage({
                           href={`/admin/users/${m.user.id}`}
                           className="font-medium underline-offset-4 hover:underline"
                         >
-                          {m.user.name ?? m.user.email}
+                          {preferredName(m.user)}
                         </Link>
                       ),
                     },

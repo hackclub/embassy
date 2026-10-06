@@ -373,6 +373,16 @@ authorisation path. Everywhere else, recipient PII goes through `hasPIIAccess`
 and `redactForRole` in `lib/org.ts`, applied at the query so the raw value never
 reaches the browser.
 
+Two branded types make that tier something the compiler enforces rather than
+something twelve call sites remember. `PIIAccess` is a branded boolean, so
+`hasPIIAccess(role)` is still assignable wherever a boolean is wanted and no
+existing page breaks, but a bare `true` or a `hasRole(...)` result will not
+satisfy `redactForRole`'s second argument. `PIIValue` is a branded string and
+`piiValueFor(role, value)` is the only thing that mints one, returning null for
+any role below SUPERADMIN, so a legal name is not interchangeable with a label
+by accident. Both keep their runtime checks; the brands are on top of them, not
+instead of them.
+
 The two are not interchangeable. `redactForRole` renders the literal string
 `withheld`, which says the value was withheld. Masking is context free: it says
 nothing about whether this viewer was allowed to see it. Using `maskEmail` in
@@ -618,9 +628,11 @@ which is exactly the shape of a denial-of-service primitive. The audit write
 itself is best effort: a failure is swallowed so an audit problem can never turn
 a refused request into a 500.
 
-`touchApiKeyLastUsed` throttles to once per five minutes and swallows errors,
-including writes that fail for reasons other than transient network trouble.
-`docs/FINDINGS.md` has that one.
+`touchApiKeyLastUsed` throttles to once per five minutes. A failed write is
+logged as `api_key_last_used_write_failed` and the request carries on, because a
+bookkeeping column is not worth rejecting a valid API call over. That is a
+deliberate difference from the audit write above: the audit row is what makes a
+denied request answerable afterwards, where `apiKeyLastUsed` is a convenience.
 
 ## Order scoping in order-batches.ts
 

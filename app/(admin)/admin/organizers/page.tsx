@@ -15,6 +15,7 @@ export default async function AdminOrganizersPage() {
       user: {
         select: {
           ...(canViewPII ? { name: true } : { name: false }),
+          displayName: true,
           email: true,
           role: true,
           id: true,
@@ -23,5 +24,16 @@ export default async function AdminOrganizersPage() {
     },
   });
 
-  return <AdminOrganizersClient initialOrganizers={members} />;
+  const rows = members.map((m) => ({
+    ...m,
+    user: {
+      id: m.user.id,
+      displayName: m.user.displayName ?? null,
+      name: (m.user as { name?: string | null }).name ?? null,
+      email: m.user.email,
+      role: m.user.role,
+    },
+  }));
+
+  return <AdminOrganizersClient initialOrganizers={rows} />;
 }

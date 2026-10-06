@@ -1,6 +1,7 @@
 import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { hasPIIAccess } from "@/lib/org";
+import { preferredName } from "@/lib/user-name";
 import PageHeader from "@/components/console/page-header";
 import AdminProjectsClient from "./AdminProjectsClient";
 
@@ -53,6 +54,10 @@ export default async function AdminProjectsPage({
   const rows = projects.map((p) => {
     const submission = p.submissions[0] ?? null;
     const legalName = (p.user as { name?: string | null }).name ?? null;
+    const userLabel = preferredName(
+      { displayName: p.user.displayName, name: legalName, email: p.user.email },
+      "Unknown",
+    );
     return {
       id: p.id,
       title: p.title,
@@ -73,7 +78,7 @@ export default async function AdminProjectsPage({
       submissionCount: p._count.submissions,
       user: {
         id: p.user.id,
-        name: p.user.displayName ?? legalName ?? p.user.email ?? "Unknown",
+        name: userLabel,
         email: p.user.email,
         slackId: p.user.slackId,
         hasFlaggedProject: p.user.flaggedProjects.length > 0,

@@ -1,5 +1,6 @@
 import { requireSuperadminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
+import { preferredName } from "@/lib/user-name";
 import AdminActivityClient from "./ActivityClient";
 
 export default async function AdminActivityPage() {
@@ -23,10 +24,13 @@ export default async function AdminActivityPage() {
   const actorIds = [...new Set(logs.map((l: (typeof logs)[number]) => l.actor))];
   const actors = await prisma.user.findMany({
     where: { id: { in: actorIds } },
-    select: { id: true, name: true, email: true },
+    select: { id: true, displayName: true, name: true, email: true },
   });
   const nameById = new Map(
-    actors.map((a: (typeof actors)[number]) => [a.id, a.name ?? a.email ?? a.id]),
+    actors.map((a: (typeof actors)[number]) => [
+      a.id,
+      preferredName(a, a.id),
+    ]),
   );
 
   const eventRows = logs.map((l: (typeof logs)[number]) => ({

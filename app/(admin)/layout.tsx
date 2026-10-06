@@ -29,6 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { preferredName } from "@/lib/user-name";
 import AdminNav from "./admin-nav";
 import AdminCommand from "./admin-command";
 import UserMenu from "@/components/console/user-menu";
@@ -67,6 +68,15 @@ export default async function AdminLayout({
     );
   }
 
+  const selfProfile = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { displayName: true },
+  });
+  const selfLabel = preferredName(
+    { displayName: selfProfile?.displayName, name: user.name, email: user.email },
+    "Admin",
+  );
+
   if (!hasRole(user.role, "ADMIN")) {
     return (
       <div className="grid min-h-svh place-items-center bg-muted/40 p-6">
@@ -74,8 +84,7 @@ export default async function AdminLayout({
           <CardHeader>
             <CardTitle>Admin access required</CardTitle>
             <CardDescription>
-              You&apos;re signed in as{" "}
-              <strong>{user.name ?? user.email}</strong> (
+              You&apos;re signed in as <strong>{selfLabel}</strong> (
               {ROLE_LABEL[user.role]}). Ask a superadmin for access.
             </CardDescription>
           </CardHeader>
@@ -89,18 +98,10 @@ export default async function AdminLayout({
     );
   }
 
-  const [pendingFulfillments, selfProfile] = await Promise.all([
-    prisma.shopOrder.count({
-      where: { status: "PENDING" },
-    }),
-    prisma.user.findUnique({
-      where: { id: user.id },
-      select: { displayName: true },
-    }),
-  ]);
+  const pendingFulfillments = await prisma.shopOrder.count({
+    where: { status: "PENDING" },
+  });
 
-  const selfLabel =
-    selfProfile?.displayName ?? user.name ?? user.email ?? "Admin";
   const initials = selfLabel
     .split(/\s+/)
     .map((part: string) => part[0])

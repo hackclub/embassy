@@ -2,6 +2,7 @@ import { requireAdminPage } from "@/lib/guards";
 import { hasPIIAccess, orgScopeForActor, orgScopeWhere, redactForRole } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { revealRecipientToken } from "@/lib/recipient-token";
+import { preferredName } from "@/lib/user-name";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import PageHeader from "@/components/console/page-header";
@@ -91,8 +92,8 @@ export default async function AdminOrderDetailPage({
       ysws: { select: { name: true, slug: true, isActive: true, id: true } },
       user: {
         select: canViewPII
-          ? { name: true, email: true, id: true }
-          : { name: false, email: true, id: true },
+          ? { name: true, displayName: true, email: true, id: true }
+          : { name: false, displayName: true, email: true, id: true },
       },
       recipient: {
         select: canViewPII
@@ -123,6 +124,7 @@ export default async function AdminOrderDetailPage({
   const orderUser = order.user as {
     id: string;
     email: string | null;
+    displayName: string | null;
     name: string | null;
   };
 
@@ -175,7 +177,7 @@ export default async function AdminOrderDetailPage({
                         href={`/admin/users/${order.user.id}`}
                         className="underline-offset-4 hover:underline"
                       >
-                        {orderUser.name ?? orderUser.email}
+                        {preferredName(orderUser)}
                       </Link>
                     ) : (
                       "Not set"

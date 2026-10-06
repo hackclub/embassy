@@ -51,8 +51,9 @@ these redirects to sign in or returns 401.
 ### Role required
 
 `/api/feedback` GET needs `hasRole(user.role, "ADMIN")`. ADMIN or above. The
-403 comes before the rate limit check on this route, which is the opposite order
-to every other route here.
+rate limit runs first, then the role check, matching every other route here, so
+an unauthenticated caller gets a 429 rather than a 403 and no session is
+resolved until the caller is known to be inside quota.
 
 ### Org member plus scope
 
@@ -116,6 +117,14 @@ in places other people can read.
 
 **`/api/uploads/mint`** returns 410 for everyone. It reads no body and touches no
 storage.
+
+**`/api/avatar`** is a caching proxy for a maker's Slack or OAuth profile image.
+Its source is either `User.image` or a URL built from a fixed public host and an
+encoded Slack id, so no PII-bearing image can be pointed at it. Both path
+segments are regex-validated, the response is capped at 512 KiB, and the upstream
+host is resolved once and pinned: `lib/avatar.ts` refuses the name if any of its
+addresses is private, then dials that checked address rather than letting `fetch`
+re-resolve it.
 
 ## Untrusted input
 

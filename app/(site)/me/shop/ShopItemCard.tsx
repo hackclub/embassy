@@ -68,20 +68,13 @@ function StickerImage({
   );
 }
 
-export function PriceBadge({
-  price,
-  each,
-}: {
-  price: number;
-  each?: boolean;
-}) {
+export function PriceBadge({ price }: { price: number }) {
   return (
     <Badge
       variant="default"
       className="rounded-none border-0 bg-govuk-black px-2 py-0.5 text-[11px] font-bold tracking-widest text-govuk-white uppercase"
     >
       {price} {stamps(price)}
-      {each ? " each" : ""}
     </Badge>
   );
 }
@@ -171,7 +164,7 @@ export function ShopItemDialogBody({
             imageUrl={item.imageUrl}
             dim={blocker.visible !== null || blocker.spoken !== null}
           />
-          <PriceBadge price={item.price} each />
+          <PriceBadge price={item.price} />
           <ItemBadges item={item} />
           {item.description && (
             <p className="max-w-sm text-center text-base leading-relaxed text-govuk-black">

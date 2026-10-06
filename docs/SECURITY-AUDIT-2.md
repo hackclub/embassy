@@ -13,8 +13,9 @@ floor, not as a substitute for reading the code. Where a finding from it is
 still present I say so rather than rewriting it. Where it is fixed I confirm it
 and move on.
 
-`docs/FINDINGS.md` records seven open items. Four of them are still open and
-appear below, marked so.
+`docs/FINDINGS.md` is the live register and has moved since this audit was
+written: items 7, 8, 12 and 13 are resolved, item 11 is partly resolved. Where
+this document names an item by number, check the register before acting on it.
 
 ---
 
