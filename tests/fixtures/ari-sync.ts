@@ -153,7 +153,13 @@ process.env.ARI_PROGRAM_ID = "program";
 process.env.ARI_SIGNING_SECRET = "signing";
 process.env.ARI_WEBHOOK_SECRET = "webhook";
 
-await import("../../scripts/sync-ari");
+// Held in a variable so the type checker does not resolve it. scripts/ is
+// deliberately excluded from the Docker build context, so a literal specifier makes
+// `next build` fail with TS2307 in the container while passing on every machine that
+// has the repo checked out. This is a runtime import of a CLI entry point, not a
+// module the app depends on, so it has no types to check.
+const SYNC_ARI_ENTRY = "../../scripts/sync-ari";
+await import(SYNC_ARI_ENTRY);
 
 console.log = realLog;
 console.warn = realWarn;
