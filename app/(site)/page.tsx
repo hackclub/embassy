@@ -5,7 +5,18 @@ import Feedback from "../components/Feedback";
 import FloatingPassport from "./landing/FloatingPassport";
 import StartNowButton from "./landing/StartNowButton";
 import faqLinks from "../../content/faq-links.json";
-import featuredItems from "../../content/featured.json";
+import featuredItemsRaw from "../../content/featured.json";
+
+type FeaturedLink = { label: string; href: string; external?: boolean };
+type FeaturedDescPart = string | { text: string; href: string; title: string };
+type FeaturedItem = {
+  title: string;
+  desc: string | FeaturedDescPart[];
+  img: string;
+  links?: FeaturedLink[];
+};
+
+const featuredItems = featuredItemsRaw as FeaturedItem[];
 import page from "../../content/home.json";
 
 export default function Home() {
@@ -84,7 +95,26 @@ export default function Home() {
                     <h3 className="gem-c-image-card__title text-base font-bold">
                       {item.title}
                     </h3>
-                    <p className="gem-c-image-card__description">{item.desc}</p>
+                    <p className="gem-c-image-card__description">
+                      {typeof item.desc === "string" ? (
+                        item.desc
+                      ) : (
+                        item.desc.map((part, i) =>
+                          typeof part === "string" ? (
+                            <span key={i}>{part}</span>
+                          ) : (
+                            <a
+                              key={i}
+                              href={part.href}
+                              title={part.title}
+                              className="underline underline-offset-4 hover:text-govuk-black"
+                            >
+                              {part.text}
+                            </a>
+                          ),
+                        )
+                      )}
+                    </p>
                     {item.links?.length ? (
                       <ul className="mt-1 space-y-0.5">
                         {item.links.map((link) => (

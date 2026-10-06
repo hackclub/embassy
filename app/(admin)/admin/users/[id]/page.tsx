@@ -111,9 +111,12 @@ export default async function AdminUserDetailPage({
   }
 
   const legalName = (targetUser as { name?: string | null }).name ?? null;
+  const preferredName =
+    (targetUser as { displayName?: string | null }).displayName ?? null;
 
-  const displayName = legalName ?? targetUser.email ?? "User";
-  const initials = displayName
+  const displayName =
+    preferredName ?? legalName ?? targetUser.email ?? "User";
+  const initials = (legalName ?? displayName)
     .split(/\s+/)
     .map((part: string) => part[0])
     .filter(Boolean)

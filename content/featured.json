@@ -11,14 +11,15 @@
   },
   {
     "title": "Support",
-    "desc": "Questions about your ID or Passport, or something not going to plan? Email us, or come say hi in #embassy.",
-    "img": "/featured-cost-of-living.png",
-    "links": [
+    "desc": [
+      "Questions about your ID or Passport, or something not going to plan? ",
       {
-        "label": "Email passports@hackclub.com",
+        "text": "Email us",
         "href": "mailto:passports@hackclub.com",
-        "external": false
-      }
-    ]
+        "title": "passports@hackclub.com"
+      },
+      ", or come say hi in #embassy."
+    ],
+    "img": "/featured-cost-of-living.png"
   }
 ]

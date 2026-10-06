@@ -12,10 +12,12 @@ import { ROLE_LABEL } from "@/lib/roles";
 type UserRow = {
   id: string;
   name: string | null;
+  displayName: string | null;
   email: string | null;
   role: string;
   slackId: string | null;
   hcaId: string | null;
+  avatarUrl: string | null;
   createdAt: string;
   _count: { createdOrders: number; orgs: number };
 };
@@ -33,10 +35,12 @@ export default function AdminUsersClient({
   const filteredUsers = useMemo(() => {
     return initialUsers.filter((u) => {
       const name = (u.name ?? "").toLowerCase();
+      const preferred = (u.displayName ?? "").toLowerCase();
       const email = (u.email ?? "").toLowerCase();
       const matchesSearch =
         !search ||
         name.includes(search.toLowerCase()) ||
+        preferred.includes(search.toLowerCase()) ||
         email.includes(search.toLowerCase());
       const matchesRole = !roleFilter || u.role === roleFilter;
       return matchesSearch && matchesRole;
@@ -102,14 +106,36 @@ export default function AdminUsersClient({
             key: "name",
             header: "Name",
             sortable: true,
-            getSortValue: (u: UserRow) => u.name ?? u.email,
+            getSortValue: (u: UserRow) =>
+              u.displayName ?? u.name ?? u.email,
             render: (u: UserRow) => (
-              <Link
-                href={`/admin/users/${u.id}`}
-                className="font-medium underline-offset-4 hover:underline"
-              >
-                {u.name ?? u.email ?? "Unnamed"}
-              </Link>
+              <span className="flex items-center gap-3">
+                {u.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={u.avatarUrl}
+                    alt=""
+                    width={32}
+                    height={32}
+                    decoding="async"
+                    loading="lazy"
+                    className="size-8 shrink-0 rounded-full bg-black/10 object-cover"
+                  />
+                ) : null}
+                <span className="min-w-0">
+                  <Link
+                    href={`/admin/users/${u.id}`}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {u.displayName ?? u.name ?? u.email ?? "Unnamed"}
+                  </Link>
+                  {u.displayName && (u.name || u.email) ? (
+                    <span className="block truncate text-xs font-normal text-muted-foreground">
+                      {u.name ?? u.email}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
             ),
           },
           {

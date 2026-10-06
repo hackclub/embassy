@@ -1,6 +1,7 @@
 import { requireAdminPage } from "@/lib/guards";
 import { hasPIIAccess } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
+import { avatarProxyUrl, resolveAvatarSource } from "@/lib/avatar";
 import AdminUsersClient from "./UsersClient";
 
 export default async function AdminUsersPage() {
@@ -13,6 +14,7 @@ export default async function AdminUsersPage() {
     select: {
       id: true,
       ...(canViewPII ? { name: true } : { name: false }),
+      displayName: true,
       email: true,
       role: true,
       slackId: true,
@@ -22,16 +24,21 @@ export default async function AdminUsersPage() {
     },
   });
 
-  const userRows = users.map((u) => ({
-    id: u.id,
-    name: u.name ?? null,
-    email: u.email,
-    role: u.role,
-    slackId: u.slackId,
-    hcaId: u.hcaId,
-    createdAt: u.createdAt.toISOString(),
-    _count: u._count,
-  }));
+  const userRows = users.map((u) => {
+    const source = resolveAvatarSource({ image: null, slackId: u.slackId });
+    return {
+      id: u.id,
+      name: u.name ?? null,
+      displayName: u.displayName ?? null,
+      email: u.email,
+      role: u.role,
+      slackId: u.slackId,
+      hcaId: u.hcaId,
+      avatarUrl: source ? avatarProxyUrl(u.id, source) : null,
+      createdAt: u.createdAt.toISOString(),
+      _count: u._count,
+    };
+  });
 
   return <AdminUsersClient initialUsers={userRows} canViewPII={canViewPII} />;
 }
