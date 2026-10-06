@@ -182,15 +182,25 @@ describe("the card's height does not depend on what the server said", () => {
     }
   });
 
-  it("renders the decision marker at the same size for a two-word reason and a 2000-character one", () => {
+  // The card used to print "the reviewer came back on this" on every rejected
+  // project, which put a second copy of the reviewer's news above the ticket badge
+  // and made the grid jump with the length of the note. Nothing on the card now
+  // varies with the reason, and the reason itself is shown in the inbox instead.
+  it("does not restate the reviewer's news on the card", () => {
+    const html = card(
+      project({ submissionStatus: "REJECTED", reviewReason: LONG_NOTE.repeat(4) }),
+    );
+    expect(html).not.toContain("boarding-awaiting");
+    expect(html).not.toContain("came back on this");
+    expect(html).not.toContain(LONG_NOTE);
+  });
+
+  it("carries no reviewer text on the card at any length", () => {
     const short = card(project({ submissionStatus: "REJECTED", reviewReason: "No." }));
     const long = card(
       project({ submissionStatus: "REJECTED", reviewReason: LONG_NOTE.repeat(4) }),
     );
-    const marker = (html: string) =>
-      html.match(/<p class="boarding-awaiting">[\s\S]*?<\/p>/)?.[0];
-    expect(marker(short)).toBeDefined();
-    expect(marker(long)).toBe(marker(short));
+    expect(short).toBe(long);
   });
 
   it("keeps every server string out of the card", () => {

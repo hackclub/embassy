@@ -63,7 +63,7 @@
 .me-envelope-groups {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 22px;
 }
 
 .me-envelope-group {
@@ -81,4 +81,85 @@
   letter-spacing: 0.01em;
   color: var(--govuk-black);
   overflow-wrap: anywhere;
+}
+
+/* Each message is its own box inside the dialog, rather than a 3px rule down the
+   left of a run of text. The rule style is the ticket card's language and it reads
+   as one block here, so consecutive messages ran into each other and you could not
+   tell where one stopped and the next began. Full borders, a surface of its own and
+   real gaps make the count in the button match the count of things you can point at. */
+.me-envelope-groups .boarding-notifs {
+  gap: 10px;
+}
+
+.me-envelope-groups .boarding-notif {
+  align-items: stretch;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--govuk-grey-2);
+  border-left-width: 4px;
+  border-radius: 0;
+  background: var(--govuk-grey-1);
+}
+
+.me-envelope-groups .boarding-notif[data-tone="alert"] {
+  border-color: var(--govuk-red);
+  background: color-mix(in srgb, var(--govuk-red) 7%, var(--govuk-white));
+}
+
+.me-envelope-groups .boarding-notif[data-tone="attention"] {
+  border-color: var(--govuk-blue);
+  background: color-mix(in srgb, var(--govuk-blue) 6%, var(--govuk-white));
+}
+
+.me-envelope-groups .boarding-notif[data-tone="info"] {
+  border-color: var(--govuk-green);
+  background: color-mix(in srgb, var(--govuk-green) 7%, var(--govuk-white));
+}
+
+/* The head was styled for the ticket card, where it sits on paper under a badge.
+   Inside the dialog it is the label for the whole box, so it gets the weight and
+   the tracking that makes a row scannable at a glance. */
+.me-envelope-groups .boarding-notif-head {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--govuk-black);
+}
+
+.me-envelope-groups .boarding-notif[data-tone="alert"] .boarding-notif-head {
+  color: var(--govuk-red);
+}
+
+.me-envelope-groups .boarding-notif[data-tone="attention"] .boarding-notif-head {
+  color: var(--govuk-blue);
+}
+
+.me-envelope-groups .boarding-notif[data-tone="info"] .boarding-notif-head {
+  color: var(--govuk-green);
+}
+
+.me-envelope-groups .boarding-notif-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--govuk-black);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.me-envelope-groups .boarding-review-note {
+  padding: 10px 12px;
+  border-left: 3px solid var(--govuk-black);
+  background: var(--govuk-white);
+  color: var(--govuk-black);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.me-envelope-groups .boarding-review-next,
+.me-envelope-groups .boarding-notif-action {
+  font-size: 0.8125rem;
 }

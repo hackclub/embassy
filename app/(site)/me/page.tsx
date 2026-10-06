@@ -80,10 +80,6 @@ export default async function MeHome({
   const selfName = dbUser?.displayName ?? dbUser?.name ?? null;
   const firstName = selfName ? (selfName.split(" ")[0] ?? null) : null;
 
-  const awaitingTitles = projects
-    .filter((p) => p.submissions[0]?.status === "REJECTED")
-    .map((p) => p.title);
-
   const noticeGroups = collectAllNotices(projectCards);
 
   return (
@@ -96,19 +92,6 @@ export default async function MeHome({
       </header>
 
       <MeTabs tone="cream" />
-
-      {awaitingTitles.length > 0 && (
-        <div className="mt-6 border-l-4 border-govuk-green bg-govuk-grey-1 px-4 py-3">
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-green">
-            {awaitingTitles.length === 1 ? "One decision waiting" : "Decisions waiting"}
-          </p>
-          <p className="text-sm text-govuk-black">
-            {awaitingTitles.length === 1
-              ? `“${awaitingTitles[0]}” came back from the reviewer. Their note is on the ticket, have a read.`
-              : `${awaitingTitles.length} projects came back from the reviewer. Their notes are on the tickets, have a read.`}
-          </p>
-        </div>
-      )}
 
       {lapse === "linked" && (
         <div

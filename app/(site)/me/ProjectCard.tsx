@@ -112,8 +112,6 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const outcome = outcomeFor(project);
   const outcomeVariant = outcomeVariantFor(project);
   const outcomeClass = outcomeClassFor(project);
-  const awaitingMaker = project.submissionStatus === "REJECTED";
-
   const gh = project.github;
   const blurb = project.description ?? gh?.description ?? null;
   const modern = dialog !== null;
@@ -192,12 +190,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               {gh.owner}/{gh.repo}
             </p>
           )}
-          {awaitingMaker && (
-            <p className="boarding-awaiting">
-              the reviewer came back on this. Their note is in the messages
-            </p>
-          )}
-        </div>
+          </div>
         <div className="boarding-links">
           <span className="boarding-label">Open build log ↗</span>
           {!submitted && <button type="button" onClick={() => setDialog("edit")}>Edit</button>}
