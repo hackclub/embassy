@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { createPortal } from "react-dom";
-import TicketDialog from "./TicketDialog";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { retryAriSendAction } from "@/app/actions/submissions";
 import {
@@ -14,25 +20,27 @@ import {
 
 import "./message-envelope.css";
 
-function Envelope() {
+function InboxIcon() {
   return (
     <svg
-      width="26"
-      height="26"
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      focusable="false"
       aria-hidden="true"
+      className="size-4"
+      fill="none"
+      focusable="false"
+      viewBox="0 0 24 24"
+      xmlns="http://www.w3.org/2000/svg"
     >
       <path
-        d="M3.73586 4.5C2.7772 4.5 2.00008 5.27724 2.00025 6.2359L2.00024 6.26829C2.01058 6.81904 2.28193 7.33272 2.73193 7.65165L2.7428 7.65929L10.713 13.2171C11.3896 13.689 12.2608 13.7479 12.9861 13.3941C13.0897 13.3435 13.1903 13.2845 13.287 13.2171L21.2569 7.65949C21.7224 7.33485 21.9998 6.8031 21.9998 6.23554C21.9996 5.27702 21.2229 4.5 20.2644 4.5H3.73586Z"
-        fill="#343C54"
+        d="M3.75 4.5h16.5a.75.75 0 0 1 .75.75v9.75a.75.75 0 0 1-.75.75H15l-2.25 3-2.25-3H3.75a.75.75 0 0 1-.75-.75V5.25a.75.75 0 0 1 .75-.75Z"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="1.6"
       />
       <path
-        opacity="0.4"
-        d="M22.0001 8.96973L14.145 14.4473C12.8562 15.346 11.1438 15.346 9.85507 14.4473L2.00023 8.96991L2 17.2498C2 18.4924 3.00736 19.4998 4.25 19.4998H19.75C20.9926 19.4998 22 18.4924 22 17.2498L22.0001 8.96973Z"
-        fill="#343C54"
+        d="M3.4 11.25h4.05a.75.75 0 0 1 .7.48l.6 1.5a.75.75 0 0 0 .7.47h5.1a.75.75 0 0 0 .7-.47l.6-1.5a.75.75 0 0 1 .7-.48h4.05"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.6"
       />
     </svg>
   );
@@ -162,7 +170,6 @@ export default function MessageEnvelope({ groups }: { groups: ProjectNotices[] }
   if (!hasMessages && !open) return null;
 
   const total = noticeTotal(groups);
-  const hasFault = groups.some((g) => g.notices.some((n) => n.tone === "alert"));
 
   async function retry(projectId: string): Promise<void> {
     const group = groups.find((g) => g.id === projectId);
@@ -201,48 +208,46 @@ export default function MessageEnvelope({ groups }: { groups: ProjectNotices[] }
         {spoken}
       </p>
       {hasMessages && (
-        <div className="me-envelope">
-          <button
-            type="button"
-            className="me-envelope-btn"
-            onClick={() => setOpen(true)}
-            aria-haspopup="dialog"
-            aria-label={noticeSummary(groups)}
-            data-tone={hasFault ? "alert" : "attention"}
+        <Button
+          aria-label={noticeSummary(groups)}
+          aria-haspopup="dialog"
+          className="focus-visible:shadow-[0_0_0_2px_var(--govuk-black)] focus-visible:[--tw-ring-shadow:none] focus-visible:outline-[length:3px] focus-visible:outline-[color:var(--govuk-focus)] focus-visible:outline-offset-2 focus-visible:outline-solid motion-reduce:transition-none"
+          nativeButton
+          onClick={() => setOpen(true)}
+          render={<button />}
+          size="touch"
+          type="button"
+          variant="outline"
+        >
+          <InboxIcon />
+          <span>Inbox</span>
+          <span
+            aria-hidden="true"
+            className="inline-flex min-w-5 items-center justify-center rounded-full bg-govuk-black px-1.5 text-[11px] font-bold text-govuk-white"
           >
-            <span className="me-envelope-stamp">
-              <Envelope />
-            </span>
-            <span className="me-envelope-count" aria-hidden="true">
-              {total}
-            </span>
-          </button>
-        </div>
+            {total}
+          </span>
+        </Button>
       )}
 
-      {open &&
-        createPortal(
-          <div
-            className="game-popup-backdrop"
-            onClick={() => setOpen(false)}
-            role="presentation"
-          >
-            <TicketDialog
-              variant="project"
-              title="Messages"
-              label="Messages on your projects"
-              onClose={() => setOpen(false)}
-            >
-              <MessageList
-                groups={groups}
-                retrying={retrying}
-                retryResult={retryResult}
-                onRetry={(projectId) => void retry(projectId)}
-              />
-            </TicketDialog>
-          </div>,
-          document.body,
-        )}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold text-govuk-black">
+              Inbox
+            </DialogTitle>
+            <DialogDescription className="text-sm text-govuk-text-muted">
+              {total} {total === 1 ? "message" : "messages"} on your projects.
+            </DialogDescription>
+          </DialogHeader>
+          <MessageList
+            groups={groups}
+            retrying={retrying}
+            retryResult={retryResult}
+            onRetry={(projectId) => void retry(projectId)}
+          />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -8,7 +8,6 @@ import {
   noticeSummary,
   outcomeFor,
   outcomeVariantFor,
-  outcomeClassFor,
   noticeTotal,
   type NoticeProject,
 } from "./noticeModel";
@@ -109,23 +108,20 @@ describe("the page envelope", () => {
         reviewReason: LONG_NOTE,
       }),
     ]);
-    expect(html).toContain("me-envelope-btn");
+    expect(html).toContain("Inbox");
     expect(html).toContain('aria-haspopup="dialog"');
-    expect(html).toMatch(/me-envelope-count[^>]*>2</);
+    expect(html).toMatch(/>\s*2\s*</);
     expect(html).toContain(
       "2 messages: Kyoumi: Not sent for review; Setsuna: Changes requested: what the reviewer wrote",
     );
   });
 
-  it("is red only when something actually failed", () => {
-    expect(envelope([project({ ariSendError: "Ari is down." })])).toContain(
-      'data-tone="alert"',
-    );
-    const decided = envelope([
-      project({ submissionStatus: "REJECTED", reviewReason: "Not yet." }),
-    ]);
-    expect(decided).toContain('data-tone="attention"');
-    expect(decided).not.toContain('data-tone="alert"');
+  it("reads as one button with a count, not a badge floating on an icon", () => {
+    const html = envelope([project({ ariSendError: "Ari is down." })]);
+    expect(html).toContain("<button");
+    expect(html).toContain('type="button"');
+    expect(html).not.toContain("me-envelope-btn");
+    expect(html).not.toContain("me-envelope-count");
   });
 
   it("uses the singular for one message", () => {
@@ -244,32 +240,13 @@ describe("the notice model", () => {
     expect(noticeTotal([])).toBe(0);
   });
 
-  // The card used to say "In review" for anything SUBMITTED, which is true of the
-  // database row and false of the world. A maker would sit waiting on a reviewer
-  // who had never received the project.
-  it("does not claim a review is underway when Ari never got the project", () => {
+  // The card badge stays "In review" for a SUBMITTED row. A send failure is
+  // reported on the tear-off stub instead, which is the part of the ticket that
+  // gets torn off to send it, so the badge keeps meaning one thing.
+  it("keeps one meaning for the card badge", () => {
     expect(outcomeFor(project({ submissionStatus: "SUBMITTED" }))).toBe("In review");
-    expect(
-      outcomeFor(project({ submissionStatus: "SUBMITTED", ariSendError: "Ari 404" })),
-    ).toBe("Not sent for review");
-  });
-
-  it("marks an unsent submission as a failure, not a neutral state", () => {
-    const unsent = project({ submissionStatus: "SUBMITTED", ariSendError: "Ari 404" });
-    expect(outcomeVariantFor(unsent)).toBe("destructive");
-    expect(outcomeClassFor(unsent)).toContain("border-govuk-red");
+    expect(outcomeFor(project({ submissionStatus: "ACCEPTED" }))).toBe("Approved");
     expect(outcomeVariantFor(project({ submissionStatus: "SUBMITTED" }))).toBe("outline");
-  });
-
-  it("leaves a decided outcome alone even if a send error is on the row", () => {
-    expect(outcomeFor(project({ submissionStatus: "ACCEPTED", ariSendError: "x" }))).toBe(
-      "Approved",
-    );
-    expect(
-      outcomeFor(
-        project({ submissionStatus: "REJECTED", ariDecision: "changes", ariSendError: "x" }),
-      ),
-    ).toBe("Changes requested");
   });
 
   it("carries the reviewer's note verbatim, with the next step attached", () => {
@@ -575,3 +552,31 @@ describe("the submit receipt", () => {
 });
 
 export type _NoticeProject = NoticeProject;
+
+describe("the tear-off stub carries the send failure", () => {
+  it("keeps the stub attached when the project was never sent", () => {
+    const html = card(project({ submissionStatus: "SUBMITTED", ariSendError: "Ari 404" }));
+    expect(html).toContain("boarding-stub");
+    expect(html).toContain('data-tone="unsent"');
+    expect(html).toContain("Not sent");
+    expect(html).not.toContain("Cut to submit");
+  });
+
+  it("still offers the cut on a project that has not been submitted", () => {
+    const html = card(project({ submissionStatus: "DRAFT" }));
+    expect(html).toContain("Cut to submit");
+    expect(html).not.toContain('data-tone="unsent"');
+  });
+
+  it("locks the seam so a sent project cannot be re-cut", () => {
+    const html = card(project({ submissionStatus: "SUBMITTED", ariSendError: "x" }));
+    expect(html).toContain("data-locked");
+    expect(html).not.toContain("Cut to submit");
+  });
+
+  it("leaves a clean submitted project with no stub at all", () => {
+    const html = card(project({ submissionStatus: "SUBMITTED" }));
+    expect(html).not.toContain("boarding-stub");
+    expect(html).not.toContain("Not sent");
+  });
+});
