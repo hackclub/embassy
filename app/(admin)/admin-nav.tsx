@@ -6,6 +6,7 @@ import {
   BoxesIcon,
   FlagIcon,
   HistoryIcon,
+  KeyRoundIcon,
   LayoutDashboardIcon,
   PackageCheckIcon,
   PackageIcon,
@@ -55,6 +56,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/users", label: "Users & roles", icon: UsersIcon },
   { href: "/admin/raffle", label: "Streak raffle", icon: TrophyIcon },
   { href: "/admin/activity", label: "Activity", icon: HistoryIcon },
+  { href: "/admin/sessions", label: "Sessions", icon: KeyRoundIcon },
 ];
 
 const QUICK_ACTIONS: NavItem[] = [
