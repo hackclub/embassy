@@ -115,25 +115,34 @@ export function ItemBadges({ item }: { item: ShopItem }) {
   );
 }
 
+export type BuyBlocker = { visible: string | null; spoken: string | null };
+
 export function buyBlocker({
   item,
   balance,
 }: {
   item: ShopItem;
   balance: number;
-}): string | null {
-  if (!item.inStock) return `${item.name} is sold out right now.`;
+}): BuyBlocker {
+  if (!item.inStock) {
+    return { visible: `${item.name} is sold out right now.`, spoken: null };
+  }
   if (item.requiresPassport && item.hasActiveOrder) {
-    return "You already have a passport on the way.";
+    return { visible: "You already have a passport on the way.", spoken: null };
   }
   const perUser =
     item.maxPerUser < 0 ? Infinity : Math.max(0, item.maxPerUser - item.owned);
-  if (perUser <= 0) return `You have bought every ${item.name} you can.`;
+  if (perUser <= 0) {
+    return { visible: `You have bought every ${item.name} you can.`, spoken: null };
+  }
   if (balance < item.price) {
     const short = item.price - balance;
-    return `You need ${short} more ${stamps(short)} to afford this.`;
+    return {
+      visible: null,
+      spoken: `You need ${short} more ${stamps(short)} to afford this.`,
+    };
   }
-  return null;
+  return { visible: null, spoken: null };
 }
 
 export function ShopItemDialogBody({
@@ -152,18 +161,22 @@ export function ShopItemDialogBody({
         <DialogTitle className="text-xl font-bold text-govuk-black">
           {item.name}
         </DialogTitle>
-        {item.description && (
-          <DialogDescription className="text-base leading-relaxed text-govuk-black">
-            {item.description}
-          </DialogDescription>
-        )}
       </DialogHeader>
 
       <div className="grid gap-6 md:grid-cols-2">
         <div className="flex flex-col items-center gap-3">
-          <StickerImage name={item.name} imageUrl={item.imageUrl} dim={blocker !== null} />
+          <StickerImage
+            name={item.name}
+            imageUrl={item.imageUrl}
+            dim={blocker.visible !== null || blocker.spoken !== null}
+          />
           <PriceBadge price={item.price} each />
           <ItemBadges item={item} />
+          {item.description && (
+            <p className="max-w-sm text-center text-base leading-relaxed text-govuk-black">
+              {item.description}
+            </p>
+          )}
         </div>
         <div className="flex flex-col">
           <BuyItemForm
@@ -196,22 +209,24 @@ export default function ShopItemCard({
 }) {
   const [open, setOpen] = useState(false);
   const blocker = buyBlocker({ item, balance });
+  const blocked = blocker.visible !== null || blocker.spoken !== null;
+  const spoken = [blocker.visible, blocker.spoken].filter(Boolean).join(" ");
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         className="flex w-full cursor-pointer flex-col items-center gap-3 bg-transparent text-center"
         aria-label={`${item.name}, ${item.price} ${stamps(item.price)}.${
-          blocker ? ` ${blocker}` : ""
+          spoken ? ` ${spoken}` : ""
         }`}
       >
-        <StickerImage name={item.name} imageUrl={item.imageUrl} dim={blocker !== null} />
+        <StickerImage name={item.name} imageUrl={item.imageUrl} dim={blocked} />
         <span className="text-base leading-snug font-bold text-govuk-black">
           {item.name}
         </span>
         <PriceBadge price={item.price} />
         <span className="flex min-h-9 items-start justify-center text-sm text-govuk-text-muted">
-          {blocker ?? ""}
+          {blocker.visible ?? ""}
         </span>
       </DialogTrigger>
 

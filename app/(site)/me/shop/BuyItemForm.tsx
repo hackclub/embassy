@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { buyShopItemAction, type ShopFormState } from "@/app/actions/me";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -18,8 +18,6 @@ export interface MakerAddress {
 }
 
 const MAX_NOTE = 500;
-
-const MAX_QUANTITY = 5;
 
 interface BuyItemFormProps {
   itemId: string;
@@ -76,22 +74,6 @@ export function HcaAddress({ address }: { address?: MakerAddress | null }) {
   );
 }
 
-function quantityCeiling({
-  maxPerUser,
-  owned,
-  stock,
-  requiresPassport,
-}: {
-  maxPerUser: number;
-  owned: number;
-  stock: number | null;
-  requiresPassport: boolean;
-}): number {
-  if (requiresPassport) return 1;
-  const perUser = maxPerUser < 0 ? Infinity : Math.max(0, maxPerUser - owned);
-  const inStock = stock === null || stock < 0 ? Infinity : stock;
-  return Math.max(1, Math.min(MAX_QUANTITY, perUser, inStock));
-}
 
 export default function BuyItemForm({
   itemId,
@@ -110,7 +92,6 @@ export default function BuyItemForm({
     buyShopItemAction,
     undefined,
   );
-  const [quantity, setQuantity] = useState(1);
 
   if (state?.ok && state.trackUrl) {
     return (
@@ -132,17 +113,7 @@ export default function BuyItemForm({
 
   const perUser = maxPerUser < 0 ? Infinity : Math.max(0, maxPerUser - owned);
   const atLimit = perUser <= 0;
-  const inStockCount = stock === null || stock < 0 ? Infinity : stock;
-  const ceiling = Math.max(
-    1,
-    quantityCeiling({ maxPerUser, owned, stock, requiresPassport }),
-  );
-  const capped =
-    !requiresPassport &&
-    ceiling < MAX_QUANTITY &&
-    ceiling === Math.min(perUser, inStockCount);
-  const qty = Math.min(Math.max(1, quantity), ceiling);
-  const total = price * qty;
+  const total = price;
   const affordable = balance >= total;
   const canBuy =
     !pending && inStock && !atLimit && !hasActiveOrder && affordable;
@@ -167,41 +138,6 @@ export default function BuyItemForm({
           <p className="text-sm font-bold text-govuk-black">{state.ok}</p>
         </div>
       )}
-
-      <div>
-        <Label
-          htmlFor={`qty-${itemId}`}
-          className="text-sm font-bold text-govuk-black"
-        >
-          Quantity
-        </Label>
-        <select
-          id={`qty-${itemId}`}
-          name="quantity"
-          value={qty}
-          onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
-          disabled={pending || requiresPassport || atLimit || !inStock}
-          aria-describedby={`qty-help-${itemId}`}
-          className="mt-1 w-20 rounded-lg border-2 border-govuk-black bg-white px-2 py-1.5 text-base text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-focus focus-visible:shadow-[0_2px_0_var(--govuk-black)] disabled:border-govuk-grey-2 disabled:bg-govuk-grey-1 disabled:text-govuk-text-muted"
-        >
-          {Array.from({ length: ceiling }, (_, i) => (
-            <option key={i + 1} value={i + 1}>
-              {i + 1}
-            </option>
-          ))}
-        </select>
-        <p id={`qty-help-${itemId}`} className="mt-1 text-sm text-govuk-text-muted">
-          {!inStock
-            ? "Nothing left to order."
-            : requiresPassport
-              ? "One passport per order."
-              : atLimit
-                ? `You have already bought every ${itemName} you can.`
-                : capped
-                  ? `Up to ${ceiling} in one order. That is your limit.`
-                  : `Up to ${ceiling} in one order.`}
-        </p>
-      </div>
 
       <HcaAddress address={address} />
 
@@ -260,8 +196,7 @@ export default function BuyItemForm({
               !hasActiveOrder &&
               !affordable && (
                 <p className="mt-2 text-sm text-govuk-text-muted">
-                  You need {total - balance} more {stamps(total - balance)} for{" "}
-                  {qty} of them.
+                  You do not have enough for this one yet.
                 </p>
               )}
           </>

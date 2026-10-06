@@ -118,36 +118,43 @@ describe("the unaffordable state is announced and visible", () => {
 });
 
 describe("buyBlocker", () => {
-  it("says what is wrong in stamps", () => {
-    expect(buyBlocker({ item: item({ price: 50 }), balance: 49 })).toBe(
-      "You need 1 more stamp to afford this.",
-    );
+  it("says what is wrong in stamps, in the spoken channel only", () => {
+    expect(buyBlocker({ item: item({ price: 50 }), balance: 49 })).toEqual({
+      visible: null,
+      spoken: "You need 1 more stamp to afford this.",
+    });
   });
 
-  it("is the same string the card shows and the card announces", () => {
+  it("announces the shortfall without printing it on the card", () => {
     const i = item({ price: 50 });
     const blocker = buyBlocker({ item: i, balance: 30 });
     const html = card(i, 30);
-    expect(html).toContain(`aria-label="Hacker Sticker Pack, 50 stamps. ${blocker}"`);
-    expect(html).toContain(`${blocker}</span>`);
+    expect(html).toContain(
+      `aria-label="Hacker Sticker Pack, 50 stamps. ${blocker.spoken}"`,
+    );
+    const visible = html.match(/<span class="flex min-h-9[^"]*">([^<]*)</);
+    expect(visible?.[1]).toBe("");
   });
 
-  it("covers sold out, the per user cap and an active passport order", () => {
-    expect(buyBlocker({ item: item({ inStock: false }), balance: 500 })).toBe(
-      "Hacker Sticker Pack is sold out right now.",
-    );
-    expect(buyBlocker({ item: item({ maxPerUser: 2, owned: 2 }), balance: 500 })).toBe(
-      "You have bought every Hacker Sticker Pack you can.",
-    );
-    expect(
-      buyBlocker({
-        item: item({ requiresPassport: true, hasActiveOrder: true }),
-        balance: 500,
-      }),
-    ).toBe("You already have a passport on the way.");
+  it("still prints the states a maker has to act on", () => {
+    const sold = buyBlocker({ item: item({ inStock: false }), balance: 500 });
+    expect(sold.visible).toBe("Hacker Sticker Pack is sold out right now.");
+    expect(card(item({ inStock: false }), 500)).toContain(sold.visible!);
+
+    const capped = buyBlocker({ item: item({ maxPerUser: 2, owned: 2 }), balance: 500 });
+    expect(capped.visible).toBe("You have bought every Hacker Sticker Pack you can.");
+
+    const passport = buyBlocker({
+      item: item({ requiresPassport: true, hasActiveOrder: true }),
+      balance: 500,
+    });
+    expect(passport.visible).toBe("You already have a passport on the way.");
   });
 
   it("lets an affordable in stock item through", () => {
-    expect(buyBlocker({ item: item({ price: 10 }), balance: 10 })).toBeNull();
+    expect(buyBlocker({ item: item({ price: 10 }), balance: 10 })).toEqual({
+      visible: null,
+      spoken: null,
+    });
   });
 });
