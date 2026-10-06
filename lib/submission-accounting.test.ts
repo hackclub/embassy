@@ -297,11 +297,16 @@ describe("submission accounting (isolated)", () => {
     expect(balance).toBe(20);
     expect(ledger.map((entry) => entry.amount)).toEqual([-20, 20]);
   });
-  test("Ari approval refuses a source already accepted on another project", async () => {
+  test("Ari approval quarantines a source already accepted on another project", async () => {
     seed(); seed({ id: "s2", projectId: "p2", status: "ACCEPTED", creditsAwarded: 20 }); balance = 20;
-    await expect(event("review.approved", "approval-a")).rejects.toThrow();
+    await event("review.approved", "approval-a");
     expect(balance).toBe(20);
     expect(submissions[0]!.creditsAwarded).toBeNull();
+    expect(submissions[0]!.status).toBe("REJECTED");
+    expect(submissions[0]!.reviewReason).toBeTruthy();
+    expect(
+      audits.filter((a) => a.action === "SUBMISSION_APPROVAL_QUARANTINED"),
+    ).toHaveLength(1);
   });
 
   test("awards on the reviewer's approved hours, not our own snapshot", async () => {
