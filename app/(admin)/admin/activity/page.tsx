@@ -4,7 +4,7 @@ import { preferredName } from "@/lib/user-name";
 import AdminActivityClient from "./ActivityClient";
 
 export default async function AdminActivityPage() {
-  const user = await requireSuperadminPage();
+  await requireSuperadminPage();
 
   const logs = await prisma.auditLog.findMany({
     orderBy: { createdAt: "desc" },
@@ -18,6 +18,11 @@ export default async function AdminActivityPage() {
       actor: true,
       actorType: true,
       description: true,
+      beforeValue: true,
+      afterValue: true,
+      ipAddress: true,
+      userAgent: true,
+      requestId: true,
     },
   });
 
@@ -43,6 +48,11 @@ export default async function AdminActivityPage() {
     actorName: nameById.get(l.actor) ?? l.actor,
     actorType: l.actorType,
     description: l.description,
+    beforeValue: l.beforeValue,
+    afterValue: l.afterValue,
+    ipAddress: l.ipAddress,
+    userAgent: l.userAgent,
+    requestId: l.requestId,
   }));
 
   return <AdminActivityClient initialEvents={eventRows} />;
