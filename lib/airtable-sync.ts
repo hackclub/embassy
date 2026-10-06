@@ -205,11 +205,11 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
       const rows = await prisma.shopOrder.findMany({
         select: {
           id: true, quantity: true, creditsSpent: true, status: true, note: true, createdAt: true, updatedAt: true,
-          user: { select: { name: true, email: true } }, item: { select: { name: true } },
+          user: { select: { displayName: true, name: true, email: true } }, item: { select: { name: true } },
         },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, item: r.item?.name ?? null,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, item: r.item?.name ?? null,
         quantity: r.quantity, creditsSpent: r.creditsSpent, status: r.status, note: r.note ?? null,
         createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt),
       }));
@@ -257,19 +257,19 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
           hackatimeSourceUid: true, hackatimeSourceProjects: true,
           hackatimeHours: true, creditsAwarded: true, createdAt: true, updatedAt: true,
           unifiedAirtableRecordId: true, unifiedSentAt: true,
-          user: { select: { name: true, email: true } },
+          user: { select: { displayName: true, name: true, email: true } },
           org: { select: { name: true } },
-          reviewer: { select: { name: true, email: true } },
+          reviewer: { select: { displayName: true, name: true, email: true } },
           _count: { select: { votes: true } },
         },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, title: r.title,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, title: r.title,
         description: r.description ?? null, url: r.url ?? null,
         status: r.status, org: r.org?.name ?? null, projectId: r.projectId ?? null,
         aiUsed: r.aiUsed ?? null, aiUseDeclaration: r.aiUseDeclaration ?? null,
         noteForReviewer: r.noteForReviewer ?? null,
-        reviewedBy: r.reviewer?.name ?? r.reviewer?.email ?? null,
+        reviewedBy: r.reviewer?.displayName ?? r.reviewer?.name ?? r.reviewer?.email ?? null,
         reviewedAt: iso(r.reviewedAt), reviewReason: r.reviewReason ?? null,
         ariSubmissionId: r.ariSubmissionId ?? null, ariPhase: r.ariPhase ?? null,
         ariDecision: r.ariDecision ?? null, ariLastSyncAt: iso(r.ariLastSyncAt),
@@ -299,12 +299,12 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
       const rows = await prisma.creditTransaction.findMany({
         select: {
           id: true, amount: true, type: true, description: true, submissionId: true, shopOrderId: true, createdAt: true,
-          user: { select: { name: true, email: true } },
+          user: { select: { displayName: true, name: true, email: true } },
         },
         take: 2000, orderBy: { createdAt: "desc" },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, amount: r.amount, type: r.type,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, amount: r.amount, type: r.type,
         description: r.description ?? null, submissionId: r.submissionId ?? null, shopOrderId: r.shopOrderId ?? null,
         createdAt: iso(r.createdAt),
       }));
@@ -411,10 +411,10 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     ],
     rows: async () => {
       const rows = await prisma.project.findMany({
-        select: { id: true, title: true, description: true, githubUrl: true, demoUrl: true, hackatimeProjects: true, aiDeclaration: true, thumbnailUrl: true, flaggedAt: true, flaggedReason: true, doubleDipYsws: true, createdAt: true, updatedAt: true, user: { select: { name: true, email: true } } },
+        select: { id: true, title: true, description: true, githubUrl: true, demoUrl: true, hackatimeProjects: true, aiDeclaration: true, thumbnailUrl: true, flaggedAt: true, flaggedReason: true, doubleDipYsws: true, createdAt: true, updatedAt: true, user: { select: { displayName: true, name: true, email: true } } },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, title: r.title,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, title: r.title,
         description: r.description ?? null, githubUrl: r.githubUrl ?? null, demoUrl: r.demoUrl ?? null,
         hackatimeProjects: joinList(r.hackatimeProjects), aiDeclaration: r.aiDeclaration ?? null,
         thumbnailUrl: r.thumbnailUrl ?? null,
@@ -440,11 +440,11 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     ],
     rows: async () => {
       const rows = await prisma.journalEntry.findMany({
-        select: { id: true, title: true, entryDate: true, projectId: true, capturedSeconds: true, createdAt: true, updatedAt: true, user: { select: { name: true, email: true } } },
+        select: { id: true, title: true, entryDate: true, projectId: true, capturedSeconds: true, createdAt: true, updatedAt: true, user: { select: { displayName: true, name: true, email: true } } },
         take: 2000, orderBy: { createdAt: "desc" },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, title: r.title,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, title: r.title,
         entryDate: iso(r.entryDate), projectId: r.projectId ?? null, capturedSeconds: r.capturedSeconds,
         createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt),
       }));
@@ -483,10 +483,10 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     ],
     rows: async () => {
       const rows = await prisma.orgMember.findMany({
-        select: { id: true, role: true, org: { select: { name: true } }, user: { select: { name: true, email: true } } },
+        select: { id: true, role: true, org: { select: { name: true } }, user: { select: { displayName: true, name: true, email: true } } },
       });
       return rows.map((r) => ({
-        id: r.id, org: r.org?.name ?? null, user: r.user?.name ?? r.user?.email ?? null, role: r.role,
+        id: r.id, org: r.org?.name ?? null, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, role: r.role,
       }));
     },
   },

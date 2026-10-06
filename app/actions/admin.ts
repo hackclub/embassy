@@ -293,8 +293,8 @@ export async function issuePassportAdminAction(
   // admin never supplied, and legal names sit behind hasPIIAccess.
   const linkedUserLabel = linkedUser
     ? hasPIIAccess(actor.role)
-      ? linkedUser.name
-      : linkedUser.email
+      ? (linkedUser.displayName ?? linkedUser.name)
+      : (linkedUser.displayName ?? linkedUser.email)
     : null;
   return {
     ok: linkedUser
@@ -345,7 +345,7 @@ export async function adjustCreditsAction(
 
   const target = await prisma.user.findUnique({
     where: { id: parsed.data.userId },
-    select: { id: true, name: true, email: true },
+    select: { id: true, displayName: true, name: true, email: true },
   });
   if (!target) return { error: "No account found with that id." };
 
@@ -394,7 +394,9 @@ export async function adjustCreditsAction(
   // them crosses the tier. The audit row below keeps the email, which the
   // CREDITS_ADJUSTED trail needs and which /admin/activity already gates behind
   // SUPERADMIN.
-  const targetLabel = hasPIIAccess(actor.role) ? target.name : target.email;
+  const targetLabel = hasPIIAccess(actor.role)
+    ? (target.displayName ?? target.name)
+    : (target.displayName ?? target.email);
   return {
     ok: `${sign}${amount} credits applied to ${targetLabel ?? "that account"}.`,
   };

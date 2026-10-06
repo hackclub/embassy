@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { getCurrentUserWithRole, hasRole, ROLE_LABEL } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { getYSWSContext } from "@/lib/ysws-context";
+import { preferredName } from "@/lib/user-name";
 import {
   Sidebar,
   SidebarContent,
@@ -86,8 +87,14 @@ export default async function DashboardLayout({
     where: { id: activeUser.id },
     select: { displayName: true },
   });
-  const selfLabel =
-    selfProfile?.displayName ?? activeUser.name ?? activeUser.email ?? "Organizer";
+  const selfLabel = preferredName(
+    {
+      displayName: selfProfile?.displayName,
+      name: activeUser.name,
+      email: activeUser.email,
+    },
+    "Organizer",
+  );
   const initials = selfLabel
     .split(/\s+/)
     .map((part: string) => part[0])

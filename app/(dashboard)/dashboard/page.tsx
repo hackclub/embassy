@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { generateApiKeyWithHash, hasPIIAccess, ROLE_LABEL } from "@/lib/org";
+import { preferredName } from "@/lib/user-name";
 import { getYSWSContext } from "@/lib/ysws-context";
 import ListCard from "@/components/console/list-card";
 import StageChartCard, {
@@ -113,6 +114,7 @@ export default async function DashboardPage({
           user: {
             select: {
               ...(canViewPII ? { name: true } : { name: false }),
+              displayName: true,
               email: true,
             },
           },
@@ -144,8 +146,12 @@ export default async function DashboardPage({
     NEEDS_ATTENTION_STATES.includes(o.currentState),
   );
 
-  const createdByName = (u: (typeof orderList)[number]["user"]) =>
-    (u as { name?: string | null } | null)?.name ?? null;
+  const createdByName = (u: (typeof orderList)[number]["user"]) => {
+    const user = u as
+      | { displayName?: string | null; name?: string | null; email?: string | null }
+      | null;
+    return user ? preferredName(user) : null;
+  };
 
   const recipientNameOf = (o: (typeof orderList)[number]) =>
     (o as { recipientName?: string | null }).recipientName ?? null;
