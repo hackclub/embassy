@@ -499,6 +499,112 @@ body {
   position: relative;
 }
 
+.embassy-book3d {
+  width: 380px;
+  max-width: 100%;
+  transform: rotate(-1.5deg);
+  cursor: pointer;
+  position: relative;
+}
+
+.embassy-book3d__scene {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+  display: grid;
+  position: relative;
+  z-index: 0;
+  filter: drop-shadow(18px 25px #0000004d);
+}
+
+.embassy-book3d__cover {
+  background: var(--embassy-ink);
+  border-radius: 5px 14px 14px 5px;
+  position: absolute;
+  inset: -8px -10px -13px;
+  z-index: -1;
+}
+
+.embassy-book3d__page,
+.embassy-book3d__face {
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 13px;
+  display: flex;
+}
+
+.embassy-book3d__page {
+  aspect-ratio: 1 / 1.55;
+  position: relative;
+}
+
+.embassy-book3d__page--left,
+.embassy-book3d__sheet--left {
+  background: #fffdf4;
+  border: 1px solid var(--embassy-ink);
+  border-radius: 8px 2px 2px 8px;
+}
+
+.embassy-book3d__page--right,
+.embassy-book3d__sheet--right {
+  background: #fffdf4;
+  border: 1px solid var(--embassy-ink);
+  border-radius: 2px 8px 8px 2px;
+}
+
+.embassy-book3d__leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform-style: preserve-3d;
+  perspective: 1200px;
+  z-index: 2;
+}
+
+.embassy-book3d__leaf--right {
+  left: 50%;
+  right: 0;
+  transform-origin: left center;
+}
+
+.embassy-book3d__leaf--left {
+  left: 0;
+  right: 50%;
+  transform-origin: right center;
+}
+
+.embassy-book3d__face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  transform: none;
+  transform-origin: center;
+}
+
+.embassy-book3d__face--back {
+  transform: rotateY(180deg);
+}
+
+.embassy-book3d__hint {
+  margin-top: 12px;
+  text-align: center;
+  color: #17152f80;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 0.8rem;
+}
+
+.embassy-book3d__placeholder {
+  aspect-ratio: 4 / 3;
+  color: #17152f80;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 0.95rem;
+  background: #17152f08;
+  border: 2px dashed #17152f38;
+  border-radius: 6px;
+  place-items: center;
+  display: grid;
+}
+
 .embassy-hero__cta {
   z-index: 1;
   justify-content: center;
@@ -1001,6 +1107,10 @@ body {
   }
   .embassy-hero__art img {
     width: min(78vw, 350px);
+  }
+  .embassy-book3d {
+    width: 350px;
+    max-width: 82vw;
   }
   .embassy-steps {
     grid-template-columns: 1fr;

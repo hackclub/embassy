@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import HeroPassportIntro from "./landing/HeroPassportIntro";
+import HeroBook from "./landing/HeroBook";
 
 const MVP_GUIDE_URL = "https://en.wikipedia.org/wiki/Minimum_viable_product";
 const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup";
@@ -299,7 +299,7 @@ export default function Home() {
             </p>
           </div>
           <div className="embassy-hero__art">
-            <HeroPassportIntro />
+            <HeroBook />
           </div>
         </div>
         <div className="embassy-hero__cta">
