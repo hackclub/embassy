@@ -955,3 +955,123 @@ that it "exists before review". If that is right, the column should be populated
 with a factual line derived from the applicant's age, rather than being a column a
 human has to find. That is a product decision, not a bug fix, so it has not been
 made. What is fixed is that the documented recovery now actually works.
+
+---
+
+## What the delivery receipt actually promises
+
+`AriWebhookDelivery.deliveryId` is the primary key and the first statement in the
+webhook transaction. Until this pass it was also, in practice, the only thing that
+decided whether a delivery had succeeded: any path that returned without doing the
+work still committed, so the receipt was burned, the submission was untouched, and
+`on_event` returned undefined, which the SDK turns into a 204. Ari read that as a
+delivery it did not need to retry.
+
+Four paths did that. No submission row for `event.external_id`, a row that
+disappeared between the two reads, an approval for a row that was no longer
+`SUBMITTED`, and the `ship.updated` / `review.fraud` branch. Three of the four
+logged nothing at all. The maker saw "In review" and the reviewer saw approved,
+and the only record of the event was a row that said it had been dealt with.
+
+The receipt is doing two incompatible jobs. It is the dedupe key, which has to be
+written first so a concurrent redelivery cannot double-apply, and it is an
+acknowledgement of success, which cannot be known until the work is done. The fix
+splits them rather than picking one.
+
+`handleEvent` now returns an audit payload, and everything else leaves the
+transaction by throwing. Throwing is what makes the transaction roll back, which
+is what makes the receipt not survive. `DeliveryNotApplied` carries the reason,
+the structured log context, an optional audit payload, and one flag:
+
+| Case | Thrown from | Response | Receipt |
+| --- | --- | --- | --- |
+| Replay of a known delivery id | the dedupe guard | 204, silent | already there |
+| Unknown event name | before the transaction | 204, warn | not written |
+| No submission row | after the dedupe guard | 204, error logged | not written |
+| Row vanished between reads | after the dedupe guard | 204, error logged | not written |
+| Approval for a row that is not `SUBMITTED` | after the dedupe guard | 503, error logged, `SUBMISSION_APPROVAL_NOT_PENDING` | not written |
+| Decision for a row no longer pending | after the dedupe guard | 204, warn | not written |
+| Accounting refuses the award | the quarantine branch | 204, error logged, `SUBMISSION_APPROVAL_QUARANTINED` | written |
+| Everything else | the normal return | 204, audit row written | written |
+
+**A receipt is written only when the handler did the work or reached a deliberate
+terminal state.** The approval that cannot be applied is the one case that gets a
+503, because that is the case a later retry can fix: the row may be reopened by a
+reset, or a corrected approval may arrive, and the audit row records the
+delivery id and the status that blocked it. Retrying a permanent refusal forever
+is the thing to avoid, which is why the accounting refusal and the fraud branch
+ack 204 instead.
+
+The distinction is between "nothing to do" and "could not do". A submission that
+does not exist will never exist, so retrying is pointless and an error log is the
+whole answer. An approval for a REJECTED row is a timing problem: the same
+delivery id, sent after the reset, lands. Note that the receipt is not burned in
+either case, so a genuine replay is still deduped by the first branch and still
+applies nothing twice.
+
+The audit row for the refused approval is written after the rollback, so it
+survives the transaction that refused the award. It names the delivery id, the
+ari event id, the status, and the credits, which is everything an admin needs to
+find the delivery and read Ari's side.
+
+### The quarantine on the approval path
+
+`assertSubmissionCanBeAwarded` was awaited bare on the approval path, so a
+`SubmissionAccountingError` unwound the transaction, the receipt with it, and the
+handler with it. That is a 500 with no audit row, because the audit write happens
+after a commit that never happens. The most likely trigger is the fails-closed
+legacy check: any other row for the same user, or the same Hackatime uid, that is
+SUBMITTED, ACCEPTED or awarded and is missing its source triple blocks the award.
+Maker-specific, permanent, and silent.
+
+It now follows the pattern `review.reverted` and `review.requeued` already use.
+The error is caught, the reason becomes `reviewReason`, the submission is held at
+REJECTED rather than being marked approved with no credits, and the audit action
+is `SUBMISSION_APPROVAL_QUARANTINED`. The rejection is the point: a maker whose
+approval was refused by our own bookkeeping has to be able to see that and ask us,
+rather than sitting on "In review" forever. The quarantined approval acks 204,
+because retrying cannot clear a legacy source triple. Only an admin can, through
+`bun run settle:approved <id>`.
+
+### Logging
+
+Every diagnostic in this route goes through `createLogger({ component:
+"ari-webhook" })`, not `console`. Production runs pino at `info` with no
+pretty-print transport, so a `console.warn` is close to invisible, and these are
+the only trace of a refused approval, an unknown event name, or a failed fraud
+check. Each line carries the delivery id and the submission id, which is the pair
+that joins a log line to a row in `/admin/activity`. No maker email and no
+reviewer note text is logged, and `tests/fixtures/ari-webhook-delivery.ts` asserts
+that by serialising every captured line.
+
+### The phase a requeue writes
+
+`review.reverted` and `review.requeued` used to pick their phase from the event
+name, so a requeue wrote `requeued`. That value is in no `AriShipPhase` union, the
+SDK's phase set rejects it, and `lib/ari-phases.ts` does not list it in
+`ARI_PENDING_PHASES`. `isAriShipUpdatable` therefore said no, so
+`sendSubmissionToAri` refused the maker's resend with "Ari has already finished
+reviewing this project" immediately after Ari had requeued it.
+
+The route writes `review` for a requeue. That is a phase Ari reports, it is in
+`ARI_PENDING_PHASES`, and it is what a ship back in the review queue actually is.
+`reverted` stays `reverted`, since that is Ari's own word for the other event and
+is already handled as a re-sendable terminal phase. The event name stays in the
+audit row (`SUBMISSION_REQUEUED`) and in `detail`, so the distinction between the
+two resets is not lost.
+
+The phase a requeue writes is the route's decision. `lib/ari-phases.ts` owns the
+pending-phase set and was not wrong; `requeued` was never in it, and adding it
+there would have made the resend path accept a phase Ari cannot report.
+
+### The dead branch in the pull path
+
+`scripts/sync-ari.ts` had `if (data.status === "REJECTED")` after the phase
+update. `data` is only ever given `ariPhase`, `ariLastSyncAt` and `ariDecision`,
+so the condition was never true and the rejection log line below it was
+unreachable. The same message is logged for real at line 174, on the path that
+actually marks the row rejected, so the second copy was dead and the first was
+live. Deleted rather than repaired: there is nothing for the condition to fire on,
+and adding a `status` write would be a change to what the pull path pushes. The
+test asserts the message appears once in the source and that nothing reads a
+`status` key off `data`.

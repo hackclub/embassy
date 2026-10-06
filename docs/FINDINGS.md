@@ -8,6 +8,10 @@ Each entry was re-checked against the code on 2026-10-06. Where a claim here cam
 from an agent report rather than from reading the code, that is said, because three
 such claims did not survive checking during this run.
 
+Resolved items are kept here rather than deleted, under a `Resolved:` heading, so
+the reasoning survives the fix. Item 11 is the one part-resolution in this file:
+the access tier now has a type behind it, the select-by-hand pattern does not.
+
 Ordered by how much it would hurt if it went wrong.
 
 ---
@@ -116,20 +120,39 @@ silent behaviour change in an irreversible delete.
 
 ---
 
-## 7. `/api/feedback` GET checks admin before the rate limit
+## 7. Resolved: `/api/feedback` GET checked admin before the rate limit
 
-`app/api/feedback/route.ts`. Every other route rate limits first, then authorises.
-This one does the reverse, so unauthenticated callers get an authorisation answer
-instead of a rate-limit answer. A small information leak about whether the endpoint
-exists, and cheap to assert on.
+Verified what ran first: `getCurrentUserWithRole()`, which resolves the Auth.js
+session and then does a `prisma.user.findUnique` for the role. So an
+unauthenticated caller bought a session decode and a database round trip before
+being told no, and got a 403 rather than a 429, which is the one status that
+distinguishes "this endpoint exists" from a rate-limited one.
+
+The rate limit now runs first. Response shape and status codes are unchanged:
+429 with the standard headers when over quota, 403 `{error:"Forbidden"}` inside
+quota without ADMIN, the array on success, 500 on a Redis failure.
+`tests/feedback-rate-limit-order.test.ts` drives the real handler with a fake
+limiter and a fake session and asserts the call order, so the two cannot swap
+back unnoticed.
 
 ---
 
-## 8. `touchApiKeyLastUsed` swallows every error
+## 8. Resolved: `touchApiKeyLastUsed` swallowed every error
 
-`lib/ysws-context.ts`. Including a write that fails for a reason other than
-transient network trouble. `apiKeyLastUsed` then drifts silently and nothing
-surfaces it.
+The bare catch is gone. It now logs `api_key_last_used_write_failed` through the
+`api-auth` child logger with the error message and the YSWS id, and the request
+carries on.
+
+Logging rather than throwing is the right call here, and it is a different call
+from the one `denied()` makes a few lines up. `denied()` swallows its audit
+failure because the audit row is what makes a refused request answerable
+afterwards; if it cannot be written the refusal still has to happen.
+`touchApiKeyLastUsed` runs after the key has already been accepted, so failing
+the request would turn a bookkeeping column into an availability dependency for
+every API caller. Visible is enough.
+`tests/ysws-api-key-last-used.test.ts` asserts the failure is logged once with
+the right fields, that a valid key still resolves, and that a successful write
+logs nothing.
 
 ---
 
@@ -157,42 +180,127 @@ Email work was deferred, so it is still here.
 
 ---
 
-## 11. The admin PII tier is enforced by convention, not by the type system
+## 11. Partly resolved: the admin PII tier now has types behind it
 
-Twelve call sites apply `hasPIIAccess` plus a `select` by hand. A new page that
-forgets gets no compile error and no test failure.
+What was true: twelve call sites applied `hasPIIAccess` plus a `select` by hand, so
+a new page that forgot got no compile error and no test failure.
 
-Two real instances were found and fixed: two actions rendering a maker's legal name
-to an ADMIN, and six order and YSWS reads that were not org-scoped while every write
-was.
+What changed in `lib/org.ts`, two branded types and one constructor:
 
-Partly mitigated: the behavioural tests in `tests/admin-order-reads.test.ts` mock
-prisma, call the real page functions and inspect the query arguments, and the guard
-test walks every admin page. So the reads and the pages are now covered. The general
-shape of the problem, that the safe path is the one you have to remember, is not.
+- `PIIAccess` is `boolean & { brand }`. It is assignable everywhere a boolean is,
+  so none of the twelve existing call sites needed touching, but a literal `true`
+  or a `hasRole(role, "ADMIN")` result will not satisfy it, and
+  `redactForRole`'s second parameter is now `PIIAccess`. That is the compile
+  error for the exact mistake that shipped twice in this repo: rendering a
+  maker's legal name to an ADMIN by passing the wrong tier check.
+- `PIIValue` is a branded string. `piiValueFor(role, value)` is the only thing
+  that mints one and returns null for any role below SUPERADMIN, so "this string
+  is a legal name" and "this string is a label" are different types.
+
+`redactForRole` still takes an unbranded string as its first argument rather than
+`PIIValue`. Tightening that would mean editing every admin page, which was out of
+scope here. Until it is tightened, `piiValueFor` has no production caller, so the
+value brand is available but not yet load-bearing anywhere; the access brand is
+load-bearing at both `redactForRole` call sites today and at every future one.
+
+Both runtime checks are untouched. `hasPIIAccess` still answers the same question
+it did; the brand is on top of it, not instead of it. `orgScopeForActor` and
+`orgScopeWhere` are not touched at all, and `lib/org-scope.test.ts` still passes
+unchanged.
+
+Both runtime checks are untouched. `hasPIIAccess` still answers the same question
+it did; the brand is on top of it, not instead of it.
+
+Verified this is a real constraint, not a comment: `redactForRole(name,
+hasRole(role, "ADMIN"))` fails `bunx tsc --noEmit`, and
+`redactForRole(name, hasPIIAccess(role))` compiles.
+
+Still open: the `select`-by-hand pattern. A page can still write
+`recipientName: true` in a select and never consult the tier at all. What catches
+that today is `tests/admin-page-guards.test.ts`, which greps every admin page
+source for `recipientName` without `hasPIIAccess` and for a select shape that is
+not the gated ternary. It is a text test and it is a real test, but it is not the
+compiler. Closing it properly means a typed select helper that takes the tier and
+returns the field set, so the shape cannot be written by hand.
 
 ---
 
-## 12. Avatar fetch does not defend against DNS rebinding
+## 12. Resolved: the avatar fetch pins the address it validated
 
-`app/api/avatar/[userId]/[rev]/route.ts`. `isFetchableImageUrl` blocks literal
-loopback, private ranges, and the decimal, hex and octal IPv4 spellings. A hostname
-that resolves to `127.0.0.1` still passes, so the check is on the name and not on
-where the name points.
+The claim was right, and it is worth being precise about why. `isFetchableImageUrl`
+judged the name, `fetch` then resolved that name itself, and the two resolutions
+are two separate lookups. Nothing tied the address that was checked to the address
+that was dialled, which is exactly the rebinding window. The existing 100-odd
+assertions in `lib/avatar.test.ts` all passed against the old code because they
+injected a `fetchImpl`, so the transport never resolved anything and the gap was
+invisible to them.
 
-Bounded by a four hop redirect cap, a 512 KiB cap, and the proxy's session gate.
-The exposure is a fetch to an attacker-named host from inside the network, not an
-open proxy.
+Fixed in `lib/avatar.ts` by not using `fetch` for the upstream hop:
 
-Closing it means pinning the resolved IP to the connection or routing through an
-egress proxy. Left as a known limitation because both are larger changes than this
-pass should make unasked.
+- `pinPublicHost` resolves the hostname once through `dns.lookup` with `all: true`
+  and rejects the whole name if **any** answer is not public, or if resolution
+  fails, or if there are no answers. A name with one public and one loopback answer
+  is refused, because the connection layer picks for itself.
+- `fetchPinnedImage` issues the request with `node:http`/`node:https` and a
+  `lookup` callback that returns only those already-checked addresses. The socket
+  therefore cannot reach an address that was not judged. TLS still gets
+  `servername` from the URL hostname, so certificate validation is unchanged.
+- The redirect loop calls `pinPublicHost` again per hop, so a redirect to a
+  rebinding name is caught at that hop.
+
+`fetchPublicImage` keeps its `fetchImpl` seam for tests and keeps its signature;
+only the default transport changed. A transport failure or an over-cap body now
+rejects rather than returning null, matching what the old `fetch` path did, so the
+route's 502 branch still fires.
+
+Three honest limits.
+
+The response is buffered up to `MAX_UPSTREAM_BYTES` (8 MiB) before the route
+applies its own 512 KiB check, where `fetch` streamed. That is more memory held
+for a hostile upstream than before. It is capped and the cap is a named export
+rather than a literal, so it can be lowered without hunting.
+
+`pinPublicHost` makes the fetch DNS-dependent. A hostname that resolves only
+inside the network now fails the fetch rather than reaching it. That is the
+intended direction, but it is a behaviour change for any avatar source relying on
+split-horizon DNS. In practice the only two sources are the HCA OAuth avatar and
+`cachet.dunkirk.sh`, both public names.
+
+`servername` is only set for a non-literal hostname, because Node rejects an IP
+address there outright and an `https://8.8.8.8/...` avatar URL would have thrown
+before reaching the network. The certificate is still validated against whatever
+the URL host is, IP or not, so this is the same check `fetch` performed.
+
+Verified with `lib/avatar.test.ts`: a public name with a loopback second answer,
+a name pointing at the metadata address, RFC1918 and unique-local v6 in every
+spelling, DNS failure and an empty answer set are all refused; a literal IP is
+judged without asking DNS; and `fetchPinnedImage` against a hostname that does not
+resolve at all (`pinned.invalid`) still reaches the pinned address, which is the
+property the old code did not have.
 
 ---
 
-## 13. `tests/api-auth-coverage.test.ts` carries an open `TODO(owner)`
+## 13. Resolved: the `TODO(owner)` in the avatar auth-coverage entry
 
-On whether any avatar source is PII-bearing. Unowned and unresolved for months.
+The question was whether any PII-bearing avatar source can be pointed at
+`/api/avatar`. Answered rather than deferred: it cannot, and there is now a test
+that says so instead of a comment.
+
+The chain is short and closed. The route reads exactly two columns from `User`,
+`image` and `slackId`. `resolveAvatarSource` is `user.image ?? slackAvatarUrl(...)`,
+and `slackAvatarUrl` builds a URL from a fixed public host and an encoded Slack id,
+never from stored user data. `User.image` is written in one place, `auth.ts`, from
+the HCA OAuth profile's `avatar` or `picture`. Nothing in the avatar path can
+reach `photoUrl`, which is the recipient-photo column and lives on `Recipient`,
+encrypted, with its own retention scrub.
+
+`tests/api-auth-coverage.test.ts` now asserts all of that: the exact User select,
+the exact `resolveAvatarSource` expression, that `slack-avatar.ts` builds only
+from `CACHET_BASE`, that every `image:` write in `auth.ts` comes from
+`p.avatar`, `p.picture` or `user.image`, and that no PII-bearing image field name
+appears in any of the three files. There is also a general assertion that no
+`KNOWN_PUBLIC` entry carries a TODO, so the next comment nobody reads fails a
+test instead of sitting there.
 
 ---
 

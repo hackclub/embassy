@@ -13,6 +13,7 @@ import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 import { readBodyWithLimit, BodyTooLargeError } from "@/lib/http";
+import { createLogger } from "@/lib/logger";
 import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
@@ -28,41 +29,106 @@ const CHANGES_WITHOUT_NOTE =
 const REJECTED_WITHOUT_NOTE =
   "Not approved: the reviewer didn't leave a note. You can change whatever you want and send it again, or ask us about it.";
 
+const ariWebhookLog = createLogger({ component: "ari-webhook" });
+
+type AuditPayload = {
+  id: string;
+  action: string;
+  description: string;
+  afterValue: Record<string, unknown>;
+};
+
+class DeliveryNotApplied extends Error {
+  constructor(
+    readonly retry: boolean,
+    readonly context: Record<string, unknown>,
+    readonly message_: string,
+    readonly audit: AuditPayload | null,
+    readonly level: "silent" | "warn" | "error",
+  ) {
+    super(message_);
+    this.name = "DeliveryNotApplied";
+  }
+}
+
 function round(hours: number | null | undefined): string {
   return `${Math.round((hours ?? 0) * 10) / 10}h`;
 }
 
+function notApplied(
+  retry: boolean,
+  level: "silent" | "warn" | "error",
+  reason: string,
+  context: Record<string, unknown>,
+  audit: AuditPayload | null = null,
+): never {
+  throw new DeliveryNotApplied(retry, context, reason, audit, level);
+}
 
-async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<void> {
+function replayed(deliveryId: string): never {
+  notApplied(false, "silent", "delivery already recorded", { deliveryId });
+}
+
+function resetPhase(event: "review.reverted" | "review.requeued"): {
+  phase: string;
+  detail: string;
+} {
+  if (event === "review.reverted") return { phase: "reverted", detail: "reverted" };
+  return { phase: "review", detail: "requeued" };
+}
+
+async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<AuditPayload | null> {
   if (event.event === "unknown") {
-    console.warn(`[ari] unknown event ${event.event_name}, acked`);
-    return;
+    ariWebhookLog.warn(
+      { deliveryId, eventName: event.event_name },
+      "ari webhook carried an event name this build does not handle; acked",
+    );
+    notApplied(false, "warn", "unknown event name", {
+      deliveryId, eventName: event.event_name,
+    });
   }
 
-  const audit = await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     const receipt = await tx.ariWebhookDelivery.createMany({
       data: [{ deliveryId }], skipDuplicates: true,
     });
-    if (!receipt.count) return null;
+    if (!receipt.count) replayed(deliveryId);
 
     const owner = await tx.submission.findUnique({
       where: { id: event.external_id }, select: { userId: true },
     });
-    if (!owner) return null;
+    if (!owner) {
+      notApplied(false, "error", "ari webhook names a submission that does not exist here", {
+        event: event.event, ariId: event.id, deliveryId, externalId: event.external_id,
+      });
+    }
     await lockSubmissionUser(tx, owner.userId);
     const submission = await tx.submission.findUnique({ where: { id: event.external_id } });
-    if (!submission) return null;
+    if (!submission) {
+      notApplied(false, "error", "the submission row disappeared between the two reads", {
+        event: event.event, ariId: event.id, deliveryId, externalId: event.external_id,
+      });
+    }
     if (submission.ariSubmissionId && submission.ariSubmissionId !== event.id) {
       throw new Error("Ari submission identity mismatch");
     }
 
     const sync = { ariSubmissionId: event.id, ariLastSyncAt: new Date() };
+    const delivered = {
+      event: event.event, ariId: event.id, deliveryId, externalId: event.external_id,
+    };
     switch (event.event) {
       case "review.approved": {
+        const read = {
+          ...delivered, status: submission.status, creditsAwarded: submission.creditsAwarded,
+          ariSubmissionId: submission.ariSubmissionId,
+        };
         if (submission.creditsAwarded !== null || submission.status === "ACCEPTED") {
           const approvedHours = approvedHoursFrom(event.review as AriReviewWithSeconds);
-          console.warn(
-            `[ari] approval for already-settled submission ${submission.id} (delivery ${deliveryId}); credits unchanged`,
+          ariWebhookLog.warn(
+            { ...delivered, submissionId: submission.id, status: submission.status,
+              creditsAwarded: submission.creditsAwarded, approvedHours: approvedHours ?? null },
+            "ari approved a submission that was already settled; nothing was awarded",
           );
           await tx.submission.update({
             where: { id: submission.id },
@@ -82,9 +148,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
               `award cannot be paid twice. The extra decision is Ari's to resolve, so ` +
               `check the review in Ari before changing anything on our side.`,
             afterValue: {
-              event: event.event,
-              ariId: event.id,
-              deliveryId,
+              ...delivered,
               status: submission.status,
               creditsAwarded: submission.creditsAwarded,
               approvedHours: approvedHours ?? null,
@@ -94,15 +158,63 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
             },
           };
         }
-        if (submission.status !== "SUBMITTED") return null;
-        await assertSubmissionCanBeAwarded(tx, submission);
+        if (submission.status !== "SUBMITTED") {
+          notApplied(true, "error", "the submission is no longer awaiting review", {
+            ...delivered, submissionId: submission.id, status: submission.status,
+            creditsAwarded: submission.creditsAwarded,
+          }, {
+            id: submission.id,
+            action: "SUBMISSION_APPROVAL_NOT_PENDING",
+            description:
+              `Ari approved submission "${submission.title}", which is ` +
+              `${submission.status} here and holds no credits, so the approval could not ` +
+              `be applied. Nothing was awarded and nothing was reversed. Ari is asked ` +
+              `to retry, and the approval lands if the row is awaiting review again.`,
+            afterValue: read,
+          });
+        }
+
+        let quarantineReason: string | null = null;
+        try {
+          await assertSubmissionCanBeAwarded(tx, submission);
+        } catch (error) {
+          if (!(error instanceof SubmissionAccountingError)) throw error;
+          quarantineReason = `Ari approved this, but no credits were awarded: ${error.message}`;
+        }
+        if (quarantineReason) {
+          ariWebhookLog.error(
+            { ...delivered, submissionId: submission.id, quarantineReason },
+            "ari approval refused by our own accounting; the submission is quarantined",
+          );
+          await tx.submission.update({
+            where: { id: submission.id },
+            data: {
+              ariLastSyncAt: new Date(),
+              ...reviewerJustification(event.review),
+              status: "REJECTED", reviewedById: null, reviewedAt: new Date(),
+              reviewReason: quarantineReason,
+            },
+          });
+          return {
+            id: submission.id,
+            action: "SUBMISSION_APPROVAL_QUARANTINED",
+            description:
+              `Ari approved submission "${submission.title}", which is the branch that ` +
+              `pays, and our own accounting refused to let it: ${quarantineReason} ` +
+              `The submission is held at REJECTED with that reason instead of being ` +
+              `approved, so an admin can verify the original Hackatime source and ` +
+              `settle it deliberately.`,
+            afterValue: { ...read, quarantineReason },
+          };
+        }
 
         const recordedHours = submission.hackatimeHours ?? 0;
         const approvedHours = approvedHoursFrom(event.review as AriReviewWithSeconds);
 
         if (approvedHours == null && submission.ariSubmissionId) {
-          console.warn(
-            `[ari] approval for ${submission.id} arrived with no approved_hours or approved_minutes; refused (Ari data problem)`,
+          ariWebhookLog.warn(
+            { ...delivered, submissionId: submission.id, ariSubmissionId: submission.ariSubmissionId },
+            "ari approval carried no hours figure for a submission already through ari",
           );
           await tx.submission.update({
             where: { id: submission.id },
@@ -123,15 +235,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
               `submission is still awaiting review. This is an Ari data problem, not ` +
               `a problem with the maker's project: escalate it to Ari (#hq-ari) ` +
               `rather than editing anything on our side.`,
-            afterValue: {
-              event: event.event,
-              ariId: event.id,
-              deliveryId,
-              status: submission.status,
-              ariSubmissionId: submission.ariSubmissionId,
-              recordedHours,
-              approvedHours: null,
-            },
+            afterValue: { ...read, recordedHours, approvedHours: null },
           };
         }
 
@@ -140,10 +244,9 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           Number.isFinite(creditedHours) && creditedHours > MAX_REVIEWABLE_HOURS;
         const credits = creditsForHours(creditedHours);
         if (overCreditCeiling) {
-          console.warn(
-            `[ari] approval for ${submission.id} carried ${creditedHours}h, above the ` +
-              `${MAX_REVIEWABLE_HOURS}h credit ceiling. Awarded nothing and marked ACCEPTED, ` +
-              `so a human has to award it deliberately.`,
+          ariWebhookLog.warn(
+            { ...delivered, submissionId: submission.id, creditedHours, ceiling: MAX_REVIEWABLE_HOURS },
+            "ari approval carried more hours than the single-award credit ceiling; nothing was awarded",
           );
         }
 
@@ -185,8 +288,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
             ? `Ari approved submission "${submission.title}" with ${round(approvedHours)}h of ${round(recordedHours)}h tracked${unexplainedDeflation ? " and no stated reason" : ""}`
             : `Ari approved submission "${submission.title}"`,
           afterValue: {
-            event: event.event,
-            ariId: event.id,
+            ...delivered,
             creditsAwarded: credits,
             technicalFeaturesCaptured: Boolean(
               event.review.justification?.technical_features?.trim(),
@@ -207,7 +309,12 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
       }
       case "review.changes":
       case "review.rejected": {
-        if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) return null;
+        if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) {
+          notApplied(false, "warn", "the decision arrived for a row no longer awaiting review", {
+            ...delivered, submissionId: submission.id, decision: event.decision,
+            status: submission.status, creditsAwarded: submission.creditsAwarded,
+          });
+        }
         const decision = event.event === "review.changes" ? "changes" : "rejected";
         await tx.submission.update({ where: { id: submission.id }, data: {
           ...sync, ...reviewerJustification(event.review),
@@ -217,10 +324,15 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           ).slice(0, 2000),
           ariPhase: "reviewed", ariDecision: decision,
         } });
-        return { id: submission.id, action: "SUBMISSION_REJECTED", description: `Ari ${decision} submission "${submission.title}"` };
+        return {
+          id: submission.id, action: "SUBMISSION_REJECTED",
+          description: `Ari ${decision} submission "${submission.title}"`,
+          afterValue: { ...delivered, decision },
+        };
       }
       case "review.reverted":
       case "review.requeued": {
+        const reset = resetPhase(event.event);
         let quarantineReason: string | null = null;
         try {
           await assertSubmissionCanBeAwarded(tx, submission);
@@ -229,43 +341,86 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           quarantineReason = `Ari reset quarantined; this attempt was not reopened. ${error.message}`;
         }
         await reverseSubmissionCredits(tx, submission);
-        const phase = event.event === "review.reverted" ? "reverted" : "requeued";
         await tx.submission.update({ where: { id: submission.id }, data: {
           ...sync, status: quarantineReason ? "REJECTED" : "SUBMITTED",
           reviewedById: null, reviewedAt: quarantineReason ? new Date() : null,
-          reviewReason: quarantineReason, creditsAwarded: null, ariPhase: phase, ariDecision: null,
+          reviewReason: quarantineReason, creditsAwarded: null, ariPhase: reset.phase, ariDecision: null,
         } });
         return {
           id: submission.id,
           action: quarantineReason ? "SUBMISSION_REQUEUE_QUARANTINED" : "SUBMISSION_REQUEUED",
-          description: quarantineReason ? `Ari ${phase} submission "${submission.title}"; ${quarantineReason}` : `Ari ${phase} submission "${submission.title}"`,
+          description: quarantineReason
+            ? `Ari ${reset.detail} submission "${submission.title}"; ${quarantineReason}`
+            : `Ari ${reset.detail} submission "${submission.title}"`,
+          afterValue: {
+            ...delivered, ariPhase: reset.phase, creditsAwarded: null,
+            quarantined: Boolean(quarantineReason),
+          },
         };
       }
       case "ship.updated":
       case "review.fraud":
         await tx.submission.update({ where: { id: submission.id }, data: { ariLastSyncAt: new Date() } });
         if (event.event === "review.fraud" && event.fraud.verdict === "failed") {
-          console.warn(`[ari] fraud check failed for ${event.external_id}`);
+          ariWebhookLog.warn(
+            { ...delivered, submissionId: submission.id, verdict: event.fraud.verdict },
+            "ari fraud check failed for this submission",
+          );
         }
         return null;
     }
   }, { isolationLevel: "ReadCommitted" });
+}
 
-  if (audit) await auditLog({
-    entityType: "Submission", entityId: audit.id, action: audit.action,
-    actor: "ari", actorType: "SYSTEM",
-    afterValue: "afterValue" in audit ? audit.afterValue : { event: event.event, ariId: event.id },
-    description: audit.description,
-  });
-  if (audit) revalidatePath("/me");
-  if (audit?.action === "SUBMISSION_ACCEPTED") {
-    try {
-      const { pushFinalSubmission } = await import("@/lib/unified");
-      await pushFinalSubmission(audit.id);
-    } catch (e) {
-      console.warn(`[ari] unified handoff failed for ${audit.id}:`, e);
+async function deliver(event: AriWebhookEvent, deliveryId: string): Promise<Response> {
+  let audit: AuditPayload | null;
+  try {
+    audit = await handleEvent(event, deliveryId);
+  } catch (error) {
+    if (!(error instanceof DeliveryNotApplied)) throw error;
+    if (error.level !== "silent") {
+      ariWebhookLog[error.level](
+        error.context,
+        error.retry
+          ? "ari webhook could not be applied, so ari is asked to retry"
+          : "ari webhook had nothing to apply",
+      );
+    }
+    if (error.audit) {
+      await auditLog({
+        entityType: "Submission", entityId: error.audit.id, action: error.audit.action,
+        actor: "ari", actorType: "SYSTEM",
+        afterValue: error.audit.afterValue,
+        description: error.audit.description,
+      });
+    }
+    return new Response(
+      error.retry ? "Delivery not applied." : null,
+      { status: error.retry ? 503 : 204 },
+    );
+  }
+
+  if (audit) {
+    await auditLog({
+      entityType: "Submission", entityId: audit.id, action: audit.action,
+      actor: "ari", actorType: "SYSTEM",
+      afterValue: audit.afterValue,
+      description: audit.description,
+    });
+    revalidatePath("/me");
+    if (audit.action === "SUBMISSION_ACCEPTED") {
+      try {
+        const { pushFinalSubmission } = await import("@/lib/unified");
+        await pushFinalSubmission(audit.id);
+      } catch (e) {
+        ariWebhookLog.warn(
+          { submissionId: audit.id, err: e instanceof Error ? e.message : String(e) },
+          "the unified handoff failed after an ari approval settled",
+        );
+      }
     }
   }
+  return new Response(null, { status: 204 });
 }
 
 const MAX_WEBHOOK_BYTES = 256 * 1024;
@@ -292,7 +447,7 @@ const handler = async (request: Request): Promise<Response> => {
   return Ari.webhooks.createHandler({
     secret,
     async on_event(event, context) {
-      await handleEvent(event, context.delivery_id);
+      return deliver(event, context.delivery_id);
     },
   })(bounded);
 };

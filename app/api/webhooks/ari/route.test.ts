@@ -1,6 +1,68 @@
 import { describe, expect, it } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import type { AriReview } from "@hackclub/ari";
+import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
 import { reviewerJustification } from "@/lib/ari-review-fields";
+
+const ROUTE_DIR = join(import.meta.dir);
+const source = readFileSync(join(ROUTE_DIR, "route.ts"), "utf8");
+
+function routeFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...routeFiles(full));
+    else if (entry.endsWith(".ts") && !entry.endsWith(".test.ts")) out.push(full);
+  }
+  return out;
+}
+
+describe("ari webhook hygiene", () => {
+  it("writes no diagnostic to the console", () => {
+    for (const file of routeFiles(ROUTE_DIR)) {
+      const hits = readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => /console\.(warn|error|log|info|debug)\(/.test(line));
+      expect({ file, hits }).toEqual({ file, hits: [] });
+    }
+  });
+
+  it("holds no source comment", () => {
+    const hits = source.split("\n").filter((line) => /(^|[^:"'`])\/\//.test(line));
+    expect(hits).toEqual([]);
+  });
+
+  it("writes only phases the ari sdk declares", () => {
+    const declared = readFileSync(
+      join(import.meta.dir, "..", "..", "..", "..", "node_modules", "@hackclub", "ari", "dist", "types.d.ts"),
+      "utf8",
+    );
+    const union = declared.match(/export type AriShipPhase =([^;]+);/)?.[1] ?? "";
+    const phases = new Set([...union.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]));
+    expect(phases.size).toBeGreaterThan(0);
+
+    const written = new Set(
+      [...source.matchAll(/ariPhase:\s*"([a-z_]+)"/g)].map((match) => match[1]),
+    );
+    expect([...written]).toEqual(["reviewed"]);
+    for (const phase of written) expect(phases.has(phase)).toBe(true);
+  });
+
+  it("maps a requeue to a phase the maker may resend from, and a revert to ari's own word", () => {
+    const mapping = source.slice(
+      source.indexOf("function resetPhase"),
+      source.indexOf("async function handleEvent"),
+    );
+    expect([...mapping.matchAll(/return \{ phase: "([a-z_]+)"/g)].map((match) => match[1])).toEqual([
+      "reverted",
+      "review",
+    ]);
+    expect(mapping).toContain('"review.requeued"');
+    expect(ARI_PENDING_PHASES.has("review")).toBe(true);
+    expect(ARI_PENDING_PHASES.has("requeued")).toBe(false);
+  });
+});
 
 function review(justification: AriReview["justification"]): AriReview {
   return { note_to_maker: "", reviewer: null, justification };

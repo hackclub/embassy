@@ -182,9 +182,6 @@ for (const s of open) {
       updated++;
       console.log(`ari sync: ${s.id} ${s.ariPhase} -> ${status.phase}`);
     }
-    if (data.status === "REJECTED") {
-      console.log(`ari sync: ${s.id} "${s.title}" rejected by Ari (no webhook arrived)`);
-    }
   } catch (e) {
     const code = e instanceof Error && "code" in e ? (e as { code?: unknown }).code : null;
     if ((code === "not_found" || code === "not_queued") && s.creditsAwarded == null) {
