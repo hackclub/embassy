@@ -541,3 +541,49 @@ carried `font-hc` all along and still was not in Zarathustra, because a rule in
 If the Shop heading comes out in the wrong face, look for a competing rule before
 assuming the class is missing. `rework.css` is loaded for the whole site area from
 `app/(site)/layout.tsx`, so anything it declares can reach the shop.
+
+### Shop item presentation, second pass
+
+Owner instruction, 2026-10-06. Queued behind the in-flight shop rework agent, which
+owns the same directory. Apply once that lands.
+
+**Nothing in the repo says BITES.** The price label today is the word "credits".
+Whoever wrote the brief was looking at a mockup or misremembering. The end state is the
+same either way, and it matches the stamps decision above: the badge reads STAMPS.
+Prices are not to change, only the label. Do not touch `item.price`, the balance, or
+anything in the database.
+
+**No reference image arrived with the instruction.** Only the written spec exists. Build
+from the spec below. If the owner still has the image, ask for it rather than guessing at
+what it showed.
+
+The spec, in full:
+
+- A clean product grid. No card, no border, no box around any individual item.
+- Each item is a centred grayscale product image or cutout.
+- The image carries a soft white sticker-like outline or glow, so the product reads as a
+  cut-out sticker on whatever ground the page has.
+- Product name centred directly underneath the image.
+- A small black rectangular price badge underneath the name.
+- The badge uses white uppercase text.
+- Generous, consistent spacing between items.
+- The image, then name, then price hierarchy is identical for every item.
+
+Points an implementer should decide and justify rather than guess:
+
+- Grayscale: a CSS filter is the cheap route and is reversible. Check whether the source
+  images are already grayscale in `public/` before applying a filter that would flatten
+  something that has detail worth keeping.
+- The "sticker" outline is the fiddly part. A `drop-shadow` filter chain on the image
+  gives a white halo that follows the alpha of a cutout, which is what a sticker edge
+  actually is. A `box-shadow` or a border does not, because it follows the rectangle.
+  Prefer the filter. Note that `drop-shadow` needs headroom around the image or the glow
+  clips, so the image needs padding or the grid needs gap.
+- "Generous spacing" needs a rhythm, not a guess. Pick one gap scale and use it for the
+  image-to-name gap, the name-to-badge gap and the item-to-item gap, and say what you
+  picked.
+- Contrast: white uppercase on the black badge is fine. The badge must not be the only
+  thing carrying the price, so keep the price readable if the badge is ever removed. Do
+  not rely on the badge alone.
+- Do not reintroduce a container. If the layout needs a wrapper for the click target, it
+  must be invisible, and that is worth stating in the code's shape rather than assumed.
