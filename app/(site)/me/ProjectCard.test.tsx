@@ -6,6 +6,9 @@ import {
   collectAllNotices,
   collectNotices,
   noticeSummary,
+  outcomeFor,
+  outcomeVariantFor,
+  outcomeClassFor,
   noticeTotal,
   type NoticeProject,
 } from "./noticeModel";
@@ -239,6 +242,34 @@ describe("the notice model", () => {
     expect(collectNotices(project())).toEqual([]);
     expect(collectAllNotices([project()])).toEqual([]);
     expect(noticeTotal([])).toBe(0);
+  });
+
+  // The card used to say "In review" for anything SUBMITTED, which is true of the
+  // database row and false of the world. A maker would sit waiting on a reviewer
+  // who had never received the project.
+  it("does not claim a review is underway when Ari never got the project", () => {
+    expect(outcomeFor(project({ submissionStatus: "SUBMITTED" }))).toBe("In review");
+    expect(
+      outcomeFor(project({ submissionStatus: "SUBMITTED", ariSendError: "Ari 404" })),
+    ).toBe("Not sent for review");
+  });
+
+  it("marks an unsent submission as a failure, not a neutral state", () => {
+    const unsent = project({ submissionStatus: "SUBMITTED", ariSendError: "Ari 404" });
+    expect(outcomeVariantFor(unsent)).toBe("destructive");
+    expect(outcomeClassFor(unsent)).toContain("border-govuk-red");
+    expect(outcomeVariantFor(project({ submissionStatus: "SUBMITTED" }))).toBe("outline");
+  });
+
+  it("leaves a decided outcome alone even if a send error is on the row", () => {
+    expect(outcomeFor(project({ submissionStatus: "ACCEPTED", ariSendError: "x" }))).toBe(
+      "Approved",
+    );
+    expect(
+      outcomeFor(
+        project({ submissionStatus: "REJECTED", ariDecision: "changes", ariSendError: "x" }),
+      ),
+    ).toBe("Changes requested");
   });
 
   it("carries the reviewer's note verbatim, with the next step attached", () => {
