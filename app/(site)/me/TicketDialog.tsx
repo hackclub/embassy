@@ -1,17 +1,16 @@
 "use client";
 
-/**
- * The modal shell for every project popup: the box, its accessible name, the
- * receipt's reference strip, and the title row with the close button.
- *
- * "New project" is the reference receipt — cream paper with punched edges, a
- * dashed reference strip, and a full-width action. Submit and the reviewer's
- * note are the same kind of thing, so they use the same shell. They used to be
- * hand-copied blocks of JSX with a different (dark) class list, which is how
- * they drifted from the rest; sharing one component makes that impossible.
- *
- * The portal target stays with the caller.
- */
+import { useEffect, useRef } from "react";
+
+const FOCUSABLE = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type='hidden'])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[tabindex]:not([tabindex='-1'])",
+].join(",");
+
 export default function TicketDialog({
   variant,
   title,
@@ -19,17 +18,71 @@ export default function TicketDialog({
   onClose,
   children,
 }: {
-  /**
-   * project — the standard receipt: new project, submit, edit
-   * paper   — the build-log sheet, which draws its own close and no title
-   */
   variant: "project" | "paper";
-  /** Omitted for the paper sheet, which supplies its own header. */
   title?: React.ReactNode;
   label: string;
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const focusables = (): HTMLElement[] =>
+      Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => el.offsetParent !== null || el === document.activeElement,
+      );
+    const opener = document.activeElement as HTMLElement | null;
+
+    const first = focusables()[0] ?? panel;
+    first.focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const items = focusables();
+      if (items.length === 0) {
+        event.preventDefault();
+        panel!.focus();
+        return;
+      }
+      const firstItem = items[0];
+      const lastItem = items[items.length - 1];
+      if (!firstItem || !lastItem) {
+        event.preventDefault();
+        panel!.focus();
+        return;
+      }
+      const active = document.activeElement;
+
+      if (event.shiftKey && (active === firstItem || active === panel)) {
+        event.preventDefault();
+        lastItem.focus();
+      } else if (!event.shiftKey && active === lastItem) {
+        event.preventDefault();
+        firstItem.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, []);
+
   const cls =
     variant === "paper"
       ? "gl-modal gl-modal--wide gl-modal--journal"
@@ -37,10 +90,12 @@ export default function TicketDialog({
 
   return (
     <div
+      ref={panelRef}
       className={cls}
       role="dialog"
       aria-modal="true"
       aria-label={label}
+      tabIndex={-1}
       onClick={(e) => e.stopPropagation()}
     >
       {title && (

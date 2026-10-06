@@ -6,15 +6,27 @@ import {
   getBaseUrl,
   LapseAlreadyLinkedException,
   linkUser,
+  readBoundState,
   stateCookieName,
   verifierCookieName,
 } from "@/lib/lapse";
+import { logLinkRejection } from "@/lib/hackatime";
+import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
-function redirectTo(request: NextRequest, status: string): NextResponse {
+function redirectTo(status: string): NextResponse {
   const res = NextResponse.redirect(new URL(`/me?lapse=${status}`, getBaseUrl()));
   res.cookies.delete(stateCookieName());
   res.cookies.delete(verifierCookieName());
   return res;
+}
+
+async function reject(
+  request: NextRequest,
+  status: string,
+  userId: string,
+): Promise<NextResponse> {
+  await logLinkRejection({ provider: "lapse", userId, reason: status, request });
+  return redirectTo(status);
 }
 
 export async function GET(request: NextRequest) {
@@ -25,38 +37,54 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const rl = await rateLimit(request, RATE_LIMITS.auth);
+  if (!rl.allowed) {
+    return createRateLimitResponse(rl, "Too many link attempts. Try again in a few minutes.");
+  }
+
   const params = request.nextUrl.searchParams;
   const code = params.get("code");
   const state = params.get("state");
-  const expectedState = request.cookies.get(stateCookieName())?.value;
+  const bound = readBoundState(request.cookies.get(stateCookieName())?.value);
   const verifier = request.cookies.get(verifierCookieName())?.value;
 
-  if (!state || !expectedState || state !== expectedState || !verifier) {
-    return redirectTo(request, "state_mismatch");
+  if (!state || !bound || state !== bound.state || !verifier) {
+    return reject(request, "state_mismatch", user.id);
+  }
+
+  if (bound.userId !== user.id) {
+    return reject(request, "state_mismatch", user.id);
   }
 
   if (params.get("error") || !code) {
-    return redirectTo(request, "denied");
+    return redirectTo("denied");
   }
 
   const token = await exchangeCodeForToken(code, verifier);
   if (!token) {
-    return redirectTo(request, "token_error");
+    return reject(request, "token_error", user.id);
   }
 
   const me = await fetchMe(token.access_token);
   if (!me) {
-    return redirectTo(request, "token_error");
+    return reject(request, "token_error", user.id);
+  }
+
+  const userSlackId =
+    (user as { slackId?: string | null }).slackId?.trim().toUpperCase() ?? "";
+  const lapseSlackId = me.slackId?.trim().toUpperCase() ?? "";
+  if (!userSlackId || !lapseSlackId || userSlackId !== lapseSlackId) {
+    return reject(request, "identity_mismatch", user.id);
   }
 
   try {
     await linkUser(user.id, me.id, token);
   } catch (e) {
     if (e instanceof LapseAlreadyLinkedException) {
-      return redirectTo(request, "already_linked");
+      return reject(request, "already_linked", user.id);
     }
-    return redirectTo(request, "token_error");
+    return reject(request, "token_error", user.id);
   }
 
-  return redirectTo(request, "linked");
+  return redirectTo("linked");
 }

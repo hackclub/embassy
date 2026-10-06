@@ -1,9 +1,14 @@
-// Server-only: holds OAuth secrets and PII tokens.
 import { prisma } from "@/lib/prisma";
 import { encryptPII, decryptPII } from "@/lib/encryption";
-import { getBaseUrl } from "@/lib/hackatime";
+import { getBaseUrl, logLinkEvent } from "@/lib/hackatime";
 
-export { getBaseUrl };
+export {
+  getBaseUrl,
+  newOAuthState,
+  bindStateToUser,
+  readBoundState,
+} from "@/lib/hackatime";
+import { fetchWithTimeout, AUTH_TIMEOUT_MS } from "@/lib/http";
 
 export const LAPSE_API_BASE = "https://api.lapse.hackclub.com";
 export const LAPSE_STATE_COOKIE = "lapse_oauth_state";
@@ -73,7 +78,8 @@ export async function exchangeCodeForToken(
   origin?: string,
 ): Promise<LapseTokenSet | null> {
   try {
-    const res = await fetch(`${LAPSE_API_BASE}/api/auth/token`, {
+    const res = await fetchWithTimeout(`${LAPSE_API_BASE}/api/auth/token`, {
+      timeoutMs: AUTH_TIMEOUT_MS,
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams({
@@ -105,6 +111,7 @@ export type LapseMe = {
   id: string;
   handle: string;
   displayName: string;
+  slackId: string | null;
 };
 
 type LapseResult<T> = { ok: true; data: T } | { ok: false; error: string; message: string };
@@ -113,7 +120,7 @@ async function lapseGet<T>(token: string, path: string, params?: Record<string, 
   try {
     const url = new URL(`${LAPSE_API_BASE}/api${path}`);
     for (const [key, value] of Object.entries(params ?? {})) url.searchParams.set(key, value);
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       cache: "no-store",
     });
@@ -125,13 +132,26 @@ async function lapseGet<T>(token: string, path: string, params?: Record<string, 
 }
 
 export async function fetchMe(token: string): Promise<LapseMe | null> {
-  const res = await lapseGet<{ user: { id: string; handle: string; displayName: string } | null }>(
+  const res = await lapseGet<{
+    user: {
+      id: string;
+      handle: string;
+      displayName: string;
+      slackId?: string | null;
+    } | null;
+  }>(
     token,
     "/user/myself",
   );
   const user = res?.ok ? res.data.user : null;
   if (!user) return null;
-  return { id: user.id, handle: user.handle, displayName: user.displayName };
+  return {
+    id: user.id,
+    handle: user.handle,
+    displayName: user.displayName,
+    slackId:
+      typeof user.slackId === "string" && user.slackId ? user.slackId : null,
+  };
 }
 
 export type LapseTimelapse = {
@@ -241,6 +261,12 @@ export async function linkUser(userId: string, lapseUid: string, token: LapseTok
       data: { lapseUid, lapseLinkedAt: new Date(), lapseTokenEncrypted: accessToken },
     });
   });
+  await logLinkEvent({
+    action: "IDENTITY_LINKED",
+    userId,
+    provider: "lapse",
+    accountId: lapseUid,
+  });
 }
 
 export async function unlinkUser(userId: string): Promise<void> {
@@ -251,11 +277,18 @@ export async function unlinkUser(userId: string): Promise<void> {
       data: { lapseUid: null, lapseLinkedAt: null, lapseTokenEncrypted: null },
     }),
   ]);
+  await logLinkEvent({
+    action: "IDENTITY_UNLINKED",
+    userId,
+    provider: "lapse",
+    accountId: null,
+  });
 }
 
 async function refreshAccessToken(refreshToken: string): Promise<LapseTokenSet | null> {
   try {
-    const res = await fetch(`${LAPSE_API_BASE}/api/auth/token`, {
+    const res = await fetchWithTimeout(`${LAPSE_API_BASE}/api/auth/token`, {
+      timeoutMs: AUTH_TIMEOUT_MS,
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams({
@@ -311,7 +344,6 @@ export async function getLinkedAccount(
           prisma.user.update({ where: { id: userId }, data: { lapseTokenEncrypted: next } }),
         ]);
       } catch {
-        // Persisting the refreshed token is best-effort; the in-memory token is still valid.
       }
       return { lapseUid: user.lapseUid, accessToken: refreshed.access_token };
     }

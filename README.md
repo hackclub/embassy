@@ -4,7 +4,7 @@ Where Hack Club makers turn build logs into reviewed projects.
 
 Embassy tracks a maker's projects, their Hackatime time, and their build
 journal (with Lapse timelapse recordings attached as frozen evidence), then
-submits a finished project to **Ari** for review. Ari owns the review decision;
+submits a finished project to **Ari** for review. Ari owns the review decision,
 Embassy owns the accounting around it.
 
 ## Stack
@@ -28,7 +28,7 @@ A Nix dev shell is available (`nix develop`) with Bun, Postgres, and Redis.
 `docker-compose.yml` brings up the full stack for containerised runs.
 
 `bun run build && bun start` runs it in production mode. The build needs no
-database — authed layouts are `force-dynamic`.
+database: authed layouts are `force-dynamic`.
 
 ## The submission → review flow
 
@@ -41,8 +41,8 @@ This is the part worth understanding before changing anything.
    creates a `SUBMITTED` row inside a transaction holding both the user and
    project locks.
 2. **Hand-off.** `sendSubmissionToAri` (`lib/ari.ts`) creates the ship. Failures
-   are persisted to `Submission.ariSendError` rather than thrown — the
-   submission stays `SUBMITTED` so the maker can retry from their project card.
+   are persisted to `Submission.ariSendError` rather than thrown, so the
+   submission stays `SUBMITTED` and the maker can retry from their project card.
 3. **Review.** Ari reviews out-of-band and POSTs decisions to
    `/api/webhooks/ari`.
 4. **Accounting.** The webhook applies the decision inside one transaction:
@@ -58,11 +58,11 @@ This is the part worth understanding before changing anything.
 `lib/submission-accounting.ts` is the guard rail. Credits come from Hackatime
 hours, so the same tracked time must never be counted twice. It takes a
 per-user advisory lock and rejects a second submission over an already-reserved
-source. A rejection always fails closed — an unknown or missing source is a
+source. A rejection always fails closed: an unknown or missing source is a
 refusal, not a pass.
 
-Keep this invariant intact. When adding a new path that creates, reopens, or
-awards a submission, it must go through `assertSubmissionCanBeCreated` /
+Keep this invariant intact. Any new path that creates, reopens, or awards a
+submission has to go through `assertSubmissionCanBeCreated` /
 `assertSubmissionCanBeAwarded` and take the same locks.
 
 ## Environment
@@ -73,14 +73,14 @@ required, and the app fails to boot in production if any are missing. See
 `.env.example` for the annotated list.
 
 `R2_PUBLIC_URL` is where uploaded images are publicly readable. The bucket has no
-public r2.dev domain — the app streams uploads itself from `/api/images` — so
-this is normally **derived from `AUTH_URL`** and you can leave it unset. Set it
-only to override (e.g. a public bucket domain added later). It must be
-reachable by Ari's infrastructure: Ari fetches thumbnails server-side during
-review, so a loopback host means broken images for every reviewed project.
-Startup validation warns about that, and the same base feeds the CSP.
+public r2.dev domain; the app streams uploads itself from `/api/images`. So this
+is normally **derived from `AUTH_URL`** and you can leave it unset. Set it only
+to override (e.g. a public bucket domain added later). It must be reachable by
+Ari's infrastructure, because Ari fetches thumbnails server-side during review,
+so a loopback host means broken images for every reviewed project. Startup
+validation warns about that, and the same base feeds the CSP.
 
-Review itself is reviewer-only: makers see a one-word state on their ticket's
+Review itself is reviewer-only. Makers see a one-word state on their ticket's
 torn stub (in review, approved, changes asked, …) and never a link out to Ari.
 
 ## Scripts

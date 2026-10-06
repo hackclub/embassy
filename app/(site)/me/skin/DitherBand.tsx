@@ -5,12 +5,6 @@ import {
   buildBandMask,
 } from "@/lib/pixel/ditherBand";
 
-/**
- * Static cream→ink ordered-dither band for the hero fallback (no WebGL2 /
- * reduced motion). Same shared mask as the live sim band; the twinkle cells
- * just sit at their base state. Ink is black, or GOV.UK green when the hero
- * is in "govuk" tone. The string is pure-derived, so it is cached per tone.
- */
 const cachedSvg: Record<"ink" | "govuk", string | null> = { ink: null, govuk: null };
 
 function getSvgUrl(tone: "ink" | "govuk"): string {

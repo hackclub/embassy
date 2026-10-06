@@ -1,8 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/org";
-import { buildAuthorizeUrl, getBaseUrl, isHackatimeConfigured, stateCookieName } from "@/lib/hackatime";
+import {
+  bindStateToUser,
+  buildAuthorizeUrl,
+  getBaseUrl,
+  isHackatimeConfigured,
+  newOAuthState,
+  stateCookieName,
+} from "@/lib/hackatime";
+import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.redirect(
@@ -14,12 +22,15 @@ export async function GET() {
     return NextResponse.redirect(new URL("/me?hackatime=unconfigured", getBaseUrl()));
   }
 
-  const state = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
+  const rl = await rateLimit(request, RATE_LIMITS.auth);
+  if (!rl.allowed) {
+    return createRateLimitResponse(rl, "Too many link attempts. Try again in a few minutes.");
+  }
+
+  const state = newOAuthState();
 
   const res = NextResponse.redirect(buildAuthorizeUrl(state));
-  res.cookies.set(stateCookieName(), state, {
+  res.cookies.set(stateCookieName(), bindStateToUser(user.id, state), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",

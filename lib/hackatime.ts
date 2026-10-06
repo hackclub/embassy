@@ -1,7 +1,12 @@
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { isBypassUser } from "@/lib/bypass";
 import { encryptPII, decryptPII } from "@/lib/encryption";
 import { redis } from "@/lib/redis";
+import { auditLog } from "@/lib/audit";
+import { getClientInfo } from "@/lib/request-id";
+import { createLogger } from "@/lib/logger";
+import { fetchWithTimeout, AUTH_TIMEOUT_MS } from "@/lib/http";
 
 const HACKATIME = {
   authorizeUrl: "https://hackatime.hackclub.com/oauth/authorize",
@@ -10,6 +15,8 @@ const HACKATIME = {
   hoursUrl: "https://hackatime.hackclub.com/api/v1/authenticated/hours",
   projectsUrl: "https://hackatime.hackclub.com/api/v1/authenticated/projects",
   statsUrl: "https://hackatime.hackclub.com/api/v1/users/{username}/stats",
+  projectDetailsUrl:
+    "https://hackatime.hackclub.com/api/v1/users/{username}/projects/details",
 } as const;
 
 export const HACKATIME_STATE_COOKIE = "hackatime_oauth_state";
@@ -18,6 +25,87 @@ export function stateCookieName(): string {
   return getBaseUrl().startsWith("https://")
     ? `__Host-${HACKATIME_STATE_COOKIE}`
     : HACKATIME_STATE_COOKIE;
+}
+
+const oauthLogger = createLogger({ component: "oauth-link" });
+
+export function newOAuthState(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+const STATE_HEX_RE = /^[0-9a-f]{64}$/;
+const USER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function bindStateToUser(userId: string, state: string): string {
+  return `${userId}.${state}`;
+}
+
+export function readBoundState(
+  raw: string | undefined | null,
+): { userId: string; state: string } | null {
+  if (!raw) return null;
+  const sep = raw.indexOf(".");
+  if (sep <= 0 || sep !== raw.lastIndexOf(".")) return null;
+  const userId = raw.slice(0, sep);
+  const state = raw.slice(sep + 1);
+  if (!USER_ID_RE.test(userId) || !STATE_HEX_RE.test(state)) return null;
+  return { userId, state };
+}
+
+export async function logLinkRejection(params: {
+  provider: string;
+  userId: string | null;
+  reason: string;
+  request?: Request;
+}): Promise<void> {
+  const { ip, userAgent } = await getClientInfo(params.request);
+  oauthLogger.warn(
+    {
+      provider: params.provider,
+      reason: params.reason,
+      userId: params.userId ?? undefined,
+      ip,
+      userAgent,
+    },
+    "oauth_link_rejected",
+  );
+  try {
+    await auditLog({
+      entityType: "User",
+      entityId: params.userId ?? "unknown",
+      action: "IDENTITY_LINK_REJECTED",
+      actor: params.userId ?? "anonymous",
+      actorType: params.userId ? "RECIPIENT" : "SYSTEM",
+      afterValue: { provider: params.provider, reason: params.reason },
+      description: `${params.provider} link rejected (${params.reason})`,
+    });
+  } catch {
+  }
+}
+
+export async function logLinkEvent(params: {
+  action: string;
+  userId: string;
+  provider: string;
+  accountId: string | null;
+}): Promise<void> {
+  try {
+    await auditLog({
+      entityType: "User",
+      entityId: params.userId,
+      action: params.action,
+      actor: params.userId,
+      actorType: "RECIPIENT",
+      afterValue: { provider: params.provider, accountId: params.accountId },
+      description:
+        params.action === "IDENTITY_LINKED"
+          ? `${params.provider} account linked`
+          : `${params.provider} account unlinked`,
+    });
+  } catch {
+  }
 }
 
 export type HackatimeMe = {
@@ -40,14 +128,12 @@ export function getBaseUrl(origin?: string): string {
     try {
       return new URL(envUrl).origin;
     } catch {
-      // fall through
     }
   }
   if (origin) {
     try {
       return new URL(origin).origin;
     } catch {
-      // fall through
     }
   }
   return "http://localhost:3000";
@@ -72,7 +158,8 @@ export async function exchangeCodeForToken(
   origin?: string,
 ): Promise<{ access_token: string } | null> {
   try {
-    const res = await fetch(HACKATIME.tokenUrl, {
+    const res = await fetchWithTimeout(HACKATIME.tokenUrl, {
+      timeoutMs: AUTH_TIMEOUT_MS,
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -96,7 +183,7 @@ export async function exchangeCodeForToken(
 
 export async function fetchMe(token: string): Promise<HackatimeMe | null> {
   try {
-    const res = await fetch(HACKATIME.meUrl, {
+    const res = await fetchWithTimeout(HACKATIME.meUrl, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -126,7 +213,7 @@ export async function fetchDayHours(
       start_date: date,
       end_date: date,
     })}`;
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -144,7 +231,7 @@ const IGNORED_PROJECTS = new Set(["<<LAST_PROJECT>>", "Other"]);
 
 export async function fetchProjects(token: string): Promise<string[] | null> {
   try {
-    const res = await fetch(HACKATIME.projectsUrl, {
+    const res = await fetchWithTimeout(HACKATIME.projectsUrl, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -171,7 +258,7 @@ export async function fetchTrackedTime(
   try {
     const url = new URL(HACKATIME.projectsUrl);
     if (startDate) url.searchParams.set("start", startDate);
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -202,6 +289,156 @@ export async function fetchTrackedTime(
   }
 }
 
+export type HackatimeProjectRange = { first: string; last: string };
+
+export type HackatimeProjectRanges =
+  | { ok: true; ranges: Map<string, HackatimeProjectRange> }
+  | { ok: false; error: string };
+
+const ISO_8601_UTC =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function startOfUtcDay(value: string): string | null {
+  const trimmed = value.trim();
+  const candidate = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T00:00:00Z`
+    : trimmed;
+  const parsed = Date.parse(candidate);
+  if (!Number.isFinite(parsed)) return null;
+  return new Date(parsed).toISOString();
+}
+
+function heartbeatProblem(value: unknown): string {
+  if (value === null || value === undefined) return "Hackatime sent null";
+  if (typeof value !== "string") {
+    return `Hackatime sent ${JSON.stringify(value)}, which is not a date string`;
+  }
+  return `Hackatime sent "${value}", which is not a UTC ISO 8601 timestamp`;
+}
+
+export async function fetchProjectDateRanges(
+  token: string,
+  hackatimeUid: string,
+  projects: string[],
+  startDate: string,
+  now: Date = new Date(),
+): Promise<HackatimeProjectRanges> {
+  const names = [...new Set(projects.map((n) => n.trim()).filter(Boolean))];
+  if (names.length === 0) return { ok: true, ranges: new Map() };
+
+  const endpoint = HACKATIME.projectDetailsUrl.replace(
+    "{username}",
+    encodeURIComponent(hackatimeUid),
+  );
+  const start = startOfUtcDay(startDate);
+  if (!start) {
+    return {
+      ok: false,
+      error:
+        `The Hackatime tracking start date on this submission is "${startDate}", which is not a ` +
+        `date, so GET ${endpoint} cannot be asked for per-project ranges. Put a real ` +
+        `YYYY-MM-DD date on the submission's Hackatime source and re-run the push.`,
+    };
+  }
+
+  const url = new URL(endpoint);
+  url.searchParams.set("projects", names.join(","));
+  url.searchParams.set("start", start);
+  url.searchParams.set("end", now.toISOString());
+
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        `GET ${endpoint} could not be reached (${errorMessage(error)}), so no per-project ` +
+        `date range was read and none was guessed.`,
+    };
+  }
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      error:
+        `GET ${endpoint} answered ${res.status}, so no per-project date range was read. ` +
+        `A 404 here usually means the uid on this submission is not the maker's Hackatime ` +
+        `id, and a 401 means the stored token no longer works.`,
+    };
+  }
+
+  let data: unknown;
+  try {
+    data = await res.json();
+  } catch {
+    return {
+      ok: false,
+      error:
+        `GET ${endpoint} answered 200 with a body that is not JSON, so no date range was ` +
+        `read from it.`,
+    };
+  }
+
+  const listed =
+    data && typeof data === "object" ? (data as { projects?: unknown }).projects : undefined;
+  if (!Array.isArray(listed)) {
+    return {
+      ok: false,
+      error:
+        `GET ${endpoint} answered 200 with a body this code does not recognise (expected an ` +
+        `object with a projects array, got ${Array.isArray(listed) ? "an array" : typeof listed}). ` +
+        `No date was guessed from it.`,
+    };
+  }
+
+  const ranges = new Map<string, HackatimeProjectRange>();
+  const gaps: string[] = [];
+  for (const name of names) {
+    const entry = listed.find(
+      (item) =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        (item as { name?: unknown }).name === name,
+    ) as Record<string, unknown> | undefined;
+    if (!entry) {
+      gaps.push(`"${name}" was not in the response`);
+      continue;
+    }
+    const first = entry.first_heartbeat;
+    const last = entry.last_heartbeat;
+    if (typeof first !== "string" || !ISO_8601_UTC.test(first)) {
+      gaps.push(`"${name}" has no usable first_heartbeat: ${heartbeatProblem(first)}`);
+      continue;
+    }
+    if (typeof last !== "string" || !ISO_8601_UTC.test(last)) {
+      gaps.push(`"${name}" has no usable last_heartbeat: ${heartbeatProblem(last)}`);
+      continue;
+    }
+    ranges.set(name, { first, last });
+  }
+
+  if (gaps.length > 0) {
+    return {
+      ok: false,
+      error:
+        `GET ${endpoint} returned no usable date range for ${gaps.length} of the ${names.length} ` +
+        `claimed project(s): ${gaps.join("; ")}. A project missing from the response has no ` +
+        `heartbeat in the queried window: it may be archived, spelled differently, renamed, ` +
+        `or new enough that Hackatime has not reported it yet.`,
+    };
+  }
+
+  return { ok: true, ranges };
+}
+
 export class HackatimeAlreadyLinkedException extends Error {
   constructor() {
     super("This Hackatime account is already linked to another user");
@@ -213,6 +450,7 @@ export async function linkUser(
   userId: string,
   hackatimeUid: string,
   token: { access_token: string },
+  githubUsername?: string | null,
 ): Promise<void> {
   const accessToken = await encryptPII(token.access_token);
   await prisma.$transaction(async (tx) => {
@@ -264,8 +502,15 @@ export async function linkUser(
         hackatimeUid,
         hackatimeLinkedAt: new Date(),
         hackatimeTokenEncrypted: accessToken,
+        hackatimeGithubUsername: githubUsername ?? null,
       },
     });
+  });
+  await logLinkEvent({
+    action: "IDENTITY_LINKED",
+    userId,
+    provider: "hackatime",
+    accountId: hackatimeUid,
   });
 }
 
@@ -292,7 +537,6 @@ export async function getLinkedAccount(
 
   let accessToken: string;
   try {
-    // value may be legacy plaintext, decryptPII falls back to raw
     const plain = await decryptPII(stored);
     accessToken = plain || stored;
   } catch {
@@ -314,6 +558,12 @@ export async function unlinkUser(userId: string): Promise<void> {
       },
     }),
   ]);
+  await logLinkEvent({
+    action: "IDENTITY_UNLINKED",
+    userId,
+    provider: "hackatime",
+    accountId: null,
+  });
 }
 
 export type ProjectStat = { totalSeconds: number; topLanguage: string };
@@ -354,11 +604,9 @@ async function getSingleProjectStats(
           };
         }
       } catch {
-        // fall through
       }
     }
   } catch {
-    // ignore redis errors
   }
 
   try {
@@ -369,7 +617,7 @@ async function getSingleProjectStats(
     const url =
       HACKATIME.statsUrl.replace("{username}", encodeURIComponent(hackatimeUid)) +
       `?${params.toString()}`;
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -409,7 +657,6 @@ async function getSingleProjectStats(
     try {
       await redis.set(cacheKey, JSON.stringify(result), "EX", 300);
     } catch {
-      // ignore redis errors
     }
     return result;
   } catch {
@@ -418,13 +665,7 @@ async function getSingleProjectStats(
 }
 
 function hashString(s: string): string {
-  let hash = 0;
-  for (let i = 0; i < s.length; i++) {
-    const char = s.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash = hash & hash;
-  }
-  return Math.abs(hash).toString(36);
+  return createHash("sha256").update(s).digest("hex").slice(0, 32);
 }
 
 export async function getProjectHackatimeHours(

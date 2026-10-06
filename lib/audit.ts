@@ -8,7 +8,6 @@ const auditLogger = createLogger({ component: "audit" });
 
 type ActorType = "ORGANIZER" | "ADMIN" | "SYSTEM" | "RECIPIENT" | "API";
 
-// Hash emails: correlate across rows without storing PII.
 const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 const EMAIL_RE_G = new RegExp(EMAIL_RE.source, "g");
 
@@ -33,12 +32,19 @@ function redactValue(value: unknown, key?: string): unknown {
   return value;
 }
 
-function redactText(value?: string): string | undefined {
-  if (value === undefined) return undefined;
-  return EMAIL_RE.test(value) ? value.replace(EMAIL_RE_G, (m) => emailHash(m)) : value;
+function stripControlChars(value: string): string {
+  return value.replace(/[\r\n\x00-\x1f\x7f]/g, " ");
 }
 
-export async function auditLog(params: {
+function redactText(value?: string): string | undefined {
+  if (value === undefined) return undefined;
+  const cleaned = stripControlChars(value);
+  return EMAIL_RE.test(cleaned)
+    ? cleaned.replace(EMAIL_RE_G, (m) => emailHash(m))
+    : cleaned;
+}
+
+export interface AuditLogParams {
   entityType: string;
   entityId: string;
   action: string;
@@ -48,7 +54,9 @@ export async function auditLog(params: {
   afterValue?: unknown;
   description?: string;
   requestId?: string;
-}) {
+}
+
+export async function auditLog(params: AuditLogParams, tx?: Prisma.TransactionClient) {
   const { ip, userAgent } = await getClientInfo();
   const requestId = params.requestId ?? await getRequestId();
   const description = redactText(params.description);
@@ -72,7 +80,7 @@ export async function auditLog(params: {
     data.afterValue = redactValue(params.afterValue) as Prisma.InputJsonValue;
   }
 
-  await prisma.auditLog.create({ data });
+  await (tx ?? prisma).auditLog.create({ data });
 
   auditLogger.info(
     {
@@ -85,4 +93,21 @@ export async function auditLog(params: {
     },
     description ?? `Audit: ${params.action} on ${params.entityType}:${params.entityId}`
   );
+}
+
+export async function auditLogSafe(params: AuditLogParams, tx?: Prisma.TransactionClient) {
+  try {
+    await auditLog(params, tx);
+  } catch (err) {
+    auditLogger.error(
+      {
+        entityType: params.entityType,
+        entityId: params.entityId,
+        action: params.action,
+        actor: params.actor,
+        err: err instanceof Error ? err.message : String(err),
+      },
+      "audit_write_failed_after_commit"
+    );
+  }
 }

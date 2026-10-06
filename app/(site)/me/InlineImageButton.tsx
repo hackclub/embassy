@@ -48,14 +48,14 @@ export default function InlineImageButton({
         onClick={() => fileRef.current?.click()}
         className={
           ghost
-            ? "font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-pix-ink/50 underline underline-offset-4 hover:text-pix-ink disabled:opacity-50"
-            : "font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-pix-lilac underline underline-offset-4 hover:text-pix-yellow disabled:opacity-50"
+            ? "font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-govuk-text-muted underline underline-offset-4 hover:text-govuk-black disabled:opacity-50"
+            : "font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.12em] text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover disabled:opacity-50"
         }
       >
         {uploading ? "uploading…" : "+ image"}
       </button>
       {error && (
-        <span role="alert" className="text-xs font-semibold text-pix-magenta">
+        <span role="alert" className="text-xs font-semibold text-govuk-red">
           {error}
         </span>
       )}

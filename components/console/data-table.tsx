@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -22,6 +22,8 @@ import {
 import { cn } from "@/lib/utils";
 
 type SortDirection = "asc" | "desc";
+
+const collator = new Intl.Collator(undefined, { numeric: true });
 
 type Column<T> = {
   key: string;
@@ -45,6 +47,9 @@ type DataTableProps<T> = {
   pageSize?: number;
   toolbar?: React.ReactNode;
   footerHint?: string;
+  selectable?: boolean;
+  selectedIds?: string[];
+  onSelectionChange?: (ids: string[]) => void;
 };
 
 export default function DataTable<T>({
@@ -59,6 +64,9 @@ export default function DataTable<T>({
   pageSize = 25,
   toolbar,
   footerHint,
+  selectable = false,
+  selectedIds = [],
+  onSelectionChange,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = useState<string | null>(initialSortKey ?? null);
   const [sortDirection, setSortDirection] = useState<SortDirection>(
@@ -96,9 +104,7 @@ export default function DataTable<T>({
       if (aVal === null || aVal === undefined) return 1;
       if (bVal === null || bVal === undefined) return -1;
 
-      const comparison = String(aVal).localeCompare(String(bVal), undefined, {
-        numeric: true,
-      });
+      const comparison = collator.compare(String(aVal), String(bVal));
       return sortDirection === "asc" ? comparison : -comparison;
     });
   }, [data, sortKey, sortDirection, columns]);
@@ -109,6 +115,14 @@ export default function DataTable<T>({
     const start = (currentPage - 1) * pageSize;
     return sortedData.slice(start, start + pageSize);
   }, [sortedData, showPagination, currentPage, pageSize]);
+
+  const pageIds = useMemo(
+    () =>
+      paginatedData.map(
+        (row) => (row as Record<string, unknown>)[rowKey] as string,
+      ),
+    [paginatedData, rowKey],
+  );
 
   if (data.length === 0) {
     return (
@@ -134,6 +148,21 @@ export default function DataTable<T>({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
+              {selectable && (
+                <TableHead className="h-9 w-10">
+                  <SelectionCheckbox
+                    label="Select every order on this page"
+                    checked={pageIds.every((id) => selectedIds.includes(id))}
+                    indeterminate={
+                      pageIds.some((id) => selectedIds.includes(id)) &&
+                      !pageIds.every((id) => selectedIds.includes(id))
+                    }
+                    onChange={() =>
+                      onSelectionChange?.(toggleAll(pageIds, selectedIds))
+                    }
+                  />
+                </TableHead>
+              )}
               {columns.map((col) => {
                 const isActive = sortKey === col.key;
                 return (
@@ -183,24 +212,40 @@ export default function DataTable<T>({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paginatedData.map((row) => (
-              <TableRow
-                key={(row as Record<string, unknown>)[rowKey] as string}
-              >
-                {columns.map((col) => (
-                  <TableCell
-                    key={col.key}
-                    className={cn(
-                      col.align === "center" && "text-center",
-                      col.align === "right" && "text-right",
-                      col.className,
-                    )}
-                  >
-                    {col.render(row)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
+            {paginatedData.map((row) => {
+              const rowId = (row as Record<string, unknown>)[rowKey] as string;
+              return (
+                <TableRow key={rowId}>
+                  {selectable && (
+                    <TableCell className="w-10">
+                      <SelectionCheckbox
+                        label={`Select order ${rowId}`}
+                        checked={selectedIds.includes(rowId)}
+                        onChange={() =>
+                          onSelectionChange?.(
+                            selectedIds.includes(rowId)
+                              ? selectedIds.filter((id) => id !== rowId)
+                              : [...selectedIds, rowId],
+                          )
+                        }
+                      />
+                    </TableCell>
+                  )}
+                  {columns.map((col) => (
+                    <TableCell
+                      key={col.key}
+                      className={cn(
+                        col.align === "center" && "text-center",
+                        col.align === "right" && "text-right",
+                        col.className,
+                      )}
+                    >
+                      {col.render(row)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
@@ -263,5 +308,41 @@ export default function DataTable<T>({
         </div>
       )}
     </div>
+  );
+}
+
+function toggleAll(pageIds: string[], selectedIds: string[]): string[] {
+  const allSelected = pageIds.every((id) => selectedIds.includes(id));
+  return allSelected
+    ? selectedIds.filter((id) => !pageIds.includes(id))
+    : [...new Set([...selectedIds, ...pageIds])];
+}
+
+function SelectionCheckbox({
+  label,
+  checked,
+  indeterminate = false,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange: () => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      aria-label={label}
+      checked={checked}
+      onChange={onChange}
+      className="size-4 accent-[var(--primary)]"
+    />
   );
 }

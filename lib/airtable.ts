@@ -1,5 +1,4 @@
-// Minimal Airtable REST client (no SDK dependency).
-// Docs: https://airtable.com/developers/web/api/introduction
+import { fetchWithTimeout } from "@/lib/http";
 
 const API = "https://api.airtable.com/v0";
 
@@ -32,29 +31,52 @@ type AirtableJson =
   | { tables?: Array<{ id: string; name: string }> }
   | Record<string, unknown>;
 
+const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+const MAX_ATTEMPTS = 5;
+
+function retryDelayMs(attempt: number, res: Response): number {
+  const header = Number(res.headers.get("retry-after"));
+  if (Number.isFinite(header) && header > 0) return Math.min(header * 1000, 30_000);
+  return Math.min(500 * 2 ** attempt, 8_000);
+}
+
 async function airtableFetch(path: string, init?: RequestInit): Promise<AirtableJson> {
   const { key } = requireConfig();
-  const res = await fetch(`${API}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-    cache: "no-store",
-  });
-  if (!res.ok) {
+  let lastError: AirtableError | null = null;
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const res = await fetchWithTimeout(`${API}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        ...(init?.headers ?? {}),
+      },
+      cache: "no-store",
+    });
+
+    if (res.ok) {
+      if (res.status === 204) return {};
+      return (await res.json()) as AirtableJson;
+    }
+
     let detail = "";
     try {
       const body = (await res.json()) as { error?: { message?: string } };
       detail = body?.error?.message ?? "";
     } catch {
-      /* non-JSON error body */
     }
-    throw new AirtableError(res.status, `Airtable ${res.status}: ${detail || res.statusText}`);
+    lastError = new AirtableError(
+      res.status,
+      `Airtable ${res.status}: ${detail || res.statusText}`,
+    );
+
+    if (!RETRYABLE_STATUS.has(res.status) || attempt === MAX_ATTEMPTS - 1) {
+      throw lastError;
+    }
+    await new Promise((r) => setTimeout(r, retryDelayMs(attempt, res)));
   }
-  if (res.status === 204) return {};
-  return (await res.json()) as AirtableJson;
+  throw lastError ?? new AirtableError(0, "Airtable request failed");
 }
 
 export interface AirtableFieldSpec {
@@ -79,8 +101,7 @@ export async function listBaseTables(): Promise<Array<{ id: string; name: string
 
 async function airtableFetchMeta(path: string, init?: RequestInit): Promise<AirtableJson> {
   const { key } = requireConfig();
-  // Metadata API lives at /v0/meta/... (records API is /v0/{base}/...).
-  const res = await fetch(`${API}/meta${path}`, {
+  const res = await fetchWithTimeout(`${API}/meta${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${key}`,

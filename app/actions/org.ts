@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { generateApiKeyWithExpiry, getCurrentUser, getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { generateApiKeyWithExpiry, getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { verifyYSWSAccess } from "@/lib/ysws-context";
 import { auditLog } from "@/lib/audit";
@@ -24,8 +24,11 @@ export async function createOrderAction(
   _prev: OrderFormState,
   formData: FormData
 ): Promise<OrderFormState> {
-  const user = await getCurrentUser();
+  const user = await getCurrentUserWithRole();
   if (!user) redirect("/api/auth/signin?callbackUrl=/dashboard");
+  if (!hasRole(user.role, "ORGANIZER")) {
+    return { error: "Only organizers can create passport orders." };
+  }
 
   const membership = await prisma.orgMember.findFirst({
     where: { userId: user.id },
@@ -250,7 +253,10 @@ export async function issuePassportAction(
       newState: "AWAITING_RECIPIENT_DETAILS" as const,
       actor: user.id,
       actorType: "ORGANIZER" as const,
-      description: `Passport order created for ${parsed.data.recipientName ?? email}`,
+      // The event feed is read in bulk by admins and is a stored record, not a view,
+      // so the legal name is not written into it at all: email only. A
+      // superadmin who needs the name opens the order, which reveals it.
+      description: `Passport order created for ${email}`,
     },
   });
 

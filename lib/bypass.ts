@@ -1,5 +1,3 @@
-// Local/preview auth bypass only — never in production.
-
 export const BYPASS_USER_ID = "cmu5z5we60000lbgqogqg2cxe";
 export const BYPASS_USER = {
   id: BYPASS_USER_ID,
@@ -17,7 +15,7 @@ export function isAuthBypassEnabled(): boolean {
   if (enabled && !warned) {
     warned = true;
     console.warn(
-      "[ADMIN_BYPASS] Authentication bypass is ACTIVE — admin pages, dashboard and actions are open without login. Never enable this in production."
+      "[ADMIN_BYPASS] Authentication bypass is ACTIVE: admin pages, dashboard and actions are open without login. Never enable this in production."
     );
   }
   return enabled;
@@ -36,5 +34,5 @@ export function bypassRole(): "PARTICIPANT" | "ORGANIZER" | "ADMIN" | "SUPERADMI
     raw === "SUPERADMIN"
   )
     return raw;
-  return "SUPERADMIN";
+  return "PARTICIPANT";
 }

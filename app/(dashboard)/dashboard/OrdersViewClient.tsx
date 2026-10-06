@@ -137,7 +137,7 @@ export default function OrdersViewClient({
             sortable: true,
             render: (o: Row) => (
               <div>
-                <span className="font-medium">{o.recipientName ?? "—"}</span>
+                <span className="font-medium">{o.recipientName ?? "Not set"}</span>
                 {o.recipientEmail && (
                   <span className="block text-xs text-muted-foreground">
                     {o.recipientEmail}
@@ -169,7 +169,7 @@ export default function OrdersViewClient({
             sortable: true,
             render: (o: Row) => (
               <span className="text-muted-foreground">
-                {o.createdBy ?? "—"}
+                {o.createdBy ?? "Not set"}
               </span>
             ),
           },
@@ -189,7 +189,7 @@ export default function OrdersViewClient({
                   {o.note}
                 </span>
               ) : (
-                <span className="text-muted-foreground">—</span>
+                <span className="text-muted-foreground">Not set</span>
               ),
           },
         ]}

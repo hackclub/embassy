@@ -6,8 +6,8 @@ import AutoGrowTextarea from "./AutoGrowTextarea";
 import InlineImageButton from "./InlineImageButton";
 import JournalMarkdown from "./JournalMarkdown";
 import LapsePicker from "./LapsePicker";
-import PixelButton from "./skin/PixelButton";
 import { useImagePaste } from "./useImagePaste";
+import { Button } from "@/components/ui/button";
 
 export default function LogComposer({
   projectId,
@@ -19,7 +19,6 @@ export default function LogComposer({
   projectId?: string;
   projects?: { id: string; title: string }[];
   tall?: boolean;
-  /** Lapse IDs already attached to other journals — offered as taken in the picker. */
   takenLapseIds?: string[];
   onSuccess?: () => void;
 }) {
@@ -33,8 +32,9 @@ export default function LogComposer({
   }, [state, onSuccess]);
 
   return (
-    <div key={state?.ok ?? "idle"}>
+    <div className="space-y-3">
       <ComposerForm
+        key={state?.savedId ?? "idle"}
         action={action}
         pending={pending}
         error={state?.error}
@@ -43,6 +43,11 @@ export default function LogComposer({
         tall={tall}
         takenLapseIds={takenLapseIds}
       />
+      {state?.ok && (
+        <p role="status" className="gl-note">
+          {state.ok}
+        </p>
+      )}
     </div>
   );
 }
@@ -198,11 +203,13 @@ function ComposerForm({
         </div>
 
         <div className="jrnl-foot">
-          <span className="me-primary-actions inline-flex">
-            <PixelButton type="submit" disabled={pending || !ready}>
-              {pending ? "Logging…" : "Log entry"}
-            </PixelButton>
-          </span>
+          <Button
+            type="submit"
+            disabled={pending || !ready}
+            className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+          >
+            {pending ? "Logging…" : "Log entry"}
+          </Button>
         </div>
 
         {error && (

@@ -3,7 +3,6 @@
 import { useState, useMemo } from "react";
 import { ChevronUpIcon, ChevronDownIcon } from "lucide-react";
 
-// aria-sort is valid on button elements for sortable column headers
 /* eslint-disable jsx-a11y/role-supports-aria-props */
 
 type SortDirection = "asc" | "desc" | null;
@@ -58,7 +57,7 @@ function SortableHeader<T>({
       <button
         type="button"
         onClick={() => onSort(column.key)}
-        className="flex items-center gap-1 w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-govuk-focus"
+        className="flex items-center gap-1 w-full text-left"
         aria-sort={isActive ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
       >
         {column.header}

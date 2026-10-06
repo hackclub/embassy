@@ -1,7 +1,4 @@
 #!/usr/bin/env bun
-// usage: bun run settle:approved <submissionId>
-// Settles an Ari-approved ship like the webhook's review.approved branch.
-// Refuses unless Ari reports reviewed+approved.
 
 import { prisma } from "../lib/prisma";
 import { getAriClient } from "../lib/ari";
@@ -37,6 +34,14 @@ if (live.phase !== "reviewed" || decision !== "approved") {
 
 const settled = await prisma.$transaction(
   async (tx) => {
+    const before = await tx.submission.findUnique({
+      where: { id: submissionId },
+      select: { id: true, userId: true },
+    });
+    if (!before) throw new Error("Submission not found.");
+
+    await lockSubmissionUser(tx, before.userId);
+
     const submission = await tx.submission.findUnique({
       where: { id: submissionId },
     });
@@ -47,7 +52,6 @@ const settled = await prisma.$transaction(
     if (submission.status !== "SUBMITTED") {
       throw new Error(`Submission is ${submission.status}, not SUBMITTED.`);
     }
-    await lockSubmissionUser(tx, submission.userId);
     await assertSubmissionCanBeAwarded(tx, submission);
     const credits = creditsForHours(submission.hackatimeHours ?? 0);
     await tx.submission.update({
@@ -59,7 +63,7 @@ const settled = await prisma.$transaction(
         creditsAwarded: credits,
         reviewedById: null,
         reviewedAt: new Date(),
-        reviewReason: "Approved by Ari.",
+        reviewReason: "Shipped! Your project's been approved. Nice one.",
         ariPhase: "reviewed",
         ariDecision: "approved",
       },
@@ -95,7 +99,6 @@ if (!settled) {
       description: `Ari approved submission "${settled.title}"`,
     });
   } catch (e) {
-    // Request-scoped audit context is unavailable in scripts; settlement stands.
     console.warn("auditLog unavailable in script context:", e instanceof Error ? e.message.slice(0, 120) : e);
   }
   const { pushFinalSubmission } = await import("../lib/unified");

@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-// usage: bun run push:unified <submissionId>
 
 import { pushFinalSubmission, isUnifiedEnabled } from "../lib/unified";
 import { prisma } from "../lib/prisma";

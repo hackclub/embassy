@@ -1,0 +1,449 @@
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+
+const IMAGE_BASE = "https://img.example.test";
+
+let submissions: Row[];
+let calls: Array<{ method: string; body: Row }>;
+let created: number;
+let patched: string[];
+let writeFault: ((data: Row) => string | null) | null;
+let claimGate: Promise<void> | null;
+let onClaimBlocked: (() => void) | null;
+let hackatimeRanges: Row | null;
+let githubStatus: number;
+const realFetch = globalThis.fetch;
+
+const user = {
+  id: "maker",
+  email: "maker@example.test",
+  firstName: "Heidi",
+  lastName: "Trashworth",
+  birthdate: new Date("2010-06-15T00:00:00Z"),
+  verificationStatus: "verified",
+  addressLine1: "15 Falls Road",
+  addressLine2: null,
+  addressCity: "Shelburne",
+  addressState: "VT",
+  addressPostal: "05482",
+  addressCountry: "US",
+  hackatimeGithubUsername: "heidi",
+  discoverySource: "slack",
+  discoveryDetail: null,
+};
+
+function matches(row: Row, where: Row = {}): boolean {
+  return Object.entries(where).every(([key, value]) => {
+    if (key === "OR") return value.some((v: Row) => matches(row, v));
+    if (key === "AND") return (Array.isArray(value) ? value : [value]).every((v: Row) => matches(row, v));
+    if (value && typeof value === "object") {
+      if ("not" in value) return row[key] !== value.not;
+      if ("in" in value) return value.in.includes(row[key]);
+      if (key === "user") return matches(row.user ?? {}, value);
+      if (key === "project") return matches(row.project ?? {}, value);
+    }
+    return (row[key] ?? null) === value;
+  });
+}
+
+function client() {
+  return {
+    user: {
+      findUnique: async () => ({ hackatimeUid: "ht-maker", hackatimeTokenEncrypted: hackatimeToken }),
+    },
+    account: {
+      findUnique: async () => null,
+    },
+    submission: {
+      findUnique: async ({ where }: Row) => {
+        const row = submissions.find((s) => matches(s, where));
+        return row ? { ...row } : null;
+      },
+      updateMany: async ({ where, data }: Row) => {
+        if (data.unifiedClaimedAt) {
+          const gate = claimGate;
+          if (gate) {
+            onClaimBlocked?.();
+            onClaimBlocked = null;
+            await gate;
+          }
+        }
+        const fault = writeFault?.(data);
+        if (fault) throw new Error(fault);
+        const rows = submissions.filter((s) => matches(s, where));
+        rows.forEach((r) => Object.assign(r, data));
+        return { count: rows.length };
+      },
+    },
+  };
+}
+
+const db = client();
+
+mock.module("@/lib/prisma", () => ({ prisma: db }));
+
+const savedToken = process.env.PII_ENCRYPTION_KEY;
+process.env.PII_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+const { encryptPII } = await import("@/lib/encryption");
+const HACKATIME_TOKEN = await encryptPII("maker-token");
+let hackatimeToken: string | null = HACKATIME_TOKEN;
+
+
+
+const { pushFinalSubmission } = await import("@/lib/unified");
+
+const ENV_KEYS = [
+  "FEATURE_UNIFIED",
+  "UNIFIED_AIRTABLE_API_KEY",
+  "UNIFIED_AIRTABLE_BASE_ID",
+  "R2_PUBLIC_URL",
+] as const;
+const savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
+
+beforeEach(() => {
+  submissions = [];
+  calls = [];
+  created = 0;
+  patched = [];
+  writeFault = null;
+  claimGate = null;
+  onClaimBlocked = null;
+  hackatimeRanges = {
+    projects: [{ name: "source-1", first_heartbeat: "2026-07-20T09:00:00Z", last_heartbeat: "2026-07-22T23:59:00Z" }],
+  };
+  hackatimeToken = HACKATIME_TOKEN;
+  githubStatus = 200;
+  process.env.FEATURE_UNIFIED = "true";
+  process.env.UNIFIED_AIRTABLE_API_KEY = "test-only-key";
+  process.env.UNIFIED_AIRTABLE_BASE_ID = "appTESTBASE";
+  process.env.R2_PUBLIC_URL = IMAGE_BASE;
+  globalThis.fetch = (async (input: unknown, init?: Row) => {
+    const host = String((input as { url?: string })?.url ?? input ?? "");
+    if (/hackatime\.hackclub\.com/.test(host)) {
+      return new Response(JSON.stringify(hackatimeRanges ?? {}), { status: 200 });
+    }
+    if (/api\.github\.com/.test(host)) {
+      return new Response("", { status: githubStatus });
+    }
+    if (!/airtable\.com/.test(host)) {
+      return new Response(JSON.stringify({}), { status: 200 });
+    }
+    const method = String(init?.method ?? "GET");
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    calls.push({ method, body });
+    if (method === "POST") {
+      created += 1;
+      return new Response(JSON.stringify({ records: [{ id: `rec${created}` }] }), { status: 200 });
+    }
+    if (method === "PATCH") {
+      patched.push(body.records[0].id);
+      return new Response(JSON.stringify({ records: [{ id: body.records[0].id }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ records: [] }), { status: 200 });
+  }) as unknown as typeof fetch;
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  for (const key of ENV_KEYS) {
+    if (savedEnv[key] === undefined) delete process.env[key];
+    else process.env[key] = savedEnv[key]!;
+  }
+  if (savedToken === undefined) delete process.env.PII_ENCRYPTION_KEY;
+  else process.env.PII_ENCRYPTION_KEY = savedToken;
+});
+
+function acceptedRow(overrides: Row = {}): Row {
+  return {
+    id: "s1",
+    userId: "maker",
+    projectId: "p1",
+    title: "Fixture",
+    status: "ACCEPTED",
+    ariSubmissionId: "ari-1",
+    ariPhase: "reviewed",
+    ariDecision: "approved",
+    creditsAwarded: 20,
+    hackatimeHours: 2,
+    hackatimeSourceUid: "ht-maker",
+    hackatimeSourceProjects: ["source-1"],
+    hackatimeSourceStartDate: "2026-09-01",
+    ariTechnicalFeatures:
+      "Raytracer written from scratch in C++ with a BVH and an OpenGL preview window.",
+    ariHackatimeProjects: null,
+    reviewReason: "Approved by Ari.",
+    unifiedAirtableRecordId: null,
+    unifiedError: null,
+    unifiedSentAt: null,
+    unifiedClaimedAt: null,
+    user: { ...user },
+    project: {
+      id: "p1",
+      description: "Fixture project.",
+      githubUrl: "https://github.com/hackclub/demo",
+      demoUrl: "https://demo.example.test",
+      thumbnailUrl: `${IMAGE_BASE}/thumbnails/maker/0123456789abcdef0123456789abcdef.webp`,
+      journalEntries: [],
+    },
+    ...overrides,
+  };
+}
+
+function row() {
+  return submissions[0]!;
+}
+
+test("an Ari-approved final creates exactly one Airtable record", async () => {
+  submissions.push(acceptedRow());
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  expect(created).toBe(1);
+  expect(calls[0]!.body.records[0].fields.Screenshot[0].filename).toBe(
+    "0123456789abcdef0123456789abcdef.webp",
+  );
+  expect(row().unifiedAirtableRecordId).toBe("rec1");
+  expect(row().unifiedError).toBeNull();
+  expect(row().unifiedClaimedAt).toBeNull();
+});
+
+test("the reviewer's technical assessment and Hackatime line are the ones that ship", async () => {
+  submissions.push(
+    acceptedRow({ ariHackatimeProjects: "source-1 7/20/2026-7/22/2026" }),
+  );
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  const fields = calls[0]!.body.records[0].fields;
+  expect(fields["Justification - Specific Technical Features"]).toBe(
+    "Raytracer written from scratch in C++ with a BVH and an OpenGL preview window.",
+  );
+  expect(fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+    "source-1 7/20/2026-7/22/2026",
+  );
+});
+
+test("with no reviewer line the per-project range comes from Hackatime itself", async () => {
+  submissions.push(acceptedRow());
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  expect(
+    calls[0]!.body.records[0].fields[
+      "Justification - Hackatime Project Name(s) + Date Range(s)"
+    ],
+  ).toBe("source-1 7/20/2026-7/22/2026");
+});
+
+test("a project Hackatime could not date stops the push rather than shipping a name list", async () => {
+  hackatimeRanges = { projects: [] };
+  submissions.push(acceptedRow());
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("source-1");
+  expect(result.error).toContain("projects/details");
+  expect(created).toBe(0);
+});
+
+test("a project whose heartbeats are null stops the push and names it", async () => {
+  hackatimeRanges = {
+    projects: [{ name: "source-1", first_heartbeat: null, last_heartbeat: null }],
+  };
+  submissions.push(acceptedRow());
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("source-1");
+  expect(created).toBe(0);
+});
+
+test("a maker whose Hackatime token is unreadable is told to re-link", async () => {
+  hackatimeToken = null;
+  submissions.push(acceptedRow());
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("Re-link Hackatime");
+  expect(created).toBe(0);
+});
+
+test("an approval Ari sent no technical assessment for never reaches Airtable", async () => {
+  submissions.push(acceptedRow({ ariTechnicalFeatures: null }));
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("Justification - Specific Technical Features");
+  expect(result.error).toContain("YSWS Project Submission");
+  expect(created).toBe(0);
+});
+
+test("a re-push updates the existing record instead of creating a second one", async () => {
+  submissions.push(acceptedRow({ unifiedAirtableRecordId: "rec9", unifiedSentAt: new Date() }));
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec9", updated: true });
+  expect(created).toBe(0);
+  expect(patched).toEqual(["rec9"]);
+});
+
+describe("the record only leaves the program once Ari approved it", () => {
+  test("an admin-set ACCEPTED with no Ari decision never reaches Airtable", async () => {
+    submissions.push(acceptedRow({ ariDecision: null, ariPhase: null, creditsAwarded: null }));
+    const result = await pushFinalSubmission("s1");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("Not an Ari approval");
+    expect(result.error).toContain("settle:approved s1");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("a decision that is not an approval is refused too", async () => {
+    submissions.push(acceptedRow({ ariDecision: "changes" }));
+    expect((await pushFinalSubmission("s1")).ok).toBe(false);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("approved but unsettled is reported differently from never approved", async () => {
+    submissions.push(acceptedRow({ creditsAwarded: null }));
+    const result = await pushFinalSubmission("s1");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("no credits were awarded");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("a submission with no Hackatime source triple cannot be re-located downstream", async () => {
+    submissions.push(
+      acceptedRow({ hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null }),
+    );
+    const result = await pushFinalSubmission("s1");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("Hackatime source");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("an array of empty project names is not evidence either", async () => {
+    submissions.push(acceptedRow({ hackatimeSourceProjects: [""] }));
+    expect((await pushFinalSubmission("s1")).ok).toBe(false);
+  });
+});
+
+describe("the claim protocol cannot leave a second Airtable record behind", () => {
+  test("a push stalled behind the claim adopts the record the winner created", async () => {
+    submissions.push(acceptedRow());
+    let release!: () => void;
+    claimGate = new Promise<void>((resolve) => { release = resolve; });
+    const blocked = new Promise<void>((resolve) => { onClaimBlocked = resolve; });
+    const stalled = pushFinalSubmission("s1");
+    await blocked;
+    claimGate = null;
+    const winner = await pushFinalSubmission("s1");
+    release();
+    const latecomer = await stalled;
+
+    expect(winner).toEqual({ ok: true, recordId: "rec1", updated: false });
+    expect(latecomer).toEqual({ ok: true, recordId: "rec1", updated: true });
+    expect(created).toBe(1);
+    expect(patched).toEqual(["rec1"]);
+    expect(row().unifiedAirtableRecordId).toBe("rec1");
+  });
+
+  test("two pushers racing from a cold start still create one record", async () => {
+    submissions.push(acceptedRow());
+    await Promise.all([pushFinalSubmission("s1"), pushFinalSubmission("s1")]);
+    expect(created).toBe(1);
+  });
+
+  test("the created record id is stored before anything else can fail", async () => {
+    submissions.push(acceptedRow());
+    writeFault = (data) => (data.unifiedSentAt ? "connection reset" : null);
+    const failed = await pushFinalSubmission("s1");
+    writeFault = null;
+
+    expect(failed.ok).toBe(false);
+    expect(row().unifiedAirtableRecordId).toBe("rec1");
+
+    const retried = await pushFinalSubmission("s1");
+    expect(retried).toEqual({ ok: true, recordId: "rec1", updated: true });
+    expect(created).toBe(1);
+    expect(patched).toEqual(["rec1"]);
+  });
+
+  test("if the pointer itself cannot be written, the error names the orphan", async () => {
+    submissions.push(acceptedRow());
+    writeFault = (data) => (data.unifiedAirtableRecordId ? "deadlock detected" : null);
+    const result = await pushFinalSubmission("s1");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("rec1");
+    expect(result.error).toContain("deadlock detected");
+    expect(row().unifiedClaimedAt).toBeNull();
+  });
+
+  test("an Airtable failure releases the claim so the operator can retry", async () => {
+    submissions.push(acceptedRow());
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: { message: "bad field" } }), { status: 422 })) as unknown as typeof fetch;
+    const result = await pushFinalSubmission("s1");
+    expect(result.ok).toBe(false);
+    expect(row().unifiedClaimedAt).toBeNull();
+    expect(row().unifiedAirtableRecordId).toBeNull();
+  });
+});
+
+describe("revert then re-approve", () => {
+  test("a reset leaves nothing pushable, and a re-approval pushes again", async () => {
+    submissions.push(acceptedRow());
+    expect(await pushFinalSubmission("s1")).toEqual({ ok: true, recordId: "rec1", updated: false });
+    expect(created).toBe(1);
+
+    row().status = "SUBMITTED";
+    row().creditsAwarded = null;
+    row().ariDecision = null;
+    row().ariPhase = "reverted";
+    expect((await pushFinalSubmission("s1")).ok).toBe(false);
+    expect(calls).toHaveLength(1);
+
+    row().status = "ACCEPTED";
+    row().ariPhase = "reviewed";
+    row().ariDecision = "approved";
+    row().creditsAwarded = 20;
+    expect(await pushFinalSubmission("s1")).toEqual({ ok: true, recordId: "rec1", updated: true });
+    expect(created).toBe(1);
+    expect(patched).toEqual(["rec1"]);
+    expect(row().unifiedError).toBeNull();
+  });
+
+  test("a quarantined reset cannot be pushed either", async () => {
+    submissions.push(acceptedRow({ status: "REJECTED", creditsAwarded: null, ariDecision: null }));
+    expect((await pushFinalSubmission("s1")).ok).toBe(false);
+  });
+});
+
+describe("neither a private repository nor a duplicate may reach Unified", () => {
+  test("a Code URL that is not publicly readable blocks the push", async () => {
+    submissions.push(acceptedRow());
+    githubStatus = 404;
+    const r = await pushFinalSubmission("s1");
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toContain("not publicly accessible");
+      expect(r.error).toContain("hackclub/demo");
+    }
+    expect(created).toBe(0);
+    expect(row().unifiedError).toContain("not publicly accessible");
+  });
+
+  test("a duplicate against another YSWS program blocks the push", async () => {
+    const fixture = acceptedRow();
+    fixture.project.doubleDipYsws = "Macondo";
+    fixture.project.doubleDipMatchedOn = "code_url";
+    submissions.push(fixture);
+    const r = await pushFinalSubmission("s1");
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toContain("Macondo");
+      expect(r.error).toContain("Optional - Override Duplicate Justification");
+    }
+    expect(created).toBe(0);
+  });
+});

@@ -1,8 +1,13 @@
-// Server-only: holds signing secrets.
 import { Ari, AriApiError } from "@hackclub/ari";
 import { prisma } from "@/lib/prisma";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
+import { lapseLinksFromJournals } from "@/lib/lapse-links";
+import { buildAriJournals, skippedSummary } from "@/lib/ari-journals";
+
+export { lapseLinksFromJournals } from "@/lib/lapse-links";
+
+const ARI_JOURNAL_QUERY_WINDOW = 400;
 
 function flagOn(value: string | undefined): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
@@ -10,7 +15,6 @@ function flagOn(value: string | undefined): boolean {
 
 const isProduction = process.env.NODE_ENV === "production";
 
-/** Ship phases a maker may still correct. Shared with the UI — see ari-phases.ts. */
 const PENDING_PHASES = ARI_PENDING_PHASES;
 
 export function isAriEnabled(): boolean {
@@ -39,9 +43,7 @@ export type AriSendResult =
   | {
       ok: true;
       ariId: string;
-      /** True when this corrected a ship Ari already held, rather than creating one. */
       updated?: boolean;
-      /** True when Ari matched on external_id and kept the ship it already had. */
       duplicate?: boolean;
     }
   | { ok: false; error: string };
@@ -49,31 +51,25 @@ export type AriSendResult =
 const UPDATE_MESSAGE =
   "Project details updated from Embassy: repository, demo and image links.";
 
-const LAPSE_LINK_LIMIT = 50;
-const LAPSE_FALLBACK_BASE = "https://lapse.hackclub.com/timelapse/";
+const ARI_EVIDENCE_BASE = ["commits"] as const;
 
-export function lapseLinksFromJournals(
-  journals: ReadonlyArray<{ lapseEvidence: unknown }>,
-): string[] {
-  const links = new Set<string>();
-  for (const entry of journals) {
-    const evidence = entry?.lapseEvidence;
-    if (!Array.isArray(evidence)) continue;
-    for (const raw of evidence) {
-      if (!raw || typeof raw !== "object") continue;
-      const item = raw as { id?: unknown; playbackUrl?: unknown };
-      const playback =
-        typeof item.playbackUrl === "string" && item.playbackUrl.startsWith("http")
-          ? item.playbackUrl
-          : null;
-      const id = typeof item.id === "string" && item.id.length > 0 ? item.id : null;
-      const link = playback ?? (id ? `${LAPSE_FALLBACK_BASE}${id}` : null);
-      if (!link) continue;
-      links.add(link);
-      if (links.size >= LAPSE_LINK_LIMIT) return [...links];
-    }
+const ARI_EVIDENCE_WITH_JOURNALS = ["commits", "devlog"] as const;
+
+function isJournalRejection(error: unknown): boolean {
+  if (!(error instanceof AriApiError)) return false;
+  if (error.status !== 422 && error.code !== "invalid_payload") return false;
+  return typeof error.field === "string" && error.field.startsWith("journals");
+}
+
+function describeSendFailure(error: unknown): string {
+  if (error instanceof AriApiError) {
+    const where = typeof error.field === "string" && error.field !== "" ? ` (${error.field})` : "";
+    const hint = isJournalRejection(error)
+      ? " Ari rejected the journal entries; the rest of the ship is valid, so it is being sent without them."
+      : "";
+    return `Ari rejected this ship: ${error.code}${where} (HTTP ${error.status}).${hint}`.slice(0, 300);
   }
-  return [...links];
+  return error instanceof Error ? error.message.slice(0, 300) : "Couldn't send to Ari.";
 }
 
 export async function sendSubmissionToAri(
@@ -85,7 +81,7 @@ export async function sendSubmissionToAri(
   const submission = await prisma.submission.findUnique({
     where: { id: submissionId },
     include: {
-      user: { select: { email: true, name: true, slackId: true, hackatimeUid: true } },
+      user: { select: { email: true, displayName: true, slackId: true, hackatimeUid: true } },
       project: {
         select: {
           title: true,
@@ -95,16 +91,34 @@ export async function sendSubmissionToAri(
           hackatimeProjects: true,
           thumbnailUrl: true,
           aiDeclaration: true,
+          flaggedAt: true,
+          flaggedReason: true,
           journalEntries: {
-            orderBy: { entryDate: "asc" },
-            take: 200,
-            select: { lapseEvidence: true },
+            orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
+            take: ARI_JOURNAL_QUERY_WINDOW,
+            select: {
+              id: true,
+              userId: true,
+              projectId: true,
+              title: true,
+              content: true,
+              entryDate: true,
+              capturedSeconds: true,
+              lapseEvidence: true,
+            },
           },
         },
       },
     },
   });
   if (!submission) return { ok: false, error: "Submission not found." };
+
+  if (submission.project?.flaggedAt) {
+    return {
+      ok: false,
+      error: "Held for admin review. This project is flagged and has not been forwarded.",
+    };
+  }
 
   const isUpdate = Boolean(submission.ariSubmissionId);
   const decided =
@@ -170,39 +184,67 @@ export async function sendSubmissionToAri(
       ? Math.min(1000, Math.round(submission.hackatimeHours * 10) / 10)
       : undefined;
 
-  const lapseLinks = lapseLinksFromJournals(project.journalEntries ?? []);
+  const lapseLinks = lapseLinksFromJournals([...(project.journalEntries ?? [])].reverse());
+
+  const journalResult = buildAriJournals(project.journalEntries ?? [], {
+    projectId: submission.projectId ?? "",
+    userId: submission.userId,
+  });
+  const journalNote = skippedSummary(journalResult);
+
+  const payload = {
+    external_id: submission.id,
+    title: submission.title,
+    description: submission.description ?? project.description ?? submission.title,
+    maker: {
+      email: user.email,
+      name: user.displayName ?? user.email,
+      slack_id: user.slackId,
+      hackatime_id: submission.hackatimeSourceUid,
+      ...(programHours !== undefined ? { program_hours: programHours } : {}),
+    },
+    repo_url: project.githubUrl,
+    demo_url: project.demoUrl,
+    thumbnail_url: thumbnailUrl,
+    hackatime_projects: submission.hackatimeSourceProjects,
+    evidence: journalResult.journals.length > 0 ? ARI_EVIDENCE_WITH_JOURNALS : ARI_EVIDENCE_BASE,
+    ...(journalResult.journals.length > 0 ? { journals: journalResult.journals } : {}),
+    shipped_at: submission.createdAt,
+    meta: {
+      ...(submission.noteForReviewer
+        ? { note_for_reviewer: submission.noteForReviewer.slice(0, 500) }
+        : {}),
+      ...(project.aiDeclaration
+        ? { ai_declaration: project.aiDeclaration.slice(0, 500) }
+        : {}),
+      ...(lapseLinks.length > 0 ? { lapse_links: lapseLinks } : {}),
+      ...(journalNote ? { journals_note: journalNote } : {}),
+    },
+    ...(update ? { is_update: true, update_message: UPDATE_MESSAGE } : {}),
+  };
 
   try {
-    const result = await client.ships.create({
-      external_id: submission.id,
-      title: submission.title,
-      description: submission.description ?? project.description ?? submission.title,
-      maker: {
-        email: user.email,
-        name: user.name ?? user.email,
-        slack_id: user.slackId,
-        hackatime_id: submission.hackatimeSourceUid,
-        ...(programHours !== undefined ? { program_hours: programHours } : {}),
-      },
-      repo_url: project.githubUrl,
-      demo_url: project.demoUrl,
-      thumbnail_url: thumbnailUrl,
-      hackatime_projects: submission.hackatimeSourceProjects,
-      evidence: ["commits"],
-      shipped_at: submission.createdAt,
-      meta: {
-        ...(submission.noteForReviewer
-          ? { note_for_reviewer: submission.noteForReviewer.slice(0, 500) }
-          : {}),
-        ...(project.aiDeclaration
-          ? { ai_declaration: project.aiDeclaration.slice(0, 500) }
-          : {}),
-        ...(lapseLinks.length > 0 ? { lapse_links: lapseLinks } : {}),
-      },
-      ...(update
-        ? { is_update: true, update_message: UPDATE_MESSAGE }
-        : {}),
-    });
+    let result: Awaited<ReturnType<typeof client.ships.create>>;
+    try {
+      result = await client.ships.create(payload);
+    } catch (e) {
+      if (!isJournalRejection(e)) throw e;
+      const { journals: _omitted, ...rest } = payload;
+      void _omitted;
+      result = await client.ships.create({
+        ...rest,
+        evidence: ARI_EVIDENCE_BASE,
+        meta: {
+          ...rest.meta,
+          journals_note: [
+            rest.meta.journals_note,
+            `Journals were removed from this ship after Ari rejected them: ${describeSendFailure(e)}`,
+          ]
+            .filter((part): part is string => Boolean(part))
+            .join(" "),
+        },
+      });
+    }
 
     const created = await client.ships.status({ external_id: submission.id }).catch(() => null);
     await prisma.submission.updateMany({
@@ -233,9 +275,7 @@ export async function sendSubmissionToAri(
         return fail("Ari already has this project but its status couldn't be read.");
       }
     }
-    const message =
-      e instanceof Error ? e.message.slice(0, 300) : "Couldn't send to Ari.";
-    return fail(message);
+    return fail(describeSendFailure(e));
   }
 }
 

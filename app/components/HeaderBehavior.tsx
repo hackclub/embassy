@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { isBodyScrollLocked } from "@/lib/scroll-lock";
 
 export default function HeaderBehavior() {
   useEffect(() => {
@@ -34,11 +35,6 @@ export default function HeaderBehavior() {
       });
     }
 
-    // The nav used to run a JS sliding black indicator behind the links and
-    // recolour the hovered label yellow. Both are gone: the indicator was a
-    // large moving block that read as a glitch on the dark header, and the
-    // yellow label sat on the black at a contrast that failed on cream. Hover is
-    // now pure CSS (an underline), so there is nothing to attach listeners for.
 
     if (menuToggle && menu) {
       function openMenu() {
@@ -55,7 +51,7 @@ export default function HeaderBehavior() {
         menuToggle!.setAttribute("aria-expanded", "false");
         menuToggle!.setAttribute("aria-label", "Open menu");
         document.body.classList.remove("menu-open");
-        document.body.style.overflow = "";
+        if (!isBodyScrollLocked()) document.body.style.overflow = "";
       }
       function toggleMenu() {
         if (menu!.classList.contains("is-open")) closeMenu();

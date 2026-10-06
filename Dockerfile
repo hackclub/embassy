@@ -1,5 +1,10 @@
 # ---- base: shared runtime OS deps -------------------------------------------
-FROM oven/bun:1.4-alpine AS base
+# Exact Bun version + digest. `1.4-alpine` was a floating minor tag, so the
+# runtime toolchain could change underneath the built image (and drifted from
+# the Bun version CI used) with no diff in this repo. 1.4.2-alpine is also the
+# version in /.bun-version, which every workflow reads via
+# `bun-version-file` — keep the three in sync when bumping.
+FROM oven/bun:1.4.2-alpine@sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f AS base
 WORKDIR /app
 
 # openssl/libc++: prisma engines + sharp. curl: the runner healthcheck.
@@ -17,8 +22,10 @@ COPY package.json bun.lock* ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --ignore-scripts
 COPY . .
-# prisma generate runs AFTER the source copy so its output always overwrites
-# the (possibly stale) committed generated/ tree, never the reverse.
+# prisma generate runs AFTER the source copy so the client is always built
+# fresh from the checked-in schema. generated/ is gitignored and no longer
+# tracked (see .gitignore), so a stale client can no longer enter the build
+# through the repo at all — this step is the only source of generated/.
 # generate needs a DATABASE_URL to parse the datasource, but never connects.
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
 RUN bunx prisma generate

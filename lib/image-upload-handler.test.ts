@@ -55,6 +55,59 @@ describe("authenticated bounded upload handler", () => {
     expect((await handleImageUpload(req({ origin: "https://evil.test" }), h.deps)).status).toBe(403);
     expect(h.writes()).toBe(0);
   });
+  it("accepts a same-origin upload when the request URL is the internal origin", async () => {
+    const savedAuthUrl = process.env.AUTH_URL;
+    const savedTrust = process.env.TRUST_PROXY;
+    process.env.AUTH_URL = "https://embassy.hackclub.com";
+    process.env.TRUST_PROXY = "true";
+    try {
+      const h = harness();
+      const behindProxy = new Request("http://localhost:3000/api/uploads", {
+        method: "POST",
+        headers: {
+          "content-type": "application/octet-stream",
+          "x-upload-prefix": "journals",
+          origin: "https://embassy.hackclub.com",
+          host: "localhost:3000",
+          "x-forwarded-host": "embassy.hackclub.com",
+          "x-forwarded-proto": "https",
+        },
+        body: "image",
+      });
+      const result = await handleImageUpload(behindProxy, h.deps);
+      expect(result.status).toBe(200);
+      expect(h.writes()).toBe(1);
+    } finally {
+      if (savedAuthUrl === undefined) delete process.env.AUTH_URL; else process.env.AUTH_URL = savedAuthUrl;
+      if (savedTrust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = savedTrust;
+    }
+  });
+  it("still rejects an attacker whose Origin is not ours, even with forwarded headers", async () => {
+    const savedAuthUrl = process.env.AUTH_URL;
+    const savedTrust = process.env.TRUST_PROXY;
+    process.env.AUTH_URL = "https://embassy.hackclub.com";
+    process.env.TRUST_PROXY = "true";
+    try {
+      const h = harness();
+      const spoofed = new Request("http://localhost:3000/api/uploads", {
+        method: "POST",
+        headers: {
+          "content-type": "application/octet-stream",
+          "x-upload-prefix": "journals",
+          origin: "https://evil.test",
+          host: "localhost:3000",
+          "x-forwarded-host": "embassy.hackclub.com",
+          "x-forwarded-proto": "https",
+        },
+        body: "image",
+      });
+      expect((await handleImageUpload(spoofed, h.deps)).status).toBe(403);
+      expect(h.writes()).toBe(0);
+    } finally {
+      if (savedAuthUrl === undefined) delete process.env.AUTH_URL; else process.env.AUTH_URL = savedAuthUrl;
+      if (savedTrust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = savedTrust;
+    }
+  });
   it("does not expose storage errors", async () => {
     const h = harness({ store: async () => { throw new Error("secret bucket key"); } });
     const response = await handleImageUpload(req(), h.deps);

@@ -6,8 +6,6 @@ declare module "next-auth" {
     user: {
       id: string;
       slackId?: string | null;
-      // Null until the maker answers the welcome question; proxy.ts gates
-      // logged-in users without it onto /welcome.
       discoverySource?: string | null;
     } & DefaultSession["user"];
   }
@@ -15,6 +13,7 @@ declare module "next-auth" {
   interface User {
     slackId?: string | null;
     hcaId?: string | null;
+    discoverySource?: string | null;
   }
 }
 

@@ -1,0 +1,129 @@
+.ft {
+  background: var(--govuk-grey-1);
+  border-top: 2px solid var(--govuk-grey-2);
+  color: var(--govuk-black);
+  font-size: 1rem;
+  line-height: 1.5;
+  padding-top: 48px;
+  padding-bottom: 24px;
+}
+.ft-container {
+  width: 100%;
+  max-width: 1024px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+.ft-links {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  column-gap: 96px;
+  row-gap: 32px;
+  align-items: start;
+  padding-bottom: 48px;
+}
+.ft-madewith {
+  margin: 0 0 16px;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  color: var(--govuk-black);
+}
+.ft-nonprofit {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--govuk-black);
+}
+.ft-heading {
+  margin: 0 0 8px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--govuk-black);
+}
+.ft-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ft-link {
+  display: block;
+  min-height: 44px;
+  padding: 11px 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--govuk-blue);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  box-sizing: border-box;
+}
+.ft-link:hover {
+  color: var(--govuk-blue-hover);
+  text-decoration-thickness: 3px;
+}
+.ft-textlink {
+  display: inline-block;
+  min-height: 44px;
+  padding: 11px 2px;
+  font-size: inherit;
+  line-height: 1.5;
+  color: var(--govuk-blue);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  box-sizing: border-box;
+}
+.ft-textlink:hover {
+  color: var(--govuk-blue-hover);
+  text-decoration-thickness: 3px;
+}
+.ft-bottom {
+  border-top: 1px solid var(--govuk-grey-2);
+  padding: 24px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ft-bottom-theme {
+  flex-shrink: 0;
+}
+.ft-credit {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--govuk-grey-4);
+}
+.ft-credit a {
+  display: inline-block;
+  min-height: 44px;
+  padding: 11px 2px;
+  color: var(--govuk-blue);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  box-sizing: border-box;
+}
+.ft-credit a:hover {
+  color: var(--govuk-blue-hover);
+  text-decoration-thickness: 3px;
+}
+.ft :is(a, button, [tabindex]):focus-visible {
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
+  border-radius: 0;
+}
+
+@media (max-width: 767px) {
+  .ft-links {
+    grid-template-columns: 1fr;
+    row-gap: 32px;
+  }
+  .ft-textlink,
+  .ft-credit a {
+    padding-right: 0;
+    padding-left: 0;
+  }
+}

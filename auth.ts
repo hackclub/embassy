@@ -1,35 +1,39 @@
 import NextAuth from "next-auth";
+import type { NextRequest } from "next/server";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import type { AdapterUser, AdapterAccount } from "@auth/core/adapters";
 import type { OIDCConfig } from "@auth/core/providers/oauth";
 import { prisma } from "@/lib/prisma";
+import { splitStreetAddress } from "@/lib/split-street-address";
 import { JWT_MAX_AGE_DAYS } from "@/lib/constants";
+import { redis } from "@/lib/redis";
+import { auditLog } from "@/lib/audit";
+import { getClientInfo } from "@/lib/request-id";
+import { createLogger } from "@/lib/logger";
+import { encryptIfPlaintext } from "@/lib/encryption";
 
 const prismaAdapter = PrismaAdapter(prisma);
+const authLogger = createLogger({ component: "auth" });
 
-const providers = [
+const providers: [OIDCConfig<Record<string, unknown>>] = [
   {
     id: "hackclub",
     name: "Hack Club",
     type: "oidc",
     issuer: "https://auth.hackclub.com",
-    // Safe only while hackclub is the sole provider (guarded below).
     allowDangerousEmailAccountLinking: true,
     clientId: process.env.AUTH_HCA_CLIENT_ID,
     clientSecret: process.env.AUTH_HCA_CLIENT_SECRET,
     authorization: {
-      params: { scope: "openid profile email name slack_id birthdate address verification_status" },
+      params: { scope: "openid profile email name slack_id verification_status phone birthdate address" },
     },
     token: "https://auth.hackclub.com/oauth/token",
-    userinfo: "https://auth.hackclub.com/api/v1/me",
     profile(profile) {
       const p = profile as Record<string, unknown>;
       const identity =
         p.identity && typeof p.identity === "object"
           ? (p.identity as Record<string, unknown>)
           : null;
-      // OIDC userinfo shape and the /api/v1/me identity shape differ;
-      // accept either. HCA data is final: never guess, null when absent.
       const str = (v: unknown): string | null =>
         typeof v === "string" && v ? v : null;
       const sub = str(p.sub) ?? str(identity?.id);
@@ -57,11 +61,7 @@ const providers = [
       return {
         id: sub,
         name: str(p.name) ?? str(identity?.display_name) ?? null,
-        // Community handle for the leaderboard: the HCA Slack name, never a
-        // legal name. OIDC `name` is only the fallback — where the two differ,
-        // display_name is the one the maker chose to be known by.
-        displayName:
-          str(identity?.display_name) ?? str(p.name) ?? null,
+        displayName: str(identity?.display_name) ?? null,
         firstName:
           str(p.given_name) ?? str(identity?.first_name) ?? null,
         lastName:
@@ -74,6 +74,8 @@ const providers = [
         birthdate,
         addressLine1:
           str(address?.street_address) ?? str(primaryAddress?.line_1) ?? null,
+        addressLine2:
+          str(address?.extended_address) ?? str(primaryAddress?.line_2) ?? null,
         addressCity:
           str(address?.locality) ?? str(primaryAddress?.city) ?? null,
         addressState:
@@ -101,7 +103,70 @@ if (providers.length !== 1 || providers[0]?.id !== "hackclub") {
   );
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+const REVOKED_PREFIX = "auth:revoked:";
+const REVOCATION_TTL_SECONDS = JWT_MAX_AGE_DAYS * 24 * 60 * 60;
+
+const JTI_RE = /^[0-9a-f]{32}$/;
+
+function newSessionId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+export async function revokeSession(jti: string | undefined): Promise<boolean> {
+  if (!jti || !JTI_RE.test(jti)) return false;
+  try {
+    await redis.set(`${REVOKED_PREFIX}${jti}`, "1", "EX", REVOCATION_TTL_SECONDS);
+    return true;
+  } catch (e) {
+    authLogger.error(
+      { err: e instanceof Error ? e.message : String(e) },
+      "session_revocation_failed",
+    );
+    return false;
+  }
+}
+
+const EPOCH_KEY = "auth:epoch";
+
+// Every JWT carries an `iat`. Bumping the epoch to now invalidates every token that
+// was issued before it, in one write, which is the only way to sign everybody out at
+// once: the session id (jti) lives only in each browser's cookie, so there is no
+// server side list of who is signed in to walk.
+export async function currentSessionEpochSeconds(): Promise<number> {
+  try {
+    const raw = await redis.get(EPOCH_KEY);
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch (e) {
+    authLogger.error(
+      { err: e instanceof Error ? e.message : String(e) },
+      "session_epoch_read_failed",
+    );
+    return 0;
+  }
+}
+
+export async function isSessionRevoked(jti: string | undefined): Promise<boolean> {
+  if (!jti || !JTI_RE.test(jti)) return false;
+  try {
+    return (await redis.exists(`${REVOKED_PREFIX}${jti}`)) === 1;
+  } catch (e) {
+    authLogger.error(
+      { err: e instanceof Error ? e.message : String(e) },
+      "session_revocation_check_failed",
+    );
+    return false;
+  }
+}
+
+async function isSessionSuperseded(iat: number | undefined): Promise<boolean> {
+  if (typeof iat !== "number" || !Number.isFinite(iat)) return false;
+  return iat < (await currentSessionEpochSeconds());
+}
+
+const authResult = NextAuth({
   adapter: {
     ...prismaAdapter,
     async createUser(user) {
@@ -113,6 +178,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         lastName?: string | null;
         birthdate?: string | null;
         addressLine1?: string | null;
+        addressLine2?: string | null;
         addressCity?: string | null;
         addressState?: string | null;
         addressPostal?: string | null;
@@ -129,21 +195,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           emailVerified: user.emailVerified ?? null,
           slackId: extra.slackId ?? null,
           hcaId: extra.hcaId ?? null,
-          firstName: extra.firstName ?? null,
-          lastName: extra.lastName ?? null,
+          firstName: await encryptIfPlaintext(extra.firstName),
+          lastName: await encryptIfPlaintext(extra.lastName),
           birthdate: extra.birthdate ? new Date(extra.birthdate) : null,
-          addressLine1: extra.addressLine1 ?? null,
-          addressCity: extra.addressCity ?? null,
-          addressState: extra.addressState ?? null,
-          addressPostal: extra.addressPostal ?? null,
-          addressCountry: extra.addressCountry ?? null,
+          addressLine1: await encryptIfPlaintext(extra.addressLine1),
+          addressLine2: await encryptIfPlaintext(extra.addressLine2),
+          addressCity: await encryptIfPlaintext(extra.addressCity),
+          addressState: await encryptIfPlaintext(extra.addressState),
+          addressPostal: await encryptIfPlaintext(extra.addressPostal),
+          addressCountry: await encryptIfPlaintext(extra.addressCountry),
           verificationStatus: extra.verificationStatus ?? null,
           yswsEligible: extra.yswsEligible ?? null,
         },
       })) as unknown as AdapterUser;
     },
     async updateUser(user) {
-      // don't null out fields missing from a partial update
       const data: Record<string, unknown> = {};
       if (user.name !== undefined) data.name = user.name;
       if (user.email !== undefined) data.email = user.email;
@@ -157,6 +223,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         lastName?: string | null;
         birthdate?: string | null;
         addressLine1?: string | null;
+        addressLine2?: string | null;
         addressCity?: string | null;
         addressState?: string | null;
         addressPostal?: string | null;
@@ -167,15 +234,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (extra.slackId !== undefined) data.slackId = extra.slackId;
       if (extra.displayName !== undefined) data.displayName = extra.displayName;
       if (extra.hcaId !== undefined) data.hcaId = extra.hcaId;
-      if (extra.firstName !== undefined) data.firstName = extra.firstName;
-      if (extra.lastName !== undefined) data.lastName = extra.lastName;
+      if (extra.firstName !== undefined)
+        data.firstName = await encryptIfPlaintext(extra.firstName);
+      if (extra.lastName !== undefined)
+        data.lastName = await encryptIfPlaintext(extra.lastName);
       if (extra.birthdate !== undefined)
         data.birthdate = extra.birthdate ? new Date(extra.birthdate) : null;
-      if (extra.addressLine1 !== undefined) data.addressLine1 = extra.addressLine1;
-      if (extra.addressCity !== undefined) data.addressCity = extra.addressCity;
-      if (extra.addressState !== undefined) data.addressState = extra.addressState;
-      if (extra.addressPostal !== undefined) data.addressPostal = extra.addressPostal;
-      if (extra.addressCountry !== undefined) data.addressCountry = extra.addressCountry;
+      if (extra.addressLine1 !== undefined)
+        data.addressLine1 = await encryptIfPlaintext(extra.addressLine1);
+      if (extra.addressLine2 !== undefined)
+        data.addressLine2 = await encryptIfPlaintext(extra.addressLine2);
+      if (extra.addressCity !== undefined)
+        data.addressCity = await encryptIfPlaintext(extra.addressCity);
+      if (extra.addressState !== undefined)
+        data.addressState = await encryptIfPlaintext(extra.addressState);
+      if (extra.addressPostal !== undefined)
+        data.addressPostal = await encryptIfPlaintext(extra.addressPostal);
+      if (extra.addressCountry !== undefined)
+        data.addressCountry = await encryptIfPlaintext(extra.addressCountry);
       if (extra.verificationStatus !== undefined)
         data.verificationStatus = extra.verificationStatus;
       if (extra.yswsEligible !== undefined) data.yswsEligible = extra.yswsEligible;
@@ -184,7 +260,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         data,
       })) as unknown as AdapterUser;
     },
-    // JWT sessions never read these back: don't persist provider tokens at rest.
     async linkAccount(account) {
       const stripped = {
         ...account,
@@ -199,25 +274,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     strategy: "jwt",
     maxAge: JWT_MAX_AGE_DAYS * 24 * 60 * 60,
   },
-  // Behind Caddy in production; remove if ever exposed directly.
   trustHost: true,
   providers,
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.jti = newSessionId();
         const slackId = (user as { slackId?: string | null }).slackId;
         if (slackId !== undefined) token.slackId = slackId;
       }
-      // Self-heal: the welcome answer may have landed (welcome page, another
-      // tab) after this cookie was issued. One indexed lookup, only while the
-      // claim is unset — answered makers never pay it.
-      if (!token.discoverySource && token.id) {
+      // discoverySource is written at runtime by saveDiscoveryAction, so a token
+      // that remembers it stays wrong for the whole 30 day life of the cookie. The
+      // proxy gate reads it on every request, so a stale null bounces the user to
+      // /welcome, /welcome then redirects them back, and they loop until re-login.
+      // One indexed primary key lookup per call is cheaper than that.
+      if (token.id) {
         const row = await prisma.user.findUnique({
           where: { id: token.id as string },
           select: { discoverySource: true },
         });
         token.discoverySource = row?.discoverySource ?? null;
+      }
+
+      if (await isSessionRevoked(token.jti) || (await isSessionSuperseded(token.iat))) {
+        authLogger.warn({ userId: token.id }, "rejected_revoked_session");
+        return null;
       }
       return token;
     },
@@ -234,8 +316,27 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   events: {
-    // OAuth sign-ins don't run updateUser, so refresh profile fields here
     async signIn({ user, account, profile }) {
+      const userId = user.id ?? "unknown";
+      try {
+        await auditLog({
+          entityType: "User",
+          entityId: userId,
+          action: "AUTH_SIGN_IN",
+          actor: userId,
+          actorType: "RECIPIENT",
+          afterValue: {
+            provider: account?.provider ?? "unknown",
+            newUser: Boolean(account),
+          },
+          description: "Signed in",
+        });
+      } catch {}
+      authLogger.info(
+        { userId, provider: account?.provider ?? "unknown" },
+        "auth_sign_in",
+      );
+
       if (account?.provider !== "hackclub") return;
       try {
         const p = profile as Record<string, unknown>;
@@ -246,17 +347,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const str = (v: unknown): string | null =>
           typeof v === "string" && v ? v : null;
         const data: Record<string, unknown> = {};
-        // Only overwrite with present values: a sign-in without the
-        // widened scopes must never wipe stored identity.
         const take = (key: string, value: unknown) => {
           const s = str(value);
           if (s) data[key] = s;
         };
         take("slackId", p.slack_id ?? identity?.slack_id);
-        // Refresh the community handle when the identity carries one; take()
-        // only overwrites with present values, so a sign-in without it never
-        // wipes the stored name.
-        take("displayName", identity?.display_name ?? p.name);
+        take("displayName", identity?.display_name);
         take("firstName", p.given_name ?? identity?.first_name);
         take("lastName", p.family_name ?? identity?.last_name);
         take(
@@ -278,7 +374,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 (a as Record<string, unknown>).primary === true,
             ) ?? addresses[0]) as Record<string, unknown> | undefined)
           : undefined;
-        take("addressLine1", address?.street_address ?? primaryAddress?.line_1);
+        {
+          const parts = splitStreetAddress(
+            str(address?.street_address) ?? str(primaryAddress?.line_1),
+            str(address?.extended_address) ?? str(primaryAddress?.line_2),
+          );
+          take("addressLine1", parts.line1);
+          take("addressLine2", parts.line2);
+        }
         take("addressCity", address?.locality ?? primaryAddress?.city);
         take("addressState", address?.region ?? primaryAddress?.state);
         take("addressPostal", address?.postal_code ?? primaryAddress?.postal_code);
@@ -295,8 +398,67 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (Object.keys(data).length === 0) return;
         await prisma.user.update({ where: { id: user.id }, data });
       } catch (e) {
-        console.warn("[auth] post-signIn profile refresh failed:", e);
+        authLogger.warn(
+          { userId: user.id, err: e instanceof Error ? e.message : String(e) },
+          "post_signin_profile_refresh_failed",
+        );
       }
+    },
+
+    async signOut(event) {
+      const token =
+        "token" in event && event.token
+          ? event.token
+          : ({ id: undefined, jti: undefined } as { id?: string; jti?: string });
+      const jti = typeof token.jti === "string" ? token.jti : undefined;
+      const userId = typeof token.id === "string" ? token.id : "unknown";
+      const revoked = await revokeSession(jti);
+      authLogger.info({ userId, jti: jti ?? undefined, revoked }, "auth_sign_out");
+      try {
+        await auditLog({
+          entityType: "User",
+          entityId: userId,
+          action: "AUTH_SIGN_OUT",
+          actor: userId,
+          actorType: "RECIPIENT",
+          afterValue: { sessionRevoked: revoked },
+          description: revoked
+            ? "Signed out; session revoked server-side"
+            : "Signed out; session could not be revoked (see logs)",
+        });
+      } catch {}
     },
   },
 });
+
+export const { auth, signIn, signOut } = authResult;
+
+export const authProviders = providers;
+
+async function logAuthHandlerFailure(
+  req: NextRequest,
+  pending: Promise<Response>,
+): Promise<Response> {
+  const res = await pending;
+  const location = res.headers.get("location");
+  const authError = location ? new URL(location, "http://localhost").searchParams.get("error") : null;
+  if (res.status >= 400 || authError) {
+    const { ip, userAgent } = await getClientInfo(req);
+    authLogger.warn(
+      {
+        path: new URL(req.url).pathname,
+        status: res.status,
+        error: authError ?? undefined,
+        ip,
+        userAgent,
+      },
+      "auth_handler_failure",
+    );
+  }
+  return res;
+}
+
+export const handlers: Record<"GET" | "POST", (req: NextRequest) => Promise<Response>> = {
+  GET: (req: NextRequest) => logAuthHandlerFailure(req, authResult.handlers.GET(req)),
+  POST: (req: NextRequest) => logAuthHandlerFailure(req, authResult.handlers.POST(req)),
+};

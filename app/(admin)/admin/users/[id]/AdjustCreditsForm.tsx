@@ -1,11 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { adjustCreditsAction, type AdminFormState } from "@/app/actions/admin";
+import { ConfirmDialog, useConfirmGate } from "@/components/console/confirm-action";
 import FormAlerts from "@/components/console/form-alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
+function parseAmount(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^-?\d+$/.test(trimmed)) return null;
+  const amount = Number(trimmed);
+  return amount === 0 ? null : amount;
+}
 
 export default function AdjustCreditsForm({
   userId,
@@ -18,6 +26,29 @@ export default function AdjustCreditsForm({
     AdminFormState,
     FormData
   >(adjustCreditsAction, undefined);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [amount, setAmount] = useState<number | null>(null);
+  const [amountError, setAmountError] = useState<string | null>(null);
+  const confirm = useConfirmGate(state);
+
+  const startReview = () => {
+    const form = formRef.current;
+    if (!form || pending) return;
+    const raw = new FormData(form).get("amount");
+    const parsed = parseAmount(typeof raw === "string" ? raw : "");
+    if (parsed === null) {
+      setAmountError(
+        "Enter a whole number. Positive to add credits, negative to remove them.",
+      );
+      return;
+    }
+    setAmountError(null);
+    setAmount(parsed);
+    confirm.request();
+  };
+
+  const delta = amount ?? 0;
+  const removing = delta < 0;
 
   return (
     <div>
@@ -28,7 +59,16 @@ export default function AdjustCreditsForm({
         </span>{" "}
         credits
       </p>
-      <form action={formAction} className="space-y-4" noValidate>
+      <form
+        ref={formRef}
+        action={formAction}
+        className="space-y-4"
+        noValidate
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          startReview();
+        }}
+      >
         <input type="hidden" name="userId" value={userId} />
         <div className="space-y-1.5">
           <Label htmlFor="credit-amount">Amount</Label>
@@ -38,8 +78,16 @@ export default function AdjustCreditsForm({
             type="number"
             step="1"
             required
+            aria-invalid={amountError ? true : undefined}
+            aria-describedby={amountError ? "credit-amount-error" : undefined}
+            onChange={() => setAmountError(null)}
             placeholder="e.g. 25 or -10"
           />
+          {amountError && (
+            <p id="credit-amount-error" className="text-xs text-destructive">
+              {amountError}
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="credit-description">Reason</Label>
@@ -54,10 +102,51 @@ export default function AdjustCreditsForm({
         {(state?.error || state?.ok) && (
           <FormAlerts error={state?.error} ok={state?.ok} />
         )}
-        <Button type="submit" disabled={pending} className="w-full">
-          {pending ? "Applying…" : "Apply credits"}
+        <Button type="button" className="w-full" disabled={pending} onClick={startReview}>
+          {pending ? "Applying…" : "Review adjustment"}
         </Button>
       </form>
+
+      <ConfirmDialog
+        open={confirm.open}
+        onOpenChange={(next) => (next ? confirm.request() : confirm.dismiss())}
+        title={
+          removing
+            ? `Remove ${Math.abs(delta)} credits?`
+            : `Add ${delta} credits?`
+        }
+        description={
+          removing
+            ? "Takes credits back off this balance. It is written to the credit history against your name, and cannot be undone from here."
+            : "Adds to this balance. It is written to the credit history against your name."
+        }
+        preview={
+          <p className="rounded-lg border-govuk-border border bg-muted/50 px-3 py-2 text-sm">
+            <span className="tabular-nums text-muted-foreground">{balance}</span>
+            <span aria-hidden="true" className="px-1.5 text-muted-foreground">
+              →
+            </span>
+            <span className="font-semibold tabular-nums text-foreground">
+              {balance + delta}
+            </span>{" "}
+            <span className="text-muted-foreground">credits</span>
+          </p>
+        }
+        confirmLabel={
+          removing ? `Remove ${Math.abs(delta)} credits` : `Add ${delta} credits`
+        }
+        pendingLabel="Applying…"
+        pending={pending}
+        destructive={removing}
+        // Only taking credits away gets the pause. Awarding credits is the
+        // common case, and making that type a number is how a confirmation step
+        // gets reflexively dismissed.
+        typeToConfirm={removing ? String(delta) : undefined}
+        // `adjustCreditsAction` is not idempotent. Its own comment in `admin.ts`
+        // warns that a retry double-applies it Not set so confirming re-submits this
+        // form rather than calling the action from a second handler.
+        onConfirm={() => formRef.current?.requestSubmit()}
+      />
     </div>
   );
 }

@@ -5,19 +5,56 @@ on:
   push:
     branches: [main]
 
+# Least privilege for the implicit GITHUB_TOKEN. Nothing here writes to the
+# repo, and this workflow runs on `pull_request`, so inheriting the org/repo
+# default (often `contents: write` + `pull-requests: write`) would hand code
+# authored in a PR a token that can push to the branch and edit its own PR.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: "postgresql://placeholder:5432/placeholder"
     steps:
-      - uses: actions/checkout@v4
+      # Every action is pinned to a full 40-char commit SHA: refs/tags/* are
+      # mutable, so a moved tag (or a compromised maintainer account) silently
+      # changes the code that runs here with no diff in this repo. The trailing
+      # comment records the human-readable version; dependabot.yml updates the
+      # SHA and the comment together.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: oven-sh/setup-bun@v2
+      # Single source of truth for the Bun version is /.bun-version. Never
+      # hardcode a version in this workflow — a literal here silently drifts
+      # from the Dockerfile and from developer machines.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.3.13
+          bun-version-file: .bun-version
 
-      - run: bun install --frozen-lockfile
+      # --ignore-scripts: this job runs on pull_request, i.e. on code from
+      # anyone who can open a PR. Without it, a dependency's postinstall runs
+      # with this job's environment. The secrets here are placeholders, so the
+      # direct exposure is small — but a lifecycle script is arbitrary code
+      # execution on the runner, and the Dockerfile already installs this way.
+      # Nothing needed a postinstall: the "Generate Prisma client" step below
+      # does it explicitly, @prisma/engines ship vendored, and @sentry/cli's
+      # postinstall only fetches a binary used for source-map upload at release.
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      # Software Composition Analysis gate. Before this step nothing in CI
+      # looked at dependency vulnerabilities, so a newly published advisory
+      # against a direct dependency could sit unnoticed indefinitely.
+      #
+      # This calls scripts/sca-gate.ts rather than `bun audit` directly, and the
+      # distinction matters. `bun audit` exits non-zero for ANY advisory,
+      # including ones where no patched version has ever been published -- so a
+      # bare call is red forever and gets neutralised with `|| true`, which is
+      # worse than no gate because it looks like coverage. The gate fails on
+      # everything actionable and requires an explicit, justified, dated entry
+      # for anything unfixable. Never wrap this in `|| true`.
+      - name: Audit dependencies (SCA gate — fails on actionable high/critical)
+        run: bun scripts/sca-gate.ts --level high
 
       - name: Generate Prisma client
         run: bunx prisma generate
@@ -30,9 +67,23 @@ jobs:
 
       - name: Unit tests
         # Bun module mocks are global: these suites need separate processes.
-        # (--isolate segfaults Bun 1.3.13 on TicketDialog.test.tsx.)
+        # (--isolate segfaults the pinned Bun (see /.bun-version) on
+        # TicketDialog.test.tsx.)
+        #
+        # --timeout 20000, not Bun's 5s default: submission-accounting's first
+        # test took 4.03s while every other test in that file ran under 0.35s,
+        # because the file dynamically imports the submit action, the Ari client
+        # and the webhook route at module scope and the first execution pays for
+        # building that whole graph. Measured 1-in-4 failures against the
+        # default, so CI was red at random. The test passes; it was being timed
+        # out by its own warm-up. 20s still bounds a real hang -- a deadlock
+        # never resolves, so it still fails.
+        #
+        # This flag is passed explicitly rather than via bunfig.toml: Bun 1.4.2
+        # ignores a [test] timeout key there, and a config file that silently
+        # does nothing is worse than none.
         run: |
-          bun test lib/ari-submission.test.ts
-          bun test lib/submission-accounting.test.ts
-          bun test lib/journal-time.test.ts
-          bun test --path-ignore-patterns '**/ari-submission.test.ts' --path-ignore-patterns '**/submission-accounting.test.ts' --path-ignore-patterns '**/journal-time.test.ts'
+          bun test --timeout 20000 lib/ari-submission.test.ts
+          bun test --timeout 20000 lib/submission-accounting.test.ts
+          bun test --timeout 20000 lib/journal-time.test.ts
+          bun test --timeout 20000 --path-ignore-patterns '**/ari-submission.test.ts' --path-ignore-patterns '**/submission-accounting.test.ts' --path-ignore-patterns '**/journal-time.test.ts'

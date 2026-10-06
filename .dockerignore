@@ -5,6 +5,17 @@ node_modules
 .env.*
 !.env.example
 scripts
+# Local TLS material. certificates/localhost-key.pem holds a real, unencrypted
+# private key. Dockerfile does `COPY . .`, so anything not excluded here lands
+# in the builder stage's layer where it is readable from the image history, a
+# pushed :builder tag, or an exported CI build cache. .gitignore has no effect on
+# the build context. Nothing legitimate needs these: the runner stage copies only
+# public/, .next/standalone, .next/static, generated/ and the prisma closure.
+certificates
+certificates/**
+*.pem
+*.key
+*.crt
 # Build-context junk: never part of the image, just slows the context upload.
 *.tsbuildinfo
 .turbo

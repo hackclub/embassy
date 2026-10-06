@@ -1,9 +1,5 @@
-/**
- * PixelBlast – interactive Bayer-dithering overlay (inspired by github.com/zavalit/bayer-dithering-webgl-demo).
- * Vanilla TS version for use in Astro; mounts to a container and returns a cleanup function.
- */
 import * as THREE from 'three';
-import { EffectComposer, EffectPass, RenderPass, Effect } from 'postprocessing';
+import type { EffectComposer, Effect } from 'postprocessing';
 
 const SHAPE_MAP: Record<string, number> = {
   square: 0,
@@ -292,6 +288,7 @@ function createTouchTexture() {
 }
 
 function createLiquidEffect(
+  EffectCtor: typeof Effect,
   texture: THREE.Texture,
   opts?: { strength?: number; freq?: number }
 ) {
@@ -314,7 +311,7 @@ function createLiquidEffect(
       uv += vec2(vx, vy) * amt;
     }
     `;
-  return new Effect('LiquidEffect', fragment, {
+  return new EffectCtor('LiquidEffect', fragment, {
     uniforms: new Map<string, THREE.Uniform>([
       ['uTexture', new THREE.Uniform(texture)],
       ['uStrength', new THREE.Uniform(opts?.strength ?? 0.025)],
@@ -370,7 +367,6 @@ const DEFAULT_OPTIONS: PixelBlastOptions = {
 
 export interface PixelBlastHandle {
   dispose: () => void;
-  /** Merge new options and push them into the live uniforms (no re-init). */
   update: (patch: Partial<PixelBlastOptions>) => void;
 }
 
@@ -385,19 +381,10 @@ export function initPixelBlast(
     canvas,
     antialias: opts.antialias,
     alpha: true,
-    // 'high-performance' rather than 'low-power': this shader animates
-    // continuously and covers a large area, so it wants the discrete/integrated
-    // GPU path. The low-power hint can hand back a throttled or software
-    // rasteriser, which shows up as stutter on exactly the frames that matter.
     powerPreference: 'high-performance',
   });
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
-  // Capped at 1.5 rather than 2. The fragment shader quantises to
-  // `pixelSize * pixelRatio`, so the dither cells keep the same on-screen size
-  // either way — the only thing a higher ratio buys here is smoother edges on
-  // cells that are hard-cut by `step()` anyway. Halving the fragment count for
-  // no visible change is the cheaper trade.
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   container.appendChild(renderer.domElement);
   if (opts.transparent) renderer.setClearAlpha(0);
@@ -465,35 +452,42 @@ export function initPixelBlast(
     uniforms.uPixelSize.value = opts.pixelSize * renderer.getPixelRatio();
   };
 
-  let isHovering = false;
-  const lastHoverRipple = 0;
-  const HOVER_RIPPLE_INTERVAL = 0.12; // seconds (floaty + soft)
-
   let touch: ReturnType<typeof createTouchTexture> | null = null;
   let liquidEffect: ReturnType<typeof createLiquidEffect> | null = null;
   let composer: EffectComposer | null = null;
+  let stopped = false;
 
   if (opts.liquid) {
-    touch = createTouchTexture();
-    touch.radiusScale = opts.liquidRadius;
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    liquidEffect = createLiquidEffect(touch.texture, {
-      strength: opts.liquidStrength,
-      freq: opts.liquidWobbleSpeed,
-    });
-    const effectPass = new EffectPass(camera, liquidEffect);
-    effectPass.renderToScreen = true;
-    composer.addPass(effectPass);
+    void (async () => {
+      try {
+        const { EffectComposer, EffectPass, RenderPass, Effect } = await import(
+          'postprocessing'
+        );
+        if (stopped) return;
+        touch = createTouchTexture();
+        touch.radiusScale = opts.liquidRadius;
+        composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        liquidEffect = createLiquidEffect(Effect, touch.texture, {
+          strength: opts.liquidStrength,
+          freq: opts.liquidWobbleSpeed,
+        });
+        const effectPass = new EffectPass(camera, liquidEffect);
+        effectPass.renderToScreen = true;
+        composer.addPass(effectPass);
+        composer.setSize(renderer.domElement.width, renderer.domElement.height);
+      } catch {
+        touch = null;
+        composer = null;
+        liquidEffect = null;
+      }
+    })();
   }
 
   setSize();
   const resizeObserver = new ResizeObserver(setSize);
   resizeObserver.observe(container);
 
-  // Compile the shader now, off the animation loop. Without this the driver
-  // compiles on the first draw, which lands as a long frame right when the
-  // canvas first appears — the exact moment a stutter is most visible.
   renderer.compile(scene, camera);
 
   const mapToPixels = (e: { clientX: number; clientY: number }) => {
@@ -501,7 +495,6 @@ export function initPixelBlast(
     const scaleX = renderer.domElement.width / rect.width;
     const scaleY = renderer.domElement.height / rect.height;
     const fx = (e.clientX - rect.left) * scaleX;
-    // WebGL fragCoord has Y origin at bottom; convert from top-down client coords
     const fy = (rect.height - (e.clientY - rect.top)) * scaleY;
     return {
       fx,
@@ -512,22 +505,6 @@ export function initPixelBlast(
   };
 
   let clickIx = 0;
-  // const emitRipple = (fx: number, fy: number) => {
-  // 	uniforms.uClickPos.value[clickIx]!.set(fx, fy);
-  // 	uniforms.uClickTimes.value[clickIx] = uniforms.uTime.value;
-  // 	clickIx = (clickIx + 1) % MAX_CLICKS;
-  // };
-
-  const onPointerEnter = () => {
-    isHovering = true;
-  };
-
-  const onPointerLeave = () => {
-    isHovering = false;
-  };
-
-  // renderer.domElement.addEventListener('pointerenter', onPointerEnter);
-  // renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
   const onPointerDown = (e: PointerEvent) => {
     const { fx, fy } = mapToPixels(e);
@@ -541,24 +518,6 @@ export function initPixelBlast(
     touch.addTouch({ x: fx / w, y: fy / h });
   };
 
-  // const onPointerMove = (e: PointerEvent) => {
-  // 	const { fx, fy, w, h } = mapToPixels(e);
-
-  // 	// liquid effect (keep this)
-  // 	if (touch) {
-  // 		touch.addTouch({ x: fx / w, y: fy / h });
-  // 	}
-
-  // 	// hover ripples
-  // 	if (!isHovering) return;
-
-  // 	const t = uniforms.uTime.value;
-  // 	if (t - lastHoverRipple > HOVER_RIPPLE_INTERVAL) {
-  // 		emitRipple(fx, fy);
-  // 		lastHoverRipple = t;
-  // 	}
-  // };
-
   renderer.domElement.addEventListener('pointerdown', onPointerDown, {
     passive: true,
   });
@@ -566,7 +525,6 @@ export function initPixelBlast(
     passive: true,
   });
 
-  // pause when tab is not active or element is off-screen to save energy
   let isTabVisible = !document.hidden;
   const handleVisibilityChange = () => {
     isTabVisible = !document.hidden;
@@ -577,9 +535,6 @@ export function initPixelBlast(
   const intersectionObserver = new IntersectionObserver(
     (entries) => {
       isInViewport = entries.some((e) => e.isIntersecting);
-      // Coming into view is the frame the user is watching for it, so warm the
-      // pipeline there rather than only at construction: by this point the
-      // canvas has usually been resized and the driver state has changed.
       if (isInViewport) renderer.render(scene, camera);
     },
     { rootMargin: '200px' }
@@ -587,12 +542,10 @@ export function initPixelBlast(
   intersectionObserver.observe(container);
 
   let raf = 0;
-  let stopped = false;
   const animate = () => {
     if (stopped) return;
 
     if (isTabVisible && isInViewport) {
-      // NOTE: reads opts.speed live so update() takes effect immediately.
       uniforms.uTime.value = timeOffset + clock.getElapsedTime() * opts.speed;
       if (liquidEffect) {
         liquidEffect.uniforms.get('uTime')!.value = uniforms.uTime.value;

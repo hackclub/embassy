@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import PixelButton from "./skin/PixelButton";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
+import { Button } from "@/components/ui/button";
 import { saveProjectDraft } from "./projectDraft";
 import {
   createProjectAction,
@@ -89,7 +89,6 @@ export default function ProjectForm({
     };
   }, [pickerOpen]);
 
-  // Already-linked names stay selectable even if Hackatime no longer lists them.
   const options = [
     ...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b));
@@ -105,14 +104,6 @@ export default function ProjectForm({
     );
   }
 
-  /**
-   * Stash the in-progress form before the Hackatime OAuth round-trip. The
-   * link is a full navigation away from /me, which unmounts this dialog —
-   * without the stash, everything typed is gone when the user comes back.
-   * Edit forms skip it: their persisted values already live server-side, so
-   * only unsaved keystrokes would be lost, and there is no edit dialog to
-   * restore them into on return.
-   */
   function stashDraft() {
     if (projectId) return;
     const form = formRef.current;
@@ -133,10 +124,12 @@ export default function ProjectForm({
     });
   }
 
-  const labelCls = modern ? "gl-label" : "pix-label";
-  const textCls = modern ? "gl-input" : "pix-field";
-  const areaCls = modern ? "gl-textarea" : "pix-field";
-  const selCls = modern ? "gl-select" : "pix-field";
+  const labelCls = modern ? "gl-label" : "text-sm font-bold text-govuk-black";
+  const textCls =
+    modern ? "gl-input" : "h-9 w-full rounded-lg border border-govuk-grey-2 bg-white px-2 text-sm text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue";
+  const areaCls = textCls;
+  const selCls = textCls;
+  const hintCls = "mt-1 font-inconsolata text-xs text-govuk-grey-4";
   const muted = "(optional)";
 
   return (
@@ -172,7 +165,7 @@ export default function ProjectForm({
           className={labelCls}
         >
           Description{" "}
-          <span className="font-normal text-pix-ink/50">
+          <span className="font-normal text-govuk-grey-4">
             (you can add one later)
           </span>
         </label>
@@ -188,10 +181,15 @@ export default function ProjectForm({
       <div className={modern ? "gl-field" : undefined}>
         <span className={labelCls} id={`project-hackatime-${projectId ?? "new"}`}>
           Hackatime projects{" "}
-          <span className="font-normal text-pix-ink/50">
+          <span className="font-normal text-govuk-grey-4">
             (select all that this project covers)
           </span>
         </span>
+        <input
+          type="hidden"
+          name="hackatimeProjectsReady"
+          value={loadingProjects || options.length === 0 ? "0" : "1"}
+        />
         {loadingProjects ? (
           <p className={selCls} style={{ opacity: 0.6 }} aria-busy="true">
             Loading hackatime projects...
@@ -203,6 +201,7 @@ export default function ProjectForm({
                 type="button"
                 aria-expanded={pickerOpen}
                 aria-controls={`hackatime-picker-${projectId ?? "new"}`}
+                aria-labelledby={`project-hackatime-${projectId ?? "new"}`}
                 onClick={() => setPickerOpen((v) => !v)}
                 className={`${selCls} flex w-full items-center justify-between gap-2 text-left`}
               >
@@ -213,11 +212,10 @@ export default function ProjectForm({
                 </span>
                 <span aria-hidden="true">{pickerOpen ? "▴" : "▾"}</span>
               </button>
-              {/* Stay mounted while closed so checked boxes still submit. */}
               <ul
                 id={`hackatime-picker-${projectId ?? "new"}`}
                 hidden={!pickerOpen}
-                className="absolute inset-x-0 top-full z-10 mt-1 flex max-h-48 flex-col gap-1 overflow-y-auto border border-pix-ink/20 bg-white p-2"
+                className="absolute inset-x-0 top-full z-10 mt-1 flex max-h-48 flex-col gap-1 overflow-y-auto border border-govuk-grey-2 bg-white p-2"
               >
                 {options.map((name) => {
                   const checked = linkedHackatime.includes(name);
@@ -240,18 +238,16 @@ export default function ProjectForm({
               </ul>
             </div>
             {atLimit && (
-              <p className="mt-1 font-inconsolata text-xs text-pix-ink/60">
-                {MAX_HACKATIME_PROJECTS} selected — the maximum.
+              <p className={hintCls}>
+                {MAX_HACKATIME_PROJECTS} selected, which is the maximum.
               </p>
             )}
           </>
         ) : (
           <div className="flex flex-col items-start gap-2">
             <p className={selCls} style={{ opacity: 0.6 }}>
-              Hackatime not connected — link it to track time on this project.
+              Hackatime not connected. Link it to track time on this project.
             </p>
-            {/* Plain anchor, not a submit: clicking leaves for the OAuth flow
-                (stashDraft runs first via onClick) without submitting. */}
             {modern ? (
               <a
                 href="/api/hackatime/authorize"
@@ -264,7 +260,7 @@ export default function ProjectForm({
               <a
                 href="/api/hackatime/authorize"
                 onClick={stashDraft}
-                className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-purple underline decoration-2 underline-offset-4"
+                className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-blue underline decoration-2 underline-offset-4 hover:text-govuk-blue-hover"
               >
                 Link Hackatime
               </a>
@@ -279,7 +275,7 @@ export default function ProjectForm({
           className={labelCls}
         >
           Code URL{" "}
-          <span className="font-normal text-pix-ink/50">
+          <span className="font-normal text-govuk-grey-4">
             (a git repository link; you can add it later)
           </span>
         </label>
@@ -299,7 +295,7 @@ export default function ProjectForm({
           className={labelCls}
         >
           Demo URL{" "}
-          <span className="font-normal text-pix-ink/50">
+          <span className="font-normal text-govuk-grey-4">
             (you can add one later)
           </span>
         </label>
@@ -331,7 +327,7 @@ export default function ProjectForm({
 
       <div className={modern ? "gl-field" : undefined}>
         <label htmlFor={`project-ai-${projectId ?? "new"}`} className={labelCls}>
-          AI declaration <span className="font-normal text-pix-ink/50">{muted}</span>
+          AI declaration <span className="font-normal text-govuk-grey-4">{muted}</span>
         </label>
         <AutoGrowTextarea
           id={`project-ai-${projectId ?? "new"}`}
@@ -352,7 +348,7 @@ export default function ProjectForm({
         ) : (
           <p
             role="alert"
-            className="border-l-4 border-pix-magenta bg-pix-magenta/10 px-3 py-2 font-semibold text-pix-magenta"
+            className="border-l-4 border-govuk-red bg-govuk-grey-1 px-3 py-2 font-semibold text-govuk-black"
           >
             {state.error}
           </p>
@@ -367,9 +363,13 @@ export default function ProjectForm({
           {pending ? "Saving…" : projectId ? "Save changes" : "Create project"}
         </button>
       ) : (
-        <PixelButton type="submit" disabled={pending} cols={8} count={32}>
+        <Button
+          type="submit"
+          disabled={pending}
+          className="self-start bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+        >
           {pending ? "Saving..." : projectId ? "Save changes" : "Create project"}
-        </PixelButton>
+        </Button>
       )}
     </form>
   );

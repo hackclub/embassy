@@ -1,10 +1,14 @@
 import sharp from "sharp";
 
+export {
+  UPLOAD_PREFIXES,
+  isUploadPrefix,
+  type UploadPrefix,
+} from "./upload-prefixes";
+
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_IMAGE_PIXELS = 20_000_000;
-export type UploadPrefix = "thumbnails" | "journals";
 
-/** Bound bytes actually read, not client metadata; never use formData/arrayBuffer here. */
 export async function readImageBody(request: Request): Promise<Buffer> {
   const length = request.headers.get("content-length");
   if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_IMAGE_BYTES)) {
@@ -39,7 +43,6 @@ export async function readImageBody(request: Request): Promise<Buffer> {
   }
 }
 
-/** Decode raster pixels and create a fresh static image; never publish original bytes. */
 export async function normalizeImage(input: Buffer): Promise<Buffer> {
   if (input.length > MAX_IMAGE_BYTES) throw new Error("IMAGE_TOO_LARGE");
   try {

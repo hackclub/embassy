@@ -83,12 +83,12 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: Request) {
+  const rl = await rateLimit(req, RATE_LIMITS.feedbackRead);
+  if (!rl.allowed) return createRateLimitResponse(rl);
   const user = await getCurrentUserWithRole();
   if (!user || !hasRole(user.role, "ADMIN")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const rl = await rateLimit(req, RATE_LIMITS.feedbackRead);
-  if (!rl.allowed) return createRateLimitResponse(rl);
   try {
     const entries = await redis.lrange("feedback:all", 0, 99);
     const parsed = entries

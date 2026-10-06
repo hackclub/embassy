@@ -1,6 +1,4 @@
 #!/usr/bin/env bun
-// E2E check of the Ari + R2 submission workflow with the temporary dev
-// credentials. Throwaway DB only (embassy-e2e-pg on :5567); no app data.
 import { readdir } from "node:fs/promises";
 import { Pool } from "pg";
 
@@ -10,7 +8,6 @@ function record(step: string, outcome: string) {
   console.log(`[${results.length}] ${step}: ${outcome}`);
 }
 async function main() {
-  // 1. throwaway DB migrations
   const pool = new Pool({ connectionString: "postgresql://audit:audit@127.0.0.1:5567/audit" });
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public');
   for (const dir of (await readdir("prisma/migrations")).sort()) {
@@ -23,12 +20,10 @@ async function main() {
   const { sendSubmissionToAri, withdrawSubmissionFromAri, getAriClient } = await import("../lib/ari");
   const { storeImageUpload, isR2Enabled } = await import("../lib/r2");
 
-  // 2. config introspection (never print secrets)
   const missing = ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET", "AUTH_URL"]
     .filter((k) => !process.env[k]);
   record("env placeholders", missing.length ? `missing: ${missing.join(", ")}` : "none");
 
-  // 3. seed synthetic user/project/submission
   const user = await prisma.user.create({ data: {
     email: "e2e-maker@example.test", name: "E2E Maker", slackId: "U_E2E_TEST",
     hackatimeUid: "ht-e2e-maker",
@@ -46,10 +41,8 @@ async function main() {
   } });
   record("seed", `submission ${submission.id} created`);
 
-  // 4. R2 upload first: its URL becomes the required project thumbnail
   let thumbnailUrl: string | null = null;
   if (isR2Enabled()) {
-    // minimal valid 1x1 PNG, then reencode through the real pipeline
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
     try {
       thumbnailUrl = await storeImageUpload({ userId: "e2eusr", prefix: "thumbnails", body: png });
@@ -63,7 +56,6 @@ async function main() {
     record("r2.storeImageUpload", "SKIPPED: R2 not configured");
   }
 
-  // 5. Ari send (SDK signs; server-side only)
   if (getAriClient()) {
     if (thumbnailUrl) {
       await prisma.project.update({ where: { id: project.id }, data: { thumbnailUrl } });
@@ -90,9 +82,7 @@ async function main() {
     record("ari.ships.create", "SKIPPED: Ari not configured (placeholder credentials)");
   }
 
-  // 5. R2 upload + cleanup
   if (isR2Enabled()) {
-    // minimal valid 1x1 PNG, then reencode through the real pipeline
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
     try {
       const url = await storeImageUpload({ userId: "e2eusr", prefix: "thumbnails", body: png });
@@ -112,10 +102,8 @@ async function main() {
     record("r2.storeImageUpload", "SKIPPED: R2 not configured");
   }
 
-  // 6. full submit path requires auth/Hackatime; covered instead by unit tests
   record("submission action auth paths", "covered by unit tests (84 passing)");
 
-  // 7. cleanup: remove the probe thumbnail used for the Ari submission
   if (thumbnailUrl) {
     const key = new URL(thumbnailUrl).pathname.replace(/^\/+/, "");
     const { S3Client, DeleteObjectCommand } = await import("@aws-sdk/client-s3");

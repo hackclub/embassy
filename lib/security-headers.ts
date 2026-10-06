@@ -8,7 +8,6 @@ function httpsOrigin(value: string | undefined, allowPublicKey = false): string 
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.password || (!allowPublicKey && url.username)) return;
-    // Host-only: raw values can carry CSP delimiters.
     if (!/^[a-z0-9.-]+$/i.test(url.hostname)) return;
     return url.origin;
   } catch {
@@ -23,12 +22,12 @@ export function contentSecurityPolicy(nonce: string, isDev: boolean, origins: Cs
     default-src 'self';
     script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""};
     style-src 'self' 'unsafe-inline';
-    img-src 'self' blob: data: https://*.hackclub.com https://*.hackclub-assets.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com${imageOrigin ? ` ${imageOrigin}` : ""};
+    img-src 'self' blob: data: https://*.hackclub.com https://*.hackclub-assets.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://authjs.dev${imageOrigin ? ` ${imageOrigin}` : ""};
     connect-src 'self'${sentryOrigin ? ` ${sentryOrigin}` : ""}${isDev ? " ws: wss:" : ""};
     font-src 'self';
     object-src 'none';
     base-uri 'self';
-    form-action 'self';
+    form-action 'self' https://auth.hackclub.com;
     frame-ancestors 'none';
   `.replace(/\s{2,}/g, " ").trim();
 }

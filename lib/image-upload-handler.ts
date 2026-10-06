@@ -1,4 +1,10 @@
-import { readImageBody, type UploadPrefix } from "./image-upload";
+import {
+  readImageBody,
+  isUploadPrefix,
+  type UploadPrefix,
+} from "./image-upload";
+import { getBaseUrl } from "./hackatime";
+import { isSameOrigin } from "./same-origin";
 
 type Quota = { allowed: boolean; degraded?: boolean; resetTime?: number };
 export type UploadDependencies = {
@@ -22,15 +28,14 @@ function quotaResponse(quota: Quota): Response | null {
 }
 
 export async function handleImageUpload(request: Request, deps: UploadDependencies): Promise<Response> {
-  const origin = request.headers.get("origin");
-  if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") {
+  if (!isSameOrigin(request, getBaseUrl())) {
     return error("Cross-origin uploads are not allowed.", 403);
   }
   const user = await deps.getUser();
   if (!user) return error("Unauthorized", 401);
   if (!deps.isEnabled()) return error("Image uploads are not configured.", 503);
   const prefix = request.headers.get("x-upload-prefix");
-  if (request.headers.get("content-type") !== "application/octet-stream" || (prefix !== "journals" && prefix !== "thumbnails")) {
+  if (request.headers.get("content-type") !== "application/octet-stream" || !isUploadPrefix(prefix)) {
     return error("Invalid upload request.", 400);
   }
   try {

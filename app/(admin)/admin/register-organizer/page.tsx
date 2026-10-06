@@ -1,15 +1,10 @@
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
-import { redirect } from "next/navigation";
+import { requireAdminPage } from "@/lib/guards";
 import PageHeader from "@/components/console/page-header";
 import Section from "@/components/console/section";
 import AddOrganizerForm from "../AddOrganizerForm";
 
 export default async function AdminRegisterOrganizerPage() {
-  const user = await getCurrentUserWithRole();
-
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
+  const user = await requireAdminPage();
 
   return (
     <>

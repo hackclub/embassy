@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { getCurrentUserWithRole, hasRole, orgScopeForActor, orgScopeWhere } from "@/lib/org";
+import { requireAdminPage } from "@/lib/guards";
 import { redirect } from "next/navigation";
 import { AlertTriangleIcon } from "lucide-react";
 import PageHeader from "@/components/console/page-header";
@@ -14,15 +15,11 @@ export default async function AdminOrderStatePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
+  const user = await requireAdminPage();
   const { id } = await params;
 
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
-
-  const order = await prisma.passportOrder.findUnique({
-    where: { id },
+  const order = await prisma.passportOrder.findFirst({
+    where: { id, ...orgScopeWhere(await orgScopeForActor(user)) },
     select: { id: true, currentState: true, status: true },
   });
 
@@ -42,10 +39,10 @@ export default async function AdminOrderStatePage({
       />
 
       {isTerminal && (
-        <Alert className="mb-6 border-amber-300 bg-amber-50 text-amber-950">
-          <AlertTriangleIcon className="text-amber-600" />
+        <Alert className="mb-6 border-govuk-black bg-govuk-yellow text-govuk-black">
+          <AlertTriangleIcon />
           <AlertTitle>This order is already delivered</AlertTitle>
-          <AlertDescription>
+          <AlertDescription className="text-govuk-black">
             Updating the state will move it back into the pipeline and notify
             anyone watching the tracking page.
           </AlertDescription>

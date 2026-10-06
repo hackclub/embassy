@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-/** Structural shape of one row from /api/lapse/timelapses (a Lapse timelapse). */
 export type LapsePickerItem = {
   id: string;
   title: string;
@@ -11,10 +10,8 @@ export type LapsePickerItem = {
   duration: number;
 };
 
-/** An already-attached lapse, from a saved entry's frozen evidence. */
 export type LapseSelection = { id: string; title: string };
 
-/** One page from the Lapse API, normalised away from HTTP status codes. */
 type LapsePage =
   | { kind: "ok"; items: LapsePickerItem[]; nextCursor: string | null }
   | { kind: "error"; message: string }
@@ -37,23 +34,15 @@ export default function LapsePicker({
 }: {
   fieldName?: string;
   initialItems?: LapseSelection[];
-  /** IDs already attached to other journals — shown but not selectable. */
   takenIds?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<LapsePickerItem[]>([]);
-  // Seeded with what the entry already has, so editing never silently drops
-  // attachments the maker never touched.
   const [selected, setSelected] = useState<LapseSelection[]>(initialItems);
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "unlinked" | "unconfigured">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  /**
-   * I/O only — no state. Keeping the fetch separate from the state it produces
-   * is what lets the open-effect and the click handlers share one code path
-   * without the effect setting state synchronously.
-   */
   async function fetchPage(nextCursor?: string): Promise<LapsePage> {
     const url = nextCursor
       ? `/api/lapse/timelapses?cursor=${encodeURIComponent(nextCursor)}`
@@ -95,7 +84,6 @@ export default function LapsePicker({
     setError(null);
   }
 
-  /** User-initiated fetch: the click already announced the loading state. */
   async function load(nextCursor?: string) {
     try {
       applyPage(await fetchPage(nextCursor), nextCursor);
@@ -106,8 +94,6 @@ export default function LapsePicker({
   }
 
   useEffect(() => {
-    // The toggle parks us in "loading" before flipping `open`, so this is the
-    // single place the first page is fetched.
     if (!open || items.length > 0 || status !== "loading") return;
     let cancelled = false;
     void (async () => {
@@ -168,7 +154,7 @@ export default function LapsePicker({
         <div className="jrnl-lapse-panel" role="dialog" aria-label="Attach lapses">
           {status === "unconfigured" ? (
             <p className="jrnl-lapse-note">
-              Lapse linking is not set up in this environment yet — attach a lapse once the
+              Lapse linking is not set up in this environment yet. Attach a lapse once the
               keys are configured.
             </p>
           ) : status === "unlinked" ? (
@@ -195,7 +181,7 @@ export default function LapsePicker({
             <p className="jrnl-lapse-note">Loading your lapses…</p>
           ) : items.length === 0 ? (
             <p className="jrnl-lapse-note">
-              No published lapses yet — record one in Lapse, then come back.
+              No published lapses yet. Record one in Lapse, then come back.
             </p>
           ) : (
             <>
@@ -211,7 +197,9 @@ export default function LapsePicker({
                         aria-pressed={active}
                         disabled={isTaken}
                         title={isTaken ? "Already attached to another journal" : undefined}
-                        className={active ? "jrnl-lapse-card jrnl-lapse-card--on" : "jrnl-lapse-card"}
+                        className={
+                          active ? "jrnl-lapse-card jrnl-lapse-card--on" : "jrnl-lapse-card"
+                        }
                         style={isTaken ? { opacity: 0.45 } : undefined}
                       >
                         {item.thumbnailUrl ? (

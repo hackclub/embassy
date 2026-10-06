@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/org";
 import { getBaseUrl, unlinkUser } from "@/lib/lapse";
+import { isSameOrigin } from "@/lib/same-origin";
+import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") {
+  if (!isSameOrigin(request, getBaseUrl())) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  const rl = await rateLimit(request, RATE_LIMITS.auth);
+  if (!rl.allowed) {
+    return createRateLimitResponse(rl, "Too many requests. Try again in a few minutes.");
+  }
+
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.redirect(

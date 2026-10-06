@@ -24,9 +24,8 @@ export default function SelectField({
   className?: string;
   "aria-label"?: string;
 }) {
-  const [value, setValue] = useState<string>(
-    defaultValue ?? options[0]?.value ?? "",
-  );
+  const [override, setOverride] = useState<string | null>(null);
+  const value = override ?? defaultValue ?? options[0]?.value ?? "";
 
   const items = options.reduce<Record<string, React.ReactNode>>((acc, opt) => {
     acc[opt.value] = opt.label;
@@ -40,7 +39,7 @@ export default function SelectField({
         value={value}
         onValueChange={(next) => {
           if (next === null) return;
-          setValue(next);
+          setOverride(next);
           onChange?.(next);
         }}
       >

@@ -9,7 +9,6 @@ import {
   type ComponentPropsWithRef,
 } from "react";
 
-/** Keeps native textarea behavior while fitting both typed and loaded content. */
 export default function AutoGrowTextarea({
   ref,
   onInput,
@@ -23,7 +22,6 @@ export default function AutoGrowTextarea({
     const area = areaRef.current;
     if (!area || !area.getClientRects().length) return;
     const computed = getComputedStyle(area);
-    // Reset first so deleting text can shrink the field back to its rows/min-height.
     area.style.height = "auto";
     const padding = parseFloat(computed.paddingTop) + parseFloat(computed.paddingBottom);
     const border = parseFloat(computed.borderTopWidth) + parseFloat(computed.borderBottomWidth);
@@ -33,7 +31,6 @@ export default function AutoGrowTextarea({
     area.style.height = `${Math.ceil(height)}px`;
   }, []);
 
-  // Covers controlled updates, including programmatic markdown insertion.
   useLayoutEffect(resize);
 
   useEffect(() => {

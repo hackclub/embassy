@@ -1,21 +1,8 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { safeNext } from "@/lib/safe-next";
 import WelcomeForm from "./WelcomeForm";
-
-/** Same-origin paths only — never bounce to //evil or back onto /welcome. */
-function safeNext(raw: string | undefined): string {
-  if (
-    raw &&
-    raw.startsWith("/") &&
-    !raw.startsWith("//") &&
-    raw !== "/welcome" &&
-    !raw.startsWith("/welcome?")
-  ) {
-    return raw;
-  }
-  return "/me";
-}
 
 export default async function WelcomePage({
   searchParams,
@@ -25,8 +12,6 @@ export default async function WelcomePage({
   const session = await auth();
   if (!session?.user) redirect("/api/auth/signin?callbackUrl=%2Fwelcome");
   const next = safeNext((await searchParams).next);
-  // Stale-cookie case: the answer is already stored (another tab, a failed
-  // session refresh), so there is nothing to ask — move along.
   const row = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: { discoverySource: true },
@@ -34,7 +19,7 @@ export default async function WelcomePage({
   if (row?.discoverySource) redirect(next);
 
   return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col justify-center px-6 py-16">
+    <div className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col justify-center px-6 py-16">
       <p className="font-inconsolata text-sm font-bold uppercase tracking-[0.2em] text-pix-purple">
         One quick question
       </p>
@@ -42,10 +27,9 @@ export default async function WelcomePage({
         How did you discover Embassy?
       </h1>
       <p className="mt-3 text-sm text-black/60">
-        Asked once — never again. It helps us understand where makers come
-        from.
+        One question, once. It helps us understand our users.
       </p>
       <WelcomeForm next={next} />
-    </main>
+    </div>
   );
 }

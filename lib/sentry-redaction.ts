@@ -8,7 +8,6 @@ function decode(value: string): string {
       if (next === value) break;
       value = next;
     } catch {
-      // Malformed escapes are not a reason to pass a raw credential through.
       return REDACTED;
     }
   }
@@ -27,7 +26,6 @@ export function redactTelemetryUrl(value: string): string {
       .replace(/[\w.+-]+@[\w.-]+/g, REDACTED)
       .replace(/\b[a-f\d]{64}\b/gi, REDACTED)
       .replace(/\bwom_[\w-]+/gi, REDACTED);
-    // Drop userinfo, query and hash.
     return `${absolute ? `${url.protocol}//${url.host}` : networkRelative ? `//${url.host}` : ""}${path}`;
   } catch {
     return REDACTED;
@@ -53,7 +51,6 @@ export function redactTelemetry<T>(input: T): T {
   function visit(value: unknown, key = "", parentKey = "", depth = 0): unknown {
     if (depth > 20) return REDACTED;
     if (sensitiveKey.test(key) || (parentKey === "request" && key === "data")) return REDACTED;
-    // Headers can contain custom credentials under arbitrary names. Keep none.
     if (key.toLowerCase() === "headers") return {};
     if (typeof value === "string") {
       if (/url|uri|^from$|^to$|^filename$|^abs_path$|^path$/i.test(key)) return redactTelemetryUrl(value);
@@ -67,7 +64,6 @@ export function redactTelemetry<T>(input: T): T {
       const result: Record<string, unknown> = {};
       for (const [childKey, child] of Object.entries(value)) {
         if (key === "user" && !["id", "role"].includes(childKey)) continue;
-        // Avoid prototype setters while copying untrusted payload keys.
         Object.defineProperty(result, childKey, {
           value: visit(child, childKey, key, depth + 1), enumerable: true, writable: true, configurable: true,
         });

@@ -24,6 +24,7 @@ const SECTION_LABELS: Record<string, string> = {
   roles: "Roles",
   "create-order": "Create passport order",
   "register-organizer": "Register organizer",
+  fulfillment: "Fulfillment",
   edit: "Edit",
   state: "Update state",
 };

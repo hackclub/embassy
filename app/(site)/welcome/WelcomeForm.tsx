@@ -20,6 +20,8 @@ function Form({ next }: { next: string }) {
     FormData
   >(saveDiscoveryAction, undefined);
   const [source, setSource] = useState<DiscoverySource | null>(null);
+  const [advancing, setAdvancing] = useState(false);
+  const [advanceError, setAdvanceError] = useState<string | null>(null);
   const { update } = useSession();
   const router = useRouter();
   const advanced = useRef(false);
@@ -27,12 +29,24 @@ function Form({ next }: { next: string }) {
   useEffect(() => {
     if (state?.ok && !advanced.current) {
       advanced.current = true;
-      // The session cookie still carries discoverySource: null. update()
-      // triggers the jwt callback, which re-reads the row and re-issues the
-      // cookie — only then does the proxy gate let us through to `next`.
+      setAdvancing(true);
       update()
-        .catch(() => undefined)
-        .finally(() => router.push(next));
+        .then((session) => {
+          if (!session) {
+            setAdvanceError(
+              "Your answer is saved, but your sign-in would not refresh. Reload the page to carry on.",
+            );
+            setAdvancing(false);
+            return;
+          }
+          router.push(next);
+        })
+        .catch(() => {
+          setAdvanceError(
+            "Your answer is saved, but your sign-in would not refresh. Reload the page to carry on.",
+          );
+          setAdvancing(false);
+        });
     }
   }, [state, update, router, next]);
 
@@ -94,20 +108,26 @@ function Form({ next }: { next: string }) {
         </p>
       )}
 
+      {advanceError && (
+        <p role="alert" className="text-sm font-bold text-pix-magenta">
+          {advanceError}
+        </p>
+      )}
+
       <button
         type="submit"
-        disabled={pending || !source}
+        disabled={pending || advancing || !source}
         className="gl-btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {pending ? "Saving…" : "Continue"}
+        {pending ? "Saving…" : advancing ? "Moving on…" : "Continue"}
       </button>
     </form>
   );
 }
 
 export default function WelcomeForm({ next }: { next: string }) {
-  // Scoped here rather than the site layout: this is the only surface that
-  // needs a live session client-side (to refresh the cookie after answering).
+  // Scoped here rather than the site layout: this is the only surface needing a
+  // live session client-side, to refresh the cookie after answering.
   return (
     <SessionProvider>
       <Form next={next} />

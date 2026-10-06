@@ -37,12 +37,84 @@ const STATE_OPTIONS = [
   { value: "ERROR", label: "Error" },
 ];
 
+const dateFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+function dateLabel(d: string) {
+  return dateFormatter.format(new Date(d));
+}
+
+const COLUMNS = [
+  {
+    key: "createdAt",
+    header: "When",
+    sortable: true,
+    className: "whitespace-nowrap",
+    render: (o: OrderRow) => dateLabel(o.createdAt),
+  },
+  {
+    key: "recipientName",
+    header: "Recipient",
+    sortable: true,
+    render: (o: OrderRow) => (
+      <Link
+        href={`/admin/orders/${o.id}`}
+        className="font-medium underline-offset-4 hover:underline"
+      >
+        {o.recipientName ?? "Unnamed"}
+      </Link>
+    ),
+  },
+  {
+    key: "recipientEmail",
+    header: "Email",
+    sortable: true,
+    className: "max-w-56",
+    render: (o: OrderRow) => (
+      <span
+        className="block max-w-56 truncate text-sm text-muted-foreground"
+        title={o.recipientEmail ?? undefined}
+      >
+        {o.recipientEmail ?? "Not set"}
+      </span>
+    ),
+  },
+  {
+    key: "ysws",
+    header: "YSWS",
+    sortable: true,
+    getSortValue: (o: OrderRow) => o.ysws?.name ?? o.org.name,
+    render: (o: OrderRow) => o.ysws?.name ?? o.org.name,
+  },
+  {
+    key: "currentState",
+    header: "State",
+    sortable: true,
+    render: (o: OrderRow) => (
+      <StatusBadge variant={mapOrderStateToVariant(o.currentState)} />
+    ),
+  },
+  {
+    key: "status",
+    header: "Fulfillment",
+    sortable: true,
+    render: (o: OrderRow) => (
+      <StatusBadge variant={mapFulfillmentStatusToVariant(o.status)} />
+    ),
+  },
+];
+
 export default function AdminOrdersClient({
   initialOrders,
   initialYswses,
+  canViewPII,
 }: {
   initialOrders: OrderRow[];
   initialYswses: { id: string; name: string }[];
+  canViewPII: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -52,6 +124,8 @@ export default function AdminOrdersClient({
 
   const filteredOrders = useMemo(() => {
     return initialOrders.filter((o) => {
+      // `recipientName` is null unless the caller is a superadmin, so this arm is
+      // inert for an admin and email/order-ID search still works.
       const name = (o.recipientName ?? "").toLowerCase();
       const email = (o.recipientEmail ?? "").toLowerCase();
       const id = o.id.toLowerCase();
@@ -101,14 +175,6 @@ export default function AdminOrdersClient({
     setNeedsAttentionFilter(false);
   };
 
-  function dateLabel(d: string) {
-    return new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).format(new Date(d));
-  }
-
   const stateSelectOptions = [
     { value: "needs-attention", label: "Needs attention" },
     ...STATE_OPTIONS,
@@ -133,7 +199,7 @@ export default function AdminOrdersClient({
             key: "search",
             label: "Search",
             type: "search",
-            placeholder: "Name, email, order ID",
+            placeholder: canViewPII ? "Name, email, order ID" : "Email or order ID",
           },
           {
             key: "status",
@@ -170,65 +236,7 @@ export default function AdminOrdersClient({
       />
 
       <DataTable
-        columns={[
-          {
-            key: "createdAt",
-            header: "When",
-            sortable: true,
-            className: "whitespace-nowrap",
-            render: (o: OrderRow) => dateLabel(o.createdAt),
-          },
-          {
-            key: "recipientName",
-            header: "Recipient",
-            sortable: true,
-            render: (o: OrderRow) => (
-              <Link
-                href={`/admin/orders/${o.id}`}
-                className="font-medium underline-offset-4 hover:underline"
-              >
-                {o.recipientName ?? "Unnamed"}
-              </Link>
-            ),
-          },
-          {
-            key: "recipientEmail",
-            header: "Email",
-            sortable: true,
-            className: "max-w-56",
-            render: (o: OrderRow) => (
-              <span
-                className="block max-w-56 truncate text-sm text-muted-foreground"
-                title={o.recipientEmail ?? undefined}
-              >
-                {o.recipientEmail ?? "—"}
-              </span>
-            ),
-          },
-          {
-            key: "ysws",
-            header: "YSWS",
-            sortable: true,
-            getSortValue: (o: OrderRow) => o.ysws?.name ?? o.org.name,
-            render: (o: OrderRow) => o.ysws?.name ?? o.org.name,
-          },
-          {
-            key: "currentState",
-            header: "State",
-            sortable: true,
-            render: (o: OrderRow) => (
-              <StatusBadge variant={mapOrderStateToVariant(o.currentState)} />
-            ),
-          },
-          {
-            key: "status",
-            header: "Fulfillment",
-            sortable: true,
-            render: (o: OrderRow) => (
-              <StatusBadge variant={mapFulfillmentStatusToVariant(o.status)} />
-            ),
-          },
-        ]}
+        columns={COLUMNS}
         data={filteredOrders}
         rowKey="id"
         emptyMessage="No orders found."

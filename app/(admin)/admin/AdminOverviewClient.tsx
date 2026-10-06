@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRightIcon } from "lucide-react";
 import DataTable from "@/components/console/data-table";
 import FilterBar from "@/components/console/filter-bar";
+import PageHeader from "@/components/console/page-header";
 import StatusBadge from "@/components/console/status-badge";
 import { mapOrderStateToVariant } from "@/components/console/status-variant";
 import {
@@ -83,6 +84,11 @@ export default function AdminOverviewClient({
 
   return (
     <div className="space-y-6">
+      <PageHeader
+        className="mb-0"
+        title="Overview"
+        description="Passport orders across every organisation you can see."
+      />
       <div className="ml-1 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 sm:ml-2">
         {statCards.map((card) => (
           <Card key={card.label} className="gap-0 py-4">

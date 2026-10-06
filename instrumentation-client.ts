@@ -2,9 +2,6 @@ import * as Sentry from "@sentry/nextjs";
 import { hasAnalyticsConsent } from "./lib/analytics-consent";
 import { redactTelemetry } from "./lib/sentry-redaction";
 
-// Browser tracing only runs after the visitor accepts the analytics cookie
-// banner. Without consent, Sentry stays initialized-but-disabled (enabled:false)
-// so nothing is collected or sent. (security.md #16)
 const consented = hasAnalyticsConsent();
 
 Sentry.init({

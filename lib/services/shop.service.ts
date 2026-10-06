@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
+import { auditLog } from "@/lib/audit";
 import { spendCredits } from "./credits.service";
+import type { CreditActor } from "./credits.service";
+
+const PASSPORT_CATEGORY = "passport";
 
 export class ShopError extends Error {
   code: string;
@@ -16,7 +20,6 @@ export interface BuyItemResult {
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
-// per-user advisory lock; call before any read-then-write check
 export async function lockUserPurchases(tx: Tx, userId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`embassy:buy:${userId}`}))`;
 }
@@ -101,13 +104,16 @@ export async function buyItemInTx(
         amount: total,
         shopOrderId: order.id,
         description: description ?? `Bought ${quantity} × ${item.name}`,
+        actor: { id: userId, actorType: "RECIPIENT" },
+        itemId: item.id,
+        itemName: item.name,
+        quantity,
       },
       tx,
     );
   }
 
   if (item.stock !== null && item.stock >= 0) {
-    // conditional decrement, stock can't go negative
     const decremented = await tx.shopItem.updateMany({
       where: { id: item.id, stock: { gte: quantity } },
       data: { stock: { decrement: quantity } },
@@ -120,7 +126,6 @@ export async function buyItemInTx(
   return { orderId: order.id, newBalance };
 }
 
-// prefer buyItemInTx inside a transaction; this opens its own
 export async function buyItem(
   userId: string,
   itemId: string,
@@ -132,21 +137,38 @@ export async function buyItem(
   );
 }
 
-export async function refundOrder(orderId: string): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+export interface RefundOrderResult {
+  creditsRefunded: number;
+}
+
+export async function refundOrder(
+  orderId: string,
+  actor: CreditActor,
+): Promise<RefundOrderResult> {
+  return prisma.$transaction(async (tx) => {
     const order = await tx.shopOrder.findUnique({
       where: { id: orderId },
       include: { item: true },
     });
     if (!order) throw new ShopError("not_found", "Order not found.");
 
-    // claim the cancellation so concurrent refunds can't both pay
     const claimed = await tx.shopOrder.updateMany({
-      where: { id: orderId, status: { not: "CANCELLED" } },
+      where: { id: orderId, status: "PENDING" },
       data: { status: "CANCELLED" },
     });
     if (claimed.count === 0) {
-      throw new ShopError("already_cancelled", "Order is already cancelled.");
+      const current = await tx.shopOrder.findUnique({
+        where: { id: orderId },
+        select: { status: true },
+      });
+      if (current?.status === "CANCELLED") {
+        throw new ShopError("already_cancelled", "Order is already cancelled.");
+      }
+      throw new ShopError(
+        "not_refundable",
+        "This order was already fulfilled, so it can no longer be refunded. " +
+          "Return the prize through the order flow instead.",
+      );
     }
 
     if (order.creditsSpent > 0) {
@@ -160,10 +182,35 @@ export async function refundOrder(orderId: string): Promise<void> {
         },
       });
 
-      await tx.user.update({
+      const refunded = await tx.user.update({
         where: { id: order.userId },
         data: { creditsBalance: { increment: order.creditsSpent } },
+        select: { creditsBalance: true },
       });
+
+      await auditLog(
+        {
+          entityType: "ShopOrder",
+          entityId: order.id,
+          action: "CREDITS_REFUNDED",
+          actor: actor.id,
+          actorType: actor.actorType,
+          beforeValue: { status: "PENDING", creditsSpent: order.creditsSpent },
+          afterValue: {
+            status: "CANCELLED",
+            amount: order.creditsSpent,
+            balanceBefore: refunded.creditsBalance - order.creditsSpent,
+            balanceAfter: refunded.creditsBalance,
+            userId: order.userId,
+            itemId: order.itemId,
+            quantity: order.quantity,
+          },
+          description:
+            `Refunded ${order.creditsSpent} credits for cancelled order ` +
+            `"${order.item.name}"`,
+        },
+        tx,
+      );
     }
 
     if (order.item.stock !== null && order.item.stock >= 0) {
@@ -172,5 +219,20 @@ export async function refundOrder(orderId: string): Promise<void> {
         data: { stock: { increment: order.quantity } },
       });
     }
+
+    if (order.item.category === PASSPORT_CATEGORY) {
+      await tx.passportOrder.updateMany({
+        where: {
+          shopOrderId: order.id,
+          currentState: { notIn: ["DELIVERED", "CANCELLED", "ERROR"] },
+        },
+        data: {
+          currentState: "CANCELLED",
+          note: "Cancelled and refunded from the Embassy shop.",
+        },
+      });
+    }
+
+    return { creditsRefunded: order.creditsSpent };
   });
 }

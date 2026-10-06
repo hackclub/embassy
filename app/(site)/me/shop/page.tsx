@@ -1,41 +1,84 @@
-import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { getBalance } from "@/lib/services/credits.service";
 import { revealRecipientToken } from "@/lib/recipient-token";
+import { decryptPIIFields } from "@/lib/encryption";
 import type { StatusVariant } from "@/app/components/status-variant";
 import { mapOrderStateToVariant } from "@/app/components/status-variant";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import MeTabs from "../MeTabs";
-import BuyItemForm from "./BuyItemForm";
+import ShopItemCard, { type ShopItem } from "./ShopItemCard";
+import type { MakerAddress } from "./BuyItemForm";
+import { stamps } from "./stamps";
+
+type AddressRow = {
+  addressLine1: string | null;
+  addressLine2: string | null;
+  addressCity: string | null;
+  addressState: string | null;
+  addressPostal: string | null;
+  addressCountry: string | null;
+};
+
+const ADDRESS_FIELDS = [
+  "addressLine1",
+  "addressLine2",
+  "addressCity",
+  "addressState",
+  "addressPostal",
+  "addressCountry",
+] as const satisfies readonly (keyof AddressRow)[];
+
+async function makerAddress(row: AddressRow | null): Promise<MakerAddress | null> {
+  if (!row?.addressLine1) return null;
+  const open = await decryptPIIFields<AddressRow>(row, ADDRESS_FIELDS);
+  return {
+    line1: open.addressLine1,
+    line2: open.addressLine2,
+    city: open.addressCity,
+    state: open.addressState,
+    postal: open.addressPostal,
+    country: open.addressCountry,
+  };
+}
 
 const ACTIVE_STATES = ["DELIVERED", "CANCELLED", "ERROR"];
 
-function PixStatusBadge({ variant }: { variant: StatusVariant }) {
-  const cls = ["delivered", "active"].includes(variant)
-    ? "border-pix-yellow text-pix-yellow"
-    : ["cancelled", "error", "inactive"].includes(variant)
-      ? "border-pix-magenta text-pix-magenta"
-      : ["in-progress", "ready", "pending", "awaiting"].includes(variant)
-        ? "border-pix-lilac text-pix-lilac"
-        : "border-pix-ink/40 text-pix-ink/50";
-  const labels: Record<StatusVariant, string> = {
-    awaiting: "Awaiting details",
-    "in-progress": "In progress",
-    ready: "Ready",
-    transit: "In transit",
-    delivered: "Delivered",
-    cancelled: "Cancelled",
-    error: "Error",
-    pending: "Pending",
-    active: "Active",
-    inactive: "Inactive",
-    default: "Unknown",
-  };
+const ORDER_LABELS: Record<StatusVariant, string> = {
+  awaiting: "Awaiting details",
+  "in-progress": "In progress",
+  ready: "Ready",
+  transit: "In transit",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  error: "Error",
+  pending: "Pending",
+  active: "Active",
+  inactive: "Inactive",
+  default: "Unknown",
+};
+
+const ORDER_BADGES: Record<StatusVariant, string> = {
+  awaiting: "border-govuk-blue text-govuk-blue",
+  "in-progress": "border-govuk-blue text-govuk-blue",
+  ready: "border-govuk-blue text-govuk-blue",
+  pending: "border-govuk-blue text-govuk-blue",
+  delivered: "border-govuk-green bg-govuk-green text-govuk-white",
+  active: "border-govuk-green bg-govuk-green text-govuk-white",
+  cancelled: "border-govuk-red text-govuk-red",
+  error: "border-govuk-red text-govuk-red",
+  inactive: "border-govuk-red text-govuk-red",
+  transit: "border-govuk-grey-4 text-govuk-grey-4",
+  default: "border-govuk-grey-4 text-govuk-grey-4",
+};
+
+function OrderStatusBadge({ variant }: { variant: StatusVariant }) {
   return (
-    <span className={`pix-tag whitespace-nowrap text-xs ${cls}`}>
-      {labels[variant]}
-    </span>
+    <Badge variant="outline" className={ORDER_BADGES[variant]}>
+      {ORDER_LABELS[variant]}
+    </Badge>
   );
 }
 
@@ -44,7 +87,7 @@ type BannerVariant = "success" | "warning" | "error";
 const BANNER_MESSAGES: Record<string, { title: string; text: string; variant: BannerVariant }> = {
   linked: {
     title: "Hackatime linked",
-    text: "Your Hackatime account is now connected. Your credits are ready to spend here.",
+    text: "Your Hackatime account is now connected. Your stamps are ready to spend here.",
     variant: "success",
   },
   denied: {
@@ -82,7 +125,7 @@ export default async function ShopPage({
   const { hackatime } = await searchParams;
   const banner = hackatime ? BANNER_MESSAGES[hackatime] : undefined;
 
-  const [items, balance, orderRows, ownedByItem] = await Promise.all([
+  const [items, balance, orderRows, ownedByItem, addressRow] = await Promise.all([
     prisma.shopItem.findMany({
       where: { isActive: true },
       orderBy: { createdAt: "asc" },
@@ -98,7 +141,20 @@ export default async function ShopPage({
       where: { userId: user.id, status: { not: "CANCELLED" } },
       _sum: { quantity: true },
     }),
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        addressLine1: true,
+        addressLine2: true,
+        addressCity: true,
+        addressState: true,
+        addressPostal: true,
+        addressCountry: true,
+      },
+    }),
   ]);
+
+  const address = await makerAddress(addressRow);
 
   const orders = await Promise.all(
     orderRows.map(async (o) => ({
@@ -116,107 +172,57 @@ export default async function ShopPage({
       <MeTabs tone="cream" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-pixel-hackers text-3xl leading-tight text-black sm:text-4xl">
+          <h1 className="font-hc text-3xl leading-tight text-govuk-black sm:text-4xl">
             Shop
           </h1>
-          <p className="mt-2 text-sm text-black/60">
-            Spend your credits on real things.
+          <p className="mt-2 text-sm text-govuk-text-muted">
+            Spend your stamps on real things.
           </p>
         </div>
-        <p className="font-inconsolata text-lg font-bold uppercase text-[#006B3F]">
-          ⛁ {balance} credits
+        <p className="text-lg font-bold text-govuk-green">
+          {balance} {stamps(balance)}
         </p>
       </div>
 
       {banner && (
         <div
-          className={`mb-6 border-2 bg-white/60 px-4 py-3 ${
-            banner.variant === "success"
-              ? "border-pix-yellow"
-              : banner.variant === "warning"
-                ? "border-pix-lilac"
-                : "border-pix-magenta"
-          }`}
-          role="alert"
+          className={`govuk-notification-banner govuk-notification-banner--${banner.variant}`}
+          role="status"
         >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-black">
-            {banner.title}
-          </p>
-          <p className="text-sm text-black/80">{banner.text}</p>
+          <p className="text-base font-bold text-govuk-black">{banner.title}</p>
+          <p className="mt-1 text-sm text-govuk-black">{banner.text}</p>
         </div>
       )}
 
       {items.length === 0 ? (
-        <div className="border-2 border-dashed border-black/25 bg-white/60 py-12 text-center">
-          <p className="text-black/60">
-            uh this seems empty
-          </p>
-        </div>
+        <Card variant="square" className="py-12 text-center">
+          <CardContent>
+            <p className="text-govuk-text-muted">There are no items in the shop yet.</p>
+          </CardContent>
+        </Card>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-12">
           {items.map((item) => {
-            const inStock = item.stock === null || item.stock < 0 || item.stock > 0;
-            const soldOut = item.stock !== null && item.stock >= 0 && item.stock <= 0;
-            const owned = ownedMap.get(item.id) ?? 0;
+            const card: ShopItem = {
+              id: item.id,
+              name: item.name,
+              description: item.description,
+              imageUrl: item.imageUrl,
+              price: item.price,
+              stock: item.stock,
+              maxPerUser: item.maxPerUser,
+              owned: ownedMap.get(item.id) ?? 0,
+              inStock: item.stock === null || item.stock < 0 || item.stock > 0,
+              requiresPassport: item.category === "passport",
+              hasActiveOrder: item.category === "passport" && hasActiveOrder,
+            };
             return (
-              <div key={item.id} className="pix-card flex flex-col p-5">
-                <div className="mb-3 aspect-4/3 overflow-hidden border-2 border-pix-ink/15 bg-pix-ink/5">
-                  {item.imageUrl ? (
-                    <Image
-                      src={item.imageUrl}
-                      alt={item.name}
-                      width={400}
-                      height={300}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                        imageRendering: "pixelated",
-                      }}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center font-inconsolata text-sm font-bold text-pix-ink/40">
-                      {item.name}
-                    </div>
-                  )}
-                </div>
-                <h2 className="font-inconsolata mb-1 text-lg font-bold text-pix-ink">
-                  {item.name}
-                </h2>
-                {item.description && (
-                  <p className="mb-2 text-sm leading-relaxed text-pix-ink/55">
-                    {item.description}
-                  </p>
-                )}
-                <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-inconsolata font-bold text-pix-yellow">
-                    {item.price} credits
-                  </span>
-                  {soldOut ? (
-                    <span className="pix-tag border-pix-magenta text-pix-magenta">Sold out</span>
-                  ) : inStock ? (
-                    <span className="pix-tag border-pix-blue text-pix-blue">In stock</span>
-                  ) : null}
-                  {owned > 0 && (
-                    <span className="pix-tag border-pix-ink/40 text-pix-ink/50">
-                      You own {owned}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-auto">
-                  <BuyItemForm
-                    itemId={item.id}
-                    itemName={item.name}
-                    price={item.price}
-                    balance={balance}
-                    maxPerUser={item.maxPerUser}
-                    owned={owned}
-                    inStock={inStock}
-                    requiresPassport={item.category === "passport"}
-                    hasActiveOrder={item.category === "passport" && hasActiveOrder}
-                  />
-                </div>
-              </div>
+              <ShopItemCard
+                key={item.id}
+                item={card}
+                balance={balance}
+                address={address}
+              />
             );
           })}
         </div>
@@ -224,27 +230,27 @@ export default async function ShopPage({
 
       {orders.length > 0 && (
         <section className="mt-12">
-          <h2 className="mb-4 font-pixel-hackers text-2xl leading-tight text-black sm:text-3xl">
+          <h2 className="mb-4 text-2xl font-bold leading-tight text-govuk-black">
             Your passport orders
           </h2>
           <ul role="list">
             {orders.map((order) => (
               <li
                 key={order.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-black/15 py-4 first:border-t"
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-govuk-grey-2 py-4 first:border-t"
               >
-                <span className="font-inconsolata text-sm text-black/50">
+                <span className="text-sm text-govuk-text-muted">
                   {new Intl.DateTimeFormat("en-GB", {
                     day: "numeric",
                     month: "short",
                     year: "numeric",
                   }).format(order.createdAt)}
                 </span>
-                <PixStatusBadge variant={mapOrderStateToVariant(order.currentState)} />
+                <OrderStatusBadge variant={mapOrderStateToVariant(order.currentState)} />
                 {order.trackHref && (
                   <Link
                     href={`/track/${order.trackHref}`}
-                    className="pix-link font-inconsolata text-sm font-bold uppercase"
+                    className="text-sm font-bold text-govuk-blue underline underline-offset-2 hover:text-govuk-blue-hover"
                   >
                     Track
                   </Link>

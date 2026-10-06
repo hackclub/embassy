@@ -1,10 +1,11 @@
-// Server-only: writes ACCEPTED finals to the YSWS Project Submission table.
-// A human-run automation forwards them to Unified; Embassy never sets the
-// Submit checkbox or the bridge-owned columns.
-
 import { prisma } from "@/lib/prisma";
-import { lapseLinksFromJournals } from "@/lib/ari";
-import { resolvePublicImageUrl } from "@/lib/r2-public-url";
+import { lapseLinksFromJournals } from "@/lib/lapse-links";
+import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
+import { fetchWithTimeout } from "@/lib/http";
+import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
+import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
+import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
+import { splitPreferredName } from "@/lib/split-preferred-name";
 
 const OPS_TABLE_ID = process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "tblIZnsWz1Tj07Nnv";
 
@@ -21,10 +22,199 @@ export function isUnifiedEnabled(): boolean {
 }
 
 export function calculateAge(birthdate: Date, now = new Date()): number {
-  let age = now.getFullYear() - birthdate.getFullYear();
-  const m = now.getMonth() - birthdate.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < birthdate.getDate())) age -= 1;
+  let age = now.getUTCFullYear() - birthdate.getUTCFullYear();
+  const m = now.getUTCMonth() - birthdate.getUTCMonth();
+  if (m < 0 || (m === 0 && now.getUTCDate() < birthdate.getUTCDate())) age -= 1;
   return age;
+}
+
+const BLANK_STRINGS = new Set(["null", "undefined", "nan", "n/a"]);
+
+export function isBlank(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === "string") {
+    const t = value.trim().toLowerCase();
+    return t === "" || BLANK_STRINGS.has(t);
+  }
+  if (typeof value === "number") return Number.isNaN(value);
+  return false;
+}
+
+export function checkProjectUrl(
+  raw: string | null,
+  field: string,
+): { ok: true; url: string } | { ok: false; error: string } {
+  const trimmed = (raw ?? "").trim();
+  if (isBlank(trimmed)) return { ok: false, error: `${field} is required.` };
+  const scheme = trimmed.match(/^([a-z][a-z0-9+.-]*):/i);
+  const schemeName = scheme?.[1];
+  if (schemeName && !/^https?$/i.test(schemeName)) {
+    return {
+      ok: false,
+      error: `${field} must be a public http(s) URL, got "${schemeName}:".`,
+    };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(scheme ? trimmed : `https://${trimmed}`);
+  } catch {
+    return { ok: false, error: `${field} is not a valid URL: "${trimmed}".` };
+  }
+  if (parsed.username || parsed.password) {
+    return {
+      ok: false,
+      error: `${field} must not embed credentials ("user:password@"), got "${trimmed}". Post the URL without the login part.`,
+    };
+  }
+  if (!parsed.hostname.includes(".")) {
+    return { ok: false, error: `${field} needs a real domain, got "${trimmed}".` };
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!isPubliclyRoutableHost(host)) {
+    return {
+      ok: false,
+      error:
+        `${field} must be reachable from the public internet, but "${host}" is a private or ` +
+        `reserved address. A Unified reviewer cannot open it. If the project really is only on ` +
+        `your LAN, put it somewhere publicly reachable first.`,
+    };
+  }
+  return { ok: true, url: parsed.toString() };
+}
+
+export function isPubliclyRoutableHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h.endsWith(".localhost")) return false;
+  if (h === "::1" || h === "::" || h === "0.0.0.0") return false;
+  if (/^f[cd][0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h)) return false;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return false;
+
+  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    if (a === 10 || a === 127 || a === 0) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 192 && b === 0) return false;
+    if (a === 198 && (b === 18 || b === 19)) return false;
+    if (a >= 224) return false;
+    return true;
+  }
+  return h.includes(".");
+}
+
+const STILL_IMAGE_EXTENSIONS = new Set([
+  "webp",
+  "png",
+  "jpg",
+  "jpeg",
+  "avif",
+  "heic",
+  "heif",
+]);
+const REFUSED_SCREENSHOT_EXTENSIONS = new Set([
+  "gif",
+  "mp4",
+  "mov",
+  "webm",
+  "avi",
+  "m4v",
+  "mkv",
+]);
+
+const UPLOAD_HINT = `Upload it from the project's image picker (${UPLOAD_PREFIXES.join(", ")}).`;
+
+export function checkScreenshotUpload(
+  raw: string | null,
+): { ok: true; filename: string } | { ok: false; error: string } {
+  const trimmed = (raw ?? "").trim();
+  if (isBlank(trimmed)) return { ok: false, error: "Screenshot is required." };
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: `Screenshot is not a valid URL: "${trimmed}". ${UPLOAD_HINT}` };
+  }
+  if (parsed.protocol !== "https:") {
+    return {
+      ok: false,
+      error: `Screenshot must be an https URL, got "${parsed.protocol}" in "${trimmed}".`,
+    };
+  }
+  const base = imagePublicBase();
+  if (!base) {
+    return {
+      ok: false,
+      error:
+        "Screenshot cannot be verified: this deployment has no image host configured. Set R2_PUBLIC_URL (or AUTH_URL, which derives it) and re-run the push.",
+    };
+  }
+  let baseUrl: URL;
+  try {
+    baseUrl = new URL(base);
+  } catch {
+    return {
+      ok: false,
+      error: `Screenshot cannot be verified: the configured image host "${base}" is not a valid URL. Fix R2_PUBLIC_URL and re-run the push.`,
+    };
+  }
+  if (parsed.origin !== baseUrl.origin) {
+    return {
+      ok: false,
+      error: `Screenshot must be an image this program uploaded, but "${trimmed}" is hosted elsewhere (expected ${baseUrl.origin}). ${UPLOAD_HINT}`,
+    };
+  }
+  const basePath = baseUrl.pathname.replace(/\/+$/, "");
+  if (!parsed.pathname.startsWith(`${basePath}/`)) {
+    return {
+      ok: false,
+      error: `Screenshot must live under the image host's upload path (${basePath}/<prefix>/<user>/<file>), got "${trimmed}". ${UPLOAD_HINT}`,
+    };
+  }
+  const segments = parsed.pathname
+    .slice(basePath.length + 1)
+    .split("/")
+    .filter((segment) => segment.length > 0);
+  let decoded: string[];
+  try {
+    decoded = segments.map((segment) => decodeURIComponent(segment));
+  } catch {
+    return {
+      ok: false,
+      error: `Screenshot URL has an undecodable path: "${trimmed}". ${UPLOAD_HINT}`,
+    };
+  }
+  if (decoded.length !== 3 || !isUploadPrefix(decoded[0])) {
+    return {
+      ok: false,
+      error: `Screenshot must be an Embassy upload (${UPLOAD_PREFIXES.join("/")}/<user>/<file>), got "${trimmed}". ${UPLOAD_HINT}`,
+    };
+  }
+  const filename = decoded[2]!;
+  const dot = filename.lastIndexOf(".");
+  if (dot <= 0 || dot === filename.length - 1) {
+    return {
+      ok: false,
+      error: `Screenshot "${filename}" has no file extension, so its type cannot be checked (the Unified guidelines reject anything that is not a still image). ${UPLOAD_HINT}`,
+    };
+  }
+  const ext = filename.slice(dot + 1).toLowerCase();
+  if (REFUSED_SCREENSHOT_EXTENSIONS.has(ext)) {
+    return {
+      ok: false,
+      error: `Screenshot cannot be ${ext === "gif" ? "an animated GIF" : `a video file ("${ext}")`}. The Unified guidelines require a still image. ${UPLOAD_HINT}`,
+    };
+  }
+  if (!STILL_IMAGE_EXTENSIONS.has(ext)) {
+    return {
+      ok: false,
+      error: `Screenshot must be a still image (.${[...STILL_IMAGE_EXTENSIONS].join(", .")}), got ".${ext}". ${UPLOAD_HINT}`,
+    };
+  }
+  return { ok: true, filename };
 }
 
 export interface UnifiedFinalInput {
@@ -34,6 +224,7 @@ export interface UnifiedFinalInput {
   birthdate: Date | null;
   verificationStatus: string | null;
   addressLine1: string | null;
+  addressLine2: string | null;
   addressCity: string | null;
   addressState: string | null;
   addressPostal: string | null;
@@ -42,34 +233,177 @@ export interface UnifiedFinalInput {
   playableUrl: string | null;
   screenshotUrl: string | null;
   description: string | null;
+  githubUsername: string | null;
+  discoverySource: string | null;
+  discoveryDetail: string | null;
   hackatimeUid: string | null;
   hackatimeProjects: string[];
-  hackatimeStartDate: string | null;
+  hackatimeRanges: HackatimeRanges | null;
+  reviewerHackatimeProjects: string | null;
+  technicalFeatures: string | null;
   lapseLinks: string[];
+  doubleDipYsws: string | null;
+  doubleDipMatchedOn: string | null;
+  yswsEligible: boolean | null;
+  ageOverrideJustification: string | null;
+}
+
+const DISCOVERY_LABELS: Record<string, string> = {
+  slack: "Hack Club Slack",
+  email: "Email",
+  friend: "A friend",
+  other: "Other",
+};
+
+export function formatDiscovery(
+  source: string | null,
+  detail: string | null,
+): string | null {
+  if (isBlank(source)) return null;
+  const key = source!.trim();
+  const label = DISCOVERY_LABELS[key] ?? key;
+  if (!isBlank(detail)) {
+    return `${label}: ${detail!.trim()}`;
+  }
+  return label;
 }
 
 export type UnifiedFields = Record<string, unknown>;
+
+export type HackatimeRange = { first: string; last: string };
+
+export type HackatimeRanges =
+  | { ok: true; ranges: Map<string, HackatimeRange> }
+  | { ok: false; error: string };
+
+const RANGE_COLUMN = "Justification - Hackatime Project Name(s) + Date Range(s)";
+
+function formatUtcDate(value: string): string | null {
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return null;
+  const d = new Date(parsed);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}/${d.getUTCFullYear()}`;
+}
+
+export function formatHackatimeRanges(
+  names: string[],
+  ranges: Map<string, HackatimeRange> | null,
+): { value: string | null; missing: string[] } {
+  const missing: string[] = [];
+  const parts: string[] = [];
+  for (const name of names) {
+    const range = ranges?.get(name);
+    if (!range) {
+      missing.push(name);
+      continue;
+    }
+    const first = formatUtcDate(range.first);
+    const last = formatUtcDate(range.last);
+    if (!first || !last) {
+      missing.push(name);
+      continue;
+    }
+    parts.push(`${name} ${first}-${last}`);
+  }
+  return missing.length > 0 ? { value: null, missing } : { value: parts.join(", "), missing };
+}
+
+export function buildHackatimeRangeValue(
+  names: string[],
+  result: HackatimeRanges | null,
+): { ok: true; value: string } | { ok: false; error: string } {
+  if (result && !result.ok) return { ok: false, error: result.error };
+  const formatted = formatHackatimeRanges(names, result?.ok ? result.ranges : null);
+  if (formatted.value === null) {
+    return {
+      ok: false,
+      error:
+        `Hackatime did not return a date range for ${formatted.missing.join(", ")}, so this ` +
+        `submission cannot go to Unified. The ${RANGE_COLUMN} column asks for one entry per ` +
+        `project with its own start and end, and the push will not write a bare name list or ` +
+        `the tracking start date in place of a missing end, because a spot-checker verifies ` +
+        `those dates against Hackatime and a wrong one is a rejection with our name on it. ` +
+        `Check that the project is not archived and that the name matches exactly, then ` +
+        `re-run the push.`,
+    };
+  }
+  return { ok: true, value: formatted.value };
+}
+
+export async function checkCodeUrlPublic(
+  raw: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { ok: false, error: `Code URL is not a valid URL: "${raw}".` };
+  }
+
+  const isGitHub = url.hostname === "github.com" || url.hostname.endsWith(".github.com");
+  const target = isGitHub ? `https://api.github.com/repos${githubRepoPath(url)}` : raw;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(target, {
+      method: isGitHub ? "GET" : "HEAD",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: isGitHub
+        ? { accept: "application/vnd.github+json", "user-agent": "ysws-unified-preflight" }
+        : { "user-agent": "ysws-unified-preflight" },
+    });
+    if (res.status === 404 || res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        error:
+          `Code URL is not publicly accessible -- ${url.hostname} answered ${res.status} to an ` +
+          `unauthenticated request, which is what a private or deleted repository looks like. ` +
+          `Unified spot-check #11 is "Code URL broken or not publicly accessible" and Ari records ` +
+          `no commits for a private repo, so the submission would reach Unified with no evidence ` +
+          `behind it. Make "${raw}" public (or move the code somewhere public) and re-run the push.`,
+      };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: true };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function githubRepoPath(url: URL): string {
+  const [owner, repo] = url.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  if (!owner || !repo) return "/invalid";
+  return `/${owner}/${repo.replace(/\.git$/, "")}`;
+}
 
 export function buildUnifiedFields(
   input: UnifiedFinalInput,
 ): { ok: true; fields: UnifiedFields } | { ok: false; error: string } {
   const missing: string[] = [];
-  if (!input.email) missing.push("Email");
-  if (!input.firstName) missing.push("First Name");
-  if (!input.lastName) missing.push("Last Name");
+  if (isBlank(input.email)) missing.push("Email");
+  if (isBlank(input.firstName)) missing.push("First Name");
+  if (isBlank(input.lastName)) missing.push("Last Name");
   if (!input.birthdate) missing.push("Birthday");
-  if (!input.playableUrl) missing.push("Playable URL");
-  if (!input.codeUrl) missing.push("Code URL");
-  if (!input.screenshotUrl) missing.push("Screenshot");
-  if (!input.description) missing.push("Description");
-  if (!input.addressLine1) missing.push("Address (Line 1)");
-  if (!input.addressCity) missing.push("City");
-  if (!input.addressState) missing.push("State / Province");
-  if (!input.addressPostal) missing.push("ZIP / Postal Code");
-  if (!input.addressCountry) missing.push("Country");
+  if (isBlank(input.playableUrl)) missing.push("Playable URL");
+  if (isBlank(input.codeUrl)) missing.push("Code URL");
+  if (isBlank(input.screenshotUrl)) missing.push("Screenshot");
+  if (isBlank(input.description)) missing.push("Description");
+  if (isBlank(input.addressLine1)) missing.push("Address (Line 1)");
+  if (isBlank(input.addressCity)) missing.push("City");
+  if (isBlank(input.addressState)) missing.push("State / Province");
+  if (isBlank(input.addressPostal)) missing.push("ZIP / Postal Code");
+  if (isBlank(input.addressCountry)) missing.push("Country");
   if (missing.length > 0) {
     return { ok: false, error: `Required fields missing: ${missing.join(", ")}` };
   }
+
+  const codeUrl = checkProjectUrl(input.codeUrl, "Code URL");
+  if (!codeUrl.ok) return { ok: false, error: codeUrl.error };
+  const playableUrl = checkProjectUrl(input.playableUrl, "Playable URL");
+  if (!playableUrl.ok) return { ok: false, error: playableUrl.error };
   if (input.verificationStatus !== "verified") {
     return {
       ok: false,
@@ -78,10 +412,63 @@ export function buildUnifiedFields(
     };
   }
   const age = calculateAge(input.birthdate!);
-  if (age < 13 || age > 18) {
+  if (age < 13) {
     return {
       ok: false,
-      error: `Applicant age ${age} is outside the 13-18 range. HCA data is final; no override exists.`,
+      error: `Applicant age ${age} is below the minimum of 13. HCA data is final; no override exists.`,
+    };
+  }
+  if (isBlank(input.technicalFeatures)) {
+    return {
+      ok: false,
+      error:
+        `Ari sent no technical assessment for this submission, so it cannot go to Unified. ` +
+        `"Justification - Specific Technical Features" is a required column on the YSWS Project ` +
+        `Submission table (the ops Airtable base) and the downstream automation renders it ` +
+        `unguarded, so a blank one arrives at Unified as a heading with nothing under it. It has ` +
+        `to be the reviewer's own words: every other YSWS program puts a reviewer's assessment ` +
+        `there, and fines have gone out over justifications that were not specific technical ` +
+        `work. The project description is the wrong filler here, it is already in the record and ` +
+        `it is what "insufficient to justify the claimed hours" reads like. Get the assessment ` +
+        `recorded against the review in Ari (ask in #hq-ari), then re-run the push. Filling the ` +
+        `Airtable column by hand will not help, the next push refuses on the same gap.`,
+    };
+  }
+  if (age >= 18 && isBlank(input.ageOverrideJustification)) {
+    return {
+      ok: false,
+      error:
+        `Applicant is ${age}, so the Unified "over 18 at review" override applies. ` +
+        `Fill "Optional - Override Age Justification" on this submission's row in the ` +
+        `YSWS Project Submission table (the ops Airtable base), then re-run the push. ` +
+        `Do not edit the birthdate, HCA data is final.`,
+    };
+  }
+  const screenshot = checkScreenshotUpload(input.screenshotUrl);
+  if (!screenshot.ok) return { ok: false, error: screenshot.error };
+
+  if (input.yswsEligible === false) {
+    return {
+      ok: false,
+      error:
+        `Hack Club Accounts says this maker is not YSWS-eligible, so they cannot be shipped a ` +
+        `reward even if the record is approved. Both verification_status and ysws_eligible must be ` +
+        `true. Do not edit the flag here -- correct it in Hack Club Accounts first, then re-run ` +
+        `the push.`,
+    };
+  }
+
+  if (input.doubleDipYsws) {
+    return {
+      ok: false,
+      error:
+        `This project's ${input.doubleDipMatchedOn === "demo_url" ? "demo URL" : "code URL"} ` +
+        `already appears in the Unified database via ${input.doubleDipYsws}. Unified rejects a ` +
+        `duplicate outright unless it is a team project, an update to earlier work, or an ` +
+        `approved cross-program submission -- it is not a "needs changes" verdict, so it is not ` +
+        `worth risking. If any of those apply, fill "Optional - Override Duplicate Justification" ` +
+        `on this submission's row in the YSWS Project Submission table (the ops Airtable base), ` +
+        `then re-run the push. If it is genuinely new work, check the URLs differ from that entry.`,
     };
   }
   const fields: UnifiedFields = {
@@ -90,27 +477,44 @@ export function buildUnifiedFields(
     Email: input.email,
     Birthday: input.birthdate!.toISOString().slice(0, 10),
     "Address (Line 1)": input.addressLine1,
+    ...(!isBlank(input.addressLine2) ? { "Address (Line 2)": input.addressLine2 } : {}),
     City: input.addressCity,
     "State / Province": input.addressState,
     "ZIP / Postal Code": input.addressPostal,
     Country: input.addressCountry,
-    "Code URL": input.codeUrl,
-    "Playable URL": input.playableUrl,
+    "Code URL": codeUrl.url,
+    "Playable URL": playableUrl.url,
     Description: input.description,
-    Screenshot: [{ url: input.screenshotUrl, filename: "screenshot.png" }],
+    Screenshot: [{ url: input.screenshotUrl, filename: screenshot.filename }],
   };
-  if (input.hackatimeProjects.length > 0) {
-    fields["Justification - Hackatime Project Name(s) + Date Range(s)"] =
-      input.hackatimeStartDate
-        ? `${input.hackatimeProjects.join(", ")} (tracking since ${input.hackatimeStartDate})`
-        : input.hackatimeProjects.join(", ");
+  const hackatimeNames = [...new Set(input.hackatimeProjects.map((n) => n.trim()).filter(Boolean))];
+  if (hackatimeNames.length > 0 || !isBlank(input.reviewerHackatimeProjects)) {
+    let value: string;
+    if (!isBlank(input.reviewerHackatimeProjects)) {
+      value = input.reviewerHackatimeProjects!.trim();
+    } else {
+      const range = buildHackatimeRangeValue(hackatimeNames, input.hackatimeRanges);
+      if (!range.ok) return { ok: false, error: range.error };
+      value = range.value;
+    }
+    fields[RANGE_COLUMN] = value;
   }
-  if (input.hackatimeUid) {
+  if (!isBlank(input.hackatimeUid)) {
     fields["Justification - Submitter Hackatime ID"] = input.hackatimeUid;
+  }
+  if (!isBlank(input.technicalFeatures)) {
+    fields["Justification - Specific Technical Features"] = input.technicalFeatures!.trim();
   }
   if (input.lapseLinks.length > 0) {
     fields["Justification - Lapse Links, comma-separated"] =
       input.lapseLinks.join(", ");
+  }
+  if (!isBlank(input.githubUsername)) {
+    fields["GitHub Username"] = input.githubUsername;
+  }
+  const discovery = formatDiscovery(input.discoverySource, input.discoveryDetail);
+  if (discovery) {
+    fields["How did you hear about this?"] = discovery;
   }
   return { ok: true, fields };
 }
@@ -119,32 +523,47 @@ async function airtableRequest(
   method: string,
   path: string,
   body?: unknown,
-): Promise<{ records: Array<{ id: string }> }> {
+): Promise<{
+  records?: Array<{ id: string; fields?: Record<string, unknown> }>;
+  id?: string;
+  fields?: Record<string, unknown>;
+}> {
   const key = process.env.UNIFIED_AIRTABLE_API_KEY!;
   const base = process.env.UNIFIED_AIRTABLE_BASE_ID!;
-  const res = await fetch(
-    `https://api.airtable.com/v0/${encodeURIComponent(base)}/${encodeURIComponent(path)}`,
-    {
-      method,
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
+  const retryable = new Set([429, 500, 502, 503, 504]);
+  const MAX_ATTEMPTS = 5;
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetchWithTimeout(
+      `https://api.airtable.com/v0/${encodeURIComponent(base)}/${encodeURIComponent(path)}`,
+      {
+        method,
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        ...(method === "POST" || method === "PATCH" ? { typecast: true } : {}),
+        body: body === undefined ? undefined : JSON.stringify(body),
       },
-      cache: "no-store",
-      body: body === undefined ? undefined : JSON.stringify(body),
-    },
-  );
-  if (!res.ok) {
+    );
+    if (res.ok) {
+      return (await res.json()) as { records: Array<{ id: string }> };
+    }
     let detail = "";
     try {
       const data = (await res.json()) as { error?: { message?: string } };
       detail = data?.error?.message ?? "";
     } catch {
-      /* non-JSON error body */
     }
-    throw new Error(`Airtable ${res.status}: ${detail || res.statusText}`);
+    if (!retryable.has(res.status) || attempt >= MAX_ATTEMPTS) {
+      throw new Error(`Airtable ${res.status}: ${detail || res.statusText}`);
+    }
+    const retryAfter = Number(res.headers.get("retry-after"));
+    const wait = Number.isFinite(retryAfter) && retryAfter > 0
+      ? retryAfter * 1000
+      : 250 * 2 ** (attempt - 1);
+    await new Promise((resolve) => setTimeout(resolve, wait));
   }
-  return (await res.json()) as { records: Array<{ id: string }> };
 }
 
 export type UnifiedPushResult =
@@ -154,10 +573,16 @@ export type UnifiedPushResult =
 export async function pushFinalSubmission(
   submissionId: string,
 ): Promise<UnifiedPushResult> {
-  const fail = async (error: string): Promise<UnifiedPushResult> => {
+  const fail = async (
+    error: string,
+    opts?: { releaseClaim?: boolean },
+  ): Promise<UnifiedPushResult> => {
     await prisma.submission.updateMany({
       where: { id: submissionId },
-      data: { unifiedError: error.slice(0, 2000) },
+      data: {
+        unifiedError: error.slice(0, 2000),
+        ...(opts?.releaseClaim ? { unifiedClaimedAt: null } : {}),
+      },
     });
     return { ok: false, error };
   };
@@ -173,6 +598,8 @@ export async function pushFinalSubmission(
           githubUrl: true,
           demoUrl: true,
           thumbnailUrl: true,
+          doubleDipYsws: true,
+          doubleDipMatchedOn: true,
           journalEntries: {
             orderBy: { entryDate: "asc" },
             take: 200,
@@ -186,31 +613,178 @@ export async function pushFinalSubmission(
   if (submission.status !== "ACCEPTED") {
     return fail("Only ACCEPTED finals go to the YSWS Project Submission table.");
   }
+  const maker = await decryptPIIFields(submission.user, USER_PII_FIELDS);
+  if (submission.ariPhase !== "reviewed" || submission.ariDecision !== "approved") {
+    return fail(
+      `Not an Ari approval (ariPhase="${submission.ariPhase ?? "none"}", ` +
+        `ariDecision="${submission.ariDecision ?? "none"}"), so this submission cannot go to the ` +
+        `YSWS Project Submission table: a status of ACCEPTED is not a decision. Embassy forwards ` +
+        `only what Ari approved. If Ari did approve it, set the status back to SUBMITTED (it ` +
+        `refuses to settle an ACCEPTED row) and run: bun run settle:approved ${submissionId}` +
+        `, then re-run the push.`,
+    );
+  }
+  if (submission.creditsAwarded === null) {
+    return fail(
+      `Ari approved this submission but no credits were awarded (creditsAwarded is empty), ` +
+        `so the award did not settle and it cannot go to Unified. Set the status back to ` +
+        `SUBMITTED and settle it: bun run settle:approved ${submissionId}, then re-run the push.`,
+    );
+  }
+  if (
+    !submission.hackatimeSourceUid ||
+    submission.hackatimeSourceProjects.filter(Boolean).length === 0 ||
+    !submission.hackatimeSourceStartDate
+  ) {
+    return fail(
+      "This submission needs its original Hackatime source verified before it goes to " +
+        "Unified. Set the Hackatime source UID, at least one Hackatime source project and the " +
+        "tracking start date on the submission, then re-run the push. " +
+        `Record id: ${submissionId}.`,
+    );
+  }
 
-  const built = buildUnifiedFields({
+  const readAgeOverride = async (): Promise<string | null> => {
+    if (!submission.unifiedAirtableRecordId) return null;
+    try {
+      const rec = await airtableRequest(
+        "GET",
+        `${OPS_TABLE_ID}/${submission.unifiedAirtableRecordId}`,
+      );
+      const value = rec?.fields?.["Optional - Override Age Justification"];
+      return typeof value === "string" && value.trim() ? value : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const readHackatimeRanges = async (): Promise<HackatimeRanges | null> => {
+    if (!isBlank(submission.ariHackatimeProjects)) return null;
+    const uid = submission.hackatimeSourceUid;
+    const startDate = submission.hackatimeSourceStartDate;
+    const projects = submission.hackatimeSourceProjects.filter(Boolean);
+    if (!uid || !startDate || projects.length === 0) return null;
+    let token: string | null = null;
+    try {
+      const linked = await getLinkedAccount(submission.userId);
+      token = linked?.accessToken ?? null;
+    } catch {
+    }
+    if (!token) {
+      return {
+        ok: false,
+        error:
+          `Hackatime gave us no date range for ${projects.join(", ")} because this maker's ` +
+          `Hackatime token could not be read, so "Justification - Hackatime Project Name(s) + ` +
+          `Date Range(s)" cannot be written honestly. Re-link Hackatime from the maker's ` +
+          `profile page, then re-run the push. Do not fill the column by hand, the next push ` +
+          `refuses on the same gap.`,
+      };
+    }
+    return fetchProjectDateRanges(token, uid, projects, startDate);
+  };
+
+  const [hackatimeRanges, ageOverride] = await Promise.all([
+    readHackatimeRanges(),
+    readAgeOverride(),
+  ]);
+
+  const nameParts = splitPreferredName(
+    submission.user.displayName,
+    maker.firstName,
+    maker.lastName,
+  );
+
+  const input = {
     email: submission.user.email,
-    firstName: submission.user.firstName,
-    lastName: submission.user.lastName,
+    firstName: nameParts?.firstName ?? maker.firstName,
+    lastName: nameParts?.lastName ?? maker.lastName,
     birthdate: submission.user.birthdate,
     verificationStatus: submission.user.verificationStatus,
-    addressLine1: submission.user.addressLine1,
-    addressCity: submission.user.addressCity,
-    addressState: submission.user.addressState,
-    addressPostal: submission.user.addressPostal,
-    addressCountry: submission.user.addressCountry,
+    addressLine1: maker.addressLine1,
+    addressLine2: maker.addressLine2,
+    addressCity: maker.addressCity,
+    addressState: maker.addressState,
+    addressPostal: maker.addressPostal,
+    addressCountry: maker.addressCountry,
     codeUrl: submission.project?.githubUrl ?? null,
     playableUrl: submission.project?.demoUrl ?? null,
     screenshotUrl: resolvePublicImageUrl(submission.project?.thumbnailUrl ?? null) ?? null,
     description: submission.description ?? submission.project?.description ?? null,
+    githubUsername: submission.user.hackatimeGithubUsername,
+    discoverySource: submission.user.discoverySource,
+    discoveryDetail: submission.user.discoveryDetail,
     hackatimeUid: submission.hackatimeSourceUid,
     hackatimeProjects: submission.hackatimeSourceProjects,
-    hackatimeStartDate: submission.hackatimeSourceStartDate,
+    hackatimeRanges,
+    reviewerHackatimeProjects: submission.ariHackatimeProjects,
+    technicalFeatures: submission.ariTechnicalFeatures,
     lapseLinks: lapseLinksFromJournals(submission.project?.journalEntries ?? []),
+    doubleDipYsws: submission.project?.doubleDipYsws ?? null,
+    doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
+    yswsEligible: submission.user.yswsEligible,
+    ageOverrideJustification: ageOverride,
+  };
+  const built = buildUnifiedFields(input);
+  if (!built.ok) {
+    if (
+      !submission.unifiedAirtableRecordId &&
+      built.error.includes("Optional - Override Age Justification")
+    ) {
+      const seeded = buildUnifiedFields({
+        ...input,
+        ageOverrideJustification: "awaiting",
+      });
+      if (seeded.ok) {
+        try {
+          const created = await airtableRequest("POST", OPS_TABLE_ID, {
+            records: [{ fields: seeded.fields }],
+          });
+          const newId = created.records?.[0]?.id ?? null;
+          if (newId) {
+            await prisma.submission.updateMany({
+              where: { id: submissionId },
+              data: { unifiedAirtableRecordId: newId },
+            });
+            return fail(
+              `${built.error} Row ${newId} has been created so you have somewhere to write it. ` +
+                `It stays at 1–Pending Submission and nothing has gone to Unified.`,
+            );
+          }
+        } catch {
+          return fail(built.error);
+        }
+      }
+    }
+    return fail(built.error);
+  }
+
+  const codePublic = await checkCodeUrlPublic(
+    submission.project?.githubUrl ?? "",
+  );
+  if (!codePublic.ok) return fail(codePublic.error);
+
+  const wonClaim = await prisma.submission.updateMany({
+    where: { id: submissionId, unifiedClaimedAt: null },
+    data: { unifiedClaimedAt: new Date() },
   });
-  if (!built.ok) return fail(built.error);
+  if (wonClaim.count !== 1) {
+    const settled = await prisma.submission.findUnique({
+      where: { id: submissionId },
+      select: { unifiedAirtableRecordId: true },
+    });
+    if (settled?.unifiedAirtableRecordId) {
+      return { ok: true, recordId: settled.unifiedAirtableRecordId, updated: false };
+    }
+    return fail("Another Unified push is already in flight for this submission.");
+  }
 
   try {
-    let recordId = submission.unifiedAirtableRecordId;
+    const current = await prisma.submission.findUnique({
+      where: { id: submissionId },
+      select: { unifiedAirtableRecordId: true },
+    });
+    let recordId = current?.unifiedAirtableRecordId ?? null;
     let updated = false;
     if (recordId) {
       await airtableRequest("PATCH", OPS_TABLE_ID, {
@@ -221,19 +795,50 @@ export async function pushFinalSubmission(
       const created = await airtableRequest("POST", OPS_TABLE_ID, {
         records: [{ fields: built.fields }],
       });
-      recordId = created.records[0]?.id ?? null;
-      if (!recordId) return fail("Airtable did not return a record ID.");
+      recordId = created.records?.[0]?.id ?? null;
+      if (!recordId) {
+        return fail("Airtable did not return a record ID. Nothing was created downstream; re-run the push once Airtable is healthy.", { releaseClaim: true });
+      }
+      const stampError = await (async () => {
+        try {
+          const stamped = await prisma.submission.updateMany({
+            where: { id: submissionId },
+            data: { unifiedAirtableRecordId: recordId },
+          });
+          return stamped.count === 1 ? null : `matched ${stamped.count} rows`;
+        } catch (e) {
+          return e instanceof Error ? e.message : String(e);
+        }
+      })();
+      if (stampError) {
+        return fail(
+          `Airtable created record ${recordId}, but its ID could not be saved on this submission (${stampError.slice(0, 200)}). ` +
+            `Do NOT just re-push: check the YSWS Project Submission table for ${recordId}, then either set ` +
+            `Submission.unifiedAirtableRecordId to ${recordId} or delete that Airtable record, and re-run the push.`,
+          { releaseClaim: true },
+        );
+      }
     }
-    await prisma.submission.updateMany({
-      where: { id: submission.id },
+    const finalized = await prisma.submission.updateMany({
+      where: { id: submissionId, unifiedAirtableRecordId: recordId },
       data: {
-        unifiedAirtableRecordId: recordId,
         unifiedError: null,
         unifiedSentAt: new Date(),
+        unifiedClaimedAt: null,
       },
     });
+    if (finalized.count !== 1) {
+      return fail(
+        `The Airtable record for this push (${recordId}) is no longer the one recorded on the submission. ` +
+          `Reconcile the YSWS Project Submission table and re-run the push.`,
+        { releaseClaim: true },
+      );
+    }
     return { ok: true, recordId, updated };
   } catch (e) {
-    return fail(e instanceof Error ? e.message.slice(0, 500) : "Unified push failed.");
+    return fail(
+      e instanceof Error ? e.message.slice(0, 500) : "Unified push failed.",
+      { releaseClaim: true },
+    );
   }
 }

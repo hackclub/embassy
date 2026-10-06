@@ -2,30 +2,21 @@
 
 import { useEffect, useState } from "react";
 
-/**
- * One key per page path, so answering on /me doesn't suppress the prompt on
- * /. Set only after the server accepts (2xx) — a failed or rate-limited
- * request must stay answerable.
- */
 function keyFor(page: string): string {
   return `embassy:feedback:${page}`;
 }
 
 export default function Feedback() {
   const [submitted, setSubmitted] = useState(false);
-  // Which button is in flight (true | false | null), rather than one boolean.
-  // A single flag flipped both labels to "Sending..." at once.
+  // Which button is in flight (true | false | null). A single boolean would flip
+  // both labels to "Sending..." at once.
   const [sending, setSending] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // The server keeps a 30-day "already submitted" marker per client, but the
-  // component kept that in React state, so the prompt came back on every
-  // reload and the user's second click always hit the 409 path. Mirror the
-  // server's decision locally so the prompt stays dismissed.
+  // Mirror the server's 30-day "already submitted" marker locally, or the prompt
+  // comes back on every reload and the second click always hits the 409 path.
   useEffect(() => {
-    // requestAnimationFrame (same pattern as app/Scramble.tsx and
-    // NewProjectButton): reading localStorage and settling state after first
-    // paint keeps this off the synchronous render path.
+    // Read localStorage after first paint to keep it off the synchronous render path.
     const raf = requestAnimationFrame(() => {
       try {
         if (window.localStorage.getItem(keyFor(window.location.pathname))) {
@@ -42,8 +33,7 @@ export default function Feedback() {
     try {
       window.localStorage.setItem(keyFor(window.location.pathname), "1");
     } catch {
-      // Non-fatal: the in-memory `submitted` still hides the prompt for this
-      // page view.
+      // Non-fatal: `submitted` still hides the prompt for this page view.
     }
   }
 
@@ -59,9 +49,8 @@ export default function Feedback() {
         body: JSON.stringify({ useful, page: window.location.pathname }),
       });
 
-      // 409 = the server already has a submission from this client (a
-      // different browser/tab, or localStorage was cleared). Not an error the
-      // user can act on — treat it as done, exactly as the success case.
+      // 409 = the server already has a submission from this client (other tab, or
+      // localStorage cleared). Not actionable, so treat it as done.
       if (res.status === 409) {
         markDone();
         setSubmitted(true);
@@ -97,8 +86,7 @@ export default function Feedback() {
             </p>
           )}
           <div className="flex gap-3">
-            {/* Each button reports its own in-flight state, so only the one
-                that was clicked shows "Sending...". */}
+            {/* Only the clicked button shows "Sending...". */}
             <button
               onClick={() => handleFeedback(true)}
               disabled={sending !== null}

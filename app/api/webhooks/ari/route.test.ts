@@ -1,0 +1,120 @@
+import { describe, expect, it } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import type { AriReview } from "@hackclub/ari";
+import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
+import { reviewerJustification } from "@/lib/ari-review-fields";
+
+const ROUTE_DIR = join(import.meta.dir);
+const source = readFileSync(join(ROUTE_DIR, "route.ts"), "utf8");
+
+function routeFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...routeFiles(full));
+    else if (entry.endsWith(".ts") && !entry.endsWith(".test.ts")) out.push(full);
+  }
+  return out;
+}
+
+describe("ari webhook hygiene", () => {
+  it("writes no diagnostic to the console", () => {
+    for (const file of routeFiles(ROUTE_DIR)) {
+      const hits = readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => /console\.(warn|error|log|info|debug)\(/.test(line));
+      expect({ file, hits }).toEqual({ file, hits: [] });
+    }
+  });
+
+  it("holds no source comment", () => {
+    const hits = source.split("\n").filter((line) => /(^|[^:"'`])\/\//.test(line));
+    expect(hits).toEqual([]);
+  });
+
+  it("writes only phases the ari sdk declares", () => {
+    const declared = readFileSync(
+      join(import.meta.dir, "..", "..", "..", "..", "node_modules", "@hackclub", "ari", "dist", "types.d.ts"),
+      "utf8",
+    );
+    const union = declared.match(/export type AriShipPhase =([^;]+);/)?.[1] ?? "";
+    const phases = new Set([...union.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]));
+    expect(phases.size).toBeGreaterThan(0);
+
+    const written = new Set(
+      [...source.matchAll(/ariPhase:\s*"([a-z_]+)"/g)].map((match) => match[1]),
+    );
+    expect([...written]).toEqual(["reviewed"]);
+    for (const phase of written) expect(phases.has(phase)).toBe(true);
+  });
+
+  it("maps a requeue to a phase the maker may resend from, and a revert to ari's own word", () => {
+    const mapping = source.slice(
+      source.indexOf("function resetPhase"),
+      source.indexOf("async function handleEvent"),
+    );
+    expect([...mapping.matchAll(/return \{ phase: "([a-z_]+)"/g)].map((match) => match[1])).toEqual([
+      "reverted",
+      "review",
+    ]);
+    expect(mapping).toContain('"review.requeued"');
+    expect(ARI_PENDING_PHASES.has("review")).toBe(true);
+    expect(ARI_PENDING_PHASES.has("requeued")).toBe(false);
+  });
+});
+
+function review(justification: AriReview["justification"]): AriReview {
+  return { note_to_maker: "", reviewer: null, justification };
+}
+
+describe("reviewerJustification", () => {
+  it("keeps the reviewer's technical features and Hackatime line as they arrived", () => {
+    const stored = reviewerJustification(
+      review({
+        technical_features: "Raytracer from scratch in C++ with a BVH.",
+        hackatime_projects: "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+      }),
+    );
+    expect(stored).toEqual({
+      ariTechnicalFeatures: "Raytracer from scratch in C++ with a BVH.",
+      ariHackatimeProjects: "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+    });
+  });
+
+  it("stores nothing when Ari sent no justification at all", () => {
+    expect(reviewerJustification(review(undefined))).toEqual({});
+    expect(reviewerJustification(review({}))).toEqual({});
+  });
+
+  it("leaves a recorded value alone rather than clearing it with a blank one", () => {
+    for (const blank of ["", "   ", "\n\t"]) {
+      expect(
+        reviewerJustification(
+          review({ technical_features: blank, hackatime_projects: blank }),
+        ),
+      ).toEqual({});
+    }
+  });
+
+  it("stores neither the rest of the block nor anything the push does not read", () => {
+    const stored = reviewerJustification(
+      review({
+        hackatime_projects: "demo",
+        hackatime_user_id: "12345",
+        lapse_links: "https://lapse.hackclub.com/timelapse/abc",
+        technical_features: "A BVH and a physically based material model.",
+        deflation_reason: "Cut two README edits.",
+        time_evidence: "6 commits",
+        supporting_evidence: "a timelapse",
+        hours_reasoning: "35h to 33h",
+        additional_justification: "no Lapse used",
+        unified_db_record: "rec123",
+      }),
+    );
+    expect(Object.keys(stored).sort()).toEqual([
+      "ariHackatimeProjects",
+      "ariTechnicalFeatures",
+    ]);
+  });
+});

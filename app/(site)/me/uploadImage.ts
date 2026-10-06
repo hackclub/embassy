@@ -1,6 +1,6 @@
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-export type UploadPrefix = "thumbnails" | "journals";
+export type UploadPrefix = "thumbnails" | "journals" | "shop";
 
 export async function uploadImageFile(
   file: File,

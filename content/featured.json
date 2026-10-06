@@ -2,19 +2,24 @@
   {
     "title": "Your Hack Club ID",
     "desc": "As the name suggests, your own ID for Hack Club that works with attend.",
-    "img": "/featured-national-insurance.png",
-    "href": "/how-it-works"
+    "img": "/featured-national-insurance.png"
   },
   {
     "title": "How it works",
     "desc": "Quite simple. Ship a project and we ship you an ID & Passport back.",
-    "img": "/featured-find-a-job.png",
-    "href": "/how-it-works"
+    "img": "/featured-find-a-job.png"
   },
   {
-    "title": "SLACK!",
-    "desc": "JOIN US!! WE LOVE TO SEE YOU ON HACKCLUB SLACK (I RESPOND FAST THERE)",
-    "img": "/featured-cost-of-living.png",
-    "href": "/faq"
+    "title": "Support",
+    "desc": [
+      "Questions about your ID or Passport, or something not going to plan? ",
+      {
+        "text": "Email us",
+        "href": "mailto:passports@hackclub.com",
+        "title": "passports@hackclub.com"
+      },
+      ", or come say hi in #embassy."
+    ],
+    "img": "/featured-cost-of-living.png"
   }
 ]

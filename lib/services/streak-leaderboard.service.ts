@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import {
   STREAK_DAY_SECONDS,
@@ -5,7 +6,31 @@ import {
   summariseStreak,
   type StreakSummary,
 } from "@/lib/daily-streak";
-import { LEADERBOARD_TOP_N } from "@/lib/constants";
+import { LEADERBOARD_TAG, LEADERBOARD_TOP_N } from "@/lib/constants";
+import { fetchSlackDisplayName } from "@/lib/slack-avatar";
+
+export { LEADERBOARD_TAG } from "@/lib/constants";
+
+const SLACK_NAME_LOOKUP_BUDGET_MS = 1500;
+
+async function resolveSlackNames(
+  slackIds: (string | null)[],
+): Promise<Map<string, string>> {
+  const wanted = [...new Set(slackIds.filter((id): id is string => Boolean(id)))];
+  const found = new Map<string, string>();
+  await Promise.all(
+    wanted.map(async (slackId) => {
+      const name = await Promise.race([
+        fetchSlackDisplayName(slackId),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), SLACK_NAME_LOOKUP_BUDGET_MS)),
+      ]);
+      if (name) found.set(slackId, name);
+    }),
+  );
+  return found;
+}
+
+const LEADERBOARD_REVALIDATE_SECONDS = 300;
 
 export type StreakLeaderboardEntry = StreakSummary & {
   rank: number;
@@ -20,11 +45,6 @@ type DailyRow = {
   seconds: bigint | number;
 };
 
-/**
- * Per-user per-day journalled seconds, from our own rows. Shared by the board
- * and the raffle so both agree on what "a qualifying day" is. See
- * getStreakLeaderboard for why null-claim rows are excluded.
- */
 export async function querySecondsByUserDay(): Promise<
   Map<string, Map<string, number>>
 > {
@@ -51,16 +71,7 @@ export async function querySecondsByUserDay(): Promise<
   return byUser;
 }
 
-/**
- * Makers ranked by daily journal streak.
- *
- * Reads our own journal rows rather than asking Hackatime per maker: the board
- * is about journalled time, and one grouped query keeps it a single round trip
- * instead of one API call per row. Entries with a null claim (legacy rows, an
- * unlinked account, a failed read) are excluded — an unmeasured day is not a
- * zero-hour day, it is an unknown one, and must not break a streak.
- */
-export async function getStreakLeaderboard(
+async function computeStreakLeaderboard(
   options: { now?: Date; take?: number; threshold?: number } = {},
 ): Promise<StreakLeaderboardEntry[]> {
   const now = options.now ?? new Date();
@@ -71,19 +82,11 @@ export async function getStreakLeaderboard(
   const byUser = await querySecondsByUserDay();
   if (byUser.size === 0) return [];
 
-  const users = await prisma.user.findMany({
-    where: { id: { in: [...byUser.keys()] } },
-    select: { id: true, displayName: true, image: true },
-  });
-  const nameById = new Map(users.map((u) => [u.id, u]));
-
   const scored = [...byUser.entries()]
     .map(([userId, secondsByDay]) => ({
       userId,
       ...summariseStreak(secondsByDay, todayKey, threshold),
     }))
-    // On the board once you've cleared a single day; an unranked maker with no
-    // qualifying day isn't "on a streak" of anything.
     .filter((row) => row.totalDays > 0)
     .sort(
       (a, b) =>
@@ -94,10 +97,24 @@ export async function getStreakLeaderboard(
     )
     .slice(0, take);
 
+  const users = await prisma.user.findMany({
+    where: { id: { in: scored.map((row) => row.userId) } },
+    select: { id: true, displayName: true, slackId: true, image: true },
+  });
+  const nameById = new Map(users.map((u) => [u.id, u]));
+
+  // The leaderboard is public, so it never shows the legal name. A maker who has set
+  // a preferred name in Hack Club Accounts is shown that. Otherwise their Hack Club
+  // Slack display name is used, which is the handle other members already know them
+  // by and is public by nature. The Slack lookup is Redis cached for a day by the
+  // helper, and it is given a short budget so a slow Slack cannot hold the page.
+  const slackNames = await resolveSlackNames(
+    users.filter((u) => !u.displayName).map((u) => u.slackId),
+  );
+
   let prevKey: string | null = null;
   let rank = 0;
   return scored.map((row, i) => {
-    // Shared ranks on the same streak, so equal streaks read as equal.
     const key = `${row.current}:${row.longest}:${row.totalDays}`;
     if (key !== prevKey) rank = i + 1;
     prevKey = key;
@@ -105,10 +122,14 @@ export async function getStreakLeaderboard(
     return {
       ...row,
       rank,
-      // Community handle only. `name` may hold a legal name and must never
-      // render on a shared surface.
-      name: user?.displayName ?? "Anonymous",
+      name: user?.displayName || slackNames.get(user?.slackId ?? "") || "Anonymous",
       image: user?.image ?? null,
     };
   });
 }
+
+export const getStreakLeaderboard = unstable_cache(
+  computeStreakLeaderboard,
+  ["streak-leaderboard"],
+  { tags: [LEADERBOARD_TAG], revalidate: LEADERBOARD_REVALIDATE_SECONDS },
+);

@@ -1,25 +1,60 @@
-import { describe, expect, it } from "bun:test";
-import { buildUnifiedFields, calculateAge, type UnifiedFinalInput } from "./unified";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import {
+  buildUnifiedFields,
+  calculateAge,
+  checkProjectUrl,
+  checkCodeUrlPublic,
+  checkScreenshotUpload,
+  isBlank,
+  type UnifiedFinalInput,
+} from "./unified";
+
+const IMAGE_BASE = "https://img.example.test";
+const savedImageBase = process.env.R2_PUBLIC_URL;
+beforeEach(() => {
+  process.env.R2_PUBLIC_URL = IMAGE_BASE;
+});
+afterEach(() => {
+  if (savedImageBase === undefined) delete process.env.R2_PUBLIC_URL;
+  else process.env.R2_PUBLIC_URL = savedImageBase;
+});
 
 const base: UnifiedFinalInput = {
+  ageOverrideJustification: null,
   email: "heidi@example.test",
   firstName: "Heidi",
   lastName: "Trashworth",
   birthdate: new Date("2010-06-15T00:00:00Z"),
   verificationStatus: "verified",
   addressLine1: "15 Falls Road",
+  addressLine2: null,
   addressCity: "Shelburne",
   addressState: "VT",
   addressPostal: "05482",
   addressCountry: "US",
   codeUrl: "https://github.com/hackclub/demo",
   playableUrl: "https://demo.example.test",
-  screenshotUrl: "https://example.test/shot.png",
+  screenshotUrl: `${IMAGE_BASE}/thumbnails/heidi/0123456789abcdef0123456789abcdef.webp`,
   description: "A demo project.",
+  githubUsername: "heidi",
+  discoverySource: "slack",
+  discoveryDetail: null,
   hackatimeUid: "12345",
   hackatimeProjects: ["demo"],
-  hackatimeStartDate: "2026-06-01",
+  hackatimeRanges: {
+    ok: true,
+    ranges: new Map([
+      ["demo", { first: "2026-07-20T09:00:00Z", last: "2026-07-22T23:59:00Z" }],
+    ]),
+  },
+  reviewerHackatimeProjects: null,
+  technicalFeatures:
+    "Raytracer written from scratch in C++ with a BVH, a physically based " +
+    "material model and an OpenGL preview window.",
   lapseLinks: ["https://lapse.hackclub.com/timelapse/abc"],
+  doubleDipYsws: null,
+  doubleDipMatchedOn: null,
+  yswsEligible: true,
 };
 
 describe("buildUnifiedFields", () => {
@@ -63,12 +98,302 @@ describe("buildUnifiedFields", () => {
     if (!r.ok) expect(r.error).toContain("no override");
   });
 
-  it("blocks over-18 with no override path", () => {
+  it("blocks 18+ until the age override exists, at 18 and not 19", () => {
     const r = buildUnifiedFields({
       ...base,
       birthdate: new Date("2000-01-01T00:00:00Z"),
     });
     expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("Optional - Override Age Justification");
+    expect(r.error).toContain("YSWS Project Submission");
+  });
+
+  it("still forwards an under-18 applicant, whose record needs no override", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2010-06-15T00:00:00Z"),
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("opens once the age override justification exists", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2000-01-01T00:00:00Z"),
+      ageOverrideJustification: "Applicant is 26 and a Hack Club gap year participant.",
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("treats a whitespace-only age override as absent", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2000-01-01T00:00:00Z"),
+      ageOverrideJustification: "   \n  ",
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it("ignores a missing age override for an under-18 applicant", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2010-06-15T00:00:00Z"),
+      ageOverrideJustification: null,
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("never writes the age override column into the record it builds", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2000-01-01T00:00:00Z"),
+      ageOverrideJustification: "Applicant is 26.",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // The column belongs to whoever fills it by hand. If the app also wrote it,
+    // a re-push would overwrite the human's words with a machine's.
+    expect(Object.keys(r.fields)).not.toContain(
+      "Optional - Override Age Justification",
+    );
+  });
+
+  it("sends the reviewer's own technical assessment", () => {
+    const r = buildUnifiedFields(base);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Specific Technical Features"]).toBe(
+      base.technicalFeatures,
+    );
+  });
+
+  it("refuses when Ari sent no technical assessment, and names the column and the base", () => {
+    for (const blank of [null, "", "   \n "]) {
+      const r = buildUnifiedFields({ ...base, technicalFeatures: blank });
+      expect(r.ok).toBe(false);
+      if (r.ok) continue;
+      expect(r.error).toContain("Justification - Specific Technical Features");
+      expect(r.error).toContain("YSWS Project Submission");
+      expect(r.error).toContain("Ari");
+    }
+  });
+
+  it("does not reach for the project description when the assessment is missing", () => {
+    const r = buildUnifiedFields({ ...base, technicalFeatures: null });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).not.toContain(base.description);
+  });
+
+  it("leaves an under-18 applicant who has an assessment unaffected", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2010-06-15T00:00:00Z"),
+      ageOverrideJustification: null,
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Specific Technical Features"]).toBe(
+      base.technicalFeatures,
+    );
+  });
+
+  it("prefers the reviewer's own Hackatime project line over the one we build", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      reviewerHackatimeProjects:
+        "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+      "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+    );
+  });
+
+  it("builds one date range per project when the reviewer sent none", () => {
+    const r = buildUnifiedFields({ ...base, reviewerHackatimeProjects: "  " });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+      "demo 7/20/2026-7/22/2026",
+    );
+  });
+
+  it("writes a range for every project rather than one date for all of them", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      hackatimeProjects: ["demo", "demo-2"],
+      hackatimeRanges: {
+        ok: true,
+        ranges: new Map([
+          ["demo", { first: "2026-07-20T09:00:00Z", last: "2026-07-22T23:59:00Z" }],
+          ["demo-2", { first: "2026-07-21T01:00:00Z", last: "2026-07-23T12:00:00Z" }],
+        ]),
+      },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+      "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+    );
+  });
+
+  it("refuses rather than write a bare name list when Hackatime gave no range", () => {
+    for (const blank of [null, { ok: true, ranges: new Map() }]) {
+      const r = buildUnifiedFields({
+        ...base,
+        hackatimeRanges: blank as UnifiedFinalInput["hackatimeRanges"],
+      });
+      expect(r.ok).toBe(false);
+      if (r.ok) continue;
+      expect(r.error).toContain("demo");
+      expect(r.error).toContain(
+        "Justification - Hackatime Project Name(s) + Date Range(s)",
+      );
+    }
+  });
+
+  it("refuses when only some of the claimed projects came back", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      hackatimeProjects: ["demo", "demo-2"],
+      hackatimeRanges: {
+        ok: true,
+        ranges: new Map([
+          ["demo", { first: "2026-07-20T09:00:00Z", last: "2026-07-22T23:59:00Z" }],
+        ]),
+      },
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("demo-2");
+  });
+
+  it("passes the Hackatime lookup failure through rather than degrading to a name list", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      hackatimeRanges: {
+        ok: false,
+        error: "GET https://hackatime.hackclub.com/api/v1/users/12345/projects/details answered 500",
+      },
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("projects/details");
+    expect(r.error).toContain("500");
+  });
+
+  it("lets the reviewer's line through even when Hackatime could not be read", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      hackatimeRanges: { ok: false, error: "unreachable" },
+      reviewerHackatimeProjects: "demo 7/20/2026-7/22/2026",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
+      "demo 7/20/2026-7/22/2026",
+    );
+  });
+
+  it("never emits a bare name list for the column, whatever the input", () => {
+    const r = buildUnifiedFields({ ...base, hackatimeRanges: null });
+    expect(r.ok).toBe(false);
+  });
+
+  it("writes only the columns this program owns, and nothing else", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      birthdate: new Date("2000-01-01T00:00:00Z"),
+      ageOverrideJustification: "Applicant is 26.",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(Object.keys(r.fields).sort()).toEqual(
+      [
+        "Address (Line 1)",
+        "Birthday",
+        "City",
+        "Code URL",
+        "Country",
+        "Description",
+        "Email",
+        "First Name",
+        "GitHub Username",
+        "How did you hear about this?",
+        "Justification - Hackatime Project Name(s) + Date Range(s)",
+        "Justification - Lapse Links, comma-separated",
+        "Justification - Specific Technical Features",
+        "Justification - Submitter Hackatime ID",
+        "Last Name",
+        "Playable URL",
+        "Screenshot",
+        "State / Province",
+        "ZIP / Postal Code",
+      ].sort(),
+    );
+    for (const humanOwned of [
+      "Automation - Submit to Unified YSWS",
+      "Automation - Unified Justification",
+      "Optional - Override Hours Spent",
+      "Optional - Override Hours Spent Justification",
+      "Optional - Override Age Justification",
+      "Optional - Override Duplicate Justification",
+      "Justification - Deflation Justification",
+      "Justification - Alternate Tracking Method",
+      "Justification - Additional Justification",
+    ]) {
+      expect(Object.keys(r.fields)).not.toContain(humanOwned);
+    }
+  });
+
+  it("sends the GitHub handle and discovery answer", () => {
+    const r = buildUnifiedFields(base);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["GitHub Username"]).toBe("heidi");
+    expect(r.fields["How did you hear about this?"]).toBe("Hack Club Slack");
+  });
+
+  it("appends the free-text detail when the answer is 'other'", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      discoverySource: "other",
+      discoveryDetail: "a Hack Club workshop",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["How did you hear about this?"]).toBe(
+      "Other: a Hack Club workshop",
+    );
+  });
+
+  it("sends Address (Line 2) only when present", () => {
+    const without = buildUnifiedFields({ ...base, addressLine2: null });
+    expect(without.ok).toBe(true);
+    if (without.ok) {
+      expect(without.fields["Address (Line 2)"]).toBeUndefined();
+    }
+    const withLine2 = buildUnifiedFields({ ...base, addressLine2: "Flat 2" });
+    expect(withLine2.ok).toBe(true);
+    if (withLine2.ok) {
+      expect(withLine2.fields["Address (Line 2)"]).toBe("Flat 2");
+    }
+  });
+
+  it("omits the discovery column entirely when unanswered", () => {
+    const r = buildUnifiedFields({
+      ...base,
+      discoverySource: null,
+      discoveryDetail: null,
+      githubUsername: null,
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields["How did you hear about this?"]).toBeUndefined();
+    expect(r.fields["GitHub Username"]).toBeUndefined();
   });
 
   it("never sends phone or other unmapped claims", () => {
@@ -82,8 +407,251 @@ describe("buildUnifiedFields", () => {
 });
 
 describe("calculateAge", () => {
-  it("matches the automation script's birthday math", () => {
+  it("is stable across host timezones", () => {
+    expect(calculateAge(new Date("2007-06-15T00:00:00Z"), new Date("2026-06-15T00:00:00Z"))).toBe(19);
     expect(calculateAge(new Date("2010-06-15T00:00:00Z"), new Date("2026-06-14T00:00:00Z"))).toBe(15);
     expect(calculateAge(new Date("2010-06-15T00:00:00Z"), new Date("2026-06-15T00:00:00Z"))).toBe(16);
   });
+
+  it("does not age someone up a day early", () => {
+    const dob = new Date("2013-05-10T00:00:00Z");
+    expect(calculateAge(dob, new Date("2026-05-09T23:59:59Z"))).toBe(12);
+    expect(calculateAge(dob, new Date("2026-05-10T00:00:00Z"))).toBe(13);
+  });
 });
+
+describe("isBlank", () => {
+  it("treats a stringified null as missing", () => {
+    expect(isBlank("null")).toBe(true);
+    expect(isBlank("NULL")).toBe(true);
+    expect(isBlank("  null  ")).toBe(true);
+    expect(isBlank(undefined)).toBe(true);
+    expect(isBlank("")).toBe(true);
+  });
+
+  it("treats an empty attachment array as missing", () => {
+    expect(isBlank([])).toBe(true);
+    expect(isBlank([{ url: "x" }])).toBe(false);
+  });
+
+  it("does not swallow legitimate values", () => {
+    expect(isBlank("NA")).toBe(false);
+    expect(isBlank("0")).toBe(false);
+    expect(isBlank(0)).toBe(false);
+  });
+});
+
+describe("checkScreenshotUpload", () => {
+  it("names the attachment after the stored object, not 'screenshot.png'", () => {
+    const r = checkScreenshotUpload(
+      `${IMAGE_BASE}/thumbnails/heidi/0123456789abcdef0123456789abcdef.webp`,
+    );
+    expect(r.ok && r.filename).toBe("0123456789abcdef0123456789abcdef.webp");
+  });
+
+  it("refuses an animation or a video even on our own host", () => {
+    for (const file of ["clip.gif", "timelapse.mp4", "reel.webm", "shot.mov"]) {
+      const r = checkScreenshotUpload(`${IMAGE_BASE}/thumbnails/heidi/${file}`);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("still image");
+    }
+  });
+
+  it("refuses a URL pasted into the form from anywhere else", () => {
+    const r = checkScreenshotUpload("https://cdn.example.test/any/whatever.gif");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("this program uploaded");
+  });
+
+  it("refuses our host but outside an upload prefix", () => {
+    const r = checkScreenshotUpload(`${IMAGE_BASE}/secrets/heidi/0123456789abcdef0123456789abcdef.webp`);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("thumbnails");
+  });
+
+  it("refuses an extensionless key rather than guessing", () => {
+    const r = checkScreenshotUpload(`${IMAGE_BASE}/thumbnails/heidi/0123456789abcdef0123456789abcdef`);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("no file extension");
+  });
+
+  it("refuses plain http and a missing image host", () => {
+    expect(checkScreenshotUpload("http://img.example.test/thumbnails/h/a.webp").ok).toBe(false);
+    delete process.env.R2_PUBLIC_URL;
+    const savedAuthUrl = process.env.AUTH_URL;
+    delete process.env.AUTH_URL;
+    const r = checkScreenshotUpload(`${IMAGE_BASE}/thumbnails/heidi/a.webp`);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("no image host configured");
+    if (savedAuthUrl !== undefined) process.env.AUTH_URL = savedAuthUrl;
+  });
+
+  it("requires a value, and treats a stringified null as no value", () => {
+    expect(checkScreenshotUpload(null).ok).toBe(false);
+    expect(checkScreenshotUpload("null").ok).toBe(false);
+  });
+});
+
+describe("checkProjectUrl", () => {
+  it("normalises a scheme-less URL", () => {
+    const r = checkProjectUrl("github.com/hackclub/demo", "Code URL");
+    expect(r.ok && r.url).toBe("https://github.com/hackclub/demo");
+  });
+
+  it("trims stray whitespace", () => {
+    const r = checkProjectUrl("  https://demo.example.test/  ", "Playable URL");
+    expect(r.ok && r.url).toBe("https://demo.example.test/");
+  });
+
+  it("refuses a local file path submitted as a public demo", () => {
+    const r = checkProjectUrl("file:///C:/Users/x/index.html", "Playable URL");
+    expect(r.ok).toBe(false);
+  });
+
+  it("refuses junk that survives a scheme prefix", () => {
+    expect(checkProjectUrl("null", "Code URL").ok).toBe(false);
+    expect(checkProjectUrl("localhost", "Code URL").ok).toBe(false);
+  });
+
+  it("refuses embedded credentials instead of forwarding them to Unified", () => {
+    for (const raw of [
+      "https://user:pass@github.com/x/y",
+      "https://token@github.com/x/y",
+    ]) {
+      const r = checkProjectUrl(raw, "Code URL");
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("credentials");
+    }
+  });
+});
+
+  describe("duplicate detection", () => {
+    it("refuses when the code URL already appears via another YSWS program", () => {
+      const r = buildUnifiedFields({
+        ...base,
+        doubleDipYsws: "Macondo",
+        doubleDipMatchedOn: "code_url",
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.error).toContain("Macondo");
+        expect(r.error).toContain("Optional - Override Duplicate Justification");
+      }
+    });
+
+    it("names the demo URL when that is what matched", () => {
+      const r = buildUnifiedFields({
+        ...base,
+        doubleDipYsws: "Rift",
+        doubleDipMatchedOn: "demo_url",
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("demo URL");
+    });
+
+    it("passes when nothing matched", () => {
+      expect(buildUnifiedFields(base).ok).toBe(true);
+    });
+
+    it("reports missing fields ahead of a duplicate", () => {
+      const r = buildUnifiedFields({
+        ...base,
+        email: null,
+        doubleDipYsws: "Macondo",
+        doubleDipMatchedOn: "code_url",
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("Required fields missing");
+    });
+  });
+
+  describe("YSWS eligibility", () => {
+    it("refuses when HCA says the maker is not eligible", () => {
+      const r = buildUnifiedFields({ ...base, yswsEligible: false });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.error).toContain("not YSWS-eligible");
+        expect(r.error).toContain("Hack Club Accounts");
+      }
+    });
+
+    it("passes when eligible", () => {
+      expect(buildUnifiedFields({ ...base, yswsEligible: true }).ok).toBe(true);
+    });
+
+    it("passes when HCA sent no flag at all", () => {
+      expect(buildUnifiedFields({ ...base, yswsEligible: null }).ok).toBe(true);
+    });
+  });
+
+  describe("checkCodeUrlPublic", () => {
+    const realFetch = globalThis.fetch;
+    afterEach(() => {
+      globalThis.fetch = realFetch;
+    });
+    const stub = (impl: (url: string, init?: RequestInit) => Promise<unknown>) => {
+      globalThis.fetch = ((url: string, init?: RequestInit) =>
+        impl(String(url), init)) as unknown as typeof fetch;
+    };
+
+    it("refuses a repository that is not publicly readable", async () => {
+      stub(async () => new Response("", { status: 404 }));
+      const r = await checkCodeUrlPublic("https://github.com/maker/private-thing");
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("not publicly accessible");
+    });
+
+    it("accepts a public repository", async () => {
+      stub(async () => new Response("{}", { status: 200 }));
+      expect((await checkCodeUrlPublic("https://github.com/maker/thing")).ok).toBe(true);
+    });
+
+    it("probes the canonical owner/repo form for any github URL shape", async () => {
+      let seen = "";
+      stub(async (url) => {
+        seen = url;
+        return new Response("{}", { status: 200 });
+      });
+      await checkCodeUrlPublic("https://github.com/maker/thing/tree/main/src");
+      expect(seen).toBe("https://api.github.com/repos/maker/thing");
+    });
+
+    it("strips a .git suffix", async () => {
+      let seen = "";
+      stub(async (url) => {
+        seen = url;
+        return new Response("{}", { status: 200 });
+      });
+      await checkCodeUrlPublic("https://github.com/maker/thing.git");
+      expect(seen).toBe("https://api.github.com/repos/maker/thing");
+    });
+
+    it("accepts when the network itself fails, so a bad minute cannot block a push", async () => {
+      stub(async () => {
+        throw new Error("ECONNRESET");
+      });
+      expect((await checkCodeUrlPublic("https://github.com/maker/thing")).ok).toBe(true);
+    });
+
+    it("accepts on 429 and 5xx, which are not evidence of privacy", async () => {
+      for (const status of [429, 500, 502, 503]) {
+        stub(async () => new Response("", { status }));
+        expect((await checkCodeUrlPublic("https://github.com/maker/thing")).ok).toBe(true);
+      }
+    });
+
+    it("accepts a non-GitHub host that answers normally", async () => {
+      let seen = "";
+      stub(async (url) => {
+        seen = url;
+        return new Response("", { status: 200 });
+      });
+      expect((await checkCodeUrlPublic("https://codeberg.org/maker/thing")).ok).toBe(true);
+      expect(seen).toBe("https://codeberg.org/maker/thing");
+    });
+
+    it("refuses a non-GitHub host that 403s", async () => {
+      stub(async () => new Response("", { status: 403 }));
+      expect((await checkCodeUrlPublic("https://git.example.com/maker/thing")).ok).toBe(false);
+    });
+  });

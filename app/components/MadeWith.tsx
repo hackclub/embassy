@@ -6,51 +6,77 @@ const OPTIONS = [
   "spills",
   "hackatime",
   "next.js",
-  "vercel",
-  "friendship and love",
-  "the power of awestruck",
+  "orchard",
+  "hack clubbers!",
+  "cloud on a rainy day",
   "kiwis",
   "blackberry jam",
   "acrylic from canal plastics",
   "horse feed electrolytes",
   "pear and prosciutto croissants",
-  "eggz",
+  "orpheus",
 ];
 
 const SLOW_MS = 2500;
-const FAST_MS = 500;
 const FADE_MS = 200;
 
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia(REDUCED_MOTION);
+    const sync = () => setReduced(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  return reduced;
+}
 
 export default function MadeWith() {
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(true);
-  const [fast, setFast] = useState(false);
+  const [held, setHeld] = useState(false);
+  const reducedMotion = usePrefersReducedMotion();
+
+  const running = !held && !reducedMotion;
 
   useEffect(() => {
+    if (!running) return;
+
     let fading = false;
+    let swap: ReturnType<typeof setTimeout> | undefined;
     const id = setInterval(() => {
       if (fading) return;
       fading = true;
       setVisible(false);
-      setTimeout(() => {
+      swap = setTimeout(() => {
         setIndex((i) => (i + 1) % OPTIONS.length);
         setVisible(true);
         fading = false;
       }, FADE_MS);
-    }, fast ? FAST_MS : SLOW_MS);
-    return () => clearInterval(id);
-  }, [fast]);
+    }, SLOW_MS);
+
+    return () => {
+      clearInterval(id);
+      if (swap !== undefined) clearTimeout(swap);
+    };
+  }, [running]);
 
   return (
     <span
       className="pointer-events-auto"
-      onMouseEnter={() => setFast(true)}
-      onMouseLeave={() => setFast(false)}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
     >
       made with{" "}
       <span
-        className="inline-block transition-opacity duration-200"
+        className="font-hc inline-block transition-opacity duration-200"
         style={{ opacity: visible ? 1 : 0 }}
       >
         {OPTIONS[index]}

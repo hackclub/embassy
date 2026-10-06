@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { generateApiKeyWithHash, ROLE_LABEL } from "@/lib/org";
+import { generateApiKeyWithHash, hasPIIAccess, ROLE_LABEL } from "@/lib/org";
+import { preferredName } from "@/lib/user-name";
 import { getYSWSContext } from "@/lib/ysws-context";
 import ListCard from "@/components/console/list-card";
 import StageChartCard, {
@@ -73,7 +74,6 @@ export default async function DashboardPage({
   const params = await searchParams;
   const context = await getYSWSContext();
 
-  // The layout guarantees a usable context before rendering this page.
   if (!context || context.accessibleYSWSes.length === 0) {
     return null;
   }
@@ -96,17 +96,33 @@ export default async function DashboardPage({
   const view =
     params.view === "orders" || params.view === "api" ? params.view : "overview";
 
+  const canViewPII = hasPIIAccess(context.role);
+
   const record = await prisma.ySWS.findUnique({
     where: { id: activeYSWS.yswsId },
     include: {
       orders: {
         orderBy: { createdAt: "desc" },
-        include: { user: { select: { name: true, email: true } } },
+        select: {
+          id: true,
+          totalQuantity: true,
+          currentState: true,
+          note: true,
+          createdAt: true,
+          recipientEmail: true,
+          ...(canViewPII ? { recipientName: true } : { recipientName: false }),
+          user: {
+            select: {
+              ...(canViewPII ? { name: true } : { name: false }),
+              displayName: true,
+              email: true,
+            },
+          },
+        },
       },
     },
   });
 
-  // generate the first API key on view so organizers never see an empty panel
   let apiKeyDisplay = activeYSWS.yswsApiKeyDisplay;
   if (record && !record.apiKeyHash) {
     const gen = await generateApiKeyWithHash();
@@ -130,15 +146,25 @@ export default async function DashboardPage({
     NEEDS_ATTENTION_STATES.includes(o.currentState),
   );
 
+  const createdByName = (u: (typeof orderList)[number]["user"]) => {
+    const user = u as
+      | { displayName?: string | null; name?: string | null; email?: string | null }
+      | null;
+    return user ? preferredName(user) : null;
+  };
+
+  const recipientNameOf = (o: (typeof orderList)[number]) =>
+    (o as { recipientName?: string | null }).recipientName ?? null;
+
   const orderRows = orderList.map((o) => ({
     id: o.id,
-    recipientName: o.recipientName,
+    recipientName: recipientNameOf(o),
     recipientEmail: o.recipientEmail,
     currentState: o.currentState,
     totalQuantity: o.totalQuantity,
     createdAt: o.createdAt.toISOString(),
     note: o.note,
-    createdBy: o.user?.name ?? o.user?.email ?? null,
+    createdBy: createdByName(o.user) ?? o.user?.email ?? null,
   }));
 
   const stageCounts = new Map<string, number>();
@@ -255,11 +281,11 @@ export default async function DashboardPage({
           viewAllHref={q("orders")}
           rows={needsAttention.slice(0, 6).map((o) => ({
             id: o.id,
-            title: o.recipientName ?? o.recipientEmail ?? "Unnamed",
+            title: recipientNameOf(o) ?? o.recipientEmail ?? "Unnamed",
             subtitle: o.recipientEmail ?? undefined,
             meta: dateLabel(o.createdAt.toISOString()),
           }))}
-          emptyText="All clear — nothing waiting on you."
+          emptyText="All clear. Nothing is waiting on you."
         />
       </div>
 

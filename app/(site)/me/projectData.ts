@@ -4,11 +4,6 @@ import { getLinkedAccount } from "@/lib/hackatime";
 import { getProjectStatsMap } from "@/lib/hackatime";
 import { asLapseEvidence } from "@/lib/journal-lapse";
 
-/**
- * The Prisma project row shape returned by the /me pages' shared query
- * (project + journal entries + latest submission), mapped to the client
- * card's data type. Single source of truth for home + projects pages.
- */
 export type ProjectRow = {
   id: string;
   title: string;
@@ -31,7 +26,9 @@ export type ProjectRow = {
     reviewReason: string | null;
     hackatimeHours: number | null;
     ariSendError: string | null;
+    creditsAwarded: number | null;
     ariDecision: string | null;
+    unifiedError: string | null;
   }[];
 };
 
@@ -49,7 +46,9 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
     reviewReason: p.submissions[0]?.reviewReason ?? null,
     hackatimeHours: p.submissions[0]?.hackatimeHours ?? null,
     ariSendError: p.submissions[0]?.ariSendError ?? null,
+    creditsAwarded: p.submissions[0]?.creditsAwarded ?? null,
     ariDecision: p.submissions[0]?.ariDecision ?? null,
+    unifiedError: p.submissions[0]?.unifiedError ?? null,
     journalEntries: p.journalEntries.map((e) => ({
       id: e.id,
       title: e.title,
@@ -61,11 +60,6 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
   };
 }
 
-/**
- * Enrich cards with GitHub repo metadata (cached server-side, see
- * lib/github.ts). Never rejects — a repo without a usable URL, or a GitHub
- * failure, just leaves the card without `github`.
- */
 export async function attachGithubMeta(
   cards: ProjectCardData[],
 ): Promise<ProjectCardData[]> {
@@ -98,8 +92,6 @@ export async function attachHackatimeStats(
 
   return cards.map((c) => {
     if (c.hackatimeProjects.length === 0) return c;
-    // The card's hours are the sum over its linked projects, matching what a
-    // submission or journal claim on this project would reserve.
     const total = c.hackatimeProjects.reduce(
       (sum, name) => sum + (statsMap.get(name)?.totalSeconds ?? 0),
       0,
@@ -110,7 +102,7 @@ export async function attachHackatimeStats(
     return {
       ...c,
       topLanguage: topLanguage || null,
-      hackatimeHours: Math.floor(total / 3600),
+      hackatimeHours: Math.round((total / 3600) * 100) / 100,
     };
   });
 }

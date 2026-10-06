@@ -1,4 +1,4 @@
-export const MAX_FILE_SIZE = 5_000_000; // 5MB
+export const MAX_FILE_SIZE = 5_000_000;
 export const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
   "image/png",
@@ -145,7 +145,8 @@ export function getFulfillmentLabel(status: string): string {
 
 export const LEADERBOARD_TOP_N = 20 as const;
 
-// Asked once in the login flow; mirrored to Airtable with the user row.
+export const LEADERBOARD_TAG = "leaderboard";
+
 export const DISCOVERY_SOURCES = ["slack", "email", "friend", "other"] as const;
 export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];
 export const DISCOVERY_SOURCE_LABELS: Record<DiscoverySource, string> = {
@@ -156,9 +157,7 @@ export const DISCOVERY_SOURCE_LABELS: Record<DiscoverySource, string> = {
 };
 export const DISCOVERY_DETAIL_MAX_LENGTH = 200;
 
-// submission hrs count only from this onward
 export const YSWS_START_DATE = process.env.YSWS_START_DATE ?? "2026-09-01";
-// caps for admin-entered numbers
 export const MAX_CREDIT_ADJUSTMENT = 100_000;
-export const MAX_REVIEWABLE_HOURS = 100_000;
+export const MAX_REVIEWABLE_HOURS = 2_000;
 export const MAX_PENDING_SUBMISSIONS_PER_USER = 5;

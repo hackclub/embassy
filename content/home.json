@@ -2,22 +2,5 @@
   "metaTitle": "Hack Club Embassy",
   "heroIntro": "Build a project and earn a real Hack Club Passport or ID! It even works with Attend for checking in at Hack Club events. Or just keep it as a keepsake. Doesn't hurt :D",
   "faqSectionIntro": "Got questions? Here are the answers.",
-  "featuredSectionIntro": "A few things to get you started.",
-  "howIntro": "Three steps from an idea to a card in your wallet.",
-  "ctaTitle": "Your ID is waiting.",
-  "ctaText": "Spend 7 hours building a project, and it could be yours.",
-  "steps": [
-    {
-      "title": "Ship it",
-      "body": "Spend 7 hours building something you love — a website, a game, a tool, whatever excites you."
-    },
-    {
-      "title": "We review",
-      "body": "Submit from your Embassy profile. Real humans read every project (please be patient — it's a one-person shop)."
-    },
-    {
-      "title": "We mail it",
-      "body": "Approved? Your Hack Club Passport and/or ID ships to your door — and works with Attend at events."
-    }
-  ]
+  "featuredSectionIntro": "A few things to get you started."
 }

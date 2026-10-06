@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/org";
+import logger from "@/lib/logger";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { fetchTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
@@ -17,6 +18,7 @@ import {
   isAriEnabled,
   sendSubmissionToAri,
 } from "@/lib/ari";
+import { findDoubleDip } from "@/lib/double-dip";
 
 const submitSchema = z.object({
   projectId: z.string().min(1, "Choose a project to submit."),
@@ -107,6 +109,24 @@ export async function submitProjectAction(
     return { error: "Couldn't verify Hackatime hours. Try again later." };
   }
   const seconds = sourceProjects.reduce((sum, name) => sum + (tracked.get(name) ?? 0), 0);
+
+  // Double-dip check: approved in another YSWS programme? Recorded for admins,
+  // never used to block: a feed outage or false positive must not stop a
+  // legitimate submission.
+  const doubleDip = await findDoubleDip({
+    codeUrl: project.githubUrl,
+    demoUrl: project.demoUrl,
+  });
+  const [dip] = doubleDip;
+  await prisma.project.update({
+    where: { id: project.id },
+    data: {
+      doubleDipYsws: dip?.ysws ?? null,
+      doubleDipMatchedOn: dip?.matchedOn ?? null,
+      doubleDipCheckedAt: new Date(),
+    },
+  });
+
   const source = {
     hackatimeSourceUid: linked.hackatimeUid,
     hackatimeSourceProjects: sourceProjects,
@@ -117,7 +137,7 @@ export async function submitProjectAction(
   try {
     submission = await prisma.$transaction(async (tx) => {
       await lockSubmissionUser(tx, user.id);
-      // Lock the row before revalidating its source.
+      // Lock before revalidating, so the source can't change underneath it.
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
       const current = await tx.project.findFirst({ where: { id: project.id, userId: user.id } });
       const currentUser = await tx.user.findUnique({ where: { id: user.id } });
@@ -154,12 +174,35 @@ export async function submitProjectAction(
   }
 
   if (ariOn) {
+    // A flagged project is recorded but not forwarded to Ari until an admin
+    // clears the flag. Re-checked here so a flag raised after submit also
+    // stops the retry path.
+    const held = submission.projectId
+      ? await prisma.project.findUnique({
+          where: { id: submission.projectId },
+          select: { flaggedAt: true },
+        })
+      : null;
+    if (held?.flaggedAt) {
+      revalidatePath("/me");
+      return {
+        ok: "Submitted and queued. An admin is reviewing this project, so it hasn't been forwarded for review yet.",
+      };
+    }
     const sent = await sendSubmissionToAri(submission.id);
     if (!sent.ok) {
+      // The submission row exists and is intact, so the maker has lost nothing
+      // and the retry button on their card will pick this up. `sent.error` is an
+      // upstream string (an Ari API error, or one of our own internal phrases).
+      // It goes to the log for whoever is on call, never into maker-facing copy.
+      logger.warn(
+        { submissionId: submission.id, projectId: submission.projectId, ariError: sent.error },
+        "submission saved but not forwarded to Ari",
+      );
       revalidatePath("/me");
       revalidatePath("/me/leaderboard");
       return {
-        error: `Saved, but Ari couldn't take it yet (${sent.error}). Retry from your project card.`,
+        error: "Saved, but it hasn't gone out for review yet. Nothing is lost. Try again from the message envelope at the top of this page in a moment.",
       };
     }
   }
@@ -195,7 +238,14 @@ export async function retryAriSendAction(
 
   const sent = await sendSubmissionToAri(submission.id);
   revalidatePath("/me");
-  if (!sent.ok) return { error: `Ari still can't take it (${sent.error}).` };
+  if (!sent.ok) {
+    // Same split as submit: the reason is for the log, not for the maker.
+    logger.warn(
+      { submissionId: submission.id, projectId, ariError: sent.error },
+      "ari resend failed",
+    );
+    return { error: "Still couldn't send that one. Nothing is lost. Try again in a moment." };
+  }
   return sent.updated
     ? { ok: "Sent your updated details to Ari." }
     : { ok: "Sent to Ari. Review is underway." };

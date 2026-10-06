@@ -1,15 +1,18 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/org";
 import {
+  bindStateToUser,
   buildAuthorizeUrl,
   getBaseUrl,
   isLapseConfigured,
   newCodeVerifier,
+  newOAuthState,
   stateCookieName,
   verifierCookieName,
 } from "@/lib/lapse";
+import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.redirect(
@@ -21,17 +24,18 @@ export async function GET() {
     return NextResponse.redirect(new URL("/me?lapse=unconfigured", getBaseUrl()));
   }
 
-  const random = (bytes: number) =>
-    Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) =>
-      b.toString(16).padStart(2, "0")
-    ).join("");
-  const state = random(32);
+  const rl = await rateLimit(request, RATE_LIMITS.auth);
+  if (!rl.allowed) {
+    return createRateLimitResponse(rl, "Too many link attempts. Try again in a few minutes.");
+  }
+
+  const state = newOAuthState();
   const verifier = newCodeVerifier();
   const secure = getBaseUrl().startsWith("https://");
   const cookie = { httpOnly: true, sameSite: "lax" as const, path: "/", maxAge: 600, secure };
 
   const res = NextResponse.redirect(await buildAuthorizeUrl(state, verifier));
-  res.cookies.set(stateCookieName(), state, cookie);
+  res.cookies.set(stateCookieName(), bindStateToUser(user.id, state), cookie);
   res.cookies.set(verifierCookieName(), verifier, cookie);
   return res;
 }

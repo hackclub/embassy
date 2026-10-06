@@ -60,10 +60,10 @@ export default async function JournalPage() {
       <MeTabs tone="cream" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-pixel-hackers text-3xl leading-tight text-black sm:text-4xl">
+          <h1 className="font-pixel-hackers text-3xl leading-tight text-govuk-black sm:text-4xl">
             Build log
           </h1>
-          <p className="mt-2 font-inconsolata text-xs font-bold uppercase tracking-[0.15em] text-black/60">
+          <p className="mt-2 font-inconsolata text-xs font-bold uppercase tracking-[0.15em] text-govuk-text-muted">
             {entries.length}{" "}
             {entries.length === 1 ? "entry" : "entries"} across{" "}
             {projects.length}{" "}
@@ -73,13 +73,16 @@ export default async function JournalPage() {
       </div>
 
       {projects.length === 0 ? (
-        <div className="mb-6 border-2 border-dashed border-black/25 px-4 py-5">
-          <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-black">
+        <div className="mb-6 border-l-4 border-govuk-grey-4 bg-govuk-grey-1 px-4 py-5">
+          <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black">
             No projects yet
           </p>
-          <p className="mt-1 text-sm text-black/70">
-            Create a project first — every build log entry belongs to one.{" "}
-            <a href="/me" className="font-bold underline underline-offset-4">
+          <p className="mt-1 text-sm text-govuk-black">
+            Create a project first. Every build log entry belongs to one.{" "}
+            <a
+              href="/me"
+              className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
+            >
               Add your first project
             </a>
           </p>
@@ -87,30 +90,36 @@ export default async function JournalPage() {
       ) : (
         <>
           {lapseConnected ? (
-            <div className="mb-6 border-2 border-dashed border-black/25 px-4 py-3">
-              <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-black">
+            <div className="mb-6 border-l-4 border-govuk-green bg-govuk-grey-1 px-4 py-3">
+              <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black">
                 Lapse connected
               </p>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-black/70">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-govuk-black">
                 <span>Attach timelapses as proof on any entry below.</span>
                 <form method="post" action="/api/lapse/unlink">
-                  <button type="submit" className="font-bold underline underline-offset-4">
+                  <button
+                    type="submit"
+                    className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
+                  >
                     Disconnect Lapse
                   </button>
                 </form>
               </div>
             </div>
           ) : (
-            <div className="mb-6 border-2 border-dashed border-black/25 bg-pix-void px-4 py-3">
-              <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-pix-ink">
+            <div className="mb-6 border-l-4 border-govuk-blue bg-govuk-grey-1 px-4 py-3">
+              <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black">
                 Attach lapses to your journals
               </p>
-              <p className="mt-1 text-sm text-pix-ink/70">
+              <p className="mt-1 text-sm text-govuk-black">
                 {lapseAvailable
                   ? "Connect Lapse, then scroll your timelapses and attach proof to any entry."
-                  : "Lapse linking is being set up — journals will offer lapse attachments once keys are configured."}{" "}
+                  : "Lapse linking is being set up. Journals will offer lapse attachments once keys are configured."}{" "}
                 {lapseAvailable && (
-                  <a href="/api/lapse/authorize" className="font-bold underline underline-offset-4">
+                  <a
+                    href="/api/lapse/authorize"
+                    className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
+                  >
                     Connect Lapse
                   </a>
                 )}

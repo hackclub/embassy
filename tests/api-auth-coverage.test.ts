@@ -2,24 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// Every app/api route must authenticate its callers, or be an explicitly
-// documented exception below. proxy.ts only redirects *pages* — it does not
-// 401 unknown API routes — so a new route that forgets auth would be silently
-// public. This test fails CI until the author adds auth or documents why the
-// route is public.
-
 const API_ROOT = join(import.meta.dir, "..", "app", "api");
 
-// Substrings that count as authentication. Keep tight: rate limiting alone is
-// not authentication (see the feedback exception below).
 const AUTH_MARKERS = [
-  "getCurrentUser", // session auth (also matches getCurrentUserWithRole)
-  "createHandler", // Ari webhook HMAC verification
-  "getServerSession", // Auth.js session
-  "timingSafeEqual", // constant-time key/secret comparison
+  "getCurrentUser",
+  "createHandler",
+  "getServerSession",
+  "timingSafeEqual",
 ];
 
-// route dir (relative to app/api, without /route.ts) -> why it is public.
 const KNOWN_PUBLIC: Record<string, string> = {
   "auth/[...nextauth]": "Auth.js-owned signin/signout handlers",
   logout:
@@ -30,7 +21,19 @@ const KNOWN_PUBLIC: Record<string, string> = {
   "uploads/mint": "retired route returning unconditional 410",
   feedback:
     "anonymous feedback by design: rate-limited, Redis NX-deduped, 2KB body cap; reads are ADMIN-gated",
+  "avatar/[userId]/[rev]":
+    "caching proxy for Slack avatars, which are already rendered publicly on the leaderboard; `private` cache headers, 512KB cap, both path segments regex-validated. The source is resolved and pinned by lib/avatar.ts, so only public addresses are dialled. The PII question it carried is answered by the test below, not by a comment.",
 };
+
+const AVATAR_ROUTE = "avatar/[userId]/[rev]";
+
+const PII_BEARING_IMAGE_FIELDS = [
+  "photoUrl",
+  "recipientPhoto",
+  "passportPhoto",
+  "idPhoto",
+  "birthCertificate",
+];
 
 function routeDirs(dir: string, base = ""): string[] {
   const out: string[] = [];
@@ -70,5 +73,68 @@ describe("api auth coverage", () => {
         true,
       );
     }
+  });
+
+  test("KNOWN_PUBLIC carries no unresolved TODO", () => {
+    for (const [route, reason] of Object.entries(KNOWN_PUBLIC)) {
+      expect(
+        /TODO|FIXME|XXX/.test(reason),
+        `KNOWN_PUBLIC["${route}"] carries an unresolved marker: ${reason}`,
+      ).toBe(false);
+    }
+  });
+});
+
+describe("the avatar proxy only ever renders a Slack or OAuth profile image", () => {
+  const routeSource = readFileSync(join(API_ROOT, AVATAR_ROUTE, "route.ts"), "utf8");
+  const avatarSource = readFileSync(
+    join(import.meta.dir, "..", "lib", "avatar.ts"),
+    "utf8",
+  );
+  const slackSource = readFileSync(
+    join(import.meta.dir, "..", "lib", "slack-avatar.ts"),
+    "utf8",
+  );
+  const authSource = readFileSync(join(import.meta.dir, "..", "auth.ts"), "utf8");
+
+  test("the only columns it reads from User are image and slackId", () => {
+    expect(routeSource).toContain("select: { image: true, slackId: true }");
+    expect(
+      /prisma\.[a-zA-Z]+\.[a-zA-Z]+\(\{[\s\S]{0,200}select:\s*\{([^}]*)\}/.exec(routeSource),
+      "the route must have exactly one narrow User select",
+    ).not.toBeNull();
+  });
+
+  test("the source is exactly user.image falling back to the Slack avatar cache", () => {
+    expect(avatarSource).toContain("user.image ?? slackAvatarUrl(user.slackId)");
+  });
+
+  test("the Slack fallback is a fixed public host, not a stored URL", () => {
+    expect(slackSource).toContain("const CACHET_BASE = \"https://cachet.dunkirk.sh\"");
+    expect(slackSource).not.toMatch(/photoUrl|recipient|passport/i);
+  });
+
+  test("User.image is written only from the OAuth profile picture", () => {
+    const writes = [...authSource.matchAll(/image:\s*([^,\n]+)/g)].map((m) => m[1]!.trim());
+    expect(writes.length).toBeGreaterThan(0);
+    for (const write of writes) {
+      expect(
+        /\b(p\.(avatar|picture)|user\.image)\b/.test(write),
+        `auth.ts writes image from something unexpected: ${write}`,
+      ).toBe(true);
+    }
+  });
+
+  test("no PII-bearing image field is reachable from the avatar path", () => {
+    for (const field of PII_BEARING_IMAGE_FIELDS) {
+      expect(routeSource, field).not.toContain(field);
+      expect(avatarSource, field).not.toContain(field);
+      expect(slackSource, field).not.toContain(field);
+    }
+  });
+
+  test("the route pins the resolved address rather than trusting the name", () => {
+    expect(avatarSource).toContain("export async function pinPublicHost");
+    expect(avatarSource).toContain("export async function fetchPinnedImage");
   });
 });

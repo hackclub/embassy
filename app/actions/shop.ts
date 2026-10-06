@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
-import { refundOrder, ShopError } from "@/lib/services/shop.service";
+import { ShopError } from "@/lib/services/shop.service";
 import { auditLog } from "@/lib/audit";
+import logger from "@/lib/logger";
 
 export type ShopAdminFormState = { error?: string; ok?: string } | undefined;
 
@@ -17,7 +18,6 @@ async function requireAdmin(): Promise<{ id: string } | null> {
   return actor;
 }
 
-// destructive shop changes (delete, cancel & refund) are superadmin-only
 async function requireSuperadmin(): Promise<{ id: string } | null> {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin/shop");
@@ -27,7 +27,7 @@ async function requireSuperadmin(): Promise<{ id: string } | null> {
 
 const itemSchema = z.object({
   name: z
-    .string()
+    .string({ error: "Enter a name" })
     .trim()
     .min(2, "Name is too short")
     .max(80, "Name is too long"),
@@ -40,14 +40,20 @@ const itemSchema = z.object({
   imageUrl: z
     .string()
     .trim()
-    .url("Enter a valid URL")
+    .url("Enter a valid image URL")
     .optional()
     .nullable()
     .or(z.literal("")),
-  price: z.coerce
-    .number()
-    .int("Price must be a whole number")
-    .min(0, "Price can't be negative"),
+  price: z.preprocess(
+    (v) =>
+      v === null || (typeof v === "string" && v.trim() === "")
+        ? undefined
+        : v,
+    z.coerce
+      .number({ error: "Enter a price" })
+      .int("Price must be a whole number")
+      .min(0, "Price can't be negative"),
+  ),
   category: z
     .string()
     .trim()
@@ -57,7 +63,7 @@ const itemSchema = z.object({
   stock: z.preprocess(
     (v) => (v === "" || v === null ? null : v),
     z.coerce
-      .number()
+      .number({ error: "Enter a stock count" })
       .int("Stock must be a whole number")
       .min(-1, "Stock must be -1 (infinite) or 0+")
       .nullable(),
@@ -65,7 +71,7 @@ const itemSchema = z.object({
   maxPerUser: z.preprocess(
     (v) => (v === "" || v === null ? -1 : v),
     z.coerce
-      .number()
+      .number({ error: "Enter a limit for each maker" })
       .int("Max per user must be a whole number")
       .min(-1, "Max per user must be -1 (unlimited) or 0+"),
   ),
@@ -76,6 +82,21 @@ function optional(v: FormDataEntryValue | null): string | null {
   if (typeof v !== "string") return null;
   const t = v.trim();
   return t.length > 0 ? t : null;
+}
+
+function describeIssues(issues: readonly { message: string }[]): string {
+  const seen = new Set<string>();
+  const parts: string[] = [];
+  for (const issue of issues) {
+    const text = issue.message.trim();
+    if (text.length === 0 || seen.has(text)) continue;
+    seen.add(text);
+    parts.push(/[.!?]$/.test(text) ? text : `${text}.`);
+  }
+  const [first] = parts;
+  if (first === undefined) return "Invalid item details.";
+  if (parts.length === 1) return first;
+  return parts.join(" ");
 }
 
 export async function upsertShopItemAction(
@@ -97,9 +118,7 @@ export async function upsertShopItemAction(
     isActive: formData.get("isActive") === "on",
   });
   if (!parsed.success) {
-    return {
-      error: parsed.error.issues[0]?.message ?? "Invalid item details.",
-    };
+    return { error: describeIssues(parsed.error.issues) };
   }
 
   const data = {
@@ -139,24 +158,31 @@ export async function upsertShopItemAction(
 }
 
 export async function toggleShopItemActiveAction(
+  _prev: ShopAdminFormState,
   formData: FormData,
-): Promise<void> {
+): Promise<ShopAdminFormState> {
   const actor = await requireAdmin();
-  if (!actor) return;
+  if (!actor) return { error: "You need admin access." };
 
   const itemId = optional(formData.get("itemId"));
-  if (!itemId) return;
+  if (!itemId) return { error: "Couldn't work out which item to toggle." };
 
   const item = await prisma.shopItem.findUnique({
     where: { id: itemId },
-    select: { isActive: true },
+    select: { isActive: true, name: true },
   });
-  if (!item) return;
+  if (!item) return { error: "That item no longer exists." };
 
-  await prisma.shopItem.update({
-    where: { id: itemId },
-    data: { isActive: !item.isActive },
+  const nextIsActive = !item.isActive;
+  const won = await prisma.shopItem.updateMany({
+    where: { id: itemId, isActive: item.isActive },
+    data: { isActive: nextIsActive },
   });
+  if (won.count === 0) {
+    return {
+      error: `"${item.name}" was changed by someone else while you were looking. Check whether it should be visible before trying again.`,
+    };
+  }
 
   await auditLog({
     entityType: "ShopItem",
@@ -165,31 +191,72 @@ export async function toggleShopItemActiveAction(
     actor: actor.id,
     actorType: "ADMIN",
     beforeValue: { isActive: item.isActive },
-    afterValue: { isActive: !item.isActive },
+    afterValue: { isActive: nextIsActive },
     description: `${item.isActive ? "Hid" : "Showed"} shop item`,
   });
 
   revalidatePath("/admin/shop");
   revalidatePath("/me/shop");
+  return {
+    ok: `"${item.name}" is now ${nextIsActive ? "visible in" : "hidden from"} the shop.`,
+  };
 }
 
-export async function deleteShopItemAction(formData: FormData): Promise<void> {
+function ordersBlockDeleteMessage(name: string, orderCount: number): string {
+  return `"${name}" has ${orderCount} order${orderCount === 1 ? "" : "s"}, so it can't be deleted. Hide it instead, or cancel the orders first.`;
+}
+
+function isForeignKeyViolation(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const code = (err as { code?: unknown }).code;
+  return code === "P2003" || code === "23503";
+}
+
+export async function deleteShopItemAction(
+  _prev: ShopAdminFormState,
+  formData: FormData,
+): Promise<ShopAdminFormState> {
   const actor = await requireSuperadmin();
-  if (!actor) return;
+  if (!actor) return { error: "You need superadmin access to delete an item." };
 
   const itemId = optional(formData.get("itemId"));
-  if (!itemId) return;
+  if (!itemId) return { error: "Couldn't work out which item to delete." };
 
   const existing = await prisma.shopItem.findUnique({
     where: { id: itemId },
     select: { name: true },
   });
-  if (!existing) return;
+  if (!existing) return { error: "That item no longer exists." };
+
+  const refuse = async (orderCount: number) => {
+    await auditLog({
+      entityType: "ShopItem",
+      entityId: itemId,
+      action: "SHOP_ITEM_DELETE_REFUSED",
+      actor: actor.id,
+      actorType: "ADMIN",
+      beforeValue: existing,
+      afterValue: { orderCount },
+      description: `Refused to delete shop item "${existing.name}", ${orderCount} order${orderCount === 1 ? "" : "s"} still reference it`,
+    });
+    return { error: ordersBlockDeleteMessage(existing.name, orderCount) };
+  };
+
+  const orderCount = await prisma.shopOrder.count({ where: { itemId } });
+  if (orderCount > 0) return refuse(orderCount);
 
   try {
     await prisma.shopItem.delete({ where: { id: itemId } });
-  } catch {
-    return;
+  } catch (err) {
+    if (isForeignKeyViolation(err)) {
+      const raced = await prisma.shopOrder.count({ where: { itemId } });
+      return refuse(raced);
+    }
+    logger.error(
+      { err: err instanceof Error ? err.message : String(err), itemId },
+      "shop_item_delete_failed",
+    );
+    return { error: "Couldn't delete the item. Try again." };
   }
 
   await auditLog({
@@ -204,68 +271,6 @@ export async function deleteShopItemAction(formData: FormData): Promise<void> {
 
   revalidatePath("/admin/shop");
   revalidatePath("/me/shop");
+  return { ok: `Deleted "${existing.name}".` };
 }
 
-async function setShopOrderStatus(
-  formData: FormData,
-  status: "FULFILLED" | "CANCELLED",
-): Promise<{ error?: string } | undefined> {
-  const actor =
-    status === "CANCELLED"
-      ? await requireSuperadmin()
-      : await requireAdmin();
-  if (!actor) {
-    return {
-      error:
-        status === "CANCELLED"
-          ? "Only superadmins can cancel and refund shop orders."
-          : "You need admin access.",
-    };
-  }
-
-  const orderId = optional(formData.get("orderId"));
-  if (!orderId) return { error: "Missing order." };
-
-  try {
-    if (status === "CANCELLED") {
-      await refundOrder(orderId);
-    } else {
-      await prisma.shopOrder.update({
-        where: { id: orderId },
-        data: { status: "FULFILLED" },
-      });
-    }
-  } catch (err) {
-    if (err instanceof ShopError) return { error: err.message };
-    return { error: "Couldn't update the order. Try again." };
-  }
-
-  await auditLog({
-    entityType: "ShopOrder",
-    entityId: orderId,
-    action: status === "CANCELLED" ? "SHOP_ORDER_CANCELLED" : "SHOP_ORDER_FULFILLED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    afterValue: { status },
-    description:
-      status === "CANCELLED"
-        ? "Cancelled shop order and refunded credits"
-        : "Marked shop order as fulfilled",
-  });
-
-  revalidatePath("/admin/shop");
-  revalidatePath("/me/shop");
-  return;
-}
-
-export async function fulfillShopOrderAction(
-  formData: FormData,
-): Promise<void> {
-  const result = await setShopOrderStatus(formData, "FULFILLED");
-  if (result?.error) return;
-}
-
-export async function cancelShopOrderAction(formData: FormData): Promise<void> {
-  const result = await setShopOrderStatus(formData, "CANCELLED");
-  if (result?.error) return;
-}

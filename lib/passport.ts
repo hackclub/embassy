@@ -2,7 +2,6 @@ import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
 import { getLinkedAccount, fetchTrackedTime } from "@/lib/hackatime";
 
-/** The YSWS passport requirement, in tracked Hackatime hours. */
 export const PASSPORT_REQUIRED_HOURS = 7;
 
 const CACHE_TTL_SECONDS = 120;
@@ -18,7 +17,6 @@ export async function getPassportHours(
       if (Number.isFinite(n)) return { linked: true, hours: n };
     }
   } catch {
-    // cache is best effort, fall through to live
   }
 
   const linked = await getLinkedAccount(userId);
@@ -36,7 +34,6 @@ export async function getPassportHours(
     try {
       await redis.set(cacheKey, "0", "EX", CACHE_TTL_SECONDS);
     } catch {
-      // non-fatal
     }
     return { linked: true, hours: 0 };
   }
@@ -51,7 +48,6 @@ export async function getPassportHours(
   try {
     await redis.set(cacheKey, String(hours), "EX", CACHE_TTL_SECONDS);
   } catch {
-    // failed write = no cache this round
   }
   return { linked: true, hours };
 }

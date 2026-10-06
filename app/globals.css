@@ -16,13 +16,32 @@
   --govuk-yellow: #ffdd00;
   --govuk-green: #006b3f;
   --govuk-green-dark: #004e2d;
+  --govuk-red: #d4351c;
+  --govuk-red-dark: #942514;
   --govuk-grey-1: #f3f2f1;
   --govuk-grey-2: #cecece;
   --govuk-grey-4: #484949;
   --govuk-border: #cecece;
   --govuk-focus: #ffdd00;
 
+  /* Ink for text that sits ON a filled accent (the yellow focus fill, a green
+     or red pill). Deliberately outside the dark override: the yellow, green
+     and red fills all climb to the light end of their hue in dark mode, so
+     this token must stay dark in both themes or the focused GOV.UK button
+     becomes #f3f2f1 on #ffdd00 at 1.15:1. */
+  --govuk-accent-ink: #0b0c0c;
+
+  /* Notification banner washes. Near-white tints in light mode, near-black
+     tints of the same accent in dark mode, so the 4px left rule keeps doing
+     the identifying work in both themes. */
+  --govuk-warning-wash: #fff3cd;
+  --govuk-success-wash: #e8f5e9;
+  --govuk-alert-wash: #fdf3f4;
+
   /* Hack Club */
+  /* Brand red measures 4.11:1 on white, so it fails WCAG 2.2 SC 1.4.3 for body
+     text. Use --govuk-red for anything a maker or an admin reads. It clears the
+     non-text bar, so borders and decorative fills with it are fine. */
   --hc-red: #e33f54;
   --hc-blue: #01bbff;
 
@@ -36,6 +55,15 @@
   --dashboard-sidebar-sticky-offset: calc(
     var(--dashboard-header-height) + 1rem
   );
+
+  /* The console's single elevation level. Kept as a var rather than inline in
+     @theme so dark mode can swap the recipe: a black shadow is invisible on a
+     near-black sheet, so the dark twin trades the drop shadow for a hairline
+     top edge. */
+  --console-shadow:
+    0 1px 2px 0 oklch(0 0 0 / 0.05),
+    0 4px 12px -2px oklch(0 0 0 / 0.08);
+
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -53,7 +81,26 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Focus ring. Was oklch(0.708 0 0) ≈ #a1a1a1, which at the /50 alpha that
+     every consumer applies (button, input, select, textarea, badge, tabs,
+     input-group, toaster, sidebar-command) composites to ≈#d0d0d0 on white:
+     1.54:1. A halo, not an indicator: every keyboard interaction in /admin and
+     /dashboard failed WCAG 2.2 SC 2.4.11.
+
+     The alpha is the constraint, so the token has to be dark enough to still
+     clear 3:1 *after* being halved. At /50 over white this lands at 3.33:1, and
+     at 3.26:1 over the greyest surface the console puts a focusable control on
+     (muted/secondary/accent, oklch(0.97 0 0)): oklch(0.45 0 0), the value that
+     reads as "mid grey", only reaches 2.32:1 at this alpha, so darkening the
+     token that far is not enough on its own. At full strength the same token is
+     17.3:1, so `focus-visible:border-ring` is well clear too.
+
+     The dark twin runs the same argument backwards. Halving a light token on a
+     near black sheet moves it toward black, so it has to be bright enough that
+     the halved value still clears 3:1: #a6a6a6 composites to #858585 over the
+     sheet (5.36:1) and #656565 over popover (4.99:1), and 8.05:1 at full
+     strength. Same consumer list, mirrored constraint. */
+  --ring: oklch(0.22 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -81,6 +128,8 @@
   --color-govuk-grey-1: var(--govuk-grey-1);
   --color-govuk-grey-2: var(--govuk-grey-2);
   --color-govuk-grey-4: var(--govuk-grey-4);
+  --color-govuk-red: var(--govuk-red);
+  --color-govuk-red-dark: var(--govuk-red-dark);
   --color-govuk-border: var(--govuk-border);
 
   --color-hc-red: var(--hc-red);
@@ -170,6 +219,49 @@
   --radius-3xl: calc(var(--radius) * 2.2);
 
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* ---- Admin console tokens ----
+     Shared across every console page so pills, badges, cards and the sticky
+     bulk bar speak the same language.
+
+     Status pairs are `fg` on `bg` at >= 4.5:1 contrast (WCAG AA for body
+     text), with `dot` reserved for the small status indicator. Keep the two
+     together when adding a status: a pill is only readable as a pair. */
+  --color-status-neutral-fg: oklch(0.37 0.01 260);
+  --color-status-neutral-bg: oklch(0.97 0.003 260);
+  --color-status-neutral-border: oklch(0.645 0.005 260);
+  --color-status-neutral-dot: oklch(0.52 0.01 260);
+
+  --color-status-info-fg: oklch(0.42 0.11 250);
+  --color-status-info-bg: oklch(0.96 0.02 250);
+  --color-status-info-border: oklch(0.635 0.06 250);
+  --color-status-info-dot: oklch(0.55 0.14 250);
+
+  --color-status-success-fg: oklch(0.4 0.09 160);
+  --color-status-success-bg: oklch(0.96 0.03 160);
+  --color-status-success-border: oklch(0.63 0.07 160);
+  --color-status-success-dot: oklch(0.55 0.12 160);
+
+  --color-status-warning-fg: oklch(0.44 0.11 70);
+  --color-status-warning-bg: oklch(0.97 0.04 80);
+  --color-status-warning-border: oklch(0.645 0.08 80);
+  --color-status-warning-dot: oklch(0.62 0.14 65);
+
+  --color-status-danger-fg: oklch(0.45 0.16 25);
+  --color-status-danger-bg: oklch(0.96 0.03 25);
+  --color-status-danger-border: oklch(0.64 0.07 25);
+  --color-status-danger-dot: oklch(0.58 0.19 25);
+
+  /* Single elevation level. Anything that needs to float over the page
+     (sticky bar, drawer, dialog) uses this; nothing invents its own shadow.
+     The recipe itself lives on --console-shadow in :root so dark mode can
+     replace it. */
+  --shadow-console: var(--console-shadow);
+
+  /* Spacing: Tailwind's 4px scale already gives 4/8/12/16/24/32 as
+     p-1 / p-2 / p-3 / p-4 / p-6 / p-8. These two aren't on that grid. */
+  --spacing-console-bar: 3.5rem;
+  --spacing-console-row: 2.25rem;
 }
 
 /* ---- Embassy Pixel theme (the /me section, ported from site2026) ---- */
@@ -199,17 +291,25 @@ html {
   }
 }
 
-body {
-  background: var(--govuk-white);
-  color: var(--govuk-black);
-  font-family: var(--font-gds);
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
+/* In `@layer base` on purpose. Unlayered author rules outrank every layered rule
+   regardless of specificity, so leaving this outside would beat both the utility
+   classes on <body> and the `.dark` token overrides, and the site would stay white
+   in dark mode no matter what the palette said. */
+@layer base {
+  body {
+    background: var(--govuk-white);
+    color: var(--govuk-black);
+    font-family: var(--font-gds);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
 ::selection {
   background: var(--govuk-yellow);
-  color: var(--govuk-black);
+  /* Dark ink on yellow in both themes: yellow is the one fill that does not
+     move, so it does not get to use the flipping ink token. */
+  color: var(--govuk-accent-ink);
 }
 
 /* ---- Zarathustra ---- */
@@ -259,8 +359,11 @@ body {
   outline: 3px solid var(--govuk-focus);
   outline-offset: 0;
   background: var(--govuk-focus);
+  /* The hard edge under the yellow follows the theme (a black edge on the light
+     sheet, a light edge on the dark one). The ink ON the yellow does not: it is
+     --govuk-accent-ink so it stays dark in both. */
   box-shadow: 0 4px 0 var(--govuk-black);
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
 }
 
 /* ---- GOV.UK panel (for CTA boxes) ---- */
@@ -276,15 +379,15 @@ body {
 
 .start-now--on-dark {
   background: var(--govuk-yellow);
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
 .start-now--on-dark:hover {
   background: #ffeb3b;
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
 }
 .start-now--on-dark:focus-visible {
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
 }
 
 /* hard green override for hero start button */
@@ -297,8 +400,10 @@ body {
   background-color: var(--govuk-green-dark) !important;
   color: var(--govuk-white) !important;
 }
+/* The fill is green in light mode and the lightened green in dark mode, and
+   --govuk-white is the sheet in both, so the ink on it tracks automatically. */
 .start-now.start-now--green:focus-visible {
-  color: var(--govuk-black) !important;
+  color: var(--govuk-accent-ink) !important;
 }
 .start-now.start-now--green::after {
   border-color: var(--govuk-white) !important;
@@ -357,289 +462,6 @@ body {
   color: var(--govuk-white);
 }
 
-/* ---- Landing page header band ----
-   A flat dark-cream strip. Kept as its own element rather than a background
-   on the hero so the band stays a distinct strip at the top of the page, with
-   a height independent of the hero's own min-height. */
-.embassy-header {
-  /* Same colour as the tilted bars in --embassy-rows (ink at 7% over the page
-     cream): a barely-darker cream band, not a tan one. */
-  width: 100%;
-  height: clamp(28px, 4vw, 52px);
-  background-color: rgba(23, 21, 47, 0.07);
-}
-/* ---- Embassy landing page (pixel-ey: Departure Mono throughout) ---- */
-.embassy-home {
-  --embassy-ink: #17152f;
-  --embassy-purple: #006b3f;
-  --embassy-lilac: #e9d7ff;
-  --embassy-yellow: #ffee55;
-  position: relative;
-  overflow: hidden;
-  /* Cream page ground. The tilted row texture lives in --embassy-rows and is
-     opted into by the one section that wants it (#how), so the hero and the
-     other bands stay flat cream. */
-  background-color: #fffbf1;
-  color: var(--embassy-ink);
-  font-family: var(--font-departure), "Departure Mono", monospace;
-  image-rendering: pixelated;
-
-  /* The rows: near-vertical with a clear lean (80deg is 10deg off vertical),
-     drawn as hard stop pairs so the edges stay crisp instead of fading like a
-     soft gradient would. Only the background-image, so it composites over the
-     cream ground without needing a second layer. */
-  --embassy-rows: repeating-linear-gradient(
-    80deg,
-    rgba(23, 21, 47, 0.07) 0,
-    rgba(23, 21, 47, 0.07) 22px,
-    rgba(23, 21, 47, 0) 22px,
-    rgba(23, 21, 47, 0) 68px
-  );
-}
-.embassy-grain {
-  position: fixed;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  opacity: .1;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
-}
-/* Flat cream: the tilted rows deliberately start below the hero. */
-.embassy-hero { min-height: min(920px, 100svh); position: relative; overflow: hidden; padding: 28px 5vw 34px; color: var(--embassy-ink); background: #fffbf1; }
-.embassy-hero::before { content: ""; position: absolute; inset: 0; opacity: .12; background-image: linear-gradient(rgba(23,21,47,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(23,21,47,.12) 1px, transparent 1px); background-size: 34px 34px; mask-image: linear-gradient(90deg, #000, transparent 80%); }
-.embassy-hero__content { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); gap: clamp(24px, 4vw, 60px); align-items: center; max-width: 1220px; margin: 10vh auto 0; }
-.embassy-hero h1 { max-width: 780px; margin: 18px 0 28px; margin-left: -0.07em; /* optical align: Departure Mono "E" bearing vs body "B" */ font-family: var(--font-departure), "Departure Mono", monospace; font-weight: 400; font-size: clamp(4rem, 9vw, 8rem); line-height: .9; letter-spacing: 0; color: var(--embassy-ink); text-shadow: 4px 4px 0 rgba(23,21,47,.12); }
-.embassy-hero__intro { max-width: 620px; margin-top: 20px; color: rgba(23,21,47,.85); font-family: var(--font-departure), "Departure Mono", monospace; font-size: clamp(1.1rem, 1.8vw, 1.6rem); line-height: 1.4; }
-.embassy-hero__art { position: relative; display: flex; justify-content: flex-end; align-items: center; min-height: 500px; }
-.embassy-hero__art img { position: relative; z-index: 1; width: min(100%, 380px); height: auto; image-rendering: pixelated; filter: drop-shadow(18px 25px 0 rgba(0,0,0,.3)); }
-/* Flight wrapper for the hero passport intro. `width: fit-content`
-   shrink-wraps the image so the art column sizes exactly as it did when the
-   <img> was its direct flex child; the z-index lifts the tile above the hero
-   copy while it travels across it on the way in. */
-.embassy-hero__passport-fly { display: block; width: fit-content; max-width: 100%; position: relative; z-index: 2; }
-/* Centred CTA under the hero copy. `.start-now` is the GOV.UK button already
-   used elsewhere; only the placement and the departure-mono face are new here,
-   so it matches the rest of the page's type. Sits inside the hero but below
-   .embassy-hero__content, which is the z-index:1 layer the art needs. */
-.embassy-hero__cta { position: relative; z-index: 1; display: flex; justify-content: center; margin-top: clamp(28px, 4vh, 52px); }
-.embassy-hero__cta .start-now { font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.35rem; padding: 0.7rem 2.2rem 0.5rem; text-decoration: none; }
-/* ---- Embassy photo strip (placeholders) ---- */
-.embassy-photos { position: relative; padding: clamp(48px, 6vw, 90px) 5vw clamp(56px, 6vw, 96px); overflow: visible; }
-.embassy-photos__heading { max-width: 1400px; margin: 0 auto clamp(28px, 4vw, 54px); font-family: var(--font-departure), "Departure Mono", monospace; font-weight: 400; font-size: clamp(2.5rem, 5.5vw, 5rem); line-height: .95; }
-.embassy-photos__heading span { color: var(--embassy-purple); }
-.embassy-photos__strip { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0; max-width: 1400px; margin: 0 auto; }
-.embassy-photo { position: relative; margin: 0; flex: 0 0 clamp(240px, 26vw, 340px); min-width: 0; transition: transform .25s ease; }
-.embassy-photo + .embassy-photo { margin-left: calc(clamp(30px, 5vw, 70px) * -1); }
-.embassy-photo:nth-child(1) { transform: rotate(-5deg); z-index: 1; }
-.embassy-photo:nth-child(2) { transform: rotate(4deg) translateY(18px); z-index: 2; }
-.embassy-photo:nth-child(3) { transform: rotate(-3deg) translateY(-8px); z-index: 3; }
-.embassy-photo:nth-child(4) { transform: rotate(4.5deg) translateY(14px); z-index: 2; }
-.embassy-photo:nth-child(5) { transform: rotate(-4.5deg); z-index: 1; }
-.embassy-photo__frame { aspect-ratio: 4 / 3; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #fff; border: 3px solid var(--embassy-ink); border-radius: 0; box-shadow: 6px 6px 0 rgba(23,21,47,.9); transition: transform .25s ease; cursor: pointer; }
-.embassy-photo__label { font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.5rem; font-weight: 400; line-height: 1; }
-.embassy-photo__hint { font-family: var(--font-departure), "Departure Mono", monospace; font-size: 0.85rem; opacity: .6; }
-.embassy-photo:hover, .embassy-photo:focus-within { z-index: 10; transform: rotate(0deg) scale(1.25); }
-.embassy-section { position: relative; padding: clamp(72px, 10vw, 150px) 5vw; }
-.embassy-section__body { max-width: 1080px; margin: auto; }
-.embassy-two-col { display: grid; grid-template-columns: .85fr 1fr; gap: clamp(40px, 10vw, 150px); align-items: start; }
-.embassy-section h2 { margin: 0; font-family: var(--font-departure), "Departure Mono", monospace; font-weight: 400; font-size: clamp(3.4rem, 7vw, 7rem); line-height: .95; letter-spacing: 0; }
-.embassy-section h2 span { color: var(--embassy-purple); }
-.embassy-section p { max-width: 560px; margin: 0 0 20px; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.05rem; line-height: 1.55; }
-.embassy-lede { font-size: clamp(1.2rem, 2vw, 1.7rem) !important; line-height: 1.35 !important; }
-/* Every band keeps the cream it always painted. The tilted rows are opted into
-   separately, by #how alone. */
-.embassy-section, .embassy-section--cream, .embassy-section--ink, .embassy-section--yellow, .embassy-section--lavender, .embassy-section--white, .embassy-photos { color: var(--embassy-ink); background: #fffbf1; }
-/* The rows live only in "How it works". Declared after the rule above so it
-   wins on `background`, and scoped to the id so no other band picks it up.
-   The 10px rules above and below bracket the section against its neighbours:
-   far heavier than the 1px row separators used to be, but well under the 22px
-   tilted bars inside it, so the bars stay the loudest thing on the section.
-   Same ink and alpha as those bars, so the two read as one texture at two
-   weights rather than as two different treatments. */
-.embassy-section#how {
-  background-color: #fffbf1;
-  background-image: var(--embassy-rows);
-  /* Clip the bars to the padding box. By default a background paints under the
-     border, and these rules are only 7% opaque — so without this the tilted
-     bars showed through them and the "solid" edges came out striped. */
-  background-clip: padding-box;
-  border-top: 10px solid rgba(23, 21, 47, 0.07);
-  border-bottom: 10px solid rgba(23, 21, 47, 0.07);
-}
-/* No rules between the steps — same treatment as the FAQ. Row and column gaps
-   carry the separation instead. */
-.embassy-steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 34px; margin-top: 64px; }
-.embassy-step { display: grid; grid-template-columns: 45px 1fr; gap: 14px; padding: 23px 0 25px; }
-.embassy-home a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; text-decoration-color: currentColor; }
-.embassy-home a:hover { text-decoration-thickness: 2.5px; }
-.embassy-home a:focus-visible { outline: 3px solid var(--embassy-purple); outline-offset: 2px; border-radius: 0; }
-.embassy-step__number { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 26px; border-radius: 0; background: var(--embassy-ink); color: var(--embassy-yellow); font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.05rem; font-weight: 400; line-height: 1; box-shadow: 3px 3px 0 rgba(23,21,47,.25); }
-.embassy-step h3 { margin: 0 0 8px; font-family: var(--font-departure), "Departure Mono", monospace; font-weight: 400; font-size: 1.6rem; line-height: 1.05; }
-.embassy-step p { margin: 0; color: rgba(23,21,47,.9); font-size: 1rem; }
-/* No rules between questions — the FAQ is a plain list of collapsible rows, so
-   the gaps do the separating. `gap` keeps the rhythm once the borders are gone;
-   without it the rows would touch and read as one block. */
-.embassy-faqs { display: flex; flex-direction: column; }
-.embassy-section#faq h2 { font-size: clamp(2.5rem, 4.5vw, 4rem); }
-/* Placeholder for the passport/ID spread — images land under this heading. */
-/* This heading is a long single run ("passport, ID, stickers and so much other
-   stuff"), so it gets the smaller scale the FAQ uses plus a measure cap —
-   otherwise a long unbroken monospace line overflows the 1080px body width.
-   `text-wrap: balance` then keeps the wrapped lines even. */
-.embassy-section--passport { padding-bottom: clamp(72px, 9vw, 130px); }
-/* Thick rule under the passport section, separating it from the photo band
-   below. Same ink-at-7% as the tilted bars (and the rules bracketing "How it
-   works"), but a heavier 16px weight so it reads as the stronger of the two
-   section breaks — still under the 22px tilted bars. */
-.embassy-section--passport {
-  border-bottom: 16px solid rgba(23, 21, 47, 0.07);
-}
-/* Left-aligned like the other section headings. `.embassy-section__body` centres
-   itself with `margin: auto` but that only centres the box, not the text, so
-   the heading would already sit left — this makes that explicit and drops the
-   measure cap's effect on alignment. */
-.embassy-section--passport h2 { font-size: clamp(2.2rem, 4.2vw, 3.6rem); max-width: 22ch; text-align: left; text-wrap: balance; }
-/* ---- Passport/ID item spread: unevenly scattered, gently floating tiles ----
-   Not a neat row. Tiles are wrapped by a flex row for even horizontal
-   distribution, but each carries its own resting offset (--nudge-x/y) and sits
-   at its own height, so the line they form is visibly broken up.
-
-   The drift is a single keyframe translating on both axes. Because each tile
-   gets a different duration and a negative animation-delay, the tiles are out
-   of phase with each other, so they never rise and fall together — that phase
-   spread is what sells the floating. The delay is negative on purpose: a
-   positive delay would leave every tile sitting still at its start pose for the
-   first several seconds, then all begin moving at the same moment. */
-.embassy-items {
-  display: flex;
-  flex-wrap: wrap;
-  /* `align-items: center` would put every tile's centre on one shared line,
-     which is exactly the aligned look we are avoiding. Top-aligning lets each
-     tile's own --nudge-y decide where it sits. */
-  align-items: flex-start;
-  justify-content: space-evenly;
-  gap: clamp(40px, 6vw, 78px);
-  margin-top: clamp(40px, 6vw, 76px);
-  /* Headroom for the largest vertical nudge plus the drift swing, so a nudged
-     tile is never clipped by the next band and has room to travel. */
-  padding: clamp(40px, 6vw, 80px) 0 clamp(56px, 8vw, 104px);
-}
-.embassy-item {
-  position: relative;
-  display: block;
-  flex: 0 1 auto;
-  /* Per-tile size, scaled down on narrow viewports by the clamp so the row
-     still wraps sensibly on a phone. */
-  width: min(var(--size, 150px), 34vw);
-  /* The tile is the hover/focus target for the tooltip, so it must not be the
-     image itself — the tooltip needs a wrapper to anchor to. */
-  transform: translate(var(--nudge-x, 0px), var(--nudge-y, 0px))
-             rotate(var(--tilt, 0deg));
-  animation: embassy-bump var(--dur, 7s) ease-in-out infinite;
-  animation-delay: var(--delay, 0s);
-  /* Only the hover scale transitions. Leaving `transform` out of `transition`
-     keeps the keyframe animation from being fought over on hover. */
-  transition: scale .25s ease;
-  will-change: transform;
-}
-@keyframes embassy-bump {
-  0%, 100% { transform: translate(var(--nudge-x, 0px), var(--nudge-y, 0px)) rotate(var(--tilt, 0deg)); }
-  50%      { transform: translate(calc(var(--nudge-x, 0px) + var(--drift-x, 0px)), calc(var(--nudge-y, 0px) + var(--drift-y, 0px))) rotate(calc(var(--tilt, 0deg) * -0.6)); }
-}
-.embassy-item img {
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: pixelated;
-  filter: drop-shadow(6px 8px 0 rgba(23, 21, 47, .22));
-}
-/* Pausing on hover/focus stops the tile sliding out from under the cursor while
-   its tooltip is open, which would otherwise read as the tooltip flickering. */
-.embassy-item:hover, .embassy-item:focus-within {
-  animation-play-state: paused;
-  scale: 1.07;
-  z-index: 2;
-}
-/* Reduced motion: hold each tile at its resting offset and tilt — still
-   scattered, just not moving. `animation: none` alone would discard the
-   transform entirely and snap everything onto one aligned line. */
-@media (prefers-reduced-motion: reduce) {
-  .embassy-item { animation: none; }
-}
-/* Tooltip: reuses the What-is popup's ink panel treatment so the two read as
-   one system. Anchored above the tile and centred, so a row of them all pops
-   the same way rather than drifting with each tile's width. */
-.embassy-item__tip {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 12px);
-  z-index: 20;
-  width: max-content;
-  max-width: 240px;
-  padding: 8px 10px 7px;
-  border: 3px solid var(--embassy-ink);
-  background: var(--embassy-ink);
-  color: #fffbf1;
-  font-family: var(--font-departure), "Departure Mono", monospace;
-  font-size: .85rem;
-  line-height: 1.35;
-  text-align: center;
-  box-shadow: 5px 5px 0 rgba(23, 21, 47, .3);
-  opacity: 0;
-  visibility: hidden;
-  transform: translate(-50%, 4px);
-  transition: opacity .15s ease, transform .15s ease, visibility .15s;
-  pointer-events: none;
-}
-/* The little tail, pointing down at the tile. */
-.embassy-item__tip::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  margin-left: -7px;
-  border: 7px solid transparent;
-  border-top-color: var(--embassy-ink);
-}
-.embassy-item:hover .embassy-item__tip,
-.embassy-item:focus-within .embassy-item__tip {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
-  pointer-events: auto;
-}
-.embassy-faqs details { padding: 14px 0; }
-.embassy-faqs summary { display: grid; grid-template-columns: 40px 1fr 24px; gap: 10px; align-items: center; padding: 26px 0; cursor: pointer; list-style: none; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.45rem; line-height: 1.1; }
-.embassy-faqs summary::-webkit-details-marker { display: none; }
-.embassy-faqs summary > span { color: #006b3f; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.1rem; font-weight: 400; }
-.embassy-faqs summary b { font-size: 1.6rem; font-weight: 400; text-align: right; transition: transform .2s ease; }
-.embassy-faqs details[open] summary b { transform: rotate(45deg); }
-.embassy-faqs details p { margin: 0 0 30px 40px; max-width: 570px; color: rgba(23,21,47,.85); }
-/* ---- Embassy What-is (?) popups ---- */
-.embassy-whatis { position: relative; display: inline-block; }
-.embassy-whatis__trigger { display: inline-flex; align-items: center; gap: 2px; border: 2px solid rgba(23,21,47,.5); border-radius: 0; padding: 0 8px; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 1.1em; font-weight: 400; line-height: 1.4; text-decoration: none !important; white-space: nowrap; cursor: pointer; background: transparent; color: inherit; }
-.embassy-whatis__trigger:hover, .embassy-whatis:focus-within .embassy-whatis__trigger { background: var(--embassy-ink); color: #fffbf1; border-color: var(--embassy-ink); }
-.embassy-whatis__popup { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 20; width: max-content; max-width: min(280px, 70vw); padding: 12px 12px 10px; border: 3px solid var(--embassy-ink); border-radius: 0; background: var(--embassy-ink); color: #fffbf1; font-family: var(--font-departure), "Departure Mono", monospace; font-size: 0.95rem; line-height: 1.5; box-shadow: 6px 6px 0 rgba(23,21,47,.35); opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity .15s ease, transform .15s ease, visibility .15s; pointer-events: none; }
-.embassy-whatis__popup::after { content: ""; position: absolute; top: 100%; left: 22px; border: 7px solid transparent; border-top-color: var(--embassy-ink); }
-.embassy-whatis:hover .embassy-whatis__popup, .embassy-whatis:focus-within .embassy-whatis__popup { opacity: 1; visibility: visible; transform: translateY(0); pointer-events: auto; }
-.embassy-whatis__popup a { color: var(--embassy-yellow) !important; font-weight: 700; }
-.embassy-whatis__text { display: block; margin: 0 0 8px !important; color: #fffbf1 !important; font-size: 0.95rem !important; }
-@media (max-width: 760px) {
-  .embassy-hero { min-height: auto; padding-bottom: 90px; }
-  .embassy-hero__content, .embassy-two-col { grid-template-columns: 1fr; }
-  .embassy-hero__content { margin-top: 75px; }
-  .embassy-hero__art { min-height: 390px; margin-top: 8px; }
-  .embassy-hero__art img { width: min(78vw, 350px); }
-  .embassy-steps { grid-template-columns: 1fr; margin-top: 42px; }
-  .embassy-photos__strip { flex-wrap: wrap; gap: 16px; }
-  .embassy-photo { flex: 1 1 40%; }
-  .embassy-photo + .embassy-photo { margin-left: 0; }
-}
-.start-now--green:focus-visible {
-  color: var(--govuk-black);
-}
-
 /* ---- GOV.UK inset card ---- */
 .govuk-inset {
   border-left: 5px solid var(--govuk-grey-2);
@@ -656,7 +478,7 @@ body {
   color: var(--govuk-white) !important;
 }
 .start-now.start-now--green:focus-visible {
-  color: var(--govuk-black) !important;
+  color: var(--govuk-accent-ink) !important;
 }
 
 /* ---- GOV.UK Panel ---- */
@@ -762,7 +584,7 @@ body {
 
 /* GOV.UK warning/notification styles */
 .govuk-warning-text {
-  background: #fff3cd;
+  background: var(--govuk-warning-wash);
   border-left: 4px solid var(--govuk-yellow);
   padding: 1rem;
   margin: 1rem 0;
@@ -772,7 +594,7 @@ body {
   width: 1.5rem;
   height: 1.5rem;
   background: var(--govuk-yellow);
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
   font-weight: 700;
   text-align: center;
   line-height: 1.5rem;
@@ -784,7 +606,7 @@ body {
 
 /* GOV.UK error summary */
 .govuk-error-summary {
-  background: #fdf3f4;
+  background: var(--govuk-alert-wash);
   border: 2px solid var(--hc-red);
   border-radius: 0;
   padding: 1rem;
@@ -813,15 +635,15 @@ body {
   border-radius: 0;
 }
 .govuk-notification-banner--success {
-  background: #e8f5e9;
+  background: var(--govuk-success-wash);
   border-left: 4px solid var(--govuk-green);
 }
 .govuk-notification-banner--warning {
-  background: #fff3cd;
+  background: var(--govuk-warning-wash);
   border-left: 4px solid var(--govuk-yellow);
 }
 .govuk-notification-banner--error {
-  background: #fdf3f4;
+  background: var(--govuk-alert-wash);
   border-left: 4px solid var(--hc-red);
 }
 
@@ -900,11 +722,29 @@ details summary::marker {
   overflow: visible;
 }
 
-a:focus-visible,
-button:focus-visible,
-summary:focus-visible {
-  outline: 3px solid var(--govuk-focus);
-  outline-offset: 2px;
+/* Focus state. Two things were wrong here.
+
+   1. This rule was unlayered, and the first `@layer` in this file is far below
+      at the base block. Per CSS Cascade 5 an unlayered author rule beats every
+      layered rule regardless of specificity, so it silently overrode
+      `focus-visible:outline-none` in the shadcn primitives. Button, Input,
+      Textarea, Select, Badge, Dialog, Sheet, Popover, DropdownMenu, Command and
+      Sidebar all render their yellow outline *and* their own ring at the same
+      time. Wrapping in `@layer base` hands control back to the utilities.
+
+   2. Yellow alone cannot carry focus on a light ground: #ffdd00 on #ffffff is
+      1.35:1, and WCAG 2.4.11 wants 3:1. Real GOV.UK never uses the yellow on
+      its own either, it always pairs it with a black edge. The 2px black ring
+      below is that edge, so the indicator now clears 3:1 on white and cream
+      while staying legible on black, green and blue. */
+@layer base {
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 3px solid var(--govuk-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--govuk-black);
+  }
 }
 
 /* ---- Hero red accent ---- */
@@ -932,17 +772,17 @@ summary:focus-visible {
 .section-rule {
   border: none;
   border-top: 1px solid var(--govuk-grey-2);
-.fade-in {
-  animation: fadeInUp 0.5s ease-out both;
+  margin: 3rem 0;
 }
 
+/* Reduced-motion guard for the fade-in above. This MUST stay at the top level:
+   it used to sit inside `.section-rule` (never closed), which compiled it to
+   `.section-rule .fade-in`, a selector nothing matches, so the animation ran
+   for readers who asked for it to stop. */
 @media (prefers-reduced-motion: reduce) {
   .fade-in {
     animation: none;
   }
-}
-
-  margin: 3rem 0;
 }
 
 /* ---- FAQ hover + indicator ---- */
@@ -1034,9 +874,12 @@ details[open] .faq-answer {
   outline: 3px solid var(--govuk-focus);
   outline-offset: 0;
   background: var(--govuk-focus);
-  color: var(--govuk-black);
+  color: var(--govuk-accent-ink);
   box-shadow: 0 2px 0 var(--govuk-black);
 }
+/* Outlined secondary button. Sheet and ink swap together, so this inverts on
+   its own: a dark plate with a light edge and light ink, which is the correct
+   dark-mode form of an outlined button. */
 .govuk-button--secondary {
   background: var(--govuk-white);
   color: var(--govuk-black);
@@ -1054,7 +897,10 @@ details[open] .faq-answer {
   outline: 3px solid var(--govuk-focus);
   outline-offset: 0;
   background: var(--govuk-focus);
-  color: var(--govuk-black);
+  /* The fill turns yellow here, so the ink cannot follow the theme. The
+     border-color does: a black keyline on the light sheet, a light keyline
+     where the dark sheet needs to see the button's own edge. */
+  color: var(--govuk-accent-ink);
   border-color: var(--govuk-black);
   box-shadow: none;
 }
@@ -1273,13 +1119,16 @@ details[open] .faq-answer {
   font-weight: 700;
 }
 
-/* Big playful game button — only for important actions (footer green) */
+/* Big playful game button: only for important actions (footer green) */
 .btn-game {
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
   background: var(--govuk-green);
-  color: #fff;
+  /* Dark ink on the green fill: the fill lightens in dark mode, so the white
+     literal that used to sit on it would be 2.7:1 there. The 8px white ring
+     stays white, because a light ring is what a dark sheet needs. */
+  color: var(--govuk-accent-ink);
   font-weight: 800;
   font-size: 1rem;
   border: 8px solid #ffffff;
@@ -1390,7 +1239,7 @@ details[open] .faq-answer {
 }
 
 /* ==========================================================================
-   Embassy Pixel — the /me skin (ported from the Purdue Hackers 2026 site)
+   Embassy Pixel, the /me skin (ported from the Purdue Hackers 2026 site)
    Sharp corners, 1-bit energy, cream paper above / black terminal below.
    ========================================================================== */
 
@@ -1524,7 +1373,9 @@ details[open] .faq-answer {
   letter-spacing: normal;
   font-size: 1.125rem;
   line-height: 1.3;
-  color: #1d70b8;
+  /* Token, not the literal #1d70b8: the row sits on the page sheet, so the
+     link colour has to follow the theme the way every other blue does. */
+  color: var(--govuk-blue);
   padding: 0.375rem 0.125rem;
   border: 0;
   /* 6px, not 4px: the active bar is a 4px block with a 2px notched strip above
@@ -1537,7 +1388,7 @@ details[open] .faq-answer {
 }
 .me-tabs .pix-tab:hover,
 .me-tabs .pix-tab:focus-visible {
-  color: #0b0c0c;
+  color: var(--govuk-black);
   text-decoration: underline;
   text-decoration-thickness: 0.0625rem;
   text-underline-offset: 0.25rem;
@@ -1549,7 +1400,7 @@ details[open] .faq-answer {
 }
 .me-tabs .pix-tab-active,
 .me-tabs .pix-tab[aria-current="page"] {
-  color: #0b0c0c;
+  color: var(--govuk-black);
   background: transparent;
   text-decoration: none;
   /* The marker is a single element that travels between tabs (see MeTabs), so
@@ -1557,8 +1408,8 @@ details[open] .faq-answer {
   border-bottom-color: transparent;
 }
 /* The travelling marker. Identical in size and treatment to the per-tab bar it
-   replaces — a solid 4px block with a notched 2px strip along its top, cut on
-   the site's 6px/2px pixel rhythm — so only the movement is new. Sits below the
+   replaces (a solid 4px block with a notched 2px strip along its top, cut on
+   the site's 6px/2px pixel rhythm), so only the movement is new. Sits below the
    tab text, over the space the transparent border reserves. */
 .me-tabs__indicator {
   position: absolute;
@@ -1573,12 +1424,12 @@ details[open] .faq-answer {
   background:
     repeating-linear-gradient(
         to right,
-        #0b0c0c 0 6px,
+        var(--govuk-black) 0 6px,
         transparent 6px 8px
       )
       no-repeat top / 100% 2px,
-    #0b0c0c;
-  /* Duration only — the timing function is a spring supplied per-move from
+    var(--govuk-black);
+  /* Duration only: the timing function is a spring supplied per-move from
      MeTabs, so it can overshoot. `width` keeps the plain curve: the bar only
      changes width between tabs of different label lengths and overshooting that
      would look like a wobble rather than a settle. */
@@ -1587,7 +1438,7 @@ details[open] .faq-answer {
     width 0.42s cubic-bezier(0.4, 0, 0.2, 1);
 }
 /* Until the first measured position has been painted there is nothing to travel
-   from, so the transition stays off — otherwise a cold load slides the marker in
+   from, so the transition stays off; otherwise a cold load slides the marker in
    from the left edge of the page. */
 .me-tabs__indicator[data-armed="false"] {
   transition: none;
@@ -1595,7 +1446,7 @@ details[open] .faq-answer {
 
 /* The pixel trail shed behind a travelling marker.
    Hard-edged rectangles on a stepped fade: no blur, no glow, no gradient. The
-   two-step opacity and the two heights are what make it read as dither — a
+   two-step opacity and the two heights are what make it read as dither: a
    continuous fade would read as a smear. */
 .me-tabs__trail {
   position: absolute;
@@ -1604,7 +1455,7 @@ details[open] .faq-answer {
   width: 4px;
   z-index: 0;
   pointer-events: none;
-  background: #0b0c0c;
+  background: var(--govuk-black);
   opacity: 0;
   animation: me-tab-trail 300ms steps(4, end) forwards;
 }
@@ -1616,30 +1467,27 @@ details[open] .faq-answer {
     opacity: 0;
   }
 }
+/* The /me tabs sit on the cream half, so the yellow outline cannot be the only
+   thing carrying focus there (1.20:1 on white). Same black edge as the global
+   rule, and the raw #fd0 is now the token it always meant to be. */
 .me-tabs .pix-tab:focus-visible {
-  outline: 3px solid #fd0;
+  outline: 3px solid var(--color-pix-yellow);
   outline-offset: 0;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
-/* …restoring the Embassy half: the staggered pixel wash on hover. The
-   overlay is pixel-driven (same engine as .pix-btn), CSS-only here. */
+/* The pixel wash on hover is gone at the owner's request. It painted a dithered
+   rgba(0, 0, 0, 0.06) block behind the tab, which read as a dirty smudge on
+   cream rather than as a hover state. The underline below is the whole affordance
+   now. Kept as an explicit no-op rather than deleted, because the attribute is
+   still on the element and a bare rule would let the base .pix-tab:hover fill
+   through instead. */
 .me-tabs .pix-tab[data-pixel-wash="on"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-conic-gradient(
-    var(--pixel-color) 0% 25%,
-    transparent 0% 50%
-  );
-  background-size: 12px 12px;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  z-index: -1;
-  pointer-events: none;
+  content: none;
 }
-.me-tabs .pix-tab[data-pixel-wash="on"]:hover::after,
-.me-tabs .pix-tab[data-pixel-wash="on"]:focus-visible::after {
-  opacity: 1;
+.me-tabs .pix-tab:hover,
+.me-tabs .pix-tab:focus-visible {
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1652,9 +1500,6 @@ details[open] .faq-answer {
   .me-tabs__trail {
     display: none;
   }
-  .me-tabs .pix-tab[data-pixel-wash="on"]::after {
-    transition: none;
-  }
 }
 
 /* cards on the dark side: hard 2px cream borders, no rounding */
@@ -1663,7 +1508,7 @@ details[open] .faq-answer {
   color: var(--color-pix-ink);
   border: 2px solid rgba(255, 251, 241, 0.22);
 }
-/* a void-black button vanishes on a near-black card — flip to a cream chip */
+/* a void-black button vanishes on a near-black card, so flip to a cream chip */
 .pix-card .pix-btn {
   background: var(--color-pix-ink);
 }
@@ -1758,7 +1603,7 @@ details[open] .faq-answer {
   scrollbar-width: thin;
 }
 
-/* Cloudglide build-log modal — modern surface, scoped to .gl-* (does not touch .pix-*).
+/* Cloudglide build-log modal: modern surface, scoped to .gl-* (does not touch .pix-*).
    One accent (--color-pix-purple) for interactive/emphasis; the rest is grayscale. */
 .gl-modal {
   background: #101014;
@@ -1778,30 +1623,35 @@ details[open] .faq-answer {
 .gl-modal--wide {
   max-width: 48rem;
 }
-/* journal dialog variant: the paper sheet IS the popup — no dark chrome */
+/* journal dialog variant: the paper sheet IS the popup, no dark chrome */
 .gl-modal--journal {
   background: var(--color-pix-ink);
-  color: #241a0e;
+  color: var(--govuk-black);
   border: none;
   border-radius: 0;
   box-shadow: none;
 }
 .gl-modal--journal .gl-title {
-  color: #241a0e;
+  color: var(--govuk-black);
 }
 .gl-modal--journal .gl-close {
   color: rgba(36, 26, 14, 0.55);
 }
 .gl-modal--journal .gl-close:hover {
   background: rgba(36, 26, 14, 0.08);
-  color: #241a0e;
+  color: var(--govuk-black);
 }
+/* Not in the five the audit listed, but it is a `.gl-close:focus-visible` and
+   it is more specific than the base one, so it silently replaced the fix: a
+   50%-alpha ink shadow measures 1.88:1 on this cream sheet and the yellow
+   outline next to it is 1.27:1. The shadow has to be the black edge here,
+   otherwise SC 2.4.11 still fails. */
 .gl-modal--journal .gl-close:focus-visible {
-  box-shadow: 0 0 0 2px rgba(36, 26, 14, 0.5);
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 /* …the edit dialog rides the same paper sheet: transparent ink-on-cream
-   fields, hard dashed rules, sheet-language buttons. No markup change —
-   the dark-chrome gl-* controls are restyled inside the journal variant. */
+   fields, hard dashed rules, sheet-language buttons. No markup change: the
+   dark-chrome gl-* controls are restyled inside the journal variant. */
 .gl-modal--journal .gl-field {
   gap: 4px;
 }
@@ -1811,13 +1661,13 @@ details[open] .faq-answer {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #6b5d4a;
+  color: var(--govuk-grey-4);
 }
 .gl-modal--journal .gl-input,
 .gl-modal--journal .gl-textarea,
 .gl-modal--journal .gl-select {
   background: transparent;
-  color: #241a0e;
+  color: var(--govuk-black);
   border: none;
   border-bottom: 2px solid rgba(36, 26, 14, 0.3);
   border-radius: 0;
@@ -1889,7 +1739,7 @@ details[open] .faq-answer {
 .gl-modal.gl-modal--ticket {
   max-width: 38rem;
   padding: 32px clamp(20px, 5vw, 36px);
-  background: #fffbf1;
+  background: var(--govuk-white);
   font-family: var(--font-inconsolata), monospace;
 }
 .project-ticket-meta {
@@ -1899,8 +1749,8 @@ details[open] .faq-answer {
   gap: 6px 16px;
   padding-bottom: 16px;
   margin-bottom: 20px;
-  border-bottom: 2px dashed #6b5d4a;
-  color: #6b5d4a;
+  border-bottom: 2px dashed var(--govuk-grey-2);
+  color: var(--govuk-grey-4);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -1910,7 +1760,7 @@ details[open] .faq-answer {
   overflow-wrap: anywhere;
 }
 /* Dialog title: the action is the headline, the project name is the caption.
-   Set in the receipt's own mono at full weight — every dialog headline ("New
+   Set in the receipt's own mono at full weight: every dialog headline ("New
    project", "Edit project", "Submit …") reads the same way, and running text
    isn't the pixel face's job. */
 .gl-modal--ticket .gl-title {
@@ -1926,7 +1776,7 @@ details[open] .faq-answer {
   font-weight: 400;
   letter-spacing: 0.01em;
   text-transform: none;
-  color: #6b5d4a;
+  color: var(--govuk-grey-4);
   margin-left: 0.5em;
   vertical-align: 0.12em;
   overflow-wrap: anywhere;
@@ -1937,7 +1787,7 @@ details[open] .faq-answer {
 
 /* The build log's heading. The paper sheet has no .gl-head of its own, so this
    borrows the receipt's title treatment to keep the whole dialog family reading
-   as one thing — same face, size and weight as "New project" / "Submit" /
+   as one thing: same face, size and weight as "New project" / "Submit" /
    "Edit project", just on the cream sheet.
    Scoped to the journal variant because the base `.gl-title` is declared later
    in this file at the same specificity, and would otherwise win. */
@@ -1962,7 +1812,7 @@ details[open] .faq-answer {
 }
 .gl-modal--ticket .gl-label span,
 .gl-modal--ticket .gl-form .text-pix-ink\/50 {
-  color: #6b5d4a;
+  color: var(--govuk-grey-4);
   opacity: 1;
   text-transform: none;
   letter-spacing: normal;
@@ -1982,13 +1832,13 @@ details[open] .faq-answer {
    no contrast, so they collapse to a stray coloured bracket. Give them the
    receipt's own ink-on-paper treatment instead. */
 .gl-modal--ticket .gl-note {
-  color: #241a0e;
+  color: var(--govuk-black);
   background: rgba(107, 93, 74, 0.07);
   border-color: rgba(107, 93, 74, 0.22);
-  border-left-color: #6b5d4a;
+  border-left-color: var(--govuk-grey-4);
 }
 .gl-modal--ticket .gl-preview {
-  color: #241a0e;
+  color: var(--govuk-black);
   background: rgba(107, 93, 74, 0.06);
   border-color: rgba(107, 93, 74, 0.25);
   /* Reviewer notes run from one line to several; don't leave a tall empty box
@@ -1999,7 +1849,7 @@ details[open] .faq-answer {
   background: #a12622;
 }
 .gl-modal--ticket :is(button, a, input, textarea, select):focus-visible {
-  outline: 2px solid #241a0e;
+  outline: 2px solid var(--govuk-black);
   outline-offset: 3px;
 }
 
@@ -2024,7 +1874,7 @@ details[open] .faq-answer {
   line-height: 1.5;
 }
 .gl-modal--journal :is(.jrnl-tools-note, .jrnl-count, .jrnl-empty) {
-  color: #6b5d4a;
+  color: var(--govuk-grey-4);
 }
 .gl-modal--journal .jrnl-count[data-ready="true"] {
   color: #006b3f;
@@ -2035,7 +1885,7 @@ details[open] .faq-answer {
   line-height: 1.5;
 }
 .gl-modal--journal .jrnl-tools button {
-  color: #241a0e;
+  color: var(--govuk-black);
 }
 .gl-modal--journal .jrnl-tools button:hover {
   color: #006b3f;
@@ -2084,9 +1934,13 @@ details[open] .faq-answer {
   background: rgba(255, 251, 241, 0.08);
   color: rgba(255, 251, 241, 0.92);
 }
+/* Replaces a soft green halo that measured 1.92:1 on the cream sheet (#fffbf1):
+   a glow, not an indicator. Yellow carries it on the dark sheet (14:1) and
+   the 2px black edge carries it on cream (18.5:1), so it clears 3:1 either way. */
 .gl-close:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(0, 107, 63, 0.6);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 .gl-form {
@@ -2224,9 +2078,13 @@ details[open] .faq-answer {
 .gl-btn-primary:hover {
   filter: brightness(1.08);
 }
+/* Replaces a soft green halo that measured 1.92:1 on the cream sheet (#fffbf1).
+   Yellow carries it on the dark sheet (14:1) and the 2px black edge carries it
+   on cream (18.5:1), so it clears 3:1 on both. Hover/active are untouched. */
 .gl-btn-primary:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.4);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 .gl-btn-primary:disabled {
   cursor: not-allowed;
@@ -2257,9 +2115,13 @@ details[open] .faq-answer {
   border-color: rgba(255, 251, 241, 0.3);
   background: rgba(255, 251, 241, 0.04);
 }
+/* Replaces a soft green halo that measured 1.92:1 on the cream sheet (#fffbf1).
+   Yellow carries it on the dark sheet (14:1) and the 2px black edge carries it
+   on cream (18.5:1), so it clears 3:1 on both. Hover/active are untouched. */
 .gl-btn-ghost:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.4);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 .gl-btn-danger {
@@ -2284,9 +2146,14 @@ details[open] .faq-answer {
   background: rgba(255, 90, 90, 0.08);
   border-color: rgba(255, 90, 90, 0.5);
 }
+/* Replaces a soft red halo that measured 1.47:1 on the cream sheet (#fffbf1),
+   the worst of the five. Yellow carries it on the dark sheet (14:1) and the 2px
+   black edge carries it on cream (18.5:1), so it clears 3:1 on both. Hover is
+   untouched: the red is still there for hovering, only focus is redrawn. */
 .gl-btn-danger:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(255, 90, 90, 0.35);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 .gl-btn-quiet {
@@ -2308,9 +2175,14 @@ details[open] .faq-answer {
 .gl-btn-quiet:hover {
   color: rgba(255, 251, 241, 0.9);
 }
+/* Replaces a soft green halo that measured 1.92:1 on the cream sheet (#fffbf1),
+   on a button whose own text sits at 0.5 alpha, so it was barely a halo at all.
+   Yellow carries it on the dark sheet (14:1) and the 2px black edge carries it
+   on cream (18.5:1), so it clears 3:1 on both. Hover is untouched. */
 .gl-btn-quiet:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.4);
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2421,8 +2293,8 @@ details[open] .faq-answer {
   position: relative;
   z-index: 1;
 }
-/* Hover is an underline only. The old treatment — a sliding black block plus a
-   yellow label — was unreadable against the dark header and low-contrast on
+/* Hover is an underline only. The old treatment (a sliding black block plus a
+   yellow label) was unreadable against the dark header and low-contrast on
    cream. An underline keeps the link obviously interactive without a fill. */
 .nav-link:hover {
   text-decoration: underline;
@@ -2497,7 +2369,7 @@ body.menu-open .mobile-menu-btn {
 
 /* cream-side overrides: components whose default styling assumes the black
    half, when they sit directly on the graph-paper profile surface. Content
-   panels (pix-card) stay dark — black slabs on cream is the house style. */
+   panels (pix-card) stay dark: black slabs on cream is the house style. */
 .pix-on-cream .pix-link {
   color: var(--color-pix-purple);
 }
@@ -2510,6 +2382,12 @@ body.menu-open .mobile-menu-btn {
 }
 .pix-on-cream .pix-tag {
   color: rgba(0, 0, 0, 0.7);
+}
+/* The block above recolours .pix-link for the cream ground but left its focus
+   ring on the void-side yellow, which is 1.20:1 there. Green carries the
+   linkage and clears 4.99:1 on cream, so the ring follows the link. */
+.pix-on-cream .pix-link:focus-visible {
+  outline-color: var(--color-pix-purple);
 }
 
 /* …except inside dark pix-card panels, which keep the void-side styles */
@@ -2551,7 +2429,7 @@ body.menu-open .mobile-menu-btn {
   z-index: 15;
 }
 
-/* bracketed action chips — the language of clickable verbs on dark panels
+/* bracketed action chips: the language of clickable verbs on dark panels
    (project cards, rescind, etc). Border is always currentColor so each
    variant reads as one pixel element; hover inverts fill, never glows. */
 .pix-action {
@@ -2622,7 +2500,7 @@ body.menu-open .mobile-menu-btn {
   }
 }
 
-/* 1-bit ordered dither fill — the same checker family as the hero band, at
+/* 1-bit ordered dither fill: the same checker family as the hero band, at
    chip scale. Used for empty meter cells (time not yet logged). */
 .pix-dither {
   background-color: var(--color-pix-ink);
@@ -2637,43 +2515,267 @@ body.menu-open .mobile-menu-btn {
     2px 2px;
 }
 
+/* ==========================================================================
+   Dark mode.
+
+   One palette, inverted. The two poles swap outright: the page ground becomes
+   GOV.UK's own black (#0b0c0c) and the ink becomes GOV.UK grey-1 (#f3f2f1).
+   That single swap is what lets 121 `bg-govuk-white` / `text-govuk-text` pairs
+   and 70 `text-govuk-black` labels work with no `dark:` variant anywhere in
+   the markup, and it is why the black header band, the black badge and the
+   outlined secondary button all keep their contrast automatically: each of
+   them is a `--govuk-black` fill under `--govuk-white` ink, and inverting both
+   halves of the pair inverts the pair.
+
+   The accents do not swap, they climb. Their hues are the same numbers they
+   were in light mode (green 153 degrees, blue 208, red 7), only the lightness
+   moves, because a dark accent is unreadable as text on a dark sheet. The
+   symmetry below is the whole trick: on the dark sheet the ground IS the light
+   mode's ink, so a pair that used to be ink-on-accent is now the same accent
+   under the same ink at the same ratio.
+
+     green  #006b3f -> #2f9e6b   5.81:1 as text on the sheet, 5.81:1 as a
+                                    fill under the sheet's black ink
+     blue   #1d70b8 -> #6ea8dc   7.74:1 both ways
+     red    #d4351c -> #f4796a   7.27:1 both ways
+
+   Where a pair cannot satisfy both directions at 4.5:1 with one token, the
+   fix is to split the token, not to fudge the number. `text-govuk-green` needs
+   a light green on a dark sheet; the lightened green at 5.81:1 clears it, so
+   no split is needed. But the HOVER shades cannot: `--govuk-green-dark`
+   (#004e2d) is 1.98:1 under the sheet ink, so in dark mode the hover moves up
+   the ramp to #5cc48f (9.09:1) instead of down. That is why the tokens
+   carrying "hover" invert their direction while the tokens carrying "brand"
+   do not, and it is the only place in this file where a token's name stops
+   matching its behaviour.
+
+   The paper artefacts are excluded from all of this, see the block below. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  /* Paint the canvas as well as the document. `color-scheme` alone fixes the
+     native controls and the scrollbars; this fixes the area outside <body>,
+     the overscroll gutter and the iOS rubber band, which otherwise flash the
+     light sheet before the first paint. */
+  background-color: var(--govuk-white);
+
+  /* ---- GOV.UK, on a dark sheet ---- */
+  /* The ground. GOV.UK black, the same #0b0c0c the ink used to be, so the
+     dark sheet and the light sheet share exactly one black and one white. */
+  --govuk-white: #0b0c0c;
+  /* The ink. GOV.UK grey-1 rather than pure white: 17.52:1 on the sheet,
+     which is far past AA, and the softer value stops long dark pages from
+     glaring. This token also carries the "edge" role in every focus ring and
+     hard shadow in this file, which is why the 2px --govuk-black edge under
+     the yellow focus outline works here without a single override: on a dark
+     sheet it resolves to a light edge at 17.52:1 against the ground, which is
+     the same job the black edge does at 18.95:1 on cream. */
+  --govuk-black: #f3f2f1;
+  /* One step off the sheet. Stands in for the pale tint grey-1 is in light
+     mode: invisible as a fill in isolation, which is the point, it only has to
+     read as a raised plane. Muted ink on it is 8.17:1. */
+  --govuk-grey-1: #1c1c1c;
+  /* Structural rules, table cells, the timeline line, the inset bar. A solid
+     grey here would be a fifth neutral competing with the ink, so this is a
+     light alpha instead: 24% white composites to #464646 on the sheet (2.08:1)
+     and #525252 on grey-1 (2.18:1). That is deliberately stronger than light
+     mode's #cecece on white at 1.57:1, because a 1px divider on a dark sheet
+     loses apparent contrast faster than the same divider on a light one. */
+  --govuk-grey-2: rgb(255 255 255 / 24%);
+  --govuk-border: rgb(255 255 255 / 24%);
+  /* Secondary text: hints, captions, labels, the timeline legend. 9.40:1 on
+     the sheet, 8.17:1 on grey-1, 7.45:1 on popover. */
+  --govuk-grey-4: #b1b4b6;
+  /* Links and focusable blue. Light mode's #1d70b8 is only 3.79:1 as text on
+     this sheet, under AA, so the same hue (208 degrees in both) is carried up
+     to #6ea8dc at 7.74:1. Hover goes lighter rather than darker for the
+     reason GOV.UK's hover goes darker on white: the state has to move toward
+     the end of the ramp that separates it from the resting colour. */
+  --govuk-blue: #6ea8dc;
+  --govuk-blue-hover: #a3c9ec;
+  /* The brand accent. Still recognisably GOV.UK green: the hue moves 3 degrees,
+     155 to 152, which is imperceptible, and only the lightness changes. It
+     clears 3:1 as a non-text mark on #0b0c0c at 5.81:1, and it also has to
+     work as a fill under the sheet ink, because `bg-govuk-green
+     text-govuk-white` is the maker-facing success button in nine places and
+     the sheet is what `text-govuk-white` resolves to here. Both directions
+     land at 5.81:1, which is the only reason one token can serve both. */
+  --govuk-green: #2f9e6b;
+  /* The name says dark and the value goes up the ramp. See the block comment. */
+  --govuk-green-dark: #5cc48f;
+  --govuk-red: #f4796a;
+  --govuk-red-dark: #ff9c8f;
+  /* Yellow is unchanged, and it has to be: #ffdd00 is already at the top of
+     the ramp, so there is nothing to lighten, and at 14.55:1 on this sheet it
+     is the one accent that clears 3:1 on its own (12.66:1 even on grey-1). It
+     is also the focus colour, and the GOV.UK focus colour is not a theme
+     choice: it is the one colour that reads on white, black, green and blue at
+     once. */
+  --govuk-yellow: #ffdd00;
+  --govuk-focus: #ffdd00;
+
+  /* Notification washes: the same accents at low alpha over the sheet rather
+     than over white, so the 4px left rule still carries the tone. */
+  --govuk-warning-wash: rgb(255 221 0 / 12%);
+  --govuk-success-wash: rgb(47 158 107 / 14%);
+  --govuk-alert-wash: rgb(227 63 84 / 14%);
+
+  /* A black shadow cannot lift anything off a near-black sheet, so elevation
+     comes from a hairline top edge instead of a drop shadow. The console only
+     has one elevation level, so there is nothing to keep in step. */
+  --console-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 6%),
+    0 8px 24px -8px oklch(0 0 0 / 80%);
+
+  /* ---- shadcn primitives, retuned onto the palette above ----
+     These were stock shadcn values: a neutral grey ramp that has nothing to do
+     with GOV.UK, so `bg-background`, `bg-card` and `bg-muted` each landed on a
+     slightly different neutral from `bg-govuk-white` and `bg-govuk-grey-1`, and
+     every elevation read as a separate brand. They are pinned to the GOV.UK
+     dark values instead (hex rather than oklch so the two systems cannot
+     drift), and the light-to-dark relationships are preserved rather than the
+     stock ones: primary stays the highest contrast block on the page, muted
+     stays the quietest surface, the chart ramp still runs light to dark but
+     from the light end. */
+  --background: #0b0c0c;
+  --foreground: #f3f2f1;
+  --card: #1c1c1c;
+  --card-foreground: #f3f2f1;
+  --popover: #242424;
+  --popover-foreground: #f3f2f1;
+  --primary: #f3f2f1;
+  --primary-foreground: #0b0c0c;
+  --secondary: #242424;
+  --secondary-foreground: #f3f2f1;
+  --muted: #242424;
+  --muted-foreground: #b1b4b6;
+  --accent: #2f2f2f;
+  --accent-foreground: #f3f2f1;
+  /* GOV.UK red rather than stock shadcn red, so an error reads as the same red
+     as every other error on the site. 6.32:1 on card. */
+  --destructive: #f4796a;
+  /* The hairline. Same 24% white as --govuk-grey-2, on purpose: `*` inherits
+     border-border, so a card edge and a GOV.UK table rule have to be the same
+     colour or the console and the marketing pages read as two products. */
+  --border: rgb(255 255 255 / 24%);
+  /* Above --border, deliberately. A card edge is decoration and can be quiet;
+     a form field's border is the only thing that says "this is a control", so
+     it has to clear 3:1 against the sheet on its own, which 24% white does not
+     (2.08:1) and 36% white does (3.26:1). */
+  --input: rgb(255 255 255 / 36%);
+  /* Halved by every consumer, so the token is chosen after the halving, not
+     before: see the --ring comment in :root for the full argument. */
+  --ring: #a6a6a6;
+  /* Light mode runs this ramp dark to light (oklch 0.87 down to 0.269) because
+     the ground is white. On a dark ground it has to run the other way, and
+     every step has to stay above 3:1 on the sheet, which is why the darkest
+     step here is 3.68:1 and not the stock oklch(0.269), which is 1.35:1 on
+     this sheet and therefore invisible as a data series. */
+  --chart-1: #f3f2f1;
+  --chart-2: #b1b4b6;
+  --chart-3: #949494;
+  --chart-4: #7d7d7d;
+  --chart-5: #6b6b6b;
+  --sidebar: #1c1c1c;
+  --sidebar-foreground: #f3f2f1;
+  /* Was a saturated blue that appeared nowhere else in the product. The
+     sidebar's active item is the same high-contrast block as --primary. */
+  --sidebar-primary: #f3f2f1;
+  --sidebar-primary-foreground: #0b0c0c;
+  --sidebar-accent: #2f2f2f;
+  --sidebar-accent-foreground: #f3f2f1;
+  --sidebar-border: rgb(255 255 255 / 24%);
+  --sidebar-ring: #a6a6a6;
+
+  /* Deliberately NOT inverted: the console status pairs
+     (--color-status-{neutral,info,success,warning,danger}-{fg,bg,border,dot}).
+     They travel together as an fg-on-bg pair at >= 4.5:1, so they are legible
+     on a dark sheet as-is, they just read as bright chips. Inverting them
+     properly means converting that whole @theme block to var-backed values,
+     which is a separate change with its own contrast budget per status, and a
+     half-inverted status pill set is worse than a light one. */
+}
+
+/* ---- Printed artefacts stay printed ----
+   A boarding pass, a journal sheet and a project receipt are objects, not
+   surfaces: cream stock with dark ink on it, the way a real ticket is. They
+   do not invert. What dark mode does to them is put a dark sheet behind them,
+   which is exactly what a photograph of a paper ticket looks like on a dark
+   table, and inverting them would mean printing white ink on cream paper.
+
+   Ink is inherited through custom properties, so one re-declaration restores
+   the whole light palette inside those subtrees and nothing below has to know
+   dark mode exists. That covers, without touching boarding-pass.css, the
+   ticket's focus edge (outline: 3px yellow plus a 2px --govuk-black shadow at
+   boarding-pass.css:363, which would otherwise become a #f3f2f1 edge on #e8dfcc
+   paper at 1.18:1, a regression from the 14.79:1 it has today) and every
+   ink-on-paper rule in the journal sheet, the journal dialog and the project
+   receipt.
+
+   Deliberate consequences, so nobody reads them as oversights:
+     - the journal dialog and the receipt stay paper in both themes, they do not
+       pick up the pixel sheet's dark chrome when the theme flips;
+     - --govuk-grey-4 goes back to the dark #484949, because a muted label on
+       cream is printed ink rather than sheet-relative muted text (8.74:1 on
+       the journal cream, against 1.08:1 if it were left at #f3f2f1);
+     - the receipt keeps its white ground, so a `bg-govuk-white` inside it stays
+       white (19.59:1 for its ink). */
+.dark
+  :is(
+    .boarding-pass,
+    .jrnl-sheet,
+    .jrnl-lapse-panel,
+    .gl-modal--journal,
+    .gl-modal--ticket,
+    .pix-artifact
+  ) {
+  --govuk-white: #ffffff;
+  --govuk-black: #0b0c0c;
+  --govuk-grey-2: #cecece;
+  --govuk-grey-4: #484949;
+}
+
+/* ---- Hardcoded white surfaces ----
+   Nineteen call sites reach for Tailwind's `white` rather than `govuk-white`:
+   the /me backdrop, the project and journal cards, the legacy inputs, the card
+   variant footer. Left alone they are white slabs carrying the new light ink:
+   #f3f2f1 on #ffffff is 1.05:1.
+
+   Two things keep this a stopgap rather than a second design system.
+   `:where()` drops the selector to one class of specificity, and the rule sits
+   in the utilities layer, so a `dark:bg-*` utility added to the markup later
+   (which compiles to two classes) beats it outright instead of losing to an
+   unlayered rule. Once the markup is migrated this catches nothing and can
+   go. */
+@layer utilities {
+  .dark :where(.bg-white) {
+    background-color: var(--govuk-grey-1);
+  }
+}
+
+/* ---- Graph paper ----
+   Same 10px cell and same rhythm as the light versions, only the ink swaps:
+   black lines at 7% are invisible on #0b0c0c, so the dark twin is white at
+   9%, which reads at the same strength the black line does on cream. */
+.dark .landing-grid {
+  --landing-grid-line: rgb(255 255 255 / 9%);
+}
+/* The /me graph paper is graph paper drawn on cream. On the dark sheet it is no
+   longer a texture, it is a grid of faint lines floating over the content, and it
+   fights the hero shader that sits behind the same area. Removed rather than
+   recoloured, so there is one less thing moving behind the text on /me. */
+.dark .hero-grid {
+  display: none;
 }
 
 @layer base {
+  /* `outline-ring/50` is gone. It set a ~2.58:1 outline colour on EVERY
+     element, so any future `outline` without an explicit colour silently
+     inherited an indicator that fails SC 2.4.11, and it was the reason the
+     yellow+black rule at the top of this file had to exist at all. Focus is
+     owned by the explicit a/button/summary rule and the per-component
+     :focus-visible rules; nothing implicit. */
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground;
@@ -2683,22 +2785,8 @@ body.menu-open .mobile-menu-btn {
   }
 }
 /* ==========================================================================
-   Ported site2026 landing (app/(site)/page.tsx) — hero grid, photo collage,
-   dithered photos, ship/blog cards, sprite, caption, logo-soup.
+   Landing page (app/(site)/page.tsx).
    ========================================================================== */
-
-/* Landing-only color/font tokens, scoped so they never override the shadcn
-   --color-primary/secondary/accent used by the admin + dashboard UI. */
-.landing {
-  --color-bg: #fffbf1;
-  --color-primary: #006b3f;
-  --color-secondary: #ffee00;
-  --color-secondary-l: #ffb700;
-  --color-accent: #0084ff;
-  --color-accent-2: #ff00cc;
-  --color-accent-3: #efb9ff;
-  --font-discord: var(--font-inconsolata), ui-rounded, system-ui, sans-serif;
-}
 
 .highlight {
   font-weight: bold;
@@ -2776,7 +2864,7 @@ body.menu-open .mobile-menu-btn {
   background-size: var(--hero-grid-cell) var(--hero-grid-cell);
 }
 
-/* photo collage — shared */
+/* photo collage: shared */
 .photo-collage {
   position: relative;
   width: 100%;
@@ -3168,14 +3256,14 @@ body.menu-open .mobile-menu-btn {
 }
 
 /* ==========================================================================
-   Journal sheet — the build-log composer as an Embassy archive page.
+   Journal sheet: the build-log composer as an Embassy archive page.
    Cream paper mat, hard borders, mono metadata; the writing surface blends
    into the sheet instead of floating as a white box.
    ========================================================================== */
 
 .jrnl-sheet {
   background: var(--color-pix-ink);
-  color: #241a0e;
+  color: var(--govuk-black);
 }
 
 .jrnl-meta {
@@ -3196,7 +3284,7 @@ body.menu-open .mobile-menu-btn {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #6b5d4a;
+  color: var(--govuk-grey-4);
 }
 
 .jrnl-for {
@@ -3212,7 +3300,7 @@ body.menu-open .mobile-menu-btn {
   border: none;
   border-bottom: 2px dotted rgba(36, 26, 14, 0.5);
   background: transparent;
-  color: #241a0e;
+  color: var(--govuk-black);
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.875rem;
   font-weight: 700;
@@ -3239,7 +3327,7 @@ body.menu-open .mobile-menu-btn {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #6b5d4a;
+  color: var(--govuk-grey-4);
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -3247,7 +3335,7 @@ body.menu-open .mobile-menu-btn {
   cursor: pointer;
 }
 .jrnl-tab:hover {
-  color: #241a0e;
+  color: var(--govuk-black);
 }
 .jrnl-tab--on {
   color: var(--color-pix-void);
@@ -3272,7 +3360,7 @@ body.menu-open .mobile-menu-btn {
   border: none;
   border-bottom: 2px solid rgba(36, 26, 14, 0.3);
   background: transparent;
-  color: #241a0e;
+  color: var(--govuk-black);
   font-family: var(--font-pixel-hackers), monospace;
   font-size: clamp(1.4rem, 3.5vw, 2rem);
   line-height: 1.15;
@@ -3306,8 +3394,13 @@ body.menu-open .mobile-menu-btn {
 .jrnl-body::placeholder {
   color: rgba(36, 26, 14, 0.4);
 }
+/* This was `outline: none` with nothing in its place, so the journal editor
+   had no focus indicator at all. It is a borderless textarea on the cream
+   sheet, so the indicator has to be drawn rather than removed. */
 .jrnl-body:focus-visible {
-  outline: none;
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 .jrnl-body--read {
   min-height: 168px;
@@ -3380,9 +3473,9 @@ body.menu-open .mobile-menu-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1.5px solid #241a0e;
-  background: #241a0e;
-  color: #fffbf1;
+  border: 1.5px solid var(--govuk-black);
+  background: var(--govuk-black);
+  color: var(--govuk-white);
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.7rem;
   font-weight: 700;
@@ -3410,7 +3503,7 @@ body.menu-open .mobile-menu-btn {
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.8rem;
   line-height: 1.5;
-  color: #241a0e;
+  color: var(--govuk-black);
 }
 
 .jrnl-lapse-note a {
@@ -3435,7 +3528,7 @@ body.menu-open .mobile-menu-btn {
   gap: 4px;
   width: 100%;
   border: 2px solid rgba(36, 26, 14, 0.35);
-  background: #fffbf1;
+  background: var(--govuk-white);
   padding: 6px;
   text-align: left;
   cursor: pointer;
@@ -3446,8 +3539,8 @@ body.menu-open .mobile-menu-btn {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  background: #241a0e;
-  color: #fffbf1;
+  background: var(--govuk-black);
+  color: var(--govuk-white);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3463,7 +3556,7 @@ body.menu-open .mobile-menu-btn {
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.3;
-  color: #241a0e;
+  color: var(--govuk-black);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -3477,7 +3570,7 @@ body.menu-open .mobile-menu-btn {
 
 .jrnl-lapse-more {
   margin-top: 8px;
-  border: 2px solid #241a0e;
+  border: 2px solid var(--govuk-black);
   background: transparent;
   padding: 6px 12px;
   font-size: 0.7rem;
@@ -3491,6 +3584,7 @@ body.menu-open .mobile-menu-btn {
 .jrnl-lapse-more:focus-visible {
   outline: 3px solid var(--govuk-focus);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
 }
 
 .jrnl-count {
