@@ -61,7 +61,8 @@ function StickerImage({
         alt={name}
         width={600}
         height={600}
-        className={`size-full object-contain [filter:${STICKER_FILTER}]`}
+        draggable={false}
+        className={`size-full select-none object-contain [filter:${STICKER_FILTER}]`}
       />
     </div>
   );
@@ -215,7 +216,7 @@ export default function ShopItemCard({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
-        className="flex w-full cursor-pointer flex-col items-center gap-3 bg-transparent text-center"
+        className="flex w-full cursor-pointer select-none flex-col items-center gap-3 bg-transparent text-center focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-govuk-focus focus-visible:shadow-none"
         aria-label={`${item.name}, ${item.price} ${stamps(item.price)}.${
           spoken ? ` ${spoken}` : ""
         }`}
