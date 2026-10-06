@@ -722,6 +722,10 @@ export async function buyShopItemAction(
       ? Number(rawQuantity)
       : 1;
 
+  const rawNote = formData.get("note");
+  const note =
+    typeof rawNote === "string" ? rawNote.trim().slice(0, 500) || undefined : undefined;
+
   const user = await getCurrentUserWithRole();
   if (!user) redirect("/api/auth/signin?callbackUrl=/me/shop");
 
@@ -786,7 +790,9 @@ export async function buyShopItemAction(
                 userId: user.id,
               },
             },
-            note: `Purchased from the Embassy shop for ${item.price} credits.`,
+            note: note
+              ? `Purchased from the Embassy shop for ${item.price} credits. Note: ${note}`
+              : `Purchased from the Embassy shop for ${item.price} credits.`,
           },
           select: { id: true },
         });
@@ -825,7 +831,9 @@ export async function buyShopItemAction(
         user.id,
         item.id,
         quantity,
-        `Bought ${quantity} × ${item.name}`,
+        note
+          ? `Bought ${quantity} × ${item.name}. Note: ${note}`
+          : `Bought ${quantity} × ${item.name}`,
       );
 
       // Links the passport to the paid shop order so a refund can cancel it.

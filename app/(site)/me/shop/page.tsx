@@ -1,15 +1,48 @@
-import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { getBalance } from "@/lib/services/credits.service";
 import { revealRecipientToken } from "@/lib/recipient-token";
+import { decryptPIIFields } from "@/lib/encryption";
 import type { StatusVariant } from "@/app/components/status-variant";
 import { mapOrderStateToVariant } from "@/app/components/status-variant";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import MeTabs from "../MeTabs";
-import BuyItemForm from "./BuyItemForm";
+import ShopItemCard, { type ShopItem } from "./ShopItemCard";
+import type { MakerAddress } from "./BuyItemForm";
+import { stamps } from "./stamps";
+
+type AddressRow = {
+  addressLine1: string | null;
+  addressLine2: string | null;
+  addressCity: string | null;
+  addressState: string | null;
+  addressPostal: string | null;
+  addressCountry: string | null;
+};
+
+const ADDRESS_FIELDS = [
+  "addressLine1",
+  "addressLine2",
+  "addressCity",
+  "addressState",
+  "addressPostal",
+  "addressCountry",
+] as const satisfies readonly (keyof AddressRow)[];
+
+async function makerAddress(row: AddressRow | null): Promise<MakerAddress | null> {
+  if (!row?.addressLine1) return null;
+  const open = await decryptPIIFields<AddressRow>(row, ADDRESS_FIELDS);
+  return {
+    line1: open.addressLine1,
+    line2: open.addressLine2,
+    city: open.addressCity,
+    state: open.addressState,
+    postal: open.addressPostal,
+    country: open.addressCountry,
+  };
+}
 
 const ACTIVE_STATES = ["DELIVERED", "CANCELLED", "ERROR"];
 
@@ -54,7 +87,7 @@ type BannerVariant = "success" | "warning" | "error";
 const BANNER_MESSAGES: Record<string, { title: string; text: string; variant: BannerVariant }> = {
   linked: {
     title: "Hackatime linked",
-    text: "Your Hackatime account is now connected. Your credits are ready to spend here.",
+    text: "Your Hackatime account is now connected. Your stamps are ready to spend here.",
     variant: "success",
   },
   denied: {
@@ -92,7 +125,7 @@ export default async function ShopPage({
   const { hackatime } = await searchParams;
   const banner = hackatime ? BANNER_MESSAGES[hackatime] : undefined;
 
-  const [items, balance, orderRows, ownedByItem] = await Promise.all([
+  const [items, balance, orderRows, ownedByItem, addressRow] = await Promise.all([
     prisma.shopItem.findMany({
       where: { isActive: true },
       orderBy: { createdAt: "asc" },
@@ -108,7 +141,20 @@ export default async function ShopPage({
       where: { userId: user.id, status: { not: "CANCELLED" } },
       _sum: { quantity: true },
     }),
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        addressLine1: true,
+        addressLine2: true,
+        addressCity: true,
+        addressState: true,
+        addressPostal: true,
+        addressCountry: true,
+      },
+    }),
   ]);
+
+  const address = await makerAddress(addressRow);
 
   const orders = await Promise.all(
     orderRows.map(async (o) => ({
@@ -126,15 +172,15 @@ export default async function ShopPage({
       <MeTabs tone="cream" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold leading-tight text-govuk-black sm:text-4xl">
+          <h1 className="font-hc text-3xl leading-tight text-govuk-black sm:text-4xl">
             Shop
           </h1>
           <p className="mt-2 text-sm text-govuk-text-muted">
-            Spend your credits on real things.
+            Spend your stamps on real things.
           </p>
         </div>
         <p className="text-lg font-bold text-govuk-green">
-          {balance} credits
+          {balance} {stamps(balance)}
         </p>
       </div>
 
@@ -155,74 +201,28 @@ export default async function ShopPage({
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-12">
           {items.map((item) => {
-            const inStock = item.stock === null || item.stock < 0 || item.stock > 0;
-            const soldOut = item.stock !== null && item.stock >= 0 && item.stock <= 0;
-            const owned = ownedMap.get(item.id) ?? 0;
+            const card: ShopItem = {
+              id: item.id,
+              name: item.name,
+              description: item.description,
+              imageUrl: item.imageUrl,
+              price: item.price,
+              stock: item.stock,
+              maxPerUser: item.maxPerUser,
+              owned: ownedMap.get(item.id) ?? 0,
+              inStock: item.stock === null || item.stock < 0 || item.stock > 0,
+              requiresPassport: item.category === "passport",
+              hasActiveOrder: item.category === "passport" && hasActiveOrder,
+            };
             return (
-              <Card key={item.id} variant="square" className="py-0">
-                <div className="aspect-4/3 overflow-hidden border-b border-govuk-grey-2 bg-govuk-grey-1">
-                  {item.imageUrl ? (
-                    <Image
-                      src={item.imageUrl}
-                      alt={item.name}
-                      width={400}
-                      height={300}
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center p-2 text-center text-sm text-govuk-text-muted">
-                      {item.name}
-                    </div>
-                  )}
-                </div>
-                <CardContent className="flex flex-1 flex-col gap-2">
-                  <h2 className="text-lg font-bold text-govuk-black">
-                    {item.name}
-                  </h2>
-                  {item.description && (
-                    <p className="text-sm leading-relaxed text-govuk-black">
-                      {item.description}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-bold text-govuk-black">
-                      {item.price} credits
-                    </span>
-                    {soldOut ? (
-                      <Badge variant="outline" className="border-govuk-red text-govuk-red">
-                        Sold out
-                      </Badge>
-                    ) : inStock ? (
-                      <Badge
-                        variant="outline"
-                        className="border-govuk-green bg-govuk-green text-govuk-white"
-                      >
-                        In stock
-                      </Badge>
-                    ) : null}
-                    {owned > 0 && (
-                      <Badge variant="outline" className="border-govuk-grey-4 text-govuk-grey-4">
-                        You own {owned}
-                      </Badge>
-                    )}
-                  </div>
-                </CardContent>
-                <CardFooter>
-                  <BuyItemForm
-                    itemId={item.id}
-                    itemName={item.name}
-                    price={item.price}
-                    balance={balance}
-                    maxPerUser={item.maxPerUser}
-                    owned={owned}
-                    inStock={inStock}
-                    requiresPassport={item.category === "passport"}
-                    hasActiveOrder={item.category === "passport" && hasActiveOrder}
-                  />
-                </CardFooter>
-              </Card>
+              <ShopItemCard
+                key={item.id}
+                item={card}
+                balance={balance}
+                address={address}
+              />
             );
           })}
         </div>
