@@ -6,9 +6,13 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
-      let
+  outputs = {
+    self,
+    nixpkgs,
+    flake-utils,
+  }:
+    flake-utils.lib.eachDefaultSystem (
+      system: let
         pkgs = nixpkgs.legacyPackages.${system};
         # Prisma engines from nixpkgs
         prismaEngines = pkgs.prisma-engines;
@@ -26,8 +30,7 @@
         git = pkgs.git;
         curl = pkgs.curl;
         jq = pkgs.jq;
-      in
-      {
+      in {
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             bun
@@ -106,9 +109,9 @@
             libc6-compat
           ];
           config = {
-            Cmd = [ "bun" "server.js" ];
+            Cmd = ["bun" "server.js"];
             WorkingDir = "/app";
-            ExposedPorts = { "3000" = {}; };
+            ExposedPorts = {"3000" = {};};
             Env = [
               "NODE_ENV=production"
               "PORT=3000"
@@ -126,7 +129,7 @@
           pname = "whoami";
           version = "0.1.0";
           src = self;
-          nativeBuildInputs = with pkgs; [ bun ];
+          nativeBuildInputs = with pkgs; [bun];
           buildPhase = ''
             bun run build
           '';

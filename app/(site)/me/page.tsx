@@ -89,7 +89,6 @@ export default async function MeHome({
         <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-govuk-black sm:text-5xl lg:text-6xl">
           {pickGreeting(new Date(), firstName)}
         </h1>
-        <MessageEnvelope groups={noticeGroups} />
       </header>
 
       <MeTabs tone="cream" />
@@ -151,6 +150,7 @@ export default async function MeHome({
             Your projects
           </h2>
           <div className="me-primary-actions flex flex-wrap items-center gap-3">
+            <MessageEnvelope groups={noticeGroups} />
             <NewProjectButton />
           </div>
         </div>

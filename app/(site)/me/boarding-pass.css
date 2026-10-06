@@ -284,10 +284,6 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-/* A submitted project whose forward to Ari failed keeps its stub, because the stub is
-   the part of the ticket that gets torn off to send it. Still attached, still
-   perforated, and stamped in the alert colour rather than the ink, because the tear
-   never happened. `data-locked` keeps the seam visible but not draggable. */
 .boarding-stub-settled {
   justify-content: center;
   gap: 18px;

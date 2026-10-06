@@ -346,7 +346,7 @@ export async function checkCodeUrlPublic(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const res = await fetch(target, {
+    const res = await fetchWithTimeout(target, {
       method: isGitHub ? "GET" : "HEAD",
       redirect: "follow",
       signal: controller.signal,

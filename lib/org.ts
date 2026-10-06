@@ -158,17 +158,7 @@ export async function getCurrentUserImpl() {
   if (session?.user?.id) return session.user;
 
   if (isAuthBypassEnabled() && isLocalDeployment()) {
-    await prisma.user.upsert({
-      where: { id: BYPASS_USER.id },
-      update: { role: bypassRole() },
-      create: {
-        id: BYPASS_USER.id,
-        name: BYPASS_USER.name,
-        email: BYPASS_USER.email,
-        role: bypassRole(),
-      },
-    });
-    return BYPASS_USER;
+    return { ...BYPASS_USER, role: bypassRole() };
   }
 
   return null;

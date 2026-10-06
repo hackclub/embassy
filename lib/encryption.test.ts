@@ -33,8 +33,8 @@ describe.skipIf(!hasKey)("User PII encryption", () => {
     expect(await encryptIfPlaintext("")).toBe("");
   });
 
-  it("reads pre-encryption plaintext back unchanged", async () => {
-    expect(await decryptPII("Somewhere")).toBe("Somewhere");
+  it("refuses pre-encryption plaintext instead of using it as decrypted PII", async () => {
+    expect(decryptPII("Somewhere")).rejects.toThrow();
   });
 
   it("nulls a field it cannot decrypt instead of returning the envelope", async () => {

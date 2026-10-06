@@ -157,7 +157,7 @@ export async function isSessionRevoked(jti: string | undefined): Promise<boolean
       { err: e instanceof Error ? e.message : String(e) },
       "session_revocation_check_failed",
     );
-    return false;
+    return true;
   }
 }
 

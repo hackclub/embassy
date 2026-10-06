@@ -82,10 +82,12 @@ export async function decryptPII(ciphertext: string): Promise<string> {
     legacyPlaintextReads.add(ciphertext);
     logger.error(
       { length: ciphertext.length },
-      "pii_legacy_plaintext_read: value is not an encrypted envelope and was NOT decrypted; it is being used as stored. Migrate this row.",
+      "pii_legacy_plaintext_read: value is not an encrypted envelope; refusing to use it as stored. Migrate this row.",
     );
   }
-  return ciphertext;
+  throw new Error(
+    "PII value is not an encrypted envelope; refusing to treat plaintext as decrypted PII.",
+  );
 }
 
 export async function encryptPIIFields<T extends Record<string, unknown>>(

@@ -43,15 +43,12 @@ export default function FloatingPassport() {
     }
 
     function onPointerDown(e: PointerEvent) {
-      // Ignore secondary buttons; a right-click should not drag the art.
       if (e.button !== 0) return;
       pointerId = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
       dragging = true;
       el!.setPointerCapture?.(e.pointerId);
-      // Clear the inline transform's transition for the duration of the drag,
-      // so the art tracks the pointer 1:1 instead of lagging behind it.
       el!.style.transition = "none";
     }
 
@@ -69,13 +66,11 @@ export default function FloatingPassport() {
       dragging = false;
       pointerId = null;
       el!.releasePointerCapture?.(e.pointerId);
-      // Back to the resting offset, with the spring easing on the way.
       el!.style.transition = reduced
         ? "none"
         : `transform ${RETURN_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`;
       current = { x: 0, y: 0 };
       if (reduced) {
-        // No spring for reduced motion: land immediately.
         paint();
         el!.style.transition = "";
         return;
@@ -83,8 +78,6 @@ export default function FloatingPassport() {
       schedule();
     }
 
-    // Clear the inline style after the spring finishes, so it can't interfere with a
-    // later drag's transition swap.
     function onTransitionEnd(e: TransitionEvent) {
       if (e.propertyName !== "transform" || dragging) return;
       el!.style.transition = "";

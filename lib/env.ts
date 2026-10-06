@@ -226,6 +226,23 @@ export function validateEnv(): EnvValidation {
   if (flagOn(process.env.FEATURE_EMAIL) && !(process.env.LOOPS_API_KEY || process.env.MAILPIT_URL)) {
     issues.push("FEATURE_EMAIL=true but no email provider is configured (LOOPS_API_KEY or MAILPIT_URL).");
   }
+  if (isProduction && (process.env.EMAIL_PROVIDER ?? "mailpit").trim().toLowerCase() === "mailpit") {
+    issues.push(
+      "EMAIL_PROVIDER is mailpit in production: order confirmations would report success while delivering to localhost. Set EMAIL_PROVIDER=loops with LOOPS_API_KEY.",
+    );
+  }
+  const superadminEmails = (process.env.SUPERADMIN_EMAILS ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const exampleSuperadmins = superadminEmails.filter((e) =>
+    e.endsWith("@example.com"),
+  );
+  if (exampleSuperadmins.length > 0) {
+    issues.push(
+      `SUPERADMIN_EMAILS holds example address(es) (${exampleSuperadmins.join(", ")}); anyone controlling that address becomes SUPERADMIN. Replace with real owner address(es).`,
+    );
+  }
   if (flagOn(process.env.FEATURE_ARI)) {
     for (const key of ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET"] as const) {
       if (!process.env[key]) issues.push(`FEATURE_ARI=true but ${key} is missing.`);

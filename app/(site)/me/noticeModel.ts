@@ -4,30 +4,39 @@ export type Notice =
   | {
       key: "ari-send";
       tone: "alert";
-      head: string;
-      error: string;
+      label: string;
+      summary: string;
+      detail: string;
+      action: NoticeAction;
+      nextStep: string;
       retry: true;
     }
   | {
       key: "unified";
       tone: "alert";
-      head: string;
-      error: string;
+      label: string;
+      summary: string;
+      detail: string;
+      action: NoticeAction;
       creditsSettled: boolean;
+      nextStep: string;
       retry: false;
     }
   | {
       key: "review";
       tone: "attention";
-      head: string;
-      note: string | null;
+      label: string;
+      summary: string;
+      detail: string | null;
+      action: NoticeAction;
       nextStep: string;
+      retry: false;
     }
   | {
       key: "retry-ok";
       tone: "info";
-      head: string;
-      body: string;
+      label: string;
+      summary: string;
     };
 
 export type NoticeProject = Pick<
@@ -83,40 +92,65 @@ export function outcomeClassFor(
   return "border-govuk-black bg-govuk-white text-govuk-black";
 }
 
+export type NoticeAction = "edit" | "none" | "retry";
+
+// What the participant has to do, in one word the row can act on. "none" is a real
+// answer and gets said out loud, because silence reads as "something is wrong".
+export function actionFor(submissionStatus: SubmissionStatus | null): NoticeAction {
+  if (submissionStatus === "REJECTED") return "edit";
+  if (submissionStatus === "ACCEPTED") return "none";
+  return "none";
+}
+
 export function nextStepFor(submissionStatus: SubmissionStatus | null): string {
-  return submissionStatus === "ACCEPTED"
-    ? "Your hours for it are credited, so you can spend them in the shop."
-    : "Change whatever you want and send the project again, or ask us about it.";
+  if (submissionStatus === "ACCEPTED") {
+    return "Your hours are credited, so you can spend them in the shop. You do not need to do anything.";
+  }
+  if (submissionStatus === "REJECTED") {
+    return "Edit the project, then send it again. If you think this is wrong, reply to us.";
+  }
+  return "You do not need to do anything while this is with the reviewers.";
 }
 
 export function collectNotices(project: NoticeProject): Notice[] {
   const notices: Notice[] = [];
   const outcome = outcomeFor(project);
+  const action = actionFor(project.submissionStatus);
 
   if (project.ariSendError) {
     notices.push({
       key: "ari-send",
       tone: "alert",
-      head: "Not sent for review",
-      error: project.ariSendError,
+      // The decision first, in plain words, then what happened. The label is the
+      // thing a maker scans for.
+      label: outcome ?? "Not sent",
+      summary: "We could not send this to the reviewers, so nobody has seen it yet.",
+      detail: project.ariSendError,
+      action,
+      nextStep:
+        "We will try again on our side. You do not need to do anything and nothing is lost.",
       retry: true,
     });
   }
 
-  // A failed Unified push is only worth telling a maker about when they were actually
-// approved. For a rejected project it just says the submission is not an accepted
-// final, which is the rejection restated and tells them nothing new. It was also
-// headed "Approved" unconditionally, on a project that had been rejected.
-if (project.unifiedError && project.submissionStatus === "ACCEPTED") {
+  // A failed Unified push is only worth raising when the maker was actually approved.
+  // For a rejected project the error just says it is not an accepted final, which is
+  // the rejection restated. It was also headed "Approved" unconditionally.
+  if (project.unifiedError && project.submissionStatus === "ACCEPTED") {
     notices.push({
       key: "unified",
       tone: "alert",
-      head: "Approved, but not in the programme database",
-      error: project.unifiedError,
-      // Only say the credits are safe when credits were actually awarded. This line
-      // used to print unconditionally, so a maker whose award never settled was told
+      label: "Approved",
+      summary: "Approved, but not yet in the programme database.",
+      detail: project.unifiedError,
+      action: "none",
+      // Only say the credits are safe when credits were actually awarded. This
+      // printed unconditionally, so a maker whose award never settled was told
       // their money was fine.
       creditsSettled: project.creditsAwarded !== null,
+      nextStep: project.creditsAwarded
+        ? "Your credits are yours. This does not affect what you were paid. If it has not cleared in a few days, ask us."
+        : "We have not paid this out yet. If it has not cleared in a few days, ask us.",
       retry: false,
     });
   }
@@ -126,15 +160,14 @@ if (project.unifiedError && project.submissionStatus === "ACCEPTED") {
     notices.push({
       key: "review",
       tone: "attention",
-      head: note
-        ? outcome
-          ? `${outcome}: what the reviewer wrote`
-          : "What the reviewer wrote"
-        : outcome
-          ? `${outcome}: no note left`
-          : "The reviewer came back",
-      note,
+      label: outcome ?? "The reviewers replied",
+      summary: note
+        ? "The reviewers left a note on this project."
+        : "The reviewers replied to this project.",
+      detail: note,
+      action,
       nextStep: nextStepFor(project.submissionStatus),
+      retry: false,
     });
   }
 
@@ -163,7 +196,7 @@ export function noticeSummary(groups: ProjectNotices[]): string {
   const total = noticeTotal(groups);
   const counted = `${total} ${total === 1 ? "message" : "messages"}`;
   const listed = groups
-    .map((g) => `${g.title}: ${g.notices.map((n) => n.head).join(", ")}`)
+    .map((g) => `${g.title}: ${g.notices.map((n) => n.label).join(", ")}`)
     .join("; ");
   return `${counted}: ${listed}`;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import LogComposer from "./LogComposer";
@@ -12,6 +12,7 @@ import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
 import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
 import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
+import { onProjectEditRequest } from "./editIntent";
 
 import type { RepoMeta } from "@/lib/github";
 import { Badge } from "@/components/ui/badge";
@@ -104,6 +105,13 @@ function BoardingBarcode({ seed }: { seed: string }) {
 
 export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const [dialog, setDialog] = useState<Dialog>(null);
+
+  useEffect(
+    () => onProjectEditRequest((intent) => {
+      if (intent.projectId === project.id) setDialog("edit");
+    }),
+    [project.id],
+  );
   useBodyScrollLock(dialog !== null);
 
   const submitted =
