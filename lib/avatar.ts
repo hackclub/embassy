@@ -1,4 +1,8 @@
 import { createHash } from "node:crypto";
+import { lookup as dnsLookup } from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
+import type { IncomingHttpHeaders, IncomingMessage } from "node:http";
 import { slackAvatarUrl } from "@/lib/slack-avatar";
 
 export function resolveAvatarSource(user: {
@@ -133,29 +137,194 @@ export const AVATAR_MAX_REDIRECTS = 4;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
+export const MAX_UPSTREAM_BYTES = 8 * 1024 * 1024;
+
+export interface ResolvedAddress {
+  address: string;
+  family: number;
+}
+
+export type ResolveHostAddresses = (hostname: string) => Promise<ResolvedAddress[]>;
+
+export const resolveWithSystemDns: ResolveHostAddresses = async (hostname) => {
+  const rows = await dnsLookup(hostname, { all: true, verbatim: true });
+  return rows.map((row) => ({ address: row.address, family: row.family }));
+};
+
+/**
+ * Resolve a hostname once and refuse the whole name if any address it points at
+ * is not public. A name is only safe if every answer is safe, because the
+ * connection layer is free to pick whichever answer it likes.
+ */
+export async function pinPublicHost(
+  hostname: string,
+  resolveHostAddresses: ResolveHostAddresses = resolveWithSystemDns,
+): Promise<ResolvedAddress[] | null> {
+  const bare = hostname.startsWith("[") && hostname.endsWith("]")
+    ? hostname.slice(1, -1)
+    : hostname;
+  const literal = parseIPv4(bare) !== null || (bare.includes(":") && parseIPv6(bare) !== null);
+  if (literal) {
+    if (!isPubliclyFetchableHost(bare)) return null;
+    return [{ address: bare, family: bare.includes(":") ? 6 : 4 }];
+  }
+  let rows: ResolvedAddress[];
+  try {
+    rows = await resolveHostAddresses(bare);
+  } catch {
+    return null;
+  }
+  if (rows.length === 0) return null;
+  for (const row of rows) {
+    if (!isPubliclyFetchableHost(row.address)) return null;
+  }
+  return rows;
+}
+
+function headerValue(headers: IncomingHttpHeaders, name: string): string | null {
+  const value = headers[name];
+  return typeof value === "string" ? value : null;
+}
+
+function readBody(res: IncomingMessage, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let settled = false;
+    const finish = (error: Error | null, value?: Buffer) => {
+      if (settled) return;
+      settled = true;
+      if (error) reject(error);
+      else resolve(value!);
+    };
+    res.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        finish(new Error("upstream_body_too_large"));
+        res.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    res.on("end", () => finish(null, Buffer.concat(chunks)));
+    res.on("error", (error) => finish(error instanceof Error ? error : new Error(String(error))));
+    res.on("aborted", () => finish(new Error("upstream_aborted")));
+  });
+}
+
+/**
+ * One upstream request whose socket is pinned to addresses we already checked.
+ *
+ * `fetch` is not used here on purpose. `fetch` resolves the hostname itself, so
+ * whatever address we validated is not the address it dials, and that gap is the
+ * rebinding window. Passing `lookup` to node:http means the only addresses this
+ * socket can reach are the ones `pinPublicHost` returned.
+ */
+export async function fetchPinnedImage(
+  target: URL,
+  addresses: ResolvedAddress[],
+  {
+    timeoutMs = 6000,
+    maxBytes = MAX_UPSTREAM_BYTES,
+  }: { timeoutMs?: number; maxBytes?: number } = {},
+): Promise<Response | null> {
+  const secure = target.protocol === "https:";
+  const primary = addresses[0]!;
+  const signal = AbortSignal.timeout(timeoutMs);
+
+  const requestOptions: https.RequestOptions = {
+    method: "GET",
+    signal,
+    headers: { accept: "image/*" },
+    lookup: (_hostname, options, callback) => {
+      if (typeof options === "object" && options !== null && options.all) {
+        (callback as (error: null, rows: ResolvedAddress[]) => void)(null, addresses);
+        return;
+      }
+      (callback as unknown as (error: null, address: string, family: number) => void)(
+        null,
+        primary.address,
+        primary.family,
+      );
+    },
+  };
+  const bareHostname = target.hostname.replace(/^\[|\]$/g, "");
+  const hostnameIsIp =
+    parseIPv4(bareHostname) !== null ||
+    (bareHostname.includes(":") && parseIPv6(bareHostname) !== null);
+  if (secure && !hostnameIsIp) requestOptions.servername = target.hostname;
+
+  const upstream = await new Promise<IncomingMessage>((resolve, reject) => {
+    const req = (secure ? https : http).request(target, requestOptions, resolve);
+    req.on("error", reject);
+    req.end();
+  });
+
+  const rawStatus = upstream.statusCode ?? 502;
+  const headers = new Headers();
+  for (const name of ["content-type", "content-length", "location"]) {
+    const value = headerValue(upstream.headers, name);
+    if (value !== null) headers.set(name, value);
+  }
+
+  if (rawStatus < 200 || rawStatus > 599) {
+    upstream.destroy();
+    return null;
+  }
+
+  const statusless =
+    REDIRECT_STATUSES.has(rawStatus) ||
+    rawStatus === 204 ||
+    rawStatus === 205 ||
+    rawStatus === 304;
+
+  let body: ArrayBuffer | null = null;
+  if (statusless) {
+    upstream.destroy();
+  } else {
+    body = new Uint8Array(await readBody(upstream, maxBytes)).buffer;
+  }
+
+  return new Response(body, { status: rawStatus, headers });
+}
+
 export interface UpstreamImageOptions {
   fetchImpl?: typeof fetch;
   maxRedirects?: number;
   timeoutMs?: number;
+  resolveHostAddresses?: ResolveHostAddresses;
 }
 
 export async function fetchPublicImage(
   startUrl: string,
   {
-    fetchImpl = fetch,
+    fetchImpl,
     maxRedirects = AVATAR_MAX_REDIRECTS,
     timeoutMs = 6000,
+    resolveHostAddresses = resolveWithSystemDns,
   }: UpstreamImageOptions = {},
 ): Promise<Response | null> {
   let target = startUrl;
   const signal = AbortSignal.timeout(timeoutMs);
   for (let hop = 0; hop <= maxRedirects; hop++) {
     if (!isFetchableImageUrl(target)) return null;
-    const res = await fetchImpl(target, {
-      redirect: "manual",
-      signal,
-      headers: { accept: "image/*" },
-    });
+    const parsed = new URL(target);
+    const addresses = await pinPublicHost(parsed.hostname, resolveHostAddresses);
+    if (!addresses) return null;
+
+    let res: Response | null;
+    if (fetchImpl) {
+      res = await fetchImpl(target, {
+        redirect: "manual",
+        signal,
+        headers: { accept: "image/*" },
+      });
+    } else {
+      res = await fetchPinnedImage(parsed, addresses, { timeoutMs });
+    }
+
+    if (!res) return null;
+
     const location = res.headers.get("location");
     if (hop === maxRedirects || !REDIRECT_STATUSES.has(res.status) || !location) {
       return res;

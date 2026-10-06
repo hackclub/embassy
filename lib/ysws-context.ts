@@ -231,7 +231,11 @@ async function touchApiKeyLastUsed(yswsId: string, lastUsed: Date | null): Promi
       where: { id: yswsId },
       data: { apiKeyLastUsed: new Date() },
     });
-  } catch {
+  } catch (err) {
+    authzLogger.warn(
+      { err: err instanceof Error ? err.message : String(err), yswsId },
+      "api_key_last_used_write_failed",
+    );
   }
 }
 

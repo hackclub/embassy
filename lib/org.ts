@@ -17,8 +17,39 @@ export const ROLE_RANK: Record<Role, number> = {
   SUPERADMIN: 3,
 };
 
-export function hasPIIAccess(role: Role): boolean {
-  return hasRole(role, "SUPERADMIN");
+declare const piiAccessBrand: unique symbol;
+
+/**
+ * Proof that a role sits in the PII tier.
+ *
+ * It is a branded boolean, so it is assignable everywhere a boolean is, and
+ * nothing breaks. What it buys is the other direction: a bare `true` or a
+ * `boolean` will not satisfy it. `redactForRole` takes this, so a page cannot
+ * render a legal name by writing `redactForRole(name, true)` or by passing
+ * `hasRole(role, "ADMIN")` where the PII tier is meant. The only way to hold
+ * one is to ask `hasPIIAccess`.
+ */
+export type PIIAccess = boolean & { readonly [piiAccessBrand]: true };
+
+export function hasPIIAccess(role: Role): PIIAccess {
+  return hasRole(role, "SUPERADMIN") as PIIAccess;
+}
+
+declare const piiValueBrand: unique symbol;
+
+/**
+ * A string that has cleared the PII tier, so a legal name or an address is not
+ * interchangeable with a label. `piiValueFor` is the only thing that mints one,
+ * and it mints `null` for any role outside the tier.
+ */
+export type PIIValue = string & { readonly [piiValueBrand]: true };
+
+export function piiValueFor(
+  role: Role,
+  value: string | null | undefined,
+): PIIValue | null {
+  if (!hasPIIAccess(role)) return null;
+  return value == null ? null : (value as PIIValue);
 }
 
 /**
@@ -61,9 +92,12 @@ export function orgScopeWhere(
 
 export const REDACTED = "withheld";
 
-export function redactForRole<T>(value: T | null | undefined, canView: boolean): T | null {
+export function redactForRole(
+  value: PIIValue | string | null | undefined,
+  canView: PIIAccess,
+): string | null {
   if (canView) return value ?? null;
-  return value === null || value === undefined ? null : (REDACTED as T);
+  return value === null || value === undefined ? null : REDACTED;
 }
 
 export const ROLE_LABEL: Record<Role, string> = {

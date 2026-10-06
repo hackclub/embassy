@@ -1,4 +1,5 @@
 import { expect, mock } from "bun:test";
+import { Prisma } from "../../generated/prisma/client";
 
 const mode = process.argv[2];
 if (mode === "retention") {
@@ -12,7 +13,8 @@ if (mode === "retention") {
     $transaction: async (operations: Promise<unknown>[]) => Promise.all(operations),
     $executeRawUnsafe: async () => 2,
     $queryRaw: async (parts: TemplateStringsArray, ...values: unknown[]) => {
-      statements.push({ sql: parts.join("?"), values });
+      const rendered = Prisma.sql(parts as unknown as TemplateStringsArray, ...(values as never[]));
+      statements.push({ sql: rendered.text, values: rendered.values });
       if (failScrub) throw new Error("scrub failed");
       return [{ count: scrubbedCount }];
     },
@@ -20,7 +22,7 @@ if (mode === "retention") {
     emailDelivery: { deleteMany: async () => { logPurges++; return { count: 4 }; } },
   };
   mock.module("../../lib/prisma", () => ({ prisma }));
-  const { runRetentionPurge } = await import("../../lib/services/retention");
+  const { runRetentionPurge, SCRUB_STATES, RETENTION_PURGE_BATCH } = await import("../../lib/services/retention");
   expect(await runRetentionPurge()).toEqual({ auditPurged: 3, emailPurged: 4, recipientPiiScrubbed: 2 });
   expect(statements).toHaveLength(1);
   const { sql, values } = statements[0]!;
@@ -28,8 +30,9 @@ if (mode === "retention") {
   expect(sql).toMatch(/FOR UPDATE OF o SKIP LOCKED/i);
   expect(sql).toContain('"currentState"');
   expect(sql).toContain('"updatedAt" <');
-  expect(sql).toContain("'DELIVERED', 'CANCELLED', 'ERROR'");
-  expect(sql).toMatch(/LIMIT 1000/i);
+  expect(values.slice(0, 3)).toEqual(SCRUB_STATES);
+  expect(sql).toMatch(/LIMIT \$5/i);
+  expect(values[4]).toBe(RETENTION_PURGE_BATCH);
   expect(sql).toContain('o."recipientTokenHash" IS NOT NULL');
   expect(sql).toContain('o."createdByUserId" IS NOT NULL');
   expect(sql).toContain('"createdByUserId" = NULL');

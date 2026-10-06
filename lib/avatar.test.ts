@@ -1,13 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   AVATAR_MAX_REDIRECTS,
+  MAX_UPSTREAM_BYTES,
+  fetchPinnedImage,
   fetchPublicImage,
   isFetchableImageUrl,
   isPubliclyFetchableHost,
   isHttpUrl,
   avatarRevision,
   avatarProxyUrl,
+  pinPublicHost,
   resolveAvatarSource,
+  type ResolvedAddress,
+  type ResolveHostAddresses,
 } from "./avatar";
 
 const MUST_NOT_DIAL = [
@@ -437,9 +442,16 @@ describe("fetchPublicImage: redirect hops are re-checked", () => {
     }) as typeof fetch;
   }
 
+  const pinned: ResolveHostAddresses = async (hostname) => {
+    if (!hostname.endsWith("public.test")) {
+      throw new Error(`DNS was consulted for ${hostname}`);
+    }
+    return [{ address: "93.184.216.34", family: 4 }];
+  };
+
   test("follows a public redirect chain to the image", async () => {
     seen = [];
-    const res = await fetchPublicImage("http://public.test/hop1", { fetchImpl: stubFetch() });
+    const res = await fetchPublicImage("http://public.test/hop1", { fetchImpl: stubFetch(), resolveHostAddresses: pinned });
     expect(res).not.toBeNull();
     expect(res!.status).toBe(200);
     expect(res!.headers.get("content-type")).toBe("image/png");
@@ -448,7 +460,7 @@ describe("fetchPublicImage: redirect hops are re-checked", () => {
 
   test("REFUSES a redirect to the cloud metadata address, and never dials it", async () => {
     seen = [];
-    const res = await fetchPublicImage("http://public.test/to-metadata", { fetchImpl: stubFetch() });
+    const res = await fetchPublicImage("http://public.test/to-metadata", { fetchImpl: stubFetch(), resolveHostAddresses: pinned });
     expect(res).toBeNull();
     expect(seen).toEqual(["http://public.test/to-metadata"]);
   });
@@ -456,7 +468,7 @@ describe("fetchPublicImage: redirect hops are re-checked", () => {
   test("REFUSES a redirect to localhost and to RFC1918", async () => {
     for (const path of ["/to-localhost", "/to-private"]) {
       seen = [];
-      const res = await fetchPublicImage(`http://public.test${path}`, { fetchImpl: stubFetch() });
+      const res = await fetchPublicImage(`http://public.test${path}`, { fetchImpl: stubFetch(), resolveHostAddresses: pinned });
       expect(res).toBeNull();
       expect(seen).toEqual([`http://public.test${path}`]);
     }
@@ -464,7 +476,7 @@ describe("fetchPublicImage: redirect hops are re-checked", () => {
 
   test("REFUSES a redirect to a file: URL", async () => {
     seen = [];
-    expect(await fetchPublicImage("http://public.test/to-file", { fetchImpl: stubFetch() })).toBeNull();
+    expect(await fetchPublicImage("http://public.test/to-file", { fetchImpl: stubFetch(), resolveHostAddresses: pinned })).toBeNull();
     expect(seen).toEqual(["http://public.test/to-file"]);
   });
 
@@ -473,6 +485,7 @@ describe("fetchPublicImage: redirect hops are re-checked", () => {
     expect(
       await fetchPublicImage("http://public.test/to-metadata-protocol-relative", {
         fetchImpl: stubFetch(),
+        resolveHostAddresses: pinned,
       }),
     ).toBeNull();
     expect(seen).toEqual(["http://public.test/to-metadata-protocol-relative"]);
@@ -482,6 +495,7 @@ describe("fetchPublicImage: redirect hops are re-checked", () => {
     seen = [];
     const res = await fetchPublicImage("http://public.test/garbage-location", {
       fetchImpl: stubFetch(),
+      resolveHostAddresses: pinned,
     });
     expect(res!.url.startsWith(origin)).toBe(true);
     for (const url of seen) expect(new URL(url).hostname).toBe("public.test");
@@ -489,49 +503,49 @@ describe("fetchPublicImage: redirect hops are re-checked", () => {
 
   test("follows a redirect to a different PUBLIC host", async () => {
     seen = [];
-    const res = await fetchPublicImage("http://public.test/cross-host", { fetchImpl: stubFetch() });
+    const res = await fetchPublicImage("http://public.test/cross-host", { fetchImpl: stubFetch(), resolveHostAddresses: pinned });
     expect(res!.status).toBe(200);
     expect(seen).toEqual(["http://public.test/cross-host", "http://other-public.test/direct"]);
   });
 
   test("a 304 is returned as-is, not chased", async () => {
     seen = [];
-    const res = await fetchPublicImage("http://public.test/not-modified", { fetchImpl: stubFetch() });
+    const res = await fetchPublicImage("http://public.test/not-modified", { fetchImpl: stubFetch(), resolveHostAddresses: pinned });
     expect(res!.status).toBe(304);
     expect(seen).toEqual(["http://public.test/not-modified"]);
   });
 
   test("a redirect with no Location is returned as-is", async () => {
     seen = [];
-    const res = await fetchPublicImage("http://public.test/no-location", { fetchImpl: stubFetch() });
+    const res = await fetchPublicImage("http://public.test/no-location", { fetchImpl: stubFetch(), resolveHostAddresses: pinned });
     expect(res!.status).toBe(302);
     expect(seen).toEqual(["http://public.test/no-location"]);
   });
 
   test("follows a relative Location", async () => {
     seen = [];
-    const res = await fetchPublicImage("http://public.test/relative", { fetchImpl: stubFetch() });
+    const res = await fetchPublicImage("http://public.test/relative", { fetchImpl: stubFetch(), resolveHostAddresses: pinned });
     expect(res!.status).toBe(200);
     expect(seen).toEqual(["http://public.test/relative", "http://public.test/direct"]);
   });
 
   test("terminates on a redirect loop instead of spinning to the timeout", async () => {
     seen = [];
-    const res = await fetchPublicImage("http://public.test/loop", { fetchImpl: stubFetch() });
+    const res = await fetchPublicImage("http://public.test/loop", { fetchImpl: stubFetch(), resolveHostAddresses: pinned });
     expect(res!.status).toBe(302);
     expect(seen.length).toBe(AVATAR_MAX_REDIRECTS + 1);
   });
 
   test("respects a caller-supplied hop limit", async () => {
     seen = [];
-    await fetchPublicImage("http://public.test/hop1", { fetchImpl: stubFetch(), maxRedirects: 0 });
+    await fetchPublicImage("http://public.test/hop1", { fetchImpl: stubFetch(), resolveHostAddresses: pinned, maxRedirects: 0 });
     expect(seen).toEqual(["http://public.test/hop1"]);
   });
 
   test("refuses a blocked start URL without attempting any request", async () => {
     seen = [];
     expect(
-      await fetchPublicImage("http://169.254.169.254/latest/meta-data/", { fetchImpl: stubFetch() }),
+      await fetchPublicImage("http://169.254.169.254/latest/meta-data/", { fetchImpl: stubFetch(), resolveHostAddresses: pinned }),
     ).toBeNull();
     expect(seen).toEqual([]);
   });
@@ -545,7 +559,7 @@ describe("fetchPublicImage: redirect hops are re-checked", () => {
       const u = new URL(raw);
       return fetch(`${origin}${u.pathname}`, init);
     }) as typeof fetch;
-    await fetchPublicImage("http://public.test/hop1", { fetchImpl: spy });
+    await fetchPublicImage("http://public.test/hop1", { fetchImpl: spy, resolveHostAddresses: pinned });
     expect(accepts).toEqual(["image/*", "image/*", "image/*"]);
   });
 
@@ -554,12 +568,149 @@ describe("fetchPublicImage: redirect hops are re-checked", () => {
       throw new Error("ECONNREFUSED");
     }) as unknown as typeof fetch;
     await expect(
-      fetchPublicImage("http://public.test/direct", { fetchImpl: dead }),
+      fetchPublicImage("http://public.test/direct", { fetchImpl: dead, resolveHostAddresses: pinned }),
     ).rejects.toThrow("ECONNREFUSED");
   });
 
   test("the default hop budget is a small positive integer", async () => {
     expect(AVATAR_MAX_REDIRECTS).toBeGreaterThan(0);
     expect(AVATAR_MAX_REDIRECTS).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("pinPublicHost: the name is resolved and every answer is judged", () => {
+  const PUBLIC: ResolvedAddress[] = [{ address: "93.184.216.34", family: 4 }];
+
+  test("returns the resolved addresses for a clean public name", async () => {
+    const resolve: ResolveHostAddresses = async () => PUBLIC;
+    expect(await pinPublicHost("avatars.slack-edge.com", resolve)).toEqual(PUBLIC);
+  });
+
+  test("REFUSES a public name whose second answer is loopback", async () => {
+    const resolve: ResolveHostAddresses = async () => [
+      { address: "93.184.216.34", family: 4 },
+      { address: "127.0.0.1", family: 4 },
+    ];
+    expect(await pinPublicHost("rebind.example", resolve)).toBeNull();
+  });
+
+  test("REFUSES a name that points at the cloud metadata address", async () => {
+    const resolve: ResolveHostAddresses = async () => [
+      { address: "169.254.169.254", family: 4 },
+    ];
+    expect(await pinPublicHost("metadata.example", resolve)).toBeNull();
+  });
+
+  test("REFUSES RFC1918 and unique-local v6 in every spelling", async () => {
+    for (const address of [
+      "10.1.2.3",
+      "172.20.0.1",
+      "192.168.5.5",
+      "fd00::1",
+      "::ffff:127.0.0.1",
+    ]) {
+      const resolve: ResolveHostAddresses = async () => [{ address, family: 4 }];
+      expect(await pinPublicHost("rebind.example", resolve), address).toBeNull();
+    }
+  });
+
+  test("REFUSES when DNS fails outright rather than treating it as public", async () => {
+    const resolve: ResolveHostAddresses = async () => {
+      throw new Error("ENOTFOUND");
+    };
+    expect(await pinPublicHost("nope.example", resolve)).toBeNull();
+  });
+
+  test("REFUSES a name with no answers at all", async () => {
+    const resolve: ResolveHostAddresses = async () => [];
+    expect(await pinPublicHost("empty.example", resolve)).toBeNull();
+  });
+
+  test("a literal IP needs no DNS and is judged on its own", async () => {
+    let asked = 0;
+    const resolve: ResolveHostAddresses = async () => {
+      asked++;
+      return PUBLIC;
+    };
+    expect(await pinPublicHost("8.8.8.8", resolve)).toEqual([
+      { address: "8.8.8.8", family: 4 },
+    ]);
+    expect(await pinPublicHost("127.0.0.1", resolve)).toBeNull();
+    expect(await pinPublicHost("[::1]", resolve)).toBeNull();
+    expect(await pinPublicHost("2001:4860:4860::8888", resolve)).toEqual([
+      { address: "2001:4860:4860::8888", family: 6 },
+    ]);
+    expect(asked).toBe(0);
+  });
+});
+
+describe("fetchPinnedImage: the socket goes to the address that was checked", () => {
+  let upstream: ReturnType<typeof Bun.serve>;
+  let port = 0;
+
+  beforeAll(() => {
+    const server = Bun.serve({
+      port: 0,
+      fetch(req) {
+        if (new URL(req.url).pathname === "/huge") {
+          return new Response(new Uint8Array(64 * 1024), {
+            headers: { "content-type": "image/png" },
+          });
+        }
+        return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
+          headers: { "content-type": "image/png" },
+        });
+      },
+    });
+    port = server.port ?? 0;
+    upstream = server;
+  });
+
+  afterAll(() => upstream.stop(true));
+
+  test("dials the pinned address even though the hostname is unresolvable", async () => {
+    const res = await fetchPinnedImage(
+      new URL(`http://pinned.invalid:${port}/direct`),
+      [{ address: "127.0.0.1", family: 4 }],
+    );
+    expect(res).not.toBeNull();
+    expect(res!.status).toBe(200);
+    expect(res!.headers.get("content-type")).toBe("image/png");
+    expect(new Uint8Array(await res!.arrayBuffer())).toEqual(
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+    );
+  });
+
+  test("refuses an upstream body over the byte cap instead of buffering it", async () => {
+    await expect(
+      fetchPinnedImage(new URL(`http://pinned.invalid:${port}/huge`), [
+        { address: "127.0.0.1", family: 4 },
+      ], { maxBytes: 1024 }),
+    ).rejects.toThrow("upstream_body_too_large");
+  });
+
+  test("a transport failure surfaces as an error, not a silent null", async () => {
+    await expect(
+      fetchPinnedImage(new URL("http://pinned.invalid:9/direct"), [
+        { address: "127.0.0.1", family: 4 },
+      ], { timeoutMs: 2000 }),
+    ).rejects.toThrow();
+  });
+
+  test("an https source that is a literal IP does not trip the SNI guard", async () => {
+    let message = "";
+    try {
+      const res = await fetchPinnedImage(new URL("https://8.8.8.8/x"), [
+        { address: "8.8.8.8", family: 4 },
+      ], { timeoutMs: 2000 });
+      message = res === null ? "refused" : `status ${res.status}`;
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).not.toContain("ServerName");
+  });
+
+  test("the upstream cap sits above the route's own 512KB cap", () => {
+    expect(MAX_UPSTREAM_BYTES).toBeGreaterThan(512 * 1024);
   });
 });
