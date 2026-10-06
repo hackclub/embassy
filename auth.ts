@@ -128,7 +128,27 @@ export async function revokeSession(jti: string | undefined): Promise<boolean> {
   }
 }
 
-async function isSessionRevoked(jti: string | undefined): Promise<boolean> {
+const EPOCH_KEY = "auth:epoch";
+
+// Every JWT carries an `iat`. Bumping the epoch to now invalidates every token that
+// was issued before it, in one write, which is the only way to sign everybody out at
+// once: the session id (jti) lives only in each browser's cookie, so there is no
+// server side list of who is signed in to walk.
+export async function currentSessionEpochSeconds(): Promise<number> {
+  try {
+    const raw = await redis.get(EPOCH_KEY);
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch (e) {
+    authLogger.error(
+      { err: e instanceof Error ? e.message : String(e) },
+      "session_epoch_read_failed",
+    );
+    return 0;
+  }
+}
+
+export async function isSessionRevoked(jti: string | undefined): Promise<boolean> {
   if (!jti || !JTI_RE.test(jti)) return false;
   try {
     return (await redis.exists(`${REVOKED_PREFIX}${jti}`)) === 1;
@@ -139,6 +159,11 @@ async function isSessionRevoked(jti: string | undefined): Promise<boolean> {
     );
     return false;
   }
+}
+
+async function isSessionSuperseded(iat: number | undefined): Promise<boolean> {
+  if (typeof iat !== "number" || !Number.isFinite(iat)) return false;
+  return iat < (await currentSessionEpochSeconds());
 }
 
 const authResult = NextAuth({
@@ -272,7 +297,7 @@ const authResult = NextAuth({
         token.discoverySource = row?.discoverySource ?? null;
       }
 
-      if (await isSessionRevoked(token.jti)) {
+      if (await isSessionRevoked(token.jti) || (await isSessionSuperseded(token.iat))) {
         authLogger.warn({ userId: token.id }, "rejected_revoked_session");
         return null;
       }
