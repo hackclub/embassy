@@ -9,6 +9,11 @@ const PUBLIC_PATHS = [
   "/api/auth",
   "/api/logout",
   "/api/health",
+  // OAuth callbacks land here from the provider's redirect. The browser arrives
+  // from hackatime.hackclub.com with no Embassy session cookie yet, so gating
+  // this on a session bounced it to signin and the code exchange never ran.
+  "/api/hackatime/callback",
+  "/api/lapse/callback",
   "/api/feedback",
   "/api/orders",
   "/api/webhooks/ari",
