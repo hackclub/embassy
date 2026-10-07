@@ -1,6 +1,11 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import HeroBook from "./landing/HeroBook";
+import StampButton from "./landing/StampButton";
+import ScrambleTitle from "./landing/ScrambleTitle";
+import PhotoFan from "./landing/PhotoFan";
+import LandingFaq from "./landing/LandingFaq";
+import KonamiEgg from "./landing/KonamiEgg";
 
 const MVP_GUIDE_URL = "https://en.wikipedia.org/wiki/Minimum_viable_product";
 const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup";
@@ -291,16 +296,14 @@ export default function Home() {
       <header className="embassy-hero" id="top">
         <div className="embassy-hero__content">
           <div className="embassy-hero__copy">
-            <h1>Embassy</h1>
+            <ScrambleTitle text="Embassy" />
             <p className="embassy-hero__intro">
               Build projects, and get a physical Hack Club Passport or ID. It
               works with Attend for checking in at Hack Club events, or you can
               keep it as a keepsake.
             </p>
             <div className="embassy-hero__cta">
-              <a className="start-now start-now--green" href="/submit">
-                Start now
-              </a>
+              <StampButton href="/submit">Start now</StampButton>
             </div>
           </div>
           <div className="embassy-hero__art">
@@ -315,16 +318,7 @@ export default function Home() {
             people's work, and the "how it works" grid then reads as the detail
             for someone who is now interested. */}
         <section className="embassy-photos" aria-label="Photos from Hack Club events">
-          <div className="embassy-photos__strip">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <figure className="embassy-photo" key={n}>
-                <div className="embassy-photo__frame">
-                  <span className="embassy-photo__label">Photo {n}</span>
-                  <span className="embassy-photo__hint">your image here</span>
-                </div>
-              </figure>
-            ))}
-          </div>
+          <PhotoFan />
         </section>
 
         <section className="embassy-section embassy-section--cream" id="how">
@@ -402,21 +396,11 @@ export default function Home() {
             <h2>
               questions<span>?</span>
             </h2>
-            <div className="embassy-faqs">
-              {faqs.map((faq, index) => (
-                <details key={faq.question}>
-                  <summary>
-                    <span>{String(index + 1).padStart(2, "0")}</span>
-                    {faq.question}
-                    <b>+</b>
-                  </summary>
-                  <p>{faq.answer}</p>
-                </details>
-              ))}
-            </div>
+            <LandingFaq items={faqs} />
           </div>
         </section>
       </main>
+      <KonamiEgg />
     </div>
   );
 }
