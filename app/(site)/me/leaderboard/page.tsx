@@ -93,7 +93,7 @@ export default async function LeaderboardPage() {
     <>
       <MeTabs tone="cream" />
       <div className="mb-6">
-        <h1 className="font-pixel-hackers text-3xl leading-tight text-govuk-black sm:text-4xl">
+        <h1 className="font-hc text-3xl leading-tight text-govuk-black sm:text-4xl">
           Leaderboard
         </h1>
         <p className="mt-2 text-sm text-govuk-text-muted">

@@ -9,10 +9,18 @@ const globalForPrisma = globalThis as unknown as {
   pool?: Pool;
 };
 
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error(
+    "DATABASE_URL is not set — Prisma cannot connect without it. " +
+      "Add it to .env (see .env.example) and restart the dev server.",
+  );
+}
+
 const pool =
   globalForPrisma.pool ??
   new Pool({
-    connectionString: process.env.DATABASE_URL!,
+    connectionString,
     max: isProduction ? 20 : 5,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,

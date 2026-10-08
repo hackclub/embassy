@@ -21,7 +21,6 @@ function Form({ next }: { next: string }) {
   >(saveDiscoveryAction, undefined);
   const [source, setSource] = useState<DiscoverySource | null>(null);
   const [advancing, setAdvancing] = useState(false);
-  const [advanceError, setAdvanceError] = useState<string | null>(null);
   const { update } = useSession();
   const router = useRouter();
   const advanced = useRef(false);
@@ -30,25 +29,24 @@ function Form({ next }: { next: string }) {
     if (state?.ok && !advanced.current) {
       advanced.current = true;
       setAdvancing(true);
-      update()
-        .then((session) => {
-          if (!session) {
-            setAdvanceError(
-              "Your answer is saved, but your sign-in would not refresh. Reload the page to carry on.",
-            );
-            setAdvancing(false);
-            return;
-          }
-          router.push(next);
-        })
-        .catch(() => {
-          setAdvanceError(
-            "Your answer is saved, but your sign-in would not refresh. Reload the page to carry on.",
-          );
-          setAdvancing(false);
-        });
+      // The answer is already persisted server-side AND the session cookie is
+      // already fresh: saveDiscoveryAction wrote discoverySource to the User
+      // row and then re-minted the JWT via unstable_update, so its response
+      // carried a Set-Cookie the browser stored before this effect ran. The
+      // proxy gate reads that fresh cookie, so navigate immediately instead of
+      // racing a client session refresh against a timer (the old race stranded
+      // users on this page when the refresh lost).
+      //
+      // update() is still fired best-effort so the client session object
+      // converges for any other consumers; navigation never waits on it.
+      update().catch(() => {});
+      router.push(next);
     }
-  }, [state, update, router, next]);
+    // `update` intentionally omitted: it is a stable SessionProvider handle
+    // per render cycle, and including it re-ran this effect after the refresh
+    // completed. `advanced` already guards double-navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, router, next]);
 
   return (
     <form action={formAction} className="mt-8 space-y-3" noValidate>
@@ -105,12 +103,6 @@ function Form({ next }: { next: string }) {
       {state?.error && (
         <p role="alert" className="text-sm font-bold text-pix-magenta">
           {state.error}
-        </p>
-      )}
-
-      {advanceError && (
-        <p role="alert" className="text-sm font-bold text-pix-magenta">
-          {advanceError}
         </p>
       )}
 

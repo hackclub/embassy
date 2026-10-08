@@ -219,19 +219,6 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           }}
         />
       )}
-      {submitted && project.ariSendError && (
-        <TicketStub
-          key={tearReset}
-          title={project.title}
-          pending={cutPending}
-          settled={{ tone: "unsent", label: "Not sent" }}
-          onCut={() => {
-            setCutError(null);
-            setDialog("submit");
-          }}
-        />
-      )}
-
       {dialog &&
         createPortal(
           <div

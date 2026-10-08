@@ -383,6 +383,19 @@
 .boarding-badge {
   border-radius: 4px;
 }
+/* Rejected outcome: solid red fill, not the Badge destructive wash. Unlayered,
+   so it deterministically beats the variant utilities — the class merge engine
+   only knows default-palette colors and keeps both, leaving the winner to
+   stylesheet order. Tokens flip together, so dark mode stays legible. */
+.boarding-badge--rejected {
+  background-color: var(--govuk-red);
+  border-color: var(--govuk-red);
+  color: var(--govuk-white);
+}
+.boarding-badge--rejected:hover {
+  background-color: var(--govuk-red-dark);
+  border-color: var(--govuk-red-dark);
+}
 .boarding-review {
   display: flex;
   flex-direction: column;

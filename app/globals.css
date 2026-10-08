@@ -306,10 +306,10 @@ html {
 }
 
 ::selection {
-  background: var(--govuk-yellow);
-  /* Dark ink on yellow in both themes: yellow is the one fill that does not
-     move, so it does not get to use the flipping ink token. */
-  color: var(--govuk-accent-ink);
+  background: var(--govuk-green);
+  /* Both tokens flip together, so contrast holds in both themes: white on
+     #006b3f is 6.61:1, and the dark sheet ink on #2f9e6b is 5.81:1. */
+  color: var(--govuk-white);
 }
 
 /* ---- Zarathustra ---- */
@@ -1361,7 +1361,7 @@ details[open] .faq-answer {
 
 /* GOV.UK-at-rest tabs for /me: plain blue links with no boxes or rules;
    the underline appears only on hover/focus (with the pixel wash), the
-   active page keeps a heavier black bar. Rest-state palette is pure
+   active page keeps a heavier gray bar. Rest-state palette is pure
    GOV.UK: black text, #1d70b8 links, yellow focus. */
 .me-tabs .pix-tab {
   --pixel-color: rgba(0, 0, 0, 0.06);
@@ -1424,11 +1424,11 @@ details[open] .faq-answer {
   background:
     repeating-linear-gradient(
         to right,
-        var(--govuk-black) 0 6px,
+        var(--govuk-grey-4) 0 6px,
         transparent 6px 8px
       )
       no-repeat top / 100% 2px,
-    var(--govuk-black);
+    var(--govuk-grey-4);
   /* Duration only: the timing function is a spring supplied per-move from
      MeTabs, so it can overshoot. `width` keeps the plain curve: the bar only
      changes width between tabs of different label lengths and overshooting that
@@ -1455,7 +1455,7 @@ details[open] .faq-answer {
   width: 4px;
   z-index: 0;
   pointer-events: none;
-  background: var(--govuk-black);
+  background: var(--govuk-grey-4);
   opacity: 0;
   animation: me-tab-trail 300ms steps(4, end) forwards;
 }

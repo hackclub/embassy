@@ -5,7 +5,11 @@ import NewProjectButton from "./NewProjectButton";
 import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
 
-import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
+import {
+  toProjectCardData,
+  attachGithubMeta,
+  attachHackatimeStats,
+} from "./projectData";
 import MessageEnvelope from "./MessageEnvelope";
 import { collectAllNotices } from "./noticeModel";
 
@@ -47,7 +51,14 @@ export default async function MeHome({
       include: {
         journalEntries: {
           orderBy: { entryDate: "desc" },
-          select: { id: true, title: true, content: true, entryDate: true, lapseIds: true, lapseEvidence: true },
+          select: {
+            id: true,
+            title: true,
+            content: true,
+            entryDate: true,
+            lapseIds: true,
+            lapseEvidence: true,
+          },
         },
         submissions: {
           orderBy: { createdAt: "desc" },
@@ -166,8 +177,7 @@ export default async function MeHome({
       </section>
 
       <div className="mt-14">
-        <div className="min-w-0">
-        </div>
+        <div className="min-w-0"></div>
       </div>
     </>
   );

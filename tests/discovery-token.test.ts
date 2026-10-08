@@ -53,16 +53,19 @@ describe("discoverySource is never cached in the session token", () => {
     expect(jwt).not.toContain("DiscoverySourceChecked");
   });
 
-  // useSession().update() sends a GET when called with no argument, so the
-  // Auth.js trigger is only "update" on a POST. Relying on it means the token is
-  // never refreshed after the form saves.
-  it("the discovery form still refreshes the session explicitly", () => {
+  // The form must not gate navigation on the refreshed session value:
+  // useSession().update() with no args sends a GET, which never triggers the
+  // jwt callback refresh — the old code waited on it, got the stale null, and
+  // left users stranded on this page with their answer already saved.
+  it("the discovery form navigates without waiting on the session value", () => {
     const form = readFileSync(
       join(ROOT, "app/(site)/welcome/WelcomeForm.tsx"),
       "utf8",
     );
     expect(form).toContain("update()");
-    expect(form).toMatch(/if \(!session\)/);
+    // Navigation must happen in a `finally` (or unconditionally), never inside
+    // a branch that requires a non-null refreshed session.
+    expect(form).not.toMatch(/if\s*\(!session\)/);
   });
 
   it("the proxy gate reads the session value rather than the raw token", () => {

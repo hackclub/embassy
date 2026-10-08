@@ -1,7 +1,6 @@
 import NextAuth from "next-auth";
 import type { NextRequest } from "next/server";
-import { PrismaAdapter } from "@auth/prisma-adapter";
-import type { AdapterUser, AdapterAccount } from "@auth/core/adapters";
+import type { Adapter, AdapterUser, AdapterAccount } from "@auth/core/adapters";
 import type { OIDCConfig } from "@auth/core/providers/oauth";
 import { prisma } from "@/lib/prisma";
 import { splitStreetAddress } from "@/lib/split-street-address";
@@ -12,8 +11,181 @@ import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
 import { encryptIfPlaintext } from "@/lib/encryption";
 
-const prismaAdapter = PrismaAdapter(prisma);
+/**
+ * Minimal Auth.js adapter over the Prisma 7 client.
+ *
+ * `@auth/prisma-adapter@2.11` only supports `@prisma/client <= 6`
+ * (peer range `>=2.26.0 || >=3 || >=4 || >=5 || >=6`). On Prisma 7 its
+ * `getUserByAccount` throws `PrismaClientKnownRequestError` on a plain
+ * `account.findUnique`, which surfaces as `?error=Configuration` at the
+ * OAuth callback. This adapter implements the same contract directly
+ * against the Prisma 7 generated client, so no third-party adapter
+ * version gates sign-in.
+ */
+function EmbassyPrismaAdapter(): Adapter {
+  const toAdapterUser = (u: {
+    id: string;
+    name: string | null;
+    email: string | null;
+    emailVerified: Date | null;
+    image: string | null;
+  }): AdapterUser => ({
+    id: u.id,
+    name: u.name,
+    email: u.email!,
+    emailVerified: u.emailVerified,
+    image: u.image,
+  });
+
+  return {
+    async createUser(data) {
+      const created = await prisma.user.create({
+        data: {
+          name: data.name ?? null,
+          email: data.email,
+          emailVerified: data.emailVerified ?? null,
+          image: data.image ?? null,
+        },
+      });
+      return toAdapterUser(created);
+    },
+    async getUser(id) {
+      const found = await prisma.user.findUnique({ where: { id } });
+      return found ? toAdapterUser(found) : null;
+    },
+    async getUserByEmail(email) {
+      const found = await prisma.user.findUnique({ where: { email } });
+      return found ? toAdapterUser(found) : null;
+    },
+    async getUserByAccount({ provider, providerAccountId }) {
+      try {
+        const link = await prisma.account.findUnique({
+          where: { provider_providerAccountId: { provider, providerAccountId } },
+          include: { user: true },
+        });
+        return link ? toAdapterUser(link.user) : null;
+      } catch (e) {
+        // TEMP DEBUG: Prisma's "Invalid invocation" message names the exact
+        // offending argument, but Auth.js truncates it. Log it whole here.
+        authLogger.error(
+          {
+            prismaArgs: JSON.stringify({ provider, providerAccountId }),
+            // e.message for connection failures (e.g. ECONNREFUSED when
+            // DATABASE_URL is unset) is an empty "Invalid invocation"
+            // header, so log code/meta too — they carry the real cause.
+            prismaCode:
+              typeof (e as { code?: unknown })?.code === "string"
+                ? (e as { code: string }).code
+                : undefined,
+            prismaMeta: (e as { meta?: unknown })?.meta,
+            prismaFullMessage: e instanceof Error ? e.message : String(e),
+          },
+          "adapter_getUserByAccount_debug",
+        );
+        throw e;
+      }
+    },
+    async updateUser(data) {
+      const updated = await prisma.user.update({
+        where: { id: data.id! },
+        data: {
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.email !== undefined ? { email: data.email } : {}),
+          ...(data.emailVerified !== undefined ? { emailVerified: data.emailVerified } : {}),
+          ...(data.image !== undefined ? { image: data.image } : {}),
+        },
+      });
+      return toAdapterUser(updated);
+    },
+    async linkAccount(account) {
+      await prisma.account.create({
+        data: {
+          userId: account.userId,
+          type: account.type,
+          provider: account.provider,
+          providerAccountId: account.providerAccountId,
+          refresh_token: account.refresh_token ?? null,
+          access_token: account.access_token ?? null,
+          expires_at: account.expires_at ?? null,
+          token_type: account.token_type ?? null,
+          scope: account.scope ?? null,
+          id_token: account.id_token ?? null,
+          session_state:
+            typeof account.session_state === "string" ? account.session_state : null,
+        },
+      });
+    },
+    async createSession(data) {
+      const created = await prisma.session.create({ data });
+      return {
+        sessionToken: created.sessionToken,
+        userId: created.userId,
+        expires: new Date(Date.now() + JWT_MAX_AGE_DAYS * 24 * 60 * 60 * 1000),
+      };
+    },
+    async getSessionAndUser(sessionToken) {
+      const found = await prisma.session.findUnique({
+        where: { sessionToken },
+        include: { user: true },
+      });
+      if (!found) return null;
+      return {
+        session: {
+          sessionToken: found.sessionToken,
+          userId: found.userId,
+          expires: new Date(Date.now() + JWT_MAX_AGE_DAYS * 24 * 60 * 60 * 1000),
+        },
+        user: toAdapterUser(found.user),
+      };
+    },
+    async updateSession(data) {
+      const updated = await prisma.session.update({
+        where: { sessionToken: data.sessionToken },
+        data: { userId: data.userId },
+      });
+      return {
+        sessionToken: updated.sessionToken,
+        userId: updated.userId,
+        expires: new Date(Date.now() + JWT_MAX_AGE_DAYS * 24 * 60 * 60 * 1000),
+      };
+    },
+    async deleteSession(sessionToken) {
+      await prisma.session.delete({ where: { sessionToken } });
+    },
+    async createVerificationToken(data) {
+      await prisma.verificationToken.create({ data });
+      return data;
+    },
+    async useVerificationToken({ identifier, token }) {
+      try {
+        const found = await prisma.verificationToken.delete({
+          where: { identifier_token: { identifier, token } },
+        });
+        return { identifier: found.identifier, token: found.token, expires: found.expires };
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+const prismaAdapter = EmbassyPrismaAdapter();
 const authLogger = createLogger({ component: "auth" });
+
+const HCA_DEFAULT_SCOPES =
+  "openid profile email name slack_id verification_status phone birthdate address";
+
+function hcaScopes(): string {
+  const raw = (process.env.AUTH_HCA_SCOPES ?? "").trim();
+  if (!raw) return HCA_DEFAULT_SCOPES;
+  // Normalise whitespace; drop empties and dupes while keeping order so the
+  // authorize URL stays clean. `openid` is required by OIDC — re-add it if a
+  // deployment omitted it rather than failing cryptically at the provider.
+  const parts = raw.split(/\s+/).filter(Boolean);
+  const deduped = [...new Set(parts)];
+  if (!deduped.includes("openid")) deduped.unshift("openid");
+  return deduped.join(" ");
+}
 
 const providers: [OIDCConfig<Record<string, unknown>>] = [
   {
@@ -25,7 +197,15 @@ const providers: [OIDCConfig<Record<string, unknown>>] = [
     clientId: process.env.AUTH_HCA_CLIENT_ID,
     clientSecret: process.env.AUTH_HCA_CLIENT_SECRET,
     authorization: {
-      params: { scope: "openid profile email name slack_id verification_status phone birthdate address" },
+      // Full set needs an OAuth client granted every scope; a client without
+      // e.g. phone/birthdate/address gets "requested scope is invalid" from
+      // the provider at authorize time. AUTH_HCA_SCOPES lets a deployment ask
+      // only for what its client is granted. Defaults to the full set; set a
+      // minimal value (e.g. "openid profile email name slack_id
+      // verification_status") when the provider rejects the extras. profile()
+      // below already nulls every missing claim, so narrowing scopes only
+      // loses data, never crashes.
+      params: { scope: hcaScopes() },
     },
     token: "https://auth.hackclub.com/oauth/token",
     profile(profile) {
@@ -275,7 +455,31 @@ const authResult = NextAuth({
     maxAge: JWT_MAX_AGE_DAYS * 24 * 60 * 60,
   },
   trustHost: true,
+  // Never hand Auth.js an undefined clientId/secret: OIDC discovery still
+  // succeeds, but the token exchange then fails and surfaces only as
+  // `?error=Configuration` with empty details. Fail loudly at boot instead.
+  ...(() => {
+    if (!process.env.AUTH_HCA_CLIENT_ID?.trim()) {
+      throw new Error(
+        "AUTH_HCA_CLIENT_ID is not set — the Hack Club OAuth callback cannot succeed without it.",
+      );
+    }
+    if (!process.env.AUTH_HCA_CLIENT_SECRET?.trim()) {
+      throw new Error(
+        "AUTH_HCA_CLIENT_SECRET is not set — the Hack Club OAuth callback cannot succeed without it.",
+      );
+    }
+    return {};
+  })(),
   providers,
+  // `debug: true` in dev surfaces the real provider/adapter error behind
+  // `?error=Configuration` on the /api/auth/error page (which otherwise shows
+  // a bare "Configuration" with `[auth][details]: {}` in the logs).
+  // NOTE: a custom `logger` is deliberately NOT set: Auth.js v5 calls it only
+  // for known AuthError codes, while provider/adapter throws during the
+  // callback bypass it — the debug page is the reliable surface.
+  // In production the default (false) keeps those details out of responses.
+  debug: process.env.NODE_ENV !== "production",
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
@@ -289,12 +493,22 @@ const authResult = NextAuth({
       // proxy gate reads it on every request, so a stale null bounces the user to
       // /welcome, /welcome then redirects them back, and they loop until re-login.
       // One indexed primary key lookup per call is cheaper than that.
+      // Fail-open: a transient DB error here must degrade to "ask again", not
+      // nuke the whole session (a throw inside jwt becomes JWTSessionError and
+      // signs the user out everywhere).
       if (token.id) {
-        const row = await prisma.user.findUnique({
-          where: { id: token.id as string },
-          select: { discoverySource: true },
-        });
-        token.discoverySource = row?.discoverySource ?? null;
+        try {
+          const row = await prisma.user.findUnique({
+            where: { id: token.id as string },
+            select: { discoverySource: true },
+          });
+          token.discoverySource = row?.discoverySource ?? null;
+        } catch (e) {
+          authLogger.error(
+            { err: e instanceof Error ? e.message : String(e) },
+            "discovery_source_lookup_failed",
+          );
+        }
       }
 
       if (await isSessionRevoked(token.jti) || (await isSessionSuperseded(token.iat))) {
@@ -431,7 +645,7 @@ const authResult = NextAuth({
   },
 });
 
-export const { auth, signIn, signOut } = authResult;
+export const { auth, signIn, signOut, unstable_update } = authResult;
 
 export const authProviders = providers;
 

@@ -55,36 +55,6 @@ const sheet = (projects: NoticeProject[]) =>
     <MessageList groups={collectAllNotices(projects)} retrying={null} retryResult={null} onRetry={() => {}} />,
   );
 
-type El = React.ReactElement<{
-  className?: string;
-  children?: React.ReactNode;
-  onClick?: () => void;
-  render?: React.ReactElement;
-}>;
-
-// The buttons are shadcn Buttons that render a native button through the render prop,
-// so the element that carries onClick is the wrapper, not the "button" element itself.
-function findButton(node: React.ReactNode): El {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      try {
-        return findButton(child);
-      } catch {
-      }
-    }
-    throw new Error("no button in this subtree");
-  }
-  if (!node || typeof node !== "object" || !("props" in node)) {
-    throw new Error("no button in this subtree");
-  }
-  const el = node as El;
-  if (el.type === "button") return el;
-  if (el.props.render?.type === "button" && el.props.onClick) return el;
-  return findButton(el.props.children);
-}
-
-const STILL_COULDNT_SEND = "Still could not send that one. Nothing is lost.";
-
 const LONG_ERROR =
   "Ari returned 503 for three consecutive attempts and the submission is still " +
   "queued locally. Nothing has been lost, but nothing is in review either, and " +
@@ -108,6 +78,7 @@ describe("the page envelope", () => {
 
   it("counts what is waiting and names it, and says which project each belongs to", () => {
     const html = envelope([
+      // A send failure is deliberately silent: Kyoumi contributes no message.
       project({ ariSendError: "Ari is down." }),
       project({
         id: "p_setsuna",
@@ -126,25 +97,22 @@ describe("the page envelope", () => {
     expect(html).not.toContain("mail.");
     expect(html).not.toContain("<img");
     expect(html).toContain(
-      'aria-label="2 messages: Kyoumi: Not sent; Setsuna: Changes requested"',
+      'aria-label="1 message: Setsuna: Changes requested"',
     );
   });
 
-  it("matches the ship button: square green, no icon", () => {
-    const html = envelope([project({ ariSendError: "Ari is down." })]);
-    expect(html).toContain("<button");
-    expect(html).toContain('type="button"');
-    expect(html).toContain(">Inbox<");
-    expect(html).toContain("rounded-none");
-    expect(html).toContain("hover:bg-govuk-green-dark");
-    expect(html).not.toContain("mail.");
-    expect(html).not.toContain("<img");
+  it("a send failure raises no envelope at all, so there is nothing to style", () => {
+    expect(envelope([project({ ariSendError: "Ari is down." })])).toBe("");
   });
 
   it("uses the singular for one message", () => {
-    expect(noticeSummary(collectAllNotices([project({ ariSendError: "x" })]))).toContain(
-      "1 message: Kyoumi: Not sent",
-    );
+    expect(
+      noticeSummary(
+        collectAllNotices([
+          project({ submissionStatus: "REJECTED", reviewReason: "x" }),
+        ]),
+      ),
+    ).toContain("1 message: Kyoumi: Rejected");
   });
 });
 
@@ -337,14 +305,15 @@ describe("the notice model", () => {
         reviewReason: "Not yet.",
       }),
     );
-    expect(notices.map((n) => n.key)).toEqual(["ari-send", "unified", "review"]);
+    // The send fault is silent, so only the remaining faults order.
+    expect(notices.map((n) => n.key)).toEqual(["unified", "review"]);
   });
 
-  it("marks only the Ari fault retryable", () => {
+  it("a send failure is never surfaced as retryable", () => {
     const notices = collectNotices(
       project({ ariSendError: "down", unifiedError: "404", submissionStatus: "ACCEPTED" }),
     );
-    expect(notices.find((n) => n.key === "ari-send")).toMatchObject({ retry: true });
+    expect(notices.map((n) => n.key)).not.toContain("ari-send");
     expect(notices.find((n) => n.key === "unified")).toMatchObject({ retry: false });
   });
 
@@ -359,7 +328,7 @@ describe("the notice model", () => {
 
   it("groups by project, in the order it was given", () => {
     const groups = collectAllNotices([
-      project({ ariSendError: "down" }),
+      project({ ariSendError: "down", submissionStatus: "REJECTED", reviewReason: "x" }),
       project({ id: "p_quiet", title: "Quiet" }),
       project({ id: "p_setsuna", title: "Setsuna", unifiedError: "404", submissionStatus: "ACCEPTED" }),
     ]);
@@ -371,7 +340,7 @@ describe("the notice model", () => {
 describe("the message sheet", () => {
   it("files every message under a project title", () => {
     const html = sheet([
-      project({ ariSendError: "down" }),
+      project({ submissionStatus: "REJECTED", reviewReason: "Nope." }),
       project({
         id: "p_setsuna",
         title: "Setsuna",
@@ -383,6 +352,12 @@ describe("the message sheet", () => {
     expect(html).toContain("mi-project");
     expect(html).toContain("Kyoumi");
     expect(html).toContain("Setsuna");
+  });
+
+  it("files nothing for a send failure alone", () => {
+    expect(sheet([project({ ariSendError: "down" })])).toContain(
+      "You have no messages.",
+    );
   });
 
   it("carries the reviewer's note verbatim, with the next step", () => {
@@ -436,29 +411,21 @@ describe("the message sheet", () => {
 });
 
 describe("the retry", () => {
-  it("lives in the page sheet and names the project it is retrying", () => {
+  it("offers no retry for a send failure: the sheet stays empty", () => {
     const html = sheet([project({ ariSendError: "down" })]);
-    expect(html).toContain("Try sending Kyoumi again");
+    expect(html).toContain("You have no messages.");
+    expect(html).not.toContain("Try sending");
   });
 
-  it("passes the group's own projectId to the handler", () => {
-    let pressed: string | undefined;
-    const tree = MessageList({
-      groups: collectAllNotices([
-        project({ id: "p_setsuna", title: "Setsuna", ariSendError: "down" }),
-      ]),
-      retrying: null,
-      retryResult: null,
-      onRetry: (id: string) => {
-        pressed = id;
-      },
-    }) as React.ReactElement;
-    const button = findButton(tree);
-    button.props.onClick?.();
-    expect(pressed).toBe("p_setsuna");
+  it("has no retry target for a send failure", () => {
+    const html = sheet([
+      project({ id: "p_setsuna", title: "Setsuna", ariSendError: "down" }),
+    ]);
+    expect(html).toContain("You have no messages.");
+    expect(html).not.toContain("Try sending");
   });
 
-  it("disables itself while in flight and says so", () => {
+  it("renders nothing new while a silent failure would be in flight", () => {
     const html = renderToStaticMarkup(
       <MessageList
         groups={collectAllNotices([project({ ariSendError: "down" })])}
@@ -467,23 +434,11 @@ describe("the retry", () => {
         onRetry={() => {}}
       />,
     );
-    expect(html).toContain("Sending Kyoumi");
-    expect(html).toContain("disabled");
+    expect(html).toContain("You have no messages.");
+    expect(html).not.toContain("Sending Kyoumi");
   });
 
-  it("still names the project while it is in flight", () => {
-    const html = renderToStaticMarkup(
-      <MessageList
-        groups={collectAllNotices([project({ title: "Kyoumi", ariSendError: "down" })])}
-        retrying="p_kyoumi"
-        retryResult={null}
-        onRetry={() => {}}
-      />,
-    );
-    expect(html).toContain("Sending Kyoumi");
-  });
-
-  it("shows a failed retry inside the fault that caused it", () => {
+  it("leaves the sheet empty when a retry fails with no underlying fault", () => {
     const html = renderToStaticMarkup(
       <MessageList
         groups={collectAllNotices([project({ ariSendError: LONG_ERROR })])}
@@ -491,15 +446,13 @@ describe("the retry", () => {
         retryResult={{
           projectId: "p_kyoumi",
           projectTitle: "Kyoumi",
-          error: STILL_COULDNT_SEND,
+          error: "Still could not send that one. Nothing is lost.",
           ok: null,
         }}
         onRetry={() => {}}
       />,
     );
-    expect(html).toContain(STILL_COULDNT_SEND);
-    expect(html).toContain("mi-detail");
-    expect(html).toContain("Not sent");
+    expect(html).toContain("You have no messages.");
   });
 
   it("stands in for the fault when the retry works, so the sheet does not empty itself", () => {
@@ -536,9 +489,8 @@ describe("the retry", () => {
     expect(html).not.toContain("boarding-notif-action");
   });
 
-  it("is announced by a role=status region that is empty on mount", () => {
-    const html = envelope([project({ ariSendError: "down" })]);
-    expect(html).toMatch(/<p class="sr-only" role="status"><\/p>/);
+  it("needs no live region for a silent failure", () => {
+    expect(envelope([project({ ariSendError: "down" })])).toBe("");
   });
 });
 
@@ -636,12 +588,12 @@ describe("the submit receipt", () => {
 
 export type _NoticeProject = NoticeProject;
 
-describe("the tear-off stub carries the send failure", () => {
-  it("keeps the stub attached when the project was never sent", () => {
+describe("the tear-off stub never carries a send failure", () => {
+  it("leaves no stub and no Not sent mark when the send failed", () => {
     const html = card(project({ submissionStatus: "SUBMITTED", ariSendError: "Ari 404" }));
-    expect(html).toContain("boarding-stub");
-    expect(html).toContain('data-tone="unsent"');
-    expect(html).toContain("Not sent");
+    expect(html).not.toContain("boarding-stub");
+    expect(html).not.toContain('data-tone="unsent"');
+    expect(html).not.toContain("Not sent");
     expect(html).not.toContain("Cut to submit");
   });
 
@@ -651,9 +603,10 @@ describe("the tear-off stub carries the send failure", () => {
     expect(html).not.toContain('data-tone="unsent"');
   });
 
-  it("locks the seam so a sent project cannot be re-cut", () => {
+  it("a submitted project has no stub even when the send failed", () => {
     const html = card(project({ submissionStatus: "SUBMITTED", ariSendError: "x" }));
-    expect(html).toContain("data-locked");
+    expect(html).not.toContain("boarding-stub");
+    expect(html).not.toContain("data-locked");
     expect(html).not.toContain("Cut to submit");
   });
 

@@ -87,7 +87,7 @@ export function outcomeClassFor(
   if (project.submissionStatus === "REJECTED") {
     return project.ariDecision === "changes"
       ? "border-govuk-blue bg-govuk-blue text-govuk-white"
-      : "border-govuk-red bg-govuk-red text-govuk-white hover:bg-govuk-red-dark";
+      : "boarding-badge--rejected";
   }
   return "border-govuk-black bg-govuk-white text-govuk-black";
 }
@@ -117,21 +117,10 @@ export function collectNotices(project: NoticeProject): Notice[] {
   const outcome = outcomeFor(project);
   const action = actionFor(project.submissionStatus);
 
-  if (project.ariSendError) {
-    notices.push({
-      key: "ari-send",
-      tone: "alert",
-      // The decision first, in plain words, then what happened. The label is the
-      // thing a maker scans for.
-      label: outcome ?? "Not sent",
-      summary: "We could not send this to the reviewers, so nobody has seen it yet.",
-      detail: project.ariSendError,
-      action,
-      nextStep:
-        "We will try again on our side. You do not need to do anything and nothing is lost.",
-      retry: true,
-    });
-  }
+  // A failed send to the reviewers is deliberately never shown to the maker:
+  // no "Not sent" stub, no message, no retry button. A failed send is retried
+  // from the admin side; surfacing it on the card only alarmed makers about
+  // something they could not act on.
 
   // A failed Unified push is only worth raising when the maker was actually approved.
   // For a rejected project the error just says it is not an accepted final, which is
