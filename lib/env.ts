@@ -226,9 +226,18 @@ export function validateEnv(): EnvValidation {
   if (flagOn(process.env.FEATURE_EMAIL) && !(process.env.LOOPS_API_KEY || process.env.MAILPIT_URL)) {
     issues.push("FEATURE_EMAIL=true but no email provider is configured (LOOPS_API_KEY or MAILPIT_URL).");
   }
-  if (isProduction && (process.env.EMAIL_PROVIDER ?? "mailpit").trim().toLowerCase() === "mailpit") {
+  // Email is opt-in (FEATURE_EMAIL, default off). Only when email is enabled
+  // does production require a real provider — with the flag off the app boots
+  // fine with mailpit defaults: deliverOrderEmail() fires-and-forgets into
+  // the EmailDelivery table and processEmailQueue() short-circuits before
+  // touching any provider.
+  if (
+    isProduction &&
+    flagOn(process.env.FEATURE_EMAIL) &&
+    (process.env.EMAIL_PROVIDER ?? "mailpit").trim().toLowerCase() === "mailpit"
+  ) {
     issues.push(
-      "EMAIL_PROVIDER is mailpit in production: order confirmations would report success while delivering to localhost. Set EMAIL_PROVIDER=loops with LOOPS_API_KEY.",
+      "FEATURE_EMAIL=true with EMAIL_PROVIDER=mailpit in production: order confirmations would report success while delivering to localhost. Set EMAIL_PROVIDER=loops with LOOPS_API_KEY, or turn email off with FEATURE_EMAIL=false.",
     );
   }
   const superadminEmails = (process.env.SUPERADMIN_EMAILS ?? "")
