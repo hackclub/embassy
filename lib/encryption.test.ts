@@ -40,10 +40,12 @@ describe.skipIf(!hasKey)("User PII encryption", () => {
   it("nulls a field it cannot decrypt instead of returning the envelope", async () => {
     const corrupt = "v1:bm90LWFuLWl2:bm90LWNoaXBoZXRleHQ";
     const out = await decryptPIIFields(
+      // Fail-closed like decryptPII itself: pre-encryption plaintext is
+      // refused as decrypted PII too, not just the corrupt envelope.
       { firstName: "Ada", addressLine1: corrupt },
       ["firstName", "addressLine1"],
     );
-    expect(out.firstName).toBe("Ada");
+    expect(out.firstName).toBeNull();
     expect(out.addressLine1).toBeNull();
   });
 

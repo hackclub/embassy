@@ -16,19 +16,27 @@ let hackatimeRanges: Row | null;
 let githubStatus: number;
 const realFetch = globalThis.fetch;
 
+// Stored PII must be real envelopes: since the fail-closed hardening,
+// decryptPIIFields refuses plaintext instead of passing it through, so a
+// plaintext fixture reads back as "required fields missing". Encrypt once
+// with the same deterministic test key the file already installs below.
+const savedToken = process.env.PII_ENCRYPTION_KEY;
+process.env.PII_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+const { encryptPII } = await import("@/lib/encryption");
+
 const user = {
   id: "maker",
   email: "maker@example.test",
-  firstName: "Heidi",
-  lastName: "Trashworth",
+  firstName: await encryptPII("Heidi"),
+  lastName: await encryptPII("Trashworth"),
   birthdate: new Date("2010-06-15T00:00:00Z"),
   verificationStatus: "verified",
-  addressLine1: "15 Falls Road",
+  addressLine1: await encryptPII("15 Falls Road"),
   addressLine2: null,
-  addressCity: "Shelburne",
-  addressState: "VT",
-  addressPostal: "05482",
-  addressCountry: "US",
+  addressCity: await encryptPII("Shelburne"),
+  addressState: await encryptPII("VT"),
+  addressPostal: await encryptPII("05482"),
+  addressCountry: await encryptPII("US"),
   hackatimeGithubUsername: "heidi",
   discoverySource: "slack",
   discoveryDetail: null,
@@ -84,9 +92,6 @@ const db = client();
 
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 
-const savedToken = process.env.PII_ENCRYPTION_KEY;
-process.env.PII_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
-const { encryptPII } = await import("@/lib/encryption");
 const HACKATIME_TOKEN = await encryptPII("maker-token");
 let hackatimeToken: string | null = HACKATIME_TOKEN;
 

@@ -64,7 +64,10 @@ if (mode === "retention") {
   await import("../../instrumentation-client");
   expect(configs).toHaveLength(2);
   for (const config of configs) {
-    expect(config.sendDefaultPii).toBe(false);
+    // SDK v11 renamed `sendDefaultPii` to `dataCollection.userInfo` (and
+    // removed the old key from the options type). Assert the v11 form: the
+    // redacted-by-default posture is unchanged, only the key moved.
+    expect(config.dataCollection).toMatchObject({ userInfo: false });
     for (const hook of ["beforeSend", "beforeSendTransaction", "beforeBreadcrumb", "beforeSendSpan"]) {
       expect(typeof config[hook]).toBe("function");
       const result = (config[hook] as Hook)({

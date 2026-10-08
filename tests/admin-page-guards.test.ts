@@ -56,6 +56,8 @@ describe("admin page guards", () => {
     expect(superadminPages.map((p) => p.route).sort()).toEqual([
       "/admin/activity",
       "/admin/roles",
+      // Mass sign-out revokes other users' sessions: SUPERADMIN by design.
+      "/admin/sessions",
     ]);
   });
 
