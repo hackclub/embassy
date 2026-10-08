@@ -1012,6 +1012,11 @@ details[open] .faq-answer {
 /* ---- /me game aesthetic ---- */
 
 /* Markdown rendering for /me journal entries */
+.journal-markdown {
+  /* Long unbroken strings (URLs, hashes) wrap to the next line instead of
+     blowing out the column. Code blocks keep their own horizontal scroll. */
+  overflow-wrap: anywhere;
+}
 .journal-markdown h1,
 .journal-markdown h2 {
   font-size: 1.25rem;
@@ -3266,6 +3271,384 @@ body.menu-open .mobile-menu-btn {
   color: var(--govuk-black);
 }
 
+/* Build-log dialog: journals left, writer right. Stacked on narrow screens,
+   side by side once the wide dialog has room. `minmax(0, …)` keeps long
+   unbroken strings inside their column instead of forcing the grid wider. */
+.jrnl-split {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .jrnl-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+  }
+}
+/* Journal dialog wants most of the viewport: two columns plus padding.
+   The backdrop keeps 1rem of breathing room on each side. */
+.gl-modal--buildlog {
+  max-width: min(72rem, calc(100vw - 2rem));
+}
+/* Build-log panes scroll independently: the dialog locks to the viewport
+   height and each column scrolls its own content instead of the page
+   growing as one unit. Headers (entry count, writer tabs) stay pinned at
+   the top of their pane. On narrow screens the dialog scrolls as one
+   column, which is the natural reading order. */
+@media (min-width: 768px) {
+  .gl-modal--buildlog {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2rem);
+    overflow: hidden;
+  }
+  /* The split's wrapper div (mt-5) sits between the flex modal and the
+     grid: without this it grows unbounded, the columns never get a height
+     cap, and `overflow: hidden` above just clips them with no scroll. */
+  .gl-modal--buildlog > div:has(> .jrnl-split) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .gl-modal--buildlog .jrnl-split {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .gl-modal--buildlog .jrnl-sheet {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .gl-modal--buildlog .jrnl-sheet > .jrnl-meta {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-pix-ink);
+  }
+}
+/* Long journal text wraps to the next line (word-by-word, anywhere for
+   unbroken strings like URLs/hashes) instead of stretching the column. */
+.jrnl-split > section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Ship a project: form left, live ticket preview right ---- */
+/* One screen, no page scroll: the panel claims whatever height is left under
+   the /me header (greeting + tabs) and hands it to the two columns. */
+.ship-panel {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 32px;
+  /* Hands the leftover viewport to the two columns. The ticket claims most of
+     it; the form hugs its fields and never scrolls on its own. */
+  height: calc(100svh - 11rem);
+  min-height: 30rem;
+}
+.gl-ship-split {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .gl-ship-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+    align-items: stretch;
+  }
+}
+/* Stage for the rotated ticket. A size container on purpose: the ticket is
+   turned 90deg, so it cannot size itself off the viewport and stay inside the
+   stage - it reads the stage's own box with cq units instead. */
+.gl-ship-preview {
+  position: relative;
+  container-type: size;
+  min-width: 0;
+  /* Stacked layout: a bounded stage, since nothing gives the column a height. */
+  height: min(46vh, 420px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+@media (min-width: 900px) {
+  /* Side by side: the panel's height flows into the grid row, so the stage
+     just stretches to it. */
+  .gl-ship-preview {
+    height: auto;
+  }
+}
+/* Ship a project is a plain inline section of the /me page - no modal, no
+   overlay, no portal. Cream ticket paper on the left, rotated passport right. */
+.ship-panel {
+  margin: 0 0 32px;
+}
+.ship-panel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.ship-panel__title {
+  font-family: var(--font-pixel-hackers), monospace;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  color: var(--govuk-black);
+  margin: 0;
+}
+.ship-panel__close {
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--govuk-grey-4);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 4px 12px;
+}
+.ship-panel__close:hover {
+  color: var(--govuk-black);
+}
+/* The create form is printed on the same stock as the boarding pass it mints:
+   cream ticket paper, mono type, dashed rules. Fields read as lines written on
+   a ticket instead of boxes floating on a white card. */
+.gl-ship-form {
+  min-width: 0;
+  background: #ffffff;
+  color: #241a0e;
+  border: 1px solid rgba(36, 26, 14, 0.2);
+  border-radius: 0;
+  padding: 18px 20px 22px;
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.6);
+  font-family: var(--font-inconsolata), monospace;
+  /* Hugs its fields. The leftover column height belongs to the ticket, and
+     nothing here ever scrolls. */
+  align-self: start;
+}
+/* Same rhythm as the dialog form, minus the padding: four short fields. */
+.gl-ship-form .gl-form {
+  gap: 14px;
+}
+.gl-ship-form .gl-label {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6b5d4a;
+}
+/* The parenthetical hints ride along with the label in sentence case, so
+   "you can add it later" reads as help rather than a second label. */
+.gl-ship-form .gl-label span {
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: rgba(107, 93, 74, 0.9);
+}
+.gl-ship-form .gl-hint {
+  color: #6b5d4a;
+}
+/* One dashed rule per field — the same perforation language as the stub seam
+   on a boarding pass. No boxes, no fills, no radii. */
+.gl-ship-form .gl-input,
+.gl-ship-form .gl-textarea,
+.gl-ship-form .gl-select {
+  background: transparent;
+  color: #241a0e;
+  border: 0;
+  border-bottom: 1px dashed rgba(36, 26, 14, 0.4);
+  border-radius: 0;
+  padding: 6px 2px;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.gl-ship-form .gl-textarea {
+  resize: vertical;
+}
+.gl-ship-form .gl-input:hover,
+.gl-ship-form .gl-textarea:hover,
+.gl-ship-form .gl-select:hover {
+  border-bottom-color: rgba(36, 26, 14, 0.7);
+}
+.gl-ship-form .gl-input:focus,
+.gl-ship-form .gl-textarea:focus,
+.gl-ship-form .gl-select:focus {
+  outline: none;
+  box-shadow: none;
+  border-bottom: 1px solid #006b3f;
+}
+/* Focus swaps the dashed rule for a solid green one — the field's own focus
+   indicator. No ring, no box, no yellow. */
+.gl-ship-form .gl-input::placeholder,
+.gl-ship-form .gl-textarea::placeholder {
+  color: rgba(107, 93, 74, 0.75);
+}
+/* Native file picker, dressed as a stub of the same paper. */
+.gl-ship-form .gl-input::file-selector-button {
+  margin-right: 10px;
+  padding: 4px 10px;
+  border: 1px dashed rgba(36, 26, 14, 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: #241a0e;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.gl-ship-form .gl-input::file-selector-button:hover {
+  border-color: #006b3f;
+  color: #006b3f;
+}
+.gl-ship-form input[type="checkbox"] {
+  accent-color: #006b3f;
+}
+/* The title is the one field that gets the pass's headline face. */
+.gl-ship-form input[name="title"] {
+  font-family: var(--font-pixel-hackers), monospace;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+/* Perforation between fields, like the seam above a torn stub. */
+.gl-ship-form .gl-field + .gl-field {
+  border-top: 1px dashed rgba(36, 26, 14, 0.22);
+  padding-top: 12px;
+}
+/* Sentence-like states (loading, Hackatime not connected) are plain lines,
+   not underlined fields. */
+.gl-ship-form .gl-empty {
+  margin: 0;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: #6b5d4a;
+}
+/* Hackatime picker: same dashed cut as the fields, dropped off the form on
+   white so the options read against the card. */
+.gl-ship-form .ticket-menu {
+  border: 1px dashed rgba(36, 26, 14, 0.45);
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.55);
+}
+/* Action: a stamped rectangle in the pass's green, mono and shouted. */
+.gl-ship-form .gl-btn-primary {
+  background: #006b3f;
+  color: #ffffff;
+  border: 2px solid #006b3f;
+  border-radius: 0;
+  font-family: var(--font-inconsolata), monospace;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.gl-ship-form .gl-btn-primary:hover {
+  background: #00562f;
+  border-color: #00562f;
+}
+
+/* Preview ticket: same paper as a real pass, stood on its side. */
+.boarding-pass--preview {
+  /* Stood on its side, so the CSS axes are swapped on screen: the element's
+     width is the ticket's on-screen height and its height the on-screen
+     width. Both come straight off the stage (a size container) minus a
+     gutter, which keeps the ticket inside the stage at any size instead of
+     guessing with viewport units. */
+  transform: rotate(90deg);
+  transform-origin: center;
+  /* CSS width is the ticket's on-screen height, CSS height its on-screen
+     width. The stage is a size container, so both come off its box (minus a
+     gutter) and the flex centering keeps the ticket dead centre at any size. */
+  width: min(calc(100cqh - 24px), 900px);
+  height: min(calc(100cqw - 24px), 320px);
+  flex: 0 0 auto;
+}
+/* The paper grows with the taller ticket: main fills the grid row and the
+   content block absorbs the leftover space, so the barcode and links stay
+   pinned to the paper's bottom edge. */
+.boarding-pass--preview .boarding-main {
+  align-self: stretch;
+}
+/* The stub here is a picture of the tearable part, not a control. */
+.boarding-pass--preview .boarding-stub-action {
+  cursor: default;
+}
+.boarding-pass--preview .boarding-content {
+  pointer-events: auto;
+}
+.boarding-preview-thumb {
+  aspect-ratio: 16 / 9;
+  max-height: 130px;
+  width: 100%;
+  overflow: hidden;
+  background: rgba(107, 93, 74, 0.12);
+  border-bottom: 2px dashed rgba(36, 26, 14, 0.35);
+}
+.boarding-preview-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.boarding-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+.boarding-preview-chips li {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ticket-text);
+  background: rgba(107, 93, 74, 0.12);
+  border: 1px solid rgba(36, 26, 14, 0.25);
+  padding: 3px 7px;
+  overflow-wrap: anywhere;
+}
+
+/* The freshly-created card settles into its place with a brief highlight. */
+@keyframes boarding-land {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 107, 63, 0);
+    transform: translateY(-6px);
+  }
+  35% {
+    box-shadow: 0 0 0 4px rgba(0, 107, 63, 0.55);
+    transform: translateY(0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 107, 63, 0);
+    transform: translateY(0);
+  }
+}
+.boarding-pass[data-just-created="true"] {
+  animation: boarding-land 1.1s ease-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .boarding-pass[data-just-created="true"] {
+    animation: none;
+    box-shadow: 0 0 0 4px rgba(0, 107, 63, 0.55);
+  }
+}
+
+.jrnl-lapsepane {
+  padding: 14px 16px 16px;
+}
+
 .jrnl-meta {
   display: flex;
   flex-wrap: wrap;
@@ -3417,6 +3800,7 @@ body.menu-open .mobile-menu-btn {
   font-size: 0.9375rem;
   line-height: 1.65;
   color: #2b2114;
+  overflow-wrap: anywhere;
 }
 .jrnl-md a {
   color: var(--color-pix-purple);
@@ -3608,6 +3992,20 @@ body.menu-open .mobile-menu-btn {
   gap: 10px 16px;
   padding: 12px 16px 14px;
   border-top: 2px dashed rgba(36, 26, 14, 0.35);
+  /* The Log entry button stays put while a long entry scrolls: sticks to the
+     viewport bottom (or the dialog scrollport in the modal) with an opaque
+     ground so the journals slide cleanly underneath. No-op on short entries. */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--color-pix-ink);
+}
+/* Flush variant: no space below the button bar. Cancels the foot's own
+   bottom padding and the dialog's 24px padding so the button sits exactly
+   on the sheet's bottom edge. */
+.jrnl-foot--flush {
+  padding-bottom: 0;
+  margin-bottom: -24px;
 }
 
 .jrnl-submit {

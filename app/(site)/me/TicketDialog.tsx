@@ -17,12 +17,14 @@ export default function TicketDialog({
   label,
   onClose,
   children,
+  className,
 }: {
   variant: "project" | "paper";
   title?: React.ReactNode;
   label: string;
   onClose: () => void;
   children: React.ReactNode;
+  className?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -85,8 +87,8 @@ export default function TicketDialog({
 
   const cls =
     variant === "paper"
-      ? "gl-modal gl-modal--wide gl-modal--journal"
-      : "gl-modal gl-modal--wide gl-modal--journal gl-modal--ticket";
+      ? `gl-modal gl-modal--wide gl-modal--journal${className ? ` ${className}` : ""}`
+      : `gl-modal gl-modal--wide gl-modal--journal gl-modal--ticket${className ? ` ${className}` : ""}`;
 
   return (
     <div

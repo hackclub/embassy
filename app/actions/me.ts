@@ -13,10 +13,10 @@ import {
   saveJournalWithTime,
   type JournalClaimStatus,
 } from "@/lib/journal-time";
+import { httpUrlSchema } from "@/lib/http-url";
 import { SubmissionAccountingError, lockSubmissionUser } from "@/lib/submission-accounting";
 import { buyItemInTx, lockUserPurchases, ShopError } from "@/lib/services/shop.service";
 import { LEADERBOARD_TAG } from "@/lib/services/streak-leaderboard.service";
-import { isPubliclyRoutableHost } from "@/lib/unified";
 
 export type MeFormState = {
   error?: string;
@@ -32,33 +32,7 @@ function optionalString(value: FormDataEntryValue | null): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-const httpUrl = z
-  .string()
-  .trim()
-  .url("Enter a valid URL (start with https://)")
-  .max(500, "URL is too long")
-  .refine(
-    (v) => v.startsWith("https://") || v.startsWith("http://"),
-    "Only http(s) links are allowed"
-  )
-  .refine((v) => !hasUrlCredentials(v), "Remove the username:password@ from the URL")
-  .refine((v) => isPubliclyRoutableHost(hostOf(v)), "That address isn't reachable from the public internet");
-
-function hasUrlCredentials(value: string): boolean {
-  try {
-    const u = new URL(value);
-    return Boolean(u.username || u.password);
-  } catch {
-    return false;
-  }
-}
-function hostOf(value: string): string {
-  try {
-    return new URL(value).hostname;
-  } catch {
-    return "";
-  }
-}
+const httpUrl = httpUrlSchema;
 
 const hackatimeProjectList = z
   .union([z.string(), z.array(z.string())])
@@ -321,12 +295,14 @@ export async function createProjectAction(
     };
   }
 
+  let newId = "";
   try {
     await prisma.$transaction(async (tx) => {
       const project = await tx.project.create({
         data: { userId: user.id, ...parsed.data },
         select: { id: true },
       });
+      newId = project.id;
       await claimHackatimeNames(tx, user.id, project.id, parsed.data.hackatimeProjects);
     });
   } catch (error) {
@@ -342,7 +318,7 @@ export async function createProjectAction(
   }
 
   revalidatePath("/me");
-  return { ok: "Project added." };
+  return { ok: "Project added.", savedId: newId };
 }
 
 export async function updateProjectAction(

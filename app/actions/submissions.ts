@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/org";
 import logger from "@/lib/logger";
@@ -19,6 +20,7 @@ import {
   sendSubmissionToAri,
 } from "@/lib/ari";
 import { findDoubleDip } from "@/lib/double-dip";
+import { httpUrlSchema } from "@/lib/http-url";
 
 const submitSchema = z.object({
   projectId: z.string().min(1, "Choose a project to submit."),
@@ -26,6 +28,15 @@ const submitSchema = z.object({
     .string()
     .trim()
     .max(2000, "Note to reviewer is too long (maximum 2000 characters)")
+    .optional(),
+  // Ship-time details, asked in the stub-tear dialog. Same strictness as the
+  // project form: they land on the project the same way either way.
+  demoUrl: httpUrlSchema.optional(),
+  thumbnailUrl: httpUrlSchema.optional(),
+  aiDeclaration: z
+    .string()
+    .trim()
+    .max(1000, "AI declaration is too long (maximum 1000 characters)")
     .optional(),
 });
 
@@ -46,9 +57,25 @@ export async function submitProjectAction(
   const parsed = submitSchema.safeParse({
     projectId: formData.get("projectId"),
     noteForReviewer: (formData.get("noteForReviewer") as string) || undefined,
+    demoUrl: (formData.get("demoUrl") as string) || undefined,
+    thumbnailUrl: (formData.get("thumbnailUrl") as string) || undefined,
+    aiDeclaration: (formData.get("aiDeclaration") as string) || undefined,
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Check your details." };
+  }
+
+  // Ship-time answers are saved first, so the completeness check below sees the
+  // project as it will actually be submitted.
+  const shipUpdates: Prisma.ProjectUpdateInput = {};
+  if (parsed.data.demoUrl) shipUpdates.demoUrl = parsed.data.demoUrl;
+  if (parsed.data.thumbnailUrl) shipUpdates.thumbnailUrl = parsed.data.thumbnailUrl;
+  if (parsed.data.aiDeclaration) shipUpdates.aiDeclaration = parsed.data.aiDeclaration;
+  if (Object.keys(shipUpdates).length > 0) {
+    await prisma.project.updateMany({
+      where: { id: parsed.data.projectId, userId: user.id },
+      data: shipUpdates,
+    });
   }
 
   const project = await prisma.project.findFirst({

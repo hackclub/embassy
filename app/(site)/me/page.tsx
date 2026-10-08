@@ -11,6 +11,7 @@ import {
   attachHackatimeStats,
 } from "./projectData";
 import MessageEnvelope from "./MessageEnvelope";
+import ShipProjectPanel from "./ShipProjectPanel";
 import { collectAllNotices } from "./noticeModel";
 
 function lapseNotice(status: string): string {
@@ -33,12 +34,13 @@ function lapseNotice(status: string): string {
 export default async function MeHome({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string; lapse?: string }>;
+  searchParams: Promise<{ hackatime?: string; lapse?: string; created?: string; ship?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime, lapse } = await searchParams;
+  const { hackatime, lapse, created, ship } = await searchParams;
+  const showShip = Boolean(ship) || hackatime === "linked";
 
   const [dbUser, projects] = await Promise.all([
     prisma.user.findUnique({
@@ -155,6 +157,9 @@ export default async function MeHome({
         </div>
       )}
 
+      {showShip && <ShipProjectPanel />}
+
+      {!showShip && (
       <section aria-label="Your projects" className="relative mt-2">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <h2 className="font-pixel-hackers text-3xl leading-none text-govuk-black sm:text-4xl">
@@ -169,16 +174,13 @@ export default async function MeHome({
           {projectCount === 0 ? null : (
             <div className="grid min-w-0 gap-5 lg:grid-cols-2">
               {projectCards.map((project) => (
-                <ProjectCard key={project.id} project={project} />
+                <ProjectCard key={project.id} project={project} justCreated={created === project.id} />
               ))}
             </div>
           )}
         </div>
       </section>
-
-      <div className="mt-14">
-        <div className="min-w-0"></div>
-      </div>
+      )}
     </>
   );
 }

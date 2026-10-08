@@ -1,20 +1,56 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
+const SEEN_KEY = "embassy:logo-intro-seen";
+
 export default function PassportLogoIntro() {
+  // `mounted` gates the image on the client: the server (and the first
+  // client render) output nothing, so there is no hydration mismatch, and a
+  // refresh with the seen-flag set never puts the image in the DOM at all —
+  // no flash of a restarting animation.
+  const [mounted, setMounted] = useState(false);
   const [done, setDone] = useState(false);
   const pathname = usePathname() ?? "";
 
   const isLanding = pathname === "/";
 
+  const finish = useCallback(() => {
+    // Remember for the tab session, so a refresh (or a dev Fast Refresh
+    // reload, which remounts this component from scratch and would otherwise
+    // replay the whole flight) never plays the intro twice.
+    try {
+      sessionStorage.setItem(SEEN_KEY, "1");
+    } catch {
+      // Storage unavailable (private mode): replay is harmless, just play.
+    }
+    setDone(true);
+  }, []);
+
   useEffect(() => {
-    if (done || isLanding) return;
-    const t = setTimeout(() => setDone(true), 2600);
+    // Deferred to a frame callback (never synchronous setState in the body):
+    // the server and the first client render both output nothing, so a
+    // refresh with the seen-flag set never puts the image in the DOM at all.
+    const id = requestAnimationFrame(() => {
+      try {
+        if (sessionStorage.getItem(SEEN_KEY) === "1") setDone(true);
+      } catch {
+        // Storage unavailable: fall through and play once.
+      }
+      setMounted(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted || done || isLanding) return;
+    const t = setTimeout(finish, 2600);
     return () => clearTimeout(t);
-  }, [done, isLanding]);
+  }, [mounted, done, isLanding, finish]);
+
+  if (isLanding || !mounted) return null;
 
   if (isLanding) return null;
 
@@ -101,7 +137,7 @@ export default function PassportLogoIntro() {
           height={590}
           priority
           className="logo-intro-passport"
-          onAnimationEnd={() => setDone(true)}
+          onAnimationEnd={finish}
         />
       )}
     </>

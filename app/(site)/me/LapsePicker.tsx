@@ -31,16 +31,32 @@ export default function LapsePicker({
   fieldName = "lapseIds",
   initialItems = [],
   takenIds = [],
+  // Controlled mode: when `selected`/`onSelect` are provided, selection state
+  // lives in the parent so two presentations (toolbar + full pane) can share
+  // one draft. `expanded` renders the browser inline without the toggle.
+  // `bare` skips the hidden form field: use it for a sibling pane that
+  // shares the draft but never submits on its own.
+  selected: controlled,
+  onSelect,
+  expanded = false,
+  bare = false,
 }: {
   fieldName?: string;
   initialItems?: LapseSelection[];
   takenIds?: string[];
+  selected?: LapseSelection[];
+  onSelect?: (next: LapseSelection[]) => void;
+  expanded?: boolean;
+  bare?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(expanded);
   const [items, setItems] = useState<LapsePickerItem[]>([]);
-  const [selected, setSelected] = useState<LapseSelection[]>(initialItems);
+  const [internal, setInternal] = useState<LapseSelection[]>(initialItems);
+  const selected = controlled ?? internal;
   const [cursor, setCursor] = useState<string | null>(null);
-  const [status, setStatus] = useState<"idle" | "loading" | "error" | "unlinked" | "unconfigured">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "error" | "unlinked" | "unconfigured">(
+    expanded ? "loading" : "idle",
+  );
   const [error, setError] = useState<string | null>(null);
 
   async function fetchPage(nextCursor?: string): Promise<LapsePage> {
@@ -115,27 +131,33 @@ export default function LapsePicker({
 
   function toggle(item: LapseSelection) {
     if (taken.has(item.id) && !selected.some((s) => s.id === item.id)) return;
-    setSelected((prev) => {
-      if (prev.some((s) => s.id === item.id)) return prev.filter((s) => s.id !== item.id);
-      if (prev.length >= 8) return prev;
-      return [...prev, item];
-    });
+    const next = selected.some((s) => s.id === item.id)
+      ? selected.filter((s) => s.id !== item.id)
+      : selected.length >= 8
+        ? selected
+        : [...selected, item];
+    if (onSelect) onSelect(next);
+    else setInternal(next);
   }
 
   return (
     <div className="jrnl-lapse">
-      <input type="hidden" name={fieldName} value={selected.map((s) => s.id).join(",")} />
-      <button
-        type="button"
-        onClick={() => {
-          if (!open) setStatus("loading");
-          setOpen((o) => !o);
-        }}
-        className="jrnl-tools-note underline underline-offset-4"
-        aria-expanded={open}
-      >
-        {selected.length === 0 ? "+ lapse" : `lapses · ${selected.length} attached`}
-      </button>
+      {!bare && (
+        <input type="hidden" name={fieldName} value={selected.map((s) => s.id).join(",")} />
+      )}
+      {!expanded && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!open) setStatus("loading");
+            setOpen((o) => !o);
+          }}
+          className="jrnl-tools-note underline underline-offset-4"
+          aria-expanded={open}
+        >
+          {selected.length === 0 ? "+ lapse" : `lapses · ${selected.length} attached`}
+        </button>
+      )}
 
       {selected.length > 0 && (
         <ul className="jrnl-lapse-selected" role="list">

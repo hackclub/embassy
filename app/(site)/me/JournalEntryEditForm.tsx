@@ -186,7 +186,7 @@ export default function JournalEntryEditForm({
         <Button
           type="submit"
           disabled={pending || contentLength < 10}
-          className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+          className="rounded-none bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
         >
           {pending ? "Saving..." : "Save changes"}
         </Button>

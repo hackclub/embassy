@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
-import LogComposer from "./LogComposer";
 import TicketStub from "./TicketStub";
+import LogComposer from "./LogComposer";
+import LapsePicker, { type LapseSelection } from "./LapsePicker";
 import TicketDialog from "./TicketDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
+import ImageUpload from "./ImageUpload";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
@@ -103,7 +105,7 @@ function BoardingBarcode({ seed }: { seed: string }) {
   );
 }
 
-export default function ProjectCard({ project }: { project: ProjectCardData }) {
+export default function ProjectCard({ project, justCreated = false }: { project: ProjectCardData; justCreated?: boolean }) {
   const [dialog, setDialog] = useState<Dialog>(null);
 
   useEffect(
@@ -130,9 +132,19 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const [cutError, setCutError] = useState<string | null>(null);
   const [cutOk, setCutOk] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  // Ship-time details: whatever the project is still missing is asked here, in
+  // the stub-tear dialog, rather than up front when the project is created.
+  const [shipDemo, setShipDemo] = useState("");
+  const [shipAi, setShipAi] = useState("");
+  const [shipThumb, setShipThumb] = useState<string[]>([]);
   const [tearReset, setTearReset] = useState(0);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [journalView, setJournalView] = useState<"list" | "write">("list");
+  // Right pane of the build-log dialog: the writer and the lapse browser are
+  // two views over one draft. Both stay mounted (hidden, not unmounted) so
+  // swapping tabs never loses typed text or picks.
+  const [rightTab, setRightTab] = useState<"write" | "lapses">("write");
+  const [draftLapses, setDraftLapses] = useState<LapseSelection[]>([]);
+  const takenLapseIds = project.journalEntries.flatMap((e) => e.lapseIds);
 
   function closeDialog() {
     if (dialog === "submit") setTearReset((n) => n + 1);
@@ -140,7 +152,11 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   }
 
   function openJournal() {
-    setJournalView(project.journalEntries.length > 0 ? "list" : "write");
+    // Fresh right pane per open: the draft lapses live here (shared by the
+    // writer and the lapse browser), so a previous session's picks never leak
+    // into a new one. The composer's own text state resets itself on unmount.
+    setRightTab("write");
+    setDraftLapses([]);
     setDialog("journal");
   }
 
@@ -153,6 +169,14 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
       formData.set("projectId", project.id);
       const trimmed = note.trim();
       if (trimmed) formData.set("noteForReviewer", trimmed);
+      // Anything filled in at ship time travels with the submission and is
+      // saved before the completeness check runs.
+      const demo = shipDemo.trim();
+      if (demo) formData.set("demoUrl", demo);
+      const ai = shipAi.trim();
+      if (ai) formData.set("aiDeclaration", ai);
+      const thumb = shipThumb[0];
+      if (thumb) formData.set("thumbnailUrl", thumb);
       const result = await submitProjectAction(undefined, formData);
       if (result?.error) setCutError(result.error);
       else if (result?.ok) setCutOk(result.ok);
@@ -168,7 +192,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
   const spoken = [cutError, cutOk].filter(Boolean).join(" ");
 
   return (
-    <div className="boarding-pass" data-status={project.submissionStatus ?? "DRAFT"}>
+    <div className="boarding-pass" data-status={project.submissionStatus ?? "DRAFT"} data-just-created={justCreated || undefined}>
       <div className="boarding-main">
         <button
           type="button"
@@ -228,6 +252,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           >
             <TicketDialog
               variant={dialog === "journal" ? "paper" : "project"}
+              className={dialog === "journal" ? "gl-modal--buildlog" : undefined}
               title={
                 dialog === "journal"
                   ? undefined
@@ -269,11 +294,51 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                   </div>
                 ) : (
                   <div className="gl-form">
-                    {cutError && (
-                      <p className="gl-error">
-                        <span aria-hidden="true">▲</span>
-                        <span>{cutError}</span>
-                      </p>
+                    {/* Ship-time details, asked only while something is still
+                        missing so a complete project ships in one go. */}
+                    {!project.demoUrl && (
+                      <div className="gl-field">
+                        <label htmlFor={`ship-demo-${project.id}`} className="gl-label">
+                          Demo URL
+                        </label>
+                        <input
+                          id={`ship-demo-${project.id}`}
+                          type="url"
+                          value={shipDemo}
+                          onChange={(e) => setShipDemo(e.target.value)}
+                          placeholder="https://your-project.demo.dev"
+                          className="gl-input"
+                        />
+                      </div>
+                    )}
+                    {!project.thumbnailUrl && (
+                      <div className="gl-field">
+                        <ImageUpload
+                          prefix="thumbnails"
+                          label="Thumbnail"
+                          hint="required to submit for review"
+                          max={1}
+                          value={shipThumb}
+                          onChange={setShipThumb}
+                          fieldClass="gl-input"
+                          labelClass="gl-label"
+                        />
+                      </div>
+                    )}
+                    {!project.aiDeclaration && (
+                      <div className="gl-field">
+                        <label htmlFor={`ship-ai-${project.id}`} className="gl-label">
+                          AI declaration{" "}
+                          <span className="font-normal opacity-60">(optional)</span>
+                        </label>
+                        <AutoGrowTextarea
+                          id={`ship-ai-${project.id}`}
+                          rows={2}
+                          value={shipAi}
+                          onChange={(e) => setShipAi(e.target.value)}
+                          placeholder="If you used AI to help build this, say how here (e.g. which tools, for what)."
+                        />
+                      </div>
                     )}
                     <div className="gl-field">
                       <label htmlFor={`submit-note-${project.id}`} className="gl-label">
@@ -339,11 +404,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       }
                       setDialog(null);
                     }}
-                    className={
-                      modern
-                        ? "gl-footer mt-5"
-                        : "mt-4 border-t border-govuk-grey-2 pt-3"
-                    }
+                    className={modern ? "mt-5" : "mt-4"}
                   >
                     <input type="hidden" name="projectId" value={project.id} />
                     {deleteError ? (
@@ -363,8 +424,9 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                     </button>
                   </form>
                 </div>
-              ) : journalView === "list" && project.journalEntries.length > 0 ? (
+              ) : (
                 <div className={modern ? "mt-5" : ""}>
+                  <div className="jrnl-split">
                   <section className="jrnl-sheet" aria-label="Previous journals">
                     <div className="jrnl-meta">
                       <span className="jrnl-meta-label">
@@ -380,6 +442,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                         close ×
                       </button>
                     </div>
+                    {project.journalEntries.length > 0 ? (
                     <ul role="list">
                       {project.journalEntries.map((entry) => {
                         const { title } = displayLogTitle(entry.title);
@@ -405,10 +468,10 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                             className="border-b border-govuk-grey-4 px-4 py-3 last:border-0"
                           >
                             <p className="jrnl-meta-label">{logDateLabel(iso)}</p>
-                            <p className="mt-1 font-inconsolata text-base font-bold text-govuk-black">
+                            <p className="mt-1 break-words font-inconsolata text-base font-bold text-govuk-black">
                               {title}
                             </p>
-                            <p className="mt-1 font-inconsolata text-[0.9375rem] leading-[1.75] text-govuk-black">
+                            <p className="mt-1 break-words font-inconsolata text-[0.9375rem] leading-[1.75] text-govuk-black">
                               {text}
                               {truncated && "…"}
                             </p>
@@ -432,34 +495,50 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                         );
                       })}
                     </ul>
-                    <div className="jrnl-foot">
-                      <Button
-                        type="button"
-                        onClick={() => setJournalView("write")}
-                        className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
-                      >
-                        Write new journal
-                      </Button>
-                    </div>
+                    ) : (
+                      <p className="jrnl-empty">No journal entries yet.</p>
+                    )}
                   </section>
-                </div>
-              ) : (
-                <div className={modern ? "mt-5" : ""}>
-                  {project.journalEntries.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setJournalView("list")}
-                      className={modern ? "gl-btn-ghost mb-4" : "mb-4 font-inconsolata text-sm font-bold uppercase underline underline-offset-4"}
-                    >
-                      ← back to entries
-                    </button>
-                  )}
-                  <LogComposer
-                    projectId={project.id}
-                    tall
-                    takenLapseIds={project.journalEntries.flatMap((e) => e.lapseIds)}
-                    onSuccess={() => setDialog(null)}
-                  />
+                  <section className="jrnl-sheet" aria-label="Journal writer">
+                    <div className="jrnl-meta">
+                      <div className="jrnl-tabs" role="tablist" aria-label="Writer view">
+                        {(["write", "lapses"] as const).map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            role="tab"
+                            aria-selected={rightTab === t}
+                            onClick={() => setRightTab(t)}
+                            className={rightTab === t ? "jrnl-tab jrnl-tab--on" : "jrnl-tab"}
+                          >
+                            {t === "write" ? "Write journal" : `Select lapse${draftLapses.length > 0 ? ` · ${draftLapses.length}` : ""}`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div hidden={rightTab !== "write"}>
+                      <LogComposer
+                        projectId={project.id}
+                        tall
+                        takenLapseIds={takenLapseIds}
+                        lapses={draftLapses}
+                        onLapsesChange={setDraftLapses}
+                        onSuccess={() => setDialog(null)}
+                      />
+                    </div>
+                    {rightTab === "lapses" && (
+                      <div className="jrnl-lapsepane">
+                        <LapsePicker
+                          expanded
+                          bare
+                          takenIds={takenLapseIds}
+                          selected={draftLapses}
+                          onSelect={setDraftLapses}
+                        />
+                      </div>
+                    )}
+                  </section>
+                  </div>
                 </div>
               )}
 
@@ -471,33 +550,6 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       : "mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-govuk-grey-2 pt-3"
                   }
                 >
-                  {!submitted && (
-                    <button
-                      type="button"
-                      onClick={openJournal}
-                      className={
-                        modern
-                          ? "gl-btn-ghost"
-                          : "font-inconsolata text-sm font-bold uppercase text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
-                      }
-                    >
-                      back to the log
-                    </button>
-                  )}
-                  {project.githubUrl && (
-                    <a
-                      href={project.githubUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={
-                        modern
-                          ? "gl-btn-quiet ml-auto"
-                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-govuk-text-muted underline underline-offset-4 hover:text-govuk-black ml-auto"
-                      }
-                    >
-                      code
-                    </a>
-                  )}
                   {project.demoUrl && (
                     <a
                       href={project.demoUrl}

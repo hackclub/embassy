@@ -123,7 +123,7 @@ export default function JournalEntryRow({
         </div>
       ) : (
         <div className="mt-2">
-          <p className="text-sm leading-relaxed text-govuk-black">
+          <p className="break-words text-sm leading-relaxed text-govuk-black">
             {preview}
             <span className="text-govuk-grey-4">…</span>
           </p>

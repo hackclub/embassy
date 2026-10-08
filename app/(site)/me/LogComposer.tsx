@@ -5,7 +5,7 @@ import { createJournalAction, type MeFormState } from "@/app/actions/me";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import InlineImageButton from "./InlineImageButton";
 import JournalMarkdown from "./JournalMarkdown";
-import LapsePicker from "./LapsePicker";
+import LapsePicker, { type LapseSelection } from "./LapsePicker";
 import { useImagePaste } from "./useImagePaste";
 import { Button } from "@/components/ui/button";
 
@@ -15,12 +15,19 @@ export default function LogComposer({
   tall = false,
   takenLapseIds = [],
   onSuccess,
+  // Optional shared lapse draft: when provided, the picker's selection is
+  // controlled by the parent (e.g. a sibling browser pane) and submitted
+  // with this form. Otherwise the picker manages its own selection.
+  lapses,
+  onLapsesChange,
 }: {
   projectId?: string;
   projects?: { id: string; title: string }[];
   tall?: boolean;
   takenLapseIds?: string[];
   onSuccess?: () => void;
+  lapses?: LapseSelection[];
+  onLapsesChange?: (next: LapseSelection[]) => void;
 }) {
   const [state, action, pending] = useActionState<MeFormState, FormData>(
     createJournalAction,
@@ -42,6 +49,8 @@ export default function LogComposer({
         projects={projects}
         tall={tall}
         takenLapseIds={takenLapseIds}
+        lapses={lapses}
+        onLapsesChange={onLapsesChange}
       />
       {state?.ok && (
         <p role="status" className="gl-note">
@@ -60,6 +69,8 @@ function ComposerForm({
   projects,
   tall,
   takenLapseIds,
+  lapses,
+  onLapsesChange,
 }: {
   action: (formData: FormData) => void;
   pending: boolean;
@@ -68,6 +79,8 @@ function ComposerForm({
   projects?: { id: string; title: string }[];
   tall: boolean;
   takenLapseIds: string[];
+  lapses?: LapseSelection[];
+  onLapsesChange?: (next: LapseSelection[]) => void;
 }) {
   const [content, setContent] = useState("");
   const [title, setTitle] = useState("");
@@ -185,7 +198,7 @@ function ComposerForm({
 
         <div className="jrnl-tools">
           <InlineImageButton ghost onInsert={insertAtCursor} />
-          <LapsePicker takenIds={takenLapseIds} />
+          <LapsePicker takenIds={takenLapseIds} selected={lapses} onSelect={onLapsesChange} />
           <span className="jrnl-tools-note" aria-live="polite">
             {pasting
               ? "uploading pasted image…"
@@ -206,7 +219,7 @@ function ComposerForm({
           <Button
             type="submit"
             disabled={pending || !ready}
-            className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+            className="rounded-none bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
           >
             {pending ? "Logging…" : "Log entry"}
           </Button>

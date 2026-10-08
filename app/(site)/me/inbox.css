@@ -16,11 +16,11 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px 0;
-  border-top: 1px solid var(--govuk-border);
+  border-top: 1px solid var(--govuk-grey-2);
 }
 
 .mi-row:last-child {
-  border-bottom: 1px solid var(--govuk-border);
+  border-bottom: 1px solid var(--govuk-grey-2);
 }
 
 /* Project name first, so a maker scanning the list knows which project each row is
@@ -50,12 +50,16 @@
 }
 
 /* Reviewer feedback, verbatim. pre-wrap keeps the line breaks the reviewer wrote,
-   and break-words stops a long URL from pushing the layout sideways on a phone. */
+   and break-words stops a long URL from pushing the layout sideways on a phone.
+   The quote frame is plain grey on the paper, and it deliberately reads
+   --govuk-grey-4 and --govuk-white: the printed-artefact block restores those
+   inside this dialog, while --govuk-grey-1 is not restored and stays #1c1c1c in
+   dark mode, which used to sit the note's ink on a near-black block. */
 .mi-feedback {
   margin: 4px 0 0;
   padding: 12px;
-  border-left: 3px solid var(--govuk-black);
-  background: var(--govuk-grey-1);
+  border-left: 3px solid var(--govuk-grey-4);
+  background: var(--govuk-white);
   font-size: 0.9375rem;
   line-height: 1.6;
   color: var(--govuk-black);
