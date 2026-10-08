@@ -458,7 +458,12 @@ const authResult = NextAuth({
   // Never hand Auth.js an undefined clientId/secret: OIDC discovery still
   // succeeds, but the token exchange then fails and surfaces only as
   // `?error=Configuration` with empty details. Fail loudly at boot instead.
+  // Skipped under bun test (NODE_ENV=test): suites import server actions that
+  // transitively import this module, and CI provides no OAuth creds. The check
+  // still runs on every real boot (dev server, production), which is the only
+  // place a missing client can actually break a sign-in.
   ...(() => {
+    if (process.env.NODE_ENV === "test") return {};
     if (!process.env.AUTH_HCA_CLIENT_ID?.trim()) {
       throw new Error(
         "AUTH_HCA_CLIENT_ID is not set — the Hack Club OAuth callback cannot succeed without it.",
