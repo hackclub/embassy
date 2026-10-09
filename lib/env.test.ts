@@ -250,11 +250,10 @@ describe("PII_ENCRYPTION_KEY is required when PII is written", () => {
     base({ PII_ENCRYPTION_KEY: "", FEATURE_ARI: "false" });
     env.FEATURE_RECIPIENT = "false";
     delete env.AUTH_HACKATIME_CLIENT_ID;
-    delete env.AUTH_LAPSE_CLIENT_ID;
     expect(validateEnv().issues.filter((i) => i.includes("PII_ENCRYPTION_KEY"))).toEqual([]);
   });
 
-  it("still demands the key when Hackatime or Lapse is linked, whatever the recipient flag says", () => {
+  it("still demands the key when Hackatime is linked, whatever the recipient flag says", () => {
     for (const flag of ["true", "false"]) {
       base({ PII_ENCRYPTION_KEY: "", FEATURE_ARI: "false", AUTH_HACKATIME_CLIENT_ID: "id" });
       env.FEATURE_RECIPIENT = flag;

@@ -67,14 +67,11 @@ sibling area covered elsewhere.
 | `pii.ts` | `maskEmail`, for pages with no session to gate on. |
 | `split-street-address.ts` | Splitting a multi-line Hack Club address into two single-line columns. |
 
-**Hackatime and Lapse**
+**Hackatime**
 
 | File | For |
 | --- | --- |
 | `hackatime.ts` | Hackatime OAuth, token storage, time reads and link audit events. |
-| `lapse.ts` | Lapse OAuth with PKCE, token refresh and link audit events. |
-| `lapse-links.ts` | Flattening journal lapse evidence into links for Ari. |
-| `journal-lapse.ts` | Resolving chosen lapse ids into evidence, with partial resolution flagged. |
 | `journal-time.ts` | Saving a journal entry and claiming only the newly-tracked Hackatime seconds. |
 | `passport.ts` | Total tracked hours against the seven-hour passport requirement, cached for two minutes. |
 | `streak.ts` | The seven-day streak view, cached for ten minutes. |
@@ -233,7 +230,6 @@ than failing every such request closed.
 - `POST /api/logout` (`app/api/logout/route.ts`)
 - `POST /api/orders` (`app/api/orders/route.ts`)
 - `POST /api/hackatime/unlink`
-- `POST /api/lapse/unlink`
 
 `POST /api/uploads` does not. It compares `Origin` against
 `new URL(request.url).origin` inline, at the top of `handleImageUpload` in

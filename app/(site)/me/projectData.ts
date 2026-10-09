@@ -2,7 +2,6 @@ import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
 import { getRepoMeta } from "@/lib/github";
 import { getLinkedAccount } from "@/lib/hackatime";
 import { getProjectStatsMap } from "@/lib/hackatime";
-import { asLapseEvidence } from "@/lib/journal-lapse";
 
 export type ProjectRow = {
   id: string;
@@ -18,8 +17,6 @@ export type ProjectRow = {
     title: string;
     content: string;
     entryDate: Date;
-    lapseIds: string[];
-    lapseEvidence: unknown;
   }[];
   submissions: {
     status: SubmissionStatus;
@@ -58,8 +55,6 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
       title: e.title,
       content: e.content,
       entryDate: e.entryDate.toISOString(),
-      lapseIds: e.lapseIds,
-      lapseEvidence: asLapseEvidence(e.lapseEvidence),
     })),
   };
 }

@@ -84,10 +84,6 @@ model User {
   hackatimeTokenEncrypted String?
   hackatimeGithubUsername String?
 
-  lapseUid            String?   @unique
-  lapseLinkedAt       DateTime?
-  lapseTokenEncrypted String?
-
   creditsBalance Int @default(0)
 
   firstName           String?
@@ -566,9 +562,7 @@ model JournalEntry {
   entryDate DateTime
   projectId String?
   imageUrls String[] @default([])
-  lapseIds String[] @default([])
   capturedSeconds Int?
-  lapseEvidence Json?
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
 

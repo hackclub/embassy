@@ -137,8 +137,6 @@ describe("enabledMirrorTables reports what it withholds", () => {
     "hcaId",
     "hackatimeUid",
     "hackatimeLinkedAt",
-    "lapseUid",
-    "lapseLinkedAt",
     "image",
     "creditsBalance",
     "emailVerified",

@@ -8,7 +8,6 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { newRecipientToken, RECIPIENT_TOKEN_TTL_DAYS } from "@/lib/recipient-token";
 import type { Prisma } from "@/generated/prisma/client";
-import { resolveLapseEvidence } from "@/lib/journal-lapse";
 import {
   saveJournalWithTime,
   type JournalClaimStatus,
@@ -74,27 +73,6 @@ const imageUrlList = z
   .max(4, "Attach at most 4 images")
   .default([]);
 
-const selectedLapseIds = z
-  .union([z.string(), z.array(z.string())])
-  .nullish()
-  .transform((v) => {
-    if (v === null || v === undefined) return [] as string[];
-    const raw = Array.isArray(v) ? v : v.split(",");
-    return [...new Set(raw.map((id) => id.trim()).filter(Boolean))];
-  })
-  .refine((ids) => ids.length <= 8, "Attach at most 8 lapses")
-  .refine(
-    (ids) => ids.every((id) => id.length <= 64 && /^[A-Za-z0-9_-]+$/.test(id)),
-    "Invalid Lapse selection.",
-  );
-
-const journalTitleFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-const fallbackJournalTitle = () => `Devlog ${journalTitleFmt.format(new Date())}`;
-
 const journalSchema = z.object({
   projectId: z.string().min(1, "Choose a project"),
   title: z
@@ -109,8 +87,13 @@ const journalSchema = z.object({
     .min(10, "Write at least 10 characters")
     .max(5000, "Entry is too long (maximum 5000 characters)"),
   imageUrls: imageUrlList.optional().default([]),
-  lapseIds: selectedLapseIds,
 });
+
+const journalTitleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+function fallbackJournalTitle() {
+  return `Devlog ${journalTitleFmt.format(new Date())}`;
+}
 
 /**
  * Unchecked checkboxes submit nothing, so `getAll` is `[]` both when the maker
@@ -450,7 +433,6 @@ async function createJournalData(formData: FormData) {
     title: formData.get("title"),
     content: formData.get("content"),
     imageUrls: formData.getAll("imageUrls").filter((v) => typeof v === "string" && v.length > 0),
-    lapseIds: formData.get("lapseIds") ?? formData.getAll("lapseIds"),
   });
   if (!parsed.success) {
     return {
@@ -485,7 +467,6 @@ async function createJournalData(formData: FormData) {
       content: parsed.data.content,
       entryDate: new Date(),
       imageUrls: parsed.data.imageUrls,
-      lapseIds: parsed.data.lapseIds,
     },
   } as const;
 }
@@ -522,14 +503,9 @@ export async function createJournalAction(
   const parsed = await createJournalData(formData);
   if ("error" in parsed) return { error: parsed.error };
 
-  const { evidence } = await resolveLapseEvidence(user.id, parsed.data.lapseIds);
-
   let entry;
   try {
-    entry = await saveJournalWithTime(user.id, {
-      ...parsed.data,
-      lapseEvidence: evidence,
-    });
+    entry = await saveJournalWithTime(user.id, parsed.data);
   } catch (error) {
     return { error: error instanceof SubmissionAccountingError ? error.message : "Couldn't save your journal. Your time was not claimed; please retry." };
   }
@@ -571,7 +547,6 @@ export async function updateJournalAction(
     title: formData.get("title"),
     content: formData.get("content"),
     imageUrls: formData.getAll("imageUrls").filter((v) => typeof v === "string" && v.length > 0),
-    lapseIds: formData.get("lapseIds") ?? formData.getAll("lapseIds"),
   });
   if (!parsed.success) {
     return {
@@ -598,8 +573,6 @@ export async function updateJournalAction(
     };
   }
 
-  const { evidence, resolvedAll } = await resolveLapseEvidence(user.id, parsed.data.lapseIds);
-
   // A capturedSeconds write is a claim-ledger change, so it takes the same user
   // lock; `moved` is re-derived from the locked row.
   const data = {
@@ -607,8 +580,6 @@ export async function updateJournalAction(
     title: parsed.data.title || fallbackJournalTitle(),
     content: parsed.data.content,
     imageUrls: parsed.data.imageUrls,
-    lapseIds: parsed.data.lapseIds,
-    ...(resolvedAll ? { lapseEvidence: evidence as unknown as Prisma.InputJsonValue } : {}),
   };
 
   let moved = false;

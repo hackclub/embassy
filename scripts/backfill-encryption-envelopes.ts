@@ -7,7 +7,7 @@
  * unversioned `iv:data` envelope is refused rather than returned as-is. Rows
  * written before that hardening still hold plaintext, so every read of them
  * throws and lands in Sentry as `pii_legacy_plaintext_read`. Affected makers
- * lose their Hackatime and Lapse links (both read paths return null on a
+ * lose their Hackatime links (both read paths return null on a
  * decrypt failure), which means they cannot submit a project.
  *
  * This script re-encrypts those values in place. It is the fix; the fail-closed
@@ -65,8 +65,8 @@ type Target = {
 /** Fields whose plaintext a re-run must never rewrite: they are hashes or ids. */
 const targets: Target[] = [
   {
-    label: "User.hackatimeTokenEncrypted / User.lapseTokenEncrypted",
-    fields: ["hackatimeTokenEncrypted", "lapseTokenEncrypted"],
+    label: "User.hackatimeTokenEncrypted",
+    fields: ["hackatimeTokenEncrypted"],
     list: (cursor) =>
       prisma.user.findMany({
         take: PAGE,
@@ -75,21 +75,20 @@ const targets: Target[] = [
         select: {
           id: true,
           hackatimeTokenEncrypted: true,
-          lapseTokenEncrypted: true,
         },
       }),
     update: (id, data) => prisma.user.update({ where: { id }, data: data as never }),
   },
   {
-    // Only the two providers this app links itself. Encrypting a NextAuth-owned
+    // Only the provider this app links itself. Encrypting a NextAuth-owned
     // provider's tokens would break that provider's own session refresh.
-    label: "Account.access_token / Account.refresh_token (hackatime, lapse)",
+    label: "Account.access_token / Account.refresh_token (hackatime)",
     fields: ["access_token", "refresh_token"],
     list: (cursor) =>
       prisma.account.findMany({
         take: PAGE,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-        where: { provider: { in: ["hackatime", "lapse"] } },
+        where: { provider: { in: ["hackatime"] } },
         orderBy: { id: "asc" },
         select: { id: true, access_token: true, refresh_token: true },
       }),
@@ -240,7 +239,7 @@ try {
     if (fieldsToWrite > 0) {
       console.log(
         "backfill-encryption-envelopes: those rows are what Sentry is reporting as " +
-          "pii_legacy_plaintext_read. Their Hackatime and Lapse links cannot be read until they are rewritten.",
+          "pii_legacy_plaintext_read. Their Hackatime links cannot be read until they are rewritten.",
       );
     }
   }

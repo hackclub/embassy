@@ -18,7 +18,6 @@ const REDACT_PATHS = [
   "recipientName", "*.recipientName", "recipientToken", "*.recipientToken",
   "recipientTokenHash", "*.recipientTokenHash",
   "hackatimeTokenEncrypted", "*.hackatimeTokenEncrypted",
-  "lapseTokenEncrypted", "*.lapseTokenEncrypted",
   "firstName", "*.firstName", "lastName", "*.lastName",
 ];
 

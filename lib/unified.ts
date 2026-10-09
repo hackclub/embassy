@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { lapseLinksFromJournals } from "@/lib/lapse-links";
 import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { fetchWithTimeout } from "@/lib/http";
 import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
@@ -220,7 +219,6 @@ export interface UnifiedFinalInput {
   hackatimeRanges: HackatimeRanges | null;
   reviewerHackatimeProjects: string | null;
   technicalFeatures: string | null;
-  lapseLinks: string[];
   doubleDipYsws: string | null;
   doubleDipMatchedOn: string | null;
   yswsEligible: boolean | null;
@@ -484,10 +482,6 @@ export function buildUnifiedFields(
   if (!isBlank(input.technicalFeatures)) {
     fields["Justification - Specific Technical Features"] = input.technicalFeatures!.trim();
   }
-  if (input.lapseLinks.length > 0) {
-    fields["Justification - Lapse Links, comma-separated"] =
-      input.lapseLinks.join(", ");
-  }
   if (!isBlank(input.githubUsername)) {
     fields["GitHub Username"] = input.githubUsername;
   }
@@ -579,11 +573,6 @@ export async function pushFinalSubmission(
           thumbnailUrl: true,
           doubleDipYsws: true,
           doubleDipMatchedOn: true,
-          journalEntries: {
-            orderBy: { entryDate: "asc" },
-            take: 200,
-            select: { lapseEvidence: true },
-          },
         },
       },
     },
@@ -698,7 +687,6 @@ export async function pushFinalSubmission(
     hackatimeRanges,
     reviewerHackatimeProjects: submission.ariHackatimeProjects,
     technicalFeatures: submission.ariTechnicalFeatures,
-    lapseLinks: lapseLinksFromJournals(submission.project?.journalEntries ?? []),
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
     yswsEligible: submission.user.yswsEligible,

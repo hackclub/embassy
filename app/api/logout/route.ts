@@ -1,16 +1,10 @@
 import { NextResponse } from "next/server";
 import { signOut } from "@/auth";
 import { getBaseUrl, stateCookieName } from "@/lib/hackatime";
-import {
-  stateCookieName as lapseStateCookieName,
-  verifierCookieName as lapseVerifierCookieName,
-} from "@/lib/lapse";
 import { isSameOrigin } from "@/lib/same-origin";
 
 function clearOAuthCookies(res: NextResponse): NextResponse {
   res.cookies.delete(stateCookieName());
-  res.cookies.delete(lapseStateCookieName());
-  res.cookies.delete(lapseVerifierCookieName());
   return res;
 }
 

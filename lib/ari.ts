@@ -2,10 +2,7 @@ import { Ari, AriApiError } from "@hackclub/ari";
 import { prisma } from "@/lib/prisma";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
-import { lapseLinksFromJournals } from "@/lib/lapse-links";
 import { buildAriJournals, skippedSummary } from "@/lib/ari-journals";
-
-export { lapseLinksFromJournals } from "@/lib/lapse-links";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
 
@@ -104,7 +101,6 @@ export async function sendSubmissionToAri(
               content: true,
               entryDate: true,
               capturedSeconds: true,
-              lapseEvidence: true,
             },
           },
         },
@@ -184,8 +180,6 @@ export async function sendSubmissionToAri(
       ? Math.min(1000, Math.round(submission.hackatimeHours * 10) / 10)
       : undefined;
 
-  const lapseLinks = lapseLinksFromJournals([...(project.journalEntries ?? [])].reverse());
-
   const journalResult = buildAriJournals(project.journalEntries ?? [], {
     projectId: submission.projectId ?? "",
     userId: submission.userId,
@@ -217,7 +211,6 @@ export async function sendSubmissionToAri(
       ...(project.aiDeclaration
         ? { ai_declaration: project.aiDeclaration.slice(0, 500) }
         : {}),
-      ...(lapseLinks.length > 0 ? { lapse_links: lapseLinks } : {}),
       ...(journalNote ? { journals_note: journalNote } : {}),
     },
     ...(update ? { is_update: true, update_message: UPDATE_MESSAGE } : {}),

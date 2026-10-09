@@ -107,7 +107,6 @@ function journal(over: Record<string, unknown> = {}): Record<string, unknown> {
     content: "Replaced the tokenizer with a hand-written one.",
     entryDate: new Date("2026-09-14T09:30:00Z"),
     capturedSeconds: 4500,
-    lapseEvidence: null,
     ...over,
   };
 }

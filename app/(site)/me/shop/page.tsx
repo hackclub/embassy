@@ -8,7 +8,6 @@ import type { StatusVariant } from "@/app/components/status-variant";
 import { mapOrderStateToVariant } from "@/app/components/status-variant";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import MeTabs from "../MeTabs";
 import ShopItemCard, { type ShopItem } from "./ShopItemCard";
 import { isSelfHostedImageUrl } from "@/lib/r2-public-url";
 import type { MakerAddress } from "./BuyItemForm";
@@ -170,7 +169,6 @@ export default async function ShopPage({
 
   return (
     <>
-      <MeTabs tone="cream" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-hc text-3xl leading-tight text-govuk-black sm:text-4xl">

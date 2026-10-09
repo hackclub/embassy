@@ -12,12 +12,7 @@ const row = {
   ariSubmissionId: null as string | null, ariPhase: null as string | null, ariDecision: null as string | null,
   user: { email: "maker@example.test", name: "Maker", slackId: "U_TEST", hackatimeUid: "new-uid" },
   project: { title: "Renamed", description: "Changed", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", thumbnailUrl: "https://example.test/image" as string | null, hackatimeProjects: ["renamed-project"], aiDeclaration: null,
-    journalEntries: [
-      { lapseEvidence: [
-        { id: "lapse-a", title: "Morning build", playbackUrl: "https://lapse.test/watch/lapse-a", thumbnailUrl: "https://lapse.test/thumb/lapse-a.jpg", recordedAt: 1_700_000_000_000, duration: 600, hackatimeProject: null },
-      ] },
-      { lapseEvidence: null },
-    ] as Array<{ lapseEvidence: unknown }>,
+    journalEntries: [] as Array<Record<string, unknown>>,
   },
 };
 type Input = { where: { id: string; ariSubmissionId?: null; status?: string }; data: Partial<typeof row> };
@@ -50,7 +45,7 @@ process.env.FEATURE_ARI = "true";
 process.env.ARI_PROGRAM_ID = "isolated";
 process.env.ARI_SIGNING_SECRET = "isolated";
 process.env.ARI_WEBHOOK_SECRET = "isolated";
-const { lapseLinksFromJournals, sendSubmissionToAri } = await import("./ari");
+const { sendSubmissionToAri } = await import("./ari");
 beforeEach(() => {
   row.status = "SUBMITTED"; row.ariSubmissionId = null; row.ariPhase = null; row.ariDecision = null;
   row.creditsAwarded = null; row.hackatimeSourceProjects = ["original-project"];
@@ -94,28 +89,11 @@ test("a non-pending submission is never newly sent for review", async () => {
   expect((await sendSubmissionToAri("s1")).ok).toBe(false);
   expect(payload).toBeUndefined();
 });
-test("reviewers receive the journaled lapse links without them touching the time math", async () => {
+test("reviewers receive the program hours Hackatime reported", async () => {
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   const meta = payload?.meta as Record<string, unknown>;
-  expect(meta.lapse_links).toEqual(["https://lapse.test/watch/lapse-a"]);
+  expect(meta).not.toHaveProperty("lapse_links");
   expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
-});
-test("a submission with no lapse attachments sends no lapse_links key", async () => {
-  row.project.journalEntries = [];
-  await sendSubmissionToAri("s1");
-  expect(payload?.meta).not.toHaveProperty("lapse_links");
-});
-test("lapse links are deduped and fall back to the public timelapse URL", () => {
-  const links = lapseLinksFromJournals([
-    { lapseEvidence: [{ id: "a", playbackUrl: "https://lapse.test/watch/a" }] },
-    { lapseEvidence: [{ id: "a", playbackUrl: "https://lapse.test/watch/a" }] },
-    { lapseEvidence: [{ id: "b", playbackUrl: null }] },
-    { lapseEvidence: [{ id: "" }, null, "junk", 7] },
-  ]);
-  expect(links).toEqual([
-    "https://lapse.test/watch/a",
-    "https://lapse.hackclub.com/timelapse/b",
-  ]);
 });
 test("a ship withdrawn in Ari is sent fresh, not as a correction", async () => {
   row.ariSubmissionId = "ari-old"; row.ariPhase = "review";

@@ -2,7 +2,6 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
-import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
 
 import {
@@ -14,32 +13,15 @@ import MessageEnvelope from "./MessageEnvelope";
 import ShipProjectPanel from "./ShipProjectPanel";
 import { collectAllNotices } from "./noticeModel";
 
-function lapseNotice(status: string): string {
-  switch (status) {
-    case "denied":
-      return "You cancelled the Lapse connection. Nothing was changed.";
-    case "state_mismatch":
-      return "That Lapse link expired before it finished. Try connecting again.";
-    case "token_error":
-      return "Lapse didn't complete the sign-in. Try connecting again.";
-    case "already_linked":
-      return "That Lapse account is already linked to another maker.";
-    case "unconfigured":
-      return "Lapse linking is not set up in this environment yet. The keys are still placeholders.";
-    default:
-      return "Try connecting Lapse again.";
-  }
-}
-
 export default async function MeHome({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string; lapse?: string; created?: string; ship?: string }>;
+  searchParams: Promise<{ hackatime?: string; created?: string; ship?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime, lapse, created, ship } = await searchParams;
+  const { hackatime, created, ship } = await searchParams;
   const showShip = Boolean(ship) || hackatime === "linked";
 
   const [dbUser, projects] = await Promise.all([
@@ -58,8 +40,6 @@ export default async function MeHome({
             title: true,
             content: true,
             entryDate: true,
-            lapseIds: true,
-            lapseEvidence: true,
           },
         },
         submissions: {
@@ -104,45 +84,7 @@ export default async function MeHome({
         </h1>
       </header>
 
-      <MeTabs tone="cream" />
 
-      {lapse === "linked" && (
-        <div
-          className="mb-6 border-l-4 border-govuk-green bg-govuk-grey-1 px-4 py-3"
-          role="alert"
-        >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-green">
-            Lapse linked
-          </p>
-          <p className="text-sm text-govuk-black">
-            Your timelapses are ready to attach to journals.
-          </p>
-        </div>
-      )}
-      {lapse === "unlinked" && (
-        <div
-          className="mb-6 border-l-4 border-govuk-red bg-govuk-grey-1 px-4 py-3"
-          role="alert"
-        >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-red">
-            Lapse unlinked
-          </p>
-          <p className="text-sm text-govuk-black">
-            Your Lapse account has been disconnected.
-          </p>
-        </div>
-      )}
-      {lapse && lapse !== "linked" && lapse !== "unlinked" && (
-        <div
-          className="mb-6 border-l-4 border-govuk-red bg-govuk-grey-1 px-4 py-3"
-          role="alert"
-        >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-red">
-            Lapse not connected
-          </p>
-          <p className="text-sm text-govuk-black">{lapseNotice(lapse)}</p>
-        </div>
-      )}
       {hackatime === "unlinked" && (
         <div
           className="mb-6 border-l-4 border-govuk-red bg-govuk-grey-1 px-4 py-3"

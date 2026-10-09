@@ -118,9 +118,6 @@ const envSchema = z.object({
   AUTH_HACKATIME_CLIENT_ID: z.string().min(1).optional(),
   AUTH_HACKATIME_CLIENT_SECRET: secret("AUTH_HACKATIME_CLIENT_SECRET", 16).optional(),
 
-  AUTH_LAPSE_CLIENT_ID: z.string().min(1).optional(),
-  AUTH_LAPSE_CLIENT_SECRET: secret("AUTH_LAPSE_CLIENT_SECRET", 16).optional(),
-
   EMAIL_PROVIDER: z.enum(["mailpit", "loops"]).default("mailpit"),
   MAILPIT_URL: z.string().url().default("http://127.0.0.1:8025"),
   EMAIL_FROM: z.string().email().optional(),
@@ -278,11 +275,10 @@ export function validateEnv(): EnvValidation {
 
   const needsPIIKey =
     recipientDetailsEnabled() ||
-    Boolean(process.env.AUTH_HACKATIME_CLIENT_ID) ||
-    Boolean(process.env.AUTH_LAPSE_CLIENT_ID);
+    Boolean(process.env.AUTH_HACKATIME_CLIENT_ID);
   if (needsPIIKey && !(process.env.PII_ENCRYPTION_KEY ?? "").trim()) {
     issues.push(
-      "PII_ENCRYPTION_KEY is required: recipient details and linked Hackatime/Lapse tokens are encrypted with it. Generate one with `openssl rand -base64 32`.",
+      "PII_ENCRYPTION_KEY is required: recipient details and linked Hackatime tokens are encrypted with it. Generate one with `openssl rand -base64 32`.",
     );
   }
 

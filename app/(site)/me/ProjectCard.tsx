@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import TicketStub from "./TicketStub";
 import LogComposer from "./LogComposer";
-import LapsePicker, { type LapseSelection } from "./LapsePicker";
 import TicketDialog from "./TicketDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
@@ -48,8 +47,6 @@ export type ProjectCardData = {
     title: string;
     content: string;
     entryDate: string;
-    lapseIds: string[];
-    lapseEvidence: { id: string; title: string; playbackUrl: string | null }[];
   }[];
   github?: RepoMeta;
 };
@@ -140,12 +137,6 @@ export default function ProjectCard({ project, justCreated = false }: { project:
   const [shipThumb, setShipThumb] = useState<string[]>([]);
   const [tearReset, setTearReset] = useState(0);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  // Right pane of the build-log dialog: the writer and the lapse browser are
-  // two views over one draft. Both stay mounted (hidden, not unmounted) so
-  // swapping tabs never loses typed text or picks.
-  const [rightTab, setRightTab] = useState<"write" | "lapses">("write");
-  const [draftLapses, setDraftLapses] = useState<LapseSelection[]>([]);
-  const takenLapseIds = project.journalEntries.flatMap((e) => e.lapseIds);
 
   function closeDialog() {
     if (dialog === "submit") setTearReset((n) => n + 1);
@@ -153,11 +144,6 @@ export default function ProjectCard({ project, justCreated = false }: { project:
   }
 
   function openJournal() {
-    // Fresh right pane per open: the draft lapses live here (shared by the
-    // writer and the lapse browser), so a previous session's picks never leak
-    // into a new one. The composer's own text state resets itself on unmount.
-    setRightTab("write");
-    setDraftLapses([]);
     setDialog("journal");
   }
 
@@ -449,20 +435,6 @@ export default function ProjectCard({ project, justCreated = false }: { project:
                         const { title } = displayLogTitle(entry.title);
                         const iso = entry.entryDate.length <= 10 ? `${entry.entryDate}T12:00:00Z` : entry.entryDate;
                         const { text, truncated } = previewLog(entry.content, 24);
-                        const attached = [
-                          ...entry.lapseEvidence.map((l) => ({
-                            id: l.id,
-                            title: l.title,
-                            href: l.playbackUrl ?? `https://lapse.hackclub.com/timelapse/${l.id}`,
-                          })),
-                          ...entry.lapseIds
-                            .filter((id) => !entry.lapseEvidence.some((l) => l.id === id))
-                            .map((id) => ({
-                              id,
-                              title: `Lapse ${id.slice(0, 6)}`,
-                              href: `https://lapse.hackclub.com/timelapse/${id}`,
-                            })),
-                        ];
                         return (
                           <li
                             key={entry.id}
@@ -476,22 +448,6 @@ export default function ProjectCard({ project, justCreated = false }: { project:
                               {text}
                               {truncated && "…"}
                             </p>
-                            {attached.length > 0 && (
-                              <ul className="mt-2 flex flex-wrap gap-2" role="list" aria-label="Attached lapses">
-                                {attached.map((lapse) => (
-                                  <li key={lapse.id}>
-                                    <a
-                                      href={lapse.href}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-block border border-govuk-grey-2 bg-govuk-grey-1 px-2 py-1 font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.08em] text-govuk-black underline-offset-4 hover:underline"
-                                    >
-                                      ⏳ {lapse.title}
-                                    </a>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
                           </li>
                         );
                       })}
@@ -503,16 +459,15 @@ export default function ProjectCard({ project, justCreated = false }: { project:
                   <section className="jrnl-sheet" aria-label="Journal writer">
                     <div className="jrnl-meta">
                       <div className="jrnl-tabs" role="tablist" aria-label="Writer view">
-                        {(["write", "lapses"] as const).map((t) => (
+                        {(["write"] as const).map((t) => (
                           <button
                             key={t}
                             type="button"
                             role="tab"
-                            aria-selected={rightTab === t}
-                            onClick={() => setRightTab(t)}
-                            className={rightTab === t ? "jrnl-tab jrnl-tab--on" : "jrnl-tab"}
+                            aria-selected
+                            className="jrnl-tab jrnl-tab--on"
                           >
-                            {t === "write" ? "Write journal" : `Select lapse${draftLapses.length > 0 ? ` · ${draftLapses.length}` : ""}`}
+                            Write journal
                           </button>
                         ))}
                       </div>
@@ -523,29 +478,11 @@ export default function ProjectCard({ project, justCreated = false }: { project:
                         entries above are the final record.
                       </p>
                     ) : (
-                      <>
-                        <div hidden={rightTab !== "write"}>
-                          <LogComposer
-                            projectId={project.id}
-                            tall
-                            takenLapseIds={takenLapseIds}
-                            lapses={draftLapses}
-                            onLapsesChange={setDraftLapses}
-                            onSuccess={() => setDialog(null)}
-                          />
-                        </div>
-                        {rightTab === "lapses" && (
-                          <div className="jrnl-lapsepane">
-                            <LapsePicker
-                              expanded
-                              bare
-                              takenIds={takenLapseIds}
-                              selected={draftLapses}
-                              onSelect={setDraftLapses}
-                            />
-                          </div>
-                        )}
-                      </>
+                      <LogComposer
+                        projectId={project.id}
+                        tall
+                        onSuccess={() => setDialog(null)}
+                      />
                     )}
                   </section>
                   </div>

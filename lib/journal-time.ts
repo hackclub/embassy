@@ -6,7 +6,6 @@ import {
   lockSubmissionUser,
   SubmissionAccountingError,
 } from "@/lib/submission-accounting";
-import type { LapseEvidenceItem } from "@/lib/journal-lapse";
 
 export type JournalClaimStatus =
   | "claimed"
@@ -21,8 +20,6 @@ export type JournalSaveInput = {
   content: string;
   entryDate: Date;
   imageUrls: string[];
-  lapseIds: string[];
-  lapseEvidence: LapseEvidenceItem[];
 };
 
 export type JournalSaveResult = {
@@ -50,10 +47,6 @@ async function readProjectTotal(
     return { kind: "unavailable" };
   }
   return { kind: "ok", seconds };
-}
-
-function toJson(value: LapseEvidenceItem[]): Prisma.InputJsonValue | undefined {
-  return value.length > 0 ? (value as unknown as Prisma.InputJsonValue) : undefined;
 }
 
 export async function saveJournalWithTime(
@@ -101,8 +94,6 @@ export async function saveJournalWithTime(
           content: input.content,
           entryDate: input.entryDate,
           imageUrls: input.imageUrls,
-          lapseIds: input.lapseIds,
-          lapseEvidence: toJson(input.lapseEvidence),
           capturedSeconds,
         },
       });

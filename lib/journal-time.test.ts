@@ -41,26 +41,6 @@ const input = {
   content: "Built the thing, twice.",
   entryDate: new Date("2026-09-17T00:00:00Z"),
   imageUrls: [] as string[],
-  lapseIds: [] as string[],
-  lapseEvidence: [] as Array<{
-    id: string;
-    title: string;
-    playbackUrl: string | null;
-    thumbnailUrl: string | null;
-    recordedAt: number;
-    duration: number;
-    hackatimeProject: string | null;
-  }>,
-};
-
-const lapse = {
-  id: "lapse-a",
-  title: "Morning build",
-  playbackUrl: "https://lapse.test/watch/lapse-a",
-  thumbnailUrl: "https://lapse.test/thumb/lapse-a.jpg",
-  recordedAt: 1_700_000_000_000,
-  duration: 600,
-  hackatimeProject: null,
 };
 
 beforeEach(() => {
@@ -140,17 +120,6 @@ describe("journal time claims", () => {
     project = null;
     await expect(saveJournalWithTime("maker", input)).rejects.toThrow("Project not found.");
     expect(created).toHaveLength(0);
-  });
-
-  test("the frozen lapse snapshot is stored with the entry", async () => {
-    await saveJournalWithTime("maker", { ...input, lapseIds: ["lapse-a"], lapseEvidence: [lapse] });
-    expect(created[0]?.lapseIds).toEqual(["lapse-a"]);
-    expect(created[0]?.lapseEvidence).toEqual([lapse]);
-  });
-
-  test("an entry with no lapses stores no evidence payload", async () => {
-    await saveJournalWithTime("maker", input);
-    expect(created[0]?.lapseEvidence).toBeUndefined();
   });
 
   test("claimed total is the sum of every measured entry", async () => {

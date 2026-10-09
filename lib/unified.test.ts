@@ -51,7 +51,6 @@ const base: UnifiedFinalInput = {
   technicalFeatures:
     "Raytracer written from scratch in C++ with a BVH, a physically based " +
     "material model and an OpenGL preview window.",
-  lapseLinks: ["https://lapse.hackclub.com/timelapse/abc"],
   doubleDipYsws: null,
   doubleDipMatchedOn: null,
   yswsEligible: true,
@@ -70,9 +69,6 @@ describe("buildUnifiedFields", () => {
     expect(
       r.fields["Justification - Hackatime Project Name(s) + Date Range(s)"],
     ).toContain("demo");
-    expect(
-      r.fields["Justification - Lapse Links, comma-separated"],
-    ).toContain("lapse.hackclub.com");
     expect(r.fields["Automation - Submit to Unified YSWS"]).toBeUndefined();
   });
 
@@ -324,7 +320,6 @@ describe("buildUnifiedFields", () => {
         "GitHub Username",
         "How did you hear about this?",
         "Justification - Hackatime Project Name(s) + Date Range(s)",
-        "Justification - Lapse Links, comma-separated",
         "Justification - Specific Technical Features",
         "Justification - Submitter Hackatime ID",
         "Last Name",

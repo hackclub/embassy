@@ -4,7 +4,6 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { updateJournalAction, type MeFormState } from "@/app/actions/me";
 import { cleanLogTitle } from "./logFormat";
 import InlineImageButton from "./InlineImageButton";
-import LapsePicker from "./LapsePicker";
 import { useImagePaste } from "./useImagePaste";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,20 +21,16 @@ type JournalEntryData = {
   entryDate: string;
   projectId: string | null;
   imageUrls: string[];
-  lapseIds: string[];
-  lapseEvidence: { id: string; title: string }[];
 };
 
 export default function JournalEntryEditForm({
   entry,
   projects,
-  takenIds = [],
   onCancelled,
   onSaved,
 }: {
   entry: JournalEntryData;
   projects: { id: string; title: string }[];
-  takenIds?: string[];
   onCancelled: () => void;
   onSaved: () => void;
 }) {
@@ -71,13 +66,6 @@ export default function JournalEntryEditForm({
   }
 
   const { onPaste, pasting, pasteError } = useImagePaste(insertAtCursor);
-
-  const lapseInitial = [
-    ...entry.lapseEvidence.map((l) => ({ id: l.id, title: l.title })),
-    ...entry.lapseIds
-      .filter((id) => !entry.lapseEvidence.some((l) => l.id === id))
-      .map((id) => ({ id, title: `Lapse ${id.slice(0, 6)}` })),
-  ];
 
   return (
     <form action={formAction} className="space-y-4" noValidate>
@@ -169,7 +157,6 @@ export default function JournalEntryEditForm({
         <span className={labelClass}>Evidence</span>
         <div className="flex flex-wrap items-center gap-3">
           <InlineImageButton onInsert={insertAtCursor} />
-          <LapsePicker initialItems={lapseInitial} takenIds={takenIds} />
         </div>
       </div>
 

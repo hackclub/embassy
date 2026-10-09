@@ -41,7 +41,7 @@ the list of what the directory contains.
 
 `docs/LIB-SUBDIRS.md` calls this directory's `retention.ts` the only code in
 the repo that deletes rows permanently. That is not quite true and the README
-should not repeat it. `lib/hackatime.ts` and `lib/lapse.ts` delete `Account`
+should not repeat it. `lib/hackatime.ts` deletes `Account`
 rows when a maker disconnects a provider, `raffle.service.ts` discards an
 unpublished draw, and `shop.service.ts` cancels orders. What is true of
 `retention.ts` is narrower and more useful: it is the only delete that runs
@@ -56,7 +56,7 @@ Recipient PII encryption is `lib/encryption.ts`. The README used to say
 `app/actions/recipient.ts` applies it on write and the recipient page reads it
 back. That is two of eight call sites. The others are
 `lib/recipient-token.ts` (the recipient bearer token is stored as ciphertext
-alongside its lookup hash), `lib/unified.ts`, `lib/hackatime.ts`, `lib/lapse.ts`,
+alongside its lookup hash), `lib/unified.ts`, `lib/hackatime.ts`,
 `app/(site)/me/shop/page.tsx` and the admin fulfilment page.
 
 Audit logging is `lib/audit.ts`, one implementation, with `auditLog` (throws) and
