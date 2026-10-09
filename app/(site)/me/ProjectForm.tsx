@@ -387,9 +387,18 @@ export default function ProjectForm({
         <input type="hidden" name="aiDeclaration" value={aiDeclaration} />
       )}
 
-      {/* Validation errors are deliberately not rendered: the form stays quiet
-          and the action simply declines to save. Server-side checks still run,
-          so nothing invalid is ever written. */}
+      {state?.error && (
+        <p className="gl-error" role="alert">
+          <span aria-hidden="true">▲</span>
+          <span>{state.error}</span>
+        </p>
+      )}
+
+      {state?.ok && !state.error && (
+        <p className="gl-empty" role="status">
+          {state.ok}
+        </p>
+      )}
 
       {modern ? (
         <button

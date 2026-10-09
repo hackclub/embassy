@@ -620,6 +620,9 @@ async function getSingleProjectStats(
     const res = await fetchWithTimeout(url, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
+      // Without this the call inherits the 10s global default, and /me fires one
+      // per linked project, so a slow Hackatime holds the whole tab open.
+      timeoutMs: 4000,
     });
     if (!res.ok) return null;
     const json = (await res.json()) as Record<string, unknown>;

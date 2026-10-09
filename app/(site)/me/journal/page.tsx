@@ -129,7 +129,11 @@ export default async function JournalPage() {
           <div className="mb-6">
             <LogComposer projects={projects} takenLapseIds={allAttachedLapseIds} />
           </div>
-          {entryData.length === 0 ? null : (
+          {entryData.length === 0 ? (
+            <p className="jrnl-empty">
+              No entries yet. Write one above to start your streak.
+            </p>
+          ) : (
             <ul className="space-y-4" role="list">
               {entryData.map((entry) => (
                 <JournalEntryRow

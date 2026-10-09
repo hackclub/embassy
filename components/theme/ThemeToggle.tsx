@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 export type Theme = "light" | "dark";
+export type ThemePreference = Theme | "system";
 
 export const THEME_STORAGE_KEY = "embassy-theme";
 
@@ -17,6 +18,10 @@ export const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 export function resolveTheme(stored: string | null, prefersDark: boolean): Theme {
   if (stored === "dark" || stored === "light") return stored;
   return prefersDark ? "dark" : "light";
+}
+
+export function readPreference(stored: string | null): ThemePreference {
+  return stored === "dark" || stored === "light" ? stored : "system";
 }
 
 export const THEME_INIT_SCRIPT = `(function(){try{var s=window.localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});var d=s==="dark"||(s!=="light"&&window.matchMedia(${JSON.stringify(DARK_MEDIA_QUERY)}).matches);var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light";}catch(_){}})();`;
@@ -42,50 +47,28 @@ export function applyTheme(theme: Theme): void {
   root.style.colorScheme = theme;
 }
 
-function readAppliedTheme(): Theme {
-  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+const preferenceListeners = new Set<() => void>();
+
+function notifyPreference(): void {
+  for (const listener of preferenceListeners) listener();
 }
 
-function serverTheme(): Theme {
-  return "light";
-}
-
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const listener of listeners) listener();
-}
-
-function subscribe(onStoreChange: () => void): () => void {
+function subscribePreference(onStoreChange: () => void): () => void {
   if (typeof window === "undefined") return () => {};
-  listeners.add(onStoreChange);
-
+  preferenceListeners.add(onStoreChange);
   const media = window.matchMedia(DARK_MEDIA_QUERY);
-  const onMediaChange = () => {
-    if (storedTheme() === null) applyTheme(media.matches ? "dark" : "light");
-    notify();
-  };
-  media.addEventListener("change", onMediaChange);
-
-  const observer = new MutationObserver(notify);
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["class"],
-  });
-
-  const onStorage = () => {
-    const stored = storedTheme();
-    if (stored !== null) applyTheme(resolveTheme(stored, prefersDark()));
-    notify();
-  };
+  media.addEventListener("change", onStoreChange);
+  const onStorage = () => onStoreChange();
   window.addEventListener("storage", onStorage);
-
   return () => {
-    listeners.delete(onStoreChange);
-    media.removeEventListener("change", onMediaChange);
-    observer.disconnect();
+    preferenceListeners.delete(onStoreChange);
+    media.removeEventListener("change", onStoreChange);
     window.removeEventListener("storage", onStorage);
   };
+}
+
+function readPreferenceSnapshot(): ThemePreference {
+  return readPreference(storedTheme());
 }
 
 function SunIcon() {
@@ -136,34 +119,51 @@ function MoonIcon() {
 }
 
 export default function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, readAppliedTheme, serverTheme);
-
-  useEffect(() => {
-    const resolved = resolveTheme(storedTheme(), prefersDark());
-    applyTheme(resolved);
-  }, []);
-
   const [announcement, setAnnouncement] = useState("");
 
-  const onToggle = useCallback(() => {
-    const next: Theme = readAppliedTheme() === "dark" ? "light" : "dark";
+  const preference = useSyncExternalStore(
+    subscribePreference,
+    readPreferenceSnapshot,
+    () => "system" as const,
+  );
+
+  // Re-apply on mount and whenever the OS preference changes, so "system" is a
+  // live setting rather than a one-time read at first paint.
+  useEffect(() => {
+    const media = window.matchMedia(DARK_MEDIA_QUERY);
+    const apply = () => {
+      applyTheme(resolveTheme(storedTheme(), media.matches));
+    };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, []);
+
+  const cycle = useCallback(() => {
+    const current = readPreference(storedTheme());
+    const next: ThemePreference =
+      current === "system" ? "light" : current === "light" ? "dark" : "system";
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      if (next === "system") window.localStorage.removeItem(THEME_STORAGE_KEY);
+      else window.localStorage.setItem(THEME_STORAGE_KEY, next);
       setAnnouncement("");
     } catch {
       setAnnouncement(STORE_WRITE_FAILED);
     }
-    applyTheme(next);
-    notify();
+    applyTheme(resolveTheme(storedTheme(), prefersDark()));
+    notifyPreference();
   }, []);
+
+  const label =
+    preference === "system" ? "Theme: system" : `Theme: ${preference}`;
 
   return (
     <>
       <Button
-        aria-pressed={theme === "dark"}
+        aria-label={`${label}. Activate to change.`}
         className="focus-visible:shadow-[0_0_0_2px_var(--govuk-black)] focus-visible:[--tw-ring-shadow:none] focus-visible:outline-[length:3px] focus-visible:outline-[color:var(--govuk-focus)] focus-visible:outline-offset-2 focus-visible:outline-solid motion-reduce:transition-none"
         nativeButton
-        onClick={onToggle}
+        onClick={cycle}
         render={<button />}
         size="touch"
         type="button"
@@ -171,7 +171,7 @@ export default function ThemeToggle() {
       >
         <SunIcon />
         <MoonIcon />
-        <span>Dark mode</span>
+        <span>{label}</span>
       </Button>
       <span aria-live="polite" className="sr-only" role="status">
         {announcement}

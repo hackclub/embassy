@@ -3532,6 +3532,17 @@ body.menu-open .mobile-menu-btn {
   line-height: 1.6;
   color: #6b5d4a;
 }
+/* .gl-error is built for the dark modal surface, where its near-white ink is
+   legible. The ship form is a white card, so it needs the ink inverted. */
+.gl-ship-form .gl-error {
+  margin: 0;
+  border-radius: 0;
+  border-color: rgba(180, 30, 30, 0.35);
+  border-left-color: #b71c1c;
+  background: rgba(183, 28, 28, 0.06);
+  color: #8c1616;
+  font-family: var(--font-inconsolata), monospace;
+}
 /* Hackatime picker: same dashed cut as the fields, dropped off the form on
    white so the options read against the card. */
 .gl-ship-form .ticket-menu {

@@ -4,47 +4,7 @@ import { getStreakLeaderboard, type StreakLeaderboardEntry } from "@/lib/service
 import { getLatestPublished } from "@/lib/services/raffle.service";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 import { avatarProxyUrl } from "@/lib/avatar";
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-}
-
-function Avatar({
-  name,
-  image,
-  userId,
-}: {
-  name: string;
-  image: string | null;
-  userId: string;
-}) {
-  if (image) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={avatarProxyUrl(userId, image)}
-        alt=""
-        width={40}
-        height={40}
-        decoding="async"
-        className="h-10 w-10 shrink-0 rounded-full bg-black/10 object-cover"
-      />
-    );
-  }
-  return (
-    <span
-      aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-govuk-grey-1 font-inconsolata text-xs font-bold text-govuk-black"
-    >
-      {initials(name)}
-    </span>
-  );
-}
+import LeaderboardAvatar from "./LeaderboardAvatar";
 
 function Row({
   entry,
@@ -56,7 +16,10 @@ function Row({
       <span className="w-8 shrink-0 text-center font-inconsolata text-sm tabular-nums text-govuk-text-muted">
         {entry.rank}
       </span>
-      <Avatar name={entry.name} image={entry.image} userId={entry.userId} />
+      <LeaderboardAvatar
+        name={entry.name}
+        src={entry.image ? avatarProxyUrl(entry.userId, entry.image) : null}
+      />
       <span className="min-w-0 flex-1 truncate text-sm font-bold text-govuk-black">
         {entry.name}
       </span>
@@ -124,14 +87,37 @@ export default async function LeaderboardPage() {
         </div>
       )}
 
-      {you && you.current > 0 && (
+      {you && you.current > 0 ? (
         <p className="mb-6 font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-green">
           {`You're on a ${you.current} day streak · best ${you.longest}`}
         </p>
+      ) : (
+        <p className="mb-6 font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-text-muted">
+          You have no active streak
+        </p>
       )}
 
-      {entries.length === 0 ? null : (
-        <ol role="list" className="mb-10">
+      {entries.length === 0 ? (
+        <div className="mb-6 border-l-4 border-govuk-grey-4 bg-govuk-grey-1 px-4 py-5">
+          <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black">
+            Nobody has started a streak yet
+          </p>
+          <p className="mt-1 max-w-prose text-sm text-govuk-black">
+            A streak is {STREAK_DAY_SECONDS / 3600}h or more journalled on a day,
+            counted back from the most recent one. Break a day and the count
+            starts again from zero.
+          </p>
+          <p className="mt-3 max-w-prose text-sm text-govuk-black">
+            <a
+              href="/me/journal"
+              className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
+            >
+              Journal your first entry
+            </a>
+          </p>
+        </div>
+      ) : (
+        <ol role="list" className="mb-10 list-none">
           {entries.map((entry) => (
             <Row key={entry.userId} entry={entry} />
           ))}
