@@ -389,8 +389,7 @@ export default function ProjectForm({
 
       {state?.error && (
         <p className="gl-error" role="alert">
-          <span aria-hidden="true">▲</span>
-          <span>{state.error}</span>
+          {state.error}
         </p>
       )}
 

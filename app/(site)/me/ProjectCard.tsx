@@ -42,6 +42,7 @@ export type ProjectCardData = {
   creditsAwarded: number | null;
   ariDecision: string | null;
   unifiedError: string | null;
+  journalClosed: boolean;
   journalEntries: {
     id: string;
     title: string;
@@ -516,26 +517,35 @@ export default function ProjectCard({ project, justCreated = false }: { project:
                         ))}
                       </div>
                     </div>
-                    <div hidden={rightTab !== "write"}>
-                      <LogComposer
-                        projectId={project.id}
-                        tall
-                        takenLapseIds={takenLapseIds}
-                        lapses={draftLapses}
-                        onLapsesChange={setDraftLapses}
-                        onSuccess={() => setDialog(null)}
-                      />
-                    </div>
-                    {rightTab === "lapses" && (
-                      <div className="jrnl-lapsepane">
-                        <LapsePicker
-                          expanded
-                          bare
-                          takenIds={takenLapseIds}
-                          selected={draftLapses}
-                          onSelect={setDraftLapses}
-                        />
-                      </div>
+                    {project.journalClosed ? (
+                      <p className="jrnl-empty">
+                        This project was approved, so its build log is closed. The
+                        entries above are the final record.
+                      </p>
+                    ) : (
+                      <>
+                        <div hidden={rightTab !== "write"}>
+                          <LogComposer
+                            projectId={project.id}
+                            tall
+                            takenLapseIds={takenLapseIds}
+                            lapses={draftLapses}
+                            onLapsesChange={setDraftLapses}
+                            onSuccess={() => setDialog(null)}
+                          />
+                        </div>
+                        {rightTab === "lapses" && (
+                          <div className="jrnl-lapsepane">
+                            <LapsePicker
+                              expanded
+                              bare
+                              takenIds={takenLapseIds}
+                              selected={draftLapses}
+                              onSelect={setDraftLapses}
+                            />
+                          </div>
+                        )}
+                      </>
                     )}
                   </section>
                   </div>

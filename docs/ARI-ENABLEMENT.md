@@ -516,7 +516,7 @@ After the flag deploy:
       (`node_modules/@hackclub/ari/docs/api.md:22`). Expect a queued or
       processing phase.
 - [ ] Only once a maker submits again: the confirmation they see reads
-      `Submitted. Ari is now reviewing your project.`
+      `Submitted. Your project is out for review.`
       (`app/actions/submissions.ts:213-215`) rather than
       `Submitted. Your project is now in the gallery.`
 - [ ] Watch the next hourly run of the Ari Sync workflow. It should log

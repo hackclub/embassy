@@ -227,8 +227,7 @@ function ComposerForm({
 
         {error && (
           <p role="alert" className="jrnl-error">
-            <span aria-hidden="true">▲</span>
-            <span>{error}</span>
+            {error}
           </p>
         )}
       </form>

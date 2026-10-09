@@ -294,7 +294,7 @@ rejection is retried once without the journals, with the reason written into
 | "Saved, but it hasn't gone out for review yet [dash] nothing is lost. Try again from your project card in a moment." | dialog, and persists as `ariSendError` |
 | "Couldn't submit. Check your connection and try again." | dialog, thrown client-side |
 | "Submitted and queued. An admin is reviewing this project, so it hasn't been forwarded for review yet." | receipt |
-| "Submitted. Ari is now reviewing your project." | receipt |
+| "Submitted. Your project is out for review." | receipt |
 | "Submitted. Your project is now in the gallery." | receipt, Ari disabled |
 
 **A defect in one of those strings.** The Ari hand-off refusal tells the maker

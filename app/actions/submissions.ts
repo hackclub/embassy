@@ -238,7 +238,7 @@ export async function submitProjectAction(
   revalidatePath("/me/leaderboard");
   return {
     ok: ariOn
-      ? "Submitted. Ari is now reviewing your project."
+      ? "Submitted. Your project is out for review."
       : "Submitted. Your project is now in the gallery.",
   };
 }

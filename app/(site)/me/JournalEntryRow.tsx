@@ -15,7 +15,7 @@ export type LogEntry = {
   content: string;
   entryDate: string;
   projectId: string | null;
-  project: { id: string; title: string } | null;
+  project: { id: string; title: string; approved: boolean } | null;
   imageUrls: string[];
   lapseIds: string[];
   lapseEvidence: LapseEvidenceItem[];
@@ -65,14 +65,16 @@ export default function JournalEntryRow({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setEditing((e) => !e)}
-          >
-            {editing ? "cancel" : "edit"}
-          </Button>
+          {!entry.project?.approved && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setEditing((e) => !e)}
+            >
+              {editing ? "cancel" : "edit"}
+            </Button>
+          )}
           <form
             action={async (formData) => {
               if (!window.confirm("Delete this journal entry?")) return;

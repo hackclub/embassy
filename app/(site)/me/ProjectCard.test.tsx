@@ -30,6 +30,7 @@ function project(over: Partial<ProjectCardData> = {}): ProjectCardData {
     creditsAwarded: null,
     ariDecision: null,
     unifiedError: null,
+    journalClosed: false,
     journalEntries: [],
     ...over,
   };
@@ -579,10 +580,10 @@ describe("the submit receipt", () => {
   });
 
   it("prints in the submit dialog, at the size the action was taken at", () => {
-    const html = renderToStaticMarkup(<SubmitReceipt ok="Submitted. Ari is now reviewing your project." />);
+    const html = renderToStaticMarkup(<SubmitReceipt ok="Submitted. Your project is out for review." />);
     expect(html).toContain("boarding-submitted");
     expect(html).toContain("Submitted");
-    expect(html).toContain("Ari is now reviewing your project.");
+    expect(html).toContain("out for review");
   });
 });
 

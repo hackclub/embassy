@@ -24,13 +24,31 @@ export default async function JournalPage() {
         lapseIds: true,
         lapseEvidence: true,
         capturedSeconds: true,
-        project: { select: { id: true, title: true } },
+        project: {
+          select: {
+            id: true,
+            title: true,
+            submissions: {
+              where: { status: "ACCEPTED" },
+              select: { id: true },
+              take: 1,
+            },
+          },
+        },
       },
     }),
     prisma.project.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        submissions: {
+          where: { status: "ACCEPTED" },
+          select: { id: true },
+          take: 1,
+        },
+      },
     }),
     prisma.user.findUnique({
       where: { id: user.id },
@@ -44,7 +62,13 @@ export default async function JournalPage() {
     content: e.content,
     entryDate: e.entryDate.toISOString(),
     projectId: e.projectId,
-    project: e.project ? { id: e.project.id, title: e.project.title } : null,
+    project: e.project
+      ? {
+          id: e.project.id,
+          title: e.project.title,
+          approved: e.project.submissions.length > 0,
+        }
+      : null,
     imageUrls: e.imageUrls,
     lapseIds: e.lapseIds,
     lapseEvidence: asLapseEvidence(e.lapseEvidence),
@@ -54,6 +78,11 @@ export default async function JournalPage() {
   const lapseConnected = Boolean(dbUser?.lapseUid);
   const lapseAvailable = isLapseConfigured();
   const allAttachedLapseIds = entryData.flatMap((e) => e.lapseIds);
+  // An approved project's build log is closed, so it is not offered as a
+  // destination for a new entry or for moving an old one.
+  const openProjects = projects
+    .filter((p) => p.submissions.length === 0)
+    .map(({ id, title }) => ({ id, title }));
 
   return (
     <>
@@ -126,9 +155,21 @@ export default async function JournalPage() {
               </p>
             </div>
           )}
-          <div className="mb-6">
-            <LogComposer projects={projects} takenLapseIds={allAttachedLapseIds} />
-          </div>
+          {openProjects.length === 0 ? (
+            <div className="mb-6 border-l-4 border-govuk-grey-4 bg-govuk-grey-1 px-4 py-5">
+              <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black">
+                Every project is approved
+              </p>
+              <p className="mt-1 text-sm text-govuk-black">
+                Approved projects have closed build logs, so their entries are
+                final. Start a new project to keep journalling.
+              </p>
+            </div>
+          ) : (
+            <div className="mb-6">
+              <LogComposer projects={openProjects} takenLapseIds={allAttachedLapseIds} />
+            </div>
+          )}
           {entryData.length === 0 ? (
             <p className="jrnl-empty">
               No entries yet. Write one above to start your streak.
@@ -139,7 +180,7 @@ export default async function JournalPage() {
                 <JournalEntryRow
                   key={entry.id}
                   entry={entry}
-                  projects={projects}
+                  projects={openProjects}
                   takenLapseIds={allAttachedLapseIds.filter(
                     (id) => !entry.lapseIds.includes(id),
                   )}

@@ -462,9 +462,22 @@ async function createJournalData(formData: FormData) {
       id: parsed.data.projectId,
       userId: (await getCurrentUserWithRole())?.id,
     },
-    select: { id: true },
+    select: {
+      id: true,
+      submissions: {
+        where: { status: "ACCEPTED" },
+        select: { id: true },
+        take: 1,
+      },
+    },
   });
   if (!project) return { error: "Project not found." } as const;
+  if (project.submissions.length > 0) {
+    return {
+      error:
+        "This project has been approved, so its build log is closed. The entries you already wrote are the final record.",
+    } as const;
+  }
   return {
     data: {
       projectId: project.id,
@@ -568,9 +581,22 @@ export async function updateJournalAction(
 
   const project = await prisma.project.findFirst({
     where: { id: parsed.data.projectId, userId: user.id },
-    select: { id: true },
+    select: {
+      id: true,
+      submissions: {
+        where: { status: "ACCEPTED" },
+        select: { id: true },
+        take: 1,
+      },
+    },
   });
   if (!project) return { error: "Project not found." };
+  if (project.submissions.length > 0) {
+    return {
+      error:
+        "This project has been approved, so its build log is closed. Edits would rewrite the hours the project was credited.",
+    };
+  }
 
   const { evidence, resolvedAll } = await resolveLapseEvidence(user.id, parsed.data.lapseIds);
 
