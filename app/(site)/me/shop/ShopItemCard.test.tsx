@@ -20,8 +20,10 @@ function item(over: Partial<ShopItem> = {}): ShopItem {
   };
 }
 
-const card = (i: ShopItem, balance = 100) =>
-  renderToStaticMarkup(<ShopItemCard item={i} balance={balance} address={null} />);
+const card = (i: ShopItem, balance = 100, selfHosted = false) =>
+  renderToStaticMarkup(
+    <ShopItemCard item={i} balance={balance} address={null} selfHosted={selfHosted} />,
+  );
 
 describe("the currency is called stamps", () => {
   it("uses the singular for one and the plural for anything else", () => {
@@ -156,5 +158,28 @@ describe("buyBlocker", () => {
       visible: null,
       spoken: null,
     });
+  });
+});
+describe("a self-hosted sticker image", () => {
+  const url =
+    "https://embassy.hackclub.com/api/images/shop/cmuvzy24g0003019e9g30g8r0/b666fcabf5dc4121972c7b006cc05e65.webp";
+
+  it("bypasses the image optimizer, which would fetch our own hostname back", () => {
+    const html = card(item({ imageUrl: url }), 100, true);
+    expect(html).toContain(`src="${url}"`);
+    expect(html).not.toContain("/_next/image");
+    expect(html).not.toContain("url=https");
+  });
+
+  it("leaves the optimizer in place for an image on another host", () => {
+    const html = card(item({ imageUrl: "https://img.example.com/shop/u1/a.webp" }), 100, false);
+    expect(html).toContain("/_next/image");
+    expect(html).not.toContain(`src="https://img.example.com/shop/u1/a.webp"`);
+  });
+
+  it("keeps the dimensions next/image needs for the layout box", () => {
+    const html = card(item({ imageUrl: url }), 100, true);
+    expect(html).toContain('width="600"');
+    expect(html).toContain('height="600"');
   });
 });

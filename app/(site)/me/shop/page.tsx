@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import MeTabs from "../MeTabs";
 import ShopItemCard, { type ShopItem } from "./ShopItemCard";
+import { isSelfHostedImageUrl } from "@/lib/r2-public-url";
 import type { MakerAddress } from "./BuyItemForm";
 import { stamps } from "./stamps";
 
@@ -222,6 +223,7 @@ export default async function ShopPage({
                 item={card}
                 balance={balance}
                 address={address}
+                selfHosted={isSelfHostedImageUrl(item.imageUrl)}
               />
             );
           })}

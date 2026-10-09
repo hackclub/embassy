@@ -37,10 +37,12 @@ function StickerImage({
   name,
   imageUrl,
   dim,
+  selfHosted = false,
 }: {
   name: string;
   imageUrl: string | null;
   dim: boolean;
+  selfHosted?: boolean;
 }) {
   const frame = `flex aspect-square w-full items-center justify-center${
     dim ? " opacity-55" : ""
@@ -62,6 +64,10 @@ function StickerImage({
         width={600}
         height={600}
         draggable={false}
+        /* Self-hosted images go through the route unoptimized. Letting the
+           optimizer fetch them makes the server request its own hostname for a
+           file that is already an immutable webp. */
+        unoptimized={selfHosted}
         className={`size-full select-none object-contain [filter:${STICKER_FILTER}]`}
       />
     </div>
@@ -143,10 +149,12 @@ export function ShopItemDialogBody({
   item,
   balance,
   address,
+  selfHosted = false,
 }: {
   item: ShopItem;
   balance: number;
   address: MakerAddress | null;
+  selfHosted?: boolean;
 }) {
   const blocker = buyBlocker({ item, balance });
   return (
@@ -163,6 +171,7 @@ export function ShopItemDialogBody({
             name={item.name}
             imageUrl={item.imageUrl}
             dim={blocker.visible !== null || blocker.spoken !== null}
+            selfHosted={selfHosted}
           />
           <PriceBadge price={item.price} />
           <ItemBadges item={item} />
@@ -196,10 +205,12 @@ export default function ShopItemCard({
   item,
   balance,
   address,
+  selfHosted = false,
 }: {
   item: ShopItem;
   balance: number;
   address: MakerAddress | null;
+  selfHosted?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const blocker = buyBlocker({ item, balance });
@@ -214,7 +225,7 @@ export default function ShopItemCard({
           spoken ? ` ${spoken}` : ""
         }`}
       >
-        <StickerImage name={item.name} imageUrl={item.imageUrl} dim={blocked} />
+        <StickerImage name={item.name} imageUrl={item.imageUrl} dim={blocked} selfHosted={selfHosted} />
         <span className="text-base leading-snug font-bold text-govuk-black">
           {item.name}
         </span>
@@ -225,7 +236,12 @@ export default function ShopItemCard({
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-2xl">
-        <ShopItemDialogBody item={item} balance={balance} address={address} />
+        <ShopItemDialogBody
+          item={item}
+          balance={balance}
+          address={address}
+          selfHosted={selfHosted}
+        />
       </DialogContent>
     </Dialog>
   );
