@@ -8,6 +8,31 @@
 :root {
   color-scheme: light;
 
+  /* Motion. Four steps and three curves, so that a duration picked for a
+     hover reads differently from one picked for a dialog opening without
+     anyone having to remember which of 0.15s/0.18s/0.2s/0.22s/0.3s was which.
+     Duration says how far the eye travels; easing says who is in a hurry. */
+  --motion-micro: 90ms;   /* press feedback, anything that must feel instant */
+  --motion-small: 160ms;  /* hover, colour, most one-property changes */
+  --motion-medium: 240ms; /* dropdowns, popovers, tabs, toasts */
+  --motion-large: 320ms;  /* dialogs, drawers, anything that covers the page */
+  --motion-exit: 200ms;   /* exits run at ~60% of the enter they undo */
+
+  /* Asymmetric: accelerate hard out of rest, decelerate long into it. An
+     exit that decelerates reads as reluctance, so exits use the same curves
+     but shorter. */
+  --motion-ease-in: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-out: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  /* Emphasis only: a 3.8% overshoot that settles once, sampled from the same
+     damped-spring ODE MeTabs uses for its tab bar (zeta 0.72, omega 11). For
+     the thing that moved being the point of the motion, not for decoration. */
+  --motion-ease-spring: linear(
+    0, 0.1154, 0.348, 0.5863, 0.7787, 0.911, 0.9891,
+    1.0268, 1.0385, 1.0361, 1.0277, 1.0184, 1.0105, 1.0049,
+    1.0014, 0.9997, 0.999, 0.999, 0.9993, 0.9997, 1
+  );
+
   /* GOV.UK */
   --govuk-black: #0b0c0c;
   --govuk-white: #ffffff;
@@ -118,6 +143,20 @@
 }
 
 @theme inline {
+  /* Maps the motion tokens above onto Tailwind's namespace, so `duration-small`
+     and `ease-out` resolve to the same values as the hand-written CSS. The
+     raw tokens carry a --motion- prefix because Tailwind's own theme already
+     owns --ease-in and --ease-out, and a same-named entry here would just
+     point at itself. */
+  --transition-duration-micro: var(--motion-micro);
+  --transition-duration-small: var(--motion-small);
+  --transition-duration-medium: var(--motion-medium);
+  --transition-duration-large: var(--motion-large);
+  --ease-in: var(--motion-ease-in);
+  --ease-out: var(--motion-ease-out);
+  --ease-standard: var(--motion-ease-standard);
+  --ease-spring: var(--motion-ease-spring);
+
   --color-govuk-black: var(--govuk-black);
   --color-govuk-white: var(--govuk-white);
   --color-govuk-blue: var(--govuk-blue);
@@ -336,7 +375,7 @@ html {
   font-size: 1.25rem;
   padding: 0.6rem 1.5rem 0.4rem;
   box-shadow: 0 4px 0 var(--govuk-black);
-  transition: background 0.15s ease;
+  transition: background var(--motion-small) var(--motion-ease-standard);
 }
 .start-now:hover {
   background: #ffeb33;
@@ -765,7 +804,7 @@ details summary::marker {
   }
 }
 .fade-in {
-  animation: fadeInUp 0.4s ease-out both;
+  animation: fadeInUp var(--motion-medium) var(--motion-ease-out) both;
 }
 
 /* ---- Section divider ---- */
@@ -793,7 +832,7 @@ details summary::marker {
   padding: 0.75rem 1rem;
   margin: 0 -1rem;
   border-radius: 0;
-  transition: background 0.15s ease;
+  transition: background var(--motion-small) var(--motion-ease-standard);
   cursor: pointer;
   list-style: none;
 }
@@ -818,7 +857,7 @@ details summary::marker {
   font-weight: 700;
   font-size: 1.125rem;
   color: var(--govuk-blue);
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-small) var(--motion-ease-standard);
 }
 details[open] > summary .faq-indicator {
   transform: rotate(45deg);
@@ -836,7 +875,7 @@ details[open] > summary .faq-indicator {
   }
 }
 details[open] .faq-answer {
-  animation: faqReveal 0.25s ease-out both;
+  animation: faqReveal var(--motion-small) var(--motion-ease-out) both;
 }
 @media (prefers-reduced-motion: reduce) {
   details[open] .faq-answer {
@@ -861,7 +900,7 @@ details[open] .faq-answer {
   border: none;
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.15s ease;
+  transition: background var(--motion-small) var(--motion-ease-standard);
 }
 .govuk-button:hover {
   background: var(--govuk-green-dark);
@@ -1144,7 +1183,7 @@ details[open] .faq-answer {
     0 10px 14px rgba(0, 0, 0, 0.18);
   cursor: pointer;
   text-decoration: none;
-  transition: transform 0.1s ease;
+  transition: transform var(--motion-micro) var(--motion-ease-standard);
 }
 .btn-game:hover {
   background: var(--govuk-green-dark);
@@ -1197,7 +1236,7 @@ details[open] .faq-answer {
   justify-content: center;
   z-index: 100;
   padding: 1rem;
-  animation: popup-backdrop-in 0.18s ease-out;
+  animation: popup-backdrop-in var(--motion-small) var(--motion-ease-out);
 }
 .game-popup {
   background: #ffffff;
@@ -1210,7 +1249,7 @@ details[open] .faq-answer {
   scrollbar-width: none;
   padding: 1.5rem;
   box-shadow: 0 10px 0 0 rgba(0, 0, 0, 0.12);
-  animation: popup-in 0.2s ease-out;
+  animation: popup-in var(--motion-medium) var(--motion-ease-out);
 }
 @keyframes popup-backdrop-in {
   from {
@@ -1388,8 +1427,8 @@ details[open] .faq-answer {
      active state moves. */
   border-bottom: 0.375rem solid transparent;
   transition:
-    color 0.15s ease,
-    border-color 0.15s ease;
+    color var(--motion-small) var(--motion-ease-standard),
+    border-color var(--motion-small) var(--motion-ease-standard);
 }
 .me-tabs .pix-tab:hover,
 .me-tabs .pix-tab:focus-visible {
@@ -1439,8 +1478,8 @@ details[open] .faq-answer {
      changes width between tabs of different label lengths and overshooting that
      would look like a wobble rather than a settle. */
   transition:
-    transform 0.42s cubic-bezier(0.4, 0, 0.2, 1),
-    width 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+    transform var(--motion-large) cubic-bezier(0.4, 0, 0.2, 1),
+    width var(--motion-large) cubic-bezier(0.4, 0, 0.2, 1);
 }
 /* Until the first measured position has been painted there is nothing to travel
    from, so the transition stays off; otherwise a cold load slides the marker in
@@ -1462,7 +1501,7 @@ details[open] .faq-answer {
   pointer-events: none;
   background: var(--govuk-grey-4);
   opacity: 0;
-  animation: me-tab-trail 300ms steps(4, end) forwards;
+  animation: me-tab-trail var(--motion-medium) steps(4, end) forwards;
 }
 @keyframes me-tab-trail {
   0% {
@@ -1623,7 +1662,7 @@ details[open] .faq-answer {
   overflow-y: auto;
   padding: 24px;
   scrollbar-width: thin;
-  animation: popup-in 0.2s ease-out;
+  animation: popup-in var(--motion-medium) var(--motion-ease-out);
 }
 .gl-modal--wide {
   max-width: 48rem;
@@ -1932,8 +1971,8 @@ details[open] .faq-answer {
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--motion-small) var(--motion-ease-standard),
+    color var(--motion-small) var(--motion-ease-standard);
 }
 .gl-close:hover {
   background: rgba(255, 251, 241, 0.08);
@@ -1976,8 +2015,8 @@ details[open] .faq-answer {
   font-size: 0.9375rem;
   line-height: 1.5;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--motion-small) var(--motion-ease-standard),
+    box-shadow var(--motion-small) var(--motion-ease-standard);
 }
 .gl-textarea {
   font-family: var(--font-inconsolata), monospace;
@@ -2078,7 +2117,7 @@ details[open] .faq-answer {
   font-weight: 500;
   line-height: 1.2;
   cursor: pointer;
-  transition: filter 0.15s ease;
+  transition: filter var(--motion-small) var(--motion-ease-standard);
 }
 .gl-btn-primary:hover {
   filter: brightness(1.08);
@@ -2111,9 +2150,9 @@ details[open] .faq-answer {
   cursor: pointer;
   text-decoration: none;
   transition:
-    border-color 0.15s ease,
-    color 0.15s ease,
-    background-color 0.15s ease;
+    border-color var(--motion-small) var(--motion-ease-standard),
+    color var(--motion-small) var(--motion-ease-standard),
+    background-color var(--motion-small) var(--motion-ease-standard);
 }
 .gl-btn-ghost:hover {
   color: rgba(255, 251, 241, 0.95);
@@ -2144,8 +2183,8 @@ details[open] .faq-answer {
   cursor: pointer;
   text-decoration: none;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+    background-color var(--motion-small) var(--motion-ease-standard),
+    border-color var(--motion-small) var(--motion-ease-standard);
 }
 .gl-btn-danger:hover {
   background: rgba(255, 90, 90, 0.08);
@@ -2175,7 +2214,7 @@ details[open] .faq-answer {
   line-height: 1.2;
   cursor: pointer;
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition: color var(--motion-small) var(--motion-ease-standard);
 }
 .gl-btn-quiet:hover {
   color: rgba(255, 251, 241, 0.9);
@@ -2219,8 +2258,8 @@ details[open] .faq-answer {
   text-decoration: none;
   white-space: nowrap;
   transition:
-    color 0.15s ease,
-    background 0.15s ease;
+    color var(--motion-small) var(--motion-ease-standard),
+    background var(--motion-small) var(--motion-ease-standard);
 }
 .pix-tab:hover {
   color: var(--color-pix-ink);
@@ -2327,8 +2366,8 @@ body.menu-open .header-glider {
   background-color: currentColor;
   border-radius: 0px;
   transition:
-    transform 0.3s ease,
-    opacity 0.3s ease;
+    transform var(--motion-medium) var(--motion-ease-standard),
+    opacity var(--motion-medium) var(--motion-ease-standard);
 }
 .mobile-menu-btn[aria-expanded="true"] .mobile-menu-btn__line:nth-child(1) {
   transform: translateY(12px) rotate(45deg);
@@ -2348,8 +2387,8 @@ body.menu-open .mobile-menu-btn {
   visibility: hidden;
   transform: translateY(-100%);
   transition:
-    transform 0.7s cubic-bezier(0.12, 0.85, 0.25, 1),
-    visibility 0.7s;
+    transform var(--motion-large) cubic-bezier(0.12, 0.85, 0.25, 1),
+    visibility var(--motion-large);
 }
 .mobile-menu.is-open {
   visibility: visible;
@@ -2451,9 +2490,9 @@ body.menu-open .mobile-menu-btn {
   text-decoration: none;
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+    color var(--motion-small) var(--motion-ease-standard),
+    background-color var(--motion-small) var(--motion-ease-standard),
+    border-color var(--motion-small) var(--motion-ease-standard);
 }
 .pix-action--yellow {
   color: var(--color-pix-yellow);
@@ -2912,7 +2951,7 @@ body.menu-open .mobile-menu-btn {
   border: 3px solid rgba(255, 251, 241, 0.12);
   border-radius: 0;
   box-sizing: border-box;
-  transition: border-color 0.2s ease;
+  transition: border-color var(--motion-small) var(--motion-ease-standard);
 }
 @media (hover: hover) {
   .photo-collage__piece:hover {
@@ -2974,7 +3013,7 @@ body.menu-open .mobile-menu-btn {
   inset: 0;
   filter: url(#ph-dither-bw);
   opacity: 1;
-  transition: opacity 0.22s ease-out;
+  transition: opacity var(--motion-small) var(--motion-ease-out);
   will-change: opacity;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -2993,7 +3032,7 @@ body.menu-open .mobile-menu-btn {
   box-shadow:
     0 16px 30px rgba(0, 0, 0, 0.42),
     0 4px 10px rgba(0, 0, 0, 0.3);
-  transition: box-shadow 0.22s ease-out;
+  transition: box-shadow var(--motion-small) var(--motion-ease-out);
 }
 .photo-collage--desktop .dphoto__layer--color {
   height: auto;
@@ -3184,7 +3223,7 @@ body.menu-open .mobile-menu-btn {
   max-width: 240px;
   opacity: 0;
   transform: translateY(4px);
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity var(--motion-small) var(--motion-ease-standard), transform var(--motion-small) var(--motion-ease-standard);
 }
 .photo-caption.is-visible {
   opacity: 1;
@@ -3240,7 +3279,7 @@ body.menu-open .mobile-menu-btn {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--motion-small) var(--motion-ease-standard);
 }
 .logo-grid-cell:hover .logo-grid-img--brand,
 .logo-grid-cell:focus-visible .logo-grid-img--brand {
@@ -4034,7 +4073,7 @@ body.menu-open .mobile-menu-btn {
   padding: 10px 20px;
   cursor: pointer;
   box-shadow: 3px 3px 0 rgba(0, 107, 63, 0.9);
-  transition: transform 0.05s ease, box-shadow 0.05s ease;
+  transition: transform var(--motion-micro) var(--motion-ease-standard), box-shadow var(--motion-micro) var(--motion-ease-standard);
 }
 .jrnl-submit:hover:not(:disabled) {
   transform: translate(-1px, -1px);

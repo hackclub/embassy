@@ -265,7 +265,9 @@
       100% 51% no-repeat;
   color: var(--ticket-text);
   transform-origin: bottom left;
-  transition: transform 180ms ease-out, filter 180ms ease-out, opacity 180ms ease-out;
+  transition: transform var(--motion-small) var(--motion-ease-out),
+    filter var(--motion-small) var(--motion-ease-out),
+    opacity var(--motion-small) var(--motion-ease-out);
 }
 .boarding-stub[data-cutting="true"] .boarding-stub-paper {
   transform: none;
@@ -340,7 +342,7 @@
   transform: rotate(90deg);
 }
 .boarding-stub[data-torn="true"] .boarding-stub-paper {
-  animation: boarding-stub-detach 420ms cubic-bezier(0.4, 0, 0.8, 0.5) forwards;
+  animation: boarding-stub-detach var(--motion-large) cubic-bezier(0.4, 0, 0.8, 0.5) forwards;
   pointer-events: none;
 }
 @keyframes boarding-stub-detach {
