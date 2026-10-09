@@ -236,7 +236,7 @@ than failing every such request closed.
 `lib/image-upload-handler.ts`, and also refuses `Sec-Fetch-Site: cross-site`.
 Because `request.url` is `AUTH_URL`-derived, that comparison names the internal
 origin rather than the public one, so behind the proxy it is stricter than the
-other four rather than looser. What covers it today is the session gate in
+other three rather than looser. What covers it today is the session gate in
 `proxy.ts`: `/api/uploads` is not a public path and starts with `/api/`, so an
 unauthenticated caller never reaches the handler. `docs/FINDINGS.md` records this
 as a latent inconsistency worth closing if the proxy gate ever changes.

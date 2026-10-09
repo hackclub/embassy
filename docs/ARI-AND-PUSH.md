@@ -70,9 +70,8 @@ Built in `lib/ari.ts`:
   links. Renaming a Hackatime project after submitting must not silently change
   what was claimed for the award.
 - `shipped_at` is `Submission.createdAt`.
-- `meta`: `note_for_reviewer` and `ai_declaration` truncated to 500 chars,
-  `lapse_links` (up to 50, taken oldest-first), and `journals_note` when
-  anything was dropped.
+- `meta`: `note_for_reviewer` and `ai_declaration` truncated to 500 chars, and
+  `journals_note` when anything was dropped.
 
 ### The `evidence` list
 
@@ -223,13 +222,13 @@ both nullable, both written from the review event:
 | `ariTechnicalFeatures` | `review.justification.technical_features` | The reviewer's own words for `Justification - Specific Technical Features`, the column the Unified push used to leave empty and now refuses to leave empty. |
 | `ariHackatimeProjects` | `review.justification.hackatime_projects` | The reviewer's reading of which Hackatime projects back the award. The reviewer's line is preferred over ours, because the reviewer's line is evidence rather than a derivation. Ours, since the per-project ranges landed, is the same shape the base asks for, so the preference is now a choice between two readings of the same work rather than between a good value and a bare name list. |
 
-The other eight keys in that block (`hackatime_user_id`, `lapse_links`,
+The other seven keys in that block (`hackatime_user_id`,
 `deflation_reason`, `time_evidence`, `supporting_evidence`, `hours_reasoning`,
 `additional_justification`, `unified_db_record`) are not stored. Nothing reads
 them, and a column nobody reads is a schema promise nobody made. Ari's
-`hackatime_user_id` duplicates a value we already require, `lapse_links`
-duplicates the journals, and `deflation_reason` is read straight off the event
-into the deflation audit detail.
+`hackatime_user_id` duplicates a value we already require, and
+`deflation_reason` is read straight off the event into the deflation audit
+detail.
 
 **Recorded on every event that carries a decision**, including an approval for an
 already-settled submission and an approval refused for carrying no hours. Both of
@@ -570,7 +569,6 @@ a cell a human filled in downstream), `City`, `State / Province`,
 `ZIP / Postal Code`, `Country`, `Code URL`, `Playable URL`, `Description`,
 `Screenshot` (url plus filename), `Justification - Hackatime Project Name(s) +
 Date Range(s)`, `Justification - Submitter Hackatime ID`,
-`Justification - Lapse Links, comma-separated`,
 `Justification - Specific Technical Features`, and `GitHub Username` plus
 `How did you hear about this?` when we have them.
 
@@ -716,7 +714,7 @@ distinguishable and each one observable.
 
 **Encrypted:**
 
-- `User.hackatimeTokenEncrypted` and `User.lapseTokenEncrypted`.
+- `User.hackatimeTokenEncrypted`.
 - The `PassportRecipient` block: `addressLine1`, `addressLine2`, `city`,
   `stateProvince`, `postalCode`, `country`, `dateOfBirth`, `emergencyContact`,
   and the recipient tokens.
@@ -735,7 +733,7 @@ smaller known risk (OPEN_QUESTIONS Q13).
 
 **The read path** decrypts at three places: the fulfilment queue (the address
 block), the recipient token page (the `PassportRecipient` fields), and the Unified
-push (the eight `User` fields). Hackatime and Lapse tokens decrypt at their own
+push (the eight `User` fields). Hackatime tokens decrypt at their own
 call sites.
 
 A field that fails to decrypt is **nulled** and logged

@@ -573,16 +573,13 @@ reviewers. We cannot prevent that and should not try. What we could do is
 scrub, and there is no scrub. Low likelihood, real path, and entirely outside our
 control once written.
 
-**Unlisted lapse links go to two third parties.** `lapseLinksFromJournals`
-(`lib/lapse-links.ts:4-26`) emits `playbackUrl` from `lapseEvidence` verbatim,
-or synthesises `https://lapse.hackclub.com/timelapse/<id>`. Those links are
-written to the ops Airtable table (`lib/unified.ts:418-421`) and into the Ari
-payload (`lib/ari.ts:220`). R7 is that "unlisted lapses should only be seen by
-ysws staff, not the public". Grepping the tree for `unlisted`, `isPublic` and
-`visibility` across `.ts` returns nothing in the Lapse path. There is no field on
-the evidence we read that says whether a lapse is unlisted, so the code cannot
-make the distinction, but it also does not try and nothing records that it was
-asked to.
+**Unlisted lapse links went to two third parties.** `lapseLinksFromJournals`
+emitted `playbackUrl` from `JournalEntry.lapseEvidence` verbatim, or synthesised
+`https://lapse.hackclub.com/timelapse/<id>`. Those links were written to the ops
+Airtable table and into the Ari payload. The whole path is gone now
+(20261010000000_drop_lapse drops `lapseEvidence` and deletes
+`lib/lapse-links.ts`), so nothing on a submission exports a lapse link any more.
+R7 is satisfied by removal, not by a visibility check.
 
 **The passport recipient mirror exports city and country in cleartext.**
 `lib/airtable-sync.ts:453-475` mirrors `PassportRecipient.email`, `.name`,
@@ -733,9 +730,6 @@ cannot work out why.
 - **Whether the mirror base's automation still forwards to the bridge server.**
   CONTEXT.md says the bridge is gone from this repo. Finding 11's recipient row
   depends on which base it is and where that base goes.
-- **Whether an unlisted lapse can be distinguished from a listed one** in
-  `lapseEvidence`. There is no field for it in what we read, so I could not
-  assess R7 compliance, only the absence of an attempt.
 - **Whether Airtable's PATCH semantics leave omitted fields alone**, which is
   what finding 4's last paragraph assumes. A PATCH normally updates only the keys
   present, so `Address (Line 2)`, the `Justification - ...` fields, `GitHub

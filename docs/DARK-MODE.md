@@ -281,7 +281,6 @@ judgement call per component, it is one declaration:
 | --- | --- |
 | `.boarding-pass` | the ticket, in `app/(site)/me/boarding-pass.css` |
 | `.jrnl-sheet` | the journal composer page |
-| `.jrnl-lapse-panel` | the lapse picker inside it |
 | `.gl-modal--journal` | the journal dialog, "the paper sheet IS the popup" |
 | `.gl-modal--ticket` | the project receipt, "the receipt's own ink-on-paper treatment" |
 | `.pix-artifact` | the polaroid mat |

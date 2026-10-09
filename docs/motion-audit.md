@@ -61,12 +61,11 @@ Seven, in priority order:
 1. `app/(site)/me/ProjectCard.tsx:390-425` — Delete project. No `pending`, no
    `disabled`. Double-click is a double-delete.
 2. `app/(site)/me/JournalEntryRow.tsx:76-92` — Delete journal entry. Same.
-3. `app/(site)/me/journal/page.tsx:95-101` — Disconnect Lapse, a native POST.
-4. `app/(site)/recipient/[token]/_components/RecipientStep.tsx:128` — the review
+3. `app/(site)/recipient/[token]/_components/RecipientStep.tsx:128` — the review
    submit's `disabled={state?.pending}` is dead code; the caller passes
    `{ error }` only (`:602`). The button never disables and double-submit is
    live.
-5. `RecipientStep.tsx:229-242` plus five Skip buttons — `pending` is never set.
+4. `RecipientStep.tsx:229-242` plus five Skip buttons — `pending` is never set.
 6. `app/(site)/me/MessageEnvelope.tsx:112-126` — "Edit your project".
 7. `NewProjectButton.tsx:14-18` — `router.push('/me?ship=1')` unawaited, no
    `useTransition`.

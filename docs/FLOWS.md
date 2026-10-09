@@ -42,15 +42,9 @@ projects". Linked, no button. The return lands on `?hackatime=<status>` and
 - `linked`: "Hackatime linked", "Your credits are ready to spend in the shop."
 - `unlinked`: "Hackatime unlinked", "Your Hackatime account has been disconnected."
 - anything else: no banner, because `?hackatime` other than those two falls
-  through the Hackatime-specific branches and only Lapse's catch-all is
-  checked separately.
+  through the Hackatime-specific branches.
 
-Lapse is linked from `/me/journal` ("Connect Lapse") and reports through
-`?lapse=<status>`, which `lapseNotice()` turns into a sentence. Every value
-needs one, or a failed link reads as a no-op: `denied`, `state_mismatch`,
-`token_error`, `already_linked`, `unconfigured`, and a default.
-
-Both OAuth callbacks are documented in `docs/API.md`: the state cookie binds the
+The OAuth callback is documented in `docs/API.md`: the state cookie binds the
 user id, the cookie has a 10 minute TTL, and a refusal is logged to a durable
 store.
 
@@ -131,24 +125,8 @@ The composer is a sheet with a write/preview tab pair. Submit is disabled until
 the trimmed body reaches 10 characters, and the counter reads "10 characters
 min", then "N more to log", then "N characters".
 
-An entry is `title` (max 120), `content` (required, min 10), `entryDate`, up to
-4 images ("Attach at most 4 images") and up to 8 lapses ("Attach at most 8
-lapses").
-
-**Lapses.** `LapsePicker` pages `/api/lapse/timelapses` and normalises the HTTP
-status away from the message: a 401 or a `link_required` body reads "Link Lapse
-to browse your timelapses.", a 503 or an `unconfigured` body reads "Lapse linking
-is not set up in this environment yet [dash] attach a lapse once the keys are
-configured.", and an empty list reads "No published lapses yet [dash] record one
-in Lapse, then come back." A lapse already attached to another journal renders
-disabled with the label "attached elsewhere", so the maker can see it exists
-without double-claiming it. Eight is the ceiling in both the picker and the zod
-schema.
-
-**Attachments freeze.** `resolveLapseEvidence` resolves ids into `lapseEvidence`
-at save time and keeps the real titles. An id that cannot be resolved (Lapse was
-down while saving) stays as a plain chip, so saving an edit cannot silently drop
-it.
+An entry is `title` (max 120), `content` (required, min 10), `entryDate` and up
+to 4 images ("Attach at most 4 images").
 
 **Hours.** `saveJournalWithTime` claims Hackatime time, and the delta rule in
 `lib/journal-time.test.ts` is the whole of it: the first entry for a project
@@ -267,7 +245,7 @@ before sending.").
   attached, with `journals` alongside
 - `shipped_at`
 - `meta`: `note_for_reviewer` and `ai_declaration` each sliced to 500, plus
-  `lapse_links` and `journals_note` when they exist
+  `journals_note` when it exists
 - on an update, `is_update: true` and a fixed `update_message`
 
 Two behaviours worth knowing. `program_hours` is our snapshot capped at 1000 and

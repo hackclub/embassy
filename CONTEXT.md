@@ -17,8 +17,8 @@ source and a confidence level.
 
 Flow, end to end:
 
-1. A maker signs in with Hack Club ID (HCA), links Hackatime + Lapse.
-2. They track hours, keep a build journal (Lapse timelapses attached as evidence).
+1. A maker signs in with Hack Club ID (HCA) and links Hackatime.
+2. They track hours and keep a build journal.
 3. They tear the stub off a project ticket and submit.
 4. Submission is snapshotted against an immutable Hackatime source triple, then
    handed to **Ari** (`ari.hackclub.com`), which reviews out-of-band.

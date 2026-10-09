@@ -48,8 +48,8 @@ the opposite conclusion.
   (`app/actions/me.ts:802-808`) writes the expiry by hand rather than through
   `storeRecipientToken` for a documented reason.
 - **`PII_ENCRYPTION_KEY` is required when PII is in use.**
-  `lib/env.ts:224-232` fails startup if it is missing while
-  `FEATURE_RECIPIENT` is on or a Hackatime or Lapse client id is present.
+  `lib/env.ts` fails startup if it is missing while
+  `FEATURE_RECIPIENT` is on or a Hackatime client id is present.
   Previous finding 1.5's "optional key" half is fixed. The silent-plaintext half
   is not; see finding 5.
 - **The dev bypass no longer trusts a client header.**
@@ -59,9 +59,10 @@ the opposite conclusion.
 - **`set-superadmin.ts` requires `--email` and `--yes`,** refuses to run against
   `NODE_ENV=production` without `FORCE_SUPERADMIN=1`, prints the resolved
   target, and writes a `ROLE_CHANGED` audit row. Previous finding 2.5 is fixed.
-- **The Lapse callback now binds identity.** `app/api/lapse/callback/route.ts:73-78`
-  compares the Slack id on both sides and fails closed when either is empty.
-  Previous finding 2.6 is fixed.
+- **The Lapse callback bound identity before it was removed.**
+  `app/api/lapse/callback/route.ts` compared the Slack id on both sides and
+  failed closed when either was empty. The route and the Lapse link are gone
+  now (20261010000000_drop_lapse), so finding 2.6 is retired rather than fixed.
 - **Session revocation is real.** `auth.ts:111-152` puts a per-session `jti` in a
   Redis denylist on sign-out, and `auth.ts:292-295` returns `null` for a revoked
   one. Previous finding 2.7's "no server-side revocation" is fixed. See
