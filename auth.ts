@@ -9,7 +9,7 @@ import { redis } from "@/lib/redis";
 import { auditLog } from "@/lib/audit";
 import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
-import { encryptIfPlaintext } from "@/lib/encryption";
+import { encryptIfPlaintext, encryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 
 /**
  * Minimal Auth.js adapter over the Prisma 7 client.
@@ -615,7 +615,10 @@ const authResult = NextAuth({
         const emailVerified = p.email_verified === true;
         if (emailVerified) data.emailVerified = new Date();
         if (Object.keys(data).length === 0) return;
-        await prisma.user.update({ where: { id: user.id }, data });
+        await prisma.user.update({
+          where: { id: user.id },
+          data: await encryptPIIFields(data, USER_PII_FIELDS),
+        });
       } catch (e) {
         authLogger.warn(
           { userId: user.id, err: e instanceof Error ? e.message : String(e) },
