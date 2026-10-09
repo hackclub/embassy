@@ -22,6 +22,9 @@ function submission(over: Partial<AttentionSubmission> = {}): AttentionSubmissio
     ariApprovedHours: null,
     ariDecision: null,
     ariSendError: null,
+    ariFraudVerdict: null,
+    ariFraudTrustScore: null,
+    ariFraudCheckedAt: null,
     unifiedAirtableRecordId: null,
     unifiedError: null,
     unifiedSentAt: null,
@@ -313,6 +316,106 @@ describe("a failed Ari forward", () => {
     expect(idsOf(detectAttention(input({ submissions: [submission()] })))).not.toContain(
       "ari-send-failure",
     );
+  });
+});
+
+describe("a failed Ari fraud check", () => {
+  const failed = (over: Partial<AttentionSubmission> = {}) =>
+    submission({
+      id: "sub-fraud",
+      ariFraudVerdict: "failed",
+      ariFraudTrustScore: 0.2,
+      ariFraudCheckedAt: NOW,
+      ...over,
+    });
+
+  it("is urgent, because credits are involved and nobody has decided", () => {
+    const f = finding(
+      detectAttention(input({ submissions: [failed({ creditsAwarded: 40 })] })),
+      "ari-fraud-failed",
+    );
+    expect(f.count).toBe(1);
+    expect(f.severity).toBe("urgent");
+  });
+
+  it("fires on a verdict of failed whether or not credits were paid", () => {
+    expect(idsOf(detectAttention(input({ submissions: [failed()] })))).toContain(
+      "ari-fraud-failed",
+    );
+    expect(
+      idsOf(
+        detectAttention(
+          input({ submissions: [failed({ status: "ACCEPTED", creditsAwarded: 40 })] }),
+        ),
+      ),
+    ).toContain("ari-fraud-failed");
+  });
+
+  it("says which of the two situations each one is in", () => {
+    const result = detectAttention(
+      input({
+        submissions: [
+          failed({ id: "paid", status: "ACCEPTED", creditsAwarded: 40, ariFraudTrustScore: 0.1 }),
+          failed({ id: "unpaid", ariFraudTrustScore: 0.4 }),
+        ],
+      }),
+    );
+    const detail = finding(result, "ari-fraud-failed").detail;
+    expect(detail).toContain("1 has already paid credits");
+    expect(detail).toContain("1 has not been paid yet");
+  });
+
+  it("flags a verdict Ari gave no trust score behind", () => {
+    const detail = finding(
+      detectAttention(input({ submissions: [failed({ ariFraudTrustScore: null })] })),
+      "ari-fraud-failed",
+    ).detail;
+    expect(detail).toContain("1 carries no trust score");
+  });
+
+  it("treats a null trust score as missing rather than as zero", () => {
+    const f = finding(
+      detectAttention(input({ submissions: [failed({ ariFraudTrustScore: null })] })),
+      "ari-fraud-failed",
+    );
+    expect(f.count).toBe(1);
+  });
+
+  it("stays quiet on a passed verdict, which is not a finding", () => {
+    expect(
+      idsOf(
+        detectAttention(input({ submissions: [failed({ ariFraudVerdict: "passed" })] })),
+      ),
+    ).not.toContain("ari-fraud-failed");
+  });
+
+  it("stays quiet on a submission Ari never ran a check on", () => {
+    expect(idsOf(detectAttention(input({ submissions: [submission()] })))).not.toContain(
+      "ari-fraud-failed",
+    );
+  });
+
+  it("counts each submission once, not once per check", () => {
+    const f = finding(
+      detectAttention(input({ submissions: [failed(), failed({ id: "other" })] })),
+      "ari-fraud-failed",
+    );
+    expect(f.count).toBe(2);
+  });
+
+  it("links to the one project when there is only one", () => {
+    const f = finding(
+      detectAttention(input({ submissions: [failed({ projectId: "proj-x" })] })),
+      "ari-fraud-failed",
+    );
+    expect(f.href).toBe("/admin/projects/proj-x");
+  });
+
+  it("never puts the trust score or a justification in the output", () => {
+    const result = detectAttention(
+      input({ submissions: [failed({ ariFraudTrustScore: 0.2 })] }),
+    );
+    expect(JSON.stringify(result)).not.toContain("justification");
   });
 });
 

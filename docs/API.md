@@ -292,8 +292,14 @@ so a maker can go into debt. Then status returns to `SUBMITTED` and
 the reason rather than reopened, and the audit action becomes
 `SUBMISSION_REQUEUE_QUARANTINED`.
 
-**`ship.updated` and `review.fraud`** only bump `ariLastSyncAt`. A fraud check
-that failed logs a warning.
+**`ship.updated`** only bumps `ariLastSyncAt`.
+
+**`review.fraud`** records the verdict on the submission
+(`ariFraudVerdict`, `ariFraudTrustScore`, `ariFraudChecks`,
+`ariFraudCheckedAt`). A `failed` verdict additionally logs at error level and
+returns a `SUBMISSION_FRAUD_FAILED` audit payload, which puts it on the admin
+attention panel. It never awards, reverses or changes the status of anything.
+See `docs/ARI-FRAUD.md` for why.
 
 An `unknown` event name, which is how the SDK surfaces anything Ari adds
 later, is acked with a warning.

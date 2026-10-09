@@ -686,6 +686,19 @@ sees it in the panel, the fraud signal is lost. This is an alerting gap.
 `review.approved` does at `:72-90`, with the verdict in `afterValue`. One
 return value, no new mechanism.
 
+**Status: fixed, 2026-10-09.** The branch now records the verdict on the
+submission, returns a `SUBMISSION_FRAUD_FAILED` audit payload for a failed
+verdict, and logs at `error` rather than `warn`. A failed verdict also raises
+`ari-fraud-failed` on the admin attention panel and shows on the admin project
+page, so it no longer depends on someone tailing stdout. The prescribed fix
+grew slightly beyond "one return value" only because a stored verdict is
+useless without somewhere to read it.
+
+It still moves no money, deliberately. Ari runs the fraud check *before*
+reviewers, so a failed verdict can arrive before credits were ever awarded on
+that submission, and auto-reversing would take back credits from a maker who
+was never paid. `docs/ARI-FRAUD.md` has the reasoning.
+
 ---
 
 ## Rate limiting: what still lacks it

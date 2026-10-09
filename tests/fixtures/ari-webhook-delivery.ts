@@ -239,6 +239,10 @@ function seed(overrides: Row = {}): Submission {
     ariApprovedHours: null,
     ariTechnicalFeatures: null,
     ariHackatimeProjects: null,
+    ariFraudVerdict: null,
+    ariFraudTrustScore: null,
+    ariFraudChecks: null,
+    ariFraudCheckedAt: null,
     reviewedById: null,
     reviewedAt: null,
     reviewReason: null,
@@ -316,7 +320,18 @@ function shipUpdated(deliveryId: string): Promise<Response> {
   });
 }
 
-function fraud(deliveryId: string, verdict: "passed" | "failed"): Promise<Response> {
+function fraud(
+  deliveryId: string,
+  verdict: "passed" | "failed",
+  checks: Row[] = [
+    {
+      email: MAKER.email,
+      slack_id: MAKER.slackId,
+      trust_score: 10,
+      justification: null,
+    },
+  ],
+): Promise<Response> {
   return post(deliveryId, {
     event: "review.fraud",
     decision: null,
@@ -329,7 +344,7 @@ function fraud(deliveryId: string, verdict: "passed" | "failed"): Promise<Respon
     },
     collaborators: [],
     review: review(),
-    fraud: { verdict, email: MAKER.email, slack_id: MAKER.slackId, trust_score: 10, checks: [], justification: null },
+    fraud: { verdict, checks },
   });
 }
 
@@ -540,20 +555,84 @@ await check("a reset our accounting refuses is quarantined with the reason", asy
   assert.deepEqual(auditActions(), ["SUBMISSION_REQUEUE_QUARANTINED"]);
 });
 
-await check("a ship update and a failed fraud check touch nothing but the sync stamp", async () => {
+await check("a ship update touches nothing but the sync stamp", async () => {
   const row = seed();
   const updated = await shipUpdated("ship-updated");
   assert.equal(updated.status, 204);
   assert.equal(row.status, "SUBMITTED");
-  assert.ok(row.ariLastSyncAt instanceof Date);
-
-  const frauded = await fraud("fraud-failed", "failed");
-  assert.equal(frauded.status, 204);
   assert.equal(row.creditsAwarded, null);
-  const [entry] = logFor("warn", "fraud check failed");
-  assert.ok(entry, "a failed fraud check left no warning");
+  assert.ok(row.ariLastSyncAt instanceof Date);
+  assert.deepEqual(auditActions(), []);
+  assert.deepEqual([...deliveries], ["ship-updated"]);
+});
+
+await check("a failed fraud check is recorded and audited but moves no money", async () => {
+  const row = seed();
+  balance = 0;
+
+  const response = await fraud("fraud-failed", "failed");
+  assert.equal(response.status, 204);
+
+  assert.equal(row.ariFraudVerdict, "failed");
+  assert.equal(row.ariFraudTrustScore, 10);
+  assert.ok(row.ariFraudCheckedAt instanceof Date);
+  assert.deepEqual(row.ariFraudChecks, [
+    { slack_id: MAKER.slackId, trust_score: 10, justification: null },
+  ]);
+
+  assert.equal(row.creditsAwarded, null, "a failed fraud check must not award anything");
+  assert.equal(row.status, "SUBMITTED", "a failed fraud check must not change the status");
+  assert.equal(balance, 0, "a failed fraud check must not move the balance");
+  assert.deepEqual(creditActions(), []);
+
+  assert.deepEqual(auditActions(), ["SUBMISSION_FRAUD_FAILED"]);
+  const [entry] = logFor("error", "fraud check failed");
+  assert.ok(entry, "a failed fraud check left no error log");
   assert.equal(entry!.fields.submissionId, "s1");
-  assert.deepEqual([...deliveries].sort(), ["fraud-failed", "ship-updated"]);
+});
+
+await check("a failed fraud check leaves already-credited submissions credited", async () => {
+  const row = seed({ status: "ACCEPTED", creditsAwarded: 40, ariSubmissionId: ARI_ID });
+  balance = 40;
+
+  const response = await fraud("fraud-after-approval", "failed", [
+    { email: MAKER.email, slack_id: MAKER.slackId, trust_score: 4, justification: "Shared email across projects" },
+    { email: MAKER.email, slack_id: null, trust_score: 9, justification: null },
+  ]);
+  assert.equal(response.status, 204);
+
+  assert.equal(row.ariFraudVerdict, "failed");
+  assert.equal(row.ariFraudTrustScore, 4, "the weakest identity decides the headline score");
+  assert.equal(row.creditsAwarded, 40, "reversing here is a human decision, not the webhook's");
+  assert.equal(row.status, "ACCEPTED");
+  assert.equal(balance, 40, "the balance must be untouched so an admin can reverse deliberately");
+  assert.deepEqual(creditActions(), []);
+
+  const audit = audits.find((a) => a.action === "SUBMISSION_FRAUD_FAILED");
+  assert.equal(audit!.afterValue.creditsAwardedAtFraudCheck, 40);
+  assert.equal(audit!.afterValue.statusAtFraudCheck, "ACCEPTED");
+});
+
+await check("a passed fraud check is recorded without an audit row", async () => {
+  const row = seed();
+  const response = await fraud("fraud-passed", "passed");
+  assert.equal(response.status, 204);
+
+  assert.equal(row.ariFraudVerdict, "passed");
+  assert.equal(row.ariFraudTrustScore, 10);
+  assert.equal(row.creditsAwarded, null);
+  assert.deepEqual(auditActions(), []);
+  assert.deepEqual(logFor("error", "fraud check failed"), []);
+});
+
+await check("a fraud check with no trust score records a null, not a zero", async () => {
+  const row = seed();
+  const response = await fraud("fraud-null-score", "failed", [
+    { email: MAKER.email, slack_id: MAKER.slackId, trust_score: null, justification: null },
+  ]);
+  assert.equal(response.status, 204);
+  assert.equal(row.ariFraudVerdict, "failed");
+  assert.equal(row.ariFraudTrustScore, null);
 });
 
 await check("an event name we do not know is acked, warned about and recorded", async () => {

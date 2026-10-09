@@ -19,6 +19,9 @@ const SUBMISSION_SELECT = {
   ariApprovedHours: true,
   ariDecision: true,
   ariSendError: true,
+  ariFraudVerdict: true,
+  ariFraudTrustScore: true,
+  ariFraudCheckedAt: true,
   unifiedAirtableRecordId: true,
   unifiedError: true,
   unifiedSentAt: true,
@@ -55,6 +58,7 @@ export async function loadAttentionInput(options: {
         OR: [
           { status: "ACCEPTED" },
           { ariSendError: { not: null } },
+          { ariFraudVerdict: "failed" },
           { status: "SUBMITTED", createdAt: { lt: staleCutoff } },
           ...(approvalsWithoutHoursIds.length > 0
             ? [{ id: { in: approvalsWithoutHoursIds } }]
@@ -109,6 +113,9 @@ export async function loadAttentionInput(options: {
     ariApprovedHours: s.ariApprovedHours,
     ariDecision: s.ariDecision,
     ariSendError: s.ariSendError,
+    ariFraudVerdict: s.ariFraudVerdict,
+    ariFraudTrustScore: s.ariFraudTrustScore,
+    ariFraudCheckedAt: s.ariFraudCheckedAt?.toISOString() ?? null,
     unifiedAirtableRecordId: s.unifiedAirtableRecordId,
     unifiedError: s.unifiedError,
     unifiedSentAt: s.unifiedSentAt?.toISOString() ?? null,

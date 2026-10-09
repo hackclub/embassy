@@ -1,6 +1,7 @@
 import { Ari, type AriWebhookEvent } from "@hackclub/ari";
 import {
   approvedHoursFrom,
+  fraudRecord,
   reviewerJustification,
   type AriReviewWithSeconds,
 } from "@/lib/ari-review-fields";
@@ -358,15 +359,45 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           },
         };
       }
+      case "review.fraud": {
+        const record = fraudRecord(event.fraud);
+        await tx.submission.update({
+          where: { id: submission.id },
+          data: { ariLastSyncAt: new Date(), ariFraudCheckedAt: new Date(), ...record },
+        });
+
+        if (event.fraud.verdict !== "failed") return null;
+
+        ariWebhookLog.error(
+          { ...delivered, submissionId: submission.id, status: submission.status,
+            creditsAwarded: submission.creditsAwarded, trustScore: record.ariFraudTrustScore },
+          "ari fraud check failed; credits left alone and an admin has to decide",
+        );
+        return {
+          id: submission.id,
+          action: "SUBMISSION_FRAUD_FAILED",
+          description:
+            `Ari failed its fraud check on submission "${submission.title}" (lowest ` +
+            `trust score ${record.ariFraudTrustScore ?? "not reported"}). Ari runs ` +
+            `this check before reviewers, so it cannot tell from our side whether ` +
+            `credits have already been paid on this submission: they are ` +
+            `${submission.creditsAwarded ?? "not"} here and the status is ` +
+            `${submission.status}. Nothing was awarded or reversed, because ` +
+            `reversing on a verdict that arrives before an approval would take ` +
+            `credits back off a submission that was never paid. The submission is ` +
+            `listed on the admin attention panel for a deliberate decision.`,
+          afterValue: {
+            ...delivered,
+            verdict: event.fraud.verdict,
+            trustScore: record.ariFraudTrustScore,
+            checks: record.ariFraudChecks,
+            statusAtFraudCheck: submission.status,
+            creditsAwardedAtFraudCheck: submission.creditsAwarded,
+          },
+        };
+      }
       case "ship.updated":
-      case "review.fraud":
         await tx.submission.update({ where: { id: submission.id }, data: { ariLastSyncAt: new Date() } });
-        if (event.event === "review.fraud" && event.fraud.verdict === "failed") {
-          ariWebhookLog.warn(
-            { ...delivered, submissionId: submission.id, verdict: event.fraud.verdict },
-            "ari fraud check failed for this submission",
-          );
-        }
         return null;
     }
   }, { isolationLevel: "ReadCommitted" });

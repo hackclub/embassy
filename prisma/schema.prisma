@@ -454,6 +454,11 @@ model Submission {
   ariTechnicalFeatures  String?
   ariHackatimeProjects  String?
 
+  ariFraudVerdict   String?
+  ariFraudTrustScore Float?
+  ariFraudChecks    Json?
+  ariFraudCheckedAt DateTime?
+
   unifiedAirtableRecordId String?
   unifiedError            String?
   unifiedSentAt           DateTime?
@@ -473,6 +478,7 @@ model Submission {
   @@index([userId])
   @@index([orgId])
   @@index([projectId])
+  @@index([ariFraudVerdict])
   @@index([hackatimeSourceUid])
   @@index([hackatimeSourceProjects], type: Gin)
   @@index([userId, status])

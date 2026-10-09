@@ -93,6 +93,8 @@ export default async function AdminProjectDetailPage({
           ariPhase: true,
           ariDecision: true,
           ariSendError: true,
+          ariFraudVerdict: true,
+          ariFraudTrustScore: true,
           creditsAwarded: true,
           hackatimeHours: true,
           ariApprovedHours: true,
@@ -225,6 +227,18 @@ export default async function AdminProjectDetailPage({
                       )}
                       {s.ariSendError && (
                         <p className="text-destructive text-xs">{s.ariSendError}</p>
+                      )}
+                      {s.ariFraudVerdict === "failed" && (
+                        <p className="text-destructive text-xs">
+                          <strong className="font-medium">
+                            Failed Ari&apos;s fraud check
+                          </strong>{" "}
+                          {s.ariFraudTrustScore === null
+                            ? "with no trust score reported."
+                            : `(lowest trust score ${s.ariFraudTrustScore}).`}{" "}
+                          Credits were left alone on purpose, so this needs a
+                          deliberate decision.
+                        </p>
                       )}
                       {/* A cut the reviewer gave no reason for is the one thing
                           here an admin can still act on: credits have already
