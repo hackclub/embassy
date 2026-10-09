@@ -8,6 +8,7 @@ import {
   eligibilityAttention,
   unifiedAttention,
 } from "@/lib/services/admin-attention";
+import type { AriStoredFraudCheck } from "@/lib/ari-review-fields";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
 import { Button } from "@/components/ui/button";
@@ -18,8 +19,28 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
+/**
+ * sanitizedFraudChecks caps the shape before it is written, but the column is
+ * Json so a row written before those checks existed can still hold anything.
+ * Read defensively rather than trusting the write path.
+ */
+function fraudChecks(s: { ariFraudChecks: unknown }): AriStoredFraudCheck[] {
+  const raw = s.ariFraudChecks;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((check) => {
+    if (typeof check !== "object" || check === null) return [];
+    const c = check as Record<string, unknown>;
+    const slackId = typeof c.slack_id === "string" ? c.slack_id : null;
+    const score =
+      typeof c.trust_score === "number" && Number.isFinite(c.trust_score)
+        ? c.trust_score
+        : null;
+    const text = typeof c.justification === "string" ? c.justification.trim() : "";
+    return [{ slack_id: slackId, trust_score: score, justification: text || null }];
+  });
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {  return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-govuk-border py-2 last:border-b-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="max-w-md text-right text-sm font-medium break-words">
@@ -95,6 +116,8 @@ export default async function AdminProjectDetailPage({
           ariSendError: true,
           ariFraudVerdict: true,
           ariFraudTrustScore: true,
+          ariFraudChecks: true,
+          ariFraudCheckedAt: true,
           creditsAwarded: true,
           hackatimeHours: true,
           ariApprovedHours: true,
@@ -239,6 +262,37 @@ export default async function AdminProjectDetailPage({
                           Credits were left alone on purpose, so this needs a
                           deliberate decision.
                         </p>
+                      )}
+                      {fraudChecks(s).length > 0 && (
+                        <div className="mt-1 space-y-1">
+                          {s.ariFraudCheckedAt && (
+                            <p className="text-muted-foreground text-xs">
+                              Checked{" "}
+                              {new Date(s.ariFraudCheckedAt).toLocaleString()}.
+                            </p>
+                          )}
+                          <ul role="list" className="space-y-1">
+                            {fraudChecks(s).map((check, i) => (
+                              <li key={i} className="text-xs">
+                                <span className="font-medium">
+                                  {check.slack_id ?? "unidentified identity"}
+                                </span>
+                                {check.trust_score !== null && (
+                                  <span className="text-muted-foreground">
+                                    {" "}
+                                    · trust {check.trust_score}
+                                  </span>
+                                )}
+                                {check.justification && (
+                                  <span className="text-muted-foreground">
+                                    {" "}
+                                    · {check.justification}
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       )}
                       {/* A cut the reviewer gave no reason for is the one thing
                           here an admin can still act on: credits have already

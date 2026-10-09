@@ -85,13 +85,26 @@ export function sanitizedFraudChecks(
   }));
 }
 
+/**
+ * parseEvent only checks that payload.event is a string, so a review.fraud
+ * delivery can reach us with checks absent or not an array. Ari retries a 5xx
+ * forever, so the choice is between storing a reduced record and blocking the
+ * queue for the whole program.
+ */
+function fraudChecksOf(fraud: {
+  checks?: readonly AriFraudCheck[] | null;
+}): readonly AriFraudCheck[] {
+  return Array.isArray(fraud.checks) ? fraud.checks : [];
+}
+
 export function fraudRecord(fraud: {
   verdict: string;
-  checks: readonly AriFraudCheck[];
+  checks?: readonly AriFraudCheck[] | null;
 }): AriFraudRecord {
+  const checks = fraudChecksOf(fraud);
   return {
     ariFraudVerdict: fraud.verdict,
-    ariFraudTrustScore: lowestTrustScore(fraud.checks),
-    ariFraudChecks: sanitizedFraudChecks(fraud.checks),
+    ariFraudTrustScore: lowestTrustScore(checks),
+    ariFraudChecks: sanitizedFraudChecks(checks),
   };
 }
