@@ -74,6 +74,13 @@ list length is not something we control, and the body is not something we want
 to store unbounded. `email` is **dropped**: it is PII we already hold on the
 `User` row, and keeping it here would only create a second copy to scrub.
 
+`checks` is also normalised to an empty list when it is absent or not an array.
+`parseEvent` in the SDK only checks that `payload.event` is a string, so a
+malformed body reaches us and a `checks.map` on `undefined` throws inside the
+webhook transaction. The route would 500, Ari would retry that delivery forever,
+and the queue would stall behind a payload nothing about our code can fix.
+Storing a verdict with no per-identity detail is the better failure.
+
 ## The audit trail
 
 A `failed` verdict returns a `SUBMISSION_FRAUD_FAILED` audit payload and logs at
@@ -94,12 +101,16 @@ was previously a `console.warn` and nothing else.
 
 - **The attention panel** (`/admin`), as `ari-fraud-failed`, ranked urgent and
   second. See `docs/ADMIN-ATTENTION.md`.
-- **The project page** (`/admin/projects/[id]`), which shows the verdict and the
-  trust score inline on the submission.
+- **The submission list** (`/admin/projects`), where a failed verdict is marked on
+  the row so a failure is visible without opening every project.
+- **The project page** (`/admin/projects/[id]`), which shows the verdict, the
+  trust score, when the check ran, and one line per stored check: the Slack id
+  Ari named, that identity's trust score, and its justification.
 
 Neither surface shows the maker's email, and the panel's detail text never
 includes Ari's free-text `justification` — that text is stored and audited, but
-it is Ari's reasoning about a person and does not belong on a summary card.
+it is Ari's reasoning about a person and does not belong on a summary card. It is
+shown on the project page because that page is already a per-maker investigation.
 
 ## What a human does with it
 
