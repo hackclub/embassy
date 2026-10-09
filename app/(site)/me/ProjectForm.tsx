@@ -5,6 +5,7 @@ import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
 import { Button } from "@/components/ui/button";
 import { saveProjectDraft, type ProjectDraft } from "./projectDraft";
+import PendingLabel from "./PendingLabel";
 import {
   createProjectAction,
   updateProjectAction,
@@ -405,7 +406,9 @@ export default function ProjectForm({
           className="gl-btn-primary self-start"
           disabled={pending}
         >
-          {pending ? "Saving…" : projectId ? "Save changes" : "Create project"}
+          <PendingLabel pending={pending}>
+            {projectId ? "Save changes" : "Create project"}
+          </PendingLabel>
         </button>
       ) : (
         <Button
@@ -413,7 +416,9 @@ export default function ProjectForm({
           disabled={pending}
           className="self-start bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
         >
-          {pending ? "Saving..." : projectId ? "Save changes" : "Create project"}
+          <PendingLabel pending={pending}>
+            {projectId ? "Save changes" : "Create project"}
+          </PendingLabel>
         </Button>
       )}
     </form>

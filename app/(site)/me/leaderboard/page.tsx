@@ -1,5 +1,4 @@
 import { getCurrentUserWithRole } from "@/lib/org";
-import MeTabs from "../MeTabs";
 import { getStreakLeaderboard, type StreakLeaderboardEntry } from "@/lib/services/streak-leaderboard.service";
 import { getLatestPublished } from "@/lib/services/raffle.service";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
@@ -52,7 +51,6 @@ export default async function LeaderboardPage() {
 
   return (
     <>
-      <MeTabs tone="cream" />
       <div className="mb-6">
         <h1 className="font-hc text-3xl leading-tight text-govuk-black sm:text-4xl">
           Leaderboard

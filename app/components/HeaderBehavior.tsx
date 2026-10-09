@@ -44,6 +44,9 @@ export default function HeaderBehavior() {
         menuToggle!.setAttribute("aria-label", "Close menu");
         document.body.classList.add("menu-open");
         document.body.style.overflow = "hidden";
+        // Reserve the gutter before the scrollbar disappears, or the menu open
+        // shifts the whole page sideways.
+        document.documentElement.style.scrollbarGutter = "stable";
       }
       function closeMenu() {
         menu!.classList.remove("is-open");
@@ -52,6 +55,7 @@ export default function HeaderBehavior() {
         menuToggle!.setAttribute("aria-label", "Open menu");
         document.body.classList.remove("menu-open");
         if (!isBodyScrollLocked()) document.body.style.overflow = "";
+        if (!isBodyScrollLocked()) document.documentElement.style.scrollbarGutter = "";
       }
       function toggleMenu() {
         if (menu!.classList.contains("is-open")) closeMenu();

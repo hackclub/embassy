@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { buyShopItemAction, type ShopFormState } from "@/app/actions/me";
 import { Button } from "@/components/ui/button";
+import PendingLabel from "../PendingLabel";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { stamps } from "./stamps";
@@ -196,9 +197,9 @@ export default function BuyItemForm({
           aria-busy={pending}
           className="w-full bg-govuk-green text-govuk-white hover:bg-govuk-green-dark disabled:bg-govuk-grey-1 disabled:text-govuk-grey-4 disabled:hover:bg-govuk-grey-1"
         >
-          {pending
-            ? "Ordering..."
-            : `Confirm order for ${total} ${stamps(total)}`}
+          <PendingLabel pending={pending} label="Ordering...">
+            {`Confirm order for ${total} ${stamps(total)}`}
+          </PendingLabel>
         </Button>
         {!pending && (
           <>
