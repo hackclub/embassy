@@ -35,8 +35,6 @@ export default async function LeaderboardPage() {
     getStreakLeaderboard(),
     getLatestPublished(),
   ]);
-  const you = entries.find((e) => e.userId === user.id);
-
   let winnerStreak: number | null = null;
   if (latestWinner?.winnerId && Array.isArray(latestWinner.entries)) {
     for (const record of latestWinner.entries) {
@@ -85,16 +83,6 @@ export default async function LeaderboardPage() {
             })}
           </p>
         </div>
-      )}
-
-      {you && you.current > 0 ? (
-        <p className="mb-6 font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-green">
-          {`You're on a ${you.current} day streak · best ${you.longest}`}
-        </p>
-      ) : (
-        <p className="mb-6 font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-text-muted">
-          You have no active streak
-        </p>
       )}
 
       {entries.length === 0 ? (
