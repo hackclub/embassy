@@ -429,6 +429,16 @@ header set on every response, including a `frame-ancestors 'none'` CSP. When
 both land on one response the browser enforces the intersection, which here is
 harmless because the full policy already says the same thing about framing.
 
+`connect-src` stays at `'self'` plus the Sentry DSN origin. The same-origin
+clause is what carries the Sentry browser tunnel: `tunnelRoute: "/monitoring"`
+in `next.config.ts` makes the client POST its envelopes to that path, which the
+Sentry rewrites to the ingest host. Ad-blockers cannot filter a first-party
+URL, so this is the one reason client-side errors are not silently dropped. The
+path has to sit in `PUBLIC_PATHS` in `proxy.ts`, because envelope traffic arrives
+with no session cookie. The DSN origin is still in `connect-src` for the case
+the SDK does not tunnel: only Sentry SaaS DSNs get a tunnel target, and a
+self-hosted DSN would otherwise post straight to ingest from the browser.
+
 ## bypass.ts
 
 A local and preview authentication bypass. `isAuthBypassEnabled()` returns false

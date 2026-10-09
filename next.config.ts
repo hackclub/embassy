@@ -113,13 +113,9 @@ export default withSentryConfig(nextConfig, {
   // This can increase your server load as well as your hosting bill.
   // Note: Check that the configured route will not match with your Next.js middleware, otherwise reporting of client-
   // side errors will fail.
-  //
-  // NOTE: currently disabled — proxy.ts gates every non-public path on a
-  // session and would redirect unauthenticated /monitoring (envelope POSTs)
-  // to /api/auth/signin, silently dropping client errors/transactions.
-  // Re-enable only with a matching PUBLIC_PATHS entry in proxy.ts plus a
-  // CSP connect-src allowance in lib/security-headers.ts.
-  // tunnelRoute: "/monitoring",
+  // Envelope POSTs carry no session cookie, so `/monitoring` must stay in PUBLIC_PATHS in proxy.ts
+  // or the proxy redirects them to /api/auth/signin and the rewrite never runs.
+  tunnelRoute: "/monitoring",
 
   webpack: {
     // Enables automatic instrumentation of Vercel Cron Monitors. (Does not yet work with App Router route handlers.)

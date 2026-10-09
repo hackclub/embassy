@@ -13,11 +13,14 @@ const PUBLIC_PATHS = [
   // from hackatime.hackclub.com with no Embassy session cookie yet, so gating
   // this on a session bounced it to signin and the code exchange never ran.
   "/api/hackatime/callback",
-  "/api/lapse/callback",
   "/api/feedback",
   "/api/orders",
   "/api/webhooks/ari",
   "/api/images",
+  // Sentry's browser-side tunnel (tunnelRoute in next.config.ts). Envelope
+  // POSTs arrive here with no session cookie, so gating the path on auth bounced
+  // them to /api/auth/signin and every client event was dropped.
+  "/monitoring",
   "/auth/popup-close",
   "/submit",
   "/vote",
