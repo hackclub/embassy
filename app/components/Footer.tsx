@@ -64,7 +64,7 @@ export default function Footer() {
             <p className="ft-nonprofit">
               Hack Club is a 501(c)(3) nonprofit.{" "}
               <a className="ft-textlink" href="https://hackclub.com/donate" target="_blank" rel="noopener noreferrer">
-                Donate
+                donate here
               </a>
             </p>
           </div>
