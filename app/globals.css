@@ -3389,7 +3389,7 @@ body.menu-open .mobile-menu-btn {
 .gl-ship-split {
   display: grid;
   min-width: 0;
-  gap: 20px;
+  gap: 14px;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
@@ -3412,7 +3412,7 @@ body.menu-open .mobile-menu-btn {
   /* Stacked layout: a bounded stage, since nothing gives the column a height.
      Length follows the viewport width rather than the height so the stage
      stays proportional next to the form it sits under. */
-  height: min(38svh, 340px);
+  height: min(26svh, 240px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3434,12 +3434,12 @@ body.menu-open .mobile-menu-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 .ship-panel__title {
   font-family: var(--font-pixel-hackers), monospace;
-  font-size: 1.75rem;
+  font-size: 1.375rem;
   line-height: 1.1;
   color: var(--govuk-black);
   margin: 0;
@@ -3465,13 +3465,17 @@ body.menu-open .mobile-menu-btn {
   color: #241a0e;
   border: 1px solid rgba(36, 26, 14, 0.2);
   border-radius: 0;
-  padding: 18px 20px 22px;
+  padding: 12px 16px 14px;
   box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.6);
   font-family: var(--font-inconsolata), monospace;
 }
 /* Same rhythm as the dialog form, minus the padding: four short fields. */
 .gl-ship-form .gl-form {
-  gap: 14px;
+  gap: 9px;
+}
+/* Compact: the panel hugs its fields, so tighten the label-to-input gap too. */
+.gl-ship-form .gl-field {
+  gap: 4px;
 }
 .gl-ship-form .gl-label {
   font-family: var(--font-inconsolata), monospace;
@@ -3492,15 +3496,15 @@ body.menu-open .mobile-menu-btn {
 .gl-ship-form .gl-hint {
   color: #6b5d4a;
 }
-/* One dashed rule per field — the same perforation language as the stub seam
-   on a boarding pass. No boxes, no fills, no radii. */
+/* Fields sit on cream ticket stock with no rules of their own. The white form
+   box and the global focus-visible ring carry the edges, so there is nothing
+   under a field to double up with a textbox's own border. */
 .gl-ship-form .gl-input,
 .gl-ship-form .gl-textarea,
 .gl-ship-form .gl-select {
   background: transparent;
   color: #241a0e;
   border: 0;
-  border-bottom: 1px dashed rgba(36, 26, 14, 0.4);
   border-radius: 0;
   padding: 6px 2px;
   font-family: var(--font-inconsolata), monospace;
@@ -3510,16 +3514,13 @@ body.menu-open .mobile-menu-btn {
 .gl-ship-form .gl-textarea {
   resize: vertical;
 }
-.gl-ship-form .gl-input:hover,
-.gl-ship-form .gl-textarea:hover,
-.gl-ship-form .gl-select:hover {
-  border-bottom-color: rgba(36, 26, 14, 0.7);
-}
-.gl-ship-form .gl-input:focus,
-.gl-ship-form .gl-textarea:focus,
-.gl-ship-form .gl-select:focus {
+/* The dashed rules are gone, so focus needs its own indicator. A drawn
+   underline rather than an outline: it keeps the ticket paper flat and still
+   clears the 3:1 non-text contrast requirement. */
+.gl-ship-form .gl-input:focus-visible,
+.gl-ship-form .gl-textarea:focus-visible,
+.gl-ship-form .gl-select:focus-visible {
   outline: none;
-  box-shadow: none;
   border-bottom: 1px solid #006b3f;
 }
 /* Focus swaps the dashed rule for a solid green one — the field's own focus
@@ -3589,7 +3590,8 @@ body.menu-open .mobile-menu-btn {
   background: #ffffff;
   box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.55);
 }
-/* Action: a stamped rectangle in the pass's green, mono and shouted. */
+/* Action: a stamped rectangle in the pass's green, mono and shouted. Compact on
+   purpose: the panel is a short form, so a full-size button would dominate it. */
 .gl-ship-form .gl-btn-primary {
   background: #006b3f;
   color: #ffffff;
@@ -3599,6 +3601,8 @@ body.menu-open .mobile-menu-btn {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  padding: 7px 16px;
+  font-size: 0.8125rem;
 }
 .gl-ship-form .gl-btn-primary:hover {
   background: #00562f;
