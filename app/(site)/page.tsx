@@ -2,7 +2,6 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import HeroBook from "./landing/HeroBook";
 import StampButton from "./landing/StampButton";
-import ScrambleTitle from "./landing/ScrambleTitle";
 import PhotoFan from "./landing/PhotoFan";
 import LandingFaq from "./landing/LandingFaq";
 import KonamiEgg from "./landing/KonamiEgg";
@@ -292,7 +291,7 @@ export default function Home() {
       <header className="embassy-hero" id="top">
         <div className="embassy-hero__content">
           <div className="embassy-hero__copy">
-            <ScrambleTitle text="Embassy" />
+            <h1>Embassy</h1>
             <p className="embassy-hero__intro">
               Build projects, and get a physical Hack Club Passport or ID. It
               works with Attend for checking in at Hack Club events, or you can
