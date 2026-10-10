@@ -249,11 +249,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-::selection {
-  background: var(--govuk-yellow);
-  color: var(--govuk-black);
-}
-
 /* ---- Zarathustra ---- */
 .font-hc {
   font-family: var(--font-zarathustra), "Georgia", serif;
