@@ -69,13 +69,6 @@ const projectSchema = z.object({
     .optional(),
   thumbnailUrl: httpUrl.optional(),
 }).superRefine((data, ctx) => {
-  if (data.track === "software" && !data.demoUrl?.trim()) {
-    ctx.addIssue({
-      code: "custom",
-      message: "A demo URL is required for software projects. Switch to hardware if there is no demo.",
-      path: ["demoUrl"],
-    });
-  }
   if (data.track === "hardware" && !data.githubUrl?.trim()) {
     ctx.addIssue({
       code: "custom",

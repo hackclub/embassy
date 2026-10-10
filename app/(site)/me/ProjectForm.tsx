@@ -272,9 +272,6 @@ export default function ProjectForm({
           </>
         ) : (
           <div className="flex flex-col items-start gap-2">
-            <p className={selCls} style={{ opacity: 0.6 }}>
-              Hackatime not connected. Link it to track time on this project.
-            </p>
             {modern ? (
               <a
                 href="/api/hackatime/authorize"
@@ -310,11 +307,6 @@ export default function ProjectForm({
           <option value="software">Software</option>
           <option value="hardware">Hardware</option>
         </select>
-        <p className="mt-1 text-xs text-govuk-text-muted">
-          {track === "hardware"
-            ? "Hardware projects do not need a working demo, but they still need a code repository."
-            : "Software projects need a link to a working demo."}
-        </p>
       </div>
 
       <div className={modern ? "gl-field" : undefined}>
@@ -335,7 +327,7 @@ export default function ProjectForm({
         />
       </div>
 
-      {track === "software" && (
+      {track === "software" && mode === "edit" && (
         <div className={modern ? "gl-field" : undefined}>
           <label
             htmlFor={`project-demo-${projectId ?? "new"}`}
@@ -343,7 +335,7 @@ export default function ProjectForm({
           >
             Demo URL{" "}
             <span className="font-normal text-govuk-grey-4">
-              {mode === "edit" ? "(you can add one later)" : "(software needs a working demo)"}
+              (software needs a working demo)
             </span>
           </label>
           <input

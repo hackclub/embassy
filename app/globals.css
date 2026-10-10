@@ -3468,9 +3468,6 @@ body.menu-open .mobile-menu-btn {
   padding: 18px 20px 22px;
   box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.6);
   font-family: var(--font-inconsolata), monospace;
-  /* Hugs its fields. The leftover column height belongs to the ticket, and
-     nothing here ever scrolls. */
-  align-self: start;
 }
 /* Same rhythm as the dialog form, minus the padding: four short fields. */
 .gl-ship-form .gl-form {
