@@ -607,12 +607,29 @@ body {
   transform: rotateY(180deg);
 }
 
-.embassy-book3d__hint {
-  margin-top: 12px;
-  text-align: center;
-  color: #17152f80;
-  font-family: var(--font-departure), "Departure Mono", monospace;
-  font-size: 0.8rem;
+/* Closed state: the passport cover art, centred in the book column. Clicking
+   it (or waiting a beat for the auto-open) flips to the first spread. */
+.embassy-book3d__closed {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: block;
+  width: min(100%, 250px);
+  margin: 0 auto;
+}
+
+.embassy-book3d__closed img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(18px 25px #0000004d);
+  display: block;
+}
+
+.embassy-book3d__closed:focus-visible {
+  outline: 3px solid var(--embassy-purple);
+  outline-offset: 4px;
 }
 
 .embassy-book3d__placeholder {
