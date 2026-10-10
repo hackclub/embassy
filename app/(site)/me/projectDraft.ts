@@ -5,6 +5,7 @@ export interface ProjectDraft {
   description?: string;
   githubUrl?: string;
   demoUrl?: string;
+  track?: string;
   hackatimeProjects?: string[];
   aiDeclaration?: string;
   thumbnailUrl?: string | null;
@@ -56,6 +57,7 @@ export function readProjectDraft(): ProjectDraft | null {
       description: asText(parsed.description),
       githubUrl: asText(parsed.githubUrl),
       demoUrl: asText(parsed.demoUrl),
+      track: asText(parsed.track),
       aiDeclaration: asText(parsed.aiDeclaration),
       thumbnailUrl:
         typeof parsed.thumbnailUrl === "string" && parsed.thumbnailUrl

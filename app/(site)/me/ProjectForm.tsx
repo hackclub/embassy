@@ -5,6 +5,7 @@ import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
 import { Button } from "@/components/ui/button";
 import { saveProjectDraft, type ProjectDraft } from "./projectDraft";
+import { normalizeProjectTrack, type ProjectTrack } from "@/lib/project-track";
 import PendingLabel from "./PendingLabel";
 import {
   createProjectAction,
@@ -21,6 +22,7 @@ interface ProjectFormProps {
     description?: string;
     githubUrl?: string;
     demoUrl?: string;
+    track?: string;
     hackatimeProjects?: string[];
     aiDeclaration?: string;
     thumbnailUrl?: string | null;
@@ -46,6 +48,9 @@ export default function ProjectForm({
   const [description, setDescription] = useState(defaultValues?.description ?? "");
   const [githubUrl, setGithubUrl] = useState(defaultValues?.githubUrl ?? "");
   const [demoUrl, setDemoUrl] = useState(defaultValues?.demoUrl ?? "");
+  const [track, setTrack] = useState<ProjectTrack>(
+    normalizeProjectTrack(defaultValues?.track),
+  );
   const [aiDeclaration, setAiDeclaration] = useState(defaultValues?.aiDeclaration ?? "");
   const [thumbnail, setThumbnail] = useState<string[]>(
     defaultValues?.thumbnailUrl ? [defaultValues.thumbnailUrl] : [],
@@ -142,6 +147,7 @@ export default function ProjectForm({
       description: text("description"),
       githubUrl: text("githubUrl"),
       demoUrl: text("demoUrl"),
+      track,
       aiDeclaration: text("aiDeclaration"),
       thumbnailUrl: thumbnail[0] ?? null,
       hackatimeProjects:
@@ -291,6 +297,27 @@ export default function ProjectForm({
       </div>
 
       <div className={modern ? "gl-field" : undefined}>
+        <label className={labelCls} htmlFor={`project-track-${projectId ?? "new"}`}>
+          Project type
+        </label>
+        <select
+          id={`project-track-${projectId ?? "new"}`}
+          name="track"
+          value={track}
+          onChange={(e) => setTrack(e.target.value as ProjectTrack)}
+          className={textCls}
+        >
+          <option value="software">Software</option>
+          <option value="hardware">Hardware</option>
+        </select>
+        <p className="mt-1 text-xs text-govuk-text-muted">
+          {track === "hardware"
+            ? "Hardware projects do not need a working demo, but they still need a code repository."
+            : "Software projects need a link to a working demo."}
+        </p>
+      </div>
+
+      <div className={modern ? "gl-field" : undefined}>
         <label
           htmlFor={`project-github-${projectId ?? "new"}`}
           className={labelCls}
@@ -308,7 +335,7 @@ export default function ProjectForm({
         />
       </div>
 
-      {mode === "edit" && (
+      {track === "software" && (
         <div className={modern ? "gl-field" : undefined}>
           <label
             htmlFor={`project-demo-${projectId ?? "new"}`}
@@ -316,7 +343,7 @@ export default function ProjectForm({
           >
             Demo URL{" "}
             <span className="font-normal text-govuk-grey-4">
-              (you can add one later)
+              {mode === "edit" ? "(you can add one later)" : "(software needs a working demo)"}
             </span>
           </label>
           <input

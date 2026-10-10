@@ -13,6 +13,7 @@ import {
   type JournalClaimStatus,
 } from "@/lib/journal-time";
 import { httpUrlSchema } from "@/lib/http-url";
+import { normalizeProjectTrack, PROJECT_TRACKS, type ProjectTrack } from "@/lib/project-track";
 import { SubmissionAccountingError, lockSubmissionUser } from "@/lib/submission-accounting";
 import { buyItemInTx, lockUserPurchases, ShopError } from "@/lib/services/shop.service";
 import { LEADERBOARD_TAG } from "@/lib/services/streak-leaderboard.service";
@@ -59,6 +60,7 @@ const projectSchema = z.object({
     .optional(),
   githubUrl: httpUrl.optional(),
   demoUrl: httpUrl.optional(),
+  track: z.enum(["software", "hardware"]).default("software"),
   hackatimeProjects: hackatimeProjectList,
   aiDeclaration: z
     .string()
@@ -66,6 +68,21 @@ const projectSchema = z.object({
     .max(1000, "AI declaration is too long (maximum 1000 characters)")
     .optional(),
   thumbnailUrl: httpUrl.optional(),
+}).superRefine((data, ctx) => {
+  if (data.track === "software" && !data.demoUrl?.trim()) {
+    ctx.addIssue({
+      code: "custom",
+      message: "A demo URL is required for software projects. Switch to hardware if there is no demo.",
+      path: ["demoUrl"],
+    });
+  }
+  if (data.track === "hardware" && !data.githubUrl?.trim()) {
+    ctx.addIssue({
+      code: "custom",
+      message: "A repository URL is required for hardware projects too.",
+      path: ["githubUrl"],
+    });
+  }
 });
 
 const imageUrlList = z
@@ -233,6 +250,7 @@ async function createProjectData(formData: FormData) {
     description: optionalString(formData.get("description")),
     githubUrl: optionalString(formData.get("githubUrl")),
     demoUrl: optionalString(formData.get("demoUrl")),
+    track: normalizeProjectTrack(formData.get("track")),
     hackatimeProjects: hackatime.value,
     aiDeclaration: optionalString(formData.get("aiDeclaration")),
     thumbnailUrl: optionalString(formData.get("thumbnailUrl")),

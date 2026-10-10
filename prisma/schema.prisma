@@ -503,6 +503,7 @@ model Project {
   demoUrl          String?
   hackatimeProjects String[] @default([])
   hackatimeClaims  ProjectHackatimeClaim[]
+  track           String   @default("software")
   aiDeclaration    String?
   thumbnailUrl     String?
 

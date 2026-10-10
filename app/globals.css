@@ -3377,24 +3377,14 @@ body.menu-open .mobile-menu-btn {
 }
 
 /* ---- Ship a project: form left, live ticket preview right ---- */
-/* One screen, no page scroll: the panel claims whatever height is left under
-   the /me header (greeting + tabs) and hands it to the two columns.
-   Desktop only. Below 900px the panel is a plain stacked section of the page,
-   because a fixed height plus a stacked form taller than the cut forces the
-   form to clip or spill. */
+/* The create form is a plain inline section of the /me page: it hugs its own
+   fields instead of claiming the leftover viewport, so nothing is clipped and
+   the ticket only ever gets the height the form needs. */
 .ship-panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
   margin: 0 0 32px;
-}
-@media (min-width: 900px) {
-  .ship-panel {
-    /* Hands the leftover viewport to the two columns. The ticket claims most of
-       it; the form hugs its fields and never scrolls on its own. */
-    height: calc(100svh - 11rem);
-    min-height: 30rem;
-  }
 }
 .gl-ship-split {
   display: grid;

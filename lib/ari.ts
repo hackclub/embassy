@@ -3,10 +3,32 @@ import { prisma } from "@/lib/prisma";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
 import { buildAriJournals, skippedSummary } from "@/lib/ari-journals";
+import { normalizeProjectTrack, type ProjectTrack } from "./project-track";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
 
 const ARI_MAX_HACKATIME_PROJECTS = 50;
+
+export {
+  PROJECT_TRACKS,
+  projectTrackIsHardware,
+  normalizeProjectTrack,
+  type ProjectTrack,
+} from "./project-track";
+
+type TrackShipFields = { track: ProjectTrack; demo_url?: string };
+
+// Ari rejects a software ship with a 422 field demo_url when demo_url is
+// missing, and only hardware ships may omit it. repo_url stays required for
+// both tracks.
+export function projectTrackShipFields(project: {
+  track?: unknown;
+  demoUrl?: string | null;
+}): TrackShipFields {
+  const track = normalizeProjectTrack(project.track);
+  const demoUrl = project.demoUrl?.trim();
+  return track === "hardware" ? { track } : { track, ...(demoUrl ? { demo_url: demoUrl } : {}) };
+}
 
 function flagOn(value: string | undefined): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
@@ -57,8 +79,7 @@ const ARI_EVIDENCE_WITH_JOURNALS = ["commits", "devlog"] as const;
 function isJournalRejection(error: unknown): boolean {
   if (!(error instanceof AriApiError)) return false;
   if (error.status !== 422 && error.code !== "invalid_payload") return false;
-  return typeof error.field === "string" && error.field.startsWith("journals");
-}
+  return typeof error.field === "string" && error.field.startsWith("journals");}
 
 function describeSendFailure(error: unknown): string {
   if (error instanceof AriApiError) {
@@ -203,7 +224,10 @@ export async function sendSubmissionToAri(
       ...(programHours !== undefined ? { program_hours: programHours } : {}),
     },
     repo_url: project.githubUrl,
-    demo_url: project.demoUrl,
+    // AriShipInput is a discriminated union on the track literal; the hardware
+    // branch is the only one with an optional demo_url, so the runtime-narrowed
+    // fields are cast to it. Ari re-validates track and demo_url server-side.
+    ...(projectTrackShipFields(project) as { track: "hardware"; demo_url?: string }),
     thumbnail_url: thumbnailUrl,
     hackatime_projects: submission.hackatimeSourceProjects.slice(0, ARI_MAX_HACKATIME_PROJECTS),
     evidence: journalResult.journals.length > 0 ? ARI_EVIDENCE_WITH_JOURNALS : ARI_EVIDENCE_BASE,
