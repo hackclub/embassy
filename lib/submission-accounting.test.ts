@@ -8,6 +8,7 @@ let deliveries: Set<string>;
 let ledger: Row[];
 let balance: number;
 let nextId: number;
+let journalEntries: Row[];
 let tail = Promise.resolve();
 const user = { id: "maker", email: "maker@example.test", slackId: "U_TEST", hackatimeUid: "ht-maker" };
 
@@ -63,6 +64,12 @@ function client() {
       },
     },
     orgMember: { findFirst: async () => null },
+    journalEntry: {
+      aggregate: async ({ where }: Row) => {
+        const rows = journalEntries.filter((j) => matches(j, where));
+        return { _sum: { capturedSeconds: rows.reduce((sum, j) => sum + (j.capturedSeconds ?? 0), 0) } };
+      },
+    },
     submission: {
       findUnique: async ({ where }: Row) => materialize(submissions.find((s) => matches(s, where))),
       findFirst: async ({ where }: Row) => materialize(submissions.find((s) => matches(s, where))),
@@ -188,7 +195,7 @@ function seed(overrides: Row = {}) {
     hackatimeHours: 2, hackatimeSourceUid: "ht-maker", hackatimeSourceProjects: ["source-1"], hackatimeSourceStartDate: "2026-09-01", ariSubmissionId: null, ...overrides });
 }
 beforeEach(() => {
-  submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve(); audits = [];
+  submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve(); audits = []; journalEntries = [];
   projects = Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, userId: "maker", title: `Project ${i + 1}`, description: "Fixture", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", hackatimeProjects: [`source-${i + 1}`], thumbnailUrl: "https://example.test/image" }));
 });
 

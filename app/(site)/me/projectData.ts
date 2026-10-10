@@ -1,7 +1,5 @@
 import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
 import { getRepoMeta } from "@/lib/github";
-import { getLinkedAccount } from "@/lib/hackatime";
-import { getProjectStatsMap } from "@/lib/hackatime";
 
 export type ProjectRow = {
   id: string;
@@ -17,6 +15,7 @@ export type ProjectRow = {
     title: string;
     content: string;
     entryDate: Date;
+    capturedSeconds: number | null;
   }[];
   submissions: {
     status: SubmissionStatus;
@@ -30,6 +29,16 @@ export type ProjectRow = {
 };
 
 export function toProjectCardData(p: ProjectRow): ProjectCardData {
+  // Hours register through journals only. A submitted project keeps the value
+  // recorded at submit time; an unsubmitted one shows the live journaled sum so
+  // it grows as entries are written.
+  const journaledSeconds = p.journalEntries.reduce(
+    (sum, e) => sum + (e.capturedSeconds ?? 0),
+    0,
+  );
+  const trackedHours = journaledSeconds > 0
+    ? Math.round((journaledSeconds / 3600) * 100) / 100
+    : null;
   return {
     id: p.id,
     title: p.title,
@@ -41,7 +50,7 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
     thumbnailUrl: p.thumbnailUrl,
     submissionStatus: p.submissions[0]?.status ?? null,
     reviewReason: p.submissions[0]?.reviewReason ?? null,
-    hackatimeHours: p.submissions[0]?.hackatimeHours ?? null,
+    hackatimeHours: p.submissions[0]?.hackatimeHours ?? trackedHours,
     ariSendError: p.submissions[0]?.ariSendError ?? null,
     creditsAwarded: p.submissions[0]?.creditsAwarded ?? null,
     ariDecision: p.submissions[0]?.ariDecision ?? null,
@@ -65,40 +74,4 @@ export async function attachGithubMeta(
       return meta ? { ...c, github: meta } : c;
     }),
   );
-}
-
-export async function attachHackatimeStats(
-  cards: ProjectCardData[],
-  userId: string,
-): Promise<ProjectCardData[]> {
-  const linked = await getLinkedAccount(userId);
-  if (!linked) return cards;
-
-  const projectNames = [
-    ...new Set(cards.flatMap((c) => c.hackatimeProjects).filter(Boolean)),
-  ];
-  if (projectNames.length === 0) return cards;
-
-  const statsMap = await getProjectStatsMap(
-    linked.hackatimeUid,
-    linked.accessToken,
-    projectNames,
-  );
-  if (!statsMap) return cards;
-
-  return cards.map((c) => {
-    if (c.hackatimeProjects.length === 0) return c;
-    const total = c.hackatimeProjects.reduce(
-      (sum, name) => sum + (statsMap.get(name)?.totalSeconds ?? 0),
-      0,
-    );
-    if (total <= 0) return c;
-    const topLanguage =
-      c.hackatimeProjects.map((n) => statsMap.get(n)?.topLanguage).find(Boolean) ?? "";
-    return {
-      ...c,
-      topLanguage: topLanguage || null,
-      hackatimeHours: Math.round((total / 3600) * 100) / 100,
-    };
-  });
 }

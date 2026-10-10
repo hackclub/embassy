@@ -480,41 +480,21 @@ describe("the tracked hours", () => {
   const tracked = (html: string) =>
     html.match(/<p class="boarding-tracked">[\s\S]*?<\/p>/)?.[0];
 
-  async function cardWithStats(
-    seconds: Record<string, number>,
-    names: string[],
-  ): Promise<string> {
-    const stats = new Map<string, { totalSeconds: number; topLanguage: string }>();
-    for (const name of names) {
-      stats.set(name, { totalSeconds: seconds[name] ?? 0, topLanguage: "TypeScript" });
-    }
-    mock.module("@/lib/hackatime", () => ({
-      getLinkedAccount: async () => ({ hackatimeUid: "ht_1", accessToken: "t" }),
-      getProjectStatsMap: async () => stats,
-    }));
-    const { attachHackatimeStats } = await import("./projectData");
-    const [withStats] = await attachHackatimeStats(
-      [project({ hackatimeProjects: names })],
-      "u_1",
-    );
-    return card(withStats!);
+  function renderHours(over: Partial<ProjectCardData>): string {
+    return card(project(over));
   }
 
-  it("keeps the minutes Hackatime reported, in the data layer not just the card", async () => {
-    const html = await cardWithStats({ kyoumi: 31152 }, ["kyoumi"]);
-    expect(tracked(html)).toContain("8h 39m");
-    expect(tracked(html)).not.toContain(">8h<");
+  it("shows nothing when no journal has captured time", () => {
+    expect(tracked(renderHours({ hackatimeHours: null }))).toBeUndefined();
   });
 
-  it("carries the minutes of a 10.7 hour project into the card", async () => {
-    const html = await cardWithStats({ kyoumi: 38520 }, ["kyoumi"]);
-    expect(tracked(html)).toContain("10h 42m");
+  it("shows the hours a journal already captured", () => {
+    expect(tracked(renderHours({ hackatimeHours: 8.65 }))).toContain("8h 39m");
   });
 
   it("keeps the minutes, so 8.7 hours is not 8", () => {
-    const html = flow(card(project({ hackatimeHours: 8.7 })));
-    expect(tracked(card(project({ hackatimeHours: 8.7 })))).toContain("8h 42m");
-    expect(html).toContain("8h 42m");
+    const html = renderHours({ hackatimeHours: 8.7 });
+    expect(tracked(html)).toContain("8h 42m");
     expect(html).not.toMatch(/>8</);
   });
 

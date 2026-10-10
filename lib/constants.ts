@@ -157,7 +157,7 @@ export const DISCOVERY_SOURCE_LABELS: Record<DiscoverySource, string> = {
 };
 export const DISCOVERY_DETAIL_MAX_LENGTH = 200;
 
-export const YSWS_START_DATE = process.env.YSWS_START_DATE ?? "2026-09-01";
+export const YSWS_START_DATE = process.env.YSWS_START_DATE ?? "2026-10-10";
 export const MAX_CREDIT_ADJUSTMENT = 100_000;
 export const MAX_REVIEWABLE_HOURS = 2_000;
 export const MAX_PENDING_SUBMISSIONS_PER_USER = 5;

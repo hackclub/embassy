@@ -555,7 +555,7 @@ export async function updateJournalAction(
 
   const existing = await prisma.journalEntry.findFirst({
     where: { id: journalId, userId: user.id },
-    select: { id: true, projectId: true },
+    select: { id: true, projectId: true, capturedSeconds: true },
   });
   if (!existing) return { error: "Journal entry not found." };
 
@@ -568,6 +568,20 @@ export async function updateJournalAction(
   if (!parsed.success) {
     return {
       error: parsed.error.issues[0]?.message ?? "Invalid journal entry.",
+    };
+  }
+
+  // Moving a measured entry would strand its seconds: the source project loses
+  // the claim and nothing claims them again, so the time vanishes from both.
+  // Same reasoning as the delete guard, so it is refused rather than recomputed.
+  if (
+    existing.capturedSeconds !== null &&
+    existing.capturedSeconds > 0 &&
+    existing.projectId !== parsed.data.projectId
+  ) {
+    return {
+      error:
+        "This entry claimed Hackatime time, so it can't be moved to another project. Write a new entry there instead.",
     };
   }
 

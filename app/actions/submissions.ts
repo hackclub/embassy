@@ -135,8 +135,6 @@ export async function submitProjectAction(
   })) {
     return { error: "Couldn't verify Hackatime hours. Try again later." };
   }
-  const seconds = sourceProjects.reduce((sum, name) => sum + (tracked.get(name) ?? 0), 0);
-
   // Double-dip check: approved in another YSWS programme? Recorded for admins,
   // never used to block: a feed outage or false positive must not stop a
   // legitimate submission.
@@ -184,6 +182,15 @@ export async function submitProjectAction(
       }
       await assertSubmissionCanBeCreated(tx, user.id, current.id, source);
       const membership = await tx.orgMember.findFirst({ where: { userId: user.id }, orderBy: { id: "asc" } });
+      // Hours register through journals only. The Hackatime fetch above proves
+      // the link and the projects are real; the time itself is the sum of what
+      // each journal actually captured, so unjournaled elapsed time never
+      // inflates the count.
+      const claimed = await tx.journalEntry.aggregate({
+        where: { userId: user.id, projectId: current.id, capturedSeconds: { not: null } },
+        _sum: { capturedSeconds: true },
+      });
+      const journaledSeconds = claimed._sum.capturedSeconds ?? 0;
       return tx.submission.create({ data: {
         userId: user.id,
         orgId: membership?.orgId ?? null,
@@ -192,7 +199,7 @@ export async function submitProjectAction(
         description: current.description,
         url: current.githubUrl ?? current.demoUrl,
         noteForReviewer: parsed.data.noteForReviewer,
-        hackatimeHours: Math.round((seconds / 3600) * 100) / 100,
+        hackatimeHours: Math.round((journaledSeconds / 3600) * 100) / 100,
         ...source,
       } });
     }, { isolationLevel: "ReadCommitted" });
