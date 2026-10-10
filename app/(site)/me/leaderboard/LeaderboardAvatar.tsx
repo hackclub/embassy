@@ -11,16 +11,6 @@ function initials(name: string): string {
     .join("");
 }
 
-/**
- * `/api/avatar` answers 404 for anything it will not proxy (an unreachable
- * host, a non-image response, an oversized body) and 307 for anything it
- * refuses. A non-null avatar URL on the user row proves neither, so the initials
- * have to be the fallback rather than an empty circle with a broken-image glyph
- * in it.
- *
- * `src` is built by the server because the route validates a revision hash
- * alongside the user id.
- */
 export default function LeaderboardAvatar({
   name,
   src,

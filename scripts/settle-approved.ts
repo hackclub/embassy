@@ -9,6 +9,10 @@ import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
 } from "../lib/submission-accounting";
+import {
+  approvedHoursFrom,
+  type AriReviewWithSeconds,
+} from "../lib/ari-review-fields";
 
 const submissionId = process.argv[2];
 if (!submissionId) {
@@ -27,6 +31,20 @@ const decision = (live as unknown as Record<string, unknown>).decision;
 if (live.phase !== "reviewed" || decision !== "approved") {
   console.error(
     `Refusing: Ari reports phase=${live.phase} decision=${String(decision)} (need reviewed/approved).`,
+  );
+  await prisma.$disconnect();
+  process.exit(1);
+}
+
+const approvedHours = approvedHoursFrom(
+  live as unknown as AriReviewWithSeconds,
+);
+if (approvedHours == null) {
+  console.error(
+    "Refusing: Ari approved but sent no hours figure (no approved_hours/approved_minutes). " +
+      "This script credits Ari's number, never our tracked Hackatime total, because a total " +
+      "that has been through Ari is cumulative rather than per-ship. Escalate to Ari (#hq-ari) " +
+      "instead of settling it here.",
   );
   await prisma.$disconnect();
   process.exit(1);
@@ -53,7 +71,8 @@ const settled = await prisma.$transaction(
       throw new Error(`Submission is ${submission.status}, not SUBMITTED.`);
     }
     await assertSubmissionCanBeAwarded(tx, submission);
-    const credits = creditsForHours(submission.hackatimeHours ?? 0);
+    const creditedHours = approvedHours ?? 0;
+    const credits = creditsForHours(creditedHours);
     await tx.submission.update({
       where: { id: submission.id },
       data: {
@@ -64,6 +83,7 @@ const settled = await prisma.$transaction(
         reviewedById: null,
         reviewedAt: new Date(),
         reviewReason: "Shipped! Your project's been approved. Nice one.",
+        ariApprovedHours: approvedHours,
         ariPhase: "reviewed",
         ariDecision: "approved",
       },

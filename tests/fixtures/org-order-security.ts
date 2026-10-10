@@ -91,7 +91,12 @@ mock.module("../../lib/recipient-token", () => ({
   newRecipientToken: async () => ({ raw: "test-token" }),
   storeRecipientToken: async () => { tokens++; },
 }));
-mock.module("next/cache", () => ({ revalidatePath: () => {} }));
+mock.module("next/cache", () => ({
+  revalidatePath: () => {},
+  revalidateTag: () => {},
+  unstable_cache: <T,>(fn: T) => fn,
+  unstable_noStore: () => {},
+}));
 mock.module("next/navigation", () => ({ redirect: () => { throw new Error("redirect"); } }));
 
 const { createOrderAction, issuePassportAction, submitRecipientDetailsAction, regenerateTrackingTokenAction } = await import("../../app/actions/org");

@@ -96,7 +96,10 @@ process.env.ARI_PROGRAM_ID = "isolated";
 process.env.ARI_SIGNING_SECRET = "isolated";
 process.env.ARI_WEBHOOK_SECRET = "isolated";
 
-const { sendSubmissionToAri } = await import("./ari");
+const isolatedAriModule = "./ari?isolated=fresh";
+const { sendSubmissionToAri } = (await import(
+  isolatedAriModule
+)) as typeof import("./ari");
 
 function journal(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {

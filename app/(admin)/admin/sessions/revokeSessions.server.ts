@@ -13,10 +13,6 @@ import {
 const EPOCH_KEY = "auth:epoch";
 const EPOCH_TTL_SECONDS = 30 * 24 * 60 * 60;
 
-// Kept out of the client component on purpose. Anything a "use client" file imports
-// gets bundled for the browser, and this module reaches redis and prisma, which pull
-// in pg and then node's net module that webpack cannot resolve. The guards the panel
-// needs live in a separate module with no server imports.
 export async function performMassSignOut(
   actor: { id: string; email: string | null | undefined; role: string },
   confirmation: string,
@@ -36,7 +32,6 @@ export async function performMassSignOut(
   const previousEpoch = Number.isFinite(previous) ? previous : 0;
   const now = Math.floor(Date.now() / 1000);
 
-  // Moving it backwards would un-revoke sessions, which is the opposite of asked.
   if (previousEpoch >= now) {
     return {
       error: "The sign-out epoch is already at or ahead of now. Nothing to do.",

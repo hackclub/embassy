@@ -41,15 +41,16 @@ describe("the button survives the server", () => {
 
   it("refuses to subscribe on the server, and returns a real cleanup function", () => {
     expect(source).toContain("typeof window === \"undefined\"");
-    expect(source).toMatch(/subscribe\(onStoreChange: \(\) => void\): \(\) => void \{[\s\S]*?return \(\) => \{\};/);
+    expect(source).toMatch(/subscribePreference\(onStoreChange: \(\) => void\): \(\) => void \{[\s\S]*?return \(\) => \{\};/);
   });
 
   it("removes every listener it added when the effect tears down", () => {
     const teardown = source.split("window.addEventListener(\"storage\"")[1] ?? "";
-    expect(teardown).toContain("listeners.delete(onStoreChange)");
+    expect(teardown).toContain("preferenceListeners.delete(onStoreChange)");
     expect(teardown).toContain("media.removeEventListener");
-    expect(teardown).toContain("observer.disconnect()");
     expect(teardown).toContain("window.removeEventListener");
+    expect(teardown).toContain("preferenceListeners.delete(onStoreChange)");
+    expect(source).not.toContain("ResizeObserver");
   });
 });
 
@@ -61,17 +62,21 @@ describe("the button has a name that survives being pressed", () => {
     expect(html).not.toContain('type="submit"');
   });
 
-  it("is named for the thing it turns on, which is true in both states", () => {
-    expect(html).toContain(">Dark mode</span>");
+  it("names itself for the preference it is currently showing", () => {
+    expect(html).toContain(">Theme: system</span>");
   });
 
   it("says the same thing whether it is pressed or not", () => {
-    expect(markup()).toContain(">Dark mode</span>");
+    expect(markup()).toContain(">Theme: system</span>");
   });
 
-  it("reports its state through aria-pressed rather than through its name", () => {
-    expect(html).toContain('aria-pressed="false"');
-    expect(html).not.toContain("aria-pressed=\"true\"");
+  it("puts the preference and the hint in the accessible name", () => {
+    expect(html).toContain('aria-label="Theme: system. Activate to change."');
+  });
+
+  it("reports its state through the name rather than through aria-pressed", () => {
+    expect(html).toContain("aria-label=");
+    expect(html).not.toContain("aria-pressed");
   });
 
   it("hides both icons from the name, because the text already says it", () => {

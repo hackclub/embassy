@@ -11,11 +11,6 @@ import {
 } from "./projectDraft";
 import type { MeFormState } from "@/app/actions/me";
 
-/**
- * The ship-a-project experience as a plain inline section of the /me page —
- * no modal, no portal, no overlay. The page renders it when `?ship=1` (or
- * after a Hackatime link returns), and closing just drops the param.
- */
 export default function ShipProjectPanel() {
   const router = useRouter();
   const params = useSearchParams();

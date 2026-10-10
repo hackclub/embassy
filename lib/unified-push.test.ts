@@ -16,10 +16,6 @@ let hackatimeRanges: Row | null;
 let githubStatus: number;
 const realFetch = globalThis.fetch;
 
-// Stored PII must be real envelopes: since the fail-closed hardening,
-// decryptPIIFields refuses plaintext instead of passing it through, so a
-// plaintext fixture reads back as "required fields missing". Encrypt once
-// with the same deterministic test key the file already installs below.
 const savedToken = process.env.PII_ENCRYPTION_KEY;
 process.env.PII_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
 const { encryptPII } = await import("@/lib/encryption");
@@ -103,6 +99,7 @@ const ENV_KEYS = [
   "FEATURE_UNIFIED",
   "UNIFIED_AIRTABLE_API_KEY",
   "UNIFIED_AIRTABLE_BASE_ID",
+  "UNIFIED_SUBMISSIONS_TABLE_ID",
   "R2_PUBLIC_URL",
 ] as const;
 const savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
@@ -123,6 +120,7 @@ beforeEach(() => {
   process.env.FEATURE_UNIFIED = "true";
   process.env.UNIFIED_AIRTABLE_API_KEY = "test-only-key";
   process.env.UNIFIED_AIRTABLE_BASE_ID = "appTESTBASE";
+  process.env.UNIFIED_SUBMISSIONS_TABLE_ID = "tblTESTOPS";
   process.env.R2_PUBLIC_URL = IMAGE_BASE;
   globalThis.fetch = (async (input: unknown, init?: Row) => {
     const host = String((input as { url?: string })?.url ?? input ?? "");

@@ -42,10 +42,6 @@ describe("discoverySource is never cached in the session token", () => {
     expect(jwtCallback()).toContain("prisma.user.findUnique");
   });
 
-  // The bug: the column was read once, stamped with a checked flag, and then
-  // trusted by proxy.ts on every request for the life of the 30 day cookie.
-  // saveDiscoveryAction writes it at runtime, so a token that remembers it stays
-  // null, the proxy bounces to /welcome, /welcome redirects back, forever.
   it("the jwt callback does not gate the read on a flag or a trigger", () => {
     const jwt = jwtCallback();
     expect(jwt).not.toContain("trigger");
@@ -53,18 +49,12 @@ describe("discoverySource is never cached in the session token", () => {
     expect(jwt).not.toContain("DiscoverySourceChecked");
   });
 
-  // The form must not gate navigation on the refreshed session value:
-  // useSession().update() with no args sends a GET, which never triggers the
-  // jwt callback refresh — the old code waited on it, got the stale null, and
-  // left users stranded on this page with their answer already saved.
   it("the discovery form navigates without waiting on the session value", () => {
     const form = readFileSync(
       join(ROOT, "app/(site)/welcome/WelcomeForm.tsx"),
       "utf8",
     );
     expect(form).toContain("update()");
-    // Navigation must happen in a `finally` (or unconditionally), never inside
-    // a branch that requires a non-null refreshed session.
     expect(form).not.toMatch(/if\s*\(!session\)/);
   });
 

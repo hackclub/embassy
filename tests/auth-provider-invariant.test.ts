@@ -11,16 +11,6 @@ import { USER_PII_FIELDS } from "../lib/encryption";
 
 const AUTH_SOURCE = readFileSync(join(import.meta.dir, "..", "auth.ts"), "utf8");
 
-/**
- * The sign-in event handler rebuilds the maker's identity from the OIDC profile
- * and writes it back on every sign in. That write has to encrypt, or the row
- * silently holds plaintext and every reader logs `pii_legacy_plaintext_read`.
- * It held plaintext once already: the handler collected claims into a record
- * and passed it straight to `prisma.user.update`, while `createUser` and
- * `updateUser` encrypted fine. Nothing about the reader can catch that, because
- * a plaintext row reads as "not an encrypted envelope" whether or not the
- * writer meant it to be encrypted.
- */
 describe("the sign-in refresh encrypts identity before writing", () => {
   const signInBlock = AUTH_SOURCE.slice(
     AUTH_SOURCE.indexOf("async signIn({ user, account, profile })"),
@@ -37,13 +27,10 @@ describe("the sign-in refresh encrypts identity before writing", () => {
       signInBlock.indexOf("} catch (e)"),
     );
     expect(update).toContain("encryptPIIFields(data, USER_PII_FIELDS)");
-    // The write must not hand the raw claim record to the database.
     expect(update).not.toMatch(/data:\s*data\s*,?\s*\n/);
   });
 
   test("every identity field the handler collects is in the encryption list", () => {
-    // `take()` collects OIDC claims into `data`; anything it can put there that
-    // is also PII must appear in USER_PII_FIELDS or it is written as plaintext.
     const collected = [...signInBlock.matchAll(/take\("(address[A-Za-z]*|firstName|lastName)"/g)]
       .flatMap((m) => (typeof m[1] === "string" ? [m[1]] : []));
     expect(collected.length).toBeGreaterThan(0);
@@ -53,9 +40,6 @@ describe("the sign-in refresh encrypts identity before writing", () => {
   });
 
   test("USER_PII_FIELDS covers the address columns the reader decrypts", () => {
-    // The reader list is the ground truth: whatever it tries to decrypt must
-    // be in the writer's encryption list, or a row written by one path is
-    // unreadable by the other.
     expect(USER_PII_FIELDS).toContain("addressLine1");
     expect(USER_PII_FIELDS).toContain("addressCity");
     expect(USER_PII_FIELDS).toContain("addressPostal");

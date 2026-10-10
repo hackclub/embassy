@@ -7,10 +7,6 @@ const ENVIRONMENT = process.env.NODE_ENV || "development";
 let initialized = false;
 
 export function initSentry() {
-  // `Sentry.init()` is reachable from two paths: `instrumentation.ts`
-  // `register()` (Next.js native hook) and the SDK's own
-  // `sentry.server.config.ts` / `sentry.edge.config.ts` auto-loading.
-  // Guard so the second call doesn't overwrite the first config.
   if (initialized) return;
   initialized = true;
 
@@ -24,9 +20,6 @@ export function initSentry() {
     environment: ENVIRONMENT,
     tracesSampleRate: ENVIRONMENT === "production" ? 0.1 : 1.0,
     debug: false,
-    // v11 renamed `sendDefaultPii` to `dataCollection` and removed the old
-    // key from the options type — keep only the v11 form since the SDK is
-    // pinned to ^11 (redacted-by-default posture unchanged).
     dataCollection: { userInfo: false },
     beforeSend: redactTelemetry,
     beforeBreadcrumb: redactTelemetry,

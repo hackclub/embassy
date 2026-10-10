@@ -142,6 +142,11 @@ const envSchema = z.object({
   ARI_SIGNING_SECRET: externalCredential("ARI_SIGNING_SECRET").optional(),
   ARI_WEBHOOK_SECRET: externalCredential("ARI_WEBHOOK_SECRET").optional(),
 
+  FEATURE_UNIFIED: z.string().default("false"),
+  UNIFIED_AIRTABLE_API_KEY: externalCredential("UNIFIED_AIRTABLE_API_KEY").optional(),
+  UNIFIED_AIRTABLE_BASE_ID: z.string().optional(),
+  UNIFIED_SUBMISSIONS_TABLE_ID: z.string().optional(),
+
   R2_ACCOUNT_ID: z.string().optional(),
   R2_ACCESS_KEY_ID: z.string().optional(),
   R2_SECRET_ACCESS_KEY: externalCredential("R2_SECRET_ACCESS_KEY").optional(),
@@ -270,6 +275,23 @@ export function validateEnv(): EnvValidation {
           ? "The public image base points at loopback; Ari cannot fetch thumbnails from it in production."
           : "The public image base points at loopback. Fine for local dev, but Ari cannot fetch thumbnails from it.",
       );
+    }
+    if (
+      process.env.ARI_SIGNING_SECRET &&
+      process.env.ARI_SIGNING_SECRET === process.env.ARI_WEBHOOK_SECRET
+    ) {
+      issues.push(
+        "ARI_SIGNING_SECRET and ARI_WEBHOOK_SECRET are the same value. Rotate them to two distinct secrets.",
+      );
+    }
+  }
+  if (flagOn(process.env.FEATURE_UNIFIED)) {
+    for (const key of [
+      "UNIFIED_AIRTABLE_API_KEY",
+      "UNIFIED_AIRTABLE_BASE_ID",
+      "UNIFIED_SUBMISSIONS_TABLE_ID",
+    ] as const) {
+      if (!process.env[key]) issues.push(`FEATURE_UNIFIED=true but ${key} is missing.`);
     }
   }
 

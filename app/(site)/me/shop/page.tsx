@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import ShopItemCard, { type ShopItem } from "./ShopItemCard";
 import { isSelfHostedImageUrl } from "@/lib/r2-public-url";
+import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
 import type { MakerAddress } from "./BuyItemForm";
 import { stamps } from "./stamps";
 
@@ -82,36 +83,6 @@ function OrderStatusBadge({ variant }: { variant: StatusVariant }) {
   );
 }
 
-type BannerVariant = "success" | "warning" | "error";
-
-const BANNER_MESSAGES: Record<string, { title: string; text: string; variant: BannerVariant }> = {
-  linked: {
-    title: "Hackatime linked",
-    text: "Your Hackatime account is now connected. Your stamps are ready to spend here.",
-    variant: "success",
-  },
-  denied: {
-    title: "Hackatime not linked",
-    text: "You declined the Hackatime connection request. You can try again at any time.",
-    variant: "warning",
-  },
-  unconfigured: {
-    title: "Hackatime not linked",
-    text: "Hackatime linking is not available right now. Try again later.",
-    variant: "warning",
-  },
-  token_error: {
-    title: "Hackatime link failed",
-    text: "There was a problem getting an access token from Hackatime. Please try again.",
-    variant: "error",
-  },
-  state_mismatch: {
-    title: "Hackatime link failed",
-    text: "The connection could not be verified. Please start again.",
-    variant: "error",
-  },
-};
-
 export const dynamic = "force-dynamic";
 
 export default async function ShopPage({
@@ -123,7 +94,7 @@ export default async function ShopPage({
   if (!user) return null;
 
   const { hackatime } = await searchParams;
-  const banner = hackatime ? BANNER_MESSAGES[hackatime] : undefined;
+  const banner = hackatimeLinkBanner(hackatime);
 
   const [items, balance, orderRows, ownedByItem, addressRow] = await Promise.all([
     prisma.shopItem.findMany({

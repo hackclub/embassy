@@ -79,7 +79,6 @@ describe("the page envelope", () => {
 
   it("counts what is waiting and names it, and says which project each belongs to", () => {
     const html = envelope([
-      // A send failure is deliberately silent: Kyoumi contributes no message.
       project({ ariSendError: "Ari is down." }),
       project({
         id: "p_setsuna",
@@ -89,8 +88,6 @@ describe("the page envelope", () => {
         reviewReason: LONG_NOTE,
       }),
     ]);
-    // The trigger sits beside the ship button and copies its style, so the count
-    // rides in the accessible name and nothing depends on colour alone.
     expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toContain(">Inbox<");
     expect(html).not.toMatch(/>\s*2\s*</);
@@ -168,10 +165,6 @@ describe("the card's height does not depend on what the server said", () => {
     }
   });
 
-  // The card used to print "the reviewer came back on this" on every rejected
-  // project, which put a second copy of the reviewer's news above the ticket badge
-  // and made the grid jump with the length of the note. Nothing on the card now
-  // varies with the reason, and the reason itself is shown in the inbox instead.
   it("does not restate the reviewer's news on the card", () => {
     const html = card(
       project({ submissionStatus: "REJECTED", reviewReason: LONG_NOTE.repeat(4) }),
@@ -218,8 +211,6 @@ describe("the card's height does not depend on what the server said", () => {
     }
   });
 
-  // The popup is the paper ticket sheet the journal uses, not the generic dialog, so
-  // the inbox reads as part of the same set of popups.
   it("opens on the paper ticket sheet, the same one the journal uses", () => {
     const src = readFileSync(new URL("./MessageEnvelope.tsx", import.meta.url), "utf8");
     expect(src).toContain("TicketDialog");
@@ -229,8 +220,6 @@ describe("the card's height does not depend on what the server said", () => {
     expect(src).not.toContain("components/ui/dialog");
   });
 
-  // The sheet caps its own height and scrolls, which is why the list does not need
-  // its own overflow wrapper to be reachable on a long inbox.
   it("relies on the shared sheet for scrolling, and keeps its own list scrollable-free", () => {
     const css = readFileSync(new URL("../../globals.css", import.meta.url), "utf8");
     const sheet = css.match(/\.gl-modal \{[\s\S]*?\n\}/)?.[0] ?? "";
@@ -246,9 +235,6 @@ describe("the notice model", () => {
     expect(noticeTotal([])).toBe(0);
   });
 
-  // The card badge stays "In review" for a SUBMITTED row. A send failure is
-  // reported on the tear-off stub instead, which is the part of the ticket that
-  // gets torn off to send it, so the badge keeps meaning one thing.
   it("keeps one meaning for the card badge", () => {
     expect(outcomeFor(project({ submissionStatus: "SUBMITTED" }))).toBe("In review");
     expect(outcomeFor(project({ submissionStatus: "ACCEPTED" }))).toBe("Approved");
@@ -306,7 +292,6 @@ describe("the notice model", () => {
         reviewReason: "Not yet.",
       }),
     );
-    // The send fault is silent, so only the remaining faults order.
     expect(notices.map((n) => n.key)).toEqual(["unified", "review"]);
   });
 
@@ -375,8 +360,6 @@ describe("the message sheet", () => {
     expect(sheet([])).toContain("You have no messages.");
   });
 
-  // The reassurance is only true when credits actually settled. It used to print
-  // unconditionally, so a maker whose award never landed was told their money was safe.
   it("says credits are safe only when they were awarded", () => {
     const settled = sheet([
       project({
@@ -396,8 +379,6 @@ describe("the message sheet", () => {
     expect(notSettled).not.toContain("Your credits are yours.");
   });
 
-  // A rejected project's Unified error only says it is not an accepted final, which
-  // is the rejection restated. It was also headed "Approved", on a rejection.
   it("does not raise a Unified notice for a rejected project", () => {
     const html = sheet([
       project({

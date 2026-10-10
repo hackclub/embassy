@@ -1,12 +1,3 @@
-/**
- * Is this host reachable from the public internet?
- *
- * A pure predicate with no imports, deliberately. It guards every URL a maker
- * can save on a project, and it used to live in `lib/unified.ts` — which also
- * pulls in Prisma, Hackatime and R2. Importing it from there dragged that whole
- * graph into any module that only needed to check a hostname, so it moved here:
- * one function, nothing else, safe to reach for from a zod schema.
- */
 export function isPubliclyRoutableHost(host: string): boolean {
   const h = host.toLowerCase().replace(/^\[|\]$/g, "");
   if (h === "localhost" || h.endsWith(".localhost")) return false;

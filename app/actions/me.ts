@@ -388,43 +388,49 @@ export async function deleteProjectAction(
   const projectId = String(formData.get("projectId") ?? "");
   if (!projectId) return { error: "Missing project." };
 
-  const existing = await prisma.project.findFirst({
-    where: { id: projectId, userId: user.id },
-    select: { id: true },
-  });
-  if (!existing) return { error: "Project not found." };
+  const result = await prisma.$transaction(async (tx) => {
+    await lockSubmissionUser(tx, user.id);
 
-  const linked = await prisma.submission.findFirst({
-    where: { projectId: existing.id },
-    select: { id: true },
-  });
-  if (linked) {
-    return {
-      error:
-        "This project has submissions and can't be deleted. Contact an organizer if it needs to be retracted.",
-    };
-  }
+    const existing = await tx.project.findFirst({
+      where: { id: projectId, userId: user.id },
+      select: { id: true },
+    });
+    if (!existing) return { error: "Project not found." } as const;
 
-  // JournalEntry.project is onDelete: Cascade, so deleting the project would
-  // silently destroy every entry attached to it, including the measured ones
-  // that deleteJournalAction refuses to remove on their own. That protection
-  // is only real if it also applies here, otherwise deleting the project is a
-  // way around it and it rewrites the maker's own streak and raffle standing.
-  const measured = await prisma.journalEntry.findFirst({
-    where: { projectId: existing.id, capturedSeconds: { gt: 0 } },
-    select: { id: true },
-  });
-  if (measured) {
-    return {
-      error:
-        "This project has journal entries that claimed Hackatime time, so it can't be deleted. Deleting it would return that time to the pool. Delete the unmeasured entries first, or edit them instead.",
-    };
-  }
+    const linked = await tx.submission.findFirst({
+      where: { projectId: existing.id },
+      select: { id: true },
+    });
+    if (linked) {
+      return {
+        error:
+          "This project has submissions and can't be deleted. Contact an organizer if it needs to be retracted.",
+      } as const;
+    }
 
-  await prisma.project.delete({ where: { id: existing.id } });
+    // JournalEntry.project is onDelete: Cascade, so deleting the project would
+    // silently destroy every entry attached to it, including the measured ones
+    // that deleteJournalAction refuses to remove on their own. That protection
+    // is only real if it also applies here, otherwise deleting the project is a
+    // way around it and it rewrites the maker's own streak and raffle standing.
+    const measured = await tx.journalEntry.findFirst({
+      where: { projectId: existing.id, capturedSeconds: { gt: 0 } },
+      select: { id: true },
+    });
+    if (measured) {
+      return {
+        error:
+          "This project has journal entries that claimed Hackatime time, so it can't be deleted. Deleting it would return that time to the pool. Delete the unmeasured entries first, or edit them instead.",
+      } as const;
+    }
+
+    await tx.project.delete({ where: { id: existing.id } });
+
+    return { ok: "Project deleted." } as const;
+  });
 
   revalidatePath("/me");
-  return { ok: "Project deleted." };
+  return result;
 }
 
 async function createJournalData(formData: FormData) {

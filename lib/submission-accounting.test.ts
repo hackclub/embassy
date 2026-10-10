@@ -128,12 +128,18 @@ const db = {
   },
 };
 mock.module("@/lib/prisma", () => ({ prisma: db }));
-mock.module("next/cache", () => ({ revalidatePath() {} }));
+mock.module("next/cache", () => ({
+  revalidatePath() {},
+  revalidateTag() {},
+  unstable_cache: <T,>(fn: T) => fn,
+  unstable_noStore() {},
+}));
 mock.module("next/navigation", () => ({ redirect() { throw new Error("unexpected redirect"); } }));
+const actualOrg = await import("@/lib/org");
 mock.module("@/lib/org", () => ({
+  ...actualOrg,
   getCurrentUser: async () => user,
   getCurrentUserWithRole: async () => ({ id: "admin", role: "ADMIN" }),
-  hasRole: () => true,
 }));
 mock.module("@/lib/hackatime", () => ({
   getProjectHackatimeHours: async () => 2,

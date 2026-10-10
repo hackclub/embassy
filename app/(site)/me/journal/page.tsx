@@ -2,7 +2,6 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import JournalEntryRow from "../JournalEntryRow";
 import LogComposer from "../LogComposer";
-import MeTabs from "../MeTabs";
 
 export default async function JournalPage() {
   const user = await getCurrentUserWithRole();
@@ -65,15 +64,12 @@ export default async function JournalPage() {
     capturedSeconds: e.capturedSeconds,
   }));
 
-  // An approved project's build log is closed, so it is not offered as a
-  // destination for a new entry or for moving an old one.
   const openProjects = projects
     .filter((p) => p.submissions.length === 0)
     .map(({ id, title }) => ({ id, title }));
 
   return (
     <>
-      <MeTabs tone="cream" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-pixel-hackers text-3xl leading-tight text-govuk-black sm:text-4xl">

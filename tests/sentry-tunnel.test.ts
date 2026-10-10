@@ -16,8 +16,6 @@ describe("the browser tunnel is enabled", () => {
   });
 
   it("is not left commented out", () => {
-    // A commented tunnelRoute leaves every other guard here green while nothing
-    // reaches Sentry, which is exactly how client errors went missing before.
     expect(NEXT_CONFIG).not.toMatch(/^\s*\/\/\s*tunnelRoute:/m);
   });
 });
@@ -44,8 +42,6 @@ describe("the tunnel request is allowed by the CSP", () => {
   });
 
   it("keeps the DSN origin for DSNs the SDK does not tunnel", () => {
-    // Only Sentry SaaS DSNs are tunnelled; anything else still posts straight to
-    // the ingest host the rewrite would otherwise have replaced.
     expect(PROXY).toContain("sentryDsn:");
     expect(SECURITY_HEADERS).toContain("sentryOrigin");
   });

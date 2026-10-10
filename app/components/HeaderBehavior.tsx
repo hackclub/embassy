@@ -44,8 +44,6 @@ export default function HeaderBehavior() {
         menuToggle!.setAttribute("aria-label", "Close menu");
         document.body.classList.add("menu-open");
         document.body.style.overflow = "hidden";
-        // Reserve the gutter before the scrollbar disappears, or the menu open
-        // shifts the whole page sideways.
         document.documentElement.style.scrollbarGutter = "stable";
       }
       function closeMenu() {

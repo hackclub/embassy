@@ -2,9 +2,6 @@
 
 import { prisma } from "../lib/prisma";
 
-// Local-only. Puts one project in each inbox state so the list can be looked at
-// without waiting for real reviews. Refuses to touch anything but a local database,
-// because running it against production would fabricate review decisions.
 
 const host = process.env.DATABASE_URL ?? "";
 if (!/(localhost|127\.0\.0\.1)/.test(host)) {

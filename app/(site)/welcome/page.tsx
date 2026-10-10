@@ -12,10 +12,6 @@ export default async function WelcomePage({
   const session = await auth();
   if (!session?.user) redirect("/api/auth/signin?callbackUrl=%2Fwelcome");
   const next = safeNext((await searchParams).next);
-  // Re-check the persisted row on every render: saveDiscoveryAction writes
-  // discoverySource before returning { ok }, and the jwt callback re-reads it
-  // on every call, so server state converges within one request of the save —
-  // even if the client session refresh raced or JS never navigated.
   const row = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: { discoverySource: true },

@@ -51,9 +51,6 @@ export default function SidebarCommand({
     router.push(href);
   };
 
-  // CommandDialog closes itself on select by default. Delaying the push until the
-  // close transition has run keeps the dialog visible while navigating instead of
-  // flashing the sidebar with the route change still in flight.
 
   return (
     <>

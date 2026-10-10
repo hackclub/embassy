@@ -29,22 +29,9 @@ function Form({ next }: { next: string }) {
     if (state?.ok && !advanced.current) {
       advanced.current = true;
       setAdvancing(true);
-      // The answer is already persisted server-side AND the session cookie is
-      // already fresh: saveDiscoveryAction wrote discoverySource to the User
-      // row and then re-minted the JWT via unstable_update, so its response
-      // carried a Set-Cookie the browser stored before this effect ran. The
-      // proxy gate reads that fresh cookie, so navigate immediately instead of
-      // racing a client session refresh against a timer (the old race stranded
-      // users on this page when the refresh lost).
-      //
-      // update() is still fired best-effort so the client session object
-      // converges for any other consumers; navigation never waits on it.
       update().catch(() => {});
       router.push(next);
     }
-    // `update` intentionally omitted: it is a stable SessionProvider handle
-    // per render cycle, and including it re-ran this effect after the refresh
-    // completed. `advanced` already guards double-navigation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, router, next]);
 
@@ -118,8 +105,6 @@ function Form({ next }: { next: string }) {
 }
 
 export default function WelcomeForm({ next }: { next: string }) {
-  // Scoped here rather than the site layout: this is the only surface needing a
-  // live session client-side, to refresh the cookie after answering.
   return (
     <SessionProvider>
       <Form next={next} />

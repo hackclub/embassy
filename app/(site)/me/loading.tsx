@@ -1,9 +1,6 @@
-import MeTabs from "./MeTabs";
-
 export default function Loading() {
   return (
     <>
-      <MeTabs tone="cream" />
       <div className="mx-auto mt-10 max-w-7xl" aria-busy="true">
         <p className="sr-only" role="status">
           Loading

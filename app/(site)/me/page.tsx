@@ -12,6 +12,7 @@ import {
 import MessageEnvelope from "./MessageEnvelope";
 import ShipProjectPanel from "./ShipProjectPanel";
 import { collectAllNotices } from "./noticeModel";
+import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
 
 export default async function MeHome({
   searchParams,
@@ -23,6 +24,7 @@ export default async function MeHome({
 
   const { hackatime, created, ship } = await searchParams;
   const showShip = Boolean(ship) || hackatime === "linked";
+  const linkBanner = hackatime === "unlinked" ? undefined : hackatimeLinkBanner(hackatime);
 
   const [dbUser, projects] = await Promise.all([
     prisma.user.findUnique({
@@ -84,6 +86,16 @@ export default async function MeHome({
         </h1>
       </header>
 
+
+      {linkBanner && (
+        <div
+          className={`govuk-notification-banner govuk-notification-banner--${linkBanner.variant}`}
+          role="status"
+        >
+          <p className="text-base font-bold text-govuk-black">{linkBanner.title}</p>
+          <p className="mt-1 text-sm text-govuk-black">{linkBanner.text}</p>
+        </div>
+      )}
 
       {hackatime === "unlinked" && (
         <div

@@ -10,9 +10,6 @@ function normalise(text: string): string {
   return text.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-// Pure predicates with no server imports on purpose. The client panel imports these,
-// and anything else in this directory that reaches redis or prisma would be bundled
-// for the browser.
 export function isConfirmationPhrase(text: string): boolean {
   return normalise(text) === CONFIRMATION;
 }

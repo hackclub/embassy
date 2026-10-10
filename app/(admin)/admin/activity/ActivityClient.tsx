@@ -35,10 +35,6 @@ type AuditRow = {
 
 type Amount = { amount: number; before?: number; after?: number; type?: string };
 
-// A credit award is the one row an admin comes here to read a number out of, and the
-// number was being written to afterValue and then never selected, so the log said
-// only that credits were awarded. Pulled out of the JSON rather than stored again,
-// so there is one source for it.
 function creditAward(row: AuditRow): Amount | null {
   if (row.action !== "CREDITS_AWARDED" && row.action !== "CREDITS_ADJUSTED") return null;
   const v = row.afterValue;

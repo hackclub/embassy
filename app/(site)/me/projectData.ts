@@ -46,9 +46,6 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
     creditsAwarded: p.submissions[0]?.creditsAwarded ?? null,
     ariDecision: p.submissions[0]?.ariDecision ?? null,
     unifiedError: p.submissions[0]?.unifiedError ?? null,
-    // Any accepted submission closes the build log. Approval is the end of the
-    // project, and the credit ledger is final at that point, so a later entry
-    // would rewrite the hour count the maker was paid on.
     journalClosed: p.submissions.some((s) => s.status === "ACCEPTED"),
     journalEntries: p.journalEntries.map((e) => ({
       id: e.id,

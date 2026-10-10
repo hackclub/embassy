@@ -6,6 +6,8 @@ import { buildAriJournals, skippedSummary } from "@/lib/ari-journals";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
 
+const ARI_MAX_HACKATIME_PROJECTS = 50;
+
 function flagOn(value: string | undefined): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
 }
@@ -186,6 +188,9 @@ export async function sendSubmissionToAri(
   });
   const journalNote = skippedSummary(journalResult);
 
+  const omittedHackatimeProjects =
+    submission.hackatimeSourceProjects.length - ARI_MAX_HACKATIME_PROJECTS;
+
   const payload = {
     external_id: submission.id,
     title: submission.title,
@@ -200,7 +205,7 @@ export async function sendSubmissionToAri(
     repo_url: project.githubUrl,
     demo_url: project.demoUrl,
     thumbnail_url: thumbnailUrl,
-    hackatime_projects: submission.hackatimeSourceProjects,
+    hackatime_projects: submission.hackatimeSourceProjects.slice(0, ARI_MAX_HACKATIME_PROJECTS),
     evidence: journalResult.journals.length > 0 ? ARI_EVIDENCE_WITH_JOURNALS : ARI_EVIDENCE_BASE,
     ...(journalResult.journals.length > 0 ? { journals: journalResult.journals } : {}),
     shipped_at: submission.createdAt,
@@ -212,9 +217,22 @@ export async function sendSubmissionToAri(
         ? { ai_declaration: project.aiDeclaration.slice(0, 500) }
         : {}),
       ...(journalNote ? { journals_note: journalNote } : {}),
+      ...(omittedHackatimeProjects > 0
+        ? { hackatime_projects_omitted: `${omittedHackatimeProjects} linked Hackatime projects were not sent because Ari accepts at most ${ARI_MAX_HACKATIME_PROJECTS} per project.` }
+        : {}),
     },
     ...(update ? { is_update: true, update_message: UPDATE_MESSAGE } : {}),
   };
+
+  if (update) {
+    try {
+      await withdrawSubmissionFromAri(submission.id);
+    } catch (e) {
+      return fail(
+        `Ari would not release its open review of the earlier version, so the update was not sent: ${describeSendFailure(e)}`,
+      );
+    }
+  }
 
   try {
     let result: Awaited<ReturnType<typeof client.ships.create>>;
@@ -263,6 +281,11 @@ export async function sendSubmissionToAri(
             ariSendError: null,
           },
         });
+        if (update) {
+          return fail(
+            "Ari is still holding the earlier version of this project, so the update was not sent. Try again in a moment.",
+          );
+        }
         return { ok: true, ariId: status.id };
       } catch {
         return fail("Ari already has this project but its status couldn't be read.");

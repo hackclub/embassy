@@ -6,14 +6,6 @@ import { ProjectRow, toProjectCardData } from "../app/(site)/me/projectData";
 
 const ME_ACTIONS = readFileSync(join(import.meta.dir, "..", "app", "actions", "me.ts"), "utf8");
 
-/**
- * Approval is the end of a project. An entry written afterwards would land in
- * a ledger that reviewers already settled against, and editing one rewrites
- * the hours the maker was credited, so both write paths are clamped shut the
- * moment an accepted submission exists. The page only hides the affordance;
- * the server is what actually enforces it, because a form is not the only way
- * to reach an action.
- */
 describe("an approved project's build log is closed", () => {
   const createBlock = ME_ACTIONS.slice(
     ME_ACTIONS.indexOf("async function createJournalData("),
@@ -36,8 +28,6 @@ describe("an approved project's build log is closed", () => {
   });
 
   test("the clamp sits before the write, not after it", () => {
-    // A guard placed after `prisma.project.update` would let the transaction
-    // commit and only then refuse, which is the same as no guard at all.
     const afterWrite = updateBlock.slice(updateBlock.indexOf("prisma.$transaction("));
     expect(afterWrite).not.toContain('where: { status: "ACCEPTED" }');
     expect(updateBlock.indexOf('where: { status: "ACCEPTED" }')).toBeLessThan(
@@ -76,8 +66,6 @@ describe("an approved project's build log is closed", () => {
       ...base,
       submissions: [{ ...base.submissions[0]!, status: "SUBMITTED" }],
     });
-    // Still open: a project awaiting a decision is not finished, so the maker
-    // keeps logging while the reviewer reads.
     expect(submitted.journalClosed).toBe(false);
 
     const accepted = toProjectCardData({

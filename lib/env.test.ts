@@ -279,9 +279,6 @@ describe("email is opt-in: no provider required unless FEATURE_EMAIL=true", () =
   it("boots in production with email off and mailpit defaults", () => {
     base({ FEATURE_EMAIL: "false", EMAIL_PROVIDER: "mailpit", TRUST_PROXY: "true" });
     delete env.LOOPS_API_KEY;
-    // MAILPIT_URL omitted from base() is enough: schema defaults it and the
-    // provider check is skipped when FEATURE_EMAIL=false. Explicitly deleting
-    // here would only mutate a key the helper preserved, not the test env.
     env.NODE_ENV = "production";
     const emailIssues = validateEnv().issues.filter((i) => /EMAIL_PROVIDER|LOOPS|FEATURE_EMAIL|mailpit/i.test(i));
     expect(emailIssues).toEqual([]);

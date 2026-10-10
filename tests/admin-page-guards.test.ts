@@ -56,7 +56,6 @@ describe("admin page guards", () => {
     expect(superadminPages.map((p) => p.route).sort()).toEqual([
       "/admin/activity",
       "/admin/roles",
-      // Mass sign-out revokes other users' sessions: SUPERADMIN by design.
       "/admin/sessions",
     ]);
   });
@@ -117,11 +116,6 @@ describe("admin order read scoping", () => {
   });
 
   test("no known gaps remain, and the list is not silently repopulated", () => {
-    // This list started with three routes: /admin, /admin/orders/[id]/edit and
-    // /admin/orders/[id]/state. All three are scoped now, so the list is empty.
-    // It stays as a named list rather than being deleted, because if a fourth
-    // unscoped read appears the test above fails and adding it here is a
-    // deliberate decision to accept a leak, which is the point.
     for (const route of UNSCOPED_ORDER_READS) {
       const page = orderPages.find((p) => p.route === route);
       expect(page, `${route} no longer reads orders, delete it from the list`).toBeDefined();

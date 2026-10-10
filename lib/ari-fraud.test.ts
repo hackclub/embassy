@@ -125,8 +125,6 @@ describe("fraudRecord", () => {
     });
   });
 
-  // parseEvent only checks that payload.event is a string, so Ari can retry a
-  // malformed body forever if anything here throws.
   it("acks instead of throwing when checks is missing or not an array", () => {
     expect(
       fraudRecord({ verdict: "failed", checks: undefined }).ariFraudChecks,

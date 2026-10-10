@@ -15,11 +15,6 @@ import {
 interface ProjectFormProps {
   projectId?: string;
   modern?: boolean;
-  /**
-   * What the form asks for. Creating keeps it to the minimum a project needs
-   * to exist; editing adds the fields submission later requires (demo URL,
-   * thumbnail, AI declaration), which submission itself will ask for.
-   */
   mode?: "create" | "edit";
   defaultValues?: {
     title?: string;
@@ -85,11 +80,7 @@ export default function ProjectForm({
     if (state?.ok) onSuccess?.(state);
   }, [state, onSuccess]);
 
-  // Emit a live draft on every field change so a parent can render a real-time
-  // preview. Ref-guarded so a changing callback identity never re-fires it.
   const emitDraftRef = useRef(onDraftChange);
-  // Assigned in an effect, not during render: writing a ref in the render
-  // phase is what the react-hooks/refs rule guards against.
   useEffect(() => {
     emitDraftRef.current = onDraftChange;
   });

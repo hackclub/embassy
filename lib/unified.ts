@@ -7,7 +7,17 @@ import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
 import { splitPreferredName } from "@/lib/split-preferred-name";
 import { isPubliclyRoutableHost } from "@/lib/public-host";
 
-const OPS_TABLE_ID = process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "tblIZnsWz1Tj07Nnv";
+function opsTableId(): string {
+  const id = (process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "").trim();
+  if (!id) {
+    throw new Error(
+      "UNIFIED_SUBMISSIONS_TABLE_ID is not set. The Unified push carries name, email, date of birth " +
+        "and full postal address, so the destination table must be named explicitly rather than " +
+        "defaulted. Set it in .env or turn FEATURE_UNIFIED off.",
+    );
+  }
+  return id;
+}
 
 function flagOn(value: string | undefined): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
@@ -617,7 +627,7 @@ export async function pushFinalSubmission(
     try {
       const rec = await airtableRequest(
         "GET",
-        `${OPS_TABLE_ID}/${submission.unifiedAirtableRecordId}`,
+        `${opsTableId()}/${submission.unifiedAirtableRecordId}`,
       );
       const value = rec?.fields?.["Optional - Override Age Justification"];
       return typeof value === "string" && value.trim() ? value : null;
@@ -704,7 +714,7 @@ export async function pushFinalSubmission(
       });
       if (seeded.ok) {
         try {
-          const created = await airtableRequest("POST", OPS_TABLE_ID, {
+          const created = await airtableRequest("POST", opsTableId(), {
             records: [{ fields: seeded.fields }],
           });
           const newId = created.records?.[0]?.id ?? null;
@@ -754,12 +764,12 @@ export async function pushFinalSubmission(
     let recordId = current?.unifiedAirtableRecordId ?? null;
     let updated = false;
     if (recordId) {
-      await airtableRequest("PATCH", OPS_TABLE_ID, {
+      await airtableRequest("PATCH", opsTableId(), {
         records: [{ id: recordId, fields: built.fields }],
       });
       updated = true;
     } else {
-      const created = await airtableRequest("POST", OPS_TABLE_ID, {
+      const created = await airtableRequest("POST", opsTableId(), {
         records: [{ fields: built.fields }],
       });
       recordId = created.records?.[0]?.id ?? null;

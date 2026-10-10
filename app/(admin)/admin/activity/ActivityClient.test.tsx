@@ -50,9 +50,6 @@ const table = (rows: Row[]) =>
   renderToStaticMarkup(<ActivityClient initialEvents={rows} />);
 
 describe("the audit log discloses the credit amount", () => {
-  // The regression this pins: afterValue held amount, balanceBefore, balanceAfter
-  // and type, the page never selected the column, and the log said only that
-  // credits were awarded. An admin could not tell a 5 credit award from a 552.
   it("shows the amount and the balance it moved", () => {
     const html = table([row()]);
     expect(html).toContain("552");
@@ -77,7 +74,6 @@ describe("the audit log discloses the credit amount", () => {
   });
 
   it("is searchable by the amount", () => {
-    // The amount is in the search haystack, so "552" finds the award.
     expect(table([row()])).toContain("552 credits");
   });
 });

@@ -10,9 +10,6 @@ describe("safeNext", () => {
     expect(safeNext("")).toBe("/me");
   });
 
-  // The bug this guards: browsers resolve `\` as `/` for special schemes, so a
-  // `startsWith("//")` check alone lets `/\evil.com` through and
-  // `Location: /\evil.com` navigates off-origin.
   it("rejects every backslash form of a protocol-relative URL", () => {
     for (const raw of [
       "/\\evil.com",
@@ -44,8 +41,6 @@ describe("safeNext", () => {
     expect(safeNext("/welcome#x")).toBe("/me");
   });
 
-  // The guard used to be an exact compare on url.pathname, so any spelling the
-  // router resolves back to /welcome got through and re-entered the loop.
   it("never bounces back onto /welcome however it is spelled", () => {
     for (const raw of [
       "/welcome/",
@@ -79,7 +74,6 @@ describe("safeNext", () => {
     expect(safeNext("/me?tab=projects")).toBe("/me?tab=projects");
     expect(safeNext("/admin/projects")).toBe("/admin/projects");
     expect(safeNext("/me#top")).toBe("/me#top");
-    // Percent-encoded stays put rather than being decoded into a separator.
     expect(safeNext("/%5Cevil.com")).toBe("/%5Cevil.com");
   });
 
@@ -87,8 +81,6 @@ describe("safeNext", () => {
     expect(safeNext("/../../etc")).toBe("/etc");
   });
 
-  // The property that actually matters: whatever comes out is safe to use as a
-  // Location header against the real site origin.
   it("no input produces an off-origin destination", () => {
     const hostile = [
       undefined, "", "/me", "//evil.com", "/\\evil.com", "/\\\\evil.com",

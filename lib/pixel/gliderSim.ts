@@ -136,9 +136,7 @@ bool inGrid(ivec2 c) {
 }
 
 int cell(ivec2 c) {
-  // wrap is off: out-of-bounds treated as dead
   if (!inGrid(c)) return 0;
-  // state stored in RED channel, 0..1
   return int(texelFetch(uState, c, 0).r > 0.5);
 }
 
@@ -147,7 +145,6 @@ float energyAt(ivec2 c) {
   return texelFetch(uState, c, 0).g;
 }
 
-/** Row where this column's band begins. */
 int surfaceAt(int x) {
   int cx = clamp(x, 0, uGridSize.x - 1);
   return uMinSurfaceRow + int(texelFetch(uMask, ivec2(cx, 0), 0).g * 255.0 + 0.5);
@@ -160,33 +157,20 @@ float hash(vec3 p) {
 }
 
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy); // pixel coords in the simulation FBO (1px per cell)
+  ivec2 c = ivec2(gl_FragCoord.xy);
 
   int surface = surfaceAt(c.x);
-  // The absorbing layer follows the highest of the neighbouring surfaces, so a
-  // free cell is never left touching ink where the waterline steps down.
   int absorbRow =
       min(min(surfaceAt(c.x - 1), surface), surfaceAt(c.x + 1)) - ABSORB_ROWS;
 
-  // Blast energy is carried by every cell, not just the band, so a crater is
-  // centred on the spot where the glider actually died. Seeding it at the
-  // column's first ink row instead puts the explosion wherever that column's
-  // dither happens to start, which can be a long way below the impact.
   float e = energyAt(c) - BLAST_DECAY;
   for (int dy = -1; dy <= 1; dy++) {
     for (int dx = -1; dx <= 1; dx++) {
       if (dx == 0 && dy == 0) continue;
-      // chamfered cost: diagonals are farther, so the blast front stays round
       float cost = BLAST_SPREAD * ((dx != 0 && dy != 0) ? 1.4142 : 1.0);
       e = max(e, energyAt(c + ivec2(dx, dy)) - cost);
     }
   }
-  // A glider is destroyed on the absorbing layer the moment it arrives, so that
-  // is where it goes off. Only the layer's top row may look up: the row above
-  // it is guaranteed to hold no ink (every neighbouring surface sits below it),
-  // so the only thing that can trigger a blast is something that flew in.
-  // Testing the whole layer instead reads a neighbouring column's ink as an
-  // incoming glider wherever the waterline steps, and detonates every frame.
   if (c.y == absorbRow) {
     int incoming = cell(ivec2(c.x - 1, c.y - 1)) + cell(ivec2(c.x, c.y - 1)) +
                    cell(ivec2(c.x + 1, c.y - 1));
@@ -195,22 +179,14 @@ void main() {
   e = clamp(e, 0.0, 1.0);
 
   if (c.y >= surface) {
-    // The band is authored, not simulated. Running Life over it fills its own
-    // gaps within seconds and flattens the gradient into a solid checkerboard.
     float m = texelFetch(uMask, c, 0).r;
     bool alive = m > 0.5;
     if (m > 0.2 && m < 0.8) {
-      // near-threshold cell: let it flicker on its own stagger
       float slice = floor(float(uGen) / TWINKLE_PERIOD + hash(vec3(vec2(c), 7.0)) * 4.0);
       if (hash(vec3(vec2(c), slice)) < TWINKLE_RATE) alive = !alive;
     }
     if (c.y < uGridSize.y - BLAST_FLOOR_ROWS) {
-      // Everything the blast reaches is swept away. Because the front spreads a
-      // cell per step, cells clear outward from the impact and the dither
-      // returns from the rim inward as the energy drains.
       if (e > BLAST_CLEAR) alive = false;
-      // Just beyond the crater, thrown debris: a scattered front that runs
-      // ahead of the hole and dies out with it.
       else if (e > BLAST_PARTICLE_LO &&
                hash(vec3(vec2(c), 3.7)) < BLAST_PARTICLE_DENSITY) alive = true;
     }
@@ -219,9 +195,6 @@ void main() {
     return;
   }
 
-  // A thin dead layer on top of the band: whatever reaches the surface is
-  // absorbed there, so gliders sink into the gradient instead of exploding off
-  // it and littering the hero with debris.
   if (c.y >= absorbRow) {
     outColor = vec4(0.0, e, 0.0, 1.0);
     return;
@@ -255,19 +228,17 @@ precision highp float;
 precision highp sampler2D;
 
 uniform sampler2D uState;
-uniform ivec2 uGridSize;   // (cols, rows)
-uniform float uCellPx;     // cell size in device pixels
-uniform vec3 uCellColor;   // 0..1
+uniform ivec2 uGridSize;
+uniform float uCellPx;
+uniform vec3 uCellColor;
 
 out vec4 outColor;
 
 void main() {
-  // Render target is scaled up (cellSize * dpr).
-  // gl_FragCoord origin is bottom-left; our original canvas code treats y=0 at top.
   vec2 frag = gl_FragCoord.xy;
   ivec2 cellCoord = ivec2(floor(frag / uCellPx));
   int x = cellCoord.x;
-  int y = (uGridSize.y - 1) - cellCoord.y; // flip vertically to match Canvas 2D
+  int y = (uGridSize.y - 1) - cellCoord.y;
 
   if (x < 0 || y < 0 || x >= uGridSize.x || y >= uGridSize.y) {
     outColor = vec4(0.0);

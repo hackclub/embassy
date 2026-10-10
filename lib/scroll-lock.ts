@@ -30,8 +30,6 @@ export function acquireScrollLock(): void {
     bodyOverflow: body.style.overflow,
   };
 
-  // Reserve the scrollbar gutter before the overflow goes away, or every
-  // overlay open shifts the page sideways by the scrollbar's width.
   html.style.scrollbarGutter = "stable";
   html.style.overflow = "hidden";
   body.style.overflow = "hidden";

@@ -210,7 +210,12 @@ mock.module("@/lib/ari", () => ({
 mock.module("@/lib/unified", () => ({
   pushFinalSubmission: async (id: string) => { pushes.push(id); },
 }));
-mock.module("next/cache", () => ({ revalidatePath: () => {} }));
+mock.module("next/cache", () => ({
+  revalidatePath: () => {},
+  revalidateTag: () => {},
+  unstable_cache: <T,>(fn: T) => fn,
+  unstable_noStore: () => {},
+}));
 
 process.env.FEATURE_ARI = "true";
 process.env.ARI_PROGRAM_ID = "fixture-program";

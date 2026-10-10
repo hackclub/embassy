@@ -111,7 +111,10 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
       });
     }
     if (submission.ariSubmissionId && submission.ariSubmissionId !== event.id) {
-      throw new Error("Ari submission identity mismatch");
+      notApplied(false, "error", "ari submission identity mismatch", {
+        event: event.event, ariId: event.id, deliveryId, externalId: event.external_id,
+        storedAriId: submission.ariSubmissionId,
+      });
     }
 
     const sync = { ariSubmissionId: event.id, ariLastSyncAt: new Date() };
@@ -442,11 +445,17 @@ async function deliver(event: AriWebhookEvent, deliveryId: string): Promise<Resp
     if (audit.action === "SUBMISSION_ACCEPTED") {
       try {
         const { pushFinalSubmission } = await import("@/lib/unified");
-        await pushFinalSubmission(audit.id);
+        const pushed = await pushFinalSubmission(audit.id);
+        if (!pushed.ok) {
+          ariWebhookLog.error(
+            { submissionId: audit.id, err: pushed.error },
+            "the unified handoff failed after an ari approval settled; the record is flagged for retry",
+          );
+        }
       } catch (e) {
-        ariWebhookLog.warn(
+        ariWebhookLog.error(
           { submissionId: audit.id, err: e instanceof Error ? e.message : String(e) },
-          "the unified handoff failed after an ari approval settled",
+          "the unified handoff threw after an ari approval settled; the record is flagged for retry",
         );
       }
     }
@@ -468,7 +477,11 @@ const handler = async (request: Request): Promise<Response> => {
     raw = await readBodyWithLimit(request, MAX_WEBHOOK_BYTES);
   } catch (e) {
     if (e instanceof BodyTooLargeError) {
-      return new Response("Payload too large", { status: 413 });
+      ariWebhookLog.error(
+        { err: e instanceof Error ? e.message : String(e) },
+        "an ari delivery exceeded the read limit; answering 503 so ari retries instead of failing it for good",
+      );
+      return new Response("Payload too large", { status: 503 });
     }
     throw e;
   }

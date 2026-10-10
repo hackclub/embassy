@@ -9,7 +9,6 @@ Sentry.init({
   environment: process.env.NODE_ENV || "development",
   enabled: consented,
   tracesSampleRate: consented ? 0.1 : 0,
-  // v11 option shape; matches lib/sentry.ts server config.
   dataCollection: { userInfo: false },
   beforeSend: redactTelemetry,
   beforeSendTransaction: redactTelemetry,

@@ -94,8 +94,6 @@ export function outcomeClassFor(
 
 export type NoticeAction = "edit" | "none" | "retry";
 
-// What the participant has to do, in one word the row can act on. "none" is a real
-// answer and gets said out loud, because silence reads as "something is wrong".
 export function actionFor(submissionStatus: SubmissionStatus | null): NoticeAction {
   if (submissionStatus === "REJECTED") return "edit";
   if (submissionStatus === "ACCEPTED") return "none";
@@ -117,14 +115,7 @@ export function collectNotices(project: NoticeProject): Notice[] {
   const outcome = outcomeFor(project);
   const action = actionFor(project.submissionStatus);
 
-  // A failed send to the reviewers is deliberately never shown to the maker:
-  // no "Not sent" stub, no message, no retry button. A failed send is retried
-  // from the admin side; surfacing it on the card only alarmed makers about
-  // something they could not act on.
 
-  // A failed Unified push is only worth raising when the maker was actually approved.
-  // For a rejected project the error just says it is not an accepted final, which is
-  // the rejection restated. It was also headed "Approved" unconditionally.
   if (project.unifiedError && project.submissionStatus === "ACCEPTED") {
     notices.push({
       key: "unified",
@@ -133,9 +124,6 @@ export function collectNotices(project: NoticeProject): Notice[] {
       summary: "Approved, but not yet in the programme database.",
       detail: project.unifiedError,
       action: "none",
-      // Only say the credits are safe when credits were actually awarded. This
-      // printed unconditionally, so a maker whose award never settled was told
-      // their money was fine.
       creditsSettled: project.creditsAwarded !== null,
       nextStep: project.creditsAwarded
         ? "Your credits are yours. This does not affect what you were paid. If it has not cleared in a few days, ask us."

@@ -48,17 +48,9 @@ export async function saveDiscoveryAction(
         parsed.data.source === "other" ? (parsed.data.detail ?? null) : null,
     },
   });
-  // Mint a fresh session cookie before the client navigates: the proxy gate
-  // reads discoverySource from the session, and the browser's cookie still
-  // carries the pre-answer null. Without this refresh the client has to win a
-  // race between its own session update and the navigation timer, and losing
-  // it bounces /me back to /welcome in a loop. Best-effort: if the refresh
-  // fails the answer is still saved, and both the proxy (which re-reads the
-  // row on every request) and the welcome page (which re-checks it) converge.
   try {
     await unstable_update({});
   } catch {
-    // Fall through to { ok }: navigation fallbacks in the form still apply.
   }
   return { ok: "Saved." };
 }

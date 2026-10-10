@@ -317,7 +317,12 @@ mock.module("../../lib/audit", () => ({
   auditLog: async (params: Row, tx?: unknown) => write(params, tx, "strict"),
   auditLogSafe: async (params: Row, tx?: unknown) => write(params, tx, "safe"),
 }));
-mock.module("next/cache", () => ({ revalidatePath: () => {} }));
+mock.module("next/cache", () => ({
+  revalidatePath: () => {},
+  revalidateTag: () => {},
+  unstable_cache: <T,>(fn: T) => fn,
+  unstable_noStore: () => {},
+}));
 mock.module("next/navigation", () => ({
   redirect: () => {
     throw new Error("unexpected redirect");

@@ -19,16 +19,6 @@ export const ROLE_RANK: Record<Role, number> = {
 
 declare const piiAccessBrand: unique symbol;
 
-/**
- * Proof that a role sits in the PII tier.
- *
- * It is a branded boolean, so it is assignable everywhere a boolean is, and
- * nothing breaks. What it buys is the other direction: a bare `true` or a
- * `boolean` will not satisfy it. `redactForRole` takes this, so a page cannot
- * render a legal name by writing `redactForRole(name, true)` or by passing
- * `hasRole(role, "ADMIN")` where the PII tier is meant. The only way to hold
- * one is to ask `hasPIIAccess`.
- */
 export type PIIAccess = boolean & { readonly [piiAccessBrand]: true };
 
 export function hasPIIAccess(role: Role): PIIAccess {
@@ -37,11 +27,6 @@ export function hasPIIAccess(role: Role): PIIAccess {
 
 declare const piiValueBrand: unique symbol;
 
-/**
- * A string that has cleared the PII tier, so a legal name or an address is not
- * interchangeable with a label. `piiValueFor` is the only thing that mints one,
- * and it mints `null` for any role outside the tier.
- */
 export type PIIValue = string & { readonly [piiValueBrand]: true };
 
 export function piiValueFor(
@@ -52,23 +37,6 @@ export function piiValueFor(
   return value == null ? null : (value as PIIValue);
 }
 
-/**
- * Which orgs an actor may see rows for.
- *
- * `null` means every org, and only SUPERADMIN and the local bypass identity get
- * it. An array means exactly those orgs, and an empty array means none, which is
- * the correct answer for an admin who belongs to no org.
- *
- * This exists because the read and write paths disagreed. Every order write went
- * through `requireOrderAccess`, which checks org membership, while the order list
- * and the order detail page queried with no `where` clause at all. An ADMIN could
- * therefore read every order in every program while being unable to change any of
- * them. Reads need the same scoping writes have always had.
- *
- * `lib/order-batches.ts` and `app/actions/passport-batches.ts` each had their own
- * copy of this logic before it moved here. They still have them; point them at
- * this one.
- */
 export async function orgScopeForActor(actor: {
   id: string;
   role: Role;
@@ -81,7 +49,6 @@ export async function orgScopeForActor(actor: {
   return memberships.map((m) => m.orgId);
 }
 
-/** A Prisma `where` fragment restricting a query to the actor's orgs. */
 export function orgScopeWhere(
   scope: string[] | null,
   column = "orgId",

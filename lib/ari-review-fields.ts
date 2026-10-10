@@ -51,11 +51,6 @@ export type AriFraudRecord = {
   ariFraudChecks: AriStoredFraudCheck[];
 };
 
-/**
- * The weakest identity decides a fraud verdict, so the headline score is the
- * minimum across checks. A null means Ari reported no score at all, which is not
- * the same as a score of zero and must not be thresholded as one.
- */
 export function lowestTrustScore(
   checks: readonly AriFraudCheck[],
 ): number | null {
@@ -65,11 +60,6 @@ export function lowestTrustScore(
   return scores.length === 0 ? null : Math.min(...scores);
 }
 
-/**
- * Ari sends one check per maker and collaborator, so the list is unbounded from
- * our side and a webhook body is attacker-influenced through those identities.
- * Cap the count and the free text before anything reaches the database.
- */
 export function sanitizedFraudChecks(
   checks: readonly AriFraudCheck[],
 ): AriStoredFraudCheck[] {
@@ -85,12 +75,6 @@ export function sanitizedFraudChecks(
   }));
 }
 
-/**
- * parseEvent only checks that payload.event is a string, so a review.fraud
- * delivery can reach us with checks absent or not an array. Ari retries a 5xx
- * forever, so the choice is between storing a reduced record and blocking the
- * queue for the whole program.
- */
 function fraudChecksOf(fraud: {
   checks?: readonly AriFraudCheck[] | null;
 }): readonly AriFraudCheck[] {
