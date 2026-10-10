@@ -365,12 +365,6 @@ body {
    fell back to a generic sans and lost its chunky pixel letterforms.
    ========================================================================== */
 
-.embassy-header {
-  background-color: #17152f12;
-  width: 100%;
-  height: clamp(28px, 4vw, 52px);
-}
-
 .embassy-home {
   --embassy-ink: #17152f;
   --embassy-purple: #006b3f;

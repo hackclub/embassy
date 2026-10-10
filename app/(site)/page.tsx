@@ -289,10 +289,6 @@ export default function Home() {
   return (
     <div className="embassy-home">
       <div className="embassy-grain" aria-hidden="true" />
-      {/* Decorative colour band at the very top of the landing page. Purely
-          presentational — no text, no controls — so it is hidden from
-          assistive tech rather than announced as an empty region. */}
-      <div className="embassy-header" aria-hidden="true" />
       <header className="embassy-hero" id="top">
         <div className="embassy-hero__content">
           <div className="embassy-hero__copy">
