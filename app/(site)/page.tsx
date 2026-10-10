@@ -162,7 +162,7 @@ const items: {
     dur: 7.8,
   },
   {
-    src: "/stuff/5cnfc-fips-degreetilt_1.png",
+    src: "/stuff/yubikey.png",
     alt: "A YubiKey",
     tip: "A YubiKey, for when you want to be extra secure",
     width: 1000,
@@ -188,7 +188,7 @@ const items: {
   {
     src: "/stuff/casio.png",
     alt: "A Casio something",
-    tip: "Casio, and other things you did not expect",
+    tip: "tells the time!",
     width: 700,
     height: 700,
     size: 138,
@@ -200,7 +200,7 @@ const items: {
   {
     src: "/stuff/HAJ.png",
     alt: "A HAJ",
-    tip: "HAJ, no further questions asked",
+    tip: "it's a blahaj",
     width: 779,
     height: 544,
     size: 176,
@@ -212,7 +212,7 @@ const items: {
   {
     src: "/stuff/Proton.jpg",
     alt: "A Proton",
-    tip: "Proton — for when your project needs a mail server",
+    tip: "Proton, a privacy focused alternative to everything google",
     width: 800,
     height: 800,
     size: 122,
@@ -223,8 +223,8 @@ const items: {
   },
   {
     src: "/stuff/barnav.png",
-    alt: "Barnav, the POC of Embassy",
-    tip: "* POC of Embassy is @barnav — say hi",
+    alt: "Picture of barnav",
+    tip: "Signed pciture of barnav",
     width: 192,
     height: 192,
     size: 108,
@@ -385,7 +385,7 @@ export default function Home() {
             <h2>
               Get your own
               <br />
-              <span>passport, ID, stickers and so much other stuff</span>
+              <span>passport, ID, stickers and cool hack club swag</span>
             </h2>
             <div className="embassy-items">
               {items.map((item, index) => (
