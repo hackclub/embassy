@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import JournalEntryRow from "../JournalEntryRow";
 import LogComposer from "../LogComposer";
+import MeTabs from "../MeTabs";
 
 export default async function JournalPage() {
   const user = await getCurrentUserWithRole();
@@ -83,6 +84,8 @@ export default async function JournalPage() {
           </p>
         </div>
       </div>
+
+      <MeTabs tone="cream" />
 
       {projects.length === 0 ? (
         <div className="mb-6 border-l-4 border-govuk-grey-4 bg-govuk-grey-1 px-4 py-5">

@@ -166,11 +166,13 @@ const envSchema = z.object({
 export interface EnvValidation {
   ok: boolean;
   issues: string[];
+  warnings: string[];
 }
 
 export function validateEnv(): EnvValidation {
   const parsed = envSchema.safeParse(process.env);
   const issues: string[] = [];
+  const warnings: string[] = [];
 
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
@@ -268,9 +270,9 @@ export function validateEnv(): EnvValidation {
     }
     const publicBase = imagePublicBase();
     if (!publicBase) {
-      issues.push("FEATURE_ARI=true but no public image base: set R2_PUBLIC_URL or AUTH_URL.");
+      warnings.push("FEATURE_ARI=true but no public image base: set R2_PUBLIC_URL or AUTH_URL.");
     } else if (isLoopbackUrl(publicBase)) {
-      issues.push(
+      warnings.push(
         isProduction
           ? "The public image base points at loopback; Ari cannot fetch thumbnails from it in production."
           : "The public image base points at loopback. Fine for local dev, but Ari cannot fetch thumbnails from it.",
@@ -317,8 +319,8 @@ export function validateEnv(): EnvValidation {
   }
   const redisUrl = (process.env.REDIS_URL ?? "").trim();
   if (isProduction && !redisUrl) {
-    issues.push(
-      "REDIS_URL is required in production. Without it the app falls back to an unauthenticated local Redis and every rate limit degrades.",
+    warnings.push(
+      "REDIS_URL is not set in production, so the app falls back to an unauthenticated loopback Redis and every rate limit degrades.",
     );
   } else if (
     redisUrl &&
@@ -340,7 +342,9 @@ export function validateEnv(): EnvValidation {
       isHttps = false;
     }
     if (!isHttps) {
-      issues.push("AUTH_URL must be an absolute https:// URL in production (trustHost is enabled).");
+      warnings.push(
+        "AUTH_URL is not an absolute https:// URL in production; trustHost is enabled so callback and avatar URLs may be built wrong.",
+      );
     }
 
     const trustProxy = (process.env.TRUST_PROXY ?? "").trim().toLowerCase();
@@ -351,7 +355,7 @@ export function validateEnv(): EnvValidation {
     }
   }
 
-  return { ok: issues.length === 0, issues };
+  return { ok: issues.length === 0, issues, warnings };
 }
 
 let validated = false;
@@ -369,7 +373,8 @@ export function assertEnv(): void {
   // for prisma generate). Validating here would fail every build, so skip: the
   // production server re-runs register() at boot, where validation enforces.
   if (process.env.NEXT_PHASE === "phase-production-build") return;
-  const { ok, issues } = validateEnv();
+  const { ok, issues, warnings } = validateEnv();
+  for (const warning of warnings) console.warn(`[env] ${warning}`);
   if (ok) return;
   if (process.env.NODE_ENV === "production") {
     for (const issue of issues) console.error(`[env] ${issue}`);

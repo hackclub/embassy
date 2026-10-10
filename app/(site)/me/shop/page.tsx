@@ -13,6 +13,7 @@ import { isSelfHostedImageUrl } from "@/lib/r2-public-url";
 import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
 import type { MakerAddress } from "./BuyItemForm";
 import { stamps } from "./stamps";
+import MeTabs from "../MeTabs";
 
 type AddressRow = {
   addressLine1: string | null;
@@ -153,6 +154,8 @@ export default async function ShopPage({
           {balance} {stamps(balance)}
         </p>
       </div>
+
+      <MeTabs tone="cream" />
 
       {banner && (
         <div

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
+import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
 
 import {
@@ -86,6 +87,7 @@ export default async function MeHome({
         </h1>
       </header>
 
+      <MeTabs tone="cream" />
 
       {linkBanner && (
         <div
@@ -125,20 +127,7 @@ export default async function MeHome({
           </div>
         </div>
         <div>
-          {projectCount === 0 ? (
-            <div className="mb-6 border-l-4 border-govuk-grey-4 bg-govuk-grey-1 px-4 py-5">
-              <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black">
-                Nothing here yet
-              </p>
-              <p className="mt-1 max-w-prose text-sm text-govuk-black">
-                A project is what you submit for review, and your Hackatime time
-                is claimed against it. Create one to get started.
-              </p>
-              <div className="mt-4 max-w-sm">
-                <NewProjectButton variant="tile" />
-              </div>
-            </div>
-          ) : (
+          {projectCount > 0 && (
             <div className="grid min-w-0 gap-5 lg:grid-cols-2">
               {projectCards.map((project) => (
                 <ProjectCard key={project.id} project={project} justCreated={created === project.id} />

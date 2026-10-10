@@ -4,6 +4,7 @@ import { getLatestPublished } from "@/lib/services/raffle.service";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 import { avatarProxyUrl } from "@/lib/avatar";
 import LeaderboardAvatar from "./LeaderboardAvatar";
+import MeTabs from "../MeTabs";
 
 function Row({
   entry,
@@ -60,6 +61,8 @@ export default async function LeaderboardPage() {
           alive. Consecutive days, most recent first.
         </p>
       </div>
+
+      <MeTabs tone="cream" />
 
       {latestWinner && latestWinner.publishedAt && (
         <div className="mb-6">

@@ -39,6 +39,7 @@ function base(over: Record<string, string> = {}) {
 }
 
 const imageIssues = () => validateEnv().issues.filter((i) => /image base|R2_PUBLIC_URL/.test(i));
+const imageWarnings = () => validateEnv().warnings.filter((i) => /image base|R2_PUBLIC_URL/.test(i));
 
 describe("TRUST_PROXY is required in production", () => {
   const env = process.env as Record<string, string | undefined>;
@@ -106,21 +107,23 @@ describe("R2_PUBLIC_URL is optional and defaults to the app's own origin", () =>
     expect(imageIssues()).toEqual([]);
   });
 
-  it("catches a loopback base whether explicit or derived", () => {
+  it("reports a loopback base as a warning rather than a boot failure", () => {
     base({ R2_PUBLIC_URL: "http://localhost:3000/api/images" });
-    expect(imageIssues().join(" ")).toContain("loopback");
+    expect(imageWarnings().join(" ")).toContain("loopback");
+    expect(imageIssues().join(" ")).not.toContain("loopback");
 
     base({ AUTH_URL: "https://embassy.hackclub.com", R2_PUBLIC_URL: "" });
     delete process.env.R2_PUBLIC_URL;
     process.env.AUTH_URL = "http://127.0.0.1:3000";
-    expect(imageIssues().join(" ")).toContain("loopback");
+    expect(imageWarnings().join(" ")).toContain("loopback");
   });
 
-  it("reports the missing image base when there is no origin to derive it from", () => {
+  it("reports the missing image base as a warning rather than a boot failure", () => {
     base({ R2_PUBLIC_URL: "" });
     delete process.env.R2_PUBLIC_URL;
     delete process.env.AUTH_URL;
-    expect(imageIssues().join(" ")).toContain("no public image base");
+    expect(imageWarnings().join(" ")).toContain("no public image base");
+    expect(imageIssues()).toEqual([]);
   });
 
   it("still requires the R2 credentials themselves", () => {
