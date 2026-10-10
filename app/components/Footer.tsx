@@ -93,12 +93,6 @@ export default function Footer() {
             </ul>
           </nav>
         </div>
-        <div className="ft-bottom">
-          <p className="ft-credit">
-            * POC of Embassy is @barnav (
-            <a href="mailto:barnav@hackclub.com">barnav@hackclub.com</a>)
-          </p>
-        </div>
       </div>
     </footer>
   );

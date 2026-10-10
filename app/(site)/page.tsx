@@ -297,6 +297,48 @@ export default function Home() {
               works with Attend for checking in at Hack Club events, or you can
               keep it as a keepsake.
             </p>
+            <p className="embassy-hero__byline">
+              by{" "}
+              <a
+                href="https://hackclub.enterprise.slack.com/team/U08RVF1BAN4"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ft-textlink"
+                style={{ padding: "0 2px", minHeight: 0 }}
+              >
+                barnav
+              </a>
+              {", "}
+              <a
+                href="https://hackclub.enterprise.slack.com/team/U09H4M0523Z"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ft-textlink"
+                style={{ padding: "0 2px", minHeight: 0 }}
+              >
+                dsg
+              </a>
+              {", "}
+              <a
+                href="https://hackclub.enterprise.slack.com/team/U0A2EKA9FAL"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ft-textlink"
+                style={{ padding: "0 2px", minHeight: 0 }}
+              >
+                cloud
+              </a>{" "}
+              and{" "}
+              <a
+                href="https://hackclub.enterprise.slack.com/team/U0A9DV4BPPH"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ft-textlink"
+                style={{ padding: "0 2px", minHeight: 0 }}
+              >
+                riitam
+              </a>
+            </p>
             <div className="embassy-hero__cta">
               <StampButton href="/submit">Start now</StampButton>
             </div>
