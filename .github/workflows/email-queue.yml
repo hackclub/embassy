@@ -1,13 +1,10 @@
 name: Email Queue
 
-# Without this schedule, order/recipient emails would stall.
 on:
   schedule:
     - cron: "7,37 * * * *"
   workflow_dispatch:
 
-# Least privilege for the implicit GITHUB_TOKEN: read the repo, drain the queue,
-# call the email provider. No repository or PR write scopes required.
 permissions:
   contents: read
 
@@ -16,31 +13,19 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ vars.FEATURE_EMAIL == 'true' }}
     steps:
-      # SHA-pinned: tags are mutable, so a floating @v4 can change under us
-      # without a diff. Comment records the version for humans + dependabot.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # Bun version comes from /.bun-version (single source of truth, shared
-      # with the Dockerfile) instead of a hardcoded literal.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
 
-      # --ignore-scripts: no secret is in this step's environment, and nothing
-      # here needs a dependency lifecycle script. bun skips the root
-      # `postinstall: prisma generate`, which the explicit step below replaces.
       - run: bun install --frozen-lockfile --ignore-scripts
 
-      # `prisma generate` only parses the schema and never connects, so it gets
-      # the same throwaway placeholder ci.yml uses rather than the production
-      # DATABASE_URL (see Dockerfile:29-31 for the same reasoning).
       - name: Generate Prisma client
         run: bunx prisma generate
         env:
           DATABASE_URL: "postgresql://placeholder:5432/placeholder"
 
-      # Secrets are scoped to the one step that talks to the DB/email provider,
-      # so a compromised or mistyped step above can never read them.
       - name: Drain email queue
         run: bun run email:queue
         env:

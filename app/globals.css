@@ -3378,26 +3378,36 @@ body.menu-open .mobile-menu-btn {
 
 /* ---- Ship a project: form left, live ticket preview right ---- */
 /* One screen, no page scroll: the panel claims whatever height is left under
-   the /me header (greeting + tabs) and hands it to the two columns. */
+   the /me header (greeting + tabs) and hands it to the two columns.
+   Desktop only. Below 900px the panel is a plain stacked section of the page,
+   because a fixed height plus a stacked form taller than the cut forces the
+   form to clip or spill. */
 .ship-panel {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   margin: 0 0 32px;
-  /* Hands the leftover viewport to the two columns. The ticket claims most of
-     it; the form hugs its fields and never scrolls on its own. */
-  height: calc(100svh - 11rem);
-  min-height: 30rem;
+}
+@media (min-width: 900px) {
+  .ship-panel {
+    /* Hands the leftover viewport to the two columns. The ticket claims most of
+       it; the form hugs its fields and never scrolls on its own. */
+    height: calc(100svh - 11rem);
+    min-height: 30rem;
+  }
 }
 .gl-ship-split {
   display: grid;
-  flex: 1;
-  min-height: 0;
-  gap: 24px;
+  min-width: 0;
+  gap: 20px;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 @media (min-width: 900px) {
   .gl-ship-split {
+    flex: 1;
+    min-height: 0;
+    gap: 24px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
     align-items: stretch;
   }
@@ -3409,8 +3419,10 @@ body.menu-open .mobile-menu-btn {
   position: relative;
   container-type: size;
   min-width: 0;
-  /* Stacked layout: a bounded stage, since nothing gives the column a height. */
-  height: min(46vh, 420px);
+  /* Stacked layout: a bounded stage, since nothing gives the column a height.
+     Length follows the viewport width rather than the height so the stage
+     stays proportional next to the form it sits under. */
+  height: min(38svh, 340px);
   display: flex;
   align-items: center;
   justify-content: center;
