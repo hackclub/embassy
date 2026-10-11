@@ -6,9 +6,13 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
-      let
+  outputs = {
+    self,
+    nixpkgs,
+    flake-utils,
+  }:
+    flake-utils.lib.eachDefaultSystem (
+      system: let
         pkgs = nixpkgs.legacyPackages.${system};
         # Prisma engines from nixpkgs
         prismaEngines = pkgs.prisma-engines;
@@ -26,8 +30,7 @@
         git = pkgs.git;
         curl = pkgs.curl;
         jq = pkgs.jq;
-      in
-      {
+      in {
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             bun
@@ -60,21 +63,37 @@
             # Database configuration
             export DATABASE_URL="postgresql://whoami:whoami@localhost:5566/whoami?schema=public"
 
-            # Prisma CLI shortcuts
-            alias db:push="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 npx prisma db push"
-            alias db:migrate="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 npx prisma migrate dev"
-            alias db:migrate:deploy="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 npx prisma migrate deploy"
-            alias db:studio="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 npx prisma studio"
-            alias db:generate="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 npx prisma generate"
-            alias db:reset="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 npx prisma migrate reset --force"
-            alias db:seed="npx tsx prisma/seed.ts"
+            # Belt-and-braces: `npx` will silently download and execute an
+            # arbitrary package from the registry if it is asked for something
+            # not in node_modules. Every alias below uses bun/bunx against a
+            # declared dependency, so nothing here should ever need npx — this
+            # makes an accidental npx invocation fail loudly instead of
+            # fetching unpinned third-party code and running it.
+            export npm_config_yes=false
+
+            # Prisma CLI shortcuts.
+            # bunx resolves from ./node_modules/.bin first (prisma and typescript
+            # are declared dependencies), so these run the lockfile-pinned
+            # version. The previous `npx ...` forms could reach the registry and
+            # execute a freshly-downloaded package instead.
+            alias db:push="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 bunx prisma db push"
+            alias db:migrate="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 bunx prisma migrate dev"
+            alias db:migrate:deploy="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 bunx prisma migrate deploy"
+            alias db:studio="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 bunx prisma studio"
+            alias db:generate="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 bunx prisma generate"
+            alias db:reset="PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 bunx prisma migrate reset --force"
+            # Was `npx tsx prisma/seed.ts`: npx would fetch an UNPINNED tsx from
+            # the registry on first use and execute it, bypassing bun.lock
+            # entirely. Bun runs the TypeScript seed natively and the file is
+            # already a declared script in package.json, so use that instead.
+            alias db:seed="bun run seed"
 
             # Development helpers
             alias dev="bun run dev"
             alias build="bun run build"
             alias test="bun test"
             alias lint="bun run lint"
-            alias typecheck="npx tsc --noEmit"
+            alias typecheck="bunx tsc --noEmit"
           '';
         };
 
@@ -90,9 +109,9 @@
             libc6-compat
           ];
           config = {
-            Cmd = [ "bun" "server.js" ];
+            Cmd = ["bun" "server.js"];
             WorkingDir = "/app";
-            ExposedPorts = { "3000" = {}; };
+            ExposedPorts = {"3000" = {};};
             Env = [
               "NODE_ENV=production"
               "PORT=3000"
@@ -110,7 +129,7 @@
           pname = "whoami";
           version = "0.1.0";
           src = self;
-          nativeBuildInputs = with pkgs; [ bun ];
+          nativeBuildInputs = with pkgs; [bun];
           buildPhase = ''
             bun run build
           '';

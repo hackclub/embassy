@@ -1,20 +1,20 @@
-import { redirect } from "next/navigation";
+import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { hasPIIAccess } from "@/lib/org";
+import { preferredName } from "@/lib/user-name";
 import PageHeader from "@/components/console/page-header";
 import AdminProjectsClient from "./AdminProjectsClient";
 
-/** Every project, newest first, with maker and latest submission. One query, no N+1. */
 export default async function AdminProjectsPage({
   searchParams,
 }: {
   searchParams: Promise<{ flagged?: string; status?: string; q?: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
-  if (!user || !hasRole(user.role, "ADMIN")) redirect("/admin");
+  const user = await requireAdminPage();
+  const canViewPII = hasPIIAccess(user.role);
+
   const { flagged } = await searchParams;
 
-  // "flagged" is a real filter, not a client toggle, so the URL is shareable.
   const onlyFlagged = flagged === "1";
 
   const projects = await prisma.project.findMany({
@@ -25,7 +25,7 @@ export default async function AdminProjectsPage({
       user: {
         select: {
           id: true,
-          name: true,
+          ...(canViewPII ? { name: true } : { name: false }),
           displayName: true,
           email: true,
           slackId: true,
@@ -45,6 +45,8 @@ export default async function AdminProjectsPage({
           ariSendError: true,
           creditsAwarded: true,
           hackatimeHours: true,
+          ariFraudVerdict: true,
+          ariFraudTrustScore: true,
         },
       },
       _count: { select: { journalEntries: true, submissions: true } },
@@ -53,6 +55,11 @@ export default async function AdminProjectsPage({
 
   const rows = projects.map((p) => {
     const submission = p.submissions[0] ?? null;
+    const legalName = (p.user as { name?: string | null }).name ?? null;
+    const userLabel = preferredName(
+      { displayName: p.user.displayName, name: legalName, email: p.user.email },
+      "Unknown",
+    );
     return {
       id: p.id,
       title: p.title,
@@ -73,7 +80,7 @@ export default async function AdminProjectsPage({
       submissionCount: p._count.submissions,
       user: {
         id: p.user.id,
-        name: p.user.displayName ?? p.user.name ?? p.user.email ?? "Unknown",
+        name: userLabel,
         email: p.user.email,
         slackId: p.user.slackId,
         hasFlaggedProject: p.user.flaggedProjects.length > 0,
@@ -88,6 +95,8 @@ export default async function AdminProjectsPage({
             ariSendError: submission.ariSendError,
             creditsAwarded: submission.creditsAwarded,
             hackatimeHours: submission.hackatimeHours,
+            fraudVerdict: submission.ariFraudVerdict,
+            fraudTrustScore: submission.ariFraudTrustScore,
             createdAt: submission.createdAt.toISOString(),
           }
         : null,

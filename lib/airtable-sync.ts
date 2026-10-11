@@ -8,36 +8,33 @@ import {
   listRecords,
   updateRecords,
   type AirtableFieldSpec,
+  type AirtableRecord,
 } from "./airtable";
 
 export interface MirrorTableConfig {
   table: string;
   fields: AirtableFieldSpec[];
   rows: () => Promise<Array<Record<string, unknown>>>;
-  // False when rows() returns a capped window (take: N): pruning against a
-  // partial read would delete real history from the mirror.
   pruneStale?: boolean;
+  withheld?: string[];
 }
 
 const PII_COLUMNS: Record<string, string[]> = {
-  Users: ["name", "email", "image", "slackId", "hcaId", "hackatimeUid", "lapseUid", "firstName", "lastName"],
+  Users: ["email", "displayName", "image", "slackId", "hcaId", "hackatimeUid"],
   Orders: ["recipientName", "recipientEmail"],
   "Shop Orders": ["user"],
-  Submissions: ["user", "noteForReviewer", "reviewedBy", "hackatimeUid"],
+  Submissions: ["user", "noteForReviewer", "reviewedBy", "hackatimeUid", "hackatimeProjects"],
   "Credit Transactions": ["user", "description"],
-  // description embeds the recipient's name/email ("Passport order created
-  // for …"), so it leaks PII just like Credit Transactions.description.
   "Order Events": ["description"],
   Shipments: ["recipientEmail"],
-  // errorMessage is the raw provider error, which routinely echoes the address.
   "Email Deliveries": ["recipientEmail", "errorMessage"],
-  Projects: ["user"],
+  Projects: ["user", "hackatimeProjects"],
   "Journal Entries": ["user"],
   Recipients: ["email", "name"],
   "Org Members": ["user"],
 };
 
-function mirrorPiiEnabled(): boolean {
+export function mirrorPiiEnabled(): boolean {
   const v = (process.env.AIRTABLE_MIRROR_PII ?? "").trim().toLowerCase();
   return v === "true" || v === "1";
 }
@@ -89,10 +86,8 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     table: "Users",
     fields: [
       id,
-      { name: "name", type: "string" },
+      { name: "displayName", type: "string" },
       { name: "email", type: "string" },
-      { name: "firstName", type: "string" },
-      { name: "lastName", type: "string" },
       { name: "verificationStatus", type: "string" },
       { name: "yswsEligible", type: "boolean" },
       { name: "role", type: "string" },
@@ -100,8 +95,6 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
       { name: "hcaId", type: "string" },
       { name: "hackatimeUid", type: "string" },
       { name: "hackatimeLinkedAt", type: "datetime" },
-      { name: "lapseUid", type: "string" },
-      { name: "lapseLinkedAt", type: "datetime" },
       { name: "image", type: "string" },
       { name: "creditsBalance", type: "number" },
       { name: "emailVerified", type: "boolean" },
@@ -110,14 +103,12 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     ],
     rows: async () => {
       const users = await prisma.user.findMany({
-        select: { id: true, name: true, email: true, firstName: true, lastName: true, verificationStatus: true, yswsEligible: true, role: true, slackId: true, hcaId: true, hackatimeUid: true, hackatimeLinkedAt: true, lapseUid: true, lapseLinkedAt: true, image: true, creditsBalance: true, emailVerified: true, createdAt: true, updatedAt: true },
+        select: { id: true, displayName: true, email: true, verificationStatus: true, yswsEligible: true, role: true, slackId: true, hcaId: true, hackatimeUid: true, hackatimeLinkedAt: true, image: true, creditsBalance: true, emailVerified: true, createdAt: true, updatedAt: true },
       });
       return users.map((u) => ({
         id: u.id,
-        name: u.name ?? null,
+        displayName: u.displayName ?? null,
         email: u.email ?? null,
-        firstName: u.firstName ?? null,
-        lastName: u.lastName ?? null,
         verificationStatus: u.verificationStatus ?? null,
         yswsEligible: u.yswsEligible ?? null,
         role: u.role,
@@ -125,8 +116,6 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
         hcaId: u.hcaId ?? null,
         hackatimeUid: u.hackatimeUid ?? null,
         hackatimeLinkedAt: iso(u.hackatimeLinkedAt),
-        lapseUid: u.lapseUid ?? null,
-        lapseLinkedAt: iso(u.lapseLinkedAt),
         image: u.image ?? null,
         creditsBalance: u.creditsBalance,
         emailVerified: u.emailVerified !== null,
@@ -212,11 +201,11 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
       const rows = await prisma.shopOrder.findMany({
         select: {
           id: true, quantity: true, creditsSpent: true, status: true, note: true, createdAt: true, updatedAt: true,
-          user: { select: { name: true, email: true } }, item: { select: { name: true } },
+          user: { select: { displayName: true, name: true, email: true } }, item: { select: { name: true } },
         },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, item: r.item?.name ?? null,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, item: r.item?.name ?? null,
         quantity: r.quantity, creditsSpent: r.creditsSpent, status: r.status, note: r.note ?? null,
         createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt),
       }));
@@ -264,19 +253,19 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
           hackatimeSourceUid: true, hackatimeSourceProjects: true,
           hackatimeHours: true, creditsAwarded: true, createdAt: true, updatedAt: true,
           unifiedAirtableRecordId: true, unifiedSentAt: true,
-          user: { select: { name: true, email: true } },
+          user: { select: { displayName: true, name: true, email: true } },
           org: { select: { name: true } },
-          reviewer: { select: { name: true, email: true } },
+          reviewer: { select: { displayName: true, name: true, email: true } },
           _count: { select: { votes: true } },
         },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, title: r.title,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, title: r.title,
         description: r.description ?? null, url: r.url ?? null,
         status: r.status, org: r.org?.name ?? null, projectId: r.projectId ?? null,
         aiUsed: r.aiUsed ?? null, aiUseDeclaration: r.aiUseDeclaration ?? null,
         noteForReviewer: r.noteForReviewer ?? null,
-        reviewedBy: r.reviewer?.name ?? r.reviewer?.email ?? null,
+        reviewedBy: r.reviewer?.displayName ?? r.reviewer?.name ?? r.reviewer?.email ?? null,
         reviewedAt: iso(r.reviewedAt), reviewReason: r.reviewReason ?? null,
         ariSubmissionId: r.ariSubmissionId ?? null, ariPhase: r.ariPhase ?? null,
         ariDecision: r.ariDecision ?? null, ariLastSyncAt: iso(r.ariLastSyncAt),
@@ -306,12 +295,12 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
       const rows = await prisma.creditTransaction.findMany({
         select: {
           id: true, amount: true, type: true, description: true, submissionId: true, shopOrderId: true, createdAt: true,
-          user: { select: { name: true, email: true } },
+          user: { select: { displayName: true, name: true, email: true } },
         },
         take: 2000, orderBy: { createdAt: "desc" },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, amount: r.amount, type: r.type,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, amount: r.amount, type: r.type,
         description: r.description ?? null, submissionId: r.submissionId ?? null, shopOrderId: r.shopOrderId ?? null,
         createdAt: iso(r.createdAt),
       }));
@@ -418,10 +407,10 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     ],
     rows: async () => {
       const rows = await prisma.project.findMany({
-        select: { id: true, title: true, description: true, githubUrl: true, demoUrl: true, hackatimeProjects: true, aiDeclaration: true, thumbnailUrl: true, flaggedAt: true, flaggedReason: true, doubleDipYsws: true, createdAt: true, updatedAt: true, user: { select: { name: true, email: true } } },
+        select: { id: true, title: true, description: true, githubUrl: true, demoUrl: true, hackatimeProjects: true, aiDeclaration: true, thumbnailUrl: true, flaggedAt: true, flaggedReason: true, doubleDipYsws: true, createdAt: true, updatedAt: true, user: { select: { displayName: true, name: true, email: true } } },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, title: r.title,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, title: r.title,
         description: r.description ?? null, githubUrl: r.githubUrl ?? null, demoUrl: r.demoUrl ?? null,
         hackatimeProjects: joinList(r.hackatimeProjects), aiDeclaration: r.aiDeclaration ?? null,
         thumbnailUrl: r.thumbnailUrl ?? null,
@@ -447,11 +436,11 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     ],
     rows: async () => {
       const rows = await prisma.journalEntry.findMany({
-        select: { id: true, title: true, entryDate: true, projectId: true, capturedSeconds: true, createdAt: true, updatedAt: true, user: { select: { name: true, email: true } } },
+        select: { id: true, title: true, entryDate: true, projectId: true, capturedSeconds: true, createdAt: true, updatedAt: true, user: { select: { displayName: true, name: true, email: true } } },
         take: 2000, orderBy: { createdAt: "desc" },
       });
       return rows.map((r) => ({
-        id: r.id, user: r.user?.name ?? r.user?.email ?? null, title: r.title,
+        id: r.id, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, title: r.title,
         entryDate: iso(r.entryDate), projectId: r.projectId ?? null, capturedSeconds: r.capturedSeconds,
         createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt),
       }));
@@ -490,10 +479,10 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     ],
     rows: async () => {
       const rows = await prisma.orgMember.findMany({
-        select: { id: true, role: true, org: { select: { name: true } }, user: { select: { name: true, email: true } } },
+        select: { id: true, role: true, org: { select: { name: true } }, user: { select: { displayName: true, name: true, email: true } } },
       });
       return rows.map((r) => ({
-        id: r.id, org: r.org?.name ?? null, user: r.user?.name ?? r.user?.email ?? null, role: r.role,
+        id: r.id, org: r.org?.name ?? null, user: r.user?.displayName ?? r.user?.name ?? r.user?.email ?? null, role: r.role,
       }));
     },
   },
@@ -505,6 +494,8 @@ export interface TableSyncResult {
   updated: number;
   deleted: number;
   unchanged: number;
+  clearedPiiCells?: number;
+  piiClearUnavailable?: boolean;
   error?: string;
 }
 
@@ -518,9 +509,26 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
   try {
     await ensureTable(cfg.table, cfg.fields);
     const fieldNames = cfg.fields.map((f) => f.name);
+    const withheld = (cfg.withheld ?? []).filter((c) => !fieldNames.includes(c));
+    const readFields = [...fieldNames, ...withheld];
+    let existing: AirtableRecord[];
+    let readable = withheld;
+    try {
+      existing = await listRecords(cfg.table, readFields);
+    } catch (e) {
+      const namesUnknownColumns =
+        e instanceof AirtableError &&
+        e.status === 422 &&
+        withheld.some((c) => e.message.toLowerCase().includes(c.toLowerCase()));
+      if (!namesUnknownColumns) throw e;
+      existing = await listRecords(cfg.table, fieldNames);
+      readable = [];
+      if (withheld.length > 0) result.piiClearUnavailable = true;
+    }
+
     const dbRows = await cfg.rows();
     const byId = new Map(dbRows.map((r) => [String(r.id), r]));
-    const existing = await listRecords(cfg.table, fieldNames);
+    let cleared = 0;
 
     const toCreate: Array<{ fields: Record<string, unknown> }> = [];
     const toUpdate: Array<{ id: string; fields: Record<string, unknown> }> = [];
@@ -532,17 +540,23 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
         seen.add(key);
         const wanted = byId.get(key)!;
         const changed = fieldNames.some((f) => !sameValue(wanted[f], record.fields[f]));
-        if (changed) toUpdate.push({ id: record.id, fields: wanted });
-        else result.unchanged += 1;
+        const blank = readable.filter(
+          (f) => record.fields[f] !== undefined && record.fields[f] !== null && record.fields[f] !== "",
+        );
+        cleared += blank.length;
+        if (changed || blank.length > 0) {
+          toUpdate.push({
+            id: record.id,
+            fields: { ...wanted, ...Object.fromEntries(blank.map((f) => [f, null])) },
+          });
+        } else {
+          result.unchanged += 1;
+        }
       }
     }
-
-    // A row with a blank/non-string id fails the match above, so it is neither
-    // counted stale nor seen: every DB row looks unseen and each run appends a
-    // full duplicate set. Stop instead of growing.
     const keyless = existing.filter((r) => typeof r.fields.id !== "string").length;
     if (keyless > 0) {
-      result.error = `${keyless} row(s) in "${cfg.table}" have no usable id value — refusing to create, which would duplicate every row. Fix or delete them in Airtable first.`;
+      result.error = `${keyless} row(s) in "${cfg.table}" have no usable id value: refusing to create, which would duplicate every row. Fix or delete them in Airtable first.`;
       return result;
     }
 
@@ -550,9 +564,8 @@ export async function syncMirrorTable(cfg: MirrorTableConfig): Promise<TableSync
 
     result.created = await createRecords(cfg.table, toCreate);
     result.updated = await updateRecords(cfg.table, toUpdate);
+    if (cleared > 0) result.clearedPiiCells = cleared;
 
-    // Never prune against an empty source read or a capped window that misses
-    // part of the table's history.
     const stale =
       dbRows.length > 0 && cfg.pruneStale !== false
         ? existing
@@ -576,13 +589,10 @@ export function enabledMirrorTables(): MirrorTableConfig[] {
     if (!drop || drop.length === 0) return cfg;
     const dropSet = new Set(drop);
     return {
-      // Spread cfg: rebuilding it field-by-field dropped `pruneStale`, and since
-      // the prune test is `pruneStale !== false`, undefined read as "prune" and
-      // would delete everything past the 2000-row `take` window on the capped
-      // append-only tables.
       ...cfg,
       table: cfg.table,
       fields: cfg.fields.filter((f) => !dropSet.has(f.name)),
+      withheld: cfg.fields.filter((f) => dropSet.has(f.name)).map((f) => f.name),
       rows: async () => {
         const rows = await cfg.rows();
         return rows.map((r) => {

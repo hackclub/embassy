@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// In-memory doubles only. Never import the database, Redis, auth or Ari clients;
-// these cover our actions and event transitions, not webhook verification.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 let submissions: Row[];
@@ -10,6 +8,7 @@ let deliveries: Set<string>;
 let ledger: Row[];
 let balance: number;
 let nextId: number;
+let journalEntries: Row[];
 let tail = Promise.resolve();
 const user = { id: "maker", email: "maker@example.test", slackId: "U_TEST", hackatimeUid: "ht-maker" };
 
@@ -45,7 +44,6 @@ function client() {
     project: {
       findFirst: async ({ where }: Row) => projects.find((p) => matches(p, where)) ?? null,
       findUnique: async ({ where }: Row) => projects.find((p) => matches(p, where)) ?? null,
-      // Stands in for the double-dip bookkeeping written by submitProjectAction.
       update: async ({ where, data }: Row) => {
         const row = projects.find((p) => matches(p, where));
         if (!row) throw new Error("missing project");
@@ -66,6 +64,12 @@ function client() {
       },
     },
     orgMember: { findFirst: async () => null },
+    journalEntry: {
+      aggregate: async ({ where }: Row) => {
+        const rows = journalEntries.filter((j) => matches(j, where));
+        return { _sum: { capturedSeconds: rows.reduce((sum, j) => sum + (j.capturedSeconds ?? 0), 0) } };
+      },
+    },
     submission: {
       findUnique: async ({ where }: Row) => materialize(submissions.find((s) => matches(s, where))),
       findFirst: async ({ where }: Row) => materialize(submissions.find((s) => matches(s, where))),
@@ -118,8 +122,6 @@ function client() {
 const db = {
   ...client(),
   $transaction: async (fn: (tx: ReturnType<typeof client> & { $queryRaw: () => Promise<Row[]> }) => Promise<unknown>) => {
-    // Lock only when production requests a database lock, so unlocked races
-    // remain observable. PostgreSQL integration testing is still required.
     let release: (() => void) | undefined;
     const tx = { ...client(), $queryRaw: async () => {
       if (!release) {
@@ -133,24 +135,35 @@ const db = {
   },
 };
 mock.module("@/lib/prisma", () => ({ prisma: db }));
-mock.module("next/cache", () => ({ revalidatePath() {} }));
+mock.module("next/cache", () => ({
+  revalidatePath() {},
+  revalidateTag() {},
+  unstable_cache: <T,>(fn: T) => fn,
+  unstable_noStore() {},
+}));
 mock.module("next/navigation", () => ({ redirect() { throw new Error("unexpected redirect"); } }));
+const actualOrg = await import("@/lib/org");
 mock.module("@/lib/org", () => ({
+  ...actualOrg,
   getCurrentUser: async () => user,
   getCurrentUserWithRole: async () => ({ id: "admin", role: "ADMIN" }),
-  hasRole: () => true,
 }));
 mock.module("@/lib/hackatime", () => ({
   getProjectHackatimeHours: async () => 2,
   getLinkedAccount: async () => ({ hackatimeUid: user.hackatimeUid, accessToken: "test-only" }),
-  fetchTrackedTime: async (_token: string, names: string[]) => new Map(names.map((n) => [n, 7200])),
+  readTrackedTime: async (_token: string, names: string[]) => ({
+    kind: "ok", seconds: new Map(names.map((n) => [n, 7200])), missing: [] as string[],
+  }),
 }));
 mock.module("@/lib/ari", () => ({
   isAriEnabled: () => false,
   sendSubmissionToAri: async () => ({ ok: true, ariId: "ari-1" }),
   withdrawSubmissionFromAri: async () => {},
 }));
-mock.module("@/lib/audit", () => ({ auditLog: async () => {} }));
+let audits: Row[] = [];
+mock.module("@/lib/audit", () => ({
+  auditLog: async (params: Row) => { audits.push(params); },
+}));
 mock.module("@/lib/rate-limit", () => ({
   rateLimitIdentifier: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
   rateLimit: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
@@ -163,8 +176,8 @@ mock.module("@hackclub/ari", () => ({ Ari: { webhooks: { createHandler: ({ on_ev
   eventHandler = on_event;
   return async () => new Response("ok");
 } } } }));
+process.env.FEATURE_SUBMISSIONS = "true";
 const { submitProjectAction } = await import("@/app/actions/submissions");
-// Capture the post-verification callback without sending HTTP requests.
 const ariMock = await import("@/lib/ari");
 mock.module("@/lib/ari", () => ({ ...ariMock, isAriEnabled: () => true }));
 const { POST } = await import("@/app/api/webhooks/ari/route");
@@ -177,15 +190,15 @@ function submit(projectId: string) {
   form.set("projectId", projectId);
   return submitProjectAction(undefined, form);
 }
-function event(eventName: string, deliveryId: string, externalId = "s1") {
-  return eventHandler({ event: eventName, external_id: externalId, id: "ari-1", review: { note_to_maker: "Reviewed" } }, { delivery_id: deliveryId });
+function event(eventName: string, deliveryId: string, externalId = "s1", review: Row = {}) {
+  return eventHandler({ event: eventName, external_id: externalId, id: "ari-1", review: { note_to_maker: "Reviewed", ...review } }, { delivery_id: deliveryId });
 }
 function seed(overrides: Row = {}) {
   submissions.push({ id: "s1", userId: "maker", projectId: "p1", title: "Fixture", status: "SUBMITTED", creditsAwarded: null,
     hackatimeHours: 2, hackatimeSourceUid: "ht-maker", hackatimeSourceProjects: ["source-1"], hackatimeSourceStartDate: "2026-09-01", ariSubmissionId: null, ...overrides });
 }
 beforeEach(() => {
-  submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve();
+  submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve(); audits = []; journalEntries = [];
   projects = Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, userId: "maker", title: `Project ${i + 1}`, description: "Fixture", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", hackatimeProjects: [`source-${i + 1}`], thumbnailUrl: "https://example.test/image" }));
 });
 
@@ -246,7 +259,10 @@ describe("submission accounting (isolated)", () => {
   });
   test("approval and reset serialize to consistent state and ledger", async () => {
     seed({ ariSubmissionId: "ari-1" });
-    await Promise.all([event("review.approved", "approval-a"), event("review.reverted", "reset-a")]);
+    await Promise.all([
+      event("review.approved", "approval-a", "s1", { approved_hours: 2 }),
+      event("review.reverted", "reset-a"),
+    ]);
     expect(balance).toBe(submissions[0]!.creditsAwarded ?? 0);
     expect(ledger.reduce((sum, row) => sum + row.amount, 0)).toBe(balance);
   });
@@ -293,15 +309,144 @@ describe("submission accounting (isolated)", () => {
   test("approval after a completed reset earns only the new net award", async () => {
     seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" }); balance = 20;
     await event("review.reverted", "reset-a");
-    await event("review.approved", "approval-b");
+    await event("review.approved", "approval-b", "s1", { approved_hours: 2 });
     expect(balance).toBe(20);
     expect(ledger.map((entry) => entry.amount)).toEqual([-20, 20]);
   });
-  test("Ari approval refuses a source already accepted on another project", async () => {
+  test("Ari approval quarantines a source already accepted on another project", async () => {
     seed(); seed({ id: "s2", projectId: "p2", status: "ACCEPTED", creditsAwarded: 20 }); balance = 20;
-    await expect(event("review.approved", "approval-a")).rejects.toThrow();
+    await event("review.approved", "approval-a");
     expect(balance).toBe(20);
     expect(submissions[0]!.creditsAwarded).toBeNull();
+    expect(submissions[0]!.status).toBe("REJECTED");
+    expect(submissions[0]!.reviewReason).toBeTruthy();
+    expect(
+      audits.filter((a) => a.action === "SUBMISSION_APPROVAL_QUARANTINED"),
+    ).toHaveLength(1);
+  });
+
+  test("awards on the reviewer's approved hours, not our own snapshot", async () => {
+    seed();
+    await event("review.approved", "deflated", "s1", { approved_hours: 1 });
+    expect(submissions[0]!.creditsAwarded).toBe(10);
+    expect(balance).toBe(10);
+    expect(submissions[0]!.ariApprovedHours).toBe(1);
+  });
+
+  test("derives hours from approved_minutes when approved_hours is absent", async () => {
+    seed();
+    await event("review.approved", "minutes", "s1", { approved_minutes: 90 });
+    expect(submissions[0]!.creditsAwarded).toBe(15);
+  });
+
+  test("a reviewer approving zero hours awards nothing", async () => {
+    seed();
+    await event("review.approved", "zero", "s1", { approved_hours: 0 });
+    expect(submissions[0]!.creditsAwarded).toBe(0);
+    expect(balance).toBe(0);
+  });
+
+  test("falls back to our snapshot when Ari sends no figure at all", async () => {
+    seed();
+    await event("review.approved", "nofigure");
+    expect(submissions[0]!.creditsAwarded).toBe(20);
+    expect(submissions[0]!.ariApprovedHours).toBeNull();
+  });
+
+  function auditFor(action: string) {
+    return audits.filter((a) => a.action === action);
+  }
+
+  test("a redelivery of the same approval stays a total no-op", async () => {
+    seed();
+    await event("review.approved", "repeat", "s1", { approved_hours: 2 });
+    const afterFirst = audits.length;
+    await event("review.approved", "repeat", "s1", { approved_hours: 2 });
+    expect(audits).toHaveLength(afterFirst);
+    expect(auditFor("SUBMISSION_APPROVAL_ALREADY_SETTLED")).toHaveLength(0);
+    expect(balance).toBe(20);
+    expect(ledger).toHaveLength(1);
+  });
+
+  test("a new approval on a settled submission is surfaced, not swallowed", async () => {
+    seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" }); balance = 20;
+    await event("review.approved", "genuine-second", "s1", { approved_hours: 9 });
+    const [row] = auditFor("SUBMISSION_APPROVAL_ALREADY_SETTLED");
+    expect(row).toBeDefined();
+    expect(row!.entityId).toBe("s1");
+    expect(row!.description).toContain("Fixture");
+    expect(row!.afterValue).toMatchObject({ deliveryId: "genuine-second", creditsAwarded: 20, approvedHours: 9 });
+    expect(submissions[0]!.status).toBe("ACCEPTED");
+    expect(submissions[0]!.creditsAwarded).toBe(20);
+    expect(balance).toBe(20);
+    expect(ledger).toHaveLength(0);
+    expect(auditFor("SUBMISSION_ACCEPTED")).toHaveLength(0);
+  });
+
+  test("a no-figure approval on an already-sent submission refuses and blames Ari", async () => {
+    seed({ ariSubmissionId: "ari-1" });
+    await event("review.approved", "arnofigure");
+    expect(balance).toBe(0);
+    expect(ledger).toHaveLength(0);
+    expect(submissions[0]!.creditsAwarded).toBeNull();
+    expect(submissions[0]!.status).toBe("SUBMITTED");
+    const [row] = auditFor("SUBMISSION_APPROVAL_WITHOUT_HOURS");
+    expect(row).toBeDefined();
+    expect(row!.description).toMatch(/Ari data problem/i);
+    expect(row!.description).toMatch(/#hq-ari/);
+    expect(row!.afterValue).toMatchObject({ ariSubmissionId: "ari-1", approvedHours: null });
+    expect(auditFor("SUBMISSION_ACCEPTED")).toHaveLength(0);
+  });
+
+  test("a zero-hours approval on an already-sent submission is a decision, not a contract violation", async () => {
+    seed({ ariSubmissionId: "ari-1" });
+    await event("review.approved", "zero-sent", "s1", { approved_hours: 0 });
+    expect(auditFor("SUBMISSION_APPROVAL_WITHOUT_HOURS")).toHaveLength(0);
+    expect(submissions[0]!.creditsAwarded).toBe(0);
+    expect(balance).toBe(0);
+  });
+
+  test("a minutes-only approval on an already-sent submission still pays", async () => {
+    seed({ ariSubmissionId: "ari-1" });
+    await event("review.approved", "minutes-sent", "s1", { approved_minutes: 90 });
+    expect(auditFor("SUBMISSION_APPROVAL_WITHOUT_HOURS")).toHaveLength(0);
+    expect(submissions[0]!.creditsAwarded).toBe(15);
+    expect(balance).toBe(15);
+  });
+
+  test("shows the maker both numbers rather than quietly restating one", async () => {
+    seed();
+    await event("review.approved", "shownote", "s1", {
+      approved_hours: 1,
+      justification: { deflation_reason: "Last two commits are README edits." },
+    });
+    expect(submissions[0]!.reviewReason).toContain("1h counted (2h tracked)");
+    expect(submissions[0]!.reviewReason).toContain("Reviewed");
+  });
+
+  test("an unexplained deflation says so instead of passing as normal", async () => {
+    seed();
+    await event("review.approved", "noreason", "s1", { approved_hours: 1 });
+    expect(submissions[0]!.reviewReason).toContain("1h counted (2h tracked)");
+    expect(submissions[0]!.reviewReason).toContain("didn't say why");
+  });
+
+  test("an explained deflation does not claim the reviewer said nothing", async () => {
+    seed();
+    await event("review.approved", "hasreason", "s1", {
+      approved_hours: 1,
+      justification: { deflation_reason: "Cut for README-only commits." },
+    });
+    expect(submissions[0]!.reviewReason).not.toContain("didn't say why");
+  });
+
+  test("a blank justification counts as no reason given", async () => {
+    seed();
+    await event("review.approved", "blankreason", "s1", {
+      approved_hours: 1,
+      justification: { deflation_reason: "   " },
+    });
+    expect(submissions[0]!.reviewReason).toContain("didn't say why");
   });
 
   test("manual review is removed: Ari owns the review flow", async () => {

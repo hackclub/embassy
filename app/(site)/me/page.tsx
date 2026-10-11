@@ -4,43 +4,33 @@ import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
 import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
-import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
-import PixelButton from "./skin/PixelButton";
-// The Lapse callback reports failures through ?lapse=<status>; every one needs a
-// message, otherwise a failed link looks like a no-op.
-function lapseNotice(status: string): string {
-  switch (status) {
-    case "denied":
-      return "You cancelled the Lapse connection. Nothing was changed.";
-    case "state_mismatch":
-      return "That Lapse link expired before it finished. Try connecting again.";
-    case "token_error":
-      return "Lapse didn't complete the sign-in. Try connecting again.";
-    case "already_linked":
-      return "That Lapse account is already linked to another maker.";
-    case "unconfigured":
-      return "Lapse linking is not set up in this environment yet — the keys are still placeholders.";
-    default:
-      return "Try connecting Lapse again.";
-  }
-}
+
+import {
+  toProjectCardData,
+  attachGithubMeta,
+} from "./projectData";
+import MessageEnvelope from "./MessageEnvelope";
+import ShipProjectPanel from "./ShipProjectPanel";
+import { collectAllNotices } from "./noticeModel";
+import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
+import { submissionsOpen } from "@/lib/submissions-open";
 
 export default async function MeHome({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string; lapse?: string }>;
+  searchParams: Promise<{ hackatime?: string; created?: string; ship?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime, lapse } = await searchParams;
+  const { hackatime, created, ship } = await searchParams;
+  const showShip = Boolean(ship) || hackatime === "linked";
+  const linkBanner = hackatime === "unlinked" ? undefined : hackatimeLinkBanner(hackatime);
 
-  // Independent reads: the user's Hackatime linkage and their projects have no
-  // bearing on each other.
   const [dbUser, projects] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
-      select: { hackatimeUid: true, name: true },
+      select: { name: true, displayName: true },
     }),
     prisma.project.findMany({
       where: { userId: user.id },
@@ -48,7 +38,13 @@ export default async function MeHome({
       include: {
         journalEntries: {
           orderBy: { entryDate: "desc" },
-          select: { id: true, title: true, content: true, entryDate: true, lapseIds: true, lapseEvidence: true },
+          select: {
+            id: true,
+            title: true,
+            content: true,
+            entryDate: true,
+            capturedSeconds: true,
+          },
         },
         submissions: {
           orderBy: { createdAt: "desc" },
@@ -58,143 +54,88 @@ export default async function MeHome({
             reviewReason: true,
             hackatimeHours: true,
             ariSendError: true,
+            creditsAwarded: true,
             ariDecision: true,
+            unifiedError: true,
           },
         },
       },
     }),
   ]);
-  const linked = Boolean(dbUser?.hackatimeUid);
-
   const projectCount = projects.length;
 
-  // Both enrichers are 1:1 maps over the same input cards, and neither reads
-  // what the other produces: GitHub looks only at `githubUrl`, Hackatime only
-  // at `hackatimeProjects`. They used to be awaited in series, so every repo
-  // lookup had to finish before the Hackatime call could even start.
   const cardData = projects.map(toProjectCardData);
-  const [withGithub, withHackatime] = await Promise.all([
+  const [withGithub] = await Promise.all([
     attachGithubMeta(cardData),
-    attachHackatimeStats(cardData, user.id),
   ]);
   const projectCards = cardData.map((base, i) => ({
     ...base,
     ...withGithub[i],
-    ...withHackatime[i],
   }));
 
-  const firstName = dbUser?.name ? (dbUser.name.split(" ")[0] ?? null) : null;
+  const selfName = dbUser?.displayName ?? dbUser?.name ?? null;
+  const firstName = selfName ? (selfName.split(" ")[0] ?? null) : null;
+
+  const noticeGroups = collectAllNotices(projectCards);
 
   return (
     <>
-      <header className="mb-6 flex flex-col items-start gap-3">
-        <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-black sm:text-5xl lg:text-6xl">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-govuk-black sm:text-5xl lg:text-6xl">
           {pickGreeting(new Date(), firstName)}
         </h1>
       </header>
 
       <MeTabs tone="cream" />
 
-          {hackatime === "linked" && (
-            <div
-              className="mb-6 border-2 border-pix-purple bg-pix-purple/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-purple">
-                Hackatime linked
-              </p>
-              <p className="text-sm text-black/70">
-                Your credits are ready to spend in the shop.
-              </p>
-            </div>
-          )}
-          {lapse === "linked" && (
-            <div
-              className="mb-6 border-2 border-pix-purple bg-pix-purple/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-purple">
-                Lapse linked
-              </p>
-              <p className="text-sm text-black/70">
-                Your timelapses are ready to attach to journals.
-              </p>
-            </div>
-          )}
-          {lapse === "unlinked" && (
-            <div
-              className="mb-6 border-2 border-pix-magenta bg-pix-magenta/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-magenta">
-                Lapse unlinked
-              </p>
-              <p className="text-sm text-black/70">
-                Your Lapse account has been disconnected.
-              </p>
-            </div>
-          )}
-          {lapse && lapse !== "linked" && lapse !== "unlinked" && (
-            <div
-              className="mb-6 border-2 border-pix-magenta bg-pix-magenta/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-magenta">
-                Lapse not connected
-              </p>
-              <p className="text-sm text-black/70">{lapseNotice(lapse)}</p>
-            </div>
-          )}
-          {hackatime === "unlinked" && (
-            <div
-              className="mb-6 border-2 border-pix-magenta bg-pix-magenta/10 px-4 py-3"
-              role="alert"
-            >
-              <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-pix-magenta">
-                Hackatime unlinked
-              </p>
-              <p className="text-sm text-black/70">
-                Your Hackatime account has been disconnected.
-              </p>
-            </div>
-          )}
+      {linkBanner && (
+        <div
+          className={`govuk-notification-banner govuk-notification-banner--${linkBanner.variant}`}
+          role="status"
+        >
+          <p className="text-base font-bold text-govuk-black">{linkBanner.title}</p>
+          <p className="mt-1 text-sm text-govuk-black">{linkBanner.text}</p>
+        </div>
+      )}
 
-          <section aria-label="Your projects" className="relative mt-2">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-              <h2 className="font-pixel-hackers text-3xl leading-none text-black sm:text-4xl">
-                Your projects
-              </h2>
-              <div className="me-primary-actions flex flex-wrap items-center gap-3">
-                {!linked && (
-                  <PixelButton
-                    href="/api/hackatime/authorize"
-                    cols={8}
-                    count={28}
-                  >
-                    link hackatime
-                  </PixelButton>
-                )}
-                <NewProjectButton />
-              </div>
-            </div>
-            {/* One column until there is genuinely room for two. Two columns at the `sm`
-                breakpoint squeezed each pass to ~300px, which broke the
-                boarding-pass layout. */}
-            <div>
-              {projectCount === 0 ? null : (
-                <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-                  {projectCards.map((project) => (
-                    <ProjectCard key={project.id} project={project} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
+      {hackatime === "unlinked" && (
+        <div
+          className="mb-6 border-l-4 border-govuk-red bg-govuk-grey-1 px-4 py-3"
+          role="alert"
+        >
+          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-red">
+            Hackatime unlinked
+          </p>
+          <p className="text-sm text-govuk-black">
+            Your Hackatime account has been disconnected.
+          </p>
+        </div>
+      )}
 
-          <div className="mt-14">
-            <div className="min-w-0">
-            </div>
+      {showShip && <ShipProjectPanel />}
+
+      {!showShip && (
+      <section aria-label="Your projects" className="relative mt-2">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <h2 className="font-pixel-hackers text-3xl leading-none text-govuk-black sm:text-4xl">
+            Your projects
+          </h2>
+          <div className="me-primary-actions flex flex-wrap items-center gap-3">
+            <MessageEnvelope groups={noticeGroups} />
+            <NewProjectButton />
           </div>
+        </div>
+        <div>
+          {projectCount > 0 && (
+            <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+              {projectCards.map((project) => (
+                <ProjectCard key={project.id} project={project} justCreated={created === project.id} submissionsOpen={submissionsOpen()} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+      )}
     </>
   );
 }

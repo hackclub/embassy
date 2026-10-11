@@ -35,7 +35,14 @@ yarn-error.log*
 !.env.example
 
 # prisma
+# Build output. `prisma generate` runs in postinstall, in CI, and in the
+# Dockerfile's builder stage, so a tracked copy could only ever be stale.
+# Previously /generated/ was ignored here while 25 files under it were tracked.
 /generated/
+
+# editor/backup leftovers (e.g. app/(site)/page.tsx.bak, a 354-line stale copy
+# of the homepage that nothing imported)
+*.bak
 
 # vercel
 .vercel
@@ -48,3 +55,10 @@ next-env.d.ts
 plan.md
 fixies.md
 todo.md
+
+certificates
+.prod.env
+
+
+# Sentry Config File
+.env.sentry-build-plugin

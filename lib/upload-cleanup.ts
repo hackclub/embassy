@@ -7,7 +7,6 @@ export type CleanupDependencies = {
   remove(object: UploadObject): Promise<void>;
 };
 
-/** Apply mode requires writes paused. */
 export async function cleanupUnusedUploads(deps: CleanupDependencies, options: {
   prefix: UploadPrefix;
   cursor?: string;
@@ -23,8 +22,6 @@ export async function cleanupUnusedUploads(deps: CleanupDependencies, options: {
   for (const object of page.objects) {
     if (!object.key.startsWith(`${options.prefix}/`) ||
       !new RegExp(
-        // Derived from UPLOAD_PREFIXES: a hardcoded list here can silently stop
-        // matching, which reports zero candidates and reads as "nothing to clean".
         `^(?:${UPLOAD_PREFIXES.join("|")})/[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+\\.(webp|png|jpg|jpeg|gif|avif)$`,
       ).test(object.key) ||
       !object.lastModified || !Number.isFinite(object.lastModified.getTime()) ||

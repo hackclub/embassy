@@ -36,21 +36,12 @@ function NavItems({ links, className }: { links: NavLink[]; className: string })
   );
 }
 
-/**
- * The site navigation, shown on the marketing side of the site only.
- *
- * `/me` is the maker's own app rather than a page of the site, and the nav only
- * competed with the tabs and the boarding passes there. The header itself stays
- * on `/me`; only the links are scoped away.
- */
 export default function HeaderNav({ links }: { links: NavLink[] }) {
   const pathname = usePathname() ?? "";
   if (pathname.startsWith("/me")) return null;
   return (
     <>
       <NavItems links={links} className="hidden md:flex gap-8 header-links" />
-      {/* The toggle lives here, not in the header, so it can never outlive the menu
-          it controls. */}
       <button
         type="button"
         id="menu-toggle"

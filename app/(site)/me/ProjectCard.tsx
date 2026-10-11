@@ -1,20 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
-import LogComposer from "./LogComposer";
 import TicketStub from "./TicketStub";
+import LogComposer from "./LogComposer";
 import TicketDialog from "./TicketDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
-import PixelButton from "./skin/PixelButton";
+import ImageUpload from "./ImageUpload";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
-import { submitProjectAction, retryAriSendAction, type SubmitFormState } from "@/app/actions/submissions";
+import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
+import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
+import { onProjectEditRequest } from "./editIntent";
 
 import type { RepoMeta } from "@/lib/github";
+import type { ProjectTrack } from "@/lib/project-track";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 export type SubmissionStatus =
   | "DRAFT"
@@ -31,33 +35,47 @@ export type ProjectCardData = {
   hackatimeProjects: string[];
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
+  track: ProjectTrack;
   submissionStatus: SubmissionStatus | null;
   reviewReason: string | null;
   hackatimeHours: number | null;
   ariSendError: string | null;
+  creditsAwarded: number | null;
   ariDecision: string | null;
+  unifiedError: string | null;
+  journalClosed: boolean;
   journalEntries: {
     id: string;
     title: string;
     content: string;
     entryDate: string;
-    lapseIds: string[];
-    lapseEvidence: { id: string; title: string; playbackUrl: string | null }[];
   }[];
   github?: RepoMeta;
 };
 
 type Dialog = "journal" | "edit" | "submit" | null;
 
-/**
- * The printed barcode at the foot of a boarding pass. Decorative only: it
- * carries no data a scanner could read. Seeded from the project id so a project
- * always draws the same bars.
- */
+export function formatTrackedHours(hours: number | null): string | null {
+  if (hours === null || !Number.isFinite(hours)) return null;
+  if (hours <= 0) return "0h";
+  const whole = Math.floor(hours);
+  const minutes = Math.round((hours - whole) * 60);
+  if (minutes === 60) return `${whole + 1}h`;
+  if (whole === 0) return minutes < 1 ? null : `${minutes}m`;
+  return minutes === 0 ? `${whole}h` : `${whole}h ${minutes}m`;
+}
+
+export function SubmitReceipt({ ok }: { ok: string }) {
+  return (
+    <div className="boarding-submitted" data-tone="good">
+      <p className="boarding-notif-head">Submitted</p>
+      <p className="boarding-submitted-body">{ok}</p>
+    </div>
+  );
+}
+
 function BoardingBarcode({ seed }: { seed: string }) {
   const bars = useMemo(() => {
-    // FNV-1a to spread the seed, then a small LCG for the widths. Deterministic;
-    // Math.random() would reshuffle on every render.
     let h = 0x811c9dc5;
     for (let i = 0; i < seed.length; i++) {
       h ^= seed.charCodeAt(i);
@@ -65,9 +83,6 @@ function BoardingBarcode({ seed }: { seed: string }) {
     }
     const next = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0);
 
-    // Modelled on Code 128: bars run 1–4 modules wide against a single-module gap,
-    // which is what gives a barcode its irregular rhythm. The first and last
-    // bars stand in for the start and stop guards.
     const out: Array<{ bar: boolean; modules: number }> = [];
     const RUNS = 21;
     for (let i = 0; i < RUNS; i++) {
@@ -91,79 +106,47 @@ function BoardingBarcode({ seed }: { seed: string }) {
   );
 }
 
-export default function ProjectCard({ project }: { project: ProjectCardData }) {
+export default function ProjectCard({ project, justCreated = false, submissionsOpen = true }: { project: ProjectCardData; justCreated?: boolean; submissionsOpen?: boolean }) {
   const [dialog, setDialog] = useState<Dialog>(null);
+
+  useEffect(
+    () => onProjectEditRequest((intent) => {
+      if (intent.projectId === project.id) setDialog("edit");
+    }),
+    [project.id],
+  );
   useBodyScrollLock(dialog !== null);
 
   const submitted =
     project.submissionStatus === "SUBMITTED" ||
     project.submissionStatus === "ACCEPTED";
 
-  const outcome =
-    project.submissionStatus === "ACCEPTED"
-      ? "Approved"
-      : project.submissionStatus === "REJECTED"
-        ? project.ariDecision === "changes"
-          ? "Changes requested"
-          : "Rejected"
-        : project.submissionStatus === "SUBMITTED"
-          ? "In review"
-          : null;
-  const outcomeVariant =
-    project.submissionStatus === "ACCEPTED"
-      ? "default"
-      : project.submissionStatus === "REJECTED"
-        ? project.ariDecision === "changes"
-          ? "outline"
-          : "destructive"
-        : "outline";
-  const outcomeClass =
-    project.submissionStatus === "REJECTED" && project.ariDecision === "changes"
-      ? "border-amber-200 bg-amber-100 text-amber-900"
-      : "";
-  const feedback = project.reviewReason?.trim() ? project.reviewReason.trim() : null;
-  const rejectionReason = project.submissionStatus === "REJECTED" ? feedback : null;
-
+  const outcome = outcomeFor(project);
+  const outcomeVariant = outcomeVariantFor(project);
+  const outcomeClass = outcomeClassFor(project);
   const gh = project.github;
   const blurb = project.description ?? gh?.description ?? null;
   const modern = dialog !== null;
+  const tracked = formatTrackedHours(project.hackatimeHours);
 
   const [cutPending, setCutPending] = useState(false);
   const [cutError, setCutError] = useState<string | null>(null);
   const [cutOk, setCutOk] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  // Bumped when the confirmation is dismissed so the perforation comes back.
+  // Ship-time details: whatever the project is still missing is asked here, in
+  // the stub-tear dialog, rather than up front when the project is created.
+  const [shipDemo, setShipDemo] = useState("");
+  const [shipAi, setShipAi] = useState("");
+  const [shipThumb, setShipThumb] = useState<string[]>([]);
   const [tearReset, setTearReset] = useState(0);
-  const [retryPending, setRetryPending] = useState(false);
-  const [retryError, setRetryError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [journalView, setJournalView] = useState<"list" | "write">("list");
-
-
-  async function retryAri(): Promise<void> {
-    setRetryPending(true);
-    setRetryError(null);
-    try {
-      const formData = new FormData();
-      formData.set("projectId", project.id);
-      const result = await retryAriSendAction(undefined, formData);
-      if (result?.error) setRetryError(result.error);
-    } catch {
-      setRetryError("Couldn't reach the server. Try again in a moment.");
-    } finally {
-      setRetryPending(false);
-    }
-  }
 
   function closeDialog() {
-    // Dismissing must put the stub back, or the maker has cut the perforation for
-    // a submission that never happened.
     if (dialog === "submit") setTearReset((n) => n + 1);
     setDialog(null);
   }
 
   function openJournal() {
-    setJournalView(project.journalEntries.length > 0 ? "list" : "write");
     setDialog("journal");
   }
 
@@ -176,13 +159,19 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
       formData.set("projectId", project.id);
       const trimmed = note.trim();
       if (trimmed) formData.set("noteForReviewer", trimmed);
+      // Anything filled in at ship time travels with the submission and is
+      // saved before the completeness check runs.
+      const demo = shipDemo.trim();
+      if (demo) formData.set("demoUrl", demo);
+      const ai = shipAi.trim();
+      if (ai) formData.set("aiDeclaration", ai);
+      const thumb = shipThumb[0];
+      if (thumb) formData.set("thumbnailUrl", thumb);
       const result = await submitProjectAction(undefined, formData);
       if (result?.error) setCutError(result.error);
       else if (result?.ok) setCutOk(result.ok);
       return result;
     } catch {
-      // An unexpected throw (Hackatime, network, ...) must not leave the torn
-      // stub looking like a live button.
       setCutError("Couldn't submit. Check your connection and try again.");
       return { error: "Couldn't submit. Try again." };
     } finally {
@@ -190,8 +179,10 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
     }
   }
 
+  const spoken = [cutError, cutOk].filter(Boolean).join(" ");
+
   return (
-    <div className="boarding-pass" data-status={project.submissionStatus ?? "DRAFT"}>
+    <div className="boarding-pass" data-status={project.submissionStatus ?? "DRAFT"} data-just-created={justCreated || undefined}>
       <div className="boarding-main">
         <button
           type="button"
@@ -201,17 +192,12 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
           aria-label={`Open build log for ${project.title}`}
         />
         <div className="boarding-content">
+          <p className="sr-only" role="status">{spoken}</p>
           {outcome && (
             <div className="boarding-badge-row">
-              <span
-                className="boarding-tip"
-                data-tip={rejectionReason ?? undefined}
-                tabIndex={rejectionReason ? 0 : undefined}
-              >
-                <Badge variant={outcomeVariant} className={`boarding-badge ${outcomeClass}`}>
-                  {outcome}
-                </Badge>
-              </span>
+              <Badge variant={outcomeVariant} className={`boarding-badge ${outcomeClass}`}>
+                {outcome}
+              </Badge>
             </div>
           )}
           <h3 className="boarding-title">{project.title}</h3>
@@ -221,57 +207,27 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               {gh.owner}/{gh.repo}
             </p>
           )}
-          {project.ariSendError && (
-            <div role="alert" className="boarding-error">
-              <p>
-                <strong>Not sent for review:</strong> {project.ariSendError}
-                {retryError && <> {retryError}</>}
-              </p>
-              <p>
-                <button type="button" onClick={() => void retryAri()} disabled={retryPending}>
-                  {retryPending ? "Sending…" : "Retry sending to Ari"}
-                </button>
-              </p>
-            </div>
-          )}
-          {cutError && (
-            <p role="alert" className="boarding-error">
-              <strong>Not submitted:</strong> {cutError}
-            </p>
-          )}
-          {cutOk && (
-            <p role="status" className="boarding-note">
-              {cutOk}
-            </p>
-          )}
-        </div>
+          {tracked && <p className="boarding-tracked">{tracked}</p>}
+          </div>
         <div className="boarding-links">
           <span className="boarding-label">Open build log ↗</span>
           {!submitted && <button type="button" onClick={() => setDialog("edit")}>Edit</button>}
           {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer">Code</a>}
           {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">Demo</a>}
         </div>
-        {/* Printed along the bottom edge so it reads as part of the ticket. */}
         <BoardingBarcode seed={project.id} />
       </div>
-      {/* The tearable stub *is* the submit control, so a ticket already in review
-          gets no right-hand column rather than a stub that looks tearable but
-          isn't. */}
-      {!submitted && (
+      {!submitted && submissionsOpen && (
         <TicketStub
-          // Re-keying restores the perforation after a cancelled
-          // confirmation: a cut that only opens the dialog can't restore itself.
           key={tearReset}
           title={project.title}
           pending={cutPending}
           onCut={() => {
-            // The tear is the gesture; the receipt is the confirmation.
             setCutError(null);
             setDialog("submit");
           }}
         />
       )}
-
       {dialog &&
         createPortal(
           <div
@@ -280,8 +236,8 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
             role="presentation"
           >
             <TicketDialog
-              // Edit uses the same receipt as New project and Submit.
               variant={dialog === "journal" ? "paper" : "project"}
+              className={dialog === "journal" ? "gl-modal--buildlog" : undefined}
               title={
                 dialog === "journal"
                   ? undefined
@@ -303,54 +259,103 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
               }
               onClose={closeDialog}
             >
-              {/* The paper sheet draws no head of its own, so the build log's heading lives
-                  here. Outside the list/write ternary so it doesn't jump on view
-                  switch. */}
               {dialog === "journal" && (
                 <h2 className="gl-title gl-title--sheet">Build logs</h2>
               )}
 
               {dialog === "submit" ? (
-                <div className="gl-form">
-                  {cutError && (
-                    <p role="alert" className="gl-error">
-                      <span aria-hidden="true">▲</span>
-                      <span>{cutError}</span>
-                    </p>
-                  )}
-                  <div className="gl-field">
-                    <label htmlFor={`submit-note-${project.id}`} className="gl-label">
-                      Note to reviewer <span className="font-normal opacity-60">(optional)</span>
-                    </label>
-                    <AutoGrowTextarea
-                      id={`submit-note-${project.id}`}
-                      rows={3}
-                      value={note}
-                      maxLength={2000}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder="Anything your reviewer should know — where to look, what's demoable."
-                    />
+                cutOk ? (
+                  <div className="gl-form">
+                    <SubmitReceipt ok={cutOk} />
+                    <div className="gl-footer">
+                      <button
+                        type="button"
+                        className="gl-btn-primary"
+                        onClick={closeDialog}
+                      >
+                        Done
+                      </button>
+                    </div>
                   </div>
-                  <form
-                    action={async () => {
-                      const result = await cutAndSubmit();
-                      if (result?.error) setCutError(result.error);
-                      else {
-                        closeDialog();
-                        setNote("");
-                      }
-                    }}
-                    className="gl-footer"
-                  >
-                    <button
-                      type="submit"
-                      className="gl-btn-primary"
-                      disabled={cutPending}
+                ) : (
+                  <div className="gl-form">
+                    {/* Ship-time details, asked only while something is still
+                        missing so a complete project ships in one go. */}
+                    {!project.demoUrl && (
+                      <div className="gl-field">
+                        <label htmlFor={`ship-demo-${project.id}`} className="gl-label">
+                          Demo URL
+                        </label>
+                        <input
+                          id={`ship-demo-${project.id}`}
+                          type="url"
+                          value={shipDemo}
+                          onChange={(e) => setShipDemo(e.target.value)}
+                          placeholder="https://your-project.demo.dev"
+                          className="gl-input"
+                        />
+                      </div>
+                    )}
+                    {!project.thumbnailUrl && (
+                      <div className="gl-field">
+                        <ImageUpload
+                          prefix="thumbnails"
+                          label="Thumbnail"
+                          hint="required to submit for review"
+                          max={1}
+                          value={shipThumb}
+                          onChange={setShipThumb}
+                          fieldClass="gl-input"
+                          labelClass="gl-label"
+                        />
+                      </div>
+                    )}
+                    {!project.aiDeclaration && (
+                      <div className="gl-field">
+                        <label htmlFor={`ship-ai-${project.id}`} className="gl-label">
+                          AI declaration{" "}
+                          <span className="font-normal opacity-60">(optional)</span>
+                        </label>
+                        <AutoGrowTextarea
+                          id={`ship-ai-${project.id}`}
+                          rows={2}
+                          value={shipAi}
+                          onChange={(e) => setShipAi(e.target.value)}
+                          placeholder="If you used AI to help build this, say how here (e.g. which tools, for what)."
+                        />
+                      </div>
+                    )}
+                    <div className="gl-field">
+                      <label htmlFor={`submit-note-${project.id}`} className="gl-label">
+                        Note to reviewer <span className="font-normal opacity-60">(optional)</span>
+                      </label>
+                      <AutoGrowTextarea
+                        id={`submit-note-${project.id}`}
+                        rows={3}
+                        value={note}
+                        maxLength={2000}
+                        onChange={(e) => setNote(e.target.value)}
+                        placeholder="Anything your reviewer should know. Where to look, what's demoable."
+                      />
+                    </div>
+                    <form
+                      action={async () => {
+                        const result = await cutAndSubmit();
+                        if (result?.error) setCutError(result.error);
+                        else setNote("");
+                      }}
+                      className="gl-footer"
                     >
-                      {cutPending ? "Submitting…" : "Confirm submission"}
-                    </button>
-                  </form>
-                </div>
+                      <button
+                        type="submit"
+                        className="gl-btn-primary"
+                        disabled={cutPending}
+                      >
+                        {cutPending ? "Submitting…" : "Confirm submission"}
+                      </button>
+                    </form>
+                  </div>
+                )
               ) : dialog === "edit" ? (
                 <div className={modern ? "mt-5" : undefined}>
                   <ProjectForm
@@ -364,6 +369,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       hackatimeProjects: project.hackatimeProjects,
                       aiDeclaration: project.aiDeclaration ?? undefined,
                       thumbnailUrl: project.thumbnailUrl,
+                      track: project.track,
                     }}
                     onSuccess={() => setDialog(null)}
                   />
@@ -384,15 +390,11 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       }
                       setDialog(null);
                     }}
-                    className={
-                      modern
-                        ? "gl-footer mt-5"
-                        : "mt-4 border-t-2 border-dashed border-pix-ink/15 pt-3"
-                    }
+                    className={modern ? "mt-5" : "mt-4"}
                   >
                     <input type="hidden" name="projectId" value={project.id} />
                     {deleteError ? (
-                      <p role="alert" className="mb-2 text-sm font-bold text-pix-magenta">
+                      <p role="alert" className="mb-2 text-sm font-bold text-govuk-red">
                         {deleteError}
                       </p>
                     ) : null}
@@ -401,15 +403,16 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       className={
                         modern
                           ? "gl-btn-danger"
-                          : "font-inconsolata text-sm font-bold uppercase text-pix-magenta underline underline-offset-4 hover:opacity-80"
+                          : "font-inconsolata text-sm font-bold uppercase text-govuk-red underline underline-offset-4 hover:opacity-80"
                       }
                     >
                       Delete project
                     </button>
                   </form>
                 </div>
-              ) : journalView === "list" && project.journalEntries.length > 0 ? (
+              ) : (
                 <div className={modern ? "mt-5" : ""}>
+                  <div className="jrnl-split">
                   <section className="jrnl-sheet" aria-label="Previous journals">
                     <div className="jrnl-meta">
                       <span className="jrnl-meta-label">
@@ -425,84 +428,48 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                         close ×
                       </button>
                     </div>
+                    {project.journalEntries.length > 0 ? (
                     <ul role="list">
                       {project.journalEntries.map((entry) => {
                         const { title } = displayLogTitle(entry.title);
                         const iso = entry.entryDate.length <= 10 ? `${entry.entryDate}T12:00:00Z` : entry.entryDate;
                         const { text, truncated } = previewLog(entry.content, 24);
-                        const attached = [
-                          ...entry.lapseEvidence.map((l) => ({
-                            id: l.id,
-                            title: l.title,
-                            href: l.playbackUrl ?? `https://lapse.hackclub.com/timelapse/${l.id}`,
-                          })),
-                          ...entry.lapseIds
-                            .filter((id) => !entry.lapseEvidence.some((l) => l.id === id))
-                            .map((id) => ({
-                              id,
-                              title: `Lapse ${id.slice(0, 6)}`,
-                              href: `https://lapse.hackclub.com/timelapse/${id}`,
-                            })),
-                        ];
                         return (
                           <li
                             key={entry.id}
-                            className="border-b-2 border-dashed border-[#241a0e]/25 px-4 py-3 last:border-0"
+                            className="border-b border-govuk-grey-4 px-4 py-3 last:border-0"
                           >
                             <p className="jrnl-meta-label">{logDateLabel(iso)}</p>
-                            <p className="mt-1 font-inconsolata text-base font-bold text-[#241a0e]">
+                            <p className="mt-1 break-words font-inconsolata text-base font-bold text-govuk-black">
                               {title}
                             </p>
-                            <p className="mt-1 font-inconsolata text-[0.9375rem] leading-[1.75] text-[#2b2114]">
+                            <p className="mt-1 break-words font-inconsolata text-[0.9375rem] leading-[1.75] text-govuk-black">
                               {text}
                               {truncated && "…"}
                             </p>
-                            {attached.length > 0 && (
-                              <ul className="mt-2 flex flex-wrap gap-2" role="list" aria-label="Attached lapses">
-                                {attached.map((lapse) => (
-                                  <li key={lapse.id}>
-                                    <a
-                                      href={lapse.href}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-block border border-[#241a0e]/30 bg-[#241a0e]/5 px-2 py-1 font-inconsolata text-[0.65rem] font-bold uppercase tracking-[0.08em] text-[#241a0e] underline-offset-4 hover:underline"
-                                    >
-                                      ⏳ {lapse.title}
-                                    </a>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
                           </li>
                         );
                       })}
                     </ul>
-                    <div className="jrnl-foot">
-                      <span className="me-primary-actions inline-flex">
-                        <PixelButton type="button" onClick={() => setJournalView("write")}>
-                          Write new journal
-                        </PixelButton>
-                      </span>
-                    </div>
+                    ) : (
+                      <p className="jrnl-empty">No journal entries yet.</p>
+                    )}
                   </section>
-                </div>
-              ) : (
-                <div className={modern ? "mt-5" : ""}>
-                  {project.journalEntries.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setJournalView("list")}
-                      className={modern ? "gl-btn-ghost mb-4" : "mb-4 font-inconsolata text-sm font-bold uppercase underline underline-offset-4"}
-                    >
-                      ← back to entries
-                    </button>
-                  )}
-                  <LogComposer
-                    projectId={project.id}
-                    tall
-                    takenLapseIds={project.journalEntries.flatMap((e) => e.lapseIds)}
-                    onSuccess={() => setDialog(null)}
-                  />
+                  <section className="jrnl-sheet" aria-label="Journal writer">
+                    {project.journalClosed ? (
+                      <p className="jrnl-empty">
+                        This project was approved, so its build log is closed. The
+                        entries above are the final record.
+                      </p>
+                    ) : (
+                      <LogComposer
+                        projectId={project.id}
+                        tall
+                        onSuccess={() => setDialog(null)}
+                      />
+                    )}
+                  </section>
+                  </div>
                 </div>
               )}
 
@@ -511,36 +478,9 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                   className={
                     modern
                       ? "gl-footer mt-5"
-                      : "mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t-2 border-dashed border-pix-ink/15 pt-3"
+                      : "mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-govuk-grey-2 pt-3"
                   }
                 >
-                  {!submitted && (
-                    <button
-                      type="button"
-                      onClick={openJournal}
-                      className={
-                        modern
-                          ? "gl-btn-ghost"
-                          : "font-inconsolata text-sm font-bold uppercase text-pix-lilac underline underline-offset-4 hover:text-pix-ink"
-                      }
-                    >
-                      back to the log
-                    </button>
-                  )}
-                  {project.githubUrl && (
-                    <a
-                      href={project.githubUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={
-                        modern
-                          ? "gl-btn-quiet ml-auto"
-                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-pix-ink/60 underline underline-offset-4 hover:text-pix-ink ml-auto"
-                      }
-                    >
-                      code
-                    </a>
-                  )}
                   {project.demoUrl && (
                     <a
                       href={project.demoUrl}
@@ -549,7 +489,7 @@ export default function ProjectCard({ project }: { project: ProjectCardData }) {
                       className={
                         modern
                           ? "gl-btn-quiet"
-                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-pix-ink/60 underline underline-offset-4 hover:text-pix-ink"
+                          : "pointer-events-auto font-inconsolata text-sm font-bold uppercase text-govuk-text-muted underline underline-offset-4 hover:text-govuk-black"
                       }
                     >
                       demo

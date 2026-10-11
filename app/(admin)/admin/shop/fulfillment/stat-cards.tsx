@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  AlertTriangleIcon,
   CoinsIcon,
   GiftIcon,
   TimerIcon,
@@ -11,7 +10,6 @@ import { ageTone } from "@/components/console/status-pill";
 import { cn } from "@/lib/utils";
 import { formatDate, waitingDays, type QueueSummary } from "./order-utils";
 
-/** Only the three accents a stat card can escalate to. */
 type Accent = "neutral" | "warning" | "danger";
 
 const accentClasses: Record<Accent, string> = {
@@ -26,13 +24,6 @@ const iconClasses: Record<Accent, string> = {
   danger: "text-status-danger-dot",
 };
 
-/**
- * The queue at a glance. Each card is a shortcut: the pending card jumps to the
- * pending tab, the age card opens the order that's been waiting longest.
- *
- * Cards only render as buttons when they actually go somewhere — an
- * unclickable "card" is just a box, and a box that looks clickable isn't.
- */
 export default function StatCards({
   summary,
   oldestPending,
@@ -68,7 +59,7 @@ export default function StatCards({
         value={
           summary.oldestPendingAt
             ? `${oldestDays} ${oldestDays === 1 ? "day" : "days"}`
-            : "—"
+            : "Not set"
         }
         hint={
           oldestPending
@@ -124,16 +115,18 @@ function StatCard({
   const body = (
     <>
       <div className="flex items-center gap-1.5">
-        {accent !== "neutral" && (
-          <AlertTriangleIcon className={cn("size-3.5", iconClasses[accent])} />
-        )}
-        <Icon className={cn("size-3.5", iconClasses[accent])} />
+        {/* One icon only. This used to stack an AlertTriangle beside the card's
+            own icon, which said the same thing twice and read as clutter; the
+            escalation is carried by the accent border, the dot colour and the
+            hint text. The label already names the card, so the glyph is
+            decorative either way. */}
+        <Icon className={cn("size-3.5", iconClasses[accent])} aria-hidden="true" />
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
       </div>
       <p
         className={cn(
           "mt-1 text-2xl leading-none font-semibold tracking-tight tabular-nums",
-          value === 0 || value === "—" ? "text-muted-foreground" : "text-foreground",
+          value === 0 || value === "Not set" ? "text-muted-foreground" : "text-foreground",
         )}
       >
         {value}
@@ -143,7 +136,7 @@ function StatCard({
   );
 
   const shell =
-    "rounded-lg border bg-card p-3 text-card-foreground text-left transition-colors";
+    "rounded-sm border bg-card p-3 text-card-foreground text-left transition-colors";
 
   if (!onClick) {
     return <div className={cn(shell, accentClasses[accent])}>{body}</div>;
@@ -157,7 +150,7 @@ function StatCard({
       className={cn(
         shell,
         accentClasses[accent],
-        "hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        "hover:bg-muted/50",
       )}
     >
       {body}

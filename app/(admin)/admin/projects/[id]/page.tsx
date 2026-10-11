@@ -1,9 +1,17 @@
+import { requireAdminPage } from "@/lib/guards";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { hasPIIAccess } from "@/lib/org";
+import {
+  deflationAttention,
+  eligibilityAttention,
+  unifiedAttention,
+} from "@/lib/services/admin-attention";
+import type { AriStoredFraudCheck } from "@/lib/ari-review-fields";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -11,9 +19,29 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b py-2 last:border-b-0">
+/**
+ * sanitizedFraudChecks caps the shape before it is written, but the column is
+ * Json so a row written before those checks existed can still hold anything.
+ * Read defensively rather than trusting the write path.
+ */
+function fraudChecks(s: { ariFraudChecks: unknown }): AriStoredFraudCheck[] {
+  const raw = s.ariFraudChecks;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((check) => {
+    if (typeof check !== "object" || check === null) return [];
+    const c = check as Record<string, unknown>;
+    const slackId = typeof c.slack_id === "string" ? c.slack_id : null;
+    const score =
+      typeof c.trust_score === "number" && Number.isFinite(c.trust_score)
+        ? c.trust_score
+        : null;
+    const text = typeof c.justification === "string" ? c.justification.trim() : "";
+    return [{ slack_id: slackId, trust_score: score, justification: text || null }];
+  });
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-govuk-border py-2 last:border-b-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="max-w-md text-right text-sm font-medium break-words">
         {children}
@@ -23,7 +51,7 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 }
 
 function ExternalLink({ href, label }: { href: string | null; label: string }) {
-  if (!href) return <span className="text-muted-foreground">—</span>;
+  if (!href) return <span className="text-muted-foreground">Not set</span>;
   return (
     <a
       href={href}
@@ -41,8 +69,9 @@ export default async function AdminProjectDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
-  if (!user || !hasRole(user.role, "ADMIN")) redirect("/admin");
+  const user = await requireAdminPage();
+  const canViewPII = hasPIIAccess(user.role);
+
   const { id } = await params;
 
   const project = await prisma.project.findUnique({
@@ -51,9 +80,10 @@ export default async function AdminProjectDetailPage({
       user: {
         select: {
           id: true,
-          name: true,
+          ...(canViewPII ? { name: true } : { name: false }),
           displayName: true,
           email: true,
+          yswsEligible: true,
           slackId: true,
           hcaId: true,
           hackatimeUid: true,
@@ -84,12 +114,18 @@ export default async function AdminProjectDetailPage({
           ariPhase: true,
           ariDecision: true,
           ariSendError: true,
+          ariFraudVerdict: true,
+          ariFraudTrustScore: true,
+          ariFraudChecks: true,
+          ariFraudCheckedAt: true,
           creditsAwarded: true,
           hackatimeHours: true,
+          ariApprovedHours: true,
           hackatimeSourceUid: true,
           hackatimeSourceProjects: true,
           hackatimeSourceStartDate: true,
           unifiedAirtableRecordId: true,
+          unifiedSentAt: true,
           unifiedError: true,
         },
       },
@@ -97,14 +133,31 @@ export default async function AdminProjectDetailPage({
   });
   if (!project) redirect("/admin/projects");
 
-  const maker = project.user;
+  const unexplainedDeflations = new Set<string>();
+  {
+    const rows = await prisma.auditLog.findMany({
+      where: {
+        entityType: "Submission",
+        entityId: { in: project.submissions.map((s) => s.id) },
+        action: "SUBMISSION_ACCEPTED",
+      },
+      select: { entityId: true, afterValue: true },
+    });
+    for (const row of rows) {
+      const value = row.afterValue as { unexplainedDeflation?: unknown } | null;
+      if (value?.unexplainedDeflation === true) unexplainedDeflations.add(row.entityId);
+    }
+  }
+
+  const maker = project.user as typeof project.user & { name?: string | null };
+  const legalName = maker.name ?? null;
   const latest = project.submissions[0] ?? null;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={project.title}
-        description={`Project for ${maker.displayName ?? maker.name ?? maker.email ?? "unknown maker"}`}
+        description={`Project for ${maker.displayName ?? legalName ?? maker.email ?? "unknown maker"}`}
         backHref="/admin/projects"
         backLabel="All projects"
       />
@@ -121,10 +174,10 @@ export default async function AdminProjectDetailPage({
               </p>
               <dl>
                 <Detail label="Code URL">
-                  <ExternalLink href={project.githubUrl} label={project.githubUrl ?? "—"} />
+                  <ExternalLink href={project.githubUrl} label={project.githubUrl ?? "Not set"} />
                 </Detail>
                 <Detail label="Demo URL">
-                  <ExternalLink href={project.demoUrl} label={project.demoUrl ?? "—"} />
+                  <ExternalLink href={project.demoUrl} label={project.demoUrl ?? "Not set"} />
                 </Detail>
                 <Detail label="Thumbnail">
                   {project.thumbnailUrl ? (
@@ -132,19 +185,19 @@ export default async function AdminProjectDetailPage({
                     <img
                       src={project.thumbnailUrl}
                       alt=""
-                      className="max-h-32 rounded border"
+                      className="max-h-32 rounded border-govuk-border"
                     />
                   ) : (
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-muted-foreground">Not set</span>
                   )}
                 </Detail>
                 <Detail label="Hackatime projects">
                   {project.hackatimeProjects.length > 0
                     ? project.hackatimeProjects.join(", ")
-                    : "—"}
+                    : "Not set"}
                 </Detail>
                 <Detail label="AI declaration">
-                  {project.aiDeclaration ?? "—"}
+                  {project.aiDeclaration ?? "Not set"}
                 </Detail>
                 <Detail label="Created">
                   {project.createdAt.toLocaleString("en-GB")}
@@ -189,7 +242,7 @@ export default async function AdminProjectDetailPage({
                       {s.hackatimeHours !== null && (
                         <p className="text-muted-foreground">
                           {s.hackatimeHours}h from{" "}
-                          {s.hackatimeSourceProjects.join(", ") || "—"}
+                          {s.hackatimeSourceProjects.join(", ") || "Not set"}
                           {s.hackatimeSourceStartDate
                             ? ` (since ${s.hackatimeSourceStartDate})`
                             : ""}
@@ -197,6 +250,107 @@ export default async function AdminProjectDetailPage({
                       )}
                       {s.ariSendError && (
                         <p className="text-destructive text-xs">{s.ariSendError}</p>
+                      )}
+                      {s.ariFraudVerdict === "failed" && (
+                        <p className="text-destructive text-xs">
+                          <strong className="font-medium">
+                            Failed Ari&apos;s fraud check
+                          </strong>{" "}
+                          {s.ariFraudTrustScore === null
+                            ? "with no trust score reported."
+                            : `(lowest trust score ${s.ariFraudTrustScore}).`}{" "}
+                          Credits were left alone on purpose, so this needs a
+                          deliberate decision.
+                        </p>
+                      )}
+                      {fraudChecks(s).length > 0 && (
+                        <div className="mt-1 space-y-1">
+                          {s.ariFraudCheckedAt && (
+                            <p className="text-muted-foreground text-xs">
+                              Checked{" "}
+                              {new Date(s.ariFraudCheckedAt).toLocaleString()}.
+                            </p>
+                          )}
+                          <ul role="list" className="space-y-1">
+                            {fraudChecks(s).map((check, i) => (
+                              <li key={i} className="text-xs">
+                                <span className="font-medium">
+                                  {check.slack_id ?? "unidentified identity"}
+                                </span>
+                                {check.trust_score !== null && (
+                                  <span className="text-muted-foreground">
+                                    {" "}
+                                    · trust {check.trust_score}
+                                  </span>
+                                )}
+                                {check.justification && (
+                                  <span className="text-muted-foreground">
+                                    {" "}
+                                    · {check.justification}
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {/* A cut the reviewer gave no reason for is the one thing
+                          here an admin can still act on: credits have already
+                          been paid on the lower figure, so appealing is the only
+                          remedy left. */}
+                      {(() => {
+                        const cut = deflationAttention({
+                          ariApprovedHours: s.ariApprovedHours,
+                          hackatimeHours: s.hackatimeHours,
+                          unexplained: unexplainedDeflations.has(s.id),
+                        });
+                        if (!cut) return null;
+                        return (
+                          <p
+                            className={
+                              cut.tone === "error"
+                                ? "text-destructive text-xs"
+                                : "text-muted-foreground text-xs"
+                            }
+                          >
+                            <strong className="font-medium">{cut.label}.</strong>{" "}
+                            {cut.detail}
+                          </p>
+                        );
+                      })()}
+                      {(() => {
+                        const eligible = eligibilityAttention(project.user.yswsEligible);
+                        if (!eligible) return null;
+                        return (
+                          <p
+                            className={
+                              eligible.tone === "error"
+                                ? "text-destructive text-xs"
+                                : "text-muted-foreground text-xs"
+                            }
+                          >
+                            <strong className="font-medium">{eligible.label}.</strong>{" "}
+                            {eligible.detail}
+                          </p>
+                        );
+                      })()}
+                      {/* A submission that never reached Unified is the normal
+                          case Not set only an accepted, Ari-approved final is
+                          forwarded Not set so the resting state is stated as a plain
+                          fact, never as a warning. The record id is an
+                          Airtable row pointer, not maker PII. */}
+                      {!s.unifiedError && (
+                        <p className="text-muted-foreground text-xs">
+                          {unifiedAttention({
+                            unifiedAirtableRecordId: s.unifiedAirtableRecordId,
+                            unifiedSentAt:
+                              s.unifiedSentAt?.toISOString() ?? null,
+                            // Already branched on above: this branch only runs
+                            // when there is no error, and the error line below
+                            // stays the single error signal.
+                            unifiedError: null,
+                          }).detail}
+                        </p>
                       )}
                       {s.unifiedError && (
                         <p className="text-destructive text-xs">
@@ -251,7 +405,14 @@ export default async function AdminProjectDetailPage({
             doubleDipCheckedAt={project.doubleDipCheckedAt?.toISOString() ?? null}
             latestSubmission={
               latest
-                ? { id: latest.id, status: latest.status }
+                ? {
+                    id: latest.id,
+                    status: latest.status,
+                    ariSendError: latest.ariSendError,
+                    unifiedAirtableRecordId: latest.unifiedAirtableRecordId,
+                    unifiedSentAt: latest.unifiedSentAt?.toISOString() ?? null,
+                    unifiedError: latest.unifiedError,
+                  }
                 : null
             }
           />
@@ -262,11 +423,11 @@ export default async function AdminProjectDetailPage({
             </CardHeader>
             <CardContent>
               <dl>
-                <Detail label="Name">{maker.displayName ?? maker.name ?? "—"}</Detail>
-                <Detail label="Email">{maker.email ?? "—"}</Detail>
-                <Detail label="Slack ID">{maker.slackId ?? "—"}</Detail>
-                <Detail label="HCA ID">{maker.hcaId ?? "—"}</Detail>
-                <Detail label="Hackatime UID">{maker.hackatimeUid ?? "—"}</Detail>
+                <Detail label="Name">{maker.displayName ?? legalName ?? "Not set"}</Detail>
+                <Detail label="Email">{maker.email ?? "Not set"}</Detail>
+                <Detail label="Slack ID">{maker.slackId ?? "Not set"}</Detail>
+                <Detail label="HCA ID">{maker.hcaId ?? "Not set"}</Detail>
+                <Detail label="Hackatime UID">{maker.hackatimeUid ?? "Not set"}</Detail>
                 <Detail label="Credits">{maker.creditsBalance}</Detail>
                 <Detail label="Joined">
                   {maker.createdAt.toLocaleDateString("en-GB")}
@@ -289,24 +450,17 @@ export default async function AdminProjectDetailPage({
                   ))}
                 </ul>
               )}
-              <ButtonLink href={`/admin/users/${maker.id}`}>
+              <Button
+                className="mt-4"
+                variant="outline"
+                render={<Link href={`/admin/users/${maker.id}`} />}
+              >
                 Open maker
-              </ButtonLink>
+              </Button>
             </CardContent>
           </Card>
         </aside>
       </div>
     </div>
-  );
-}
-
-function ButtonLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="mt-4 inline-flex h-8 items-center rounded-lg border px-3 text-sm font-medium hover:bg-accent"
-    >
-      {children}
-    </Link>
   );
 }

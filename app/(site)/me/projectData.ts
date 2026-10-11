@@ -1,13 +1,7 @@
 import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
 import { getRepoMeta } from "@/lib/github";
-import { getLinkedAccount } from "@/lib/hackatime";
-import { getProjectStatsMap } from "@/lib/hackatime";
-import { asLapseEvidence } from "@/lib/journal-lapse";
+import { normalizeProjectTrack } from "@/lib/project-track";
 
-/**
- * The Prisma project row shape from the /me pages' shared query (project +
- * journal entries + latest submission), mapped to the client card's data type.
- */
 export type ProjectRow = {
   id: string;
   title: string;
@@ -15,26 +9,42 @@ export type ProjectRow = {
   githubUrl: string | null;
   demoUrl: string | null;
   hackatimeProjects: string[];
+  unclaimedSeconds: number;
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
+  track: string;
   journalEntries: {
     id: string;
     title: string;
     content: string;
     entryDate: Date;
-    lapseIds: string[];
-    lapseEvidence: unknown;
+    capturedSeconds: number | null;
   }[];
   submissions: {
     status: SubmissionStatus;
     reviewReason: string | null;
     hackatimeHours: number | null;
     ariSendError: string | null;
+    creditsAwarded: number | null;
     ariDecision: string | null;
+    unifiedError: string | null;
   }[];
 };
 
 export function toProjectCardData(p: ProjectRow): ProjectCardData {
+  // Hours register through journals only. A submitted project keeps the value
+  // recorded at submit time; an unsubmitted one shows the live journaled sum so
+  // it grows as entries are written.
+  const journaledSeconds = p.journalEntries.reduce(
+    (sum, e) => sum + (e.capturedSeconds ?? 0),
+    p.unclaimedSeconds,
+  );
+  // A linked project with nothing claimed yet still reads as zero, not as
+// nothing at all: an empty slot reads as a broken card, and "0h" is the true
+// figure. Only a project with no Hackatime link has no hours to report.
+const trackedHours = p.hackatimeProjects.length > 0
+    ? Math.round((journaledSeconds / 3600) * 100) / 100
+    : null;
   return {
     id: p.id,
     title: p.title,
@@ -44,27 +54,24 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
     hackatimeProjects: p.hackatimeProjects,
     aiDeclaration: p.aiDeclaration,
     thumbnailUrl: p.thumbnailUrl,
+    track: normalizeProjectTrack(p.track),
     submissionStatus: p.submissions[0]?.status ?? null,
     reviewReason: p.submissions[0]?.reviewReason ?? null,
-    hackatimeHours: p.submissions[0]?.hackatimeHours ?? null,
+    hackatimeHours: p.submissions[0]?.hackatimeHours ?? trackedHours,
     ariSendError: p.submissions[0]?.ariSendError ?? null,
+    creditsAwarded: p.submissions[0]?.creditsAwarded ?? null,
     ariDecision: p.submissions[0]?.ariDecision ?? null,
+    unifiedError: p.submissions[0]?.unifiedError ?? null,
+    journalClosed: p.submissions.some((s) => s.status === "ACCEPTED"),
     journalEntries: p.journalEntries.map((e) => ({
       id: e.id,
       title: e.title,
       content: e.content,
       entryDate: e.entryDate.toISOString(),
-      lapseIds: e.lapseIds,
-      lapseEvidence: asLapseEvidence(e.lapseEvidence),
     })),
   };
 }
 
-/**
- * Enrich cards with GitHub repo metadata (cached server-side, see
- * lib/github.ts). Never rejects: a repo without a usable URL, or a GitHub
- * failure, just leaves the card without `github`.
- */
 export async function attachGithubMeta(
   cards: ProjectCardData[],
 ): Promise<ProjectCardData[]> {
@@ -74,42 +81,4 @@ export async function attachGithubMeta(
       return meta ? { ...c, github: meta } : c;
     }),
   );
-}
-
-export async function attachHackatimeStats(
-  cards: ProjectCardData[],
-  userId: string,
-): Promise<ProjectCardData[]> {
-  const linked = await getLinkedAccount(userId);
-  if (!linked) return cards;
-
-  const projectNames = [
-    ...new Set(cards.flatMap((c) => c.hackatimeProjects).filter(Boolean)),
-  ];
-  if (projectNames.length === 0) return cards;
-
-  const statsMap = await getProjectStatsMap(
-    linked.hackatimeUid,
-    linked.accessToken,
-    projectNames,
-  );
-  if (!statsMap) return cards;
-
-  return cards.map((c) => {
-    if (c.hackatimeProjects.length === 0) return c;
-    // The card's hours are the sum over its linked projects, matching what a
-    // submission or journal claim on this project reserves.
-    const total = c.hackatimeProjects.reduce(
-      (sum, name) => sum + (statsMap.get(name)?.totalSeconds ?? 0),
-      0,
-    );
-    if (total <= 0) return c;
-    const topLanguage =
-      c.hackatimeProjects.map((n) => statsMap.get(n)?.topLanguage).find(Boolean) ?? "";
-    return {
-      ...c,
-      topLanguage: topLanguage || null,
-      hackatimeHours: Math.floor(total / 3600),
-    };
-  });
 }

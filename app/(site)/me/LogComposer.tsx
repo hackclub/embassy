@@ -5,22 +5,18 @@ import { createJournalAction, type MeFormState } from "@/app/actions/me";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import InlineImageButton from "./InlineImageButton";
 import JournalMarkdown from "./JournalMarkdown";
-import LapsePicker from "./LapsePicker";
-import PixelButton from "./skin/PixelButton";
 import { useImagePaste } from "./useImagePaste";
+import { Button } from "@/components/ui/button";
 
 export default function LogComposer({
   projectId,
   projects,
   tall = false,
-  takenLapseIds = [],
   onSuccess,
 }: {
   projectId?: string;
   projects?: { id: string; title: string }[];
   tall?: boolean;
-  /** Lapse IDs already attached to other journals — offered as taken in the picker. */
-  takenLapseIds?: string[];
   onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState<MeFormState, FormData>(
@@ -28,9 +24,6 @@ export default function LogComposer({
     undefined,
   );
 
-  // Remounting ComposerForm on success clears its controlled title/content. Keyed
-  // on the saved row's id, not state.ok — that message repeats across saves, so
-  // the form stays mounted with its old text and submit re-posts a duplicate.
   useEffect(() => {
     if (state?.ok) onSuccess?.();
   }, [state, onSuccess]);
@@ -45,10 +38,7 @@ export default function LogComposer({
         projectId={projectId}
         projects={projects}
         tall={tall}
-        takenLapseIds={takenLapseIds}
       />
-      {/* The saved message is the only confirmation a maker gets — the entry
-          list is ordered newest-first, so a new entry lands above the fold. */}
       {state?.ok && (
         <p role="status" className="gl-note">
           {state.ok}
@@ -65,7 +55,6 @@ function ComposerForm({
   projectId,
   projects,
   tall,
-  takenLapseIds,
 }: {
   action: (formData: FormData) => void;
   pending: boolean;
@@ -73,7 +62,6 @@ function ComposerForm({
   projectId?: string;
   projects?: { id: string; title: string }[];
   tall: boolean;
-  takenLapseIds: string[];
 }) {
   const [content, setContent] = useState("");
   const [title, setTitle] = useState("");
@@ -191,7 +179,6 @@ function ComposerForm({
 
         <div className="jrnl-tools">
           <InlineImageButton ghost onInsert={insertAtCursor} />
-          <LapsePicker takenIds={takenLapseIds} />
           <span className="jrnl-tools-note" aria-live="polite">
             {pasting
               ? "uploading pasted image…"
@@ -209,17 +196,18 @@ function ComposerForm({
         </div>
 
         <div className="jrnl-foot">
-          <span className="me-primary-actions inline-flex">
-            <PixelButton type="submit" disabled={pending || !ready}>
-              {pending ? "Logging…" : "Log entry"}
-            </PixelButton>
-          </span>
+          <Button
+            type="submit"
+            disabled={pending || !ready}
+            className="rounded-none bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+          >
+            {pending ? "Logging…" : "Log entry"}
+          </Button>
         </div>
 
         {error && (
           <p role="alert" className="jrnl-error">
-            <span aria-hidden="true">▲</span>
-            <span>{error}</span>
+            {error}
           </p>
         )}
       </form>

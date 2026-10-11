@@ -10,12 +10,6 @@ function getEncryptionKeyBase64(): string {
   return key;
 }
 
-/**
- * Cached per process. `importKey` is not free, and every `encryptPII` call
- * previously re-imported the same AES key from the environment — five times for
- * a single recipient address submission. A rejected promise is not cached, so a
- * misconfigured key still raises on every call rather than sticking.
- */
 let cachedKey: Promise<CryptoKey> | null = null;
 
 function getCryptoKey(): Promise<CryptoKey> {
@@ -36,6 +30,11 @@ function getCryptoKey(): Promise<CryptoKey> {
   return cachedKey;
 }
 
+const ENVELOPE_VERSION = "v1";
+
+const legacyPlaintextReads = new Set<string>();
+const legacyEnvelopeReads = new Set<string>();
+
 export async function encryptPII(plaintext: string): Promise<string> {
   if (!plaintext) return "";
   const encoder = new TextEncoder();
@@ -43,19 +42,52 @@ export async function encryptPII(plaintext: string): Promise<string> {
   const key = await getCryptoKey();
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
-  return Buffer.from(iv).toString("base64") + ":" + Buffer.from(encrypted).toString("base64");
+  return (
+    ENVELOPE_VERSION +
+    ":" +
+    Buffer.from(iv).toString("base64") +
+    ":" +
+    Buffer.from(encrypted).toString("base64")
+  );
 }
 
 export async function decryptPII(ciphertext: string): Promise<string> {
   if (!ciphertext) return "";
-  const [ivB64, dataB64] = ciphertext.split(":");
-  // non-envelope values are legacy plaintext from before encryption
-  if (!ivB64 || !dataB64) return ciphertext;
-  const iv = Buffer.from(ivB64, "base64");
-  const data = Buffer.from(dataB64, "base64");
-  const key = await getCryptoKey();
-  const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
-  return new TextDecoder().decode(decrypted);
+  const parts = ciphertext.split(":");
+
+  if (parts.length === 3 && parts[0] === ENVELOPE_VERSION) {
+    const iv = Buffer.from(parts[1] as string, "base64");
+    const data = Buffer.from(parts[2] as string, "base64");
+    const key = await getCryptoKey();
+    const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+    return new TextDecoder().decode(decrypted);
+  }
+
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    if (!legacyEnvelopeReads.has(ciphertext)) {
+      legacyEnvelopeReads.add(ciphertext);
+      logger.warn(
+        {},
+        "pii_legacy_envelope_read: unversioned ciphertext found, re-encrypt to migrate",
+      );
+    }
+    const iv = Buffer.from(parts[0] as string, "base64");
+    const data = Buffer.from(parts[1] as string, "base64");
+    const key = await getCryptoKey();
+    const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+    return new TextDecoder().decode(decrypted);
+  }
+
+  if (!legacyPlaintextReads.has(ciphertext)) {
+    legacyPlaintextReads.add(ciphertext);
+    logger.error(
+      { length: ciphertext.length },
+      "pii_legacy_plaintext_read: value is not an encrypted envelope; refusing to use it as stored. Migrate this row.",
+    );
+  }
+  throw new Error(
+    "PII value is not an encrypted envelope; refusing to treat plaintext as decrypted PII.",
+  );
 }
 
 export async function encryptPIIFields<T extends Record<string, unknown>>(
@@ -83,11 +115,6 @@ export async function decryptPIIFields<T extends Record<string, unknown>>(
       try {
         result[field as string] = await decryptPII(value);
       } catch (err) {
-        // Previously this kept the raw value, which is the `iv:ciphertext`
-        // base64 envelope — rendered straight to the recipient as their
-        // address, city and postal code on key rotation or any corruption.
-        // Null out instead so the UI shows the field as unavailable, and make
-        // the failure visible.
         logger.error(
           { field: String(field), err: err instanceof Error ? err.message : String(err) },
           "pii_field_decrypt_failed",
@@ -109,3 +136,28 @@ export const PII_FIELDS = [
   "dateOfBirth",
   "emergencyContact",
 ] as const;
+
+export const USER_PII_FIELDS = [
+  "firstName",
+  "lastName",
+  "addressLine1",
+  "addressLine2",
+  "addressCity",
+  "addressState",
+  "addressPostal",
+  "addressCountry",
+] as const;
+
+export function isEncryptedEnvelope(value: string | null | undefined): boolean {
+  if (!value) return false;
+  if (value.startsWith(`${ENVELOPE_VERSION}:`)) return value.split(":").length === 3;
+  return value.split(":").length === 2 && !value.includes(" ");
+}
+
+export async function encryptIfPlaintext(
+  value: string | null | undefined,
+): Promise<string | null> {
+  if (!value) return value ?? null;
+  if (isEncryptedEnvelope(value)) return value;
+  return await encryptPII(value);
+}

@@ -122,7 +122,7 @@ export default function AdminYSWSesClient({
             header: "Org",
             sortable: true,
             getSortValue: (y: YSWSRow) => y.org?.name ?? null,
-            render: (y: YSWSRow) => y.org?.name ?? "—",
+            render: (y: YSWSRow) => y.org?.name ?? "Not set",
           },
           {
             key: "isActive",

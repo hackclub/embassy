@@ -5,8 +5,7 @@ export interface RateLimitConfig {
   windowMs: number;
   maxRequests: number;
   keyPrefix: string;
-  /** reject instead of allowing when the quota store is unreachable */
-  failClosed?: boolean;
+  failOpen?: boolean;
 }
 
 export interface RateLimitResult {
@@ -14,11 +13,40 @@ export interface RateLimitResult {
   remaining: number;
   resetTime: number;
   totalRequests: number;
-  /** set when the quota store was unavailable */
   degraded?: boolean;
 }
 
-/** Exported so the window-repair path can be tested against real Redis. */
+
+const localBuckets = new Map<string, { count: number; resetTime: number }>();
+const LOCAL_BUCKET_SWEEP_MS = 60_000;
+let lastSweep = 0;
+
+function consumeLocalQuota(
+  key: string,
+  windowMs: number,
+): { count: number; resetTime: number } {
+  const now = Date.now();
+  if (now - lastSweep >= LOCAL_BUCKET_SWEEP_MS) {
+    lastSweep = now;
+    for (const [k, b] of localBuckets) {
+      if (b.resetTime <= now) localBuckets.delete(k);
+    }
+  }
+  const existing = localBuckets.get(key);
+  if (!existing || existing.resetTime <= now) {
+    const bucket = { count: 1, resetTime: now + windowMs };
+    localBuckets.set(key, bucket);
+    return bucket;
+  }
+  existing.count += 1;
+  return existing;
+}
+
+export function __resetLocalQuotas(): void {
+  localBuckets.clear();
+  lastSweep = 0;
+}
+
 export const QUOTA_LUA = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then
@@ -28,7 +56,7 @@ local ttl = redis.call('PTTL', KEYS[1])
 -- PTTL is -1 when the key exists with no expiry. That happens if the key was
 -- restored from a snapshot taken between INCR and PEXPIRE, or written by other
 -- tooling sharing the key prefix. Left alone the window never closes, the
--- counter grows without bound, and the ttl < 0 check in TS throws — which
+-- counter grows without bound, and the ttl < 0 check in TS throws, which
 -- callers treat as fail-open for every limit that is not failClosed. Re-arm the
 -- window instead.
 if ttl < 0 then
@@ -86,11 +114,17 @@ export async function rateLimitIdentifier(
       { err: e instanceof Error ? e.message : String(e), keyPrefix: config.keyPrefix },
       "rate_limit_degraded",
     );
+    if (config.failOpen) {
+      return {
+        allowed: true,
+        remaining: config.maxRequests,
+        resetTime: Date.now() + config.windowMs,
+        totalRequests: 0,
+        degraded: true,
+      };
+    }
     return {
-      allowed: config.failClosed !== true,
-      remaining: config.failClosed === true ? 0 : config.maxRequests,
-      resetTime: Date.now() + config.windowMs,
-      totalRequests: 0,
+      ...evaluate(consumeLocalQuota(key, config.windowMs), config),
       degraded: true,
     };
   }
@@ -128,12 +162,12 @@ export const RATE_LIMITS = {
   orders: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "orders" },
   recipient: { windowMs: 60 * 1000, maxRequests: 20, keyPrefix: "recipient" },
   feedback: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "feedback" },
-  waitlist: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "waitlist", failClosed: true },
-  uploads: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "uploads", failClosed: true },
-  uploadUser: { windowMs: 24 * 60 * 60 * 1000, maxRequests: 20, keyPrefix: "upload-user", failClosed: true },
+  waitlist: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "waitlist" },
+  uploads: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "uploads" },
+  uploadUser: { windowMs: 24 * 60 * 60 * 1000, maxRequests: 20, keyPrefix: "upload-user" },
   images: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "images" },
+  avatars: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "avatars" },
   hackatimeProjects: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "hackatime-projects" },
-  lapseTimelapses: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "lapse-timelapses" },
   ariWebhook: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "ari-webhook" },
   feedbackRead: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "feedback-read" },
   submit: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "submit" },

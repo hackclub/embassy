@@ -24,9 +24,6 @@ export default function SelectField({
   className?: string;
   "aria-label"?: string;
 }) {
-  // Derived, not seeded: `useState(defaultValue)` only reads the prop on the
-  // first render, so after a save + revalidation the field kept re-submitting a
-  // stale value. An explicit user choice still wins until the default changes.
   const [override, setOverride] = useState<string | null>(null);
   const value = override ?? defaultValue ?? options[0]?.value ?? "";
 

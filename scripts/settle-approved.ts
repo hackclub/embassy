@@ -1,7 +1,4 @@
 #!/usr/bin/env bun
-// usage: bun run settle:approved <submissionId>
-// Settles an Ari-approved ship like the webhook's review.approved branch.
-// Refuses unless Ari reports reviewed+approved.
 
 import { prisma } from "../lib/prisma";
 import { getAriClient } from "../lib/ari";
@@ -12,6 +9,10 @@ import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
 } from "../lib/submission-accounting";
+import {
+  approvedHoursFrom,
+  type AriReviewWithSeconds,
+} from "../lib/ari-review-fields";
 
 const submissionId = process.argv[2];
 if (!submissionId) {
@@ -35,19 +36,28 @@ if (live.phase !== "reviewed" || decision !== "approved") {
   process.exit(1);
 }
 
+const approvedHours = approvedHoursFrom(
+  live as unknown as AriReviewWithSeconds,
+);
+if (approvedHours == null) {
+  console.error(
+    "Refusing: Ari approved but sent no hours figure (no approved_hours/approved_minutes). " +
+      "This script credits Ari's number, never our tracked Hackatime total, because a total " +
+      "that has been through Ari is cumulative rather than per-ship. Escalate to Ari (#hq-ari) " +
+      "instead of settling it here.",
+  );
+  await prisma.$disconnect();
+  process.exit(1);
+}
+
 const settled = await prisma.$transaction(
   async (tx) => {
-    // Read once only to learn which user row to lock.
     const before = await tx.submission.findUnique({
       where: { id: submissionId },
       select: { id: true, userId: true },
     });
     if (!before) throw new Error("Submission not found.");
 
-    // Lock FIRST, then re-read. An idempotency check on an unlocked read lets a
-    // webhook award in between, so this would write a second EARNED ledger entry
-    // on a stale row. assertSubmissionCanBeAwarded cannot catch it: it excludes
-    // this submission's own id from the overlap test.
     await lockSubmissionUser(tx, before.userId);
 
     const submission = await tx.submission.findUnique({
@@ -61,7 +71,8 @@ const settled = await prisma.$transaction(
       throw new Error(`Submission is ${submission.status}, not SUBMITTED.`);
     }
     await assertSubmissionCanBeAwarded(tx, submission);
-    const credits = creditsForHours(submission.hackatimeHours ?? 0);
+    const creditedHours = approvedHours ?? 0;
+    const credits = creditsForHours(creditedHours);
     await tx.submission.update({
       where: { id: submission.id },
       data: {
@@ -71,7 +82,8 @@ const settled = await prisma.$transaction(
         creditsAwarded: credits,
         reviewedById: null,
         reviewedAt: new Date(),
-        reviewReason: "Approved by Ari.",
+        reviewReason: "Shipped! Your project's been approved. Nice one.",
+        ariApprovedHours: approvedHours,
         ariPhase: "reviewed",
         ariDecision: "approved",
       },
@@ -107,7 +119,6 @@ if (!settled) {
       description: `Ari approved submission "${settled.title}"`,
     });
   } catch (e) {
-    // Request-scoped audit context is unavailable in scripts; settlement stands.
     console.warn("auditLog unavailable in script context:", e instanceof Error ? e.message.slice(0, 120) : e);
   }
   const { pushFinalSubmission } = await import("../lib/unified");

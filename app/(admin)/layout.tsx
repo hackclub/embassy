@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import SignInButton from "@/components/auth/sign-in-button";
 import { prisma } from "@/lib/prisma";
 import {
   getCurrentUserWithRole,
@@ -28,6 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { preferredName } from "@/lib/user-name";
 import AdminNav from "./admin-nav";
 import AdminCommand from "./admin-command";
 import UserMenu from "@/components/console/user-menu";
@@ -52,21 +54,28 @@ export default async function AdminLayout({
       <div className="grid min-h-svh place-items-center bg-muted/40 p-6">
         <Card className="w-full max-w-sm">
           <CardHeader>
-            <CardTitle className="font-hc text-2xl text-hc-red">Embassy</CardTitle>
+            <CardTitle className="text-2xl">Embassy</CardTitle>
             <CardDescription>
               Sign in with Hack Club to manage organizers, orders and the
               shop. Project review happens in Ari.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button render={<Link href="/api/auth/signin?callbackUrl=/admin" />} className="w-full">
-              Sign in with Hack Club
-            </Button>
+            <SignInButton callbackUrl="/admin" className="w-full" />
           </CardContent>
         </Card>
       </div>
     );
   }
+
+  const selfProfile = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { displayName: true },
+  });
+  const selfLabel = preferredName(
+    { displayName: selfProfile?.displayName, name: user.name, email: user.email },
+    "Admin",
+  );
 
   if (!hasRole(user.role, "ADMIN")) {
     return (
@@ -75,8 +84,7 @@ export default async function AdminLayout({
           <CardHeader>
             <CardTitle>Admin access required</CardTitle>
             <CardDescription>
-              You&apos;re signed in as{" "}
-              <strong>{user.name ?? user.email}</strong> (
+              You&apos;re signed in as <strong>{selfLabel}</strong> (
               {ROLE_LABEL[user.role]}). Ask a superadmin for access.
             </CardDescription>
           </CardHeader>
@@ -90,13 +98,11 @@ export default async function AdminLayout({
     );
   }
 
-  // Cheap count so the fulfillment nav item shows queue depth from any page.
   const pendingFulfillments = await prisma.shopOrder.count({
     where: { status: "PENDING" },
   });
 
-  const displayName = user.name ?? user.email ?? "Admin";
-  const initials = displayName
+  const initials = selfLabel
     .split(/\s+/)
     .map((part: string) => part[0])
     .filter(Boolean)
@@ -112,11 +118,13 @@ export default async function AdminLayout({
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link href="/admin" />}>
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-hc-red text-white">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-govuk-black text-govuk-white">
                   <span className="font-hc text-sm leading-none">E</span>
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-hc text-base text-hc-red">Embassy</span>
+                  <span className="text-base font-semibold text-govuk-black">
+                    Embassy
+                  </span>
                   <span className="text-xs text-muted-foreground">
                     Admin console
                   </span>
@@ -134,7 +142,7 @@ export default async function AdminLayout({
         </SidebarContent>
         <SidebarFooter>
           <UserMenu
-            name={displayName}
+            name={selfLabel}
             email={user.email ?? undefined}
             role={ROLE_LABEL[user.role]}
             initials={initials}
@@ -143,7 +151,7 @@ export default async function AdminLayout({
       </Sidebar>
 
       <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-govuk-border bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <SidebarTrigger className="-ml-1" />
           <Separator
             orientation="vertical"
@@ -161,12 +169,9 @@ export default async function AdminLayout({
             </Button>
           </div>
         </header>
-        {/* min-w-0 so a wide table scrolls inside its own overflow container
-            instead of setting the min width of the page. */}
-        {/* pb clears the sticky bulk bar on pages that use one. */}
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
+        <div className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
           {children}
-        </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
     </ToastProvider>

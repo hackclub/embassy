@@ -1,12 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PendingLabel from "@/app/(site)/me/PendingLabel";
 
-/**
- * One key per page path, so answering on /me doesn't suppress the prompt on
- * /. Set only after the server accepts (2xx) — a failed or rate-limited
- * request must stay answerable.
- */
 function keyFor(page: string): string {
   return `embassy:feedback:${page}`;
 }
@@ -98,7 +94,7 @@ export default function Feedback() {
               aria-busy={sending === true}
               className="govuk-button govuk-button--small"
             >
-              {sending === true ? "Sending..." : "Yes"}
+              <PendingLabel pending={sending === true} label="Sending...">Yes</PendingLabel>
             </button>
             <button
               onClick={() => handleFeedback(false)}
@@ -106,7 +102,7 @@ export default function Feedback() {
               aria-busy={sending === false}
               className="govuk-button govuk-button--secondary govuk-button--small"
             >
-              {sending === false ? "Sending..." : "No"}
+              <PendingLabel pending={sending === false} label="Sending...">No</PendingLabel>
             </button>
           </div>
         </div>

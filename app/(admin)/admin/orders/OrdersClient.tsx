@@ -37,7 +37,6 @@ const STATE_OPTIONS = [
   { value: "ERROR", label: "Error" },
 ];
 
-/** Hoisted so COLUMNS can live at module scope. */
 const dateFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -48,12 +47,6 @@ function dateLabel(d: string) {
   return dateFormatter.format(new Date(d));
 }
 
-/**
- * Hoisted to module scope so the array identity is stable across renders.
- * DataTable's sort memo depends on `columns`, and an inline literal here made
- * that identity change every render, so the memo never hit and each keystroke
- * in the filter bar re-sorted the full result set.
- */
 const COLUMNS = [
   {
     key: "createdAt",
@@ -85,7 +78,7 @@ const COLUMNS = [
         className="block max-w-56 truncate text-sm text-muted-foreground"
         title={o.recipientEmail ?? undefined}
       >
-        {o.recipientEmail ?? "—"}
+        {o.recipientEmail ?? "Not set"}
       </span>
     ),
   },
@@ -117,9 +110,11 @@ const COLUMNS = [
 export default function AdminOrdersClient({
   initialOrders,
   initialYswses,
+  canViewPII,
 }: {
   initialOrders: OrderRow[];
   initialYswses: { id: string; name: string }[];
+  canViewPII: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -129,6 +124,8 @@ export default function AdminOrdersClient({
 
   const filteredOrders = useMemo(() => {
     return initialOrders.filter((o) => {
+      // `recipientName` is null unless the caller is a superadmin, so this arm is
+      // inert for an admin and email/order-ID search still works.
       const name = (o.recipientName ?? "").toLowerCase();
       const email = (o.recipientEmail ?? "").toLowerCase();
       const id = o.id.toLowerCase();
@@ -202,7 +199,7 @@ export default function AdminOrdersClient({
             key: "search",
             label: "Search",
             type: "search",
-            placeholder: "Name, email, order ID",
+            placeholder: canViewPII ? "Name, email, order ID" : "Email or order ID",
           },
           {
             key: "status",

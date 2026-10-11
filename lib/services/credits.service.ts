@@ -1,5 +1,20 @@
 import { prisma } from "@/lib/prisma";
+import { auditLog } from "@/lib/audit";
 import type { Prisma } from "@/generated/prisma/client";
+
+export type CreditActorType =
+  | "ORGANIZER"
+  | "ADMIN"
+  | "SYSTEM"
+  | "RECIPIENT"
+  | "API";
+
+export interface CreditActor {
+  id: string;
+  actorType: CreditActorType;
+}
+
+export const SYSTEM_ACTOR: CreditActor = { id: "system", actorType: "SYSTEM" };
 
 export interface AddCreditsInput {
   userId: string;
@@ -7,6 +22,7 @@ export interface AddCreditsInput {
   type: "EARNED" | "ADJUSTED" | "REFUNDED";
   submissionId?: string;
   description?: string;
+  actor?: CreditActor;
 }
 
 export interface SpendCreditsInput {
@@ -14,6 +30,10 @@ export interface SpendCreditsInput {
   amount: number;
   shopOrderId?: string;
   description?: string;
+  actor?: CreditActor;
+  itemId?: string;
+  itemName?: string;
+  quantity?: number;
 }
 
 type TxClient = Prisma.TransactionClient;
@@ -45,6 +65,26 @@ export async function addCredits(
     data: { creditsBalance: { increment: input.amount } },
     select: { creditsBalance: true },
   });
+  const actor = input.actor ?? SYSTEM_ACTOR;
+  await auditLog(
+    {
+      entityType: input.submissionId ? "Submission" : "User",
+      entityId: input.submissionId ?? input.userId,
+      action: "CREDITS_AWARDED",
+      actor: actor.id,
+      actorType: actor.actorType,
+      afterValue: {
+        amount: input.amount,
+        balanceBefore: updated.creditsBalance - input.amount,
+        balanceAfter: updated.creditsBalance,
+        userId: input.userId,
+        type: input.type,
+      },
+      description:
+        input.description ?? `Awarded ${input.amount} credits to a maker account`,
+    },
+    tx,
+  );
   return updated.creditsBalance;
 }
 
@@ -54,7 +94,6 @@ export async function spendCredits(
 ): Promise<number> {
   if (input.amount <= 0) throw new Error("amount must be +ve");
 
-  // conditional update so concurrent spends can't overdraw
   const updated = await tx.user.updateMany({
     where: { id: input.userId, creditsBalance: { gte: input.amount } },
     data: { creditsBalance: { decrement: input.amount } },
@@ -78,19 +117,45 @@ export async function spendCredits(
     where: { id: input.userId },
     select: { creditsBalance: true },
   });
+  const actor = input.actor ?? SYSTEM_ACTOR;
+  await auditLog(
+    {
+      entityType: input.shopOrderId ? "ShopOrder" : "User",
+      entityId: input.shopOrderId ?? input.userId,
+      action: "CREDITS_SPENT",
+      actor: actor.id,
+      actorType: actor.actorType,
+      afterValue: {
+        amount: -input.amount,
+        balanceBefore: user.creditsBalance + input.amount,
+        balanceAfter: user.creditsBalance,
+        userId: input.userId,
+        itemId: input.itemId ?? null,
+        itemName: input.itemName ?? null,
+        quantity: input.quantity ?? null,
+      },
+      description:
+        input.description ??
+        (input.itemName
+          ? `Spent ${input.amount} credits on ${input.itemName}`
+          : `Spent ${input.amount} credits`),
+    },
+    tx,
+  );
   return user.creditsBalance;
 }
 
 export async function adjustCredits(
   userId: string,
   amount: number,
-  description?: string
+  description?: string,
+  tx?: Prisma.TransactionClient
 ): Promise<number> {
   if (!Number.isInteger(amount) || amount === 0) {
     throw new Error("amount must be a non-zero integer");
   }
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.user.updateMany({
+  const run = async (t: Prisma.TransactionClient) => {
+    const updated = await t.user.updateMany({
       where: {
         id: userId,
         ...(amount < 0 ? { creditsBalance: { gte: -amount } } : {}),
@@ -102,7 +167,7 @@ export async function adjustCredits(
       err.code = "INSUFFICIENT_CREDITS";
       throw err;
     }
-    await tx.creditTransaction.create({
+    await t.creditTransaction.create({
       data: {
         userId,
         amount,
@@ -110,12 +175,13 @@ export async function adjustCredits(
         description: description ?? null,
       },
     });
-    const user = await tx.user.findUniqueOrThrow({
+    const user = await t.user.findUniqueOrThrow({
       where: { id: userId },
       select: { creditsBalance: true },
     });
     return user.creditsBalance;
-  });
+  };
+  return tx ? run(tx) : prisma.$transaction(run);
 }
 
 export async function getTransactionHistory(

@@ -20,9 +20,6 @@ type ServerTableProps<T> = {
   sortDirection?: "asc" | "desc";
 };
 
-// Server-renderable table for RSC pages — accepts render functions because it
-// never crosses the server/client boundary. For interactive sorting/filtering
-// inside client components, use DataTable instead.
 export default function ServerTable<T>({
   columns,
   data,
@@ -53,7 +50,6 @@ export default function ServerTable<T>({
 
   return (
     <div className={className}>
-      {/* Desktop table */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full border-collapse text-left" role="grid">
           <thead>

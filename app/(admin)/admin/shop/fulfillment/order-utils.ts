@@ -1,3 +1,5 @@
+import { preferredName } from "@/lib/user-name";
+
 export type OrderStatus = "PENDING" | "FULFILLED" | "CANCELLED";
 
 export type QueueOrder = {
@@ -12,6 +14,7 @@ export type QueueOrder = {
   cancelledAt: string | null;
   user: {
     id: string;
+    displayName: string | null;
     name: string | null;
     email: string | null;
     addressLine1: string | null;
@@ -28,8 +31,18 @@ export type QueueOrder = {
     category: string | null;
     imageUrl: string | null;
   };
-  fulfilledBy: { id: string; name: string | null; email: string | null } | null;
-  cancelledBy: { id: string; name: string | null; email: string | null } | null;
+  fulfilledBy: {
+    id: string;
+    displayName: string | null;
+    name: string | null;
+    email: string | null;
+  } | null;
+  cancelledBy: {
+    id: string;
+    displayName: string | null;
+    name: string | null;
+    email: string | null;
+  } | null;
 };
 
 export type QueueSummary = {
@@ -42,12 +55,10 @@ export type QueueSummary = {
   oldestPendingAt: string | null;
 };
 
-/** The four views the status tabs expose. */
 export type StatusTab = OrderStatus | "ALL";
 
 export const DAY_MS = 86_400_000;
 
-/** Whole days since an order landed. The queue is judged on this. */
 export function waitingDays(createdAt: string, now = Date.now()): number {
   return Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / DAY_MS));
 }
@@ -88,7 +99,7 @@ export function initialsFor(name: string | null, email: string | null): string {
 }
 
 export function displayName(user: QueueOrder["user"]): string {
-  return user?.name?.trim() || user?.email?.trim() || "Unknown user";
+  return preferredName(user, "Unknown user");
 }
 
 /**
@@ -97,7 +108,7 @@ export function displayName(user: QueueOrder["user"]): string {
  * registered address rather than somewhere a prize should be posted.
  *
  * Needed: a `ShopOrder.shippingAddress` (or a JSON column) populated at
- * checkout — ideally confirmed by the buyer, since passport orders already
+ * checkout, ideally confirmed by the buyer, since passport orders already
  * collect an address via `PassportRecipient`. Until then the drawer labels
  * these claims for what they are.
  */
@@ -169,7 +180,6 @@ export function ordersToCsv(orders: QueueOrder[]): string {
 }
 
 export function downloadCsv(filename: string, csv: string): void {
-  // A BOM so Excel opens the UTF-8 file without mangling buyer names.
   const blob = new Blob(["﻿", csv], {
     type: "text/csv;charset=utf-8;",
   });

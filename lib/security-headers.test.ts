@@ -28,7 +28,7 @@ describe("nonce CSP", () => {
   it("does not interpolate unsafe or malformed origin configuration", () => {
     for (const url of ["https://safe.test;script-src/", "http://insecure.test", "data:text/plain,test", "not a URL", "https://user:password@private.test/path"]) {
       const policy = contentSecurityPolicy("request-nonce", false, { imageUrl: url });
-      expect(directive(policy, "img-src")).toBe("img-src 'self' blob: data: https://*.hackclub.com https://*.hackclub-assets.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com");
+      expect(directive(policy, "img-src")).toBe("img-src 'self' blob: data: https://*.hackclub.com https://*.hackclub-assets.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://authjs.dev");
     }
   });
 

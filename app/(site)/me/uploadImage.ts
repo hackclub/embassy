@@ -1,7 +1,5 @@
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-// Mirrors UPLOAD_PREFIXES in lib/image-upload.ts — the server re-validates
-// this value against that list, so widening it here grants nothing on its own.
 export type UploadPrefix = "thumbnails" | "journals" | "shop";
 
 export async function uploadImageFile(

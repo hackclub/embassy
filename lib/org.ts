@@ -1,11 +1,10 @@
 import { auth } from "@/auth";
-import { headers } from "next/headers";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import type { Role, OrgRole } from "../generated/prisma/client";
 import { auditLog } from "./audit";
-import { isAuthBypassEnabled, bypassRole, BYPASS_USER } from "./bypass";
-import { setSentryUserContext } from "./sentry";
+import { isAuthBypassEnabled, bypassRole, isBypassUser, BYPASS_USER } from "./bypass";
+import { setSentryUserContext, captureAPIError } from "./sentry";
 import logger from "./logger";
 import { hash, verify } from "@node-rs/argon2";
 
@@ -17,6 +16,56 @@ export const ROLE_RANK: Record<Role, number> = {
   ADMIN: 2,
   SUPERADMIN: 3,
 };
+
+declare const piiAccessBrand: unique symbol;
+
+export type PIIAccess = boolean & { readonly [piiAccessBrand]: true };
+
+export function hasPIIAccess(role: Role): PIIAccess {
+  return hasRole(role, "SUPERADMIN") as PIIAccess;
+}
+
+declare const piiValueBrand: unique symbol;
+
+export type PIIValue = string & { readonly [piiValueBrand]: true };
+
+export function piiValueFor(
+  role: Role,
+  value: string | null | undefined,
+): PIIValue | null {
+  if (!hasPIIAccess(role)) return null;
+  return value == null ? null : (value as PIIValue);
+}
+
+export async function orgScopeForActor(actor: {
+  id: string;
+  role: Role;
+}): Promise<string[] | null> {
+  if (hasRole(actor.role, "SUPERADMIN") || isBypassUser(actor.id)) return null;
+  const memberships = await prisma.orgMember.findMany({
+    where: { userId: actor.id },
+    select: { orgId: true },
+  });
+  return memberships.map((m) => m.orgId);
+}
+
+export function orgScopeWhere(
+  scope: string[] | null,
+  column = "orgId",
+): Record<string, unknown> {
+  if (scope === null) return {};
+  return { [column]: { in: scope } };
+}
+
+export const REDACTED = "withheld";
+
+export function redactForRole(
+  value: PIIValue | string | null | undefined,
+  canView: PIIAccess,
+): string | null {
+  if (canView) return value ?? null;
+  return value === null || value === undefined ? null : REDACTED;
+}
 
 export const ROLE_LABEL: Record<Role, string> = {
   PARTICIPANT: "Participant",
@@ -39,17 +88,16 @@ export function isSuperadminEmail(email: string | null | undefined): boolean {
   return SUPERADMIN_EMAILS.includes(email.toLowerCase().trim());
 }
 
-async function isLocalRequest(): Promise<boolean> {
+function isLocalDeployment(): boolean {
+  const configured = (process.env.AUTH_URL ?? "").trim();
+  if (!configured) return false;
   try {
-    const h = await headers();
-    const host = (h.get("host") ?? "").trim().toLowerCase();
-    const hostname = host.replace(/^\[|\]$/g, "").split(":")[0];
+    const hostname = new URL(configured).hostname.toLowerCase();
     return (
       hostname === "localhost" ||
       hostname === "127.0.0.1" ||
       hostname === "::1" ||
-      hostname === "[::1]" ||
-      hostname === ""
+      hostname === "0.0.0.0"
     );
   } catch {
     return false;
@@ -60,38 +108,31 @@ export async function getCurrentUserImpl() {
   let session;
   try {
     session = await auth();
-  } catch {
+  } catch (err) {
+    logger.error(
+      { err: err instanceof Error ? err.message : String(err) },
+      "auth_session_resolution_failed",
+    );
+    try {
+      captureAPIError(err instanceof Error ? err : new Error(String(err)), {
+        endpoint: "auth/session",
+        method: "SESSION",
+      });
+    } catch {
+    }
     session = null;
   }
   if (session?.user?.id) return session.user;
 
-  if (isAuthBypassEnabled() && (await isLocalRequest())) {
-    await prisma.user.upsert({
-      where: { id: BYPASS_USER.id },
-      update: { role: bypassRole() },
-      create: {
-        id: BYPASS_USER.id,
-        name: BYPASS_USER.name,
-        email: BYPASS_USER.email,
-        role: bypassRole(),
-      },
-    });
-    return BYPASS_USER;
+  if (isAuthBypassEnabled() && isLocalDeployment()) {
+    return { ...BYPASS_USER, role: bypassRole() };
   }
 
   return null;
 }
 
-/**
- * Request-scoped. Layouts and pages both need the caller, and
- * `getCurrentUserWithRole` needs it again for the role lookup, so without this
- * every authenticated render paid two or three identical `auth()` calls.
- * `cache()` is keyed on the React request, so it is safe for reads like this —
- * anything that must observe cross-request state belongs outside it.
- */
 export const getCurrentUser = cache(getCurrentUserImpl);
 
-/** Users already audited for env-var superadmin elevation in this process. */
 const superadminEscalationAudited = new Set<string>();
 
 async function getCurrentUserWithRoleImpl(): Promise<
@@ -112,14 +153,10 @@ async function getCurrentUserWithRoleImpl(): Promise<
 
   const email = user.email?.toLowerCase().trim();
   if (email && SUPERADMIN_EMAILS.includes(email) && role === "PARTICIPANT") {
-    // The DB row is deliberately left as PARTICIPANT: persisting the elevation
-    // would make it impossible to revoke by removing the env var. That means
-    // this branch re-evaluates on every call, so the audit write is bounded to
-    // once per user per process rather than once per request.
     if (!superadminEscalationAudited.has(user.id)) {
       superadminEscalationAudited.add(user.id);
       logger.warn(
-        { userId: user.id, email },
+        { userId: user.id },
         "SUPERADMIN_EMAILS granting SUPERADMIN via env var (DB role: PARTICIPANT)",
       );
       await auditLog({
@@ -198,3 +235,4 @@ export async function generateApiKeyWithExpiry(
 export async function generateApiKeyWithHash(): Promise<GeneratedApiKey> {
   return generateApiKeyWithExpiry();
 }
+

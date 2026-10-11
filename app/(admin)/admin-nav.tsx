@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BoxesIcon,
   FlagIcon,
   HistoryIcon,
+  KeyRoundIcon,
   LayoutDashboardIcon,
   PackageCheckIcon,
   PackageIcon,
@@ -29,7 +31,6 @@ type NavItem = {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   match?: (pathname: string) => boolean;
-  /** Render a count of orders waiting to be worked. */
   badge?: boolean;
 };
 
@@ -41,6 +42,7 @@ const NAV_ITEMS: NavItem[] = [
     match: (p) => p === "/admin",
   },
   { href: "/admin/orders", label: "Passport orders", icon: PackageIcon },
+  { href: "/admin/batches", label: "Batches", icon: BoxesIcon },
   { href: "/admin/projects", label: "Projects", icon: FolderKanbanIcon },
   { href: "/admin/shop", label: "Shop", icon: StoreIcon },
   {
@@ -54,6 +56,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/users", label: "Users & roles", icon: UsersIcon },
   { href: "/admin/raffle", label: "Streak raffle", icon: TrophyIcon },
   { href: "/admin/activity", label: "Activity", icon: HistoryIcon },
+  { href: "/admin/sessions", label: "Sessions", icon: KeyRoundIcon },
 ];
 
 const QUICK_ACTIONS: NavItem[] = [

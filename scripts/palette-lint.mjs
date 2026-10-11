@@ -1,17 +1,3 @@
-/**
- * Palette lint for the Embassy landing rework.
- *
- * The ONLY colors allowed on the page:
- *   --navy #12133A, --yellow #FFD21F, --red #D92B45,
- *   --paper #FFFDF5, --white #FFFFFF, --muted #55587A
- * plus rgba() of navy (18,19,58) or white (255,255,255) with alpha.
- *
- * Scans the rework stylesheet and every component that renders on the
- * landing page (including the shared footer + MadeWith line it embeds).
- * Prints offenders; exits 1 if there are any.
- *
- * Usage: node scripts/palette-lint.mjs
- */
 import { readFileSync } from "node:fs";
 
 const FILES = [
@@ -42,7 +28,6 @@ const norm = (hex) => {
   let h = hex.slice(1).toLowerCase();
   if (h.length === 3) h = [...h].map((c) => c + c).join("");
   if (h.length === 4) h = [...h].map((c) => c + c).join("");
-  // 8-digit hex: trailing alpha pair must be fully opaque to count.
   if (h.length === 8) {
     if (!h.endsWith("ff")) return null;
     h = h.slice(0, 6);
@@ -70,8 +55,6 @@ for (const file of FILES) {
     console.log(`SKIP (missing): ${file}`);
     continue;
   }
-  // var(--rw-*) references resolve to the allowlist by construction; the
-  // values themselves are checked in rework.css.
   const body = file.endsWith(".css") ? src.replace(/\/\*[\s\S]*?\*\//g, "") : src;
   body.split("\n").forEach((line, idx) => {
     for (const match of line.match(COLOR_RE) ?? []) {

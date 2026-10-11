@@ -19,7 +19,6 @@ export type ToastInput = {
   title: string;
   description?: string;
   tone?: ToastTone;
-  /** Label for the inline undo affordance. Omit for no action. */
   undoLabel?: string;
   onUndo?: () => void;
 };
@@ -41,13 +40,6 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 const AUTO_DISMISS_MS = 5000;
 
-/**
- * Minimal toast host. Deliberately dependency-free: the admin console only
- * needs a transient confirmation with an optional undo, and a full toast
- * library would be the only place in the app introducing one.
- *
- * Lives in the `(admin)` layout so any console page can raise one.
- */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
@@ -104,8 +96,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
 export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);
-  // A no-op keeps a component usable outside the provider instead of crashing
-  // on an optional confirmation.
   return context ?? { toast: () => {}, dismiss: () => {} };
 }
 
@@ -118,7 +108,6 @@ function ToastViewport({
 }) {
   return (
     <div
-      // Polite so a confirmation never interrupts what an admin is typing.
       role="status"
       aria-live="polite"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 sm:items-end"

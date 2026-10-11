@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole, isOrgMember } from "@/lib/org";
+import { getCurrentUserWithRole, hasPIIAccess, hasRole, isOrgMember } from "@/lib/org";
 import { isBypassUser } from "@/lib/bypass";
 import { auditLog } from "@/lib/audit";
 import { updateOrderState, InvalidOrderTransitionError } from "@/lib/services/order.service";
@@ -29,7 +29,8 @@ const editOrderSchema = z.object({
     .string()
     .trim()
     .min(2, "Enter the recipient's name")
-    .max(80, "Name is too long"),
+    .max(80, "Name is too long")
+    .optional(),
   recipientEmail: z.string().trim().email("Enter a valid recipient email"),
   note: z.string().trim().max(300, "Note is too long").optional(),
 });
@@ -67,6 +68,18 @@ export async function updateOrderDetailsAction(
   const email = parsed.data.recipientEmail.toLowerCase();
   const emailChanged = email !== order.recipientEmail;
 
+  const canViewPII = hasPIIAccess(actor.role);
+  const submittedName = parsed.data.recipientName;
+  if (!canViewPII && submittedName) {
+    return {
+      error: "Only a superadmin can change the recipient's legal name.",
+    };
+  }
+  const recipientName = canViewPII ? submittedName ?? null : order.recipientName;
+  if (canViewPII && !recipientName) {
+    return { error: "Enter the recipient's name" };
+  }
+
   const linkedUser = emailChanged
     ? await prisma.user.findUnique({ where: { email }, select: { id: true } })
     : null;
@@ -74,7 +87,7 @@ export async function updateOrderDetailsAction(
   await prisma.passportOrder.update({
     where: { id: orderId },
     data: {
-      recipientName: parsed.data.recipientName,
+      recipientName: recipientName,
       recipientEmail: email,
       note: parsed.data.note ?? null,
       ...(emailChanged ? { recipientUserId: linkedUser?.id ?? null } : {}),
@@ -85,7 +98,7 @@ export async function updateOrderDetailsAction(
                 where: { orderId, email: order.recipientEmail ?? "" },
                 data: {
                   email,
-                  name: parsed.data.recipientName,
+                  name: recipientName,
                   userId: linkedUser?.id ?? null,
                 },
               },
@@ -95,7 +108,7 @@ export async function updateOrderDetailsAction(
             recipients: {
               updateMany: {
                 where: { orderId, email: email },
-                data: { name: parsed.data.recipientName },
+                data: { name: recipientName },
               },
             },
           }),
@@ -114,7 +127,7 @@ export async function updateOrderDetailsAction(
       note: order.note,
     },
     afterValue: {
-      recipientName: parsed.data.recipientName,
+      recipientName: recipientName,
       recipientEmail: email,
       note: parsed.data.note ?? null,
     },
@@ -173,7 +186,7 @@ export async function updateOrderStateAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid details." };
   }
   if (parsed.data.currentState === order.currentState && parsed.data.status === order.status) {
-    return { error: "Nothing to update — the order is already in this state." };
+    return { error: "Nothing to update. The order is already in this state." };
   }
   if (parsed.data.currentState === "CANCELLED" && !hasRole(actor.role, "SUPERADMIN")) {
     return { error: "Only superadmins can cancel an order." };
@@ -310,7 +323,7 @@ export async function createShipmentAction(
     } catch (err) {
       // The shipment row is already written, so this is a partial success. It
       // used to be swallowed entirely, which left the order in its old state
-      // while the recipient was emailed that it had shipped — the tracking page
+      // while the recipient was emailed that it had shipped: the tracking page
       // and the internal pipeline then disagreed with no signal to anyone.
       shippingError = err instanceof Error ? err.message : "unknown error";
       logger.error(
@@ -322,14 +335,24 @@ export async function createShipmentAction(
   await deliverOrderEmail(orderId, "shipped");
 
   revalidatePath(`/admin/orders/${orderId}`);
-  const trackRaw = await revealRecipientToken(order.recipientToken);
-  if (trackRaw) revalidatePath(`/track/${trackRaw}`);
+  // This token is a bearer credential for the recipient's address, date of
+  // birth, emergency contact and photo, so decrypting it is PII-tier, not an
+  // ordinary admin field (same rule as the order page). An ADMIN here only needs
+  // the tracking page refreshed, so revalidatePath("/track") covers that without
+  // handing out the plaintext. recipientTokenHash is not selected and cannot
+  // help anyway: revalidatePath() takes a path, not a cache key.
+  if (hasPIIAccess(actor.role)) {
+    const trackRaw = await revealRecipientToken(order.recipientToken);
+    if (trackRaw) revalidatePath(`/track/${trackRaw}`);
+  } else {
+    revalidatePath("/track");
+  }
   revalidatePath("/admin/orders");
 
   if (shippingError) {
     return {
       error:
-        "Shipment saved, but the order could not be moved to shipping. The recipient has been emailed — retry the state change from the order page.",
+        "Shipment saved, but the order could not be moved to shipping. The recipient has been emailed. Retry the state change from the order page.",
     };
   }
   return {

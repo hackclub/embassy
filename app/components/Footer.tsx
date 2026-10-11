@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import ThemeToggle from "@/components/theme/ThemeToggle";
 import MadeWith from "./MadeWith";
 
 const HELP: { label: string; href: string; external?: boolean }[] = [
@@ -50,7 +51,6 @@ function FooterLink({
 }
 
 export default function Footer() {
-  // Grid pattern on /me pages only; the landing footer stays flat.
   const pathname = usePathname();
   const onMe = pathname === "/me" || pathname.startsWith("/me/");
   return (
@@ -64,7 +64,7 @@ export default function Footer() {
             <p className="ft-nonprofit">
               Hack Club is a 501(c)(3) nonprofit.{" "}
               <a className="ft-textlink" href="https://hackclub.com/donate" target="_blank" rel="noopener noreferrer">
-                donate here
+                Donate
               </a>
             </p>
           </div>
@@ -92,6 +92,15 @@ export default function Footer() {
               ))}
             </ul>
           </nav>
+        </div>
+        <div className="ft-bottom">
+          <p className="ft-credit">
+            * POC of Embassy is @barnav,{" "}
+            <a href="mailto:barnav@hackclub.com">barnav@hackclub.com</a>
+          </p>
+          <div className="ft-bottom-theme">
+            <ThemeToggle />
+          </div>
         </div>
       </div>
     </footer>

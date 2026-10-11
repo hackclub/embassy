@@ -1,8 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { normaliseRepoUrl, toEntries } from "./double-dip";
 
-// The feed fetch needs Redis + network, so only the pure helpers are covered
-// here. The matching loop is exercised through the exported normaliser.
 describe("normaliseRepoUrl", () => {
   it("treats the same repo as identical across cosmetic differences", () => {
     const expected = "github.com/bluefeng2/simple-esc";

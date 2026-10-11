@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   if (!userLimit.allowed) return createRateLimitResponse(userLimit);
 
   const linked = await getLinkedAccount(user.id);
-  if (!linked) return NextResponse.json({ projects: [] });
+  if (!linked) return NextResponse.json({ projects: [], linked: false });
 
   const cacheKey = `hackatime:projects:${user.id}`;
   try {
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
         Array.isArray(projects) &&
         projects.every((p) => typeof p === "string")
       ) {
-        return NextResponse.json({ projects });
+        return NextResponse.json({ projects, linked: true });
       }
     }
   } catch {
@@ -45,7 +45,9 @@ export async function GET(request: Request) {
       );
     } catch {
     }
-    return NextResponse.json({ projects });
+    return NextResponse.json({ projects, linked: true });
   }
-  return NextResponse.json({ projects: [] });
+  // Linked but unreadable: an expired token. Told apart from not-linked so the
+  // form can offer a re-link rather than an empty picker.
+  return NextResponse.json({ projects: [], linked: true, unreadable: true });
 }

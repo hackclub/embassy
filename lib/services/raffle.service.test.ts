@@ -16,7 +16,6 @@ describe("drawWinner", () => {
   });
 
   it("maps ticket 1 to the first entry and the last ticket to the last", () => {
-    // 14 tickets total: A holds 1..10, B 11..13, C 14.
     expect(drawWinner(entries, () => 0).winner.userId).toBe("a");
     expect(drawWinner(entries, () => 0).winningTicket).toBe(1);
     const last = drawWinner(entries, () => 0.9999);
@@ -25,7 +24,6 @@ describe("drawWinner", () => {
   });
 
   it("weighs by streak: the boundary ticket falls to the heavier entry", () => {
-    // Ticket 10 is A's last, ticket 11 is B's first.
     expect(drawWinner(entries, () => 9 / 14).winner.userId).toBe("a");
     expect(drawWinner(entries, () => 10 / 14).winner.userId).toBe("b");
   });

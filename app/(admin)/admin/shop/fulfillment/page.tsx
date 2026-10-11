@@ -1,6 +1,7 @@
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { hasPIIAccess } from "@/lib/org";
+import { requireAdminPage } from "@/lib/guards";
+import { decryptPIIFields } from "@/lib/encryption";
 import { summarizeQueue } from "@/lib/services/fulfillment.service";
 import FulfillmentQueueClient from "./FulfillmentQueueClient";
 
@@ -9,8 +10,9 @@ export default async function AdminShopFulfillmentPage({
 }: {
   searchParams: Promise<{ status?: string; item?: string; q?: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
-  if (!user || !hasRole(user.role, "ADMIN")) redirect("/admin");
+  const user = await requireAdminPage();
+
+  const canViewPII = hasPIIAccess(user.role);
 
   const [orders, params] = await Promise.all([
     prisma.shopOrder.findMany({
@@ -19,17 +21,26 @@ export default async function AdminShopFulfillmentPage({
         user: {
           select: {
             id: true,
-            name: true,
+            displayName: true,
+            ...(canViewPII ? { name: true } : { name: false }),
             email: true,
-            // HCA-verified address claims, NOT a confirmed shipping address for
-            // this prize. Surfaced in the drawer behind a visible caveat until
-            // shop orders capture their own delivery address.
-            addressLine1: true,
-            addressLine2: true,
-            addressCity: true,
-            addressState: true,
-            addressPostal: true,
-            addressCountry: true,
+            ...(canViewPII
+              ? {
+                  addressLine1: true,
+                  addressLine2: true,
+                  addressCity: true,
+                  addressState: true,
+                  addressPostal: true,
+                  addressCountry: true,
+                }
+              : {
+                  addressLine1: false,
+                  addressLine2: false,
+                  addressCity: false,
+                  addressState: false,
+                  addressPostal: false,
+                  addressCountry: false,
+                }),
           },
         },
         item: {
@@ -41,8 +52,12 @@ export default async function AdminShopFulfillmentPage({
             imageUrl: true,
           },
         },
-        fulfilledBy: { select: { id: true, name: true, email: true } },
-        cancelledBy: { select: { id: true, name: true, email: true } },
+        fulfilledBy: {
+          select: { id: true, displayName: true, name: true, email: true },
+        },
+        cancelledBy: {
+          select: { id: true, displayName: true, name: true, email: true },
+        },
       },
     }),
     searchParams,
@@ -50,9 +65,38 @@ export default async function AdminShopFulfillmentPage({
 
   const summary = summarizeQueue(orders);
 
+  const userForOrder = async (o: (typeof orders)[number]) => {
+    if (!o.user) return null;
+    const user = await decryptPIIFields(o.user, [
+      "addressLine1",
+      "addressLine2",
+      "addressCity",
+      "addressState",
+      "addressPostal",
+      "addressCountry",
+    ]);
+    return {
+      id: user.id,
+      displayName: user.displayName ?? null,
+      name: user.name ?? null,
+      email: user.email,
+      addressLine1: user.addressLine1 ?? null,
+      addressLine2: user.addressLine2 ?? null,
+      addressCity: user.addressCity ?? null,
+      addressState: user.addressState ?? null,
+      addressPostal: user.addressPostal ?? null,
+      addressCountry: user.addressCountry ?? null,
+    } as const;
+  };
+  const usersByOrder = new Map(
+    (await Promise.all(orders.map(async (o) => [o.id, await userForOrder(o)] as const))).map(
+      ([id, user]) => [id, user],
+    ),
+  );
+
   return (
     <FulfillmentQueueClient
-      isSuperadmin={hasRole(user.role, "SUPERADMIN")}
+      isSuperadmin={canViewPII}
       initialFilters={{
         status: params.status,
         item: params.item,
@@ -72,7 +116,7 @@ export default async function AdminShopFulfillmentPage({
         createdAt: o.createdAt.toISOString(),
         fulfilledAt: o.fulfilledAt?.toISOString() ?? null,
         cancelledAt: o.cancelledAt?.toISOString() ?? null,
-        user: o.user,
+        user: usersByOrder.get(o.id) ?? null,
         item: o.item,
         fulfilledBy: o.fulfilledBy,
         cancelledBy: o.cancelledBy,

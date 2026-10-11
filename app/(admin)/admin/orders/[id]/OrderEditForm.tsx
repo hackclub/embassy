@@ -10,11 +10,13 @@ import { Textarea } from "@/components/ui/textarea";
 
 export default function OrderEditForm({
   orderId,
+  canViewName,
   recipientName,
   recipientEmail,
   note,
 }: {
   orderId: string;
+  canViewName: boolean;
   recipientName: string;
   recipientEmail: string;
   note: string;
@@ -28,13 +30,24 @@ export default function OrderEditForm({
     <form action={formAction} className="max-w-xl space-y-5" noValidate>
       <input type="hidden" name="orderId" value={orderId} />
 
-      <Field label="Recipient name" htmlFor="recipientName">
+      <Field
+        label="Recipient name"
+        htmlFor="recipientName"
+        description={
+          canViewName
+            ? undefined
+            : "Withheld. A recipient's legal name can only be viewed and changed by a superadmin. Saving will leave it unchanged."
+        }
+      >
         <Input
           id="recipientName"
-          name="recipientName"
+          name={canViewName ? "recipientName" : undefined}
           type="text"
-          required
-          defaultValue={recipientName}
+          required={canViewName}
+          disabled={!canViewName}
+          readOnly={!canViewName}
+          placeholder={canViewName ? undefined : "withheld"}
+          defaultValue={canViewName ? recipientName : ""}
         />
       </Field>
 

@@ -1,10 +1,8 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { imagePublicBase } from "./lib/r2-public-url";
 
-// Defense-in-depth baseline headers. Caddy still fronts the app and can add
-// more, but these ship however it's reached. CSP is only frame-ancestors: a
-// full script-src would break Next's inline runtime without nonces.
 const BASE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -14,17 +12,53 @@ const BASE_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
 };
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+function isLoopbackHost(hostname: string): boolean {
+  return LOOPBACK_HOSTS.has(hostname.toLowerCase());
+}
+
+function configuredImagePattern(): {
+  protocol: "http" | "https";
+  hostname: string;
+  port?: string;
+}[] {
+  if (!(process.env.R2_PUBLIC_URL ?? "").trim()) return [];
+
+  let url: URL;
+  try {
+    url = new URL(imagePublicBase() ?? "");
+  } catch {
+    return [];
+  }
+  if (url.username || url.password) return [];
+  if (!/^[a-z0-9.:[\]-]+$/i.test(url.hostname)) return [];
+
+  const port = url.port ? { port: url.port } : {};
+  if (url.protocol === "https:") {
+    return [{ protocol: "https", hostname: url.hostname, ...port }];
+  }
+  if (url.protocol === "http:" && isLoopbackHost(url.hostname)) {
+    return [{ protocol: "http", hostname: url.hostname, ...port }];
+  }
+  return [];
+}
+
+function isLoopbackDeployment(): boolean {
+  for (const raw of [process.env.R2_PUBLIC_URL ?? "", process.env.AUTH_URL ?? ""]) {
+    if (!raw.trim()) continue;
+    try {
+      if (isLoopbackHost(new URL(raw).hostname)) return true;
+    } catch {}
+  }
+  return false;
+}
+
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   experimental: {
     serverActions: {
-      // Next's default is 1MB. The recipient passport photo is posted as a
-      // Server Action and validated against MAX_FILE_SIZE (5MB) in
-      // app/actions/recipient.ts, with the UI advertising "up to 5MB" — so
-      // every photo between 1MB and 5MB was being rejected by the platform
-      // before the action's own validation ever ran. Headroom over MAX_FILE_SIZE
-      // covers the multipart form-data envelope around the file itself.
       bodySizeLimit: "6mb",
     },
   },
@@ -40,24 +74,42 @@ const nextConfig: NextConfig = {
     root: path.join(__dirname),
   },
   images: {
-    formats: ["image/avif", "image/webp"],
+    dangerouslyAllowLocalIP: isLoopbackDeployment(),
     remotePatterns: [
       { protocol: "https", hostname: "*.hackclub.com" },
-      { protocol: "https", hostname: "*.hackclub-assets.com" }, // cdn and stuff
+      { protocol: "https", hostname: "*.hackclub-assets.com" },
       { protocol: "https", hostname: "avatars.githubusercontent.com" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
-      // dev-only: app-served R2 objects at localhost (no-ops in production builds)
-      ...(process.env.NODE_ENV === "production"
-        ? []
-        : [{ protocol: "http" as const, hostname: "localhost" }, { protocol: "http" as const, hostname: "127.0.0.1" }]),
+      ...configuredImagePattern(),
+      ...(isLoopbackDeployment()
+        ? [
+            { protocol: "http" as const, hostname: "localhost" },
+            { protocol: "http" as const, hostname: "127.0.0.1" },
+            { protocol: "http" as const, hostname: "[::1]" },
+          ]
+        : []),
     ],
   },
 };
 
-// uploads source maps only when SENTRY_ORG/PROJECT/AUTH_TOKEN are set at build time
 export default withSentryConfig(nextConfig, {
-  org: process.env.SENTRY_ORG,
-  project: process.env.SENTRY_PROJECT,
-  silent: true,
-  telemetry: false,
+
+  org: "hack-club-r9",
+
+  project: "javascript-nextjs",
+
+  silent: !process.env.CI,
+
+
+  widenClientFileUpload: true,
+
+  tunnelRoute: "/monitoring",
+
+  webpack: {
+    automaticVercelMonitors: true,
+
+    treeshake: {
+      removeDebugLogging: true,
+    },
+  }
 });

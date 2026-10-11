@@ -844,6 +844,16 @@
 .ft-bottom {
   border-top: 2px solid rgba(18, 19, 58, 0.2);
   padding: 24px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+/* Staging moved the theme toggle onto the landing page, so its stylesheet had
+   no reason to lay this bar out. This Footer keeps the toggle here, where a
+   maker reads it on every page rather than only on `/`. */
+.ft-bottom-theme {
+  flex-shrink: 0;
 }
 .ft-credit {
   margin: 0;

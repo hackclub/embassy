@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  BoxesIcon,
   FlagIcon,
+  FolderKanbanIcon,
   HistoryIcon,
   LayoutDashboardIcon,
   PackageCheckIcon,
@@ -9,6 +11,7 @@ import {
   PlusIcon,
   ShieldCheckIcon,
   StoreIcon,
+  TrophyIcon,
   UserPlusIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -24,6 +27,8 @@ export default function AdminCommand({ canAudit }: { canAudit: boolean }) {
           links: [
             { label: "Overview", href: "/admin", icon: LayoutDashboardIcon },
             { label: "Passport orders", href: "/admin/orders", icon: PackageIcon },
+            { label: "Batches", href: "/admin/batches", icon: BoxesIcon },
+            { label: "Projects", href: "/admin/projects", icon: FolderKanbanIcon },
             { label: "Shop", href: "/admin/shop", icon: StoreIcon },
             {
               label: "Fulfillment",
@@ -34,6 +39,7 @@ export default function AdminCommand({ canAudit }: { canAudit: boolean }) {
             { label: "YSWSes", href: "/admin/yswses", icon: FlagIcon },
             { label: "Organizers", href: "/admin/organizers", icon: UsersRoundIcon },
             { label: "Users & roles", href: "/admin/users", icon: UsersIcon },
+            { label: "Streak raffle", href: "/admin/raffle", icon: TrophyIcon },
             ...(canAudit
               ? [
                   {

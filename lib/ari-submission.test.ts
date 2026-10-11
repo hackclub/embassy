@@ -1,25 +1,21 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 
-// Run separately from submission-accounting.test.ts: Bun module mocks are global.
 let payload: Record<string, unknown> | undefined;
 let afterSend: (() => void) | undefined;
 let afterStatus: (() => void) | undefined;
-// Per-call overrides for ships.status: consumed in order, then processing.
+let withdrawError: { code: string } | null = null;
+let withdrawn: string[] = [];
 let statusQueue: Array<{ phase: string } | { code: string } | { error: true }> = [];
 class AriApiError extends Error { code?: string }
 const row = {
   id: "s1", userId: "maker", title: "Fixture", description: "Fixture", noteForReviewer: null,
   hackatimeHours: 2, status: "SUBMITTED", creditsAwarded: null as number | null,
   hackatimeSourceUid: "original-uid", hackatimeSourceProjects: ["original-project"], hackatimeSourceStartDate: "2026-09-01",
-  ariSubmissionId: null as string | null, ariPhase: null as string | null, ariDecision: null as string | null,
+  ariSubmissionId: null as string | null, ariPhase: null as string | null, ariDecision: null as string | null, ariSendError: null as string | null,
   user: { email: "maker@example.test", name: "Maker", slackId: "U_TEST", hackatimeUid: "new-uid" },
   project: { title: "Renamed", description: "Changed", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", thumbnailUrl: "https://example.test/image" as string | null, hackatimeProjects: ["renamed-project"], aiDeclaration: null,
-    journalEntries: [
-      { lapseEvidence: [
-        { id: "lapse-a", title: "Morning build", playbackUrl: "https://lapse.test/watch/lapse-a", thumbnailUrl: "https://lapse.test/thumb/lapse-a.jpg", recordedAt: 1_700_000_000_000, duration: 600, hackatimeProject: null },
-      ] },
-      { lapseEvidence: null },
-    ] as Array<{ lapseEvidence: unknown }>,
+    journalEntries: [] as Array<Record<string, unknown>>,
+    unclaimedSeconds: 0 as number,
   },
 };
 type Input = { where: { id: string; ariSubmissionId?: null; status?: string }; data: Partial<typeof row> };
@@ -38,6 +34,11 @@ mock.module("@hackclub/ari", () => ({
   AriApiError,
   Ari: class { ships = {
     create: async (input: Record<string, unknown>) => { payload = input; afterSend?.(); return { id: "ari-1", status: "accepted" as const }; },
+    withdraw: async (externalId: string) => {
+      if (withdrawError) { const err = new AriApiError("withdraw refused"); err.code = withdrawError.code; throw err; }
+      withdrawn.push(externalId);
+      return { status: "withdrawn" as const, id: "ari-old" };
+    },
     status: async () => {
       afterStatus?.();
       const next = statusQueue.shift();
@@ -52,11 +53,13 @@ process.env.FEATURE_ARI = "true";
 process.env.ARI_PROGRAM_ID = "isolated";
 process.env.ARI_SIGNING_SECRET = "isolated";
 process.env.ARI_WEBHOOK_SECRET = "isolated";
-const { lapseLinksFromJournals, sendSubmissionToAri } = await import("./ari");
+const { sendSubmissionToAri } = await import("./ari");
 beforeEach(() => {
   row.status = "SUBMITTED"; row.ariSubmissionId = null; row.ariPhase = null; row.ariDecision = null;
   row.creditsAwarded = null; row.hackatimeSourceProjects = ["original-project"];
+  row.ariSendError = null;
   payload = undefined; afterSend = undefined; afterStatus = undefined; statusQueue = [];
+  withdrawn = []; withdrawError = null;
 });
 test("Ari receives every linked Hackatime source, not the edited project link", async () => {
   row.hackatimeSourceProjects = ["original-project", "second-source"];
@@ -69,7 +72,6 @@ test("the stored phase comes from Ari's own status, not a hardcoded guess", asyn
   expect(row.ariPhase).toBe("processing");
 });
 test("a webhook phase that lands during the create→status window is preserved", async () => {
-  // A real webhook sets the Ari ID before the late create response is stored.
   afterStatus = () => { row.ariSubmissionId = "ari-1"; row.ariPhase = "reviewed"; row.ariDecision = "approved"; };
   await sendSubmissionToAri("s1");
   expect(row.ariPhase).toBe("reviewed");
@@ -97,29 +99,22 @@ test("a non-pending submission is never newly sent for review", async () => {
   expect((await sendSubmissionToAri("s1")).ok).toBe(false);
   expect(payload).toBeUndefined();
 });
-test("reviewers receive the journaled lapse links without them touching the time math", async () => {
+test("reviewers receive the program hours Hackatime reported", async () => {
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   const meta = payload?.meta as Record<string, unknown>;
-  expect(meta.lapse_links).toEqual(["https://lapse.test/watch/lapse-a"]);
-  // Lapse links are informational: hours still come from the accounted source.
+  expect(meta).not.toHaveProperty("lapse_links");
   expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
 });
-test("a submission with no lapse attachments sends no lapse_links key", async () => {
-  row.project.journalEntries = [];
-  await sendSubmissionToAri("s1");
-  expect(payload?.meta).not.toHaveProperty("lapse_links");
-});
-test("lapse links are deduped and fall back to the public timelapse URL", () => {
-  const links = lapseLinksFromJournals([
-    { lapseEvidence: [{ id: "a", playbackUrl: "https://lapse.test/watch/a" }] },
-    { lapseEvidence: [{ id: "a", playbackUrl: "https://lapse.test/watch/a" }] },
-    { lapseEvidence: [{ id: "b", playbackUrl: null }] },
-    { lapseEvidence: [{ id: "" }, null, "junk", 7] },
-  ]);
-  expect(links).toEqual([
-    "https://lapse.test/watch/a",
-    "https://lapse.hackclub.com/timelapse/b",
-  ]);
+test("swept time that belongs to no journal still reaches Ari as time", async () => {
+  row.project.unclaimedSeconds = 1800;
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  const journals = payload?.journals as Array<{ minutes: number }>;
+  // Without this the per-journal minutes would not add up to program_hours.
+  const journalMinutes = (row.project.journalEntries as Array<{ capturedSeconds?: number }>)
+    .reduce((s, e) => s + Math.round((e.capturedSeconds ?? 0) / 60), 0);
+  expect(journals.reduce((s, j) => s + j.minutes, 0)).toBe(
+    Math.round(1800 / 60) + journalMinutes,
+  );
 });
 test("a ship withdrawn in Ari is sent fresh, not as a correction", async () => {
   row.ariSubmissionId = "ari-old"; row.ariPhase = "review";
@@ -148,12 +143,53 @@ test("an unreachable status check never blocks the send", async () => {
   statusQueue = [{ error: true }];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   expect(payload?.is_update).toBe(true);
+  expect(withdrawn).toEqual(["s1"]);
 });
 test("a stored withdrawn phase is arbitrated by the live check, not refused", async () => {
   row.ariSubmissionId = "ari-old"; row.ariPhase = "withdrawn";
   statusQueue = [{ phase: "under_review" }];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   expect(payload?.is_update).toBe(true);
+});
+test("an update releases Ari's open ship first, because Ari never edits a ship in place", async () => {
+  row.ariSubmissionId = "ari-old"; row.ariPhase = "review";
+  statusQueue = [{ phase: "under_review" }];
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect(withdrawn).toEqual(["s1"]);
+  expect(row.ariSubmissionId).toBe("ari-1");
+});
+test("a ship already gone in Ari is sent fresh without a pointless withdraw", async () => {
+  row.ariSubmissionId = "ari-old"; row.ariPhase = "review";
+  statusQueue = [{ phase: "withdrawn" }];
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect(withdrawn).toEqual([]);
+});
+test("an update Ari refuses to release is reported instead of silently dropped", async () => {
+  row.ariSubmissionId = "ari-old"; row.ariPhase = "review";
+  statusQueue = [{ phase: "under_review" }];
+  withdrawError = { code: "internal_error" };
+  const result = await sendSubmissionToAri("s1");
+  expect(result.ok).toBe(false);
+  expect(payload).toBeUndefined();
+  expect(row.ariSubmissionId).toBe("ari-old");
+  expect(row.ariSendError).toContain("earlier version");
+});
+test("a withdraw that finds nothing queued is not treated as a failure", async () => {
+  row.ariSubmissionId = "ari-old"; row.ariPhase = "review";
+  statusQueue = [{ phase: "under_review" }];
+  withdrawError = { code: "not_queued" };
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect(payload).toBeDefined();
+});
+test("Ari's 50 project ceiling is honoured and the shortfall is disclosed", async () => {
+  row.hackatimeSourceProjects = Array.from({ length: 57 }, (_, i) => `source-${i}`);
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect((payload?.hackatime_projects as string[]).length).toBe(50);
+  expect((payload?.meta as Record<string, unknown>).hackatime_projects_omitted).toContain("7 linked");
+});
+test("a project list inside Ari's ceiling discloses nothing", async () => {
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect((payload?.meta as Record<string, unknown>)).not.toHaveProperty("hackatime_projects_omitted");
 });
 test("a withdrawn live phase never clears an awarded row", async () => {
   row.status = "ACCEPTED"; row.creditsAwarded = 20;

@@ -12,7 +12,6 @@ export interface UpdateOrderStateInput {
   status?: OrderStatus;
 }
 
-// linear pipeline; CANCELLED/ERROR reachable from any non-terminal state
 const LINEAR_FLOW: OrderTransition[] = [
   "AWAITING_RECIPIENT_DETAILS",
   "RECIPIENT_DETAILS_RECEIVED",
@@ -31,7 +30,6 @@ export function isValidOrderTransition(
   to: OrderTransition
 ): boolean {
   if (from === to) return false;
-  // Delivered is final; cancelled/errored can only recover to intake.
   if (from === "DELIVERED") return false;
   if (TERMINAL.has(from)) return to === "RECIPIENT_DETAILS_RECEIVED";
   if (TERMINAL.has(to)) return true;
@@ -63,8 +61,6 @@ export async function updateOrderState(input: UpdateOrderStateInput) {
     const previousState = order.currentState;
     const status = input.status ?? order.status;
 
-    // Compare-and-set: another writer must not invalidate the transition we
-    // just checked or have its status silently overwritten.
     const updated = await tx.passportOrder.updateMany({
       where: { id: input.orderId, currentState: previousState, status: order.status },
       data: { currentState: input.newState, status },

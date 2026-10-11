@@ -1,29 +1,15 @@
-/**
- * Conway's Game of Life in WebGL2: a Gosper glider gun firing into an
- * ordered-dither band. Ported verbatim from purduehackers/site2026
- * (src/scripts/gliderShader.ts) for the Embassy Pixel theme.
- */
 
-/** Shared with the hero graph-paper overlay. */
 export const GLIDER_CELL_SIZE = 10;
 
-/**
- * Rows of the transition band at the bottom of the sim: an ordered-dither
- * ramp that ends in solid black and hands off to the dark section below.
- * (Trimmed 30 → 20 rows so the cream→black transition is less dominant;
- * the ramp math itself is unchanged.)
- */
 export const DITHER_BAND_ROWS = 20;
 
 type GliderShaderOptions = {
   cellSize?: number;
   speedMs?: number;
-  cellColor?: [number, number, number]; // 0..1
-  /** Rows of dithered transition pinned at the bottom of the grid. */
+  cellColor?: [number, number, number];
   ditherRows?: number;
 };
 
-// gosper glider gun but shader heh
 const GOSPER_GLIDER_GUN: Array<[number, number]> = [
   [1, 5],
   [1, 6],
@@ -63,47 +49,17 @@ const GOSPER_GLIDER_GUN: Array<[number, number]> = [
   [36, 4],
 ];
 
-/**
- * Narrow viewports get a grid wider than the screen (the wrapper clips it), so
- * the gun still has room to sit and fire. At phone widths the gun alone is
- * nearly the whole screen otherwise, and its gliders die on the wall as they
- * are born.
- */
 const MIN_COLS = 80;
 
 const GUN_WIDTH = 37;
 const GUN_HEIGHT = 10;
-/**
- * Where the gun wants to sit, as a fraction of the width. A fixed offset from
- * the right edge reads fine at 1440 and then slides straight onto the copy at
- * narrower widths, since the text column does not shrink with the viewport.
- */
 const GUN_COLS_FRACTION = 0.55;
-/**
- * The gun hangs this far above the band rather than off the top of the grid:
- * pinned to the top it sits up in the nav, and its gliders spend the whole fall
- * crossing empty space. Anchored low the drop is short and readable, and the
- * shorter fall also lets the gun sit further right, clear of the headline.
- */
 const GUN_ROWS_ABOVE_BAND = 24;
-/** Never let it ride up into the header, however short the hero gets. */
 const GUN_MIN_ROW = 4;
-/** Columns of clearance the muzzle needs past the gun's own body. */
 const GUN_MUZZLE_GAP = 4;
-/**
- * Shortest drop that still keeps the gun's own body clear of the absorbing
- * layer. Go below this and the gun sits on the band detonating every frame,
- * which strips the whole gradient in seconds.
- */
 const GUN_MIN_FALL = 14;
-/**
- * Where the gun goes when its gliders could never land in view anyway — the
- * empty space above the headline. Phones are far too narrow for a glider to
- * cross to the band, so down beside the copy it would just sit on the text.
- */
 const GUN_TOP_ROW = 6;
 
-/** Ordered-dither matrix, built recursively. 16x16 gives 256 levels. */
 function buildBayer(size: number): number[][] {
   if (size === 1) return [[0]];
   const half = buildBayer(size / 2);
@@ -124,62 +80,23 @@ const BAYER = buildBayer(16);
 const BAYER_N = BAYER.length;
 const BAYER_MAX = BAYER_N * BAYER_N;
 
-/** Bottom of the band is solid black so it meets the dark section cleanly. */
 const SOLID_LEVEL = 0.92;
-/**
- * Shape of the ramp. >1 holds the top sparse for much longer than a straight
- * line does, so the band opens with scattered single cells and only crowds
- * near the bottom.
- */
 const RAMP_EASE = 2.0;
-/**
- * A straight ordered dither of a vertical ramp reads as a machine-made screen:
- * every column starts at the same row. These break that up — the waterline
- * rolls across the width on smooth noise (faded out toward the bottom so the
- * solid rows stay solid), and each cell's threshold is nudged slightly.
- */
 const WOBBLE_AMP = 0.3;
 const WOBBLE_SCALE = 11;
 const THRESHOLD_JITTER = 4;
 
-/**
- * Rows directly above the dither that are held empty. They are what keeps the
- * transition calm: a glider is absorbed as it touches the surface instead of
- * detonating against it. Letting those collisions play out looks great for a
- * minute and then buries the hero in still-life debris, which also blocks the
- * stream — the sim never recovers. Raise to 0 to get the messy version back.
- */
 const ABSORB_ROWS = 1;
 
-/**
- * Ambient life in the band: cells whose dither threshold sits within
- * TWINKLE_TOL of their row's level flip on and off now and then. Only those
- * near-threshold cells are eligible, so the gradient's shape is untouched —
- * it just stops looking like a printed screen.
- */
 const TWINKLE_TOL = 6 / 64;
-const TWINKLE_RATE = 0.07; // share of eligible cells lit differently at once
-const TWINKLE_PERIOD = 6; // steps between a cell's rolls
+const TWINKLE_RATE = 0.07;
+const TWINKLE_PERIOD = 6;
 
-/**
- * Impact blast: a glider absorbed at the surface drops energy into the band,
- * which spreads (chamfered so the front stays round) and decays. Every band
- * cell the blast reaches is swept away, so the crater opens outward from the
- * point of impact and the dither flows back in as the energy fades.
- */
-const BLAST_DECAY = 0.023; // per step — a crater lives ~3s
-const BLAST_SPREAD = 0.05; // per cell — the crater opens to ~14 cells
-const BLAST_CLEAR = 0.3; // energy above this: no dither left standing
-/**
- * Debris thrown clear of the crater: cells in the energy window just outside it
- * light up, so a scattered front races ahead of the hole and fades. Filling
- * that window solid reads as black wedges flanking the crater instead of as
- * particles, so only a fraction of the cells — fixed per cell, so the spray
- * holds its shape as it travels — ever light.
- */
+const BLAST_DECAY = 0.023;
+const BLAST_SPREAD = 0.05;
+const BLAST_CLEAR = 0.3;
 const BLAST_PARTICLE_LO = 0.08;
 const BLAST_PARTICLE_DENSITY = 0.4;
-/** Bottom rows the blast never touches, so the seam with the dark section holds. */
 const BLAST_FLOOR_ROWS = 4;
 
 const VERT_FULL_SCREEN_TRI = `#version 300 es
@@ -219,9 +136,7 @@ bool inGrid(ivec2 c) {
 }
 
 int cell(ivec2 c) {
-  // wrap is off: out-of-bounds treated as dead
   if (!inGrid(c)) return 0;
-  // state stored in RED channel, 0..1
   return int(texelFetch(uState, c, 0).r > 0.5);
 }
 
@@ -230,7 +145,6 @@ float energyAt(ivec2 c) {
   return texelFetch(uState, c, 0).g;
 }
 
-/** Row where this column's band begins. */
 int surfaceAt(int x) {
   int cx = clamp(x, 0, uGridSize.x - 1);
   return uMinSurfaceRow + int(texelFetch(uMask, ivec2(cx, 0), 0).g * 255.0 + 0.5);
@@ -243,33 +157,20 @@ float hash(vec3 p) {
 }
 
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy); // pixel coords in the simulation FBO (1px per cell)
+  ivec2 c = ivec2(gl_FragCoord.xy);
 
   int surface = surfaceAt(c.x);
-  // The absorbing layer follows the highest of the neighbouring surfaces, so a
-  // free cell is never left touching ink where the waterline steps down.
   int absorbRow =
       min(min(surfaceAt(c.x - 1), surface), surfaceAt(c.x + 1)) - ABSORB_ROWS;
 
-  // Blast energy is carried by every cell, not just the band, so a crater is
-  // centred on the spot where the glider actually died. Seeding it at the
-  // column's first ink row instead puts the explosion wherever that column's
-  // dither happens to start, which can be a long way below the impact.
   float e = energyAt(c) - BLAST_DECAY;
   for (int dy = -1; dy <= 1; dy++) {
     for (int dx = -1; dx <= 1; dx++) {
       if (dx == 0 && dy == 0) continue;
-      // chamfered cost: diagonals are farther, so the blast front stays round
       float cost = BLAST_SPREAD * ((dx != 0 && dy != 0) ? 1.4142 : 1.0);
       e = max(e, energyAt(c + ivec2(dx, dy)) - cost);
     }
   }
-  // A glider is destroyed on the absorbing layer the moment it arrives, so that
-  // is where it goes off. Only the layer's top row may look up: the row above
-  // it is guaranteed to hold no ink (every neighbouring surface sits below it),
-  // so the only thing that can trigger a blast is something that flew in.
-  // Testing the whole layer instead reads a neighbouring column's ink as an
-  // incoming glider wherever the waterline steps, and detonates every frame.
   if (c.y == absorbRow) {
     int incoming = cell(ivec2(c.x - 1, c.y - 1)) + cell(ivec2(c.x, c.y - 1)) +
                    cell(ivec2(c.x + 1, c.y - 1));
@@ -278,22 +179,14 @@ void main() {
   e = clamp(e, 0.0, 1.0);
 
   if (c.y >= surface) {
-    // The band is authored, not simulated. Running Life over it fills its own
-    // gaps within seconds and flattens the gradient into a solid checkerboard.
     float m = texelFetch(uMask, c, 0).r;
     bool alive = m > 0.5;
     if (m > 0.2 && m < 0.8) {
-      // near-threshold cell: let it flicker on its own stagger
       float slice = floor(float(uGen) / TWINKLE_PERIOD + hash(vec3(vec2(c), 7.0)) * 4.0);
       if (hash(vec3(vec2(c), slice)) < TWINKLE_RATE) alive = !alive;
     }
     if (c.y < uGridSize.y - BLAST_FLOOR_ROWS) {
-      // Everything the blast reaches is swept away. Because the front spreads a
-      // cell per step, cells clear outward from the impact and the dither
-      // returns from the rim inward as the energy drains.
       if (e > BLAST_CLEAR) alive = false;
-      // Just beyond the crater, thrown debris: a scattered front that runs
-      // ahead of the hole and dies out with it.
       else if (e > BLAST_PARTICLE_LO &&
                hash(vec3(vec2(c), 3.7)) < BLAST_PARTICLE_DENSITY) alive = true;
     }
@@ -302,9 +195,6 @@ void main() {
     return;
   }
 
-  // A thin dead layer on top of the band: whatever reaches the surface is
-  // absorbed there, so gliders sink into the gradient instead of exploding off
-  // it and littering the hero with debris.
   if (c.y >= absorbRow) {
     outColor = vec4(0.0, e, 0.0, 1.0);
     return;
@@ -338,19 +228,17 @@ precision highp float;
 precision highp sampler2D;
 
 uniform sampler2D uState;
-uniform ivec2 uGridSize;   // (cols, rows)
-uniform float uCellPx;     // cell size in device pixels
-uniform vec3 uCellColor;   // 0..1
+uniform ivec2 uGridSize;
+uniform float uCellPx;
+uniform vec3 uCellColor;
 
 out vec4 outColor;
 
 void main() {
-  // Render target is scaled up (cellSize * dpr).
-  // gl_FragCoord origin is bottom-left; our original canvas code treats y=0 at top.
   vec2 frag = gl_FragCoord.xy;
   ivec2 cellCoord = ivec2(floor(frag / uCellPx));
   int x = cellCoord.x;
-  int y = (uGridSize.y - 1) - cellCoord.y; // flip vertically to match Canvas 2D
+  int y = (uGridSize.y - 1) - cellCoord.y;
 
   if (x < 0 || y < 0 || x >= uGridSize.x || y >= uGridSize.y) {
     outColor = vec4(0.0);
@@ -398,10 +286,6 @@ function createProgram(
   return prog;
 }
 
-/**
- * `channels` is 1 for the mask (ink only) and 2 for the sim state, whose green
- * channel carries the ripple energy alongside the alive bit in red.
- */
 function createStateTexture(
   gl: WebGL2RenderingContext,
   cols: number,
@@ -458,7 +342,6 @@ function hash2(x: number, y: number) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Smoothly interpolated 1-D value noise, for the rolling waterline. */
 function valueNoise(x: number, seed: number) {
   const i = Math.floor(x);
   const f = x - i;
@@ -473,15 +356,7 @@ function waterline(col: number) {
   );
 }
 
-/**
- * The dither band, as grid cells. The top of the band is the sparsest; the last
- * rows are solid. Returned in the same (row-major, y=0 at top) layout as state,
- * along with each column's surface row — the waterline rolls, so the band's top
- * edge is not a straight line and the sim has to follow its shape.
- */
 function buildDitherMask(cols: number, rows: number, bandRows: number) {
-  // 0 = empty, 85 = empty but near threshold, 170 = ink near threshold,
-  // 255 = ink. The middle two are the cells allowed to twinkle.
   const mask = new Uint8Array(cols * rows);
   const surface = new Int32Array(cols).fill(rows);
   const band = Math.min(bandRows, rows);
@@ -492,7 +367,6 @@ function buildDitherMask(cols: number, rows: number, bandRows: number) {
     const bayerRow = BAYER[row % BAYER_N]!;
 
     for (let col = 0; col < cols; col++) {
-      // the wobble fades out toward the bottom so the solid rows stay solid
       const level =
         Math.pow(t, RAMP_EASE) + (waterline(col) - 0.5) * WOBBLE_AMP * (1 - t);
       const threshold =
@@ -514,11 +388,6 @@ function buildDitherMask(cols: number, rows: number, bandRows: number) {
   return { mask, surface };
 }
 
-/**
- * The mask texture's green channel carries each column's surface row, stored as
- * an offset from the highest one so it always fits in a byte. The shader reads
- * it to know where that column's band begins.
- */
 function packMask(
   mask: Uint8Array,
   surface: Int32Array,
@@ -537,12 +406,6 @@ function packMask(
   return data;
 }
 
-/**
- * Gun placement: keep it roughly where it sat when the canvas was a fixed block
- * on the right, but pull it left when it needs the room — gliders travel down
- * and to the right, so the gun has to sit at least as far from the right wall as
- * it does above the band, or every glider dies on the edge before landing.
- */
 function gunLayout(
   cols: number,
   rows: number,
@@ -551,18 +414,11 @@ function gunLayout(
 ) {
   const bandTop = rows - Math.min(bandRows, rows);
 
-  // Aim for a fraction of the *visible* width, not the grid's: narrow screens
-  // run a grid wider than the viewport, and a fraction of that puts the gun off
-  // the side of the phone. Keep the whole body on screen when it fits at all.
   const desiredX = Math.min(
     Math.round(visibleCols * GUN_COLS_FRACTION),
     visibleCols - GUN_WIDTH - 2
   );
 
-  // Gliders leave the muzzle heading down and right, so the gun needs as much
-  // room to the right wall as it has above the band. Where width is tight, give
-  // up drop height first — down to the floor that keeps the gun off the band —
-  // and only then drag the gun left across the copy.
   const fall = Math.max(
     GUN_MIN_FALL,
     Math.min(
@@ -575,8 +431,6 @@ function gunLayout(
     Math.min(desiredX, cols - GUN_WIDTH - GUN_MUZZLE_GAP - fall)
   );
 
-  // If the crater would land off the side of the screen there is nothing to
-  // watch, so put the gun up in the open instead of down on the copy.
   const landsInView = x + GUN_WIDTH - 2 + fall <= visibleCols;
   const y = landsInView
     ? Math.max(GUN_MIN_ROW, bandTop - fall - GUN_HEIGHT)
@@ -592,9 +446,9 @@ function buildInitialState(
   gunX: number,
   gunY: number
 ) {
-  const data = new Uint8Array(cols * rows * 2); // r = alive, g = ripple energy
+  const data = new Uint8Array(cols * rows * 2);
   for (let i = 0; i < mask.length; i++) {
-    if (mask[i]! > 128) data[i * 2] = 255; // the band starts out drawn
+    if (mask[i]! > 128) data[i * 2] = 255;
   }
   for (const [x, y] of GOSPER_GLIDER_GUN) {
     const gx = gunX + x;
@@ -632,15 +486,12 @@ export function initGliderShader(
 
   const dpr = Math.min(2, window.devicePixelRatio || 1);
 
-  // Programs
   const progStep = createProgram(gl, VERT_FULL_SCREEN_TRI, FRAG_STEP);
   const progRender = createProgram(gl, VERT_FULL_SCREEN_TRI, FRAG_RENDER);
 
-  // A dummy VAO is required in WebGL2 even for gl_VertexID tricks
   const vao = gl.createVertexArray();
   if (!vao) throw new Error('Failed to create VAO');
 
-  // Grid state, rebuilt whenever the canvas changes size
   let cols = 0;
   let rows = 0;
   let minSurfaceRow = 0;
@@ -661,15 +512,12 @@ export function initGliderShader(
     texA = texB = texMask = null;
   };
 
-  /** Sizes the canvas to its parent box and reseeds the sim. */
   const rebuild = () => {
     const host = canvas.parentElement;
     const boxW = host?.clientWidth ?? window.innerWidth;
     const boxH = host?.clientHeight ?? window.innerHeight;
 
     const nextCols = Math.max(MIN_COLS, Math.ceil(boxW / cellSize));
-    // Whole rows only, anchored to the bottom (see the component's CSS): the
-    // band has to sit flush against the section below it.
     const nextRows = Math.max(ditherRows + 4, Math.floor(boxH / cellSize));
     if (nextCols === cols && nextRows === rows) return;
 
@@ -733,7 +581,6 @@ export function initGliderShader(
 
     generation++;
 
-    // swap A/B (and their FBOs)
     [texA, texB] = [texB, texA];
     [fboA, fboB] = [fboB, fboA];
   }
@@ -773,13 +620,11 @@ export function initGliderShader(
   rebuild();
   render();
 
-  // Energy-efficient animation loop
   let isTabVisible = !document.hidden;
   let lastStepTime = 0;
   let animationId: number | null = null;
   let stopped = false;
 
-  // Pause when tab is not active (biggest energy saver)
   const handleVisibilityChange = () => {
     isTabVisible = !document.hidden;
   };
@@ -794,7 +639,6 @@ export function initGliderShader(
     });
   };
   window.addEventListener('resize', handleResize);
-  // The hero grows as fonts and images settle, not just on window resize.
   const host = canvas.parentElement;
   const ro = host ? new ResizeObserver(handleResize) : null;
   if (host && ro) ro.observe(host);

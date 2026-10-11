@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import {
   CheckCircle2Icon,
@@ -38,12 +38,8 @@ import {
   type QueueOrder,
 } from "./order-utils";
 import { RefundDialog } from "./row-actions";
+import { preferredName } from "@/lib/user-name";
 
-/**
- * Order detail drawer: everything needed to post a prize without leaving the
- * queue. Opens on row click, closes on Escape (handled by the Sheet), and
- * keeps its actions identical to the row's.
- */
 export default function OrderDrawer({
   order,
   open,
@@ -88,10 +84,6 @@ function DrawerBody({
   const [note, setNote] = useState(order.fulfillmentNote ?? "");
   const [refundOpen, setRefundOpen] = useState(false);
 
-  // Re-sync when the drawer is pointed at a different order.
-  useEffect(() => {
-    setNote(order.fulfillmentNote ?? "");
-  }, [order.id, order.fulfillmentNote]);
 
   const deliver = () => {
     const body = new FormData();
@@ -109,7 +101,7 @@ function DrawerBody({
       }
       toast({
         title: "Order marked delivered.",
-        description: `${order.item.name} · ${order.user?.name ?? order.user?.email ?? "buyer"}`,
+        description: `${order.item.name} · ${displayName(order.user)}`,
         undoLabel: "Undo",
         onUndo: () => void undo(order.id),
       });
@@ -170,7 +162,7 @@ function DrawerBody({
       <section className="space-y-2">
         <SectionLabel>Order</SectionLabel>
         <div className="flex items-center gap-1.5">
-          <code className="rounded-md border border-status-neutral-border bg-status-neutral-bg px-1.5 py-0.5 font-mono text-xs">
+          <code className="rounded-sm border border-status-neutral-border bg-status-neutral-bg px-1.5 py-0.5 font-mono text-xs">
             {order.id}
           </code>
           <CopyButton value={order.id} label="order ID" />
@@ -202,7 +194,7 @@ function DrawerBody({
         <p className="text-sm font-medium">{buyer}</p>
         {order.user?.email && (
           <div className="flex items-center gap-1.5">
-            <MailIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <MailIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <a
               href={`mailto:${order.user.email}`}
               className="truncate text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
@@ -229,7 +221,7 @@ function DrawerBody({
         {/* TODO(backend): these are HCA-verified identity claims, not a
             confirmed delivery address for this order. See addressLines(). */}
         <div className="flex items-start gap-1.5">
-          <MapPinIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+          <MapPinIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           {address.length > 0 ? (
             <>
               <address className="flex-1 text-sm not-italic text-muted-foreground">
@@ -243,14 +235,18 @@ function DrawerBody({
             </>
           ) : (
             <p className="flex-1 text-sm text-muted-foreground">
-              No address on file. Confirm delivery details with the buyer.
+              {isSuperadmin
+                ? "No address on file. Confirm delivery details with the buyer."
+                : "Withheld. A buyer's home address is only visible to superadmins. Ask a superadmin to confirm delivery details."}
             </p>
           )}
         </div>
-        <p className="text-xs leading-relaxed text-status-warning-fg">
-          HCA-verified address from the buyer&apos;s profile, not a confirmed
-          shipping address for this prize.
-        </p>
+        {isSuperadmin && (
+          <p className="text-xs leading-relaxed text-status-warning-fg">
+            HCA-verified address from the buyer&apos;s profile, not a confirmed
+            shipping address for this prize.
+          </p>
+        )}
       </section>
 
       <section className="space-y-2">
@@ -275,7 +271,7 @@ function DrawerBody({
         <SectionLabel>Status</SectionLabel>
         <ol className="space-y-3">
           <TimelineStep
-            icon={<CircleIcon className="size-3.5" />}
+            icon={<CircleIcon className="size-3.5" aria-hidden="true" />}
             label="Ordered"
             at={order.createdAt}
             done
@@ -283,13 +279,11 @@ function DrawerBody({
           {order.status === "FULFILLED" ? (
             <>
               <TimelineStep
-                icon={<CheckCircle2Icon className="size-3.5" />}
+                icon={<CheckCircle2Icon className="size-3.5" aria-hidden="true" />}
                 label="Delivered"
                 at={order.fulfilledAt}
                 detail={
-                  order.fulfilledBy
-                    ? `by ${order.fulfilledBy.name ?? order.fulfilledBy.email}`
-                    : null
+                  order.fulfilledBy ? `by ${preferredName(order.fulfilledBy)}` : null
                 }
                 done
               />
@@ -297,7 +291,7 @@ function DrawerBody({
                 <li className="flex flex-col gap-1 pl-6">
                   <Label className="text-xs text-muted-foreground">Note</Label>
                   <div className="flex items-start gap-1.5">
-                    <code className="flex-1 rounded-md border border-status-neutral-border bg-status-neutral-bg px-1.5 py-1 font-mono text-xs break-all">
+                    <code className="flex-1 rounded-sm border border-status-neutral-border bg-status-neutral-bg px-1.5 py-1 font-mono text-xs break-all">
                       {order.fulfillmentNote}
                     </code>
                     <CopyButton value={order.fulfillmentNote} label="note" />
@@ -307,20 +301,18 @@ function DrawerBody({
             </>
           ) : order.status === "CANCELLED" ? (
             <TimelineStep
-              icon={<XCircleIcon className="size-3.5" />}
+              icon={<XCircleIcon className="size-3.5" aria-hidden="true" />}
               label="Cancelled & refunded"
               at={order.cancelledAt ?? null}
               detail={
-                order.cancelledBy
-                  ? `by ${order.cancelledBy.name ?? order.cancelledBy.email}`
-                  : null
+                order.cancelledBy ? `by ${preferredName(order.cancelledBy)}` : null
               }
               done
               tone="danger"
             />
           ) : (
             <TimelineStep
-              icon={<CircleIcon className="size-3.5" />}
+              icon={<CircleIcon className="size-3.5" aria-hidden="true" />}
               label="Delivered"
               done={false}
             />
@@ -328,16 +320,17 @@ function DrawerBody({
         </ol>
       </section>
 
-      <SheetFooter className="border-t pt-4">
+      <SheetFooter className="border-t border-govuk-border pt-4">
         {order.status === "PENDING" && (
           <div className="flex flex-col gap-3">
             <FulfillmentNoteField
               id={`drawer-note-${order.id}`}
-              defaultValue={order.fulfillmentNote ?? ""}
+              value={note}
+              onChange={setNote}
             />
             <div className="flex flex-wrap gap-2">
               <Button onClick={deliver} disabled={pending}>
-                <PackageCheckIcon />
+                <PackageCheckIcon aria-hidden="true" />
                 {pending ? "Saving…" : "Mark delivered"}
               </Button>
               {isSuperadmin && (
@@ -354,7 +347,7 @@ function DrawerBody({
         )}
         {order.status === "FULFILLED" && (
           <Button variant="outline" onClick={reopen} disabled={pending}>
-            <UndoIcon />
+            <UndoIcon aria-hidden="true" />
             {pending ? "Reopening…" : "Reopen order"}
           </Button>
         )}

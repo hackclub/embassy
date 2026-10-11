@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole, isSuperadminEmail } from "@/lib/org";
+import { hasPIIAccess, hasRole, isSuperadminEmail } from "@/lib/org";
+import { requireAdminPage } from "@/lib/guards";
 import { redirect } from "next/navigation";
 import { ROLE_LABEL, Role } from "@/lib/org";
 import { getBalance, getTransactionHistory } from "@/lib/services/credits.service";
@@ -45,16 +46,22 @@ export default async function AdminUserDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
+  const user = await requireAdminPage();
   const { id } = await params;
 
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
+  const canViewPII = hasPIIAccess(user.role);
 
   const targetUser = await prisma.user.findUnique({
     where: { id },
-    include: {
+    select: {
+      id: true,
+      ...(canViewPII ? { name: true } : { name: false }),
+      email: true,
+      emailVerified: true,
+      role: true,
+      slackId: true,
+      hcaId: true,
+      createdAt: true,
       orgs: { include: { org: { select: { name: true, slug: true, id: true } } } },
       organizerYSWSes: {
         include: {
@@ -65,7 +72,12 @@ export default async function AdminUserDetailPage({
       createdOrders: {
         orderBy: { createdAt: "desc" },
         take: 10,
-        include: {
+        select: {
+          id: true,
+          ...(canViewPII ? { recipientName: true } : { recipientName: false }),
+          status: true,
+          currentState: true,
+          createdAt: true,
           org: { select: { name: true, id: true } },
           ysws: { select: { name: true, id: true } },
         },
@@ -73,9 +85,22 @@ export default async function AdminUserDetailPage({
       receivedOrders: {
         orderBy: { createdAt: "desc" },
         take: 10,
-        include: {
+        select: {
+          id: true,
+          status: true,
+          currentState: true,
+          createdAt: true,
           org: { select: { name: true, id: true } },
           ysws: { select: { name: true, id: true } },
+        },
+      },
+      projects: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          doubleDipYsws: true,
+          doubleDipMatchedOn: true,
+          doubleDipCheckedAt: true,
         },
       },
     },
@@ -85,9 +110,13 @@ export default async function AdminUserDetailPage({
     redirect("/admin/users");
   }
 
+  const legalName = (targetUser as { name?: string | null }).name ?? null;
+  const preferredName =
+    (targetUser as { displayName?: string | null }).displayName ?? null;
+
   const displayName =
-    targetUser.name ?? targetUser.email ?? "User";
-  const initials = displayName
+    preferredName ?? legalName ?? targetUser.email ?? "User";
+  const initials = (legalName ?? displayName)
     .split(/\s+/)
     .map((part: string) => part[0])
     .filter(Boolean)
@@ -100,11 +129,22 @@ export default async function AdminUserDetailPage({
     getTransactionHistory(id, 10),
   ]);
 
+  const projects = targetUser.projects;
+  const dipMatches = projects.filter((p) => p.doubleDipYsws !== null);
+  const dipUnchecked = projects.filter((p) => p.doubleDipCheckedAt === null);
+  const dipLastChecked = projects.reduce<Date | null>(
+    (latest, p) =>
+      p.doubleDipCheckedAt && (!latest || p.doubleDipCheckedAt > latest)
+        ? p.doubleDipCheckedAt
+        : latest,
+    null,
+  );
+
   return (
     <>
       <div className="mb-6 flex items-center gap-4">
-        <Avatar className="size-12 rounded-xl">
-          <AvatarFallback className="rounded-xl bg-hc-red/10 text-hc-red">
+        <Avatar className="size-12">
+          <AvatarFallback className="bg-govuk-grey-1 text-govuk-black">
             {initials}
           </AvatarFallback>
         </Avatar>
@@ -185,6 +225,58 @@ export default async function AdminUserDetailPage({
             </CardContent>
           </Card>
 
+          {projects.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Double-dip check</CardTitle>
+                <CardDescription>
+                  Whether any of this maker&apos;s projects match an approved
+                  entry in another YSWS programme. Recorded for review only Not set it
+                  never blocks a submission.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {dipMatches.length > 0 ? (
+                  <ul role="list" className="space-y-1.5">
+                    {dipMatches.map((p) => (
+                      <li key={p.id} className="text-sm">
+                        <Link
+                          href={`/admin/projects/${p.id}`}
+                          className="font-mono underline-offset-4 hover:underline"
+                        >
+                          {p.id.slice(0, 8)}…
+                        </Link>{" "}
+                        matches an approved entry in{" "}
+                        <span className="font-medium text-destructive">
+                          {p.doubleDipYsws}
+                        </span>{" "}
+                        ({p.doubleDipMatchedOn}).
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No project of theirs matches an approved entry in another
+                    YSWS programme.
+                  </p>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  {dipLastChecked
+                    ? `Last checked ${dateTimeLabel(dipLastChecked)}.`
+                    : "Never checked."}
+                </p>
+                {dipUnchecked.length > 0 && (
+                  <p className="text-sm text-destructive">
+                    {dipUnchecked.length} project
+                    {dipUnchecked.length === 1 ? " has" : "s have"} never been
+                    checked. Re-check from the project page before treating that
+                    as a clean result.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {targetUser.organizerYSWSes.length > 0 && (
             <Card>
               <CardHeader>
@@ -201,7 +293,7 @@ export default async function AdminUserDetailPage({
                           href={`/admin/yswses/${m.yswsId}`}
                           className="font-medium underline-offset-4 hover:underline"
                         >
-                          {m.ysws?.name ?? "—"}
+                          {m.ysws?.name ?? "Not set"}
                         </Link>
                       ),
                     },
@@ -209,7 +301,7 @@ export default async function AdminUserDetailPage({
                       key: "org",
                       header: "Org",
                       render: (m: (typeof targetUser.organizerYSWSes)[number]) =>
-                        m.org?.name ?? "—",
+                        m.org?.name ?? "Not set",
                     },
                     {
                       key: "role",
@@ -254,7 +346,7 @@ export default async function AdminUserDetailPage({
                       key: "org",
                       header: "Org",
                       render: (m: (typeof targetUser.orgs)[number]) =>
-                        m.org?.name ?? "—",
+                        m.org?.name ?? "Not set",
                     },
                     {
                       key: "role",
@@ -292,7 +384,7 @@ export default async function AdminUserDetailPage({
                       render: (t: (typeof transactions)[number]) => (
                         <span
                           className={`font-semibold tabular-nums ${
-                            t.amount > 0 ? "text-emerald-600" : "text-red-600"
+                            t.amount > 0 ? "text-govuk-green" : "text-destructive"
                           }`}
                         >
                           {t.amount > 0 ? "+" : ""}
@@ -309,7 +401,7 @@ export default async function AdminUserDetailPage({
                       key: "description",
                       header: "Note",
                       render: (t: (typeof transactions)[number]) =>
-                        t.description ?? "—",
+                        t.description ?? "Not set",
                     },
                     {
                       key: "created",
@@ -353,7 +445,10 @@ export default async function AdminUserDetailPage({
                       key: "recipient",
                       header: "Recipient",
                       render: (o: (typeof targetUser.createdOrders)[number]) =>
-                        o.recipientName ?? "—",
+                        // Withheld names arrive as undefined from the select
+                        // above, so this collapses to the same "Not set" as a recipient
+                        // who never gave one.
+                        o.recipientName ?? "Not set",
                     },
                     {
                       key: "ysws",

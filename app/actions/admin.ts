@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { generateApiKeyWithHash, getCurrentUserWithRole, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
+import logger from "@/lib/logger";
+import { generateApiKeyWithHash, getCurrentUserWithRole, hasPIIAccess, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
 import { auditLog } from "@/lib/audit";
 import { isBypassUser } from "@/lib/bypass";
 import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
@@ -94,7 +95,6 @@ export async function addOrganizerAction(
         create: { orgId: org.id, userId: user.id, role: "OWNER" },
         update: { role: "OWNER" },
       });
-      // don't downgrade env superadmins
       const currentUser = await tx.user.findUnique({
         where: { id: user.id },
         select: { role: true, email: true },
@@ -176,7 +176,7 @@ export async function setRoleAction(
     if (otherSupers === 0 && !actorIsEnvSuper) {
       return {
         error:
-          "This is the last superadmin — promote another account first so admin access isn't lost.",
+          "This is the last superadmin. Promote another account first so admin access isn't lost.",
       };
     }
   }
@@ -288,9 +288,17 @@ export async function issuePassportAdminAction(
 
   revalidatePath("/admin");
   revalidatePath("/dashboard");
+  // The admin typed the recipient's name in, so echoing it leaks nothing. The
+  // linked account holder's legal name is a different person's name that the
+  // admin never supplied, and legal names sit behind hasPIIAccess.
+  const linkedUserLabel = linkedUser
+    ? hasPIIAccess(actor.role)
+      ? (linkedUser.displayName ?? linkedUser.name)
+      : (linkedUser.displayName ?? linkedUser.email)
+    : null;
   return {
     ok: linkedUser
-      ? `Order created for ${linkedUser.name ?? email}.`
+      ? `Order created for ${linkedUserLabel ?? email}.`
       : `Order created for ${parsed.data.recipientName} (${email}).`,
   };
 }
@@ -337,7 +345,7 @@ export async function adjustCreditsAction(
 
   const target = await prisma.user.findUnique({
     where: { id: parsed.data.userId },
-    select: { id: true, name: true, email: true },
+    select: { id: true, displayName: true, name: true, email: true },
   });
   if (!target) return { error: "No account found with that id." };
 
@@ -347,29 +355,50 @@ export async function adjustCreditsAction(
   const sign = amount > 0 ? "+" : "";
   const note = `${actor.id}: ${parsed.data.description}`;
 
+  // Balance move, ledger row and audit row in ONE transaction. These used to be
+  // three separate commits, so a failure after the balance moved returned a 500
+  // for an adjustment that had already been applied -- and since the action is
+  // not idempotent, the admin's retry applied it a second time.
   try {
-    await adjustCredits(target.id, amount, note);
+    await prisma.$transaction(async (tx) => {
+      await adjustCredits(target.id, amount, note, tx);
+      await auditLog(
+        {
+          entityType: "User",
+          entityId: target.id,
+          action: "CREDITS_ADJUSTED",
+          actor: actor.id,
+          actorType: "ADMIN",
+          afterValue: { amount, reason: parsed.data.description },
+          description: `${sign}${amount} credits to ${target.email}: ${parsed.data.description}`,
+        },
+        tx,
+      );
+    });
   } catch (e) {
     if ((e as { code?: string } | null)?.code === "INSUFFICIENT_CREDITS") {
       return { error: "That would take the balance below zero." };
     }
+    // The whole unit rolled back, so nothing moved and a retry is safe.
+    logger.error(
+      { err: e instanceof Error ? e.message : String(e), userId: target.id, amount },
+      "credit_adjustment_failed",
+    );
     return { error: "Something went wrong adjusting credits." };
   }
 
-  await auditLog({
-    entityType: "User",
-    entityId: target.id,
-    action: "CREDITS_ADJUSTED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    afterValue: { amount, reason: parsed.data.description },
-    description: `${sign}${amount} credits to ${target.email}: ${parsed.data.description}`,
-  });
-
   revalidatePath(`/admin/users/${target.id}`);
   revalidatePath("/admin/activity");
+  // The target's legal name is PII and this action is open to ADMIN, not just
+  // SUPERADMIN. The admin supplied a user id, not a name, so reading it back to
+  // them crosses the tier. The audit row below keeps the email, which the
+  // CREDITS_ADJUSTED trail needs and which /admin/activity already gates behind
+  // SUPERADMIN.
+  const targetLabel = hasPIIAccess(actor.role)
+    ? (target.displayName ?? target.name)
+    : (target.displayName ?? target.email);
   return {
-    ok: `${sign}${amount} credits applied to ${target.name ?? target.email}.`,
+    ok: `${sign}${amount} credits applied to ${targetLabel ?? "that account"}.`,
   };
 }
 // useActionState passes (prev, formData); both unused here

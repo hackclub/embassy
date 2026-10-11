@@ -1,13 +1,5 @@
 import { describe, expect, it } from "bun:test";
 
-/**
- * Regression test for the journal double-claim fraud: Hackatime totals are
- * cumulative per project *name*, so a name linked to two projects counted
- * twice, and capturedSeconds drives the streak leaderboard and raffle tickets.
- *
- * app/actions/me.ts can't be imported here ("use server", next/navigation,
- * @/auth), so the guard is reproduced below against the same schema.
- */
 type ProjectRow = { id: string; title: string; hackatimeProjects: string[] };
 
 function makeGuard(projects: ProjectRow[]) {

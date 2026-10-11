@@ -1,14 +1,9 @@
+import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
-import { redirect } from "next/navigation";
 import AdminYSWSesClient from "./YSWSesClient";
 
 export default async function AdminYSWSesPage() {
-  const user = await getCurrentUserWithRole();
-
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
+  const user = await requireAdminPage();
 
   const yswses = await prisma.ySWS.findMany({
     orderBy: { name: "asc" },

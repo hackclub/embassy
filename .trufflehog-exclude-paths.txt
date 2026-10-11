@@ -1,2 +1,16 @@
-docker-compose\.yml$
+# Regexes (one per line) for trufflehog `--exclude-paths`.
+# Blank lines and lines starting with `#` are ignored by trufflehog
+# (pkg/common/filter.go, FilterRulesFromFile).
+
+# docker-compose.yml used to be excluded here in full. It is now scanned: it is
+# the single most likely file in the repo for someone to paste a real
+# credential into (every secret is `${VAR:?...}`-indirected, so as of this
+# change it contains no literal secret at all, and scanning it costs nothing).
+# If an example/check-in file with placeholder secrets is ever added, scope the
+# exclusion to it specifically, e.g.:
+#   docker-compose\.example\.ya?ml$
+
+# .gitleaks.toml holds gitleaks allowlist regexes and keywords — i.e. strings
+# that are *shaped* like credentials by design. Scanning it produces a stream of
+# unverifiable matches that train reviewers to ignore scanner output.
 \.gitleaks\.toml$

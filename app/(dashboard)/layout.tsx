@@ -3,7 +3,9 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentUserWithRole, hasRole, ROLE_LABEL } from "@/lib/org";
+import { prisma } from "@/lib/prisma";
 import { getYSWSContext } from "@/lib/ysws-context";
+import { preferredName } from "@/lib/user-name";
 import {
   Sidebar,
   SidebarContent,
@@ -32,6 +34,8 @@ import YSWSSwitcher from "./ysws-switcher";
 import NewOrderButton from "./new-order-button";
 import UserMenu from "@/components/console/user-menu";
 import SegmentBreadcrumb from "@/components/console/segment-breadcrumb";
+import { ToastProvider } from "@/components/console/toaster";
+import SignInButton from "@/components/auth/sign-in-button";
 
 export const metadata = {
   title: {
@@ -65,12 +69,7 @@ export default async function DashboardLayout({
           </CardHeader>
           <CardContent className="flex gap-2">
             {!user ? (
-              <Button
-                render={<Link href="/api/auth/signin?callbackUrl=/dashboard" />}
-                className="w-full"
-              >
-                Sign in with Hack Club
-              </Button>
+              <SignInButton callbackUrl="/dashboard" className="w-full" />
             ) : (
               <Button variant="outline" render={<Link href="/" />} className="w-full">
                 Back home
@@ -84,8 +83,19 @@ export default async function DashboardLayout({
 
   const activeUser = user;
   const activeContext = context;
-  const displayName = activeUser.name ?? activeUser.email ?? "Organizer";
-  const initials = displayName
+  const selfProfile = await prisma.user.findUnique({
+    where: { id: activeUser.id },
+    select: { displayName: true },
+  });
+  const selfLabel = preferredName(
+    {
+      displayName: selfProfile?.displayName,
+      name: activeUser.name,
+      email: activeUser.email,
+    },
+    "Organizer",
+  );
+  const initials = selfLabel
     .split(/\s+/)
     .map((part: string) => part[0])
     .filter(Boolean)
@@ -94,17 +104,20 @@ export default async function DashboardLayout({
     .toUpperCase();
 
   return (
-    <SidebarProvider>
+    <ToastProvider>
+      <SidebarProvider>
       <Sidebar collapsible="icon">
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-hc-blue text-white">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <span className="font-hc text-sm leading-none">E</span>
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-hc text-base text-hc-red">Embassy</span>
+                  <span className="font-hc text-base text-foreground">
+                    Embassy
+                  </span>
                   <span className="text-xs text-muted-foreground">
                     Organizer dashboard
                   </span>
@@ -137,7 +150,7 @@ export default async function DashboardLayout({
         </SidebarContent>
         <SidebarFooter>
           <UserMenu
-            name={displayName}
+            name={selfLabel}
             email={activeUser.email ?? undefined}
             role={ROLE_LABEL[activeContext.role]}
             initials={initials}
@@ -184,8 +197,19 @@ export default async function DashboardLayout({
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
+        {/* min-w-0 so a wide table scrolls inside its own overflow container
+            instead of setting the min width of the page, same reasoning as the
+            admin layout. TableCell is whitespace-nowrap, so the orders list
+            overflowed the viewport on phones without this. */}
+        {/* Not a <main>: SidebarInset already renders the page's single <main>
+            landmark (components/ui/sidebar.tsx), and two nested <main>
+            elements are two landmarks, not one. `id="main-content"` is kept
+            so anything anchored to it still resolves. */}
+        <div id="main-content" className="min-w-0 flex-1 p-4 md:p-6 lg:p-8">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
+    </ToastProvider>
   );
 }

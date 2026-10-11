@@ -10,8 +10,8 @@ export default function ImageUpload({
   max = 4,
   label = "Images",
   hint,
-  fieldClass = "pix-field",
-  labelClass = "pix-label",
+  fieldClass,
+  labelClass = "font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black",
 }: {
   prefix: "thumbnails" | "journals";
   value: string[];
@@ -49,9 +49,6 @@ export default function ImageUpload({
 
   return (
     <div>
-      {/* A <label>, not a <span>: the file input below has no implicit accessible
-          name, so as a bare span a screen reader announced "choose file, no
-          name". htmlFor points at the input's id. */}
       <label htmlFor={inputId} className={labelClass}>
         {label}{" "}
         <span className="font-normal normal-case tracking-normal opacity-50">
@@ -67,13 +64,13 @@ export default function ImageUpload({
               <img
                 src={url}
                 alt="Uploaded preview"
-                className="h-20 w-20 border-2 border-pix-ink/20 object-cover"
+                className="h-20 w-20 border border-govuk-grey-2 object-cover"
               />
               <button
                 type="button"
                 onClick={() => onChange(value.filter((u) => u !== url))}
                 aria-label="Remove image"
-                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center border-2 border-pix-ink bg-pix-magenta font-inconsolata text-xs font-bold text-white"
+                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center border-2 border-govuk-black bg-govuk-black font-inconsolata text-xs font-bold text-govuk-white"
               >
                 ×
               </button>
@@ -94,17 +91,20 @@ export default function ImageUpload({
               const file = e.target.files?.[0];
               if (file) void uploadFile(file);
             }}
-            className={fieldClass}
+            className={
+              fieldClass ??
+              "h-9 w-full rounded-lg border border-govuk-grey-2 bg-white px-2 text-sm text-govuk-black file:mr-3 file:rounded file:border-0 file:bg-govuk-grey-1 file:px-2 file:py-1 file:text-sm file:font-bold file:text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
+            }
           />
           {uploading && (
-            <p className="mt-1 font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-pix-ink/50">
+            <p className="mt-1 font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-text-muted">
               Uploading…
             </p>
           )}
         </>
       )}
       {error && (
-        <p role="alert" className="mt-1 text-sm font-semibold text-pix-magenta">
+        <p role="alert" className="mt-1 text-sm font-semibold text-govuk-red">
           {error}
         </p>
       )}

@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import CreateOrderForm from "./dashboard/CreateOrderForm";
+import { useToast } from "@/components/console/toaster";
 
 export default function NewOrderButton({
   yswses,
@@ -21,6 +22,7 @@ export default function NewOrderButton({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
+  const { toast } = useToast();
 
   const requested = searchParams.get("ysws");
   const active = useMemo(
@@ -63,6 +65,10 @@ export default function NewOrderButton({
           orgId={active.orgId}
           yswsId={active.yswsId}
           onCreated={() => {
+            toast({
+              title: "Order created",
+              description: `Passport order created for ${active.label}.`,
+            });
             setOpen(false);
             router.refresh();
           }}

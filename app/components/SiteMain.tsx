@@ -8,17 +8,16 @@ export default function SiteMain({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "";
-  // Every page that renders the fixed header needs clearance for it.
-  // --site-header-h is the measured height (see HeaderHeightProbe); the fallback
-  // covers the first paint. `/` renders no header, so it opts out.
   const isLanding = pathname === "/";
+  const isChromeless =
+    isLanding || pathname === "/welcome" || pathname.startsWith("/welcome/");
   return (
     <main
       id="main-content"
       className={
-        isLanding
+        isChromeless
           ? "flex-1 scroll-mt-14"
-          : "flex-1 scroll-mt-14 pt-[var(--site-header-h,48px)]"
+          : "flex-1 scroll-mt-14 pt-[var(--site-header-h,80px)]"
       }
     >
       {children}

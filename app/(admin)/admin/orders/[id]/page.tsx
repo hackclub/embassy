@@ -1,6 +1,8 @@
+import { requireAdminPage } from "@/lib/guards";
+import { hasPIIAccess, orgScopeForActor, orgScopeWhere, redactForRole } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { revealRecipientToken } from "@/lib/recipient-token";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { preferredName } from "@/lib/user-name";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import PageHeader from "@/components/console/page-header";
@@ -78,21 +80,33 @@ export default async function AdminOrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
+  const user = await requireAdminPage();
   const { id } = await params;
 
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
+  const canViewPII = hasPIIAccess(user.role);
 
-  const order = await prisma.passportOrder.findUnique({
-    where: { id },
+  const order = await prisma.passportOrder.findFirst({
+    where: { id, ...orgScopeWhere(await orgScopeForActor(user)) },
     include: {
       org: { select: { name: true, slug: true, id: true } },
       ysws: { select: { name: true, slug: true, isActive: true, id: true } },
-      user: { select: { name: true, email: true, id: true } },
-      recipient: { select: { name: true, email: true, id: true } },
-      recipients: { select: { name: true, email: true, createdAt: true } },
+      user: {
+        select: canViewPII
+          ? { name: true, displayName: true, email: true, id: true }
+          : { name: false, displayName: true, email: true, id: true },
+      },
+      recipient: {
+        select: canViewPII
+          ? { name: true, email: true, id: true }
+          : { name: false, email: true, id: true },
+      },
+      recipients: {
+        select: {
+          ...(canViewPII ? { name: true } : { name: false }),
+          email: true,
+          createdAt: true,
+        },
+      },
       versions: { orderBy: { version: "desc" }, take: 5 },
       shipments: { orderBy: { createdAt: "desc" } },
       events: { orderBy: { createdAt: "desc" } },
@@ -103,7 +117,18 @@ export default async function AdminOrderDetailPage({
     redirect("/admin/orders");
   }
 
-  const trackHref = await revealRecipientToken(order.recipientToken);
+  const trackHref = canViewPII
+    ? await revealRecipientToken(order.recipientToken)
+    : null;
+
+  const orderUser = order.user as {
+    id: string;
+    email: string | null;
+    displayName: string | null;
+    name: string | null;
+  };
+
+  const recipientNameForDisplay = redactForRole(order.recipientName, canViewPII);
 
   const currentStateIndex = TIMELINE_STEPS.findIndex(
     (s) => s.state === order.currentState,
@@ -152,10 +177,10 @@ export default async function AdminOrderDetailPage({
                         href={`/admin/users/${order.user.id}`}
                         className="underline-offset-4 hover:underline"
                       >
-                        {order.user.name ?? order.user.email}
+                        {preferredName(orderUser)}
                       </Link>
                     ) : (
-                      "—"
+                      "Not set"
                     ),
                   },
                   {
@@ -194,7 +219,7 @@ export default async function AdminOrderDetailPage({
               <CardTitle>Timeline</CardTitle>
             </CardHeader>
             <CardContent>
-              <ol className="relative space-y-6 border-l pl-6">
+              <ol className="relative space-y-6 border-l border-govuk-border pl-6">
                 {TIMELINE_STEPS.map((step, index) => {
                   const isComplete = index <= currentStateIndex;
                   const isCurrent = index === currentStateIndex;
@@ -208,17 +233,17 @@ export default async function AdminOrderDetailPage({
                         aria-hidden="true"
                         className={`absolute top-1 -left-[calc(1.5rem+5px)] size-2.5 rounded-full ring-2 ring-card ${
                           isCurrent
-                            ? "bg-hc-red"
+                            ? "bg-govuk-blue"
                             : isComplete
-                              ? "bg-emerald-500"
-                              : "bg-zinc-300"
+                              ? "bg-govuk-green"
+                              : "bg-govuk-grey-4"
                         }`}
                       />
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <p
                           className={`text-sm font-medium ${
                             isCurrent
-                              ? "text-hc-red"
+                              ? "text-govuk-blue"
                               : isComplete
                                 ? "text-foreground"
                                 : "text-muted-foreground"
@@ -232,7 +257,7 @@ export default async function AdminOrderDetailPage({
                           </span>
                         )}
                         {isCurrent && (
-                          <Badge className="border-hc-red/20 bg-hc-red/10 font-normal normal-case text-hc-red">
+                          <Badge className="border-govuk-blue/20 bg-govuk-blue/10 font-normal normal-case text-govuk-blue">
                             Current
                           </Badge>
                         )}
@@ -254,8 +279,8 @@ export default async function AdminOrderDetailPage({
             <CardContent>
               <DescriptionList
                 items={[
-                  { label: "Name", value: order.recipientName ?? "—" },
-                  { label: "Email", value: order.recipientEmail ?? "—" },
+                  { label: "Name", value: recipientNameForDisplay ?? "Not set" },
+                  { label: "Email", value: order.recipientEmail ?? "Not set" },
                   ...(order.recipientUserId
                     ? [
                         {
@@ -326,31 +351,31 @@ export default async function AdminOrderDetailPage({
                         key: "trackingNumber",
                         header: "Tracking",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.trackingNumber ?? "—",
+                          s.trackingNumber ?? "Not set",
                       },
                       {
                         key: "carrier",
                         header: "Carrier",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.carrier ?? "—",
+                          s.carrier ?? "Not set",
                       },
                       {
                         key: "status",
                         header: "Status",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.status ?? "—",
+                          s.status ?? "Not set",
                       },
                       {
                         key: "shippedAt",
                         header: "Shipped",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.shippedAt ? dateLabel(s.shippedAt) : "—",
+                          s.shippedAt ? dateLabel(s.shippedAt) : "Not set",
                       },
                       {
                         key: "deliveredAt",
                         header: "Delivered",
                         render: (s: (typeof order.shipments)[number]) =>
-                          s.deliveredAt ? dateLabel(s.deliveredAt) : "—",
+                          s.deliveredAt ? dateLabel(s.deliveredAt) : "Not set",
                       },
                     ]}
                     data={order.shipments}
@@ -402,7 +427,7 @@ export default async function AdminOrderDetailPage({
                             {e.actor.slice(0, 8)}…
                           </span>
                           <span className="block text-xs text-muted-foreground">
-                            {e.actorType ?? "—"}
+                            {e.actorType ?? "Not set"}
                           </span>
                         </>
                       ),
@@ -411,7 +436,7 @@ export default async function AdminOrderDetailPage({
                       key: "description",
                       header: "Details",
                       render: (e: (typeof order.events)[number]) =>
-                        e.description ?? "—",
+                        e.description ?? "Not set",
                     },
                   ]}
                   data={order.events}
@@ -456,6 +481,12 @@ export default async function AdminOrderDetailPage({
                   <ExternalLinkIcon />
                   View tracking page
                 </Button>
+              )}
+              {!trackHref && order.recipientToken && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  The recipient link carries their address, date of birth and
+                  emergency contact, so it is only revealed to superadmins.
+                </p>
               )}
             </CardContent>
           </Card>

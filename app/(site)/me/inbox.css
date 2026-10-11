@@ -1,0 +1,116 @@
+/* Inbox. A plain notification list: white ground, near black text, one accent for
+   links, focus and the primary action. Spacing is the 4/8/12/16/24/32 scale, radius
+   never exceeds 4px, no shadows. The decision is a text label rather than a coloured
+   badge, so nothing here depends on colour alone to be understood. */
+
+.mi-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mi-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--govuk-grey-2);
+}
+
+.mi-row:last-child {
+  border-bottom: 1px solid var(--govuk-grey-2);
+}
+
+/* Project name first, so a maker scanning the list knows which project each row is
+   about before reading anything else. */
+.mi-project {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--govuk-grey-4);
+  overflow-wrap: anywhere;
+}
+
+/* The decision, in the words the participant would use. Small, sentence case, and
+   bold enough to find by shape rather than by colour. */
+.mi-label {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--govuk-black);
+}
+
+.mi-summary {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--govuk-black);
+}
+
+/* Reviewer feedback, verbatim. pre-wrap keeps the line breaks the reviewer wrote,
+   and break-words stops a long URL from pushing the layout sideways on a phone.
+   The quote frame is plain grey on the paper, and it deliberately reads
+   --govuk-grey-4 and --govuk-white: the printed-artefact block restores those
+   inside this dialog, while --govuk-grey-1 is not restored and stays #1c1c1c in
+   dark mode, which used to sit the note's ink on a near-black block. */
+.mi-feedback {
+  margin: 4px 0 0;
+  padding: 12px;
+  border-left: 3px solid var(--govuk-grey-4);
+  background: var(--govuk-white);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--govuk-black);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mi-detail {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--govuk-grey-4);
+  overflow-wrap: anywhere;
+}
+
+.mi-next {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--govuk-black);
+}
+
+.mi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* 44px minimum, which is the tap target most makers need on a phone. */
+.mi-button {
+  min-height: 44px;
+  border-radius: 4px;
+}
+
+.mi-button:focus-visible {
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
+}
+
+/* Saying "nothing to do" is better than leaving the row looking unfinished. */
+.mi-noaction {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--govuk-grey-4);
+}
+
+.mi-empty {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--govuk-black);
+}

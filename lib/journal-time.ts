@@ -1,19 +1,19 @@
-import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { fetchTrackedTime, getLinkedAccount } from "@/lib/hackatime";
+import { readTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
 import {
   lockSubmissionUser,
   SubmissionAccountingError,
 } from "@/lib/submission-accounting";
-import type { LapseEvidenceItem } from "@/lib/journal-lapse";
 
 export type JournalClaimStatus =
   | "claimed"
   | "nothing-new"
   | "no-project"
   | "unlinked"
-  | "unavailable";
+  | "unavailable"
+  | "expired"
+  | "unknown-projects";
 
 export type JournalSaveInput = {
   projectId: string;
@@ -21,22 +21,23 @@ export type JournalSaveInput = {
   content: string;
   entryDate: Date;
   imageUrls: string[];
-  lapseIds: string[];
-  lapseEvidence: LapseEvidenceItem[];
 };
 
 export type JournalSaveResult = {
   id: string;
   capturedSeconds: number | null;
   claimStatus: JournalClaimStatus;
+  missingProjects: string[];
 };
 
+type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
 type TotalRead =
-  | { kind: "ok"; seconds: number }
+  | { kind: "ok"; seconds: number; missing: string[] }
+  | { kind: "expired" }
   | { kind: "unlinked" }
   | { kind: "unavailable" };
 
-/** Remote read, always performed before any row lock is taken. */
 async function readProjectTotal(
   userId: string,
   hackatimeProjects: string[],
@@ -44,17 +45,16 @@ async function readProjectTotal(
   const linked = await getLinkedAccount(userId);
   if (!linked) return { kind: "unlinked" };
   if (hackatimeProjects.length === 0) return { kind: "unavailable" };
-  const tracked = await fetchTrackedTime(linked.accessToken, hackatimeProjects, YSWS_START_DATE);
-  if (!tracked) return { kind: "unavailable" };
-  const seconds = hackatimeProjects.reduce((sum, name) => sum + (tracked.get(name) ?? 0), 0);
-  if (!Number.isFinite(seconds) || seconds < 0) {
-    return { kind: "unavailable" };
-  }
-  return { kind: "ok", seconds };
-}
-
-function toJson(value: LapseEvidenceItem[]): Prisma.InputJsonValue | undefined {
-  return value.length > 0 ? (value as unknown as Prisma.InputJsonValue) : undefined;
+  const read = await readTrackedTime(
+    linked.accessToken,
+    hackatimeProjects,
+    YSWS_START_DATE,
+  );
+  if (read.kind === "expired") return { kind: "expired" };
+  if (read.kind === "unavailable") return { kind: "unavailable" };
+  const seconds = [...read.seconds.values()].reduce((sum, n) => sum + n, 0);
+  if (!Number.isFinite(seconds) || seconds < 0) return { kind: "unavailable" };
+  return { kind: "ok", seconds, missing: read.missing };
 }
 
 export async function saveJournalWithTime(
@@ -73,27 +73,51 @@ export async function saveJournalWithTime(
 
   return prisma.$transaction(
     async (tx) => {
-      // Same lock order as submissions (user first).
       await lockSubmissionUser(tx, userId);
-      const prior = await tx.journalEntry.aggregate({
-        where: { userId, projectId: project.id, capturedSeconds: { not: null } },
-        _sum: { capturedSeconds: true },
-      });
-      const alreadyClaimed = prior._sum.capturedSeconds ?? 0;
+      const [prior, pending] = await Promise.all([
+        tx.journalEntry.aggregate({
+          where: { userId, projectId: project.id, capturedSeconds: { not: null } },
+          _sum: { capturedSeconds: true },
+        }),
+        tx.project.findUnique({
+          where: { id: project.id },
+          select: { unclaimedSeconds: true },
+        }),
+      ]);
+      // Backlog swept in while the link was dead counts as already claimed, so
+      // the maker is never asked to re-journal to recover it.
+      const alreadyClaimed =
+        (prior._sum.capturedSeconds ?? 0) + (pending?.unclaimedSeconds ?? 0);
 
       let capturedSeconds: number | null = null;
       let claimStatus: JournalClaimStatus;
+      let missingProjects: string[] = [];
       if (project.hackatimeProjects.length === 0) {
         claimStatus = "no-project";
       } else if (read.kind === "unlinked") {
         claimStatus = "unlinked";
+      } else if (read.kind === "expired") {
+        claimStatus = "expired";
+        await releaseDeadLink(tx, userId);
       } else if (read.kind === "unavailable") {
         claimStatus = "unavailable";
+      } else if (read.missing.length > 0) {
+        missingProjects = read.missing;
+        claimStatus = "unknown-projects";
       } else {
-        // Hackatime totals can shrink; never claim negative.
         const delta = Math.max(0, Math.floor(read.seconds - alreadyClaimed));
         capturedSeconds = delta;
         claimStatus = delta > 0 ? "claimed" : "nothing-new";
+      }
+
+      if (capturedSeconds !== null && (pending?.unclaimedSeconds ?? 0) > 0) {
+        const carried = pending!.unclaimedSeconds;
+        capturedSeconds += carried;
+        await tx.project.update({
+          where: { id: project.id },
+          data: { unclaimedSeconds: 0 },
+        });
+        claimStatus = "claimed";
       }
 
       const entry = await tx.journalEntry.create({
@@ -104,15 +128,35 @@ export async function saveJournalWithTime(
           content: input.content,
           entryDate: input.entryDate,
           imageUrls: input.imageUrls,
-          lapseIds: input.lapseIds,
-          lapseEvidence: toJson(input.lapseEvidence),
           capturedSeconds,
         },
       });
-      return { id: entry.id, capturedSeconds, claimStatus };
+      return {
+        id: entry.id,
+        capturedSeconds,
+        claimStatus,
+        missingProjects,
+      };
     },
     { isolationLevel: "ReadCommitted" },
   );
+}
+
+/**
+ * A token that no longer authenticates can never come back on its own, so the
+ * link is cleared the moment we learn that. The maker then sees the ordinary
+ * Link Hackatime prompt on their next visit instead of hours that quietly stay
+ * at zero.
+ */
+async function releaseDeadLink(tx: TxClient, userId: string): Promise<void> {
+  try {
+    await tx.user.updateMany({
+      where: { id: userId, hackatimeUid: { not: null } },
+      data: { hackatimeUid: null, hackatimeTokenEncrypted: null },
+    });
+  } catch {
+    // Losing the pointer is a courtesy; never fail a journal over it.
+  }
 }
 
 export async function claimedSecondsForProject(
@@ -124,5 +168,43 @@ export async function claimedSecondsForProject(
     _sum: { capturedSeconds: true },
   });
   return prior._sum.capturedSeconds ?? 0;
+}
+
+/**
+ * Time a maker earned while their link was dead used to be unrecoverable:
+ * claiming only ever happened as a side effect of writing an entry, so the
+ * backlog sat invisible until they happened to write another one. This moves
+ * it into the project's unclaimed bucket instead, where the next journal
+ * picks it up automatically.
+ */
+export async function sweepUnclaimedSeconds(
+  userId: string,
+  projectId: string,
+): Promise<number> {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, userId },
+    select: { hackatimeProjects: true },
+  });
+  if (!project || project.hackatimeProjects.length === 0) return 0;
+
+  const read = await readProjectTotal(userId, project.hackatimeProjects);
+  if (read.kind !== "ok" || read.missing.length > 0) return 0;
+
+  const alreadyClaimed = await claimedSecondsForProject(userId, projectId);
+  const pending = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { unclaimedSeconds: true },
+  });
+  const backlog = Math.max(
+    0,
+    Math.floor(read.seconds - alreadyClaimed - (pending?.unclaimedSeconds ?? 0)),
+  );
+  if (backlog <= 0) return 0;
+
+  await prisma.project.update({
+    where: { id: projectId },
+    data: { unclaimedSeconds: { increment: backlog } },
+  });
+  return backlog;
 }
 

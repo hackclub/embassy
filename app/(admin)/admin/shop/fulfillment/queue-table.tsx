@@ -45,15 +45,6 @@ const STATUS_LABEL = {
   CANCELLED: "Cancelled",
 } as const;
 
-/**
- * The queue table.
- *
- * Built inline rather than via the shared `DataTable` because it needs row
- * activation (drawer), keyboard traversal, shift-click ranges, sticky header
- * and pinned edge columns — all of which would turn that component into a
- * configuration surface nobody could read. The other admin pages still use
- * `DataTable` unchanged.
- */
 export default function QueueTable({
   orders,
   selectedIds,
@@ -84,7 +75,7 @@ export default function QueueTable({
   onClearSelection: () => void;
 }) {
   const [lastToggledIndex, setLastToggledIndex] = useState<number | null>(null);
-  const activeId = useRef<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const pageRows = useMemo(
     () => orders.slice(page * pageSize, page * pageSize + pageSize),
     [orders, page, pageSize],
@@ -104,7 +95,6 @@ export default function QueueTable({
       let next: string[];
 
       if (shiftKey && lastToggledIndex !== null) {
-        // Range select between the last click and this one.
         const [from, to] =
           lastToggledIndex < index
             ? [lastToggledIndex, index]
@@ -134,11 +124,6 @@ export default function QueueTable({
 
   const toggleAll = onSelectAllPending;
 
-  /**
-   * Arrow keys walk the visible page, Enter opens the drawer, Space toggles the
-   * row. Only one row is tabbable at a time (roving tabindex) so Tab moves out
-   * of the table rather than through 25 rows.
-   */
   const handleRowKeyDown = (
     event: React.KeyboardEvent<HTMLTableRowElement>,
     index: number,
@@ -149,7 +134,7 @@ export default function QueueTable({
       const nextIndex = event.key === "ArrowDown" ? index + 1 : index - 1;
       const nextRow = pageRows[nextIndex];
       if (!nextRow) return;
-      activeId.current = nextRow.id;
+      setActiveId(nextRow.id);
       document
         .getElementById(`queue-row-${nextRow.id}`)
         ?.focus();
@@ -167,14 +152,14 @@ export default function QueueTable({
   };
 
   return (
-    <div className="rounded-lg border">
+    <div className="rounded-sm border-govuk-border border">
       {/*
         Select-all is scoped to the filtered view rather than the visible page,
         so it says so. Without the count an admin can't tell whether they're
         about to post 12 orders or 120.
       */}
       {selectedCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 border-govuk-border border-b bg-muted/40 px-3 py-2">
           <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
             {selectedCount} order{selectedCount === 1 ? "" : "s"} selected ·{" "}
             {prizeCount} prize{prizeCount === 1 ? "" : "s"} to post
@@ -202,7 +187,9 @@ export default function QueueTable({
       )}
       <div className="max-h-[70vh] overflow-auto">
         <Table>
-          <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/80">
+          {/* Opaque, not blurred: translucency lets rows show through a sticky
+              header, and blur isn't in the standard. */}
+          <TableHeader className="sticky top-0 z-10 bg-govuk-grey-1">
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-9 w-10">
                 <SelectionCheckbox
@@ -252,7 +239,7 @@ export default function QueueTable({
                 className="w-24"
               />
               <TableHead className="h-9 w-28">Status</TableHead>
-              <TableHead className="h-9 sticky right-0 w-44 text-right bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/80">
+              <TableHead className="h-9 sticky right-0 w-44 bg-govuk-grey-1 text-right">
                 Actions
               </TableHead>
             </TableRow>
@@ -260,9 +247,9 @@ export default function QueueTable({
           <TableBody>
             {pageRows.map((order, index) => {
               const selected = selectedIds.includes(order.id);
-              const isActive = activeId.current === null
+              const isActive = activeId === null
                 ? index === 0
-                : activeId.current === order.id;
+                : activeId === order.id;
               const age = waitingDays(order.createdAt);
 
               return (
@@ -271,15 +258,22 @@ export default function QueueTable({
                   id={`queue-row-${order.id}`}
                   // Rows are activatable, so they're focusable and expose it.
                   tabIndex={isActive ? 0 : -1}
-                  aria-selected={selected}
+                  // No `aria-selected`: this is a plain `table`, and a row may
+                  // only carry that state inside a grid/treegrid. The selection
+                  // is a native checkbox with its own accessible name, which is
+                  // where the state belongs.
                   onClick={() => onOpenDetail(order)}
                   onKeyDown={(e) => handleRowKeyDown(e, index, order)}
                   className={cn(
-                    "h-9 cursor-pointer transition-colors",
+                    "group h-9 cursor-pointer transition-colors",
                     selected
                       ? "bg-status-info-bg hover:bg-status-info-bg"
                       : "hover:bg-muted/50",
-                    "focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset",
+                    // A `tr` isn't matched by the base focus rule, so it carries the
+                    // same GOV.UK pair the rest of the product does: a 3px yellow
+                    // outline over a black inset edge. The yellow alone is 1.35:1
+                    // on white, so the black edge is what carries it.
+                    "focus-visible:bg-muted/60 focus-visible:outline-3 focus-visible:-outline-offset-2 focus-visible:outline-govuk-yellow focus-visible:shadow-[inset_0_0_0_2px_var(--govuk-black)]",
                   )}
                 >
                   <TableCell className="w-10 py-1">
@@ -304,8 +298,11 @@ export default function QueueTable({
                   <TableCell className="py-1">
                     <div className="flex items-center gap-2">
                       <Avatar size="sm">
-                        <AvatarFallback className="text-[10px]">
-                          {initialsFor(order.user?.name ?? null, order.user?.email ?? null)}
+                        <AvatarFallback>
+                          {initialsFor(
+                            order.user?.displayName ?? order.user?.name ?? null,
+                            order.user?.email ?? null,
+                          )}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
@@ -340,7 +337,7 @@ export default function QueueTable({
                         {relativeAge(order.createdAt)}
                       </StatusPill>
                     ) : (
-                      <span className="text-sm text-muted-foreground">—</span>
+                      <span className="text-sm text-muted-foreground">Not set</span>
                     )}
                   </TableCell>
                   <TableCell className="py-1">
@@ -349,12 +346,20 @@ export default function QueueTable({
                     </StatusPill>
                   </TableCell>
                   <TableCell
-                    className="sticky right-0 bg-popover py-1"
+                    // Pinned, so it paints over the cells scrolling beneath it
+                    // and therefore over the row's own hover tint Not set which left a
+                    // seam. `group-*` re-tints it in step with the row.
+                    className={cn(
+                      "sticky right-0 py-1",
+                      selected
+                        ? "bg-status-info-bg group-hover:bg-status-info-bg"
+                        : "bg-popover group-hover:bg-muted/50 group-focus-visible:bg-muted/60",
+                    )}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {order.status === "CANCELLED" ? (
                       <span className="text-xs text-muted-foreground">
-                        {order.cancelledAt ? formatDate(order.cancelledAt) : "—"}
+                        {order.cancelledAt ? formatDate(order.cancelledAt) : "Not set"}
                       </span>
                     ) : (
                       <RowActions
@@ -409,12 +414,12 @@ function SortableHead({
         {label}
         {active ? (
           direction === "asc" ? (
-            <ArrowUpIcon className="size-3.5" />
+            <ArrowUpIcon className="size-3.5" aria-hidden="true" />
           ) : (
-            <ArrowDownIcon className="size-3.5" />
+            <ArrowDownIcon className="size-3.5" aria-hidden="true" />
           )
         ) : (
-          <ChevronsUpDownIcon className="size-3.5 opacity-50" />
+          <ChevronsUpDownIcon className="size-3.5 opacity-50" aria-hidden="true" />
         )}
       </Button>
     </TableHead>
@@ -422,7 +427,7 @@ function SortableHead({
 }
 
 /**
- * `indeterminate` has no JSX attribute — it only exists as a DOM property, so
+ * `indeterminate` has no JSX attribute Not set it only exists as a DOM property, so
  * it has to be assigned through a ref.
  */
 export function SelectionCheckbox({
@@ -454,7 +459,7 @@ export function SelectionCheckbox({
       checked={checked}
       disabled={disabled}
       onChange={onChange}
-      className="size-4 accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
+      className="size-4 accent-govuk-black disabled:cursor-not-allowed disabled:opacity-40"
     />
   );
 }

@@ -1,24 +1,9 @@
-/**
- * Pixel cursor trail.
- *
- * Port of drei's TrailTexture stamping (radial gradients, screen blend, aging)
- * but drawn straight into a canvas that is one pixel per grid cell and
- * upscaled by CSS with image-rendering: pixelated. The previous version
- * rendered a full-viewport WebGL quad every frame and ran an SVG goo filter
- * over it; this does the same math on a ~85x85 buffer and only animates while
- * a trail is on screen.
- */
 
 export type PixelTrailOptions = {
-  /** cells across the longer viewport edge */
   gridSize?: number;
-  /** stamp radius as a fraction of the cover square */
   trailSize?: number;
-  /** ms a stamp stays alive */
   maxAge?: number;
-  /** extra stamps interpolated between pointer samples */
   interpolate?: number;
-  /** '#rrggbb' */
   color?: string;
 };
 
@@ -29,19 +14,12 @@ export type PixelTrailHandle = {
 
 type Point = { x: number; y: number; age: number; force: number };
 
-// drei TrailTexture defaults the old effect relied on
 const STAMP_ALPHA = 0.2;
 const MIN_FORCE = 0.3;
 
-// The old goo SVG filter ran with blur 0, which reduces to its feColorMatrix
-// alpha row (19a - 9): a hard threshold around 50% coverage. Applying it here
-// is what keeps the cells crisp instead of fading.
 const ALPHA_GAIN = 19;
 const ALPHA_BIAS = -9;
 
-// drei's interpolation count grows with the *square* of the pointer distance,
-// so a single large jump (re-entering the window) could queue tens of
-// thousands of stamps. Past this cap the spacing is still well under a cell.
 const MAX_STAMPS_PER_MOVE = 512;
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -82,8 +60,6 @@ export function initPixelTrail(
   const out = ctx.createImageData(gridSize, gridSize);
   container.appendChild(canvas);
 
-  // Cover-fit square, same mapping as the old shader's coverUv: the grid spans
-  // the longer viewport edge and is centered on the shorter one.
   let square = 1;
   let offsetX = 0;
   let offsetY = 0;
@@ -138,8 +114,6 @@ export function initPixelTrail(
         ? p.age / rampUp
         : 1 - (p.age - rampUp) / (maxAge - rampUp)) * p.force;
     const r = gridSize * radius * intensity;
-    // a trail's first sample (force 0) and a stamp at exactly maxAge have no
-    // radius and would paint nothing; skip the gradient work
     if (r <= 0) return;
     const grd = tctx!.createRadialGradient(px, py, r * 0.25, px, py, r);
     grd.addColorStop(0, `rgba(255, 255, 255, ${STAMP_ALPHA})`);

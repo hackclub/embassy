@@ -1,5 +1,7 @@
+import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { hasPIIAccess, orgScopeForActor, orgScopeWhere, redactForRole } from "@/lib/org";
+import { preferredName } from "@/lib/user-name";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import PageHeader from "@/components/console/page-header";
@@ -51,20 +53,26 @@ export default async function AdminYSWSDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await getCurrentUserWithRole();
+  const user = await requireAdminPage();
   const { id } = await params;
 
-  if (!user || !hasRole(user.role, "ADMIN")) {
-    redirect("/admin");
-  }
+  const canViewPII = hasPIIAccess(user.role);
 
-  const ysws = await prisma.ySWS.findUnique({
-    where: { id },
+  const ysws = await prisma.ySWS.findFirst({
+    where: { id, ...orgScopeWhere(await orgScopeForActor(user), "orgId") },
     include: {
       org: { select: { name: true, slug: true, id: true } },
       organizerMemberships: {
         include: {
-          user: { select: { name: true, email: true, role: true, id: true } },
+          user: {
+            select: {
+              ...(canViewPII ? { name: true } : { name: false }),
+              displayName: true,
+              email: true,
+              role: true,
+              id: true,
+            },
+          },
           org: { select: { name: true, id: true } },
         },
       },
@@ -73,7 +81,13 @@ export default async function AdminYSWSDetailPage({
         take: 20,
         include: {
           org: { select: { name: true, id: true } },
-          user: { select: { name: true, email: true, id: true } },
+          user: {
+            select: {
+              ...(canViewPII ? { name: true } : { name: false }),
+              email: true,
+              id: true,
+            },
+          },
         },
       },
     },
@@ -82,6 +96,17 @@ export default async function AdminYSWSDetailPage({
   if (!ysws) {
     redirect("/admin/yswses");
   }
+
+  const organizerRows = ysws.organizerMemberships.map((m) => ({
+    ...m,
+    user: {
+      id: m.user.id,
+      displayName: m.user.displayName ?? null,
+      name: (m.user as { name?: string | null }).name ?? null,
+      email: m.user.email,
+      role: m.user.role,
+    },
+  }));
 
   return (
     <>
@@ -115,7 +140,7 @@ export default async function AdminYSWSDetailPage({
                       />
                     ),
                   },
-                  { label: "Org", value: ysws.org?.name ?? "—" },
+                  { label: "Org", value: ysws.org?.name ?? "Not set" },
                   {
                     label: "Slug",
                     value: (
@@ -130,7 +155,7 @@ export default async function AdminYSWSDetailPage({
                           ? ysws.apiKeyDisplay || "••••"
                           : ysws.apiKeyDisplay
                             ? "wom_" + "•".repeat(24)
-                            : "—"}
+                            : "Not set"}
                       </span>
                     ),
                   },
@@ -150,25 +175,25 @@ export default async function AdminYSWSDetailPage({
                     {
                       key: "user",
                       header: "Organizer",
-                      render: (m: (typeof ysws.organizerMemberships)[number]) => (
+                      render: (m: (typeof organizerRows)[number]) => (
                         <Link
                           href={`/admin/users/${m.user.id}`}
                           className="font-medium underline-offset-4 hover:underline"
                         >
-                          {m.user.name ?? m.user.email}
+                          {preferredName(m.user)}
                         </Link>
                       ),
                     },
                     {
                       key: "email",
                       header: "Email",
-                      render: (m: (typeof ysws.organizerMemberships)[number]) =>
-                        m.user.email ?? "—",
+                      render: (m: (typeof organizerRows)[number]) =>
+                        m.user.email ?? "Not set",
                     },
                     {
                       key: "role",
                       header: "Role",
-                      render: (m: (typeof ysws.organizerMemberships)[number]) => (
+                      render: (m: (typeof organizerRows)[number]) => (
                         <StatusBadge
                           variant={m.role === "OWNER" ? "in-progress" : "ready"}
                           label={m.role === "OWNER" ? "Owner" : "Organizer"}
@@ -178,11 +203,11 @@ export default async function AdminYSWSDetailPage({
                     {
                       key: "org",
                       header: "Org",
-                      render: (m: (typeof ysws.organizerMemberships)[number]) =>
-                        m.org?.name ?? "—",
+                      render: (m: (typeof organizerRows)[number]) =>
+                        m.org?.name ?? "Not set",
                     },
                   ]}
-                  data={ysws.organizerMemberships}
+                  data={organizerRows}
                   rowKey="id"
                   emptyMessage="No organizers."
                 />
@@ -215,8 +240,10 @@ export default async function AdminYSWSDetailPage({
                   {
                     key: "recipient",
                     header: "Recipient",
+                    // A recipient name is PII, and this is a scalar column on
+                    // the order, so the select above could not withhold it.
                     render: (o: (typeof ysws.orders)[number]) =>
-                      o.recipientName ?? "—",
+                      redactForRole(o.recipientName, canViewPII) ?? "Not set",
                   },
                   {
                     key: "state",

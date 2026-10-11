@@ -15,8 +15,6 @@ export async function GET(
   const rl = await rateLimit(request, RATE_LIMITS.images);
   if (!rl.allowed) return createRateLimitResponse(rl);
   const { prefix, userId, file } = await params;
-  // Same validator the uploader uses, so a prefix can't be accepted on
-  // write and then 404 on read.
   if (!isUploadPrefix(prefix) || !SEGMENT.test(userId) || !/^[a-f0-9]{32}\.webp$/.test(file)) {
     return new NextResponse("Not found", { status: 404 });
   }
@@ -25,9 +23,6 @@ export async function GET(
   const key = `${prefix}/${userId}/${file}`;
   const client = r2Client(config);
   try {
-    // Conditional GET: the uploader stores these with an immutable
-    // Cache-Control, so a revalidation round-trip that returns 304 is the
-    // common case and currently costs a full object transfer.
     const ifNoneMatch = request.headers.get("if-none-match");
     const object = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }), {
       abortSignal: AbortSignal.timeout(15_000),
@@ -42,9 +37,6 @@ export async function GET(
         },
       });
     }
-    // Stream rather than buffering the whole image: transformToWebStream hands
-    // the response body straight through instead of allocating a second copy
-    // per concurrent request.
     const body = object.Body?.transformToWebStream();
     if (!body) return new NextResponse("Not found", { status: 404 });
     return new NextResponse(body, {

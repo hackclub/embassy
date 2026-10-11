@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-// usage: bun run email:queue   (cron; needs FEATURE_EMAIL + a provider)
 
 import { processEmailQueue } from "../lib/services/email.service";
 import { prisma } from "../lib/prisma";

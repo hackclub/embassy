@@ -11,21 +11,15 @@ import { querySecondsByUserDay } from "./streak-leaderboard.service";
 export type RaffleEntry = {
   userId: string;
   name: string;
-  /** Current streak in days. One ticket per day, per the raffle rules. */
   tickets: number;
 };
 
 export type RaffleDrawResult = {
   winner: RaffleEntry;
-  /** 1-based position of the winning ticket in draw order. */
   winningTicket: number;
   totalTickets: number;
 };
 
-/**
- * Everyone holding an active streak, heaviest first. A maker with no current
- * streak holds no tickets, so they are excluded outright.
- */
 export async function getRaffleEntries(
   now: Date = new Date(),
 ): Promise<RaffleEntry[]> {
@@ -58,10 +52,6 @@ export async function getRaffleEntries(
     );
 }
 
-/**
- * Weighted draw over entries in order: the first `tickets` belong to entries[0],
- * the next to entries[1], and so on. `rand` returns [0, 1).
- */
 export function drawWinner(
   entries: RaffleEntry[],
   rand: () => number = () => randomInt(1 << 30) / (1 << 30),
@@ -78,7 +68,6 @@ export function drawWinner(
       return { winner: entry, winningTicket, totalTickets };
     }
   }
-  // Unreachable: winningTicket <= totalTickets by construction.
   const last = entries[entries.length - 1]!;
   return { winner: last, winningTicket: totalTickets, totalTickets };
 }
@@ -91,7 +80,6 @@ function toEntryJson(entries: RaffleEntry[]): unknown {
   }));
 }
 
-/** Draws and stores an unpublished draft for admin review. */
 export async function createRaffleDraw(adminId: string) {
   const entries = await getRaffleEntries();
   const { winner, winningTicket, totalTickets } = drawWinner(entries);
@@ -108,7 +96,6 @@ export async function createRaffleDraw(adminId: string) {
   });
 }
 
-/** Everything an admin needs to verify a draft: the maker and their journals. */
 export async function getDrawForReview(id: string) {
   const draw = await prisma.raffleDraw.findUnique({
     where: { id },

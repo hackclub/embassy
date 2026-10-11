@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { isBodyScrollLocked } from "@/lib/scroll-lock";
 
 export default function HeaderBehavior() {
   useEffect(() => {
@@ -34,8 +35,6 @@ export default function HeaderBehavior() {
       });
     }
 
-    // Hover is pure CSS (an underline), so there is nothing to attach listeners
-    // for.
 
     if (menuToggle && menu) {
       function openMenu() {
@@ -45,6 +44,7 @@ export default function HeaderBehavior() {
         menuToggle!.setAttribute("aria-label", "Close menu");
         document.body.classList.add("menu-open");
         document.body.style.overflow = "hidden";
+        document.documentElement.style.scrollbarGutter = "stable";
       }
       function closeMenu() {
         menu!.classList.remove("is-open");
@@ -52,7 +52,8 @@ export default function HeaderBehavior() {
         menuToggle!.setAttribute("aria-expanded", "false");
         menuToggle!.setAttribute("aria-label", "Open menu");
         document.body.classList.remove("menu-open");
-        document.body.style.overflow = "";
+        if (!isBodyScrollLocked()) document.body.style.overflow = "";
+        if (!isBodyScrollLocked()) document.documentElement.style.scrollbarGutter = "";
       }
       function toggleMenu() {
         if (menu!.classList.contains("is-open")) closeMenu();

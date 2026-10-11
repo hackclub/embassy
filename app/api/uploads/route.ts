@@ -9,8 +9,8 @@ export async function POST(request: Request) {
   return handleImageUpload(request, {
     getUser: getCurrentUserWithRole,
     isEnabled: isR2Enabled,
-    checkIp: (req) => rateLimit(req, { ...RATE_LIMITS.uploads, failClosed: true }),
-    checkUser: (id) => rateLimitIdentifier(id, { ...RATE_LIMITS.uploadUser, failClosed: true }),
+    checkIp: (req) => rateLimit(req, { ...RATE_LIMITS.uploads }),
+    checkUser: (id) => rateLimitIdentifier(id, { ...RATE_LIMITS.uploadUser }),
     store: storeImageUpload,
   });
 }

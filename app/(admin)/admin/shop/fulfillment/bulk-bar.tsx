@@ -5,7 +5,6 @@ import { PackageCheckIcon, XIcon } from "lucide-react";
 import {
   fulfillShopOrdersAction,
   refundShopOrdersAction,
-  reopenShopOrdersAction,
 } from "@/app/actions/fulfillment";
 import { useToast } from "@/components/console/toaster";
 import { Button } from "@/components/ui/button";
@@ -13,11 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RefundDialog } from "./row-actions";
 
-/**
- * Sticky bulk bar. Only appears while something is selected, and always shows
- * the count and the credits a refund would return — a bulk destructive action
- * has to state its blast radius.
- */
 export default function BulkBar({
   selectedIds,
   credits,
@@ -26,9 +20,7 @@ export default function BulkBar({
   onReopen,
 }: {
   selectedIds: string[];
-  /** Credits the refund would return — shown in the confirmation. */
   credits: number;
-  /** Physical units the selection represents. */
   prizeCount: number;
   onClear: () => void;
   onReopen: (ids: string[]) => void;
@@ -38,7 +30,6 @@ export default function BulkBar({
   const [note, setNote] = useState("");
   const [refundOpen, setRefundOpen] = useState(false);
 
-  // Hooks must run on every render, so the early return can't come first.
   const deliver = () => {
     const body = new FormData();
     for (const id of selectedIds) body.append("orderId", id);
@@ -60,23 +51,6 @@ export default function BulkBar({
         onUndo: () => onReopen(affected),
       });
       setNote("");
-    });
-  };
-
-  const undoReopen = (ids: string[]) => {
-    const body = new FormData();
-    for (const id of ids) body.append("orderId", id);
-    startTransition(async () => {
-      const result = await reopenShopOrdersAction(undefined, body);
-      if (result?.error) {
-        toast({
-          title: "Couldn't undo.",
-          description: result.error,
-          tone: "danger",
-        });
-        return;
-      }
-      toast({ title: result?.ok ?? "Reopened." });
     });
   };
 
@@ -103,9 +77,7 @@ export default function BulkBar({
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-popover/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-popover/80"
-      // Announced so a screen reader hears the selection change that put this
-      // bar on screen.
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-govuk-border bg-govuk-white px-4 py-3 shadow-console"
       role="region"
       aria-label="Bulk actions"
     >
@@ -131,7 +103,7 @@ export default function BulkBar({
             className="h-8 min-w-40 max-w-64"
           />
           <Button size="sm" onClick={deliver} disabled={pending}>
-            <PackageCheckIcon />
+            <PackageCheckIcon aria-hidden="true" />
             {pending ? "Working…" : "Mark delivered"}
           </Button>
           <Button
@@ -145,7 +117,7 @@ export default function BulkBar({
         </div>
 
         <Button size="sm" variant="ghost" onClick={onClear} disabled={pending}>
-          <XIcon />
+          <XIcon aria-hidden="true" />
           Clear selection
         </Button>
       </div>

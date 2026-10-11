@@ -9,8 +9,11 @@ import {
   unflagProjectAction,
 } from "@/app/actions/admin-projects";
 import type { AdminFormState } from "@/app/actions/admin";
+import { ariSendAttention } from "@/lib/services/admin-attention";
 import FormAlerts from "@/components/console/form-alerts";
+import SelectField from "@/components/console/select-field";
 import StatusBadge from "@/components/console/status-badge";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -49,9 +52,13 @@ export type AdminProjectRow = {
     ariSendError: string | null;
     creditsAwarded: number | null;
     hackatimeHours: number | null;
+    fraudVerdict: string | null;
+    fraudTrustScore: number | null;
     createdAt: string;
   } | null;
 };
+
+const STATUS_ALL = "__all__";
 
 function submissionVariant(status: string) {
   switch (status) {
@@ -167,6 +174,47 @@ function DoubleDipCell({ project }: { project: AdminProjectRow }) {
   );
 }
 
+function SubmissionSummary({
+  submission,
+}: {
+  submission: NonNullable<AdminProjectRow["submission"]>;
+}) {
+  const ariError = ariSendAttention(submission.ariSendError);
+  return (
+    <>
+      <StatusBadge
+        variant={submissionVariant(submission.status)}
+        label={submission.status}
+      />
+      <p className="text-xs text-muted-foreground">
+        {submission.forwarded
+          ? `Ari · ${submission.ariPhase ?? "queued"}`
+          : "Not forwarded"}
+        {submission.hackatimeHours !== null && ` · ${submission.hackatimeHours}h`}
+      </p>
+      {/* Rendered as text, not a `title=`: a tooltip is invisible on touch and
+          unread by a screen reader, and this is the only place the admin learns
+          *why* a submission never reached Ari. */}
+      {ariError && (
+        <p role="alert" className="max-w-xs text-right text-xs text-destructive">
+          {ariError.label}: {ariError.detail}
+        </p>
+      )}
+      {/* A fraud failure is an outstanding decision, not a settled one, so it
+          stays visible whether or not the credits were already paid. */}
+      {submission.fraudVerdict === "failed" && (
+        <p role="alert" className="max-w-xs text-right text-xs text-destructive">
+          <strong className="font-medium">Fraud check failed</strong>{" "}
+          {submission.fraudTrustScore === null
+            ? "with no trust score reported."
+            : `(trust ${submission.fraudTrustScore}).`}{" "}
+          Open the project for the per-identity breakdown.
+        </p>
+      )}
+    </>
+  );
+}
+
 export default function AdminProjectsClient({
   projects,
   initialFlaggedOnly,
@@ -220,7 +268,7 @@ export default function AdminProjectsClient({
                   : "/admin/projects";
                 window.history.replaceState(null, "", url);
               }}
-              className="size-4"
+              className="size-4 accent-govuk-black"
             />
             Flagged only
           </label>
@@ -229,21 +277,23 @@ export default function AdminProjectsClient({
               type="checkbox"
               checked={flaggedUserOnly}
               onChange={(e) => setFlaggedUserOnly(e.target.checked)}
-              className="size-4"
+              className="size-4 accent-govuk-black"
             />
             Maker has a flagged project
           </label>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
+          <SelectField
+            name="submissionStatus"
             aria-label="Filter by submission status"
-            className="h-9 rounded-lg border bg-background px-3 text-sm"
-          >
-            <option value="">Any status</option>
-            <option value="SUBMITTED">Submitted</option>
-            <option value="ACCEPTED">Accepted</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
+            className="w-40"
+            options={[
+              { value: STATUS_ALL, label: "Any status" },
+              { value: "SUBMITTED", label: "Submitted" },
+              { value: "ACCEPTED", label: "Accepted" },
+              { value: "REJECTED", label: "Rejected" },
+            ]}
+            defaultValue={STATUS_ALL}
+            onChange={(next) => setStatus(next === STATUS_ALL ? "" : next)}
+          />
         </div>
 
         <p className="text-sm text-muted-foreground">
@@ -254,9 +304,12 @@ export default function AdminProjectsClient({
           {filtered.map((p) => (
             <li
               key={p.id}
-              className={`rounded-lg border p-4 ${
-                p.flaggedAt ? "border-destructive/40 bg-destructive/5" : ""
-              }`}
+              className={cn(
+                "rounded-lg border p-4",
+                p.flaggedAt
+                  ? "border-destructive/40 bg-destructive/5"
+                  : "border-govuk-border",
+              )}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -300,19 +353,7 @@ export default function AdminProjectsClient({
 
                 <div className="flex flex-col items-end gap-2">
                   {p.submission ? (
-                    <>
-                      <StatusBadge
-                        variant={submissionVariant(p.submission.status)}
-                        label={p.submission.status}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        {p.submission.forwarded
-                          ? `Ari · ${p.submission.ariPhase ?? "queued"}`
-                          : "Not forwarded"}
-                        {p.submission.hackatimeHours !== null &&
-                          ` · ${p.submission.hackatimeHours}h`}
-                      </p>
-                    </>
+                    <SubmissionSummary submission={p.submission} />
                   ) : (
                     <StatusBadge variant="pending" label="Never submitted" />
                   )}
@@ -322,7 +363,7 @@ export default function AdminProjectsClient({
                 </div>
               </div>
 
-              <div className="mt-3 grid gap-3 border-t pt-3 md:grid-cols-2">
+              <div className="mt-3 grid gap-3 border-t border-govuk-border pt-3 md:grid-cols-2">
                 <FlagControls project={p} />
                 <DoubleDipCell project={p} />
               </div>

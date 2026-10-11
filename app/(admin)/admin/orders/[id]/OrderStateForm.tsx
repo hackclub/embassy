@@ -46,8 +46,6 @@ export default function OrderStateForm({
     OrderFormState,
     FormData
   >(updateOrderStateAction, undefined);
-  // Derived, not seeded: the server sends a new currentState after an update, and
-  // a seeded useState would keep re-submitting the old one.
   const [stateOverride, setStateOverride] = useState<string | null>(null);
   const selectedState = stateOverride ?? currentState;
 

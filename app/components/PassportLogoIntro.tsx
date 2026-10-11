@@ -1,37 +1,44 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
-/**
- * The page-load logo intro: the passport mark blooms in the centre of the
- * screen, shrinks into the top-left corner, and hands off to the header's
- * wordmark. Mounted in the site layout, so it plays on every page.
- *
- * The handoff is expressed in CSS (`:has(.logo-intro-passport)`) rather than by
- * setting an attribute on <html>: `:has()` matches from the first paint, where
- * an attribute set from an effect would land after hydration and let the wordmark
- * flash in early. Mutating <html> from an inline script fixes that but is a
- * hydration mismatch React will not patch over.
- */
+const SEEN_KEY = "embassy:logo-intro-seen";
+
 export default function PassportLogoIntro() {
-  // Flipped by the animation's own end, not a timer: the wordmark must not appear
-  // until the mark has left the corner, and the two must never share the screen.
+  const [mounted, setMounted] = useState(false);
   const [done, setDone] = useState(false);
   const pathname = usePathname() ?? "";
 
-  // The animation's last keyframes park the mark in the header's top-left corner.
-  // `/` renders no header, so skip the intro there and let the hero paint.
   const isLanding = pathname === "/";
 
+  const finish = useCallback(() => {
+    try {
+      sessionStorage.setItem(SEEN_KEY, "1");
+    } catch {
+    }
+    setDone(true);
+  }, []);
+
   useEffect(() => {
-    if (done || isLanding) return;
-    // Safety net: if animationend never arrives (a throttled background tab) the
-    // header logo must still come back.
-    const t = setTimeout(() => setDone(true), 2600);
+    const id = requestAnimationFrame(() => {
+      try {
+        if (sessionStorage.getItem(SEEN_KEY) === "1") setDone(true);
+      } catch {
+      }
+      setMounted(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted || done || isLanding) return;
+    const t = setTimeout(finish, 2600);
     return () => clearTimeout(t);
-  }, [done, isLanding]);
+  }, [mounted, done, isLanding, finish]);
+
+  if (isLanding || !mounted) return null;
 
   if (isLanding) return null;
 
@@ -118,7 +125,7 @@ export default function PassportLogoIntro() {
           height={590}
           priority
           className="logo-intro-passport"
-          onAnimationEnd={() => setDone(true)}
+          onAnimationEnd={finish}
         />
       )}
     </>

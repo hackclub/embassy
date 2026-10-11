@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 
-// Keep module mocks in their own process so they cannot replace dependencies
-// used by other suites. The fixture mocks every DB/network boundary before import.
 test("organizer authorization and atomic order regression checks", async () => {
   const child = Bun.spawn([process.execPath, fileURLToPath(new URL("./fixtures/org-order-security.ts", import.meta.url))], {
     cwd: fileURLToPath(new URL("../", import.meta.url)),

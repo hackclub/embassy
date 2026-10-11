@@ -51,14 +51,13 @@ async function validateToken(token: string) {
   if (!recipientDetailsEnabled()) {
     return { error: "The recipient details form is currently closed. Please try again later or email passports@hackclub.com." };
   }
-  // public endpoint: rate limit token guessing
   const h = await headers();
   const rl = await rateLimit(
     { headers: h as unknown as Headers } as Request,
     RATE_LIMITS.recipient,
   );
   if (!rl.allowed) {
-    return { error: "Too many attempts — please wait a minute and try again." };
+    return { error: "Too many attempts. Please wait a minute and try again." };
   }
   if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token)) {
     return { error: "Invalid or expired tracking link" };
@@ -239,7 +238,7 @@ export async function submitRecipientPhotoAction(
     const bytes = new Uint8Array(await photo.arrayBuffer());
     const detected = detectImageMime(bytes);
     if (!detected) {
-      return { error: "Invalid photo — the file contents are not a supported image." };
+      return { error: "Invalid photo. The file contents are not a supported image." };
     }
     const dataUrl = `data:${detected};base64,${Buffer.from(bytes).toString("base64")}`;
     photoUrl = await encryptPII(dataUrl);

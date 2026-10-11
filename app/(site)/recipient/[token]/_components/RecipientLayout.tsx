@@ -14,18 +14,18 @@ export default function RecipientLayout({ children, order }: RecipientLayoutProp
 
   return (
     <div className="min-h-screen bg-govuk-white">
-      <header className="bg-hc-blue text-white py-6">
+      <header className="bg-govuk-black py-6 text-govuk-white">
         <div className="mx-auto max-w-2xl px-4">
           <h1 className="text-2xl font-bold">Hack Club Passport</h1>
-          <p className="mt-1 text-white/80 text-sm">{yswsName}</p>
+          <p className="mt-1 text-sm text-govuk-grey-2">{yswsName}</p>
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-4 py-8">
+      <div className="mx-auto max-w-2xl px-4 py-8">
         <div className="bg-white border-2 border-govuk-black rounded-lg p-6 md:p-8">
           {children}
         </div>
-      </main>
+      </div>
 
       <footer className="bg-govuk-grey-1 border-t-2 border-govuk-grey-2 py-6 mt-8">
         <div className="mx-auto max-w-2xl px-4 text-center text-sm text-govuk-grey-4">

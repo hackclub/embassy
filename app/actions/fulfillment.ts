@@ -22,14 +22,12 @@ async function requireAdmin() {
   return hasRole(actor.role, "ADMIN") ? actor : null;
 }
 
-// cancelling refunds credits, so it stays superadmin-only
 async function requireSuperadmin() {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin/shop/fulfillment");
   return hasRole(actor.role, "SUPERADMIN") ? actor : null;
 }
 
-/** Grant link, tracking URL, or where the prize was handed over. */
 const fulfillmentNoteSchema = z
   .string()
   .trim()
@@ -49,14 +47,9 @@ function parseNote(formData: FormData): z.infer<typeof fulfillmentNoteSchema> {
 }
 
 export type FulfillmentResult = FulfillmentFormState & {
-  /** Orders this call actually changed — what an Undo should target. */
   affectedIds?: string[];
 };
 
-/**
- * Claim a batch of orders. Admins working the queue grab everything that needs
- * posting in one go, so this is a multi-id form rather than a per-row button.
- */
 export async function fulfillShopOrdersAction(
   _prev: FulfillmentFormState,
   formData: FormData,
@@ -152,7 +145,7 @@ export async function reopenShopOrdersAction(
   };
 }
 
-/** Undo a fulfilment — the usual cause is marking the wrong row. */
+/** Undo a fulfilment. The usual cause is marking the wrong row. */
 export async function reopenShopOrderAction(
   _prev: FulfillmentFormState,
   formData: FormData,
@@ -200,14 +193,15 @@ export async function refundShopOrdersAction(
   const result = await refundOrders(orderIds, { actorId: actor.id });
 
   for (const id of result.refunded) {
+    const credits = result.creditsRefunded[id] ?? 0;
     await auditLog({
       entityType: "ShopOrder",
       entityId: id,
       action: "SHOP_ORDER_CANCELLED",
       actor: actor.id,
       actorType: "ADMIN",
-      afterValue: { status: "CANCELLED" },
-      description: "Cancelled shop order and refunded credits",
+      afterValue: { status: "CANCELLED", creditsRefunded: credits },
+      description: `Cancelled shop order and refunded ${credits} credits`,
     });
   }
 

@@ -20,6 +20,7 @@ function Form({ next }: { next: string }) {
     FormData
   >(saveDiscoveryAction, undefined);
   const [source, setSource] = useState<DiscoverySource | null>(null);
+  const [advancing, setAdvancing] = useState(false);
   const { update } = useSession();
   const router = useRouter();
   const advanced = useRef(false);
@@ -27,14 +28,12 @@ function Form({ next }: { next: string }) {
   useEffect(() => {
     if (state?.ok && !advanced.current) {
       advanced.current = true;
-      // The session cookie still carries discoverySource: null. update()
-      // triggers the jwt callback, which re-reads the row and re-issues the
-      // cookie — only then does the proxy gate let us through to `next`.
-      update()
-        .catch(() => undefined)
-        .finally(() => router.push(next));
+      setAdvancing(true);
+      update().catch(() => {});
+      router.push(next);
     }
-  }, [state, update, router, next]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, router, next]);
 
   return (
     <form action={formAction} className="mt-8 space-y-3" noValidate>
@@ -96,18 +95,16 @@ function Form({ next }: { next: string }) {
 
       <button
         type="submit"
-        disabled={pending || !source}
+        disabled={pending || advancing || !source}
         className="gl-btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {pending ? "Saving…" : "Continue"}
+        {pending ? "Saving…" : advancing ? "Moving on…" : "Continue"}
       </button>
     </form>
   );
 }
 
 export default function WelcomeForm({ next }: { next: string }) {
-  // Scoped here rather than the site layout: this is the only surface needing a
-  // live session client-side, to refresh the cookie after answering.
   return (
     <SessionProvider>
       <Form next={next} />

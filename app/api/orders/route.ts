@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole, hasRole } from "@/lib/org";
+import { getCurrentUserWithRole, hasPIIAccess, hasRole } from "@/lib/org";
 import { resolveAPIKeyContext, verifyYSWSAccess } from "@/lib/ysws-context";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 import { deliverOrderEmail } from "@/lib/services/email.service";
 import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
 import { isSameOrigin } from "@/lib/same-origin";
 import { getBaseUrl } from "@/lib/hackatime";
+import { readBodyWithLimit, BodyTooLargeError } from "@/lib/http";
 
 export const runtime = "nodejs";
+
+const MAX_ORDER_BODY_BYTES = 8 * 1024;
 
 const createOrderSchema = z.object({
   recipientEmail: z.string().email("Enter a valid recipient email"),
@@ -17,23 +20,25 @@ const createOrderSchema = z.object({
   note: z.string().max(300).optional(),
 });
 
-const ORDER_FIELDS = {
-  id: true,
-  orgId: true,
-  yswsId: true,
-  totalQuantity: true,
-  currentState: true,
-  status: true,
-  note: true,
-  recipientName: true,
-  recipientEmail: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
+function orderFields(canViewNames: boolean) {
+  return {
+    id: true,
+    orgId: true,
+    yswsId: true,
+    totalQuantity: true,
+    currentState: true,
+    status: true,
+    note: true,
+    ...(canViewNames ? { recipientName: true } : { recipientName: false }),
+    recipientEmail: true,
+    createdAt: true,
+    updatedAt: true,
+  } as const;
+}
+
+const ORDER_FIELDS = orderFields(true);
 
 export async function POST(req: Request) {
-  // An API-key caller is not a browser and sends no Origin, so this only
-  // rejects cross-site browser posts, which is what CSRF needs.
   if (!isSameOrigin(req, getBaseUrl())) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -51,7 +56,16 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = await req.json().catch(() => ({}));
+  let body: unknown;
+  try {
+    const raw = await readBodyWithLimit(req, MAX_ORDER_BODY_BYTES);
+    body = JSON.parse(new TextDecoder().decode(raw));
+  } catch (e) {
+    if (e instanceof BodyTooLargeError) {
+      return NextResponse.json({ error: "Request body too large" }, { status: 413 });
+    }
+    body = {};
+  }
   const parsed = createOrderSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -151,11 +165,13 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const sessionFields = orderFields(hasPIIAccess(user.role));
+
   if (hasRole(user.role, "ADMIN")) {
     const orders = await prisma.passportOrder.findMany({
       where: { orgId: context.orgId },
       orderBy: { createdAt: "desc" },
-      select: ORDER_FIELDS,
+      select: sessionFields,
     });
     return NextResponse.json({ orders });
   }
@@ -172,7 +188,7 @@ export async function GET(req: Request) {
       yswsId: { in: yswsIds },
     },
     orderBy: { createdAt: "desc" },
-    select: ORDER_FIELDS,
+    select: sessionFields,
   });
 
   return NextResponse.json({ orders });

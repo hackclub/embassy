@@ -6,6 +6,7 @@ import Section from "../../components/Section";
 import StatusBadge from "../../components/StatusBadge";
 import { mapOrderStateToVariant } from "../../components/status-variant";
 import { findOrderIdByRecipientToken } from "@/lib/recipient-token";
+import { maskEmail } from "@/lib/pii";
 import Link from "next/link";
 
 export const metadata: Metadata = {
@@ -13,6 +14,8 @@ export const metadata: Metadata = {
   description: "Track the status of your Hack Club Passport order.",
   robots: { index: false },
 };
+
+export const dynamic = "force-dynamic";
 
 function dateLabel(d: Date) {
   return new Intl.DateTimeFormat("en-GB", {
@@ -89,7 +92,6 @@ export default async function TrackPage({
           <p className="text-lg text-govuk-grey-4">Track your passport order</p>
         </header>
 
-        {/* Current status */}
         <Section title="Current status" divider={false}>
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <StatusBadge variant={mapOrderStateToVariant(order.currentState)} />
@@ -99,7 +101,6 @@ export default async function TrackPage({
           </div>
         </Section>
 
-        {/* Timeline */}
         <Section title="Timeline" divider={false}>
           <div className="tl">
             {TIMELINE_STEPS.map((step, index) => {
@@ -129,16 +130,17 @@ export default async function TrackPage({
           </div>
         </Section>
 
-        {/* Recipient details */}
+        {/* Recipient details. No legal name and no full address here: this URL is
+            a bearer token that leaks through email forwarding, chat pastes and
+            browser history, so anything rendered on this page is effectively
+            public. The recipient's own name is reachable at /recipient/<token>. */}
         <Section title="Your details" divider={false}>
           <dl className="grid gap-4 sm:grid-cols-2">
             <div>
-              <dt className="text-sm text-govuk-grey-4">Name</dt>
-              <dd className="mt-1 font-medium">{order.recipientName ?? "&mdash;"}</dd>
-            </div>
-            <div>
               <dt className="text-sm text-govuk-grey-4">Email</dt>
-              <dd className="mt-1 font-medium">{order.recipientEmail ?? "&mdash;"}</dd>
+              <dd className="mt-1 font-medium">
+                {maskEmail(order.recipientEmail) ?? "Not recorded"}
+              </dd>
             </div>
             <div>
               <dt className="text-sm text-govuk-grey-4">YSWS</dt>

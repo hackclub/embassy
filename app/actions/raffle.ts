@@ -26,7 +26,6 @@ function toState(error: string): AdminFormState {
   return { error };
 }
 
-/** Draws a weighted winner and stores it as an unpublished draft for review. */
 export async function drawRaffleAction(): Promise<AdminFormState> {
   let actor;
   try {
@@ -41,7 +40,7 @@ export async function drawRaffleAction(): Promise<AdminFormState> {
     });
     if (existing) {
       return toState(
-        "A draft draw is already waiting for review — publish or discard it first.",
+        "A draft draw is already waiting for review. Publish or discard it first.",
       );
     }
     const draw = await createRaffleDraw(actor.id);
@@ -117,7 +116,7 @@ export async function discardRaffleAction(
       description: `Unpublished raffle draft discarded (winner was ${draw.winnerName}).`,
     });
     revalidatePath("/admin/raffle");
-    return { ok: "Draft discarded — run the raffle again for a fresh draw." };
+    return { ok: "Draft discarded. Run the raffle again for a fresh draw." };
   } catch {
     return toState("That draw is already published or no longer exists.");
   }

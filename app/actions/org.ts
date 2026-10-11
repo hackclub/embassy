@@ -26,8 +26,6 @@ export async function createOrderAction(
 ): Promise<OrderFormState> {
   const user = await getCurrentUserWithRole();
   if (!user) redirect("/api/auth/signin?callbackUrl=/dashboard");
-  // OrgMember rows and User.role are independent, so check the role too: a
-  // demoted organizer would otherwise keep minting passports.
   if (!hasRole(user.role, "ORGANIZER")) {
     return { error: "Only organizers can create passport orders." };
   }
@@ -255,7 +253,10 @@ export async function issuePassportAction(
       newState: "AWAITING_RECIPIENT_DETAILS" as const,
       actor: user.id,
       actorType: "ORGANIZER" as const,
-      description: `Passport order created for ${parsed.data.recipientName ?? email}`,
+      // The event feed is read in bulk by admins and is a stored record, not a view,
+      // so the legal name is not written into it at all: email only. A
+      // superadmin who needs the name opens the order, which reveals it.
+      description: `Passport order created for ${email}`,
     },
   });
 

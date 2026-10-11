@@ -2,19 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { refundOrder } from "./shop.service";
 import type { ShopOrderStatus } from "../../generated/prisma/enums";
 
-/**
- * Prize fulfilment queue.
- *
- * Shop orders carry a single PENDING / FULFILLED / CANCELLED flag, so the
- * workflow here is deliberately thin: claim orders out of the queue, put
- * mistakes back, or refund them. Everything is a compare-and-set so two admins
- * working the same queue can't both claim an order, and every mutation is
- * audited.
- */
-
 export type FulfillmentStatus = ShopOrderStatus;
 
-/** Reopening is a correction, not a refund — credits were never returned. */
 const ALLOWED_TRANSITIONS: Record<
   FulfillmentStatus,
   readonly FulfillmentStatus[]
@@ -40,15 +29,9 @@ export class FulfillmentError extends Error {
   }
 }
 
-/** cuid() today, but shaped loosely so a future uuid() doesn't silently fail. */
 const ORDER_ID_RE = /^[A-Za-z0-9_-]{20,64}$/;
 const MAX_BULK = 100;
 
-/**
- * Pull order ids out of a bulk form. Repeated `orderId` entries are collapsed,
- * malformed values dropped, and the list capped so a fat-fingered select can't
- * turn one click into an unbounded write.
- */
 export function parseBulkOrderIds(entries: unknown): string[] {
   const raw = Array.isArray(entries) ? entries : [entries];
   const ids: string[] = [];
@@ -69,7 +52,6 @@ export interface QueueSummary {
   cancelled: number;
   pendingCredits: number;
   unitsToShip: number;
-  /** Oldest order still waiting, so the queue shows what has been sat on. */
   oldestPendingAt: Date | null;
 }
 
@@ -119,21 +101,10 @@ export interface BulkResult {
 }
 
 export interface FulfillOptions {
-  /** Admin user id recorded on the order. */
   actorId: string;
-  /**
-   * Delivery pointer — a grant link, tracking URL, or where the prize was
-   * handed over. This is what makes a posted order resolvable later.
-   */
   note?: string | null;
 }
 
-/**
- * Claim orders out of the queue. Each order is claimed with its own
- * conditional update inside one transaction, so the returned `fulfilled` list
- * is exactly what this call won — a concurrent admin's orders land in
- * `skipped` rather than being double-reported.
- */
 export async function fulfillOrders(
   orderIds: string[],
   options: FulfillOptions,
@@ -152,7 +123,6 @@ export async function fulfillOrders(
           status: "FULFILLED",
           fulfilledAt: now,
           fulfilledById: options.actorId,
-          // A later batch without a note must not erase an earlier one.
           ...(options.note ? { fulfillmentNote: options.note } : {}),
         },
       });
@@ -169,10 +139,6 @@ export interface ReopenResult {
   skipped: string[];
 }
 
-/**
- * Put fulfilled orders back in the queue. Clears the fulfilment metadata so a
- * reopened order doesn't keep claiming to have been posted.
- */
 export async function reopenOrders(orderIds: string[]): Promise<ReopenResult> {
   if (orderIds.length === 0) return { reopened: [], skipped: [] };
 
@@ -197,7 +163,6 @@ export async function reopenOrders(orderIds: string[]): Promise<ReopenResult> {
   });
 }
 
-/** Single-order convenience wrapper; throws when the order isn't fulfilled. */
 export async function reopenOrder(orderId: string): Promise<void> {
   const { skipped } = await reopenOrders([orderId]);
   if (skipped.length > 0) {
@@ -210,27 +175,24 @@ export async function reopenOrder(orderId: string): Promise<void> {
 
 export interface RefundResult {
   refunded: string[];
+  creditsRefunded: Record<string, number>;
   failed: { id: string; reason: string }[];
 }
 
-/**
- * Cancel and refund. `refundOrder` owns the credits/restock/passport side
- * effects and is already idempotent, but it commits per order — so a batch
- * refund is deliberately not one transaction: a single bad order must not roll
- * back refunds admins already gave out.
- */
 export async function refundOrders(
   orderIds: string[],
   options: { actorId: string },
 ): Promise<RefundResult> {
-  const result: RefundResult = { refunded: [], failed: [] };
+  const result: RefundResult = { refunded: [], creditsRefunded: {}, failed: [] };
   const now = new Date();
 
   for (const id of orderIds) {
     try {
-      await refundOrder(id);
-      // `refundOrder` owns the credit/stock side effects; this only stamps who
-      // cancelled it, which refundOrder has no business knowing about.
+      const refund = await refundOrder(id, {
+        id: options.actorId,
+        actorType: "ADMIN",
+      });
+      result.creditsRefunded[id] = refund.creditsRefunded;
       await prisma.shopOrder.updateMany({
         where: { id, status: "CANCELLED", cancelledAt: null },
         data: { cancelledAt: now, cancelledById: options.actorId },

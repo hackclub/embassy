@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { unstable_update } from "@/auth";
 import { getCurrentUserWithRole } from "@/lib/org";
 import {
   DISCOVERY_DETAIL_MAX_LENGTH,
@@ -19,15 +20,13 @@ const discoverySchema = z
       ctx.addIssue({
         code: "custom",
         path: ["detail"],
-        message: "Tell us where — a few words is enough.",
+        message: "Tell us where. A few words is enough.",
       });
     }
   });
 
 export type DiscoveryFormState = { error?: string; ok?: string } | undefined;
 
-/** Saves the welcome answer. Idempotent: re-answering overwrites, and a
- * non-"other" source clears a stale detail. */
 export async function saveDiscoveryAction(
   _prev: DiscoveryFormState,
   formData: FormData,
@@ -49,5 +48,9 @@ export async function saveDiscoveryAction(
         parsed.data.source === "other" ? (parsed.data.detail ?? null) : null,
     },
   });
+  try {
+    await unstable_update({});
+  } catch {
+  }
   return { ok: "Saved." };
 }
