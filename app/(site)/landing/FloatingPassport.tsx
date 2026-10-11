@@ -3,8 +3,19 @@
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 
-const MAX_PULL = 26;
-const RETURN_MS = 620;
+/**
+ * The hero passport, with a slow ambient float that you can also nudge.
+ *
+ * Two transform channels are in play: CSS `translate`/`rotate` drive the idle
+ * float (see .landing-float), inline `transform` carries the drag offset. They
+ * are separate properties, so the browser applies them in sequence rather than
+ * one overwriting the other and the float keeps running under the drag.
+ *
+ * The drag is capped at MAX_PULL and springs back with a decelerating ease, so
+ * it never leaves its column or overlaps the copy.
+ */
+const MAX_PULL = 26; // px — the hard cap in either direction
+const RETURN_MS = 620; // spring-back duration
 
 export default function FloatingPassport() {
   const ref = useRef<HTMLDivElement>(null);
@@ -13,6 +24,7 @@ export default function FloatingPassport() {
     const el = ref.current;
     if (!el) return;
 
+    // Reduced-motion users get a still image that tracks the pointer with no spring.
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -23,6 +35,8 @@ export default function FloatingPassport() {
     let frame = 0;
     let dragging = false;
 
+    // Latest drag offset, written by the pointer handlers and read by the rAF loop.
+    // A local rather than state, so a move never triggers a React render.
     let current = { x: 0, y: 0 };
 
     const clamp = (v: number) =>
@@ -43,12 +57,15 @@ export default function FloatingPassport() {
     }
 
     function onPointerDown(e: PointerEvent) {
+      // Ignore secondary buttons; a right-click should not drag the art.
       if (e.button !== 0) return;
       pointerId = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
       dragging = true;
       el!.setPointerCapture?.(e.pointerId);
+      // Clear the inline transform's transition for the duration of the drag,
+      // so the art tracks the pointer 1:1 instead of lagging behind it.
       el!.style.transition = "none";
     }
 
@@ -66,11 +83,13 @@ export default function FloatingPassport() {
       dragging = false;
       pointerId = null;
       el!.releasePointerCapture?.(e.pointerId);
+      // Back to the resting offset, with the spring easing on the way.
       el!.style.transition = reduced
         ? "none"
         : `transform ${RETURN_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`;
       current = { x: 0, y: 0 };
       if (reduced) {
+        // No spring for reduced motion: land immediately.
         paint();
         el!.style.transition = "";
         return;
@@ -78,6 +97,8 @@ export default function FloatingPassport() {
       schedule();
     }
 
+    // Clear the inline style after the spring finishes, so it can't interfere with a
+    // later drag's transition swap.
     function onTransitionEnd(e: TransitionEvent) {
       if (e.propertyName !== "transform" || dragging) return;
       el!.style.transition = "";
@@ -101,7 +122,7 @@ export default function FloatingPassport() {
   }, []);
 
   return (
-    <div ref={ref} className="hidden shrink-0 select-none sm:block">
+    <div ref={ref} className="landing-float hidden shrink-0 select-none sm:block">
       <Image
         src="/embassy-passport.png"
         alt="A pixel-art Hack Club Passport"
