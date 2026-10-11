@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRef, useState } from "react";
 
 /**
@@ -7,15 +8,15 @@ import { useRef, useState } from "react";
  * color with a shake, like a fresh print. Developing sticks — later clicks
  * just shake it again. Keyboard reachable via Enter/Space.
  *
- * To add real photos, drop an <img> inside .embassy-photo__frame in the
- * PHOTOS array below.
+ * To add real photos, drop an entry inside the PHOTOS array below. Photos
+ * are pre-optimized WebP (max 1200–1600px wide, ~60–270KB) in `public/photos`.
  */
-const PHOTOS: { src: string; alt: string }[] = [
-  { src: "/photos/midnight.jpg", alt: "Group photo of Midnight attendees in Vienna" },
-  { src: "/photos/prototype.png", alt: "Group photo of Prototype attendees" },
-  { src: "/photos/hctg.jpg", alt: "Group photo of Hack Club: The Game attendees in New York" },
-  { src: "/photos/sleepover.jpg", alt: "Group photo of Sleepover attendees in Chicago" },
-  { src: "/photos/nexus.png", alt: "Group photo of Horizons Nexus attendees in San Francisco" },
+const PHOTOS: { src: string; alt: string; width: number; height: number }[] = [
+  { src: "/photos/midnight.webp", alt: "Group photo of Midnight attendees in Vienna", width: 1200, height: 676 },
+  { src: "/photos/prototype.webp", alt: "Group photo of Prototype attendees", width: 1200, height: 541 },
+  { src: "/photos/hctg.webp", alt: "Group photo of Hack Club: The Game attendees in New York", width: 1200, height: 900 },
+  { src: "/photos/sleepover.webp", alt: "Group photo of Sleepover attendees in Chicago", width: 1200, height: 675 },
+  { src: "/photos/nexus.webp", alt: "Group photo of Horizons Nexus attendees in San Francisco", width: 1600, height: 543 },
 ];
 
 export default function PhotoFan() {
@@ -63,8 +64,17 @@ export default function PhotoFan() {
           >
             <div className="embassy-photo__frame">
               {photo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo.src} alt="" aria-hidden="true" />
+                <Image
+                  src={photo.src}
+                  alt=""
+                  aria-hidden="true"
+                  width={photo.width}
+                  height={photo.height}
+                  sizes="(max-width: 768px) 60vw, 340px"
+                  loading={n === 1 ? "eager" : "lazy"}
+                  fetchPriority={n === 1 ? "high" : "low"}
+                  decoding="async"
+                />
               ) : null}
             </div>
           </figure>

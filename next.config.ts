@@ -40,6 +40,7 @@ const nextConfig: NextConfig = {
     root: path.join(__dirname),
   },
   images: {
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       { protocol: "https", hostname: "*.hackclub.com" },
       { protocol: "https", hostname: "*.hackclub-assets.com" }, // cdn and stuff

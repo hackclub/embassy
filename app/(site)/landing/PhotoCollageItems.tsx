@@ -29,7 +29,7 @@ const PIECES: CollagePiece[] = [
   {
     piece: "photo-collage__piece--3",
     kind: "card",
-    src: "/passport.png",
+    src: "/passport.webp",
     alt: "Get yours",
     title: "Get yours",
     desc: "Three steps from an idea to a card in your wallet",
@@ -37,7 +37,7 @@ const PIECES: CollagePiece[] = [
   {
     piece: "photo-collage__piece--4",
     kind: "photo",
-    src: "/heidi.png",
+    src: "/heidi.webp",
     alt: "Heidi",
     title: "Heidi",
     desc: "The Embassy mascot",

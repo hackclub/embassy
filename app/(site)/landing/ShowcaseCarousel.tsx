@@ -15,36 +15,36 @@ export type PrizeItem = {
 /** Past prizes for the "Check these out" gallery. Final captions TBD. */
 const ITEMS: PrizeItem[] = [
   {
-    src: "/stuff/5cnfc-fips-degreetilt_1.png",
+    src: "/stuff/yubikey.webp",
     alt: "A YubiKey",
     caption: "A YubiKey, for extra security",
     author: "Hack Club",
-    width: 1000,
-    height: 1000,
+    width: 600,
+    height: 600,
   },
   {
-    src: "/stuff/neo.png",
+    src: "/stuff/neo.webp",
     alt: "A Neo thing",
     caption: "Neo — say hi to your maker",
     author: "Hack Club",
-    width: 860,
-    height: 759,
+    width: 600,
+    height: 530,
   },
   {
-    src: "/stuff/casio.png",
+    src: "/stuff/casio.webp",
     alt: "A Casio something",
     caption: "Casio, and things you did not expect",
     author: "Hack Club",
-    width: 700,
-    height: 700,
+    width: 500,
+    height: 500,
   },
   {
-    src: "/stuff/HAJ.png",
+    src: "/stuff/HAJ.webp",
     alt: "A plush shark",
     caption: "HAJ, no further questions asked",
     author: "Hack Club",
-    width: 779,
-    height: 544,
+    width: 600,
+    height: 419,
   },
   {
     src: "/stuff/Proton.jpg",
@@ -176,6 +176,8 @@ export default function ShowcaseCarousel({
                   width={item.width}
                   height={item.height}
                   loading="lazy"
+                  decoding="async"
+                  sizes="(max-width: 768px) 70vw, 320px"
                   draggable={false}
                 />
               </div>

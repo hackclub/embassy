@@ -63,6 +63,8 @@ export default function ShopGrid() {
                       width={item.imageWidth}
                       height={item.imageHeight}
                       loading="lazy"
+                      decoding="async"
+                      sizes="(max-width: 768px) 50vw, 300px"
                     />
                   ) : (
                     <span className="rw-card__initials" aria-hidden="true">

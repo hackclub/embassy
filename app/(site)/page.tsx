@@ -162,11 +162,11 @@ const items: {
     dur: 7.8,
   },
   {
-    src: "/stuff/yubikey.png",
+    src: "/stuff/yubikey.webp",
     alt: "A YubiKey",
     tip: "A YubiKey, for when you want to be extra secure",
-    width: 1000,
-    height: 1000,
+    width: 600,
+    height: 600,
     size: 196,
     tilt: -3,
     nudge: [4, -14],
@@ -174,11 +174,11 @@ const items: {
     dur: 7.1,
   },
   {
-    src: "/stuff/neo.png",
+    src: "/stuff/neo.webp",
     alt: "A Neo thing",
     tip: "Neo — say hi to your maker",
-    width: 860,
-    height: 759,
+    width: 600,
+    height: 530,
     size: 162,
     tilt: 7,
     nudge: [-14, 62],
@@ -186,11 +186,11 @@ const items: {
     dur: 8.4,
   },
   {
-    src: "/stuff/casio.png",
+    src: "/stuff/casio.webp",
     alt: "A Casio something",
     tip: "tells the time!",
-    width: 700,
-    height: 700,
+    width: 500,
+    height: 500,
     size: 138,
     tilt: -7,
     nudge: [24, 8],
@@ -198,11 +198,11 @@ const items: {
     dur: 6.9,
   },
   {
-    src: "/stuff/HAJ.png",
+    src: "/stuff/HAJ.webp",
     alt: "A HAJ",
     tip: "it's a blahaj",
-    width: 779,
-    height: 544,
+    width: 600,
+    height: 419,
     size: 176,
     tilt: 4,
     nudge: [-20, 40],
@@ -418,6 +418,9 @@ export default function Home() {
                     alt={item.alt}
                     width={item.width}
                     height={item.height}
+                    loading="lazy"
+                    decoding="async"
+                    sizes="(max-width: 768px) 40vw, 200px"
                   />
                   <span className="embassy-item__tip" role="tooltip">
                     {item.tip}
