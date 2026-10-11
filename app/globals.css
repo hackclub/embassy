@@ -47,7 +47,7 @@
   --govuk-grey-2: #cecece;
   --govuk-grey-4: #484949;
   --govuk-border: #cecece;
-  --govuk-focus: #ffdd00;
+  --govuk-focus: #006b3f;
 
   /* Ink for text that sits ON a filled accent (the yellow focus fill, a green
      or red pill). Deliberately outside the dark override: the yellow, green
@@ -2655,7 +2655,7 @@ body.menu-open .mobile-menu-btn {
      choice: it is the one colour that reads on white, black, green and blue at
      once. */
   --govuk-yellow: #ffdd00;
-  --govuk-focus: #ffdd00;
+  --govuk-focus: #5cc48f;
 
   /* Notification washes: the same accents at low alpha over the sheet rather
      than over white, so the 4px left rule still carries the tone. */
@@ -3840,7 +3840,7 @@ body.menu-open .mobile-menu-btn {
    had no focus indicator at all. It is a borderless textarea on the cream
    sheet, so the indicator has to be drawn rather than removed. */
 .jrnl-body:focus-visible {
-  outline: 3px solid var(--govuk-focus);
+  outline: 3px solid #006b3f;
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--govuk-black);
 }
