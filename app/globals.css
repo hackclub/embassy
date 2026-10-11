@@ -551,7 +551,9 @@ body {
 }
 
 .embassy-book3d__page {
-  aspect-ratio: 1 / 1.55;
+  /* Passport-proportioned pages (5:6, like the cover art): every page —
+     open spreads and the inside cover alike — is the same size. */
+  aspect-ratio: 5 / 6;
   position: relative;
 }
 
@@ -602,33 +604,93 @@ body {
   transform: rotateY(180deg);
 }
 
-/* Closed state: the passport cover art, centred in the book column. Clicking
-   it (or waiting a beat for the auto-open) flips to the first spread. */
-.embassy-book3d__closed {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
+/* Closed state: the first spread sits underneath (hidden) while the PNG cover
+   leaf rests on top of it. Opening swings the PNG around its left edge like a
+   real front cover, revealing the spread beneath. */
+.embassy-book3d__scene--closed {
   display: block;
-  width: min(100%, 250px);
-  margin: 0 auto;
+  position: relative;
+  filter: drop-shadow(18px 25px #0000004d);
 }
 
-.embassy-book3d__closed img {
+.embassy-book3d__closedspread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+  opacity: 0;
+  position: relative;
+}
+
+/* The staged pages start hidden; the open/close animations reveal each side
+   in turn (right as the cover lifts, left as it lands flat). */
+.embassy-book3d__closedspread .embassy-book3d__page {
+  opacity: 0;
+}
+
+.embassy-book3d__coverwrap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  perspective: 1200px;
+  z-index: 3;
+}
+
+.embassy-book3d__coverleaf {
+  position: relative;
+  display: block;
+  /* Exactly one half: the closed cover sits on the right half with its left
+     edge (the hinge) on the book spine at the scene centre, like a real
+     closed book. Opening then pivots around the centre, not the far left. */
+  width: 50%;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+}
+
+.embassy-book3d__coverface {
+  display: block;
+  backface-visibility: hidden;
+}
+
+.embassy-book3d__coverface--front img {
   width: 100%;
   height: auto;
   image-rendering: pixelated;
-  filter: drop-shadow(18px 25px #0000004d);
+  /* The closed scene already carries the book shadow; the legacy
+     .embassy-hero__art img drop-shadow would double it into a slab. */
+  filter: none;
   display: block;
 }
 
-.embassy-book3d__closed:focus-visible {
+.embassy-book3d__coverface--back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  overflow: hidden;
+  /* Inside front cover: a full-cover-sized first page (same size as the
+     passport itself), revealed as the leaf swings past edge-on. */
+  background: #fffdf4;
+  border: 1px solid var(--embassy-ink);
+  border-radius: 8px 2px 2px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 13px;
+}
+
+.embassy-book3d__coverleaf:focus-visible {
   outline: 3px solid var(--embassy-purple);
   outline-offset: 4px;
 }
 
 .embassy-book3d__placeholder {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 9;
   color: #17152f80;
   font-family: var(--font-departure), "Departure Mono", monospace;
   font-size: 0.95rem;
