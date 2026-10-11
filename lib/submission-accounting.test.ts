@@ -151,7 +151,9 @@ mock.module("@/lib/org", () => ({
 mock.module("@/lib/hackatime", () => ({
   getProjectHackatimeHours: async () => 2,
   getLinkedAccount: async () => ({ hackatimeUid: user.hackatimeUid, accessToken: "test-only" }),
-  fetchTrackedTime: async (_token: string, names: string[]) => new Map(names.map((n) => [n, 7200])),
+  readTrackedTime: async (_token: string, names: string[]) => ({
+    kind: "ok", seconds: new Map(names.map((n) => [n, 7200])), missing: [] as string[],
+  }),
 }));
 mock.module("@/lib/ari", () => ({
   isAriEnabled: () => false,

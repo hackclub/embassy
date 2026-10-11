@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/org";
 import logger from "@/lib/logger";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
-import { fetchTrackedTime, getLinkedAccount } from "@/lib/hackatime";
+import { readTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { submissionsOpen, SUBMISSIONS_CLOSED_MESSAGE } from "@/lib/submissions-open";
 import {
@@ -131,12 +131,19 @@ export async function submitProjectAction(
   const linked = await getLinkedAccount(user.id);
   if (!linked) return { error: "Link your Hackatime account before submitting." };
   const sourceProjects = [...new Set(project.hackatimeProjects.filter(Boolean))].sort();
-  const tracked = await fetchTrackedTime(linked.accessToken, sourceProjects, YSWS_START_DATE);
-  if (!tracked || sourceProjects.some((name) => {
-    const seconds = tracked.get(name);
-    return seconds === undefined || !Number.isFinite(seconds) || seconds < 0;
-  })) {
-    return { error: "Couldn't verify Hackatime hours. Try again later." };
+  const read = await readTrackedTime(linked.accessToken, sourceProjects, YSWS_START_DATE);
+  if (read.kind === "expired") {
+    return { error: "Your Hackatime link has expired. Re-link Hackatime, then submit again." };
+  }
+  if (read.kind === "unavailable") {
+    return { error: "Couldn't reach Hackatime to verify your hours. Try again later." };
+  }
+  // A name that isn't on the account used to read as zero time and pass this
+  // check, which submitted a project claiming hours nobody had tracked.
+  if (read.missing.length > 0) {
+    return {
+      error: `${read.missing.join(", ")} isn't on your Hackatime account. Fix the linked project name, then submit again.`,
+    };
   }
   // Double-dip check: approved in another YSWS programme? Recorded for admins,
   // never used to block: a feed outage or false positive must not stop a
