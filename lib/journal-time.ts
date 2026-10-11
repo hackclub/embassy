@@ -30,6 +30,8 @@ export type JournalSaveResult = {
   missingProjects: string[];
 };
 
+type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
 type TotalRead =
   | { kind: "ok"; seconds: number; missing: string[] }
   | { kind: "expired" }
@@ -72,11 +74,20 @@ export async function saveJournalWithTime(
   return prisma.$transaction(
     async (tx) => {
       await lockSubmissionUser(tx, userId);
-      const prior = await tx.journalEntry.aggregate({
-        where: { userId, projectId: project.id, capturedSeconds: { not: null } },
-        _sum: { capturedSeconds: true },
-      });
-      const alreadyClaimed = prior._sum.capturedSeconds ?? 0;
+      const [prior, pending] = await Promise.all([
+        tx.journalEntry.aggregate({
+          where: { userId, projectId: project.id, capturedSeconds: { not: null } },
+          _sum: { capturedSeconds: true },
+        }),
+        tx.project.findUnique({
+          where: { id: project.id },
+          select: { unclaimedSeconds: true },
+        }),
+      ]);
+      // Backlog swept in while the link was dead counts as already claimed, so
+      // the maker is never asked to re-journal to recover it.
+      const alreadyClaimed =
+        (prior._sum.capturedSeconds ?? 0) + (pending?.unclaimedSeconds ?? 0);
 
       let capturedSeconds: number | null = null;
       let claimStatus: JournalClaimStatus;
@@ -87,6 +98,7 @@ export async function saveJournalWithTime(
         claimStatus = "unlinked";
       } else if (read.kind === "expired") {
         claimStatus = "expired";
+        await releaseDeadLink(tx, userId);
       } else if (read.kind === "unavailable") {
         claimStatus = "unavailable";
       } else if (read.missing.length > 0) {
@@ -96,6 +108,16 @@ export async function saveJournalWithTime(
         const delta = Math.max(0, Math.floor(read.seconds - alreadyClaimed));
         capturedSeconds = delta;
         claimStatus = delta > 0 ? "claimed" : "nothing-new";
+      }
+
+      if (capturedSeconds !== null && (pending?.unclaimedSeconds ?? 0) > 0) {
+        const carried = pending!.unclaimedSeconds;
+        capturedSeconds += carried;
+        await tx.project.update({
+          where: { id: project.id },
+          data: { unclaimedSeconds: 0 },
+        });
+        claimStatus = "claimed";
       }
 
       const entry = await tx.journalEntry.create({
@@ -120,6 +142,23 @@ export async function saveJournalWithTime(
   );
 }
 
+/**
+ * A token that no longer authenticates can never come back on its own, so the
+ * link is cleared the moment we learn that. The maker then sees the ordinary
+ * Link Hackatime prompt on their next visit instead of hours that quietly stay
+ * at zero.
+ */
+async function releaseDeadLink(tx: TxClient, userId: string): Promise<void> {
+  try {
+    await tx.user.updateMany({
+      where: { id: userId, hackatimeUid: { not: null } },
+      data: { hackatimeUid: null, hackatimeTokenEncrypted: null },
+    });
+  } catch {
+    // Losing the pointer is a courtesy; never fail a journal over it.
+  }
+}
+
 export async function claimedSecondsForProject(
   userId: string,
   projectId: string,
@@ -129,5 +168,43 @@ export async function claimedSecondsForProject(
     _sum: { capturedSeconds: true },
   });
   return prior._sum.capturedSeconds ?? 0;
+}
+
+/**
+ * Time a maker earned while their link was dead used to be unrecoverable:
+ * claiming only ever happened as a side effect of writing an entry, so the
+ * backlog sat invisible until they happened to write another one. This moves
+ * it into the project's unclaimed bucket instead, where the next journal
+ * picks it up automatically.
+ */
+export async function sweepUnclaimedSeconds(
+  userId: string,
+  projectId: string,
+): Promise<number> {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, userId },
+    select: { hackatimeProjects: true },
+  });
+  if (!project || project.hackatimeProjects.length === 0) return 0;
+
+  const read = await readProjectTotal(userId, project.hackatimeProjects);
+  if (read.kind !== "ok" || read.missing.length > 0) return 0;
+
+  const alreadyClaimed = await claimedSecondsForProject(userId, projectId);
+  const pending = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { unclaimedSeconds: true },
+  });
+  const backlog = Math.max(
+    0,
+    Math.floor(read.seconds - alreadyClaimed - (pending?.unclaimedSeconds ?? 0)),
+  );
+  if (backlog <= 0) return 0;
+
+  await prisma.project.update({
+    where: { id: projectId },
+    data: { unclaimedSeconds: { increment: backlog } },
+  });
+  return backlog;
 }
 

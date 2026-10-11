@@ -200,7 +200,8 @@ export async function submitProjectAction(
         where: { userId: user.id, projectId: current.id, capturedSeconds: { not: null } },
         _sum: { capturedSeconds: true },
       });
-      const journaledSeconds = claimed._sum.capturedSeconds ?? 0;
+      const journaledSeconds =
+        (claimed._sum.capturedSeconds ?? 0) + (current.unclaimedSeconds ?? 0);
       return tx.submission.create({ data: {
         userId: user.id,
         orgId: membership?.orgId ?? null,

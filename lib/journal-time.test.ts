@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-let project: { id: string; hackatimeProjects: string[] } | null;
+let project: { id: string; hackatimeProjects: string[]; unclaimedSeconds: number; updateCalls: Array<Record<string, unknown>> } | null;
+let readKind: "ok" | "expired" | "unavailable";
 let priorClaims: number[];
 let created: Array<Record<string, unknown>>;
 let linked: { hackatimeUid: string; accessToken: string } | null;
@@ -12,6 +13,14 @@ function sumClaims() {
 
 const tx = {
   $queryRaw: async () => [],
+  project: {
+    findUnique: async () => project,
+    update: async ({ data }: { data: Record<string, unknown> }) => {
+      if (typeof data.unclaimedSeconds === "number") project!.unclaimedSeconds = data.unclaimedSeconds;
+      project!.updateCalls.push(data);
+      return project;
+    },
+  },
   journalEntry: {
     aggregate: async () => ({ _sum: { capturedSeconds: sumClaims() } }),
     create: async ({ data }: { data: Record<string, unknown> }) => {
@@ -22,7 +31,15 @@ const tx = {
 };
 
 const db = {
-  project: { findFirst: async () => project },
+  project: {
+    findFirst: async () => project,
+    findUnique: async () => project,
+    update: async ({ data }: { data: Record<string, unknown> }) => {
+      if (typeof data.unclaimedSeconds === "number") project!.unclaimedSeconds = data.unclaimedSeconds;
+      project!.updateCalls.push(data);
+      return project;
+    },
+  },
   journalEntry: { aggregate: async () => ({ _sum: { capturedSeconds: sumClaims() } }) },
   $transaction: async (fn: (client: unknown) => Promise<unknown>) => fn(tx),
 };
@@ -31,6 +48,8 @@ mock.module("@/lib/prisma", () => ({ prisma: db }));
 mock.module("@/lib/hackatime", () => ({
   getLinkedAccount: async () => linked,
   readTrackedTime: async (_token: string, names: string[]) => {
+    if (readKind === "expired") return { kind: "expired" as const };
+    if (readKind === "unavailable") return { kind: "unavailable" as const };
     const secs = total;
     if (secs === null) return { kind: "unavailable" as const };
     const missing = names.filter((n) => !secs.has(n));
@@ -49,7 +68,8 @@ const input = {
 };
 
 beforeEach(() => {
-  project = { id: "p1", hackatimeProjects: ["embassy"] };
+  project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 0, updateCalls: [] };
+  readKind = "ok";
   priorClaims = [];
   created = [];
   linked = { hackatimeUid: "ht-1", accessToken: "test-only" };
@@ -107,14 +127,14 @@ describe("journal time claims", () => {
   });
 
   test("a project with no Hackatime link never claims", async () => {
-    project = { id: "p1", hackatimeProjects: [] };
+    project = { id: "p1", hackatimeProjects: [], unclaimedSeconds: 0, updateCalls: [] };
     const result = await saveJournalWithTime("maker", input);
     expect(result.claimStatus).toBe("no-project");
     expect(result.capturedSeconds).toBeNull();
   });
 
   test("a journal entry spanning linked projects claims their summed total", async () => {
-    project = { id: "p1", hackatimeProjects: ["embassy", "site"] };
+    project = { id: "p1", hackatimeProjects: ["embassy", "site"], unclaimedSeconds: 0, updateCalls: [] };
     total = new Map([["embassy", 3600], ["site", 1800]]);
     const result = await saveJournalWithTime("maker", input);
     expect(result.claimStatus).toBe("claimed");
@@ -128,7 +148,7 @@ describe("journal time claims", () => {
   });
 
   test("a name that isn't on the account claims nothing and says so", async () => {
-    project = { id: "p1", hackatimeProjects: ["apex.fallout"] };
+    project = { id: "p1", hackatimeProjects: ["apex.fallout"], unclaimedSeconds: 0, updateCalls: [] };
     total = new Map([["apex.legend", 3600]]);
     const result = await saveJournalWithTime("maker", input);
     expect(result.claimStatus).toBe("unknown-projects");
@@ -137,12 +157,40 @@ describe("journal time claims", () => {
   });
 
   test("one bad name does not block the projects that do exist", async () => {
-    project = { id: "p1", hackatimeProjects: ["embassy", "typo"] };
+    project = { id: "p1", hackatimeProjects: ["embassy", "typo"], unclaimedSeconds: 0, updateCalls: [] };
     total = new Map([["embassy", 3600]]);
     const result = await saveJournalWithTime("maker", input);
     expect(result.claimStatus).toBe("unknown-projects");
     expect(result.missingProjects).toEqual(["typo"]);
     expect(result.capturedSeconds).toBeNull();
+  });
+
+  test("time earned while the link was dead is claimed by the next entry", async () => {
+    project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 1800, updateCalls: [] };
+    total = new Map([["embassy", 5400]]);
+    const result = await saveJournalWithTime("maker", input);
+    // 5400 total, 1800 already waiting: the entry ends up owning all of it, and
+    // the sum across the project stays 5400 rather than counting the bucket twice.
+    expect(result.capturedSeconds).toBe(5400);
+    expect(result.claimStatus).toBe("claimed");
+  });
+
+  test("the backlog bucket is drained, never claimed twice", async () => {
+    project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 1800, updateCalls: [] };
+    total = new Map([["embassy", 5400]]);
+    await saveJournalWithTime("maker", input);
+    expect(project!.unclaimedSeconds).toBe(0);
+    expect(project!.updateCalls).toEqual([{ unclaimedSeconds: 0 }]);
+  });
+
+  test("an expired link claims nothing and says the link expired", async () => {
+    project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 900, updateCalls: [] };
+    readKind = "expired";
+    const result = await saveJournalWithTime("maker", input);
+    expect(result.claimStatus).toBe("expired");
+    expect(result.capturedSeconds).toBeNull();
+    // The backlog stays put rather than being burned on a read that failed.
+    expect(project!.unclaimedSeconds).toBe(900);
   });
 
   test("claimed total is the sum of every measured entry", async () => {

@@ -9,6 +9,7 @@ export type ProjectRow = {
   githubUrl: string | null;
   demoUrl: string | null;
   hackatimeProjects: string[];
+  unclaimedSeconds: number;
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
   track: string;
@@ -36,7 +37,7 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
   // it grows as entries are written.
   const journaledSeconds = p.journalEntries.reduce(
     (sum, e) => sum + (e.capturedSeconds ?? 0),
-    0,
+    p.unclaimedSeconds,
   );
   const trackedHours = journaledSeconds > 0
     ? Math.round((journaledSeconds / 3600) * 100) / 100

@@ -46,6 +46,7 @@ describe("an approved project's build log is closed", () => {
       aiDeclaration: null,
       thumbnailUrl: null,
       track: "software",
+      unclaimedSeconds: 0,
       journalEntries: [],
       submissions: [
         {

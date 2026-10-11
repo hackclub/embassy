@@ -22,6 +22,7 @@ function row(overrides: Partial<ProjectRow> = {}): ProjectRow {
     aiDeclaration: null,
     thumbnailUrl: null,
     track: "software",
+    unclaimedSeconds: 0,
     journalEntries: [],
     submissions: [],
     ...overrides,
