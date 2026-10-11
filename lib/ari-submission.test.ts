@@ -15,6 +15,7 @@ const row = {
   user: { email: "maker@example.test", name: "Maker", slackId: "U_TEST", hackatimeUid: "new-uid" },
   project: { title: "Renamed", description: "Changed", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", thumbnailUrl: "https://example.test/image" as string | null, hackatimeProjects: ["renamed-project"], aiDeclaration: null,
     journalEntries: [] as Array<Record<string, unknown>>,
+    unclaimedSeconds: 0 as number,
   },
 };
 type Input = { where: { id: string; ariSubmissionId?: null; status?: string }; data: Partial<typeof row> };
@@ -103,6 +104,17 @@ test("reviewers receive the program hours Hackatime reported", async () => {
   const meta = payload?.meta as Record<string, unknown>;
   expect(meta).not.toHaveProperty("lapse_links");
   expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
+});
+test("swept time that belongs to no journal still reaches Ari as time", async () => {
+  row.project.unclaimedSeconds = 1800;
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  const journals = payload?.journals as Array<{ minutes: number }>;
+  // Without this the per-journal minutes would not add up to program_hours.
+  const journalMinutes = (row.project.journalEntries as Array<{ capturedSeconds?: number }>)
+    .reduce((s, e) => s + Math.round((e.capturedSeconds ?? 0) / 60), 0);
+  expect(journals.reduce((s, j) => s + j.minutes, 0)).toBe(
+    Math.round(1800 / 60) + journalMinutes,
+  );
 });
 test("a ship withdrawn in Ari is sent fresh, not as a correction", async () => {
   row.ariSubmissionId = "ari-old"; row.ariPhase = "review";

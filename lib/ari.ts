@@ -113,6 +113,7 @@ export async function sendSubmissionToAri(
           aiDeclaration: true,
           flaggedAt: true,
           flaggedReason: true,
+          unclaimedSeconds: true,
           journalEntries: {
             orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
             take: ARI_JOURNAL_QUERY_WINDOW,
@@ -200,7 +201,7 @@ export async function sendSubmissionToAri(
 
   const programHours =
     submission.hackatimeHours && submission.hackatimeHours > 0
-      ? Math.min(1000, Math.round(submission.hackatimeHours * 10) / 10)
+      ? Math.min(1000, Math.round(submission.hackatimeHours * 100) / 100)
       : undefined;
 
   const journalResult = buildAriJournals(project.journalEntries ?? [], {
@@ -208,6 +209,19 @@ export async function sendSubmissionToAri(
     userId: submission.userId,
   });
   const journalNote = skippedSummary(journalResult);
+
+  // Time swept into the project's unclaimed bucket counts toward
+  // hackatimeHours but belongs to no journal, so without this the per-journal
+  // times would not add up to the total Ari is shown.
+  const unclaimedMinutes = Math.round((project.unclaimedSeconds ?? 0) / 60);
+  if (unclaimedMinutes > 0) {
+    journalResult.journals.push({
+      at: new Date(),
+      minutes: unclaimedMinutes,
+      text: "Time worked before this build log was linked. No entry was written for it, but it was tracked.",
+      markdown: "Time worked before this build log was linked. No entry was written for it, but it was tracked.",
+    });
+  }
 
   const omittedHackatimeProjects =
     submission.hackatimeSourceProjects.length - ARI_MAX_HACKATIME_PROJECTS;
