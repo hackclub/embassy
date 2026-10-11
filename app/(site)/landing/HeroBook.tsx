@@ -53,6 +53,7 @@ export default function HeroBook() {
   const leafRRef = useRef<HTMLDivElement>(null);
   const coverLeafRef = useRef<HTMLButtonElement>(null);
   const closedSpreadRef = useRef<HTMLDivElement>(null);
+  const closedSceneRef = useRef<HTMLDivElement>(null);
   const closedBackRef = useRef<HTMLDivElement>(null);
   const closedLeftRef = useRef<HTMLDivElement>(null);
   const closedRightRef = useRef<HTMLDivElement>(null);
@@ -267,6 +268,7 @@ export default function HeroBook() {
     });
     const leaf = coverLeafRef.current;
     const spreadEl = closedSpreadRef.current;
+    const sceneEl = closedSceneRef.current;
     const backEl = closedBackRef.current;
     const leftPage = closedLeftRef.current;
     const rightPage = closedRightRef.current;
@@ -309,12 +311,12 @@ export default function HeroBook() {
         ],
         { duration: 750, easing: "ease-in-out", fill: "forwards" },
       ),
-      // The staged pages fade away together as the cover swings shut over
-      // them; the backing fades on the same beat so it is never exposed.
+      // Left page vanishes immediately as the cover lifts off it; the right
+      // page stays until the cover swings shut over it, then fades with the
+      // backing so nothing is ever exposed.
       leftPage.animate([{ opacity: "1" }, { opacity: "0" }], {
-        duration: 400,
-        delay: 350,
-        easing: "ease-in-out",
+        duration: 200,
+        easing: "ease-out",
         fill: "both",
       }),
       backEl.animate(
@@ -344,16 +346,27 @@ export default function HeroBook() {
         },
       ),
     ];
+    // Kill the book shadow the instant the close starts so the shrinking
+    // book never sits on a full-spread shadow; it comes back when the cover
+    // lands. Plain style swap, no transition: instant cut both ways.
+    const scene: HTMLDivElement | null =
+      sceneEl ??
+      (leaf.closest(".embassy-book3d__scene") as HTMLDivElement | null);
+    if (scene) {
+      scene.style.filter = "none";
+    }
     const [leafAnim] = anims;
     if (!leafAnim) {
       flippingRef.current = false;
       return;
     }
     leafAnim.onfinish = () => {
+      if (scene) scene.style.filter = "";
       anims.forEach((anim) => anim?.cancel());
       flippingRef.current = false;
     };
     leafAnim.oncancel = () => {
+      if (scene) scene.style.filter = "";
       flippingRef.current = false;
     };
   };
@@ -485,7 +498,10 @@ export default function HeroBook() {
         title={closed ? undefined : "Click a side to turn the page"}
       >
         {closed || !current ? (
-          <div className="embassy-book3d__scene embassy-book3d__scene--closed">
+          <div
+            ref={closedSceneRef}
+            className="embassy-book3d__scene embassy-book3d__scene--closed"
+          >
             <div
               ref={closedSpreadRef}
               className="embassy-book3d__closedspread"
