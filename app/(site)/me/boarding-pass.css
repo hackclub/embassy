@@ -8,6 +8,9 @@
   grid-template-columns: minmax(0, 1fr) 76px;
   min-width: 0;
   color: var(--ticket-text);
+  /* A drag across the card selected its text, and the selection highlight read
+     as a coloured border. The whole card is a button, so text is not the point. */
+  user-select: none;
   isolation: isolate;
 }
 .boarding-main {
@@ -74,22 +77,12 @@
   overflow-wrap: anywhere;
 }
 .boarding-tracked {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
   margin-top: 10px;
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.8125rem;
-  line-height: 1.5;
-}
-.boarding-tracked-time {
   font-weight: 700;
+  line-height: 1.5;
   color: var(--ticket-text);
-}
-.boarding-tracked-label {
-  font-weight: 400;
-  color: var(--ticket-muted);
 }
 
 .boarding-submitted {

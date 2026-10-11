@@ -201,17 +201,12 @@ export default function ProjectCard({ project, justCreated = false }: { project:
           )}
           <h3 className="boarding-title">{project.title}</h3>
           <p className="boarding-description">{blurb || "No description yet."}</p>
-          {tracked && (
-            <p className="boarding-tracked">
-              <span className="boarding-tracked-time">{tracked}</span>{" "}
-              <span className="boarding-tracked-label">tracked on Hackatime</span>
-            </p>
-          )}
           {gh && (
             <p className="boarding-repo">
               {gh.owner}/{gh.repo}
             </p>
           )}
+          {tracked && <p className="boarding-tracked">{tracked}</p>}
           </div>
         <div className="boarding-links">
           <span className="boarding-label">Open build log ↗</span>
@@ -460,21 +455,6 @@ export default function ProjectCard({ project, justCreated = false }: { project:
                     )}
                   </section>
                   <section className="jrnl-sheet" aria-label="Journal writer">
-                    <div className="jrnl-meta">
-                      <div className="jrnl-tabs" role="tablist" aria-label="Writer view">
-                        {(["write"] as const).map((t) => (
-                          <button
-                            key={t}
-                            type="button"
-                            role="tab"
-                            aria-selected
-                            className="jrnl-tab jrnl-tab--on"
-                          >
-                            Write journal
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                     {project.journalClosed ? (
                       <p className="jrnl-empty">
                         This project was approved, so its build log is closed. The

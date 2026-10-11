@@ -499,9 +499,24 @@ describe("the tracked hours", () => {
     expect(html).not.toMatch(/>8</);
   });
 
-  it("says what the figure is, so it cannot be read as the approved one", () => {
-    expect(tracked(card(project({ hackatimeHours: 10.7 })))).toContain(
-      "tracked on Hackatime",
+  it("is only the figure, with nothing around it", () => {
+    const html = renderHours({ hackatimeHours: 10.7 });
+    expect(tracked(html)).toBe('<p class="boarding-tracked">10h 42m</p>');
+  });
+
+  it("sits under the repo name when the repo is known", () => {
+    const html = renderHours({
+      hackatimeHours: 10.7,
+      github: {
+        owner: "hackclub",
+        repo: "kyoumi",
+        description: null,
+        isPrivate: false,
+        htmlUrl: "https://github.com/hackclub/kyoumi",
+      },
+    });
+    expect(html.indexOf('class="boarding-repo"')).toBeLessThan(
+      html.indexOf('class="boarding-tracked"'),
     );
   });
 
