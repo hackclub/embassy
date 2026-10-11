@@ -4261,28 +4261,6 @@ body.menu-open .mobile-menu-btn {
   line-height: 1.4;
 }
 
-.embassy-hero__byline {
-  color: var(--govuk-grey-4);
-  max-width: 620px;
-  font-family: var(--font-departure), "Departure Mono", monospace;
-  margin: 12px 0 0;
-  font-size: clamp(0.95rem, 1.4vw, 1.15rem);
-  line-height: 1.5;
-}
-
-.embassy-hero__byline a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--govuk-green);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-}
-
-.embassy-hero__byline a:hover {
-  text-decoration-thickness: 3px;
-  text-decoration-color: var(--govuk-green);
-}
-
 /* Footer credit links use the site green underline, not yellow. */
 .ft-madewith .ft-textlink {
   text-decoration: underline;
@@ -5317,12 +5295,6 @@ body.menu-open .mobile-menu-btn {
 }
 .dark .embassy-hero__intro {
   color: rgba(244, 242, 255, 0.85);
-}
-.dark .embassy-hero__byline {
-  color: #a7a5c7;
-}
-.dark .embassy-hero__byline a {
-  text-decoration-color: #4ade80;
 }
 
 /* Sections: every variant is flat #fff in light mode, flat navy in dark */
