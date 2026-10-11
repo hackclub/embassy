@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { fetchTrackedTime, getLinkedAccount } from "@/lib/hackatime";
+import { readTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
 import {
   lockSubmissionUser,
@@ -11,7 +11,9 @@ export type JournalClaimStatus =
   | "nothing-new"
   | "no-project"
   | "unlinked"
-  | "unavailable";
+  | "unavailable"
+  | "expired"
+  | "unknown-projects";
 
 export type JournalSaveInput = {
   projectId: string;
@@ -25,10 +27,12 @@ export type JournalSaveResult = {
   id: string;
   capturedSeconds: number | null;
   claimStatus: JournalClaimStatus;
+  missingProjects: string[];
 };
 
 type TotalRead =
-  | { kind: "ok"; seconds: number }
+  | { kind: "ok"; seconds: number; missing: string[] }
+  | { kind: "expired" }
   | { kind: "unlinked" }
   | { kind: "unavailable" };
 
@@ -39,13 +43,16 @@ async function readProjectTotal(
   const linked = await getLinkedAccount(userId);
   if (!linked) return { kind: "unlinked" };
   if (hackatimeProjects.length === 0) return { kind: "unavailable" };
-  const tracked = await fetchTrackedTime(linked.accessToken, hackatimeProjects, YSWS_START_DATE);
-  if (!tracked) return { kind: "unavailable" };
-  const seconds = hackatimeProjects.reduce((sum, name) => sum + (tracked.get(name) ?? 0), 0);
-  if (!Number.isFinite(seconds) || seconds < 0) {
-    return { kind: "unavailable" };
-  }
-  return { kind: "ok", seconds };
+  const read = await readTrackedTime(
+    linked.accessToken,
+    hackatimeProjects,
+    YSWS_START_DATE,
+  );
+  if (read.kind === "expired") return { kind: "expired" };
+  if (read.kind === "unavailable") return { kind: "unavailable" };
+  const seconds = [...read.seconds.values()].reduce((sum, n) => sum + n, 0);
+  if (!Number.isFinite(seconds) || seconds < 0) return { kind: "unavailable" };
+  return { kind: "ok", seconds, missing: read.missing };
 }
 
 export async function saveJournalWithTime(
@@ -73,12 +80,18 @@ export async function saveJournalWithTime(
 
       let capturedSeconds: number | null = null;
       let claimStatus: JournalClaimStatus;
+      let missingProjects: string[] = [];
       if (project.hackatimeProjects.length === 0) {
         claimStatus = "no-project";
       } else if (read.kind === "unlinked") {
         claimStatus = "unlinked";
+      } else if (read.kind === "expired") {
+        claimStatus = "expired";
       } else if (read.kind === "unavailable") {
         claimStatus = "unavailable";
+      } else if (read.missing.length > 0) {
+        missingProjects = read.missing;
+        claimStatus = "unknown-projects";
       } else {
         const delta = Math.max(0, Math.floor(read.seconds - alreadyClaimed));
         capturedSeconds = delta;
@@ -96,7 +109,12 @@ export async function saveJournalWithTime(
           capturedSeconds,
         },
       });
-      return { id: entry.id, capturedSeconds, claimStatus };
+      return {
+        id: entry.id,
+        capturedSeconds,
+        claimStatus,
+        missingProjects,
+      };
     },
     { isolationLevel: "ReadCommitted" },
   );

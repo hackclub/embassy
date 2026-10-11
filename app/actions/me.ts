@@ -489,7 +489,11 @@ async function createJournalData(formData: FormData) {
   } as const;
 }
 
-function claimMessage(capturedSeconds: number | null, status: JournalClaimStatus): string {
+function claimMessage(
+  capturedSeconds: number | null,
+  status: JournalClaimStatus,
+  missingProjects: string[] = [],
+): string {
   switch (status) {
     case "claimed": {
       const minutes = Math.floor((capturedSeconds ?? 0) / 60);
@@ -505,6 +509,10 @@ function claimMessage(capturedSeconds: number | null, status: JournalClaimStatus
       return "link Hackatime to start claiming tracked time.";
     case "unavailable":
       return "Hackatime couldn't be read, so nothing was claimed. Your next entry picks it up.";
+    case "expired":
+      return "your Hackatime link has expired, so nothing was claimed. Re-link Hackatime, then your next entry picks it up.";
+    case "unknown-projects":
+      return `${missingProjects.join(", ")} isn't on your Hackatime account, so nothing was claimed. Fix the linked name, then your next entry picks it up.`;
   }
 }
 
@@ -536,7 +544,7 @@ export async function createJournalAction(
   // worse than one that costs a recompute.
   revalidateTag(LEADERBOARD_TAG, { expire: 0 });
   return {
-    ok: `Journal saved · ${claimMessage(entry.capturedSeconds, entry.claimStatus)}`,
+    ok: `Journal saved · ${claimMessage(entry.capturedSeconds, entry.claimStatus, entry.missingProjects)}`,
     savedId: entry.id,
   };
 }

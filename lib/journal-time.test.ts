@@ -30,7 +30,12 @@ const db = {
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 mock.module("@/lib/hackatime", () => ({
   getLinkedAccount: async () => linked,
-  fetchTrackedTime: async () => total,
+  readTrackedTime: async (_token: string, names: string[]) => {
+    const secs = total;
+    if (secs === null) return { kind: "unavailable" as const };
+    const missing = names.filter((n) => !secs.has(n));
+    return { kind: "ok" as const, seconds: secs, missing };
+  },
 }));
 
 const { claimedSecondsForProject, saveJournalWithTime } = await import("./journal-time");
@@ -120,6 +125,24 @@ describe("journal time claims", () => {
     project = null;
     await expect(saveJournalWithTime("maker", input)).rejects.toThrow("Project not found.");
     expect(created).toHaveLength(0);
+  });
+
+  test("a name that isn't on the account claims nothing and says so", async () => {
+    project = { id: "p1", hackatimeProjects: ["apex.fallout"] };
+    total = new Map([["apex.legend", 3600]]);
+    const result = await saveJournalWithTime("maker", input);
+    expect(result.claimStatus).toBe("unknown-projects");
+    expect(result.missingProjects).toEqual(["apex.fallout"]);
+    expect(result.capturedSeconds).toBeNull();
+  });
+
+  test("one bad name does not block the projects that do exist", async () => {
+    project = { id: "p1", hackatimeProjects: ["embassy", "typo"] };
+    total = new Map([["embassy", 3600]]);
+    const result = await saveJournalWithTime("maker", input);
+    expect(result.claimStatus).toBe("unknown-projects");
+    expect(result.missingProjects).toEqual(["typo"]);
+    expect(result.capturedSeconds).toBeNull();
   });
 
   test("claimed total is the sum of every measured entry", async () => {

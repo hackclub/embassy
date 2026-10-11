@@ -250,11 +250,21 @@ export async function fetchProjects(token: string): Promise<string[] | null> {
   }
 }
 
-export async function fetchTrackedTime(
+export type HackatimeRead =
+  | { kind: "ok"; seconds: Map<string, number>; missing: string[] }
+  | { kind: "expired" }
+  | { kind: "unavailable" };
+
+/**
+ * A name that isn't on the account is reported as missing rather than as zero
+ * time: telling a maker they have no tracked time when their project name is
+ * simply wrong sends them off hunting for hours they did work.
+ */
+export async function readTrackedTime(
   token: string,
   hackatimeProjects: string[],
   startDate?: string,
-): Promise<Map<string, number> | null> {
+): Promise<HackatimeRead> {
   try {
     const url = new URL(HACKATIME.projectsUrl);
     if (startDate) url.searchParams.set("start", startDate);
@@ -263,7 +273,8 @@ export async function fetchTrackedTime(
       cache: "no-store",
     });
 
-    if (!res.ok) return null;
+    if (res.status === 401 || res.status === 403) return { kind: "expired" };
+    if (!res.ok) return { kind: "unavailable" };
     const data = (await res.json()) as {
       projects?: Array<{
         name?: unknown;
@@ -271,22 +282,33 @@ export async function fetchTrackedTime(
         total_seconds?: unknown;
       }>;
     };
-    if (!Array.isArray(data.projects)) return null;
+    if (!Array.isArray(data.projects)) return { kind: "unavailable" };
 
     const hrs = new Map<string, number>();
+    const missing: string[] = [];
 
     hackatimeProjects.forEach((n: string) => {
       const project = data.projects?.find(
         (p) =>
           !p.archived && p.name === n && typeof p.total_seconds === "number",
       );
-      hrs.set(n, (project?.total_seconds as number) ?? 0);
+      if (project) hrs.set(n, project.total_seconds as number);
+      else missing.push(n);
     });
 
-    return hrs;
+    return { kind: "ok", seconds: hrs, missing };
   } catch {
-    return null;
+    return { kind: "unavailable" };
   }
+}
+
+export async function fetchTrackedTime(
+  token: string,
+  hackatimeProjects: string[],
+  startDate?: string,
+): Promise<Map<string, number> | null> {
+  const read = await readTrackedTime(token, hackatimeProjects, startDate);
+  return read.kind === "ok" ? read.seconds : null;
 }
 
 export type HackatimeProjectRange = { first: string; last: string };
