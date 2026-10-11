@@ -909,3 +909,40 @@
   .rw-btn, .rw-chip, .rw-arrow, .rw-card, .rw-process__row { transition: none; }
   .rw-btn:hover, .rw-card:hover, .rw-process__row:hover { transform: none; }
 }
+
+/* ---- Footer dark mode (landing page only) ----
+   `.dark` is only ever set on `/` (see the pre-paint script in
+   app/layout.tsx), so these rules only affect the landing footer. */
+.dark .ft {
+  background: #232845;
+  color: #f4f2ff;
+}
+.dark .ft--grid {
+  background-color: #232845;
+  background-image:
+    linear-gradient(to right, rgba(244, 242, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 242, 255, 0.08) 1px, transparent 1px);
+}
+.dark .ft-links {
+  border-top-color: rgba(244, 242, 255, 0.22);
+}
+.dark .ft-madewith,
+.dark .ft-nonprofit,
+.dark .ft-heading,
+.dark .ft-link,
+.dark .ft-textlink {
+  color: #f4f2ff;
+}
+.dark .ft-credit {
+  color: #a7a5c7;
+}
+.dark .ft-credit a {
+  color: #f4f2ff;
+}
+.dark .ft-bottom {
+  border-top-color: rgba(244, 242, 255, 0.22);
+}
+.dark .ft :is(a, button, [tabindex]):focus-visible {
+  outline-color: #ffd21f;
+  box-shadow: 0 0 0 1px #f4f2ff;
+}

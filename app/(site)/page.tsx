@@ -5,6 +5,7 @@ import StampButton from "./landing/StampButton";
 import PhotoFan from "./landing/PhotoFan";
 import LandingFaq from "./landing/LandingFaq";
 import KonamiEgg from "./landing/KonamiEgg";
+import ThemeToggle from "../components/ThemeToggle";
 
 const MVP_GUIDE_URL = "https://en.wikipedia.org/wiki/Minimum_viable_product";
 const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup";
@@ -287,6 +288,7 @@ const faqs: { question: string; answer: ReactNode }[] = [
 export default function Home() {
   return (
     <div className="embassy-home">
+      <ThemeToggle />
       <div className="embassy-grain" aria-hidden="true" />
       <header className="embassy-hero" id="top">
         <div className="embassy-hero__content">

@@ -4474,3 +4474,190 @@ body.menu-open .mobile-menu-btn {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   EMBASSY LANDING DARK MODE (`/`)
+   `.dark` is set on <html> by the pre-paint script in app/layout.tsx (stored
+   override, else the OS preference) and flipped by ThemeToggle. Only the
+   landing page opts in — the script only applies the class on `/` and the
+   toggle only renders there — so every rule below stays scoped to
+   .embassy-home (and the landing footer link override) and cannot leak onto
+   light-only pages. Paper surfaces (passport pages, photo prints, konami
+   card, stamp sticker) deliberately stay paper: lit paper on a dark desk.
+   ========================================================================== */
+
+.dark {
+  color-scheme: dark;
+}
+
+/* Rubber-band overscroll past the page edge. Scoped in practice: `.dark`
+   is only ever set on `/`. */
+.dark body {
+  background: #232845;
+}
+
+.dark .embassy-home {
+  background-color: #232845;
+  color: #f4f2ff;
+}
+
+/* Fixed full-page overlays */
+.dark .embassy-grain {
+  mix-blend-mode: screen;
+  opacity: 0.12;
+}
+.dark .embassy-grid {
+  --embassy-grid-line: rgba(244, 242, 255, 0.09);
+}
+
+/* Hero */
+.dark .embassy-hero {
+  background: transparent;
+  color: #f4f2ff;
+}
+.dark .embassy-hero:before {
+  background-image: linear-gradient(rgba(244, 242, 255, 0.09) 1px, #0000 1px),
+    linear-gradient(90deg, rgba(244, 242, 255, 0.09) 1px, #0000 1px);
+}
+.dark .embassy-hero h1 {
+  color: #f4f2ff;
+  text-shadow: 4px 4px rgba(0, 0, 0, 0.55);
+}
+.dark .embassy-hero__intro {
+  color: rgba(244, 242, 255, 0.85);
+}
+.dark .embassy-hero__byline {
+  color: #a7a5c7;
+}
+.dark .embassy-hero__byline a {
+  text-decoration-color: #4ade80;
+}
+
+/* Sections: every variant is flat #fff in light mode, flat navy in dark */
+.dark .embassy-section,
+.dark .embassy-section--cream,
+.dark .embassy-section--ink,
+.dark .embassy-section--yellow,
+.dark .embassy-section--lavender,
+.dark .embassy-section--white,
+.dark .embassy-photos,
+.dark .embassy-section#how {
+  color: #f4f2ff;
+  background: #232845;
+}
+.dark .embassy-section h2 span,
+.dark .embassy-photos__heading span {
+  color: #4ade80;
+}
+.dark .embassy-section p,
+.dark .embassy-step p,
+.dark .embassy-faq__inner p {
+  color: rgba(244, 242, 255, 0.82);
+}
+.dark .embassy-step__number {
+  background: #f4f2ff;
+  color: #17152f;
+  box-shadow: 3px 3px rgba(0, 0, 0, 0.55);
+}
+.dark .embassy-faq__num {
+  color: #4ade80;
+}
+
+/* Passport book: pages stay paper, the scene shadow deepens for the dark
+   ground (which is lifted a step lighter than the ink cover so the closed
+   passport reads as an object, not a hole). */
+.dark .embassy-book3d__scene,
+.dark .embassy-book3d__scene--closed {
+  filter: drop-shadow(18px 25px rgba(0, 0, 0, 0.6));
+}
+
+/* Photo prints stay pastel; only the hard shadow deepens */
+.dark .embassy-photo__frame {
+  box-shadow: 6px 6px rgba(0, 0, 0, 0.55);
+}
+
+/* Swag tiles: shadow deepens, tooltips gain a paper edge on the dark ground */
+.dark .embassy-item img {
+  filter: drop-shadow(6px 8px rgba(0, 0, 0, 0.55));
+}
+.dark .embassy-item__tip {
+  border-color: #f4f2ff;
+}
+
+/* (?) popups keep their ink fill; the edge goes paper so they read on navy */
+.dark .embassy-whatis__trigger {
+  border-color: rgba(244, 242, 255, 0.55);
+}
+.dark .embassy-whatis__trigger:hover,
+.dark .embassy-whatis:focus-within .embassy-whatis__trigger {
+  background: #f4f2ff;
+  color: #17152f;
+  border-color: #f4f2ff;
+}
+.dark .embassy-whatis__popup {
+  border-color: #f4f2ff;
+}
+
+/* Green focus rings are near-invisible on navy; lighten them in dark mode */
+.dark .embassy-home a:focus-visible,
+.dark .embassy-faq__trigger:focus-visible,
+.dark .embassy-book3d__coverleaf:focus-visible {
+  outline-color: #4ade80;
+}
+
+/* Footer credit links use the site green underline, not yellow. */
+.dark .ft-madewith .ft-textlink {
+  text-decoration-color: #4ade80;
+}
+.dark .ft-madewith .ft-textlink:hover {
+  text-decoration-color: #4ade80;
+}
+
+/* ---- Floating theme toggle ---- */
+.embassy-theme-toggle {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 100;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: #fffdf4;
+  color: #17152f;
+  border: 3px solid #17152f;
+  box-shadow: 4px 4px rgba(23, 21, 47, 0.25);
+  cursor: pointer;
+  padding: 0;
+}
+.embassy-theme-toggle:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px rgba(23, 21, 47, 0.3);
+}
+.embassy-theme-toggle:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 rgba(23, 21, 47, 0.3);
+}
+.embassy-theme-toggle:focus-visible {
+  outline: 3px solid var(--embassy-purple);
+  outline-offset: 2px;
+}
+.dark .embassy-theme-toggle {
+  background: #17152f;
+  color: #ffee55;
+  border-color: #f4f2ff;
+  box-shadow: 4px 4px rgba(0, 0, 0, 0.6);
+}
+.dark .embassy-theme-toggle:hover {
+  box-shadow: 5px 5px rgba(0, 0, 0, 0.65);
+}
+.dark .embassy-theme-toggle:focus-visible {
+  outline-color: #4ade80;
+}
+@media (prefers-reduced-motion: reduce) {
+  .embassy-theme-toggle,
+  .embassy-theme-toggle:hover,
+  .embassy-theme-toggle:active {
+    transform: none;
+  }
+}

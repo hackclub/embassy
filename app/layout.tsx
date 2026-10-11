@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
+import { headers } from "next/headers";
 import { Inter, Geist } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -125,6 +126,12 @@ export const viewport: Viewport = {
   themeColor: "#0b0c0c",
 };
 
+// Runs before first paint so the landing page never flashes the wrong theme.
+// Scoped to `/`: only the landing page supports dark mode, so other routes
+// must never carry `.dark` (their styles are light-only). The toggle in
+// app/components/ThemeToggle.tsx owns the class after hydration.
+const THEME_INIT_SCRIPT = `try{if(location.pathname==="/"){var t=null;try{t=localStorage.getItem("embassy-theme")}catch(e){}if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}}catch(e){}`;
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -133,13 +140,19 @@ export default async function RootLayout({
   // Nonces are request-specific: a prerendered shell cannot carry the proxy's
   // nonce. This opts every page into dynamic rendering (no static/ISR cache).
   await connection();
+  // Forwarded by proxy.ts; the enforced CSP only runs scripts with this nonce.
+  // Without it the theme script above is blocked and the page falls back to
+  // light until the toggle mounts — never a break, just a possible flash.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, departureMono.variable, "font-sans", geist.variable)}
     >
       <body className="min-h-full flex flex-col bg-govuk-white text-govuk-text">
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {children}
       </body>
     </html>
