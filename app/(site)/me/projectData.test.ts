@@ -37,10 +37,14 @@ describe("journaled hours", () => {
     expect(data.hackatimeHours).toBe(1.5);
   });
 
-  test("no captured seconds means no hours at all", () => {
-    expect(toProjectCardData(row()).hackatimeHours).toBeNull();
-    expect(toProjectCardData(row({ journalEntries: [entry(null)] })).hackatimeHours).toBeNull();
-    expect(toProjectCardData(row({ journalEntries: [entry(0)] })).hackatimeHours).toBeNull();
+  test("a linked project with nothing claimed reads as zero, not as nothing", () => {
+    expect(toProjectCardData(row()).hackatimeHours).toBe(0);
+    expect(toProjectCardData(row({ journalEntries: [entry(null)] })).hackatimeHours).toBe(0);
+    expect(toProjectCardData(row({ journalEntries: [entry(0)] })).hackatimeHours).toBe(0);
+  });
+
+  test("a project with no Hackatime link has no hours to report", () => {
+    expect(toProjectCardData(row({ hackatimeProjects: [] })).hackatimeHours).toBeNull();
   });
 
   test("a submitted project keeps the value recorded at submit time", () => {

@@ -530,8 +530,12 @@ describe("the tracked hours", () => {
     expect(tracked(card(project({ hackatimeHours: 8.99 })))).toContain(">8h 59m<");
   });
 
+  it("shows 0h rather than nothing, so an empty card never looks broken", () => {
+    expect(tracked(card(project({ hackatimeHours: 0 })))).toContain(">0h<");
+  });
+
   it("renders nothing when the hours are unknown", () => {
-    for (const hours of [null, 0, -2, Number.NaN]) {
+    for (const hours of [null, Number.NaN]) {
       const html = card(project({ hackatimeHours: hours }));
       expect(tracked(html)).toBeUndefined();
       expect(html).not.toContain("0h");

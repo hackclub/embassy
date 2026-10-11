@@ -56,7 +56,8 @@ export type ProjectCardData = {
 type Dialog = "journal" | "edit" | "submit" | null;
 
 export function formatTrackedHours(hours: number | null): string | null {
-  if (hours === null || !Number.isFinite(hours) || hours <= 0) return null;
+  if (hours === null || !Number.isFinite(hours)) return null;
+  if (hours <= 0) return "0h";
   const whole = Math.floor(hours);
   const minutes = Math.round((hours - whole) * 60);
   if (minutes === 60) return `${whole + 1}h`;

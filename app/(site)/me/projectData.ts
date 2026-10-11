@@ -39,7 +39,10 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
     (sum, e) => sum + (e.capturedSeconds ?? 0),
     p.unclaimedSeconds,
   );
-  const trackedHours = journaledSeconds > 0
+  // A linked project with nothing claimed yet still reads as zero, not as
+// nothing at all: an empty slot reads as a broken card, and "0h" is the true
+// figure. Only a project with no Hackatime link has no hours to report.
+const trackedHours = p.hackatimeProjects.length > 0
     ? Math.round((journaledSeconds / 3600) * 100) / 100
     : null;
   return {
