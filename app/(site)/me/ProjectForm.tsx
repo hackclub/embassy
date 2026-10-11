@@ -63,16 +63,22 @@ export default function ProjectForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [hackatimeProjects, setHackatimeProjects] = useState<string[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [hackatimeReadable, setHackatimeReadable] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/hackatime/projects")
       .then((res) => (res.ok ? res.json() : Promise.resolve({ projects: [] })))
-      .then((data: { projects?: string[] }) => {
-        if (cancelled) return;
-        setHackatimeProjects(data.projects ?? []);
+      .then(
+        (data: { projects?: string[]; linked?: boolean; unreadable?: boolean }) => {
+          if (cancelled) return;
+          setHackatimeProjects(data.projects ?? []);
+          setHackatimeReadable(!data.unreadable && data.linked !== false);
+        },
+      )
+      .catch(() => {
+        if (!cancelled) setHackatimeReadable(false);
       })
-      .catch(() => undefined)
       .finally(() => {
         if (!cancelled) setLoadingProjects(false);
       });
@@ -119,9 +125,13 @@ export default function ProjectForm({
     };
   }, [pickerOpen]);
 
-  const options = [
-    ...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean)),
-  ].sort((a, b) => a.localeCompare(b));
+  // A stale saved name must not keep the picker alive: when Hackatime returns
+// nothing there is nothing to pick from, and the maker needs to be told why.
+const options = hackatimeReadable
+    ? [...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b),
+      )
+    : [];
 
   const MAX_HACKATIME_PROJECTS = 10;
   const atLimit = linkedHackatime.length >= MAX_HACKATIME_PROJECTS;
@@ -288,6 +298,11 @@ export default function ProjectForm({
               >
                 Link Hackatime
               </a>
+            )}
+            {hackatimeReadable && linkedHackatime.length > 0 && (
+              <p className={hintCls}>
+                Re-link Hackatime to pick a project that is on your account.
+              </p>
             )}
           </div>
         )}
