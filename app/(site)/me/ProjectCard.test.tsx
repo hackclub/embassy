@@ -32,6 +32,7 @@ function project(over: Partial<ProjectCardData> = {}): ProjectCardData {
     unifiedError: null,
     journalClosed: false,
     journalEntries: [],
+    track: "software",
     ...over,
   };
 }

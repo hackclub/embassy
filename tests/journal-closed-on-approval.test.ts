@@ -45,6 +45,7 @@ describe("an approved project's build log is closed", () => {
       hackatimeProjects: [],
       aiDeclaration: null,
       thumbnailUrl: null,
+      track: "software",
       journalEntries: [],
       submissions: [
         {
@@ -91,6 +92,7 @@ function emptyCard(): ProjectCardData {
     hackatimeProjects: [],
     aiDeclaration: null,
     thumbnailUrl: null,
+    track: "software",
     submissionStatus: "ACCEPTED",
     reviewReason: null,
     hackatimeHours: null,

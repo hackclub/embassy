@@ -1,5 +1,6 @@
 import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
 import { getRepoMeta } from "@/lib/github";
+import { normalizeProjectTrack } from "@/lib/project-track";
 
 export type ProjectRow = {
   id: string;
@@ -10,6 +11,7 @@ export type ProjectRow = {
   hackatimeProjects: string[];
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
+  track: string;
   journalEntries: {
     id: string;
     title: string;
@@ -48,6 +50,7 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
     hackatimeProjects: p.hackatimeProjects,
     aiDeclaration: p.aiDeclaration,
     thumbnailUrl: p.thumbnailUrl,
+    track: normalizeProjectTrack(p.track),
     submissionStatus: p.submissions[0]?.status ?? null,
     reviewReason: p.submissions[0]?.reviewReason ?? null,
     hackatimeHours: p.submissions[0]?.hackatimeHours ?? trackedHours,

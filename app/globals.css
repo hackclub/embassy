@@ -3582,6 +3582,12 @@ body.menu-open .mobile-menu-btn {
   color: #8c1616;
   font-family: var(--font-inconsolata), monospace;
 }
+/* The Hackatime picker floats above the page, so it carries its own surface in
+   every form that hosts it. */
+.ticket-menu {
+  background: #ffffff;
+  color: #241a0e;
+}
 /* Hackatime picker: same dashed cut as the fields, dropped off the form on
    white so the options read against the card. */
 .gl-ship-form .ticket-menu {

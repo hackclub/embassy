@@ -262,6 +262,7 @@ async function createProjectData(formData: FormData) {
       hackatimeProjects: parsed.data.hackatimeProjects,
       aiDeclaration: parsed.data.aiDeclaration ?? null,
       thumbnailUrl: parsed.data.thumbnailUrl ?? null,
+      track: parsed.data.track,
     },
     // False while the picker is loading; the caller keeps the existing selection.
     hackatimeProjectsReady: hackatime.ready,

@@ -16,6 +16,7 @@ import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 import { onProjectEditRequest } from "./editIntent";
 
 import type { RepoMeta } from "@/lib/github";
+import type { ProjectTrack } from "@/lib/project-track";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -34,6 +35,7 @@ export type ProjectCardData = {
   hackatimeProjects: string[];
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
+  track: ProjectTrack;
   submissionStatus: SubmissionStatus | null;
   reviewReason: string | null;
   hackatimeHours: number | null;
@@ -371,6 +373,7 @@ export default function ProjectCard({ project, justCreated = false }: { project:
                       hackatimeProjects: project.hackatimeProjects,
                       aiDeclaration: project.aiDeclaration ?? undefined,
                       thumbnailUrl: project.thumbnailUrl,
+                      track: project.track,
                     }}
                     onSuccess={() => setDialog(null)}
                   />

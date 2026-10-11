@@ -21,6 +21,7 @@ function row(overrides: Partial<ProjectRow> = {}): ProjectRow {
     hackatimeProjects: ["kyoumi"],
     aiDeclaration: null,
     thumbnailUrl: null,
+    track: "software",
     journalEntries: [],
     submissions: [],
     ...overrides,
