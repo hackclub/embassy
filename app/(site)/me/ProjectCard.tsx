@@ -105,7 +105,7 @@ function BoardingBarcode({ seed }: { seed: string }) {
   );
 }
 
-export default function ProjectCard({ project, justCreated = false }: { project: ProjectCardData; justCreated?: boolean }) {
+export default function ProjectCard({ project, justCreated = false, submissionsOpen = true }: { project: ProjectCardData; justCreated?: boolean; submissionsOpen?: boolean }) {
   const [dialog, setDialog] = useState<Dialog>(null);
 
   useEffect(
@@ -216,7 +216,7 @@ export default function ProjectCard({ project, justCreated = false }: { project:
         </div>
         <BoardingBarcode seed={project.id} />
       </div>
-      {!submitted && (
+      {!submitted && submissionsOpen && (
         <TicketStub
           key={tearReset}
           title={project.title}

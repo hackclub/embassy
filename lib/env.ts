@@ -137,6 +137,7 @@ const envSchema = z.object({
   FEATURE_AIRTABLE: z.string().default("false"),
   FEATURE_RECIPIENT: z.string().default("true"),
   FEATURE_ARI: z.string().default("false"),
+  FEATURE_SUBMISSIONS: z.string().default("false"),
 
   ARI_PROGRAM_ID: z.string().optional(),
   ARI_SIGNING_SECRET: externalCredential("ARI_SIGNING_SECRET").optional(),

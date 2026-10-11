@@ -174,6 +174,7 @@ mock.module("@hackclub/ari", () => ({ Ari: { webhooks: { createHandler: ({ on_ev
   eventHandler = on_event;
   return async () => new Response("ok");
 } } } }));
+process.env.FEATURE_SUBMISSIONS = "true";
 const { submitProjectAction } = await import("@/app/actions/submissions");
 const ariMock = await import("@/lib/ari");
 mock.module("@/lib/ari", () => ({ ...ariMock, isAriEnabled: () => true }));

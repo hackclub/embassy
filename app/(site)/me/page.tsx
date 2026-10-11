@@ -13,6 +13,7 @@ import MessageEnvelope from "./MessageEnvelope";
 import ShipProjectPanel from "./ShipProjectPanel";
 import { collectAllNotices } from "./noticeModel";
 import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
+import { submissionsOpen } from "@/lib/submissions-open";
 
 export default async function MeHome({
   searchParams,
@@ -128,7 +129,7 @@ export default async function MeHome({
           {projectCount > 0 && (
             <div className="grid min-w-0 gap-5 lg:grid-cols-2">
               {projectCards.map((project) => (
-                <ProjectCard key={project.id} project={project} justCreated={created === project.id} />
+                <ProjectCard key={project.id} project={project} justCreated={created === project.id} submissionsOpen={submissionsOpen()} />
               ))}
             </div>
           )}

@@ -10,6 +10,7 @@ import logger from "@/lib/logger";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { fetchTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
+import { submissionsOpen, SUBMISSIONS_CLOSED_MESSAGE } from "@/lib/submissions-open";
 import {
   assertSubmissionCanBeCreated,
   lockSubmissionUser,
@@ -50,6 +51,8 @@ export async function submitProjectAction(
 ): Promise<SubmitFormState> {
   const user = await getCurrentUser();
   if (!user) redirect(SIGNIN_URL);
+
+  if (!submissionsOpen()) return { error: SUBMISSIONS_CLOSED_MESSAGE };
 
   const submitQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.submit);
   if (!submitQuota.allowed) return { error: "Too many attempts. Try again later." };
