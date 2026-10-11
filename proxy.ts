@@ -16,6 +16,7 @@ const PUBLIC_PATHS = [
   "/api/images",
   "/monitoring",
   "/auth/popup-close",
+  "/auth/signin",
   "/submit",
   "/vote",
   "/track",
@@ -58,7 +59,7 @@ export async function proxy(request: NextRequest) {
   if (!isPublicPath(pathname) && !isAuthBypassEnabled()) {
     const session = await auth();
     if (!session?.user) {
-      const signInUrl = new URL("/api/auth/signin", request.url);
+      const signInUrl = new URL("/auth/signin", request.url);
       signInUrl.searchParams.set("callbackUrl", pathname);
       response = NextResponse.redirect(signInUrl);
     } else if (

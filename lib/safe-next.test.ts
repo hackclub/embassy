@@ -8,6 +8,7 @@ const SITE = "https://embassy.hackclub.com";
 const CONSUMERS = [
   "../app/(site)/welcome/page.tsx",
   "../app/auth/popup-close/page.tsx",
+  "../app/auth/signin/page.tsx",
 ] as const;
 
 function readConsumer(relativePath: string): string {
@@ -85,10 +86,33 @@ describe("safeNext", () => {
     }
   });
 
-  it("never bounces back onto /welcome (infinite question loop)", () => {
+  it("never bounces back onto /welcome by default (infinite question loop)", () => {
     expect(safeNext("/welcome")).toBe("/me");
     expect(safeNext("/welcome?next=/welcome")).toBe("/me");
     expect(safeNext("/welcome#x")).toBe("/me");
+  });
+
+  it("allows /welcome only for the sign-in page's first landing", () => {
+    expect(safeNext("/welcome", "/me", { allowWelcome: true })).toBe("/welcome");
+    expect(safeNext("/welcome?next=/me", "/me", { allowWelcome: true })).toBe(
+      "/welcome?next=/me",
+    );
+    // The opt-in is scoped to /welcome, not to other loops.
+    expect(safeNext("/auth/signin", "/me", { allowWelcome: true })).toBe("/me");
+    expect(safeNext("//evil.com", "/me", { allowWelcome: true })).toBe("/me");
+  });
+
+  it("never bounces back onto auth helper pages (re-login loop)", () => {
+    for (const raw of [
+      "/auth",
+      "/auth/signin",
+      "/auth/signin?callbackUrl=/me",
+      "/auth/signin#x",
+      "/auth/popup-close",
+      "/auth/popup-close?next=/me",
+    ]) {
+      expect(safeNext(raw)).toBe("/me");
+    }
   });
 
   it("keeps legitimate same-origin destinations intact", () => {
@@ -138,13 +162,27 @@ describe("safeNext", () => {
     }
   });
 
-  it("no consumer reads the raw ?next= param outside safeNext", () => {
+  it("no consumer reads the raw ?next=/?callbackUrl= param outside safeNext", () => {
     for (const path of CONSUMERS) {
       const source = readConsumer(path);
-      const reads = source.match(/\.get\(\s*["']next["']\s*\)/g) ?? [];
-      const wrapped =
-        source.match(/safeNext\([^)]*\.get\(\s*["']next["']\s*\)/g) ?? [];
-      expect({ path, unwrapped: reads.length - wrapped.length }).toEqual({
+      const reads =
+        source.match(/\.get\(\s*["'](?:next|callbackUrl)["']\s*\)/g) ?? [];
+      // A read is covered when it is either inline inside safeNext(...) or
+      // assigned to a variable that is the first argument to safeNext
+      // (const raw = ...get("callbackUrl"); safeNext(raw, ...)).
+      const inline =
+        source.match(
+          /safeNext\([^()]*\.get\(\s*["'](?:next|callbackUrl)["']\s*\)/g,
+        ) ?? [];
+      const aliases = new Set(
+        [...source.matchAll(/const\s+(\w+)\s*=\s*[^;]*?\.get\(\s*["'](?:next|callbackUrl)["']\s*\)/g)].map(
+          (m) => m[1],
+        ),
+      );
+      const aliased = [...source.matchAll(/safeNext\(\s*(\w+)\s*[,)]/g)]
+        .map((m) => m[1])
+        .filter((name) => aliases.has(name)).length;
+      expect({ path, unwrapped: reads.length - inline.length - aliased }).toEqual({
         path,
         unwrapped: 0,
       });

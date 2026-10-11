@@ -10,7 +10,7 @@ export default async function WelcomePage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const session = await auth();
-  if (!session?.user) redirect("/api/auth/signin?callbackUrl=%2Fwelcome");
+  if (!session?.user) redirect("/auth/signin?callbackUrl=%2Fwelcome");
   const next = safeNext((await searchParams).next);
   const row = await prisma.user.findUnique({
     where: { id: session.user.id },

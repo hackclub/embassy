@@ -455,6 +455,12 @@ const authResult = NextAuth({
     maxAge: JWT_MAX_AGE_DAYS * 24 * 60 * 60,
   },
   trustHost: true,
+  pages: {
+    // Single-provider app: skip Auth.js's built-in chooser at
+    // /api/auth/signin (an extra "Sign in with Hack Club" click) and land
+    // straight on auth.hackclub.com via /auth/signin instead.
+    signIn: "/auth/signin",
+  },
   // Never hand Auth.js an undefined clientId/secret: OIDC discovery still
   // succeeds, but the token exchange then fails and surfaces only as
   // `?error=Configuration` with empty details. Fail loudly at boot instead.
