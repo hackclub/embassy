@@ -78,10 +78,10 @@ export default async function TrackPage({
         <header className="mb-8 text-center">
           <div className="mb-4 flex justify-center">
             <Image
-              src="/passport.png"
+              src="/passport.webp"
               alt="Hack Club Passport"
               width={96}
-              height={96}
+              height={72}
               className="object-contain"
               priority
             />

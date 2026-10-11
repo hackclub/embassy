@@ -5,7 +5,6 @@ import StampButton from "./landing/StampButton";
 import PhotoFan from "./landing/PhotoFan";
 import LandingFaq from "./landing/LandingFaq";
 import KonamiEgg from "./landing/KonamiEgg";
-import ThemeToggle from "@/components/theme/ThemeToggle";
 
 const MVP_GUIDE_URL = "https://en.wikipedia.org/wiki/Minimum_viable_product";
 const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup";
@@ -288,7 +287,6 @@ const faqs: { question: string; answer: ReactNode }[] = [
 export default function Home() {
   return (
     <div className="embassy-home">
-      <ThemeToggle />
       <div className="embassy-grain" aria-hidden="true" />
       <header className="embassy-hero" id="top">
         <div className="embassy-hero__content">
@@ -298,48 +296,6 @@ export default function Home() {
               Build projects, and get a physical Hack Club Passport or ID. It
               works with Attend for checking in at Hack Club events, or you can
               keep it as a keepsake.
-            </p>
-            <p className="embassy-hero__byline">
-              by{" "}
-              <a
-                href="https://hackclub.enterprise.slack.com/team/U08RVF1BAN4"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ft-textlink"
-                style={{ padding: "0 2px", minHeight: 0 }}
-              >
-                barnav
-              </a>
-              {", "}
-              <a
-                href="https://hackclub.enterprise.slack.com/team/U09H4M0523Z"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ft-textlink"
-                style={{ padding: "0 2px", minHeight: 0 }}
-              >
-                dsg
-              </a>
-              {", "}
-              <a
-                href="https://hackclub.enterprise.slack.com/team/U0A2EKA9FAL"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ft-textlink"
-                style={{ padding: "0 2px", minHeight: 0 }}
-              >
-                cloud
-              </a>{" "}
-              and{" "}
-              <a
-                href="https://hackclub.enterprise.slack.com/team/U0A9DV4BPPH"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ft-textlink"
-                style={{ padding: "0 2px", minHeight: 0 }}
-              >
-                riitam
-              </a>
             </p>
             <div className="embassy-hero__cta">
               <StampButton href="/submit">Start now</StampButton>
