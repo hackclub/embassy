@@ -11,6 +11,7 @@ import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { readTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { submissionsOpen, SUBMISSIONS_CLOSED_MESSAGE } from "@/lib/submissions-open";
+import { sweepUnclaimedSeconds } from "@/lib/journal-time";
 import {
   assertSubmissionCanBeCreated,
   lockSubmissionUser,
@@ -196,12 +197,19 @@ export async function submitProjectAction(
       // the link and the projects are real; the time itself is the sum of what
       // each journal actually captured, so unjournaled elapsed time never
       // inflates the count.
+      // Sweep before reading, so the figure recorded here is everything the
+      // project has earned rather than whatever a journal happened to catch.
+      await sweepUnclaimedSeconds(user.id, current.id);
+      const swept = await tx.project.findUnique({
+        where: { id: current.id },
+        select: { unclaimedSeconds: true },
+      });
       const claimed = await tx.journalEntry.aggregate({
         where: { userId: user.id, projectId: current.id, capturedSeconds: { not: null } },
         _sum: { capturedSeconds: true },
       });
       const journaledSeconds =
-        (claimed._sum.capturedSeconds ?? 0) + (current.unclaimedSeconds ?? 0);
+        (claimed._sum.capturedSeconds ?? 0) + (swept?.unclaimedSeconds ?? 0);
       return tx.submission.create({ data: {
         userId: user.id,
         orgId: membership?.orgId ?? null,
