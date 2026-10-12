@@ -4,10 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 
-const SPREADS: { left: [string, string]; right: [string, string] }[] = [
-  { left: ["image 1", "image 2"], right: ["image 3", "image 4"] },
-  { left: ["image 5", "image 6"], right: ["image 7", "image 8"] },
-  { left: ["image 9", "image 10"], right: ["image 11", "image 12"] },
+type StampArt = { src: string; alt: string };
+type VisaPageData = { kicker: string; stamps: StampArt[]; foot: string };
+
+const SPREADS: { left: VisaPageData; right: VisaPageData }[] = [
+  {
+    left: {
+      kicker: "VISAS · ENTRY",
+      stamps: [{ src: "/coral.png", alt: "Coral entry stamp" }],
+      foot: "PG 01",
+    },
+    right: {
+      kicker: "VISAS · ENTRY",
+      stamps: [{ src: "/fallout_stamp.png", alt: "Fallout entry stamp" }],
+      foot: "PG 02",
+    },
+  },
 ];
 
 /** Committed page index. CLOSED shows the cover art instead of a spread. */
@@ -23,14 +35,46 @@ const LEAF_R_TURNED = "perspective(1200px) rotateY(180deg)";
 const LEAF_L_REST = "perspective(1200px) rotateY(0deg)";
 const LEAF_L_TURNED = "perspective(1200px) rotateY(-180deg)";
 
+function VisaPage({ page, side }: { page: VisaPageData; side: "left" | "right" }) {
+  return (
+    <>
+      <div className="embassy-book3d__visahead" aria-hidden="true">
+        {page.kicker}
+      </div>
+      {page.stamps.map((stamp) => (
+        <div
+          key={stamp.src}
+          className={`embassy-book3d__visastamp embassy-book3d__visastamp--${side}`}
+        >
+          <Image
+            src={stamp.src}
+            alt={stamp.alt}
+            width={512}
+            height={512}
+            loading={side === "left" ? "eager" : "lazy"}
+            decoding="async"
+          />
+        </div>
+      ))}
+      <div className="embassy-book3d__visarules" aria-hidden="true">
+        <span />
+        <span />
+      </div>
+      <div className="embassy-book3d__visafoot" aria-hidden="true">
+        {page.foot}
+      </div>
+    </>
+  );
+}
+
 /**
- * Hero book: the closed passport cover, opening onto placeholder spreads.
+ * Hero book: the closed passport cover, opening onto a single two-page
+ * spread of entry stamps (coral on the left, fallout on the right).
  *
  * - On load the cover art (`/embassy-passport-straight.png`) is visible, then after
- *   ~1s it flips open to the first spread on its own.
- * - Clicking the right half flips forward; clicking the left half flips back.
- * - Flipping back from the first spread closes the passport again, showing
- *   the cover art. The last spread is the end: clicking right just nudges.
+ *   ~1s it flips open to the spread on its own.
+ * - Clicking the right half nudges (it is the only spread); clicking the
+ *   left half closes the passport again, showing the cover art.
  *
  * Cover open/close swings the PNG cover leaf itself: the closed branch stages
  * the first spread underneath (hidden) with the cover art as a leaf on the
@@ -493,9 +537,9 @@ export default function HeroBook() {
         aria-label={
           closed
             ? undefined
-            : "Passport preview. Click the right side for the next page, the left side to go back."
+            : "Passport preview. Click the left side to close it."
         }
-        title={closed ? undefined : "Click a side to turn the page"}
+        title={closed ? undefined : "Click the left side to close"}
       >
         {closed || !current ? (
           <div
@@ -513,11 +557,7 @@ export default function HeroBook() {
                 className="embassy-book3d__page embassy-book3d__page--left"
               >
                 {first ? (
-                  first.left.map((label) => (
-                    <div key={label} className="embassy-book3d__placeholder">
-                      {label}
-                    </div>
-                  ))
+                  <VisaPage page={first.left} side="left" />
                 ) : (
                   <div className="embassy-book3d__placeholder" />
                 )}
@@ -527,11 +567,7 @@ export default function HeroBook() {
                 className="embassy-book3d__page embassy-book3d__page--right"
               >
                 {first ? (
-                  first.right.map((label) => (
-                    <div key={label} className="embassy-book3d__placeholder">
-                      {label}
-                    </div>
-                  ))
+                  <VisaPage page={first.right} side="right" />
                 ) : (
                   <div className="embassy-book3d__placeholder" />
                 )}
@@ -559,11 +595,7 @@ export default function HeroBook() {
                   aria-hidden="true"
                 >
                   {first ? (
-                    first.left.map((label) => (
-                      <div key={label} className="embassy-book3d__placeholder">
-                        {label}
-                      </div>
-                    ))
+                    <VisaPage page={first.left} side="left" />
                   ) : (
                     <div className="embassy-book3d__placeholder" />
                   )}
@@ -576,22 +608,14 @@ export default function HeroBook() {
             <div className="embassy-book3d__cover" />
             <div className="embassy-book3d__page embassy-book3d__page--left">
               {previous ? (
-                previous.left.map((label) => (
-                  <div key={label} className="embassy-book3d__placeholder">
-                    {label}
-                  </div>
-                ))
+                <VisaPage page={previous.left} side="left" />
               ) : (
                 <div className="embassy-book3d__placeholder" />
               )}
             </div>
             <div className="embassy-book3d__page embassy-book3d__page--right">
               {upcoming ? (
-                upcoming.right.map((label) => (
-                  <div key={label} className="embassy-book3d__placeholder">
-                    {label}
-                  </div>
-                ))
+                <VisaPage page={upcoming.right} side="right" />
               ) : (
                 <div className="embassy-book3d__placeholder" />
               )}
@@ -601,19 +625,11 @@ export default function HeroBook() {
               ref={leafLRef}
             >
               <div className="embassy-book3d__face embassy-book3d__face--front embassy-book3d__sheet--left">
-                {current.left.map((label) => (
-                  <div key={label} className="embassy-book3d__placeholder">
-                    {label}
-                  </div>
-                ))}
+                <VisaPage page={current.left} side="left" />
               </div>
               <div className="embassy-book3d__face embassy-book3d__face--back embassy-book3d__sheet--right">
                 {previous ? (
-                  previous.right.map((label) => (
-                    <div key={label} className="embassy-book3d__placeholder">
-                      {label}
-                    </div>
-                  ))
+                  <VisaPage page={previous.right} side="right" />
                 ) : (
                   <div className="embassy-book3d__placeholder" />
                 )}
@@ -624,19 +640,11 @@ export default function HeroBook() {
               ref={leafRRef}
             >
               <div className="embassy-book3d__face embassy-book3d__face--front embassy-book3d__sheet--right">
-                {current.right.map((label) => (
-                  <div key={label} className="embassy-book3d__placeholder">
-                    {label}
-                  </div>
-                ))}
+                <VisaPage page={current.right} side="right" />
               </div>
               <div className="embassy-book3d__face embassy-book3d__face--back embassy-book3d__sheet--left">
                 {upcoming ? (
-                  upcoming.left.map((label) => (
-                    <div key={label} className="embassy-book3d__placeholder">
-                      {label}
-                    </div>
-                  ))
+                  <VisaPage page={upcoming.left} side="left" />
                 ) : (
                   <div className="embassy-book3d__placeholder" />
                 )}
