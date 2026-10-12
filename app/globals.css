@@ -4313,7 +4313,6 @@ body.menu-open .mobile-menu-btn {
   display: grid;
   position: relative;
   z-index: 0;
-  filter: drop-shadow(18px 25px #0000004d);
 }
 
 .embassy-book3d__cover {
@@ -4393,7 +4392,6 @@ body.menu-open .mobile-menu-btn {
 .embassy-book3d__scene--closed {
   display: block;
   position: relative;
-  filter: drop-shadow(18px 25px #0000004d);
 }
 
 .embassy-book3d__closedspread {
@@ -5391,13 +5389,9 @@ body.menu-open .mobile-menu-btn {
   color: #4ade80;
 }
 
-/* Passport book: pages stay paper, the scene shadow deepens for the dark
-   ground (which is lifted a step lighter than the ink cover so the closed
-   passport reads as an object, not a hole). */
-.dark .embassy-book3d__scene,
-.dark .embassy-book3d__scene--closed {
-  filter: drop-shadow(18px 25px rgba(0, 0, 0, 0.6));
-}
+/* Passport book: pages stay paper on the dark ground (which is lifted a step
+   lighter than the ink cover so the closed passport reads as an object,
+   not a hole). */
 
 /* Photo prints stay pastel; only the hard shadow deepens */
 .dark .embassy-photo__frame {

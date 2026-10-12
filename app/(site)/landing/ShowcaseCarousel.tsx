@@ -23,12 +23,12 @@ const ITEMS: PrizeItem[] = [
     height: 600,
   },
   {
-    src: "/stuff/neo.webp",
-    alt: "A Neo thing",
-    caption: "Neo — say hi to your maker",
+    src: "/java-card.avif",
+    alt: "A Java Card",
+    caption: "A Java Card",
     author: "Hack Club",
-    width: 600,
-    height: 530,
+    width: 1018,
+    height: 1024,
   },
   {
     src: "/stuff/casio.webp",

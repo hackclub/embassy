@@ -312,7 +312,6 @@ export default function HeroBook() {
     });
     const leaf = coverLeafRef.current;
     const spreadEl = closedSpreadRef.current;
-    const sceneEl = closedSceneRef.current;
     const backEl = closedBackRef.current;
     const leftPage = closedLeftRef.current;
     const rightPage = closedRightRef.current;
@@ -347,70 +346,51 @@ export default function HeroBook() {
         ],
         { duration: 750, easing: "ease-in-out", fill: "forwards" },
       ),
-      spreadEl.animate(
-        [
-          { opacity: "1" },
-          { opacity: "1", offset: 0.9 },
-          { opacity: "0" },
-        ],
-        { duration: 750, easing: "ease-in-out", fill: "forwards" },
-      ),
+      // The staged spread is background: it clears out early (well before the
+      // cover lands at 750ms) so the descending cover never ghosts over it.
       // Left page vanishes immediately as the cover lifts off it; the right
-      // page stays until the cover swings shut over it, then fades with the
-      // backing so nothing is ever exposed.
+      // page and the backing follow right behind, so the cover swings shut
+      // over a clean background instead of doubling the pages beneath it.
+      spreadEl.animate([{ opacity: "1" }, { opacity: "0" }], {
+        duration: 450,
+        easing: "ease-in",
+        fill: "forwards",
+      }),
       leftPage.animate([{ opacity: "1" }, { opacity: "0" }], {
-        duration: 200,
+        duration: 150,
         easing: "ease-out",
         fill: "both",
       }),
-      backEl.animate(
-        [
-          { opacity: "1" },
-          { opacity: "1", offset: 0.5 },
-          { opacity: "0" },
-        ],
-        {
-          duration: 400,
-          delay: 350,
-          easing: "ease-in-out",
-          fill: "both",
-        },
-      ),
+      backEl.animate([{ opacity: "1" }, { opacity: "0" }], {
+        duration: 300,
+        delay: 120,
+        easing: "ease-in",
+        fill: "both",
+      }),
       rightPage.animate(
         [
           { opacity: "1", transform: "scale(1)" },
-          { opacity: "1", transform: "scale(1)", offset: 0.5 },
           { opacity: "0", transform: "scale(0.96)" },
         ],
         {
-          duration: 400,
-          delay: 350,
-          easing: "ease-in-out",
+          duration: 300,
+          delay: 120,
+          easing: "ease-in",
           fill: "both",
         },
       ),
     ];
-    // Kill the book shadow the instant the close starts so the shrinking
-    // book never sits on a full-spread shadow; it comes back when the cover
-    // lands. Plain style swap, no transition: instant cut both ways.
-    const scene: HTMLDivElement | null =
-      sceneEl ??
-      (leaf.closest(".embassy-book3d__scene") as HTMLDivElement | null);
-    if (scene) {
-      scene.style.filter = "none";
-    }
+    // The book carries no drop shadow, so nothing needs hiding mid-close.
     const [leafAnim] = anims;
     if (!leafAnim) {
       flippingRef.current = false;
       return;
     }
     leafAnim.onfinish = () => {
-      if (scene) scene.style.filter = "";
       anims.forEach((anim) => anim?.cancel());
       flippingRef.current = false;
     };
     leafAnim.oncancel = () => {
-      if (scene) scene.style.filter = "";
       flippingRef.current = false;
     };
   };
