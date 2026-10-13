@@ -16,7 +16,7 @@ jobs:
     steps:
       # SHA-pinned: tags are mutable, so a floating @v4 can change under us
       # without a diff. Comment records the version for humans + dependabot.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Bun version comes from /.bun-version (single source of truth, shared
       # with the Dockerfile) instead of a hardcoded literal.
