@@ -68,6 +68,20 @@ export function captureAPIError(
   });
 }
 
+export function captureSubmissionError(
+  message: string,
+  context: { userId?: string; projectId?: string; code?: string },
+  level: "warning" | "error" = "warning",
+) {
+  Sentry.withScope((scope) => {
+    if (context.userId) scope.setUser({ id: context.userId });
+    if (context.projectId) scope.setTag("projectId", context.projectId);
+    if (context.code) scope.setTag("submitCode", context.code);
+    scope.setTag("area", "submission");
+    Sentry.captureMessage(message, level);
+  });
+}
+
 export function setSentryUserContext(user: { id: string; role?: string }) {
   Sentry.setUser({ id: user.id, role: user.role });
 }

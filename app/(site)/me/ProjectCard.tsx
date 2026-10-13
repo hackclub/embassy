@@ -12,6 +12,7 @@ import { useBodyScrollLock } from "./useBodyScrollLock";
 import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
 import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
+import { SubmitError } from "./SubmitError";
 import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 import { onProjectEditRequest } from "./editIntent";
 
@@ -131,6 +132,7 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
 
   const [cutPending, setCutPending] = useState(false);
   const [cutError, setCutError] = useState<string | null>(null);
+  const [cutCode, setCutCode] = useState<string | null>(null);
   const [cutOk, setCutOk] = useState<string | null>(null);
   const [note, setNote] = useState("");
   // Ship-time details: whatever the project is still missing is asked here, in
@@ -153,6 +155,7 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
   async function cutAndSubmit(): Promise<SubmitFormState> {
     setCutPending(true);
     setCutError(null);
+    setCutCode(null);
     setCutOk(null);
     try {
       const formData = new FormData();
@@ -168,11 +171,14 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
       const thumb = shipThumb[0];
       if (thumb) formData.set("thumbnailUrl", thumb);
       const result = await submitProjectAction(undefined, formData);
-      if (result?.error) setCutError(result.error);
-      else if (result?.ok) setCutOk(result.ok);
+      if (result?.error) {
+        setCutError(result.error);
+        setCutCode(result.code ?? null);
+      } else if (result?.ok) setCutOk(result.ok);
       return result;
     } catch {
       setCutError("Couldn't submit. Check your connection and try again.");
+      setCutCode(null);
       return { error: "Couldn't submit. Try again." };
     } finally {
       setCutPending(false);
@@ -224,6 +230,7 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
           pending={cutPending}
           onCut={() => {
             setCutError(null);
+            setCutCode(null);
             setDialog("submit");
           }}
         />
@@ -341,8 +348,10 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                     <form
                       action={async () => {
                         const result = await cutAndSubmit();
-                        if (result?.error) setCutError(result.error);
-                        else setNote("");
+                        if (result?.error) {
+                          setCutError(result.error);
+                          setCutCode(result.code ?? null);
+                        } else setNote("");
                       }}
                       className="gl-footer"
                     >
@@ -354,6 +363,13 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                         {cutPending ? "Submitting…" : "Confirm submission"}
                       </button>
                     </form>
+                    {cutError ? (
+                      <SubmitError
+                        error={cutError}
+                        code={cutCode ?? undefined}
+                        onFixHackatime={() => setDialog("edit")}
+                      />
+                    ) : null}
                   </div>
                 )
               ) : dialog === "edit" ? (

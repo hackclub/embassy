@@ -23,6 +23,11 @@ import {
 } from "@/lib/ari";
 import { findDoubleDip } from "@/lib/double-dip";
 import { httpUrlSchema } from "@/lib/http-url";
+import { captureSubmissionError } from "@/lib/sentry";
+import {
+  HACKATIME_MISSING_CODE,
+  missingHackatimeError,
+} from "@/lib/submission-errors";
 
 const submitSchema = z.object({
   projectId: z.string().min(1, "Choose a project to submit."),
@@ -42,9 +47,29 @@ const submitSchema = z.object({
     .optional(),
 });
 
-export type SubmitFormState = { error?: string; ok?: string } | undefined;
+export type SubmitFormState =
+  | { error?: string; ok?: string; code?: string }
+  | undefined;
 
 const SIGNIN_URL = "/api/auth/signin?callbackUrl=/me";
+
+function reportSubmitFailure(
+  message: string,
+  ctx: { userId: string; projectId?: string; code?: string },
+  level: "warning" | "error" = "warning",
+): { error: string; code?: string } {
+  logger.warn(
+    {
+      userId: ctx.userId,
+      projectId: ctx.projectId,
+      code: ctx.code,
+      submitError: message,
+    },
+    "submission rejected",
+  );
+  captureSubmissionError(message, ctx, level);
+  return ctx.code ? { error: message, code: ctx.code } : { error: message };
+}
 
 export async function submitProjectAction(
   _prev: SubmitFormState,
@@ -53,10 +78,14 @@ export async function submitProjectAction(
   const user = await getCurrentUser();
   if (!user) redirect(SIGNIN_URL);
 
-  if (!submissionsOpen()) return { error: SUBMISSIONS_CLOSED_MESSAGE };
+  if (!submissionsOpen())
+    return reportSubmitFailure(SUBMISSIONS_CLOSED_MESSAGE, { userId: user.id });
 
   const submitQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.submit);
-  if (!submitQuota.allowed) return { error: "Too many attempts. Try again later." };
+  if (!submitQuota.allowed)
+    return reportSubmitFailure("Too many attempts. Try again later.", {
+      userId: user.id,
+    });
 
   const parsed = submitSchema.safeParse({
     projectId: formData.get("projectId"),
@@ -66,7 +95,10 @@ export async function submitProjectAction(
     aiDeclaration: (formData.get("aiDeclaration") as string) || undefined,
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Check your details." };
+    return reportSubmitFailure(
+      parsed.error.issues[0]?.message ?? "Check your details.",
+      { userId: user.id },
+    );
   }
 
   // Ship-time answers are saved first, so the completeness check below sees the
@@ -94,7 +126,11 @@ export async function submitProjectAction(
       thumbnailUrl: true,
     },
   });
-  if (!project) return { error: "Project not found." };
+  if (!project)
+    return reportSubmitFailure("Project not found.", {
+      userId: user.id,
+      projectId: parsed.data.projectId,
+    });
 
   const ariOn = isAriEnabled();
   const isProduction = process.env.NODE_ENV === "production";
@@ -107,9 +143,10 @@ export async function submitProjectAction(
     ariOn && isProduction && !project.thumbnailUrl ? "a thumbnail image" : null,
   ].filter(Boolean);
   if (missing.length > 0) {
-    return {
-      error: `Add ${missing.join(", ")} before submitting.`,
-    };
+    return reportSubmitFailure(`Add ${missing.join(", ")} before submitting.`, {
+      userId: user.id,
+      projectId: project.id,
+    });
   }
 
   if (ariOn) {
@@ -122,29 +159,43 @@ export async function submitProjectAction(
       dbUser?.slackId ? null : "your linked Slack account",
     ].filter(Boolean);
     if (identityMissing.length > 0) {
-      return {
-        error: `Add ${identityMissing.join(" and ")} to your profile before submitting.`,
-      };
+      return reportSubmitFailure(
+        `Add ${identityMissing.join(" and ")} to your profile before submitting.`,
+        { userId: user.id, projectId: project.id },
+      );
     }
   }
 
   // No remote I/O inside locks.
   const linked = await getLinkedAccount(user.id);
-  if (!linked) return { error: "Link your Hackatime account before submitting." };
+  if (!linked)
+    return reportSubmitFailure("Link your Hackatime account before submitting.", {
+      userId: user.id,
+      projectId: project.id,
+    });
   const sourceProjects = [...new Set(project.hackatimeProjects.filter(Boolean))].sort();
   const read = await readTrackedTime(linked.accessToken, sourceProjects, YSWS_START_DATE);
   if (read.kind === "expired") {
-    return { error: "Your Hackatime link has expired. Re-link Hackatime, then submit again." };
+    return reportSubmitFailure(
+      "Your Hackatime link has expired. Re-link Hackatime, then submit again.",
+      { userId: user.id, projectId: project.id, code: "hackatime-expired" },
+    );
   }
   if (read.kind === "unavailable") {
-    return { error: "Couldn't reach Hackatime to verify your hours. Try again later." };
+    return reportSubmitFailure(
+      "Couldn't reach Hackatime to verify your hours. Try again later.",
+      { userId: user.id, projectId: project.id, code: "hackatime-unavailable" },
+    );
   }
   // A name that isn't on the account used to read as zero time and pass this
   // check, which submitted a project claiming hours nobody had tracked.
   if (read.missing.length > 0) {
-    return {
-      error: `${read.missing.join(", ")} isn't on your Hackatime account. Fix the linked project name, then submit again.`,
-    };
+    const built = missingHackatimeError(read.missing);
+    return reportSubmitFailure(built.error, {
+      userId: user.id,
+      projectId: project.id,
+      code: HACKATIME_MISSING_CODE,
+    });
   }
   // Double-dip check: approved in another YSWS programme? Recorded for admins,
   // never used to block: a feed outage or false positive must not stop a
@@ -223,7 +274,15 @@ export async function submitProjectAction(
       } });
     }, { isolationLevel: "ReadCommitted" });
   } catch (error) {
-    return { error: error instanceof SubmissionAccountingError ? error.message : "Couldn't save your submission. Try again." };
+    const message =
+      error instanceof SubmissionAccountingError
+        ? error.message
+        : "Couldn't save your submission. Try again.";
+    return reportSubmitFailure(
+      message,
+      { userId: user.id, projectId: project.id },
+      error instanceof SubmissionAccountingError ? "warning" : "error",
+    );
   }
 
   if (ariOn) {
@@ -252,6 +311,11 @@ export async function submitProjectAction(
         { submissionId: submission.id, projectId: submission.projectId, ariError: sent.error },
         "submission saved but not forwarded to Ari",
       );
+      captureSubmissionError("submission saved but not forwarded to Ari", {
+        userId: user.id,
+        projectId: submission.projectId ?? undefined,
+        code: "ari-forward",
+      });
       revalidatePath("/me");
       revalidatePath("/me/leaderboard");
       return {
@@ -275,19 +339,28 @@ export async function retryAriSendAction(
 ): Promise<SubmitFormState> {
   const user = await getCurrentUser();
   if (!user) redirect(SIGNIN_URL);
-  if (!isAriEnabled()) return { error: "Ari review is not enabled." };
+  if (!isAriEnabled())
+    return reportSubmitFailure("Ari review is not enabled.", { userId: user.id });
 
   const retryQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.submit);
-  if (!retryQuota.allowed) return { error: "Too many attempts. Try again later." };
+  if (!retryQuota.allowed)
+    return reportSubmitFailure("Too many attempts. Try again later.", {
+      userId: user.id,
+    });
 
   const projectId = String(formData.get("projectId") ?? "");
-  if (!projectId) return { error: "Missing project." };
+  if (!projectId)
+    return reportSubmitFailure("Missing project.", { userId: user.id });
 
   const submission = await prisma.submission.findFirst({
     where: { projectId, userId: user.id, status: "SUBMITTED" },
     select: { id: true },
   });
-  if (!submission) return { error: "No pending submission found." };
+  if (!submission)
+    return reportSubmitFailure("No pending submission found.", {
+      userId: user.id,
+      projectId,
+    });
 
   const sent = await sendSubmissionToAri(submission.id);
   revalidatePath("/me");
@@ -297,6 +370,11 @@ export async function retryAriSendAction(
       { submissionId: submission.id, projectId, ariError: sent.error },
       "ari resend failed",
     );
+    captureSubmissionError("ari resend failed", {
+      userId: user.id,
+      projectId,
+      code: "ari-retry",
+    });
     return { error: "Still couldn't send that one. Nothing is lost. Try again in a moment." };
   }
   return sent.updated
