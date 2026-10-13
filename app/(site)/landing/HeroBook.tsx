@@ -22,6 +22,9 @@ const SPREADS: { left: VisaPageData; right: VisaPageData }[] = [
   },
 ];
 
+/** Perforated passport number: punched through every page, so identical here. */
+const FOLIO = "HC260117";
+
 /** Committed page index. CLOSED shows the cover art instead of a spread. */
 const CLOSED = -1;
 /** Delay before the closed cover automatically flips to the first spread. */
@@ -53,6 +56,7 @@ function VisaPage({ page, side }: { page: VisaPageData; side: "left" | "right" }
             height={512}
             loading={side === "left" ? "eager" : "lazy"}
             decoding="async"
+            draggable={false}
           />
         </div>
       ))}
@@ -62,6 +66,12 @@ function VisaPage({ page, side }: { page: VisaPageData; side: "left" | "right" }
       </div>
       <div className="embassy-book3d__visafoot" aria-hidden="true">
         {page.foot}
+      </div>
+      <div
+        className={`embassy-book3d__folio embassy-book3d__folio--${side}`}
+        aria-hidden="true"
+      >
+        {FOLIO}
       </div>
     </>
   );
@@ -73,8 +83,8 @@ function VisaPage({ page, side }: { page: VisaPageData; side: "left" | "right" }
  *
  * - On load the cover art (`/embassy-passport-straight.png`) is visible, then after
  *   ~1s it flips open to the spread on its own.
- * - Clicking the right half nudges (it is the only spread); clicking the
- *   left half closes the passport again, showing the cover art.
+ * - The book stays open once opened: clicking either half just nudges,
+ *   and there is no way back to the closed cover.
  *
  * Cover open/close swings the PNG cover leaf itself: the closed branch stages
  * the first spread underneath (hidden) with the cover art as a leaf on the
@@ -463,9 +473,10 @@ export default function HeroBook() {
       return;
     }
     const next = current + direction;
-    // Back past the first spread closes the passport onto its cover.
+    // The book stays open once opened: going back past the only spread
+    // just nudges instead of closing onto the cover.
     if (next === CLOSED) {
-      flipCover(CLOSED);
+      nudgeEnd();
       return;
     }
     // Clamped at the end: no looping, just a nudge that says "that's all".
@@ -478,11 +489,6 @@ export default function HeroBook() {
   useEffect(() => {
     turnRef.current = turnPage;
   });
-
-  const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    turnPage(event.clientX < rect.left + rect.width / 2 ? -1 : 1);
-  };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowRight") {
@@ -510,16 +516,12 @@ export default function HeroBook() {
       <div
         ref={wrapRef}
         className="embassy-book3d"
-        onClick={closed ? undefined : handleClick}
         onKeyDown={closed ? undefined : handleKeyDown}
         tabIndex={closed ? undefined : 0}
         role={closed ? undefined : "group"}
         aria-label={
-          closed
-            ? undefined
-            : "Passport preview. Click the left side to close it."
+          closed ? undefined : "Passport preview, open on the visa pages."
         }
-        title={closed ? undefined : "Click the left side to close"}
       >
         {closed || !current ? (
           <div

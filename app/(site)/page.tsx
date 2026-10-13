@@ -2,7 +2,6 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import HeroBook from "./landing/HeroBook";
 import StampButton from "./landing/StampButton";
-import PhotoFan from "./landing/PhotoFan";
 import LandingFaq from "./landing/LandingFaq";
 import KonamiEgg from "./landing/KonamiEgg";
 
@@ -308,13 +307,9 @@ export default function Home() {
       </header>
 
       <main>
-        {/* Social proof sits directly under the hero, before the explainer:
-            someone who has only read the h1 and the intro already sees other
-            people's work, and the "how it works" grid then reads as the detail
-            for someone who is now interested. */}
-        <section className="embassy-photos" aria-label="Photos from Hack Club events">
-          <PhotoFan />
-        </section>
+        {/* Ticket tear-off: a perforation strip where the hero ends, so the
+            content below reads as torn from the passport. */}
+        <div className="embassy-perforation" aria-hidden="true" />
 
         <section className="embassy-section embassy-section--cream" id="how">
           <div className="embassy-section__body">

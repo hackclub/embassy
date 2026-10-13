@@ -4241,14 +4241,14 @@ body.menu-open .mobile-menu-btn {
 
 .embassy-hero h1 {
   max-width: 780px;
-  font-family: var(--font-pixelify), "Pixelify Sans", var(--font-pixel-hackers),
-    "Departure Mono", monospace;
-  letter-spacing: 0;
+  font-family: var(--font-barlow-condensed), "Barlow Condensed",
+    "Arial Narrow", sans-serif;
+  letter-spacing: 0.01em;
   color: var(--embassy-ink);
   text-shadow: 4px 4px #17152f1f;
   margin: 18px 0 28px -0.07em;
   font-size: clamp(4rem, 9vw, 8rem);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 0.9;
 }
 
@@ -4303,7 +4303,9 @@ body.menu-open .mobile-menu-btn {
   width: 380px;
   max-width: 100%;
   transform: rotate(-1.5deg);
-  cursor: pointer;
+  /* Independent property so the WAAPI transform animations (fly-in, cover
+     swing) keep working untouched: the book rests turned on its side. */
+  rotate: 90deg;
   position: relative;
 }
 
@@ -4333,9 +4335,8 @@ body.menu-open .mobile-menu-btn {
 }
 
 .embassy-book3d__page {
-  /* Passport-proportioned pages (5:6, like the cover art): every page —
-     open spreads and the inside cover alike — is the same size. */
-  aspect-ratio: 5 / 6;
+  /* Real passport proportions (~88 x 125mm): tall and narrow, not A4. */
+  aspect-ratio: 88 / 125;
   position: relative;
 }
 
@@ -4503,6 +4504,8 @@ body.menu-open .mobile-menu-btn {
   flex: 1;
   min-height: 0;
   margin: 2px -4px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .embassy-book3d__visastamp img {
@@ -4510,6 +4513,12 @@ body.menu-open .mobile-menu-btn {
   height: auto;
   mix-blend-mode: multiply;
   opacity: 0.94;
+  /* Never a drag source: the prop alone doesn't always stick, so the
+     image also opts out at the CSS level and lets clicks fall through. */
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
   filter: saturate(1.25) contrast(1.06);
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 3.2 -0.55'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 3.2 -0.55'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -4544,6 +4553,130 @@ body.menu-open .mobile-menu-btn {
   color: #17152f59;
   border-top: 1px solid #17152f1f;
   padding-top: 6px;
+}
+
+/* Left page prints the scanned visa artwork full-bleed (portrait crop keeps
+   the group and the OUTERNET folio; the sides fall away). The stamp sits on
+   top of it, and the generic furniture stays off so nothing doubles. */
+.embassy-book3d__page--left,
+.embassy-book3d__sheet--left,
+.embassy-book3d__coverface--back {
+  /* Paper veil over the scan to whiten it; stamp content is unaffected. */
+  background-image:
+    linear-gradient(rgba(255, 253, 244, 0.4), rgba(255, 253, 244, 0.4)),
+    url("/passport-page-1.png");
+  background-size: cover;
+  background-position: center;
+}
+
+.embassy-book3d__page--left
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot),
+.embassy-book3d__sheet--left
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot),
+.embassy-book3d__coverface--back
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot) {
+  display: none;
+}
+
+/* Right page mirrors the left: scanned visa artwork full-bleed under the
+   same paper veil, furniture off so nothing doubles. */
+.embassy-book3d__page--right,
+.embassy-book3d__sheet--right {
+  background-image:
+    linear-gradient(rgba(255, 253, 244, 0.4), rgba(255, 253, 244, 0.4)),
+    url("/passport-page-2.png");
+  background-size: cover;
+  background-position: center;
+}
+
+.embassy-book3d__page--right
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot),
+.embassy-book3d__sheet--right
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot) {
+  display: none;
+}
+
+/* Perforated folio: the passport number punched down the outer margin of
+   every page. Same number both sides; digits over a column of punched dots. */
+.embassy-book3d__folio {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 0.5rem;
+  letter-spacing: 0.32em;
+  color: #17152f66;
+  writing-mode: vertical-rl;
+  background-image: radial-gradient(circle, #17152f40 1.1px, transparent 1.3px);
+  background-size: 9px 9px;
+  background-position: center;
+  padding: 0 2px;
+  pointer-events: none;
+}
+
+.embassy-book3d__folio--left {
+  left: 2px;
+}
+
+.embassy-book3d__folio--right {
+  right: 2px;
+}
+
+/* Paper grain: a whisper of fibre noise over every page so the scans stop
+   reading as flat vectors. Multiply at 5% — felt, not seen. */
+.embassy-book3d__page::after,
+.embassy-book3d__face::after,
+.embassy-book3d__coverface--back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 120px;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* Spine stitching: twin dashed binding thread just inside the gutter, like
+   real passport saddle-stitching. */
+.embassy-book3d__page--left::before,
+.embassy-book3d__sheet--left::before,
+.embassy-book3d__coverface--back::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  right: 5px;
+  width: 7px;
+  background-image:
+    repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px),
+    repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px);
+  background-size: 2px 100%, 2px 100%;
+  background-position: left top, right top;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.embassy-book3d__page--right::before,
+.embassy-book3d__sheet--right::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 5px;
+  width: 7px;
+  background-image:
+    repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px),
+    repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px);
+  background-size: 2px 100%, 2px 100%;
+  background-position: left top, right top;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 
 .embassy-hero__cta {
@@ -4684,6 +4817,33 @@ body.menu-open .mobile-menu-btn {
 .embassy-section {
   padding: clamp(72px, 10vw, 150px) 5vw;
   position: relative;
+}
+
+/* Sewn seams: every section after the first is stitched to the previous one
+   with a dashed binding thread, so the page reads as passport pages sewn
+   into one binding. */
+.embassy-home main .embassy-section + .embassy-section {
+  border-top: 2px dashed #17152f2e;
+}
+
+/* Ticket tear-off: a punched perforation strip where the hero ends, so the
+   content below reads as torn from the passport. Same paper as the sections
+   so only the holes show. */
+.embassy-perforation {
+  height: 26px;
+  background-color: #fff;
+  background-image: radial-gradient(circle, #17152f30 2.2px, transparent 2.7px);
+  background-size: 18px 26px;
+  background-position: center;
+  background-repeat: repeat-x;
+}
+
+/* The passport section is framed as a sewn-in visa page: dashed thread all
+   the way round the body. */
+.embassy-section--passport .embassy-section__body {
+  border: 2px dashed #17152f2e;
+  border-radius: 14px;
+  padding: clamp(28px, 4vw, 56px) clamp(20px, 4vw, 56px);
 }
 
 .embassy-section__body {
@@ -5387,6 +5547,18 @@ body.menu-open .mobile-menu-btn {
 }
 .dark .embassy-faq__num {
   color: #4ade80;
+}
+
+/* Stitching on the dark ground: paper thread instead of ink. */
+.dark .embassy-home main .embassy-section + .embassy-section {
+  border-top-color: rgba(244, 242, 255, 0.28);
+}
+.dark .embassy-perforation {
+  background-color: #232845;
+  background-image: radial-gradient(circle, rgba(244, 242, 255, 0.3) 2.2px, transparent 2.7px);
+}
+.dark .embassy-section--passport .embassy-section__body {
+  border-color: rgba(244, 242, 255, 0.28);
 }
 
 /* Passport book: pages stay paper on the dark ground (which is lifted a step

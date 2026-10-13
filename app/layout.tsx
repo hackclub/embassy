@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
-import { Inter, Geist } from "next/font/google";
+import { Inter, Geist, Barlow_Condensed } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import home from "../content/home.json";
@@ -9,6 +9,13 @@ import { cn } from "@/lib/utils";
 import { THEME_INIT_SCRIPT } from "@/components/theme/ThemeToggle";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+
+const barlowCondensed = Barlow_Condensed({
+  subsets: ["latin"],
+  variable: "--font-barlow-condensed",
+  weight: ["500", "600", "700"],
+  display: "swap",
+});
 
 const departureMono = localFont({
   variable: "--font-departure",
@@ -141,7 +148,7 @@ export default async function RootLayout({
       // The theme script sets className on this element before React hydrates, so
       // React would otherwise log a mismatch on every load.
       suppressHydrationWarning
-      className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, departureMono.variable, "font-sans", geist.variable)}
+      className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, departureMono.variable, barlowCondensed.variable, "font-sans", geist.variable)}
     >
       <head>
         {/* Before first paint, or every dark mode load flashes white. */}
