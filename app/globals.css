@@ -4167,16 +4167,19 @@ body.menu-open .mobile-menu-btn {
 
 .embassy-home {
   --embassy-ink: #17152f;
-  --embassy-purple: #006b3f;
+  --embassy-purple: #6f8f10;
   --embassy-lilac: #e9d7ff;
   --embassy-yellow: #fe5;
   /* See note above: the Google Pixelify import is gone, PixelHackers is the
      pixel face actually loaded by app/layout.tsx. */
   --font-pixelify: var(--font-pixel-hackers);
+  /* Landing-wide swap: every Departure Mono reference on this page resolves
+     to pixelHackers instead. Inconsolata body-copy rules are unaffected. */
+  --font-departure: var(--font-pixel-hackers), "PixelHackers", fantasy;
   color: var(--embassy-ink);
   font-family: var(--font-departure), "Departure Mono", monospace;
   image-rendering: pixelated;
-  background-color: #fff;
+  background-color: #f3f3eb;
   position: relative;
   overflow: hidden;
 }
@@ -4207,10 +4210,48 @@ body.menu-open .mobile-menu-btn {
   inset: 0;
 }
 
+/* Page-wide graph grid, mounted in page.tsx next to the grain. Sections are
+   transparent so the one overlay covers hero and content alike. */
+.embassy-home .embassy-grid {
+  --embassy-grid-cell: 32px;
+  --embassy-grid-line: #17152f14;
+  /* The page drifts under the reader: one full cell per loop, so the tiling
+     stays seamless. */
+  animation: embassy-grid-drift 12s linear infinite;
+}
+
+@keyframes embassy-grid-drift {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 32px 32px, 32px 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .embassy-home .embassy-grid {
+    animation: none;
+  }
+}
+
+/* Landing CTA green: olive instead of govuk green. Scoped to the landing
+   page so the global govuk tokens stay untouched. */
+.embassy-home .start-now.start-now--green {
+  background-color: #6f8f10 !important;
+  box-shadow: 0 2px 0 #59720d !important;
+}
+.embassy-home .start-now.start-now--green:hover {
+  background-color: #59720d !important;
+}
+
 .embassy-hero {
-  min-height: min(640px, 80svh);
+  min-height: 100svh;
   color: var(--embassy-ink);
-  background: #fff;
+  background-color: transparent;
+  background-image: url("/assemble.png");
+  background-size: cover;
+  background-position: center;
   padding: 8px 5vw 40px;
   position: relative;
   overflow: hidden;
@@ -4228,6 +4269,188 @@ body.menu-open .mobile-menu-btn {
   mask-image: linear-gradient(90deg, #000, #0000 80%);
 }
 
+/* Sewn thread frame just inside the hero edge, like a passport page binding.
+   Paper thread with a soft shadow so it reads over any bg image. */
+.embassy-hero__frame {
+  position: absolute;
+  inset: 14px;
+  border: 2px dashed rgba(255, 253, 244, 0.65);
+  border-radius: 10px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+
+/* Perforated folio down the hero's right edge — same number as the book. */
+.embassy-hero__folio {
+  position: absolute;
+  top: 28px;
+  bottom: 28px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-pixel-hackers), "PixelHackers", fantasy;
+  font-size: 0.6rem;
+  letter-spacing: 0.32em;
+  color: #fffdf4;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  writing-mode: vertical-rl;
+  background-image: radial-gradient(circle, rgba(255, 253, 244, 0.7) 1.1px, transparent 1.3px);
+  background-size: 9px 9px;
+  background-position: center;
+  padding: 0 2px;
+  pointer-events: none;
+}
+
+/* Rubber entry stamps: same pressed-ink treatment as the book (multiply sink,
+   turbulence knock-out, hand-stamped tilt), parked at the hero edges. */
+.embassy-hero__stamp {
+  position: absolute;
+  width: clamp(180px, 26vw, 320px);
+  pointer-events: none;
+}
+
+.embassy-hero__stamp--coral {
+  left: 5%;
+  bottom: 12%;
+  transform: rotate(-8deg);
+}
+
+.embassy-hero__stamp--fallout {
+  right: 9%;
+  top: 24%;
+  transform: rotate(6deg);
+}
+
+.embassy-hero__stamp img {
+  width: 100%;
+  height: auto;
+  mix-blend-mode: multiply;
+  opacity: 0.94;
+  filter: saturate(1.25) contrast(1.06);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 3.2 -0.55'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-mask-size: 140px;
+  mask-size: 140px;
+}
+
+.embassy-hero__badge {
+  position: absolute;
+  top: 28px;
+  left: 5vw;
+  width: clamp(90px, 12vw, 140px);
+  z-index: 2;
+}
+
+.embassy-hero__badge img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.embassy-hero__logo {
+  display: flex;
+  justify-content: center;
+  padding: 20px 5vw 0;
+  position: relative;
+  z-index: 1;
+}
+
+.embassy-hero__logo img {
+  width: min(220px, 60vw);
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.embassy-hero__content.embassy-hero__content--solo {
+  grid-template-columns: 1fr;
+  margin-top: 48px;
+  /* The headline sits in the middle of the bg photo, not tucked under the logo. */
+  align-content: center;
+  min-height: min(58svh, 560px);
+}
+
+/* Standalone intro section below the hero: one centered ticket box with a
+   small kicker, a big name, and a one-line description of Embassy. */
+.embassy-section--whatis {
+  padding-top: clamp(48px, 6vw, 90px);
+  padding-bottom: 0;
+}
+
+.embassy-whatisbox {
+  position: relative;
+  z-index: 1;
+  max-width: 1020px;
+  min-height: min(52svh, 480px);
+  margin: 0 auto;
+  background: #221c1c;
+  padding: clamp(20px, 3vw, 36px) clamp(24px, 5vw, 64px) clamp(48px, 7vw, 96px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+  text-align: left;
+}
+
+.embassy-whatisbox-art {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.embassy-whatisbox-art img {
+  width: min(100%, 320px);
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(10px 12px rgba(0, 0, 0, 0.45));
+}
+
+.embassy-section .embassy-whatisbox-kicker {
+  margin: 0;
+  justify-self: stretch;
+  text-align: left;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 253, 244, 0.7);
+}
+
+.embassy-section .embassy-whatisbox-name {
+  margin: 4px 0 0;
+  justify-self: stretch;
+  text-align: left;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: clamp(4rem, 10vw, 7rem);
+  font-weight: 700;
+  line-height: 1;
+  color: #fffdf4;
+}
+
+.embassy-section .embassy-whatisbox-name span {
+  color: var(--embassy-purple);
+}
+
+.embassy-section .embassy-whatisbox-desc {
+  margin: 16px 0 0;
+  justify-self: stretch;
+  text-align: left;
+  max-width: 56ch;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
+  font-size: clamp(1.1rem, 2.4vw, 1.35rem);
+  line-height: 1.55;
+  color: rgba(255, 253, 244, 0.85);
+}
+
+.embassy-hero__content--solo .embassy-hero__copy {
+  text-align: center;
+}
+
+.embassy-hero__content--solo .embassy-hero__intro {
+  margin: 0 auto;
+}
+
 .embassy-hero__content {
   z-index: 1;
   grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.7fr);
@@ -4240,24 +4463,24 @@ body.menu-open .mobile-menu-btn {
 }
 
 .embassy-hero h1 {
-  max-width: 780px;
-  font-family: var(--font-barlow-condensed), "Barlow Condensed",
-    "Arial Narrow", sans-serif;
-  letter-spacing: 0.01em;
-  color: var(--embassy-ink);
-  text-shadow: 4px 4px #17152f1f;
-  margin: 18px 0 28px -0.07em;
+  font-family: var(--font-departure), "Departure Mono", monospace;
   font-size: clamp(4rem, 9vw, 8rem);
-  font-weight: 600;
-  line-height: 0.9;
+  font-weight: 400;
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: -0.03em;
+  color: #6f8f10;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .embassy-hero__intro {
   color: #17152fd9;
-  max-width: 620px;
-  font-family: var(--font-departure), "Departure Mono", monospace;
+  max-width: 900px;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 700;
   margin-top: 20px;
-  font-size: clamp(1.1rem, 1.8vw, 1.6rem);
+  font-size: clamp(1.35rem, 2.2vw, 2rem);
   line-height: 1.4;
 }
 
@@ -4680,12 +4903,11 @@ body.menu-open .mobile-menu-btn {
 }
 
 .embassy-hero__cta {
-  z-index: 1;
-  justify-content: flex-start;
-  max-width: 620px;
-  margin-top: 24px;
+  z-index: 2;
+  position: absolute;
+  top: 28px;
+  right: 5vw;
   display: flex;
-  position: relative;
 }
 
 .embassy-hero__cta .start-now {
@@ -4819,31 +5041,10 @@ body.menu-open .mobile-menu-btn {
   position: relative;
 }
 
-/* Sewn seams: every section after the first is stitched to the previous one
-   with a dashed binding thread, so the page reads as passport pages sewn
-   into one binding. */
-.embassy-home main .embassy-section + .embassy-section {
-  border-top: 2px dashed #17152f2e;
-}
-
-/* Ticket tear-off: a punched perforation strip where the hero ends, so the
-   content below reads as torn from the passport. Same paper as the sections
-   so only the holes show. */
-.embassy-perforation {
-  height: 26px;
-  background-color: #fff;
-  background-image: radial-gradient(circle, #17152f30 2.2px, transparent 2.7px);
-  background-size: 18px 26px;
-  background-position: center;
-  background-repeat: repeat-x;
-}
-
-/* The passport section is framed as a sewn-in visa page: dashed thread all
-   the way round the body. */
-.embassy-section--passport .embassy-section__body {
-  border: 2px dashed #17152f2e;
-  border-radius: 14px;
-  padding: clamp(28px, 4vw, 56px) clamp(20px, 4vw, 56px);
+.embassy-faqbook {
+  display: grid;
+  justify-items: start;
+  margin-top: clamp(64px, 8vw, 120px);
 }
 
 .embassy-section__body {
@@ -4873,7 +5074,8 @@ body.menu-open .mobile-menu-btn {
 
 .embassy-section p {
   max-width: 560px;
-  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
   margin: 0 0 20px;
   font-size: 1.05rem;
   line-height: 1.55;
@@ -4892,11 +5094,7 @@ body.menu-open .mobile-menu-btn {
 .embassy-section--white,
 .embassy-photos {
   color: var(--embassy-ink);
-  background: #fff;
-}
-
-.embassy-section#how {
-  background-color: #fff;
+  background: transparent;
 }
 
 .embassy-steps {
@@ -4955,6 +5153,8 @@ body.menu-open .mobile-menu-btn {
   color: #17152fe6;
   margin: 0;
   font-size: 1rem;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
 }
 
 .embassy-faqs {
@@ -5025,6 +5225,21 @@ body.menu-open .mobile-menu-btn {
   image-rendering: pixelated;
   filter: drop-shadow(6px 8px #17152f38);
   display: block;
+  -webkit-user-drag: none;
+}
+
+/* Draggable swag tiles: grab cursor, touch dragging without scrolling the
+   page, and a raised tile while pulled. The snap-back transition itself is
+   applied inline by DraggableSwag only for the release frame. */
+.embassy-item {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.embassy-item.is-drag {
+  cursor: grabbing;
+  z-index: 3;
 }
 
 .embassy-item:hover,
@@ -5038,47 +5253,6 @@ body.menu-open .mobile-menu-btn {
   .embassy-item {
     animation: none;
   }
-}
-
-.embassy-item__tip {
-  z-index: 20;
-  border: 3px solid var(--embassy-ink);
-  background: var(--embassy-ink);
-  color: #fffbf1;
-  width: max-content;
-  max-width: 240px;
-  font-family: var(--font-departure), "Departure Mono", monospace;
-  text-align: center;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  padding: 8px 10px 7px;
-  font-size: 0.85rem;
-  line-height: 1.35;
-  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
-  position: absolute;
-  bottom: calc(100% + 12px);
-  left: 50%;
-  transform: translate(-50%, 4px);
-  box-shadow: 5px 5px #17152f4d;
-}
-
-.embassy-item__tip:after {
-  content: "";
-  border: 7px solid #0000;
-  border-top-color: var(--embassy-ink);
-  margin-left: -7px;
-  position: absolute;
-  top: 100%;
-  left: 50%;
-}
-
-.embassy-item:hover .embassy-item__tip,
-.embassy-item:focus-within .embassy-item__tip {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translate(-50%);
 }
 
 .embassy-faqs details {
@@ -5103,7 +5277,7 @@ body.menu-open .mobile-menu-btn {
 }
 
 .embassy-faqs summary > span {
-  color: #006b3f;
+  color: #6f8f10;
   font-family: var(--font-departure), "Departure Mono", monospace;
   font-size: 1.1rem;
   font-weight: 400;
@@ -5124,6 +5298,8 @@ body.menu-open .mobile-menu-btn {
   color: #17152fd9;
   max-width: 570px;
   margin: 0 0 30px 40px;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
 }
 
 .embassy-whatis {
@@ -5213,12 +5389,69 @@ body.menu-open .mobile-menu-btn {
     min-height: auto;
     padding-bottom: 90px;
   }
+  /* Narrow screens crowd the absolute-positioned badge, logo and login
+     into one row (logo ends up clipped behind the button), so shrink the
+     corners and drop the centred logo below them instead of between them. */
+  .embassy-hero__badge {
+    width: 64px;
+    top: 20px;
+  }
+  .embassy-hero__cta .start-now {
+    font-size: 1rem;
+    padding: 0.55rem 1.4rem 0.4rem;
+  }
+  .embassy-hero__logo {
+    padding: 76px 5vw 0;
+  }
+  .embassy-hero__logo img {
+    width: min(180px, 55vw);
+  }
+  /* The 180px-minimum stamps each cover half a phone screen and bury the
+     logo, so cap them and pin them to the hero corners. */
+  .embassy-hero__stamp {
+    width: clamp(110px, 30vw, 160px);
+  }
+  .embassy-hero__stamp--coral {
+    left: 3%;
+    bottom: 6%;
+  }
+  .embassy-hero__stamp--fallout {
+    right: 3%;
+    top: 22%;
+  }
+  /* The perforated folio doubles the right-edge clutter next to the login. */
+  .embassy-hero__folio {
+    display: none;
+  }
   .embassy-hero__content,
   .embassy-two-col {
     grid-template-columns: 1fr;
   }
   .embassy-hero__content {
     margin-top: 75px;
+  }
+  .embassy-hero__content--solo {
+    margin-top: 24px;
+  }
+  /* Phones: the desktop 58svh headline block would stretch the hero into a
+     tall empty photo, so let it flow with breathing room instead. */
+  .embassy-hero__content.embassy-hero__content--solo {
+    min-height: 0;
+    padding: 32px 0 56px;
+  }
+  /* 4rem min would overflow a 390px screen: 13 glyphs of "hack club id"
+     break out of the viewport, so size the headline by viewport instead. */
+  .embassy-hero h1 {
+    font-size: clamp(2rem, 11vw, 4rem);
+  }
+  .embassy-whatisbox {
+    grid-template-columns: 1fr;
+  }
+  .embassy-whatisbox-art img {
+    width: min(64vw, 240px);
+  }
+  .embassy-whatisbox-art {
+    justify-content: center;
   }
   .embassy-hero__art {
     min-height: 390px;
@@ -5231,9 +5464,38 @@ body.menu-open .mobile-menu-btn {
     width: 350px;
     max-width: 82vw;
   }
+  .embassy-faqbook {
+    justify-items: center;
+    margin-top: 80px;
+  }
   .embassy-steps {
     grid-template-columns: 1fr;
     margin-top: 42px;
+  }
+  /* Two even columns instead of a staggered flex row: the desktop nudge
+     offsets (up to ±52px) read as broken, gappy single-file stacking on a
+     390px screen. The soft bump below damps those offsets to ~35% so the
+     tiles keep floating without blowing out the rhythm. */
+  .embassy-items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
+    align-items: center;
+    gap: 28px 16px;
+    margin-top: 32px;
+    padding: 32px 0 48px;
+  }
+  .embassy-item {
+    width: min(var(--size, 150px), 40vw);
+    animation-name: embassy-bump-soft;
+  }
+  /* Long questions wrap to three lines at the desktop size; tighten up. */
+  .embassy-faq__trigger {
+    font-size: 1.15rem;
+    padding: 20px 0;
+  }
+  .embassy-faq__inner p {
+    margin-left: 32px;
   }
   .embassy-photos__strip {
     flex-wrap: wrap;
@@ -5244,6 +5506,24 @@ body.menu-open .mobile-menu-btn {
   }
   .embassy-photo + .embassy-photo {
     margin-left: 0;
+  }
+}
+
+@keyframes embassy-bump-soft {
+  0%,
+  100% {
+    transform: translate(
+        calc(var(--nudge-x, 0px) * 0.35),
+        calc(var(--nudge-y, 0px) * 0.35)
+      )
+      rotate(var(--tilt, 0deg));
+  }
+  50% {
+    transform: translate(
+        calc((var(--nudge-x, 0px) + var(--drift-x, 0px)) * 0.35),
+        calc((var(--nudge-y, 0px) + var(--drift-y, 0px)) * 0.35)
+      )
+      rotate(calc(var(--tilt, 0deg) * -0.6));
   }
 }
 
@@ -5373,7 +5653,7 @@ body.menu-open .mobile-menu-btn {
   outline-offset: 2px;
 }
 .embassy-faq__num {
-  color: #006b3f;
+  color: #6f8f10;
   font-size: 1.1rem;
 }
 .embassy-faq__plus {
@@ -5404,6 +5684,8 @@ body.menu-open .mobile-menu-btn {
   color: #17152fd9;
   max-width: 570px;
   margin: 0 0 30px 40px;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
 }
 .embassy-faq.is-open .embassy-faq__inner p {
   animation: embassy-faq-in 0.25s ease-out both;
@@ -5455,6 +5737,8 @@ body.menu-open .mobile-menu-btn {
 .embassy-konami__card p {
   margin: 0 0 16px !important;
   max-width: none !important;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
 }
 .embassy-konami__card .start-now {
   border: none;
@@ -5511,10 +5795,6 @@ body.menu-open .mobile-menu-btn {
   background-image: linear-gradient(rgba(244, 242, 255, 0.09) 1px, #0000 1px),
     linear-gradient(90deg, rgba(244, 242, 255, 0.09) 1px, #0000 1px);
 }
-.dark .embassy-hero h1 {
-  color: #f4f2ff;
-  text-shadow: 4px 4px rgba(0, 0, 0, 0.55);
-}
 .dark .embassy-hero__intro {
   color: rgba(244, 242, 255, 0.85);
 }
@@ -5549,18 +5829,6 @@ body.menu-open .mobile-menu-btn {
   color: #4ade80;
 }
 
-/* Stitching on the dark ground: paper thread instead of ink. */
-.dark .embassy-home main .embassy-section + .embassy-section {
-  border-top-color: rgba(244, 242, 255, 0.28);
-}
-.dark .embassy-perforation {
-  background-color: #232845;
-  background-image: radial-gradient(circle, rgba(244, 242, 255, 0.3) 2.2px, transparent 2.7px);
-}
-.dark .embassy-section--passport .embassy-section__body {
-  border-color: rgba(244, 242, 255, 0.28);
-}
-
 /* Passport book: pages stay paper on the dark ground (which is lifted a step
    lighter than the ink cover so the closed passport reads as an object,
    not a hole). */
@@ -5574,10 +5842,6 @@ body.menu-open .mobile-menu-btn {
 .dark .embassy-item img {
   filter: drop-shadow(6px 8px rgba(0, 0, 0, 0.55));
 }
-.dark .embassy-item__tip {
-  border-color: #f4f2ff;
-}
-
 /* (?) popups keep their ink fill; the edge goes paper so they read on navy */
 .dark .embassy-whatis__trigger {
   border-color: rgba(244, 242, 255, 0.55);

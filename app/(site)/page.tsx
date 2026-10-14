@@ -4,105 +4,12 @@ import HeroBook from "./landing/HeroBook";
 import StampButton from "./landing/StampButton";
 import LandingFaq from "./landing/LandingFaq";
 import KonamiEgg from "./landing/KonamiEgg";
-
-const MVP_GUIDE_URL = "https://en.wikipedia.org/wiki/Minimum_viable_product";
-const HACKATIME_GUIDE_URL = "https://hackatime.hackclub.com/setup";
-const SHIPPING_GUIDE_URL =
-  "https://stardance.hackclub.com/resources/what_is_shipping";
+import DraggableSwag from "./landing/DraggableSwag";
 
 const SLACK_CODE_URL = "https://app.slack.com/client/E09V59WQY1E/C0EA9S0A0";
 const SLACK_EMBASSY_URL =
   "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
 
-function WhatIs({
-  term,
-  href,
-  children,
-}: {
-  term: string;
-  href: string;
-  children: ReactNode;
-}) {
-  return (
-    <span className="embassy-whatis">
-      <a
-        className="embassy-whatis__trigger"
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`What is ${term}? Learn more (opens in a new tab)`}
-      >
-        (?)
-      </a>
-      <span className="embassy-whatis__popup" role="tooltip">
-        <span className="embassy-whatis__text">{children}</span>{" "}
-        <a href={href} target="_blank" rel="noopener noreferrer">
-          What is {term}? Learn more →
-        </a>
-      </span>
-    </span>
-  );
-}
-
-const steps: { number: string; title: string; body: ReactNode }[] = [
-  {
-    number: "01",
-    title: "Get an idea",
-    body: "Anything relating to Identity. Be creative!",
-  },
-  {
-    number: "02",
-    title: "Start building",
-    body: (
-      <>
-        Think out how to build your project or dive straight in and make an MVP{" "}
-        <WhatIs term="an MVP" href={MVP_GUIDE_URL}>
-          A Minimum Viable Product, it is the smallest version of your idea that
-          actually works.
-        </WhatIs>
-        .
-      </>
-    ),
-  },
-  {
-    number: "03",
-    title: "Log your hours",
-    body: (
-      <>
-        Spend 7 hours making your project. Hackatime{" "}
-        <WhatIs term="Hackatime" href={HACKATIME_GUIDE_URL}>
-          Hackatime tracks the time you spend coding so you can prove your 7
-          hours.
-        </WhatIs>{" "}
-        keeps track of the time you spend making your project.
-      </>
-    ),
-  },
-  {
-    number: "04",
-    title: "Ship it",
-    body: (
-      <>
-        Submit from your Embassy profile when your project is ready to ship{" "}
-        <WhatIs term="shipping" href={SHIPPING_GUIDE_URL}>
-          Shipping means publishing your finished project and submitting it for
-          review.
-        </WhatIs>
-        .
-      </>
-    ),
-  },
-  {
-    number: "05",
-    title: "We review",
-    body: "We look at your project and send you specialised feedback if it needs any changes, or we approve your project and you're good to go.",
-  },
-  {
-    number: "06",
-    title: "Get your Passport and ID",
-    body: "Approved projects earn a Hack Club Passport and/or ID, mailed to you.",
-  },
-];
 
 /**
  * The passport/ID spread under the section heading. Each entry is a real image
@@ -126,8 +33,6 @@ const steps: { number: string; title: string; body: ReactNode }[] = [
  */
 const items: {
   src: string;
-  alt: string;
-  tip: string;
   width: number;
   height: number;
   size: number;
@@ -138,8 +43,6 @@ const items: {
 }[] = [
   {
     src: "/stuff/passport.png",
-    alt: "A Hack Club passport sticker",
-    tip: "A Hack Club passport sticker",
     width: 550,
     height: 590,
     size: 150,
@@ -150,8 +53,6 @@ const items: {
   },
   {
     src: "/stuff/boarding_pass.png",
-    alt: "A boarding pass sticker",
-    tip: "Boarding pass stickers for every project",
     width: 610,
     height: 860,
     size: 128,
@@ -162,8 +63,6 @@ const items: {
   },
   {
     src: "/stuff/yubikey.webp",
-    alt: "A YubiKey",
-    tip: "A YubiKey, for when you want to be extra secure",
     width: 600,
     height: 600,
     size: 196,
@@ -174,8 +73,6 @@ const items: {
   },
   {
     src: "/java-card.avif",
-    alt: "A Java Card",
-    tip: "A Java Card",
     width: 1018,
     height: 1024,
     size: 162,
@@ -186,8 +83,6 @@ const items: {
   },
   {
     src: "/stuff/casio.webp",
-    alt: "A Casio something",
-    tip: "tells the time!",
     width: 500,
     height: 500,
     size: 138,
@@ -198,8 +93,6 @@ const items: {
   },
   {
     src: "/stuff/HAJ.webp",
-    alt: "A HAJ",
-    tip: "it's a blahaj",
     width: 600,
     height: 419,
     size: 176,
@@ -210,8 +103,6 @@ const items: {
   },
   {
     src: "/stuff/Proton.jpg",
-    alt: "A Proton",
-    tip: "Proton, a privacy focused alternative to everything google",
     width: 800,
     height: 800,
     size: 122,
@@ -222,8 +113,6 @@ const items: {
   },
   {
     src: "/stuff/barnav.png",
-    alt: "Picture of barnav",
-    tip: "Signed pciture of barnav",
     width: 192,
     height: 192,
     size: 108,
@@ -287,49 +176,108 @@ export default function Home() {
   return (
     <div className="embassy-home">
       <div className="embassy-grain" aria-hidden="true" />
+      <div className="embassy-grid" aria-hidden="true" />
       <header className="embassy-hero" id="top">
-        <div className="embassy-hero__content">
+        <div className="embassy-hero__badge" aria-hidden="true">
+          {/* Plain img: decorative badge, keeps its native aspect. */}
+          <img src="/hackclub.webp" alt="" />
+        </div>
+        <div className="embassy-hero__cta">
+          <StampButton href="/auth/signin?callbackUrl=/me">Login</StampButton>
+        </div>
+        <div className="embassy-hero__logo">
+          <Image
+            src="/embassy-logo.png"
+            alt="Hack Club Embassy logo"
+            width={220}
+            height={86}
+            priority
+          />
+        </div>
+        <div className="embassy-hero__content embassy-hero__content--solo">
           <div className="embassy-hero__copy">
-            <h1>Embassy</h1>
-            <p className="embassy-hero__intro">
-              Build projects, and get a physical Hack Club Passport or ID. It
-              works with Attend for checking in at Hack Club events, or you can
-              keep it as a keepsake.
-            </p>
-            <div className="embassy-hero__cta">
-              <StampButton href="/submit">Start now</StampButton>
-            </div>
+            <h1>
+              Get your own
+              <br />
+              hack club id
+            </h1>
+            {/* Desc parked for now. */}
+            {false && (
+              <p className="embassy-hero__intro">
+                little memory of your journey through Hack Club every workshop
+                you&apos;ve been to, every IRL event you&apos;ve attended, and
+                all the little moments and experiences that make your journey
+                special also works with attend
+              </p>
+            )}
           </div>
-          <div className="embassy-hero__art">
-            <HeroBook />
-          </div>
+        </div>
+        {/* Passport-page furniture over the bg image (image itself untouched):
+            a sewn thread frame plus the perforated folio down the right edge. */}
+        <div className="embassy-hero__frame" aria-hidden="true" />
+        <div className="embassy-hero__folio" aria-hidden="true">
+          HC260117
+        </div>
+        {/* Rubber entry stamps on the bg, same ink treatment as the book. */}
+        <div
+          className="embassy-hero__stamp embassy-hero__stamp--coral"
+          aria-hidden="true"
+        >
+          <Image
+            src="/coral.png"
+            alt=""
+            width={512}
+            height={512}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+          />
+        </div>
+        <div
+          className="embassy-hero__stamp embassy-hero__stamp--fallout"
+          aria-hidden="true"
+        >
+          <Image
+            src="/fallout_stamp.png"
+            alt=""
+            width={512}
+            height={512}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+          />
         </div>
       </header>
 
       <main>
-        {/* Ticket tear-off: a perforation strip where the hero ends, so the
-            content below reads as torn from the passport. */}
-        <div className="embassy-perforation" aria-hidden="true" />
-
-        <section className="embassy-section embassy-section--cream" id="how">
+        <section className="embassy-section embassy-section--whatis">
           <div className="embassy-section__body">
-            <h2>
-              How it <span>works</span>
-            </h2>
-            <div className="embassy-steps">
-              {steps.map((step) => (
-                <div className="embassy-step" key={step.number}>
-                  <span className="embassy-step__number">{step.number}</span>
-                  <div>
-                    <h3>{step.title}</h3>
-                    <p>{step.body}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="embassy-whatisbox">
+              <div>
+                <p className="embassy-whatisbox-kicker">What is</p>
+                <p className="embassy-whatisbox-name">
+                  embassy<span>?</span>
+                </p>
+                <p className="embassy-whatisbox-desc">
+                  Build projects, and get a physical Hack Club Passport or ID.
+                  It works with Attend for checking in at Hack Club events, or
+                  you can keep it as a keepsake.
+                </p>
+              </div>
+              <div className="embassy-whatisbox-art" aria-hidden="true">
+                <Image
+                  src="/embassy-passport.png"
+                  alt=""
+                  width={550}
+                  height={590}
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                />
+              </div>
             </div>
           </div>
         </section>
-
         <section
           className="embassy-section embassy-section--cream embassy-section--passport"
           id="passport"
@@ -342,8 +290,7 @@ export default function Home() {
             </h2>
             <div className="embassy-items">
               {items.map((item, index) => (
-                <span
-                  className="embassy-item"
+                <DraggableSwag
                   key={item.src}
                   // Everything the CSS animates is handed over as a custom
                   // property, so the keyframe can compose them without the
@@ -362,23 +309,18 @@ export default function Home() {
                       "--delay": `${-(index * 1.7).toFixed(2)}s`,
                     } as React.CSSProperties
                   }
-                  // tabIndex makes the tile focusable so the tooltip is reachable
-                  // by keyboard, not just by pointer.
-                  tabIndex={0}
                 >
                   <Image
                     src={item.src}
-                    alt={item.alt}
+                    alt=""
                     width={item.width}
                     height={item.height}
                     loading="lazy"
                     decoding="async"
+                    draggable={false}
                     sizes="(max-width: 768px) 40vw, 200px"
                   />
-                  <span className="embassy-item__tip" role="tooltip">
-                    {item.tip}
-                  </span>
-                </span>
+                </DraggableSwag>
               ))}
             </div>
           </div>
@@ -386,9 +328,14 @@ export default function Home() {
 
         <section className="embassy-section embassy-section--lavender" id="faq">
           <div className="embassy-section__body embassy-two-col">
-            <h2>
-              questions<span>?</span>
-            </h2>
+            <div>
+              <h2>
+                questions<span>?</span>
+              </h2>
+              <div className="embassy-faqbook">
+                <HeroBook />
+              </div>
+            </div>
             <LandingFaq items={faqs} />
           </div>
         </section>
