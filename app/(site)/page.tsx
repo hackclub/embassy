@@ -5,6 +5,7 @@ import StampButton from "./landing/StampButton";
 import LandingFaq from "./landing/LandingFaq";
 import KonamiEgg from "./landing/KonamiEgg";
 import DraggableSwag from "./landing/DraggableSwag";
+import HeroEmailForm from "./landing/HeroEmailForm";
 
 const SLACK_CODE_URL = "https://app.slack.com/client/E09V59WQY1E/C0EA9S0A0";
 const SLACK_EMBASSY_URL =
@@ -201,6 +202,7 @@ export default function Home() {
               <br />
               hack club id
             </h1>
+            <HeroEmailForm />
             {/* Desc parked for now. */}
             {false && (
               <p className="embassy-hero__intro">
@@ -247,6 +249,12 @@ export default function Home() {
             draggable={false}
           />
         </div>
+        <p className="embassy-hero__credit">
+          built with{" "}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/heidi-love.png" alt="" loading="lazy" />
+          by barnav, cloud, dsg and riitam!
+        </p>
       </header>
 
       <main>
