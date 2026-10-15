@@ -1,5 +1,6 @@
 import { describe, expect, test, mock } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { ProjectCardData } from "./ProjectCard";
 
 mock.module("next/navigation", () => ({
   useRouter: () => ({ push() {} }),
@@ -9,9 +10,7 @@ mock.module("next/navigation", () => ({
 }));
 
 const { default: NewProjectButton } = await import("./NewProjectButton");
-const ProjectCardModule = await import("./ProjectCard");
-const ProjectCard = ProjectCardModule.default;
-type ProjectCardData = ProjectCardModule.ProjectCardData;
+const { default: ProjectCard } = await import("./ProjectCard");
 const { default: TicketStub } = await import("./TicketStub");
 
 function card(): ProjectCardData {

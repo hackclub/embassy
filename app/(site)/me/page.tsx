@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
+import MakerTour from "./MakerTour";
 import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
 
@@ -63,6 +64,7 @@ export default async function MeHome({
     }),
   ]);
   const projectCount = projects.length;
+  const journalCount = projects.reduce((sum, p) => sum + p.journalEntries.length, 0);
 
   const cardData = projects.map(toProjectCardData);
   const [withGithub] = await Promise.all([
@@ -122,6 +124,7 @@ export default async function MeHome({
           </h2>
           <div className="me-primary-actions flex flex-wrap items-center gap-3">
             <MessageEnvelope groups={noticeGroups} />
+            <MakerTour projectCount={projectCount} journalCount={journalCount} autoStart={projectCount === 0} />
             <NewProjectButton />
           </div>
         </div>
