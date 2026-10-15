@@ -66,6 +66,11 @@ const inconsolata = localFont({
       style: "normal",
     },
     {
+      path: "../node_modules/@fontsource/inconsolata/files/inconsolata-latin-600-normal.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
       path: "../node_modules/@fontsource/inconsolata/files/inconsolata-latin-700-normal.woff2",
       weight: "700",
       style: "normal",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 
@@ -22,11 +22,13 @@ const SPREADS: { left: VisaPageData; right: VisaPageData }[] = [
   },
 ];
 
+/** Perforated passport number: punched through every page, so identical here. */
+const FOLIO = "HC260117";
+
 /** Committed page index. CLOSED shows the cover art instead of a spread. */
 const CLOSED = -1;
-/** Delay before the closed cover automatically flips to the first spread. */
-/** Long enough for the fly-in (1400ms) to land, so the book opens at rest. */
-const AUTO_OPEN_MS = 1700;
+/** The book renders open on the only spread: no entrance, no auto-open. */
+const OPEN = 0;
 
 // The turning leaves rest flat; each flip swings one a full half-turn to the
 // other side, where the pre-staged spread underneath makes the swap invisible.
@@ -53,6 +55,7 @@ function VisaPage({ page, side }: { page: VisaPageData; side: "left" | "right" }
             height={512}
             loading={side === "left" ? "eager" : "lazy"}
             decoding="async"
+            draggable={false}
           />
         </div>
       ))}
@@ -63,35 +66,28 @@ function VisaPage({ page, side }: { page: VisaPageData; side: "left" | "right" }
       <div className="embassy-book3d__visafoot" aria-hidden="true">
         {page.foot}
       </div>
+      <div
+        className={`embassy-book3d__folio embassy-book3d__folio--${side}`}
+        aria-hidden="true"
+      >
+        {FOLIO}
+      </div>
     </>
   );
 }
 
 /**
- * Hero book: the closed passport cover, opening onto a single two-page
- * spread of entry stamps (coral on the left, fallout on the right).
+ * Hero book: the passport open on a single two-page spread of entry stamps
+ * (coral on the left, fallout on the right).
  *
- * - On load the cover art (`/embassy-passport-straight.png`) is visible, then after
- *   ~1s it flips open to the spread on its own.
- * - Clicking the right half nudges (it is the only spread); clicking the
- *   left half closes the passport again, showing the cover art.
+ * - The book renders open and stays open: no fly-in, no auto-open timer.
+ *   Arrow keys just nudge at the ends; there is no way back to the cover.
  *
- * Cover open/close swings the PNG cover leaf itself: the closed branch stages
- * the first spread underneath (hidden) with the cover art as a leaf on the
- * right half, hinged on its left edge at the book spine (centre). Opening
- * rotates it like a real front cover while the
- * spread fades up beneath it; closing swings it back over. The leaf's back
- * face is a full-cover-sized first page; the sweep runs the full 180° so
- * the cover lays flat open on the left before the swap.
- * Spread-to-spread turns reuse the two-leaf mechanism, with the neighbouring spreads
- * pre-staged underneath so each swap is seamless.
- *
- * The fly-in on page load is the same motion HeroPassportIntro used: the book
- * starts at the centre of the viewport, slightly enlarged, and travels to its
- * natural spot in the hero art column.
+ * The closed-cover and leaf-flip machinery below is retained but unreachable
+ * with a single spread: flipCover's close branch and flipLeaf only run if the
+ * book ever gains a second spread or a closed state again.
  */
 export default function HeroBook() {
-  const flyRef = useRef<HTMLSpanElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const leafLRef = useRef<HTMLDivElement>(null);
   const leafRRef = useRef<HTMLDivElement>(null);
@@ -102,71 +98,8 @@ export default function HeroBook() {
   const closedLeftRef = useRef<HTMLDivElement>(null);
   const closedRightRef = useRef<HTMLDivElement>(null);
   const flippingRef = useRef(false);
-  const spreadRef = useRef(CLOSED);
-  const turnRef = useRef<(direction: 1 | -1, auto?: boolean) => void>(() => {});
-  const autoTimerRef = useRef<number | null>(null);
-  const [spread, setSpread] = useState(CLOSED);
-
-  useEffect(() => {
-    const el = flyRef.current;
-    if (!el) return;
-    let flight: Animation | undefined;
-    // requestAnimationFrame (same pattern as app/Scramble.tsx): measure and
-    // start only once layout has settled after first paint.
-    const raf = requestAnimationFrame(() => {
-      const rect = el.getBoundingClientRect();
-      // Reduced motion, or a box that isn't laid out (background tab at load):
-      // just appear in place, no flight.
-      if (
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-        rect.width === 0
-      ) {
-        el.style.opacity = "";
-        return;
-      }
-      const dx = window.innerWidth / 2 - (rect.left + rect.width / 2);
-      const dy = window.innerHeight / 2 - (rect.top + rect.height / 2);
-      // Start enlarged, but never wider than 90% of the viewport: on a phone the
-      // resting book is already most of the screen, so a fixed zoom overflows.
-      const scale = Math.min(1.45, (window.innerWidth * 0.9) / rect.width);
-      el.style.opacity = "";
-      // A beat mid-flight: the book travels to just under halfway, holds ~16% of the
-      // run (the duplicated keyframe), then finishes. The hold needs explicit
-      // offsets or WAAPI spaces the four frames evenly and the pause vanishes.
-      const mx = dx * 0.45;
-      const my = dy * 0.45;
-      const midScale = 1 + (scale - 1) * 0.45;
-      const mid = `translate(${mx}px, ${my}px) scale(${midScale})`;
-      flight = el.animate(
-        [
-          { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, offset: 0 },
-          { transform: mid, offset: 0.42 },
-          { transform: mid, offset: 0.58 },
-          { transform: "translate(0px, 0px) scale(1)", offset: 1 },
-        ],
-        { duration: 1400, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
-      );
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-      flight?.cancel();
-    };
-  }, []);
-
-  // Auto-open once, shortly after load. A manual flip first cancels it, so a
-  // fast clicker never gets double-flipped by the timer firing late.
-  useEffect(() => {
-    autoTimerRef.current = window.setTimeout(() => {
-      autoTimerRef.current = null;
-      turnRef.current(1, true);
-    }, AUTO_OPEN_MS);
-    return () => {
-      if (autoTimerRef.current !== null) {
-        window.clearTimeout(autoTimerRef.current);
-        autoTimerRef.current = null;
-      }
-    };
-  }, []);
+  const spreadRef = useRef(OPEN);
+  const [spread, setSpread] = useState(OPEN);
 
   const flipCover = (next: number) => {
     // Reduced motion: swap instantly, no flip.
@@ -448,12 +381,8 @@ export default function HeroBook() {
     );
   };
 
-  const turnPage = (direction: 1 | -1, auto = false) => {
+  const turnPage = (direction: 1 | -1) => {
     if (flippingRef.current) return;
-    if (!auto && autoTimerRef.current !== null) {
-      window.clearTimeout(autoTimerRef.current);
-      autoTimerRef.current = null;
-    }
     const total = SPREADS.length;
     const current = spreadRef.current;
     if (current === CLOSED) {
@@ -463,9 +392,10 @@ export default function HeroBook() {
       return;
     }
     const next = current + direction;
-    // Back past the first spread closes the passport onto its cover.
+    // The book stays open once opened: going back past the only spread
+    // just nudges instead of closing onto the cover.
     if (next === CLOSED) {
-      flipCover(CLOSED);
+      nudgeEnd();
       return;
     }
     // Clamped at the end: no looping, just a nudge that says "that's all".
@@ -475,15 +405,6 @@ export default function HeroBook() {
     }
     flipLeaf(next, direction);
   };
-  useEffect(() => {
-    turnRef.current = turnPage;
-  });
-
-  const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    turnPage(event.clientX < rect.left + rect.width / 2 ? -1 : 1);
-  };
-
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowRight") {
       event.preventDefault();
@@ -502,24 +423,16 @@ export default function HeroBook() {
   const upcoming = !closed && spread + 1 < total ? SPREADS[spread + 1] : null;
 
   return (
-    <span
-      ref={flyRef}
-      className="embassy-hero__passport-fly"
-      style={{ opacity: 0 }}
-    >
+    <span className="embassy-hero__passport-fly">
       <div
         ref={wrapRef}
         className="embassy-book3d"
-        onClick={closed ? undefined : handleClick}
         onKeyDown={closed ? undefined : handleKeyDown}
         tabIndex={closed ? undefined : 0}
         role={closed ? undefined : "group"}
         aria-label={
-          closed
-            ? undefined
-            : "Passport preview. Click the left side to close it."
+          closed ? undefined : "Passport preview, open on the visa pages."
         }
-        title={closed ? undefined : "Click the left side to close"}
       >
         {closed || !current ? (
           <div

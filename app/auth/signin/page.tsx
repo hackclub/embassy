@@ -27,10 +27,20 @@ function DirectSignInInner() {
   // question), so opt into it here. Auth helpers and off-origin values still
   // fall back to /me via safeNext itself — no raw checks in this file.
   const callbackUrl = safeNext(raw, "/me", { allowWelcome: true });
+  const rawEmail = (searchParams.get("email") ?? "").trim();
+  const emailHint = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(rawEmail)
+    ? rawEmail
+    : undefined;
 
   useEffect(() => {
-    void signIn(HACKCLUB_PROVIDER_ID, { callbackUrl });
-  }, [callbackUrl]);
+    // login_hint is only a hint: HCA may prefill the email, or ignore it and
+    // show its normal chooser. Either way the user lands on HCA to continue.
+    void signIn(
+      HACKCLUB_PROVIDER_ID,
+      { callbackUrl },
+      emailHint ? { login_hint: emailHint } : undefined,
+    );
+  }, [callbackUrl, emailHint]);
 
   return (
     <div className="grid min-h-svh place-items-center bg-muted/40 p-6">
