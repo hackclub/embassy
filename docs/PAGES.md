@@ -17,7 +17,7 @@ about a page is here.
 | `/me` | The maker's app. Not covered here |
 | `/track/[token]` | Public order tracking, reached from the magic-link email. No session |
 | `/recipient/[token]` | The recipient's own detail form. No session, magic-link token is the credential |
-| `/welcome` | One question: how did you find Embassy. Asked once, then never again |
+| `/welcome` | One question: how did you find Embassy. Asked once, then never again. Answered alongside a four-step guide (project, journal, ship, rejection) that links out and records nothing |
 | `/logout` | Sign-out confirmation page |
 | `/auth/popup-close` | OAuth popup's closing tab. Posts the destination to the opener |
 | `/not-found` | Global 404 |
