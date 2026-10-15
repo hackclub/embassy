@@ -11,6 +11,22 @@ type Bars =
   | { kind: "full" }
   | { kind: "rect"; top: number; left: number; width: number; height: number };
 
+export type BarGeometry = { left: number; top: number; width: number; height: number };
+
+export function spotlightBars(
+  rect: { top: number; left: number; width: number; height: number },
+  viewportWidth: number,
+  viewportHeight: number,
+): [BarGeometry, BarGeometry, BarGeometry, BarGeometry] {
+  const { top, left, width, height } = rect;
+  return [
+    { left: 0, top: 0, width: viewportWidth, height: top },
+    { left: 0, top: top + height, width: viewportWidth, height: Math.max(0, viewportHeight - top - height) },
+    { left: 0, top, width: left, height },
+    { left: left + width, top, width: Math.max(0, viewportWidth - left - width), height },
+  ];
+}
+
 const PAD = 8;
 
 function actionSatisfied(index: number, projectCount: number, journalCount: number): boolean {
@@ -36,7 +52,6 @@ export default function MakerTour({
   const params = useSearchParams();
   const driverRef = useRef<Driver | null>(null);
   const countsRef = useRef({ projectCount, journalCount, firstProjectId });
-  const selectorRef = useRef<string | null>(null);
   const advancedRef = useRef<string | null>(null);
   const [bars, setBars] = useState<Bars>({ kind: "hidden" });
 
@@ -52,45 +67,53 @@ export default function MakerTour({
     }
     driverRef.current?.destroy();
     driverRef.current = null;
-    selectorRef.current = null;
     setBars({ kind: "hidden" });
   }, []);
 
   const paintBars = useCallback(() => {
-    if (!driverRef.current?.isActive()) {
-      setBars({ kind: "hidden" });
-      return;
+    const tour = driverRef.current;
+    if (!tour?.isActive()) return;
+    let next: Bars = { kind: "hidden" };
+    if (typeof document !== "undefined" && !document.querySelector(".game-popup-backdrop")) {
+      const index = tour.getActiveIndex() ?? -1;
+      let selector = buildTourSteps()[index]?.element ?? null;
+      if (
+        index === 0 &&
+        selector &&
+        !document.querySelector(selector) &&
+        document.querySelector(".ship-panel")
+      ) {
+        selector = ".ship-panel";
+      }
+      if (!selector) {
+        next = { kind: "full" };
+      } else {
+        const target = document.querySelector(selector);
+        if (!target) {
+          next = { kind: "full" };
+        } else {
+          const box = target.getBoundingClientRect();
+          if (box.width === 0 && box.height === 0) {
+            next = { kind: "full" };
+          } else {
+            next = {
+              kind: "rect",
+              top: Math.max(0, box.top - PAD),
+              left: Math.max(0, box.left - PAD),
+              width: box.width + PAD * 2,
+              height: box.height + PAD * 2,
+            };
+          }
+        }
+      }
     }
-    if (typeof document !== "undefined" && document.querySelector(".game-popup-backdrop")) {
-      setBars({ kind: "hidden" });
-      return;
-    }
-    const selector = selectorRef.current;
-    if (!selector) {
-      setBars({ kind: "full" });
-      return;
-    }
-    const target = document.querySelector(selector);
-    if (!target) {
-      setBars({ kind: "full" });
-      return;
-    }
-    const box = target.getBoundingClientRect();
-    if (box.width === 0 && box.height === 0) {
-      setBars({ kind: "full" });
-      return;
-    }
-    setBars({
-      kind: "rect",
-      top: Math.max(0, box.top - PAD),
-      left: Math.max(0, box.left - PAD),
-      width: box.width + PAD * 2,
-      height: box.height + PAD * 2,
-    });
+    setBars((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
   }, []);
 
   const start = useCallback(() => {
     if (driverRef.current || typeof window === "undefined") return;
+    const { projectCount: projects, journalCount: journals } = countsRef.current;
+    const firstOpen = projects > 0 ? (journals > 0 ? 2 : 1) : 0;
     const tour = driver({
       showProgress: true,
       animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -106,8 +129,7 @@ export default function MakerTour({
           showProgress: true,
         },
       })),
-      onHighlighted: (_element, step) => {
-        selectorRef.current = (step as { element?: string }).element ?? null;
+      onHighlighted: () => {
         paintBars();
       },
       onNextClick: () => {
@@ -130,7 +152,7 @@ export default function MakerTour({
       onDoneClick: () => finish(),
     });
     driverRef.current = tour;
-    tour.drive();
+    tour.drive(firstOpen);
   }, [finish, paintBars, params, router]);
 
   useEffect(() => {
@@ -159,10 +181,13 @@ export default function MakerTour({
     const frame = requestAnimationFrame(paintBars);
     window.addEventListener("scroll", paintBars, { passive: true });
     window.addEventListener("resize", paintBars);
+    const observer = new MutationObserver(paintBars);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", paintBars);
       window.removeEventListener("resize", paintBars);
+      observer.disconnect();
     };
   }, [paintBars]);
 
@@ -173,15 +198,13 @@ export default function MakerTour({
 
   if (bars.kind === "hidden") return null;
   if (bars.kind === "full") return <div className="tour-dim" style={{ inset: 0 }} aria-hidden="true" />;
-  const { top, left, width, height } = bars;
-  const viewportWidth = typeof window === "undefined" ? 0 : window.innerWidth;
-  const viewportHeight = typeof window === "undefined" ? 0 : window.innerHeight;
+  const [north, south, west, east] = spotlightBars(bars, window.innerWidth, window.innerHeight);
   return (
     <>
-      <div className="tour-dim" style={{ left: 0, top: 0, width: viewportWidth, height: top }} aria-hidden="true" />
-      <div className="tour-dim" style={{ left: 0, top: top + height, width: viewportWidth, height: Math.max(0, viewportHeight - top - height) }} aria-hidden="true" />
-      <div className="tour-dim" style={{ left: 0, top, width: left, height }} aria-hidden="true" />
-      <div className="tour-dim" style={{ left: left + width, top, width: Math.max(0, viewportWidth - left - width), height }} aria-hidden="true" />
+      <div className="tour-dim" style={north} aria-hidden="true" />
+      <div className="tour-dim" style={south} aria-hidden="true" />
+      <div className="tour-dim" style={west} aria-hidden="true" />
+      <div className="tour-dim" style={east} aria-hidden="true" />
     </>
   );
 }

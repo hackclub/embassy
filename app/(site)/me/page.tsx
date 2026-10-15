@@ -120,7 +120,7 @@ export default async function MeHome({
         projectCount={projectCount}
         journalCount={journalCount}
         firstProjectId={projects[0]?.id ?? null}
-        autoStart={projectCount === 0}
+        autoStart={projectCount === 0 || journalCount === 0}
         forceStart={tour === "1"}
       />
 
