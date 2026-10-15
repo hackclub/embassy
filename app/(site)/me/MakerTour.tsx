@@ -72,7 +72,11 @@ export default function MakerTour({
 
   const paintBars = useCallback(() => {
     const tour = driverRef.current;
-    if (!tour?.isActive()) return;
+    if (!tour?.isActive()) {
+      driverRef.current = null;
+      setBars((current) => (current.kind === "hidden" ? current : { kind: "hidden" }));
+      return;
+    }
     let next: Bars = { kind: "hidden" };
     if (typeof document !== "undefined" && !document.querySelector(".game-popup-backdrop")) {
       const index = tour.getActiveIndex() ?? -1;
@@ -119,6 +123,7 @@ export default function MakerTour({
       animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       popoverClass: "tour-popover",
       overlayOpacity: 0,
+      overlayClickBehavior: "none",
       allowClose: true,
       steps: buildTourSteps().map((step) => ({
         ...(step.element ? { element: step.element } : {}),
