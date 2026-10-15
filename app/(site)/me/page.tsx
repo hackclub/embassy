@@ -116,6 +116,14 @@ export default async function MeHome({
 
       {showShip && <ShipProjectPanel />}
 
+      <MakerTour
+        projectCount={projectCount}
+        journalCount={journalCount}
+        firstProjectId={projects[0]?.id ?? null}
+        autoStart={projectCount === 0}
+        forceStart={tour === "1"}
+      />
+
       {!showShip && (
       <section aria-label="Your projects" className="relative mt-2">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -124,7 +132,6 @@ export default async function MeHome({
           </h2>
           <div className="me-primary-actions flex flex-wrap items-center gap-3">
             <MessageEnvelope groups={noticeGroups} />
-            <MakerTour projectCount={projectCount} journalCount={journalCount} autoStart={projectCount === 0} forceStart={tour === "1"} />
             <NewProjectButton />
           </div>
         </div>

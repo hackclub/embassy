@@ -16,6 +16,7 @@ import { SubmitError } from "./SubmitError";
 import { UnjournaledWarning } from "./UnjournaledWarning";
 import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 import { onProjectEditRequest } from "./editIntent";
+import { onProjectJournalRequest } from "./journalIntent";
 
 import type { RepoMeta } from "@/lib/github";
 import type { ProjectTrack } from "@/lib/project-track";
@@ -114,6 +115,12 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
   useEffect(
     () => onProjectEditRequest((intent) => {
       if (intent.projectId === project.id) setDialog("edit");
+    }),
+    [project.id],
+  );
+  useEffect(
+    () => onProjectJournalRequest((intent) => {
+      if (intent.projectId === project.id) setDialog("journal");
     }),
     [project.id],
   );

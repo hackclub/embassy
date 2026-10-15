@@ -5970,12 +5970,12 @@ body.menu-open .mobile-menu-btn {
 }
 
 
-.driver-overlay {
+.tour-dim {
+  position: fixed;
+  z-index: 9000;
+  pointer-events: none;
+  background: rgb(11 12 12 / 0.55);
   backdrop-filter: blur(6px);
-}
-.driver-active .driver-active-element {
-  position: relative;
-  z-index: 10001;
 }
 .tour-popover.driver-popover {
   background: #ffffff;
