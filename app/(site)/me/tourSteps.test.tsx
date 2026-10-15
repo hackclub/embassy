@@ -53,3 +53,30 @@ describe("tour targets", () => {
     expect(html).toContain('data-tour="ticket-stub"');
   });
 });
+
+describe("buildTourSteps", () => {
+  test("it returns five steps in maker order", async () => {
+    const { buildTourSteps } = await import("./tourSteps");
+    const titles = buildTourSteps().map((s) => s.popover?.title);
+    expect(titles).toEqual([
+      "Make your first project",
+      "Write your first build log",
+      "Ship it when ready",
+      "Stuck on anything",
+      "You are set",
+    ]);
+  });
+
+  test("only the first two steps demand a real action", async () => {
+    const { buildTourSteps } = await import("./tourSteps");
+    const steps = buildTourSteps();
+    expect(steps[0]?.requireAction).toBe("project");
+    expect(steps[1]?.requireAction).toBe("journal");
+    expect(steps[2]?.requireAction).toBeUndefined();
+  });
+
+  test("the dismissal flag is stable", async () => {
+    const { TOUR_DONE_FLAG } = await import("./tourSteps");
+    expect(TOUR_DONE_FLAG).toBe("embassy-tour-done");
+  });
+});
