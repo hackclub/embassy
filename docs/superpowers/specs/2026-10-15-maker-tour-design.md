@@ -1,6 +1,8 @@
 # Maker tour on /me: design
 
-Approved 2026-10-15. Single onboarding for new makers: an interactive
+Status: disabled. The tour is off by default behind
+`NEXT_PUBLIC_MAKER_TOUR=true` while the flow is reworked. The code stays
+as is. Approved 2026-10-15. Single onboarding for new makers: an interactive
 driver.js spotlight tour on `/me`. Replaces the static `/welcome` steps,
 which are reverted.
 
@@ -13,7 +15,8 @@ Five steps, all targeting live elements on `/me`:
 2. First journal. Targets the new card's build-log entry point. Real
    action. Advances when the first journal entry lands.
 3. Shipping. Targets the ticket stub. Tearing it is a demo: the submit
-   dialog never opens and the stub resets itself. The seam pulses and the
+   dialog never opens, the stub resets itself, and the completed tear
+   advances the tour to the help step. The seam pulses and the
    scissors bounce while the step is active. The Next button advances.
 4. Getting help. Centered popover, no element target. Points at `#embassy`
    on Slack and passports@hackclub.com.

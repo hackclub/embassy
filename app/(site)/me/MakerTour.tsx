@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { driver, type Driver } from "driver.js";
 import { buildTourSteps, TOUR_DONE_FLAG } from "./tourSteps";
 import { requestProjectJournal } from "./journalIntent";
+import { onShipDemoTorn } from "./shipDemoIntent";
 
 type Bars =
   | { kind: "hidden" }
@@ -198,11 +199,16 @@ export default function MakerTour({
     window.addEventListener("resize", paintBars);
     const observer = new MutationObserver(paintBars);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    const stopShipDemo = onShipDemoTorn(() => {
+      const tour = driverRef.current;
+      if (tour?.isActive() && (tour.getActiveIndex() ?? -1) === 2) tour.moveNext();
+    });
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", paintBars);
       window.removeEventListener("resize", paintBars);
       observer.disconnect();
+      stopShipDemo();
     };
   }, [paintBars]);
 

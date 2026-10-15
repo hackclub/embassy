@@ -116,13 +116,15 @@ export default async function MeHome({
 
       {showShip && <ShipProjectPanel />}
 
-      <MakerTour
-        projectCount={projectCount}
-        journalCount={journalCount}
-        firstProjectId={projects[0]?.id ?? null}
-        autoStart={projectCount === 0 || journalCount === 0}
-        forceStart={tour === "1"}
-      />
+      {process.env.NEXT_PUBLIC_MAKER_TOUR === "true" && (
+        <MakerTour
+          projectCount={projectCount}
+          journalCount={journalCount}
+          firstProjectId={projects[0]?.id ?? null}
+          autoStart={projectCount === 0 || journalCount === 0}
+          forceStart={tour === "1"}
+        />
+      )}
 
       {!showShip && (
       <section aria-label="Your projects" className="relative mt-2">

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { advanceTicketCut } from "./ticketCut";
+import { notifyShipDemoTorn } from "./shipDemoIntent";
 
 export default function TicketStub({
   title,
@@ -38,6 +39,7 @@ export default function TicketStub({
         setTorn(false);
         setProgress(null);
         cutting.current = false;
+        notifyShipDemoTorn();
         return;
       }
       const result = await onCut();
