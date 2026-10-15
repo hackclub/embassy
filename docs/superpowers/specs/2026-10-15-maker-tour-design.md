@@ -27,7 +27,10 @@ The tour auto-starts when `/me` loads with zero projects and no
 `embassy-tour-done` flag in localStorage. Skip, close, and done all set
 the flag. Dismissal lives in the browser only; nothing is recorded
 server-side. There is no manual entry point: the tour runs only on that
-first visit.
+first visit. `/me?tour=1` forces a start regardless of the flag, for dev
+replays and support. `scripts/reset-tour.ts --email=... [--apply]` wipes a
+maker's projects, journals, and submissions back to zero; dry-runs without
+`--apply`.
 
 ## Look and feel
 

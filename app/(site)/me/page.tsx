@@ -19,12 +19,12 @@ import { submissionsOpen } from "@/lib/submissions-open";
 export default async function MeHome({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string; created?: string; ship?: string }>;
+  searchParams: Promise<{ hackatime?: string; created?: string; ship?: string; tour?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime, created, ship } = await searchParams;
+  const { hackatime, created, ship, tour } = await searchParams;
   const showShip = Boolean(ship) || hackatime === "linked";
   const linkBanner = hackatime === "unlinked" ? undefined : hackatimeLinkBanner(hackatime);
 
@@ -124,7 +124,7 @@ export default async function MeHome({
           </h2>
           <div className="me-primary-actions flex flex-wrap items-center gap-3">
             <MessageEnvelope groups={noticeGroups} />
-            <MakerTour projectCount={projectCount} journalCount={journalCount} autoStart={projectCount === 0} />
+            <MakerTour projectCount={projectCount} journalCount={journalCount} autoStart={projectCount === 0} forceStart={tour === "1"} />
             <NewProjectButton />
           </div>
         </div>

@@ -14,10 +14,12 @@ export default function MakerTour({
   projectCount,
   journalCount,
   autoStart,
+  forceStart = false,
 }: {
   projectCount: number;
   journalCount: number;
   autoStart: boolean;
+  forceStart?: boolean;
 }) {
   const driverRef = useRef<Driver | null>(null);
   const countsRef = useRef({ projectCount, journalCount });
@@ -67,15 +69,15 @@ export default function MakerTour({
   }, [finish]);
 
   useEffect(() => {
-    if (!autoStart || driverRef.current) return;
+    if ((!autoStart && !forceStart) || driverRef.current) return;
     let dismissed = false;
     try {
-      dismissed = localStorage.getItem(TOUR_DONE_FLAG) !== null;
+      dismissed = !forceStart && localStorage.getItem(TOUR_DONE_FLAG) !== null;
     } catch {
       dismissed = false;
     }
     if (!dismissed) start();
-  }, [autoStart, start]);
+  }, [autoStart, forceStart, start]);
 
   useEffect(() => {
     const tour = driverRef.current;
