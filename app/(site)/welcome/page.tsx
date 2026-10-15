@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { safeNext } from "@/lib/safe-next";
 import WelcomeForm from "./WelcomeForm";
+import { WelcomeSteps } from "./WelcomeSteps";
 
 export default async function WelcomePage({
   searchParams,
@@ -26,6 +27,7 @@ export default async function WelcomePage({
           How did you discover Embassy?
         </h1>
         <WelcomeForm next={next} />
+        <WelcomeSteps />
       </div>
     </section>
   );
