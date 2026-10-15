@@ -93,9 +93,5 @@ export default function MakerTour({
     driverRef.current = null;
   }, []);
 
-  return (
-    <button type="button" onClick={start} className="gl-btn-quiet">
-      Take the tour
-    </button>
-  );
+  return null;
 }

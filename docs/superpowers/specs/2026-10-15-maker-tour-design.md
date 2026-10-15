@@ -26,8 +26,8 @@ case, no em dashes, plain words.
 The tour auto-starts when `/me` loads with zero projects and no
 `embassy-tour-done` flag in localStorage. Skip, close, and done all set
 the flag. Dismissal lives in the browser only; nothing is recorded
-server-side. A quiet "Take the tour" button next to `NewProjectButton`
-starts it manually for everyone, including makers who already shipped.
+server-side. There is no manual entry point: the tour runs only on that
+first visit.
 
 ## Look and feel
 

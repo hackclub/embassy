@@ -8,8 +8,8 @@ mock.module("driver.js", () => ({
 const { default: MakerTour } = await import("./MakerTour");
 
 describe("MakerTour", () => {
-  test("it always offers a manual start", () => {
+  test("it renders nothing visible and starts on its own", () => {
     const html = renderToStaticMarkup(<MakerTour projectCount={0} journalCount={0} autoStart />);
-    expect(html).toContain("Take the tour");
+    expect(html).toBe("");
   });
 });
