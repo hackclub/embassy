@@ -5987,6 +5987,21 @@ body.menu-open .mobile-menu-btn {
 .driver-active .game-popup-backdrop * {
   pointer-events: auto;
 }
+body[data-tour-ship-demo="yes"] .boarding-seam {
+  animation: tour-seam-pulse 1.2s ease-in-out infinite;
+}
+body[data-tour-ship-demo="yes"] .boarding-scissors {
+  display: inline-block;
+  animation: tour-cut-hint 1.2s ease-in-out infinite;
+}
+@keyframes tour-seam-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes tour-cut-hint {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(10px); }
+}
 .tour-popover.driver-popover {
   background: #ffffff;
   border: 2px solid #0b0c0c;

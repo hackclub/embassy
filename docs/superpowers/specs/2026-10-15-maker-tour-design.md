@@ -12,8 +12,9 @@ Five steps, all targeting live elements on `/me`:
    first project card appears in the grid.
 2. First journal. Targets the new card's build-log entry point. Real
    action. Advances when the first journal entry lands.
-3. Shipping. Targets the ticket stub. Show-and-tell only. The Next button
-   advances. No submission can be created mid-tour.
+3. Shipping. Targets the ticket stub. Tearing it is a demo: the submit
+   dialog never opens and the stub resets itself. The seam pulses and the
+   scissors bounce while the step is active. The Next button advances.
 4. Getting help. Centered popover, no element target. Points at `#embassy`
    on Slack and passports@hackclub.com.
 5. Done. Closes the tour and sets the dismissal flag.

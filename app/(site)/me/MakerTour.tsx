@@ -65,6 +65,7 @@ export default function MakerTour({
     } catch {
       // A blocked store must never break the page.
     }
+    if (typeof document !== "undefined") delete document.body.dataset.tourShipDemo;
     driverRef.current?.destroy();
     driverRef.current = null;
     setBars({ kind: "hidden" });
@@ -135,6 +136,15 @@ export default function MakerTour({
         },
       })),
       onHighlighted: () => {
+        if (typeof document !== "undefined") {
+          const tour = driverRef.current;
+          const index = tour?.getActiveIndex() ?? -1;
+          if (index === 2) {
+            document.body.dataset.tourShipDemo = "yes";
+          } else {
+            delete document.body.dataset.tourShipDemo;
+          }
+        }
         paintBars();
       },
       onNextClick: () => {
@@ -197,6 +207,7 @@ export default function MakerTour({
   }, [paintBars]);
 
   useEffect(() => () => {
+    if (typeof document !== "undefined") delete document.body.dataset.tourShipDemo;
     driverRef.current?.destroy();
     driverRef.current = null;
   }, []);

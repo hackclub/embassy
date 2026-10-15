@@ -31,7 +31,15 @@ export default function TicketStub({
     dragging.current = false;
     setProgress(1);
     setTorn(true);
+    const demo =
+      typeof document !== "undefined" && document.body.dataset.tourShipDemo === "yes";
     timer.current = setTimeout(async () => {
+      if (demo) {
+        setTorn(false);
+        setProgress(null);
+        cutting.current = false;
+        return;
+      }
       const result = await onCut();
       if (result?.error) {
         setTorn(false);

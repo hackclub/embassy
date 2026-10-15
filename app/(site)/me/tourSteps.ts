@@ -37,7 +37,7 @@ export function buildTourSteps(): TourStep[] {
       element: TOUR_SELECTORS.ticketStub,
       popover: {
         title: "Ship it when ready",
-        description: "Tear the ticket stub on your project card and confirm. This is only a look: nothing here submits anything.",
+        description: "Drag down the dotted line to tear the stub. This is only practice: nothing is submitted and the stub resets itself.",
       },
       waitForElement: 5000,
     },
