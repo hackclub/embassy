@@ -134,7 +134,6 @@ export default async function MeHome({
           </h2>
           <div className="me-primary-actions flex flex-wrap items-center gap-3">
             <MessageEnvelope groups={noticeGroups} />
-            <MakerTour projectCount={projectCount} journalCount={journalCount} autoStart={projectCount === 0} forceStart={tour === "1"} />
             <NewProjectButton />
           </div>
         </div>
