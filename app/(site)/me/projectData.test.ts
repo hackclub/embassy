@@ -47,6 +47,13 @@ describe("journaled hours", () => {
     expect(toProjectCardData(row({ hackatimeProjects: [] })).hackatimeHours).toBeNull();
   });
 
+  test("the unclaimed bucket never inflates the card, because submissions record journaled time only", () => {
+    const data = toProjectCardData(
+      row({ journalEntries: [entry(3600)], unclaimedSeconds: 1800 }),
+    );
+    expect(data.hackatimeHours).toBe(1);
+  });
+
   test("a submitted project keeps the value recorded at submit time", () => {
     const data = toProjectCardData(
       row({

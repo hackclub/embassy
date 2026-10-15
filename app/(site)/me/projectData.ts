@@ -32,12 +32,9 @@ export type ProjectRow = {
 };
 
 export function toProjectCardData(p: ProjectRow): ProjectCardData {
-  // Hours register through journals only. A submitted project keeps the value
-  // recorded at submit time; an unsubmitted one shows the live journaled sum so
-  // it grows as entries are written.
   const journaledSeconds = p.journalEntries.reduce(
     (sum, e) => sum + (e.capturedSeconds ?? 0),
-    p.unclaimedSeconds,
+    0,
   );
   // A linked project with nothing claimed yet still reads as zero, not as
 // nothing at all: an empty slot reads as a broken card, and "0h" is the true

@@ -58,6 +58,8 @@ beforeEach(() => {
   row.status = "SUBMITTED"; row.ariSubmissionId = null; row.ariPhase = null; row.ariDecision = null;
   row.creditsAwarded = null; row.hackatimeSourceProjects = ["original-project"];
   row.ariSendError = null;
+  row.project.journalEntries = [];
+  row.project.unclaimedSeconds = 0;
   payload = undefined; afterSend = undefined; afterStatus = undefined; statusQueue = [];
   withdrawn = []; withdrawError = null;
 });
@@ -105,16 +107,25 @@ test("reviewers receive the program hours Hackatime reported", async () => {
   expect(meta).not.toHaveProperty("lapse_links");
   expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
 });
-test("swept time that belongs to no journal still reaches Ari as time", async () => {
+test("a legacy submission whose hours exceed its journals is reconciled from the bucket", async () => {
   row.project.unclaimedSeconds = 1800;
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   const journals = payload?.journals as Array<{ minutes: number }>;
-  // Without this the per-journal minutes would not add up to program_hours.
   const journalMinutes = (row.project.journalEntries as Array<{ capturedSeconds?: number }>)
     .reduce((s, e) => s + Math.round((e.capturedSeconds ?? 0) / 60), 0);
   expect(journals.reduce((s, j) => s + j.minutes, 0)).toBe(
     Math.round(1800 / 60) + journalMinutes,
   );
+});
+test("journals that already add up to the recorded hours send nothing extra", async () => {
+  row.project.journalEntries = [
+    { id: "j1", userId: "maker", projectId: "", title: "Built it", content: "Built the whole thing.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 7200 },
+  ];
+  row.project.unclaimedSeconds = 1800;
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  const journals = payload?.journals as Array<{ minutes: number; text: string }>;
+  expect(journals).toHaveLength(1);
+  expect(journals[0]?.minutes).toBe(120);
 });
 test("a ship withdrawn in Ari is sent fresh, not as a correction", async () => {
   row.ariSubmissionId = "ari-old"; row.ariPhase = "review";

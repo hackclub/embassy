@@ -185,9 +185,10 @@ process.env.ARI_WEBHOOK_SECRET = "isolated-test-only";
 await POST(new Request("https://example.test/unused", { method: "POST" }));
 mock.module("@/lib/ari", () => ariMock);
 
-function submit(projectId: string) {
+function submit(projectId: string, confirmed = true) {
   const form = new FormData();
   form.set("projectId", projectId);
+  if (confirmed) form.set("confirmUnjournaled", "yes");
   return submitProjectAction(undefined, form);
 }
 function event(eventName: string, deliveryId: string, externalId = "s1", review: Row = {}) {
@@ -231,6 +232,26 @@ describe("submission accounting (isolated)", () => {
     projects[1]!.hackatimeProjects = ["source-2"];
     expect((await submit("p2"))?.error).toBeUndefined();
     expect(submissions).toHaveLength(2);
+  });
+  test("tracked time with no journal entry warns instead of submitting", async () => {
+    const result = await submit("p1", false);
+    expect(result?.code).toBe("unjournaled-time");
+    expect(result?.journaledSeconds).toBe(0);
+    expect(result?.unjournaledSeconds).toBe(7200);
+    expect(submissions).toHaveLength(0);
+  });
+  test("a confirmed submit records journaled time only and leaves the rest unclaimed", async () => {
+    const result = await submit("p1", true);
+    expect(result?.error).toBeUndefined();
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]!.hackatimeHours).toBe(0);
+  });
+  test("a fully journaled total submits without warning", async () => {
+    journalEntries.push({ userId: "maker", projectId: "p1", capturedSeconds: 7200 });
+    const result = await submit("p1", false);
+    expect(result?.error).toBeUndefined();
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]!.hackatimeHours).toBe(2);
   });
   test("editing a project cannot release an accepted source snapshot", async () => {
     seed({ status: "ACCEPTED", creditsAwarded: 20 });

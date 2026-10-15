@@ -13,6 +13,7 @@ import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
 import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
 import { SubmitError } from "./SubmitError";
+import { UnjournaledWarning } from "./UnjournaledWarning";
 import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 import { onProjectEditRequest } from "./editIntent";
 
@@ -134,6 +135,8 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
   const [cutError, setCutError] = useState<string | null>(null);
   const [cutCode, setCutCode] = useState<string | null>(null);
   const [cutOk, setCutOk] = useState<string | null>(null);
+  const [cutJournaled, setCutJournaled] = useState<number | null>(null);
+  const [cutUnjournaled, setCutUnjournaled] = useState<number | null>(null);
   const [note, setNote] = useState("");
   // Ship-time details: whatever the project is still missing is asked here, in
   // the stub-tear dialog, rather than up front when the project is created.
@@ -154,14 +157,17 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
     setDialog("journal");
   }
 
-  async function cutAndSubmit(): Promise<SubmitFormState> {
+  async function cutAndSubmit(confirmed = false): Promise<SubmitFormState> {
     setCutPending(true);
     setCutError(null);
     setCutCode(null);
     setCutOk(null);
+    setCutJournaled(null);
+    setCutUnjournaled(null);
     try {
       const formData = new FormData();
       formData.set("projectId", project.id);
+      if (confirmed) formData.set("confirmUnjournaled", "yes");
       const trimmed = note.trim();
       if (trimmed) formData.set("noteForReviewer", trimmed);
       // Anything filled in at ship time travels with the submission and is
@@ -180,6 +186,8 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
       if (result?.error) {
         setCutError(result.error);
         setCutCode(result.code ?? null);
+        setCutJournaled(result.journaledSeconds ?? null);
+        setCutUnjournaled(result.unjournaledSeconds ?? null);
       } else if (result?.ok) setCutOk(result.ok);
       return result;
     } catch {
@@ -237,6 +245,8 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
           onCut={() => {
             setCutError(null);
             setCutCode(null);
+            setCutJournaled(null);
+            setCutUnjournaled(null);
             setDialog("submit");
           }}
         />
@@ -414,7 +424,18 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                         {cutPending ? "Submitting…" : "Confirm submission"}
                       </button>
                     </form>
-                    {cutError ? (
+                    {cutCode === "unjournaled-time" && cutError && cutJournaled !== null && cutUnjournaled !== null ? (
+                      <UnjournaledWarning
+                        message={cutError}
+                        journaledLabel={formatTrackedHours(cutJournaled) ?? "0h"}
+                        unjournaledLabel={formatTrackedHours(cutUnjournaled) ?? "15m"}
+                        pending={cutPending}
+                        onJournalFirst={() => setDialog("journal")}
+                        onConfirm={() => {
+                          void cutAndSubmit(true);
+                        }}
+                      />
+                    ) : cutError ? (
                       <SubmitError
                         error={cutError}
                         code={cutCode ?? undefined}
