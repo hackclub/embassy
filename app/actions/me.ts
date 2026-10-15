@@ -122,6 +122,11 @@ function readHackatimeProjects(
  * cumulative per name, so a name backing two projects counts twice, and
  * capturedSeconds is the only input to the leaderboard and raffle tickets.
  *
+ * Comparison is case-insensitive (Hackatime treats `GitPurge` and `gitpurge`
+ * as the same project): `GitPurge` on one project and `gitpurge` on another
+ * would otherwise pass as different claims and double-count one project's
+ * time. The stored spelling is preserved — only the comparison folds case.
+ *
  * The friendly pre-check below is a UX affordance only. The rule itself is
  * enforced by a unique constraint on ProjectHackatimeClaim(userId, name): this
  * function used to be the *only* enforcement, as a findFirst followed by a
@@ -135,23 +140,30 @@ async function assertHackatimeNamesUnclaimed(
 ) {
   const unique = [...new Set(names.filter(Boolean))];
   if (unique.length === 0) return;
-  const conflict = await prisma.project.findFirst({
+  // Case-insensitive: Hackatime treats `GitPurge` and `gitpurge` as one
+  // project, so `GitPurge` here must collide with `gitpurge` there. The
+  // stored spelling is preserved; only the comparison folds case. Scanned in
+  // code rather than by index because Postgres array operators are
+  // case-sensitive and a per-user project list is small.
+  const siblings = await prisma.project.findMany({
     where: {
       userId,
       ...(excludeProjectId ? { id: { not: excludeProjectId } } : {}),
-      hackatimeProjects: { hasSome: unique },
+      hackatimeProjects: { isEmpty: false },
     },
     select: { title: true, hackatimeProjects: true },
   });
-  if (!conflict) return;
-  const shared = unique.filter((name) =>
-    (conflict.hackatimeProjects as string[]).includes(name),
-  );
-  throw new SubmissionAccountingError(
-    shared.length === 1
-      ? `“${shared[0]}” is already linked to “${conflict.title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink it there first.`
-      : `${shared.join(", ")} are already linked to “${conflict.title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink them there first.`,
-  );
+  for (const sib of siblings) {
+    const existing = sib.hackatimeProjects as string[];
+    const hit = unique.find((n) =>
+      existing.some((e) => e.toLowerCase() === n.toLowerCase()),
+    );
+    if (!hit) continue;
+    const stored = existing.find((e) => e.toLowerCase() === hit.toLowerCase());
+    throw new SubmissionAccountingError(
+      `“${hit}” is already linked to “${sib.title}”${stored && stored !== hit ? ` as “${stored}”` : ""}. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink it there first.`,
+    );
+  }
 }
 
 /**
@@ -176,9 +188,28 @@ async function claimHackatimeNames(
 ) {
   const unique = [...new Set(names.filter(Boolean))];
   if (unique.length === 0) return;
+  // Lock on the folded name so `GitPurge` and `gitpurge` serialise together,
+  // and store one row per spelling-variant-safe key: the claim row keeps the
+  // maker's spelling, but the lock and the conflict query fold case.
   for (const name of unique) {
-    const key = JSON.stringify([userId, name]);
+    const key = JSON.stringify([userId, name.toLowerCase()]);
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+  }
+  // Case-insensitive backstop inside the transaction: catches a differently-
+  // cased claim the unique index (case-sensitive) would miss.
+  const clash = await tx.$queryRaw<{ name: string; title: string }[]>`
+    SELECT c."name", p."title"
+      FROM "ProjectHackatimeClaim" c
+      JOIN "Project" p ON p."id" = c."projectId"
+     WHERE c."userId" = ${userId}
+       AND c."projectId" <> ${projectId}
+       AND lower(c."name") = ANY(${unique.map((n) => n.toLowerCase())}::text[])
+     LIMIT 1
+  `;
+  if (clash[0]) {
+    throw new SubmissionAccountingError(
+      `“${clash[0].name}” is already linked to “${clash[0].title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink it there first.`,
+    );
   }
   try {
     await tx.$executeRaw`
@@ -194,7 +225,7 @@ async function claimHackatimeNames(
         FROM "ProjectHackatimeClaim" c
         JOIN "Project" p ON p."id" = c."projectId"
        WHERE c."userId" = ${userId}
-         AND c."name" = ANY(${unique}::text[])
+         AND (c."name" = ANY(${unique}::text[]) OR lower(c."name") = ANY(${unique.map((n) => n.toLowerCase())}::text[]))
          AND c."projectId" <> ${projectId}
        LIMIT 1
     `;
@@ -513,6 +544,8 @@ function claimMessage(
       return "your Hackatime link has expired, so nothing was claimed. Re-link Hackatime, then your next entry picks it up.";
     case "unknown-projects":
       return `${missingProjects.join(", ")} isn't on your Hackatime account, so nothing was claimed. Fix the linked name, then your next entry picks it up.`;
+    case "archived-projects":
+      return `${missingProjects.join(", ")} is archived on your Hackatime account, so nothing was claimed. Unarchive it in Hackatime, then your next entry picks it up.`;
   }
 }
 

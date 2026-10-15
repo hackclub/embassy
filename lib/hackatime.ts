@@ -251,7 +251,7 @@ export async function fetchProjects(token: string): Promise<string[] | null> {
 }
 
 export type HackatimeRead =
-  | { kind: "ok"; seconds: Map<string, number>; missing: string[] }
+  | { kind: "ok"; seconds: Map<string, number>; missing: string[]; archived: string[] }
   | { kind: "expired" }
   | { kind: "unavailable" };
 
@@ -264,15 +264,16 @@ type HackatimeProjectRow = {
 function findProjectRow(
   rows: HackatimeProjectRow[] | undefined,
   name: string,
+  opts: { includeArchived?: boolean } = {},
 ): HackatimeProjectRow | undefined {
   const want = name.trim();
   if (!want) return undefined;
-  return rows?.find(
-    (p) =>
-      !p.archived &&
-      typeof p.name === "string" &&
-      (p.name as string).trim() === want,
-  );
+  return rows?.find((p) => {
+    if (typeof p.name !== "string") return false;
+    if ((p.name as string).trim() !== want) return false;
+    if (!opts.includeArchived && p.archived) return false;
+    return true;
+  });
 }
 
 function rowSeconds(row: HackatimeProjectRow): number | null {
@@ -340,7 +341,7 @@ export async function readTrackedTime(
     });
 
     if (candidates.length === 0 || !startDate) {
-      return { kind: "ok", seconds: hrs, missing: candidates };
+      return { kind: "ok", seconds: hrs, missing: candidates, archived: [] };
     }
 
     // Verify against unfiltered totals before calling anything missing: a
@@ -360,12 +361,17 @@ export async function readTrackedTime(
     }
 
     const missing: string[] = [];
+    const archived: string[] = [];
     for (const n of candidates) {
       if (findProjectRow(unfiltered.rows, n)) hrs.set(n, 0);
+      // Archived names exist on the account but can never back a submission:
+      // report them separately so the maker unarchives instead of re-picking
+      // a name the picker already showed them.
+      else if (findProjectRow(unfiltered.rows, n, { includeArchived: true })) archived.push(n);
       else missing.push(n);
     }
 
-    return { kind: "ok", seconds: hrs, missing };
+    return { kind: "ok", seconds: hrs, missing, archived };
   } catch {
     return { kind: "unavailable" };
   }
@@ -723,15 +729,18 @@ async function getSingleProjectStats(
     const projects = Array.isArray(summary.projects)
       ? (summary.projects as Array<Record<string, unknown>>)
       : [];
-    const entry = projects.find(
-      (p) => p.name === project && typeof p.total_seconds === "number",
-    );
-    const totalSeconds =
-      typeof entry?.total_seconds === "number"
-        ? entry.total_seconds
-        : typeof summary.unique_total_seconds === "number"
-          ? summary.unique_total_seconds
-          : 0;
+    // Same rule as readTrackedTime: trim before comparing, accept a numeric
+    // string, and never fall back to an account-wide figure when the named
+    // project is absent — a wrong number attributed to the right name is
+    // worse than no number at all.
+    const entry = projects.find((p) => {
+      if (p.archived) return false;
+      if (typeof p.name !== "string") return false;
+      return (p.name as string).trim() === project.trim();
+    });
+    if (!entry) return null;
+    const totalSeconds = rowSeconds(entry as HackatimeProjectRow);
+    if (totalSeconds === null) return null;
 
     const langs = Array.isArray(summary.languages)
       ? (summary.languages as Array<Record<string, unknown>>)

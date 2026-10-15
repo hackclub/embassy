@@ -137,6 +137,8 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
   const [note, setNote] = useState("");
   // Ship-time details: whatever the project is still missing is asked here, in
   // the stub-tear dialog, rather than up front when the project is created.
+  const [shipDescription, setShipDescription] = useState("");
+  const [shipGithub, setShipGithub] = useState("");
   const [shipDemo, setShipDemo] = useState("");
   const [shipAi, setShipAi] = useState("");
   const [shipThumb, setShipThumb] = useState<string[]>([]);
@@ -164,6 +166,10 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
       if (trimmed) formData.set("noteForReviewer", trimmed);
       // Anything filled in at ship time travels with the submission and is
       // saved before the completeness check runs.
+      const desc = shipDescription.trim();
+      if (desc) formData.set("description", desc);
+      const github = shipGithub.trim();
+      if (github) formData.set("githubUrl", github);
       const demo = shipDemo.trim();
       if (demo) formData.set("demoUrl", demo);
       const ai = shipAi.trim();
@@ -288,6 +294,35 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                   <div className="gl-form">
                     {/* Ship-time details, asked only while something is still
                         missing so a complete project ships in one go. */}
+                    {!project.description && (
+                      <div className="gl-field">
+                        <label htmlFor={`ship-description-${project.id}`} className="gl-label">
+                          Description
+                        </label>
+                        <AutoGrowTextarea
+                          id={`ship-description-${project.id}`}
+                          rows={2}
+                          value={shipDescription}
+                          onChange={(e) => setShipDescription(e.target.value)}
+                          placeholder="What does it do?"
+                        />
+                      </div>
+                    )}
+                    {!project.githubUrl && (
+                      <div className="gl-field">
+                        <label htmlFor={`ship-github-${project.id}`} className="gl-label">
+                          Code URL
+                        </label>
+                        <input
+                          id={`ship-github-${project.id}`}
+                          type="url"
+                          value={shipGithub}
+                          onChange={(e) => setShipGithub(e.target.value)}
+                          placeholder="https://github.com/you/your-project"
+                          className="gl-input"
+                        />
+                      </div>
+                    )}
                     {!project.demoUrl && (
                       <div className="gl-field">
                         <label htmlFor={`ship-demo-${project.id}`} className="gl-label">
@@ -332,6 +367,22 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                         />
                       </div>
                     )}
+                    {project.hackatimeProjects.length === 0 && (
+                      <div className="gl-field">
+                        <p className="gl-label">Hackatime project link</p>
+                        <p className="gl-empty">
+                          No Hackatime project is linked yet. Pick the exact
+                          Hackatime name so your hours can be verified.
+                        </p>
+                        <button
+                          type="button"
+                          className="gl-btn-quiet"
+                          onClick={() => setDialog("edit")}
+                        >
+                          Edit project to link Hackatime
+                        </button>
+                      </div>
+                    )}
                     <div className="gl-field">
                       <label htmlFor={`submit-note-${project.id}`} className="gl-label">
                         Note to reviewer <span className="font-normal opacity-60">(optional)</span>
@@ -368,6 +419,7 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                         error={cutError}
                         code={cutCode ?? undefined}
                         onFixHackatime={() => setDialog("edit")}
+                        onEditProject={() => setDialog("edit")}
                       />
                     ) : null}
                   </div>

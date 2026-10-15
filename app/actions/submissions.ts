@@ -11,7 +11,7 @@ import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { readTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { submissionsOpen, SUBMISSIONS_CLOSED_MESSAGE } from "@/lib/submissions-open";
-import { sweepUnclaimedSeconds } from "@/lib/journal-time";
+import { sweepUnclaimedSecondsInTx } from "@/lib/journal-time";
 import {
   assertSubmissionCanBeCreated,
   lockSubmissionUser,
@@ -26,6 +26,7 @@ import { httpUrlSchema } from "@/lib/http-url";
 import { captureSubmissionError } from "@/lib/sentry";
 import {
   HACKATIME_MISSING_CODE,
+  archivedHackatimeError,
   missingHackatimeError,
 } from "@/lib/submission-errors";
 
@@ -38,6 +39,13 @@ const submitSchema = z.object({
     .optional(),
   // Ship-time details, asked in the stub-tear dialog. Same strictness as the
   // project form: they land on the project the same way either way.
+  description: z
+    .string()
+    .trim()
+    .min(1, "Add a description before submitting.")
+    .max(1000, "Description is too long (maximum 1000 characters)")
+    .optional(),
+  githubUrl: httpUrlSchema.optional(),
   demoUrl: httpUrlSchema.optional(),
   thumbnailUrl: httpUrlSchema.optional(),
   aiDeclaration: z
@@ -90,6 +98,8 @@ export async function submitProjectAction(
   const parsed = submitSchema.safeParse({
     projectId: formData.get("projectId"),
     noteForReviewer: (formData.get("noteForReviewer") as string) || undefined,
+    description: (formData.get("description") as string) || undefined,
+    githubUrl: (formData.get("githubUrl") as string) || undefined,
     demoUrl: (formData.get("demoUrl") as string) || undefined,
     thumbnailUrl: (formData.get("thumbnailUrl") as string) || undefined,
     aiDeclaration: (formData.get("aiDeclaration") as string) || undefined,
@@ -104,6 +114,8 @@ export async function submitProjectAction(
   // Ship-time answers are saved first, so the completeness check below sees the
   // project as it will actually be submitted.
   const shipUpdates: Prisma.ProjectUpdateInput = {};
+  if (parsed.data.description) shipUpdates.description = parsed.data.description;
+  if (parsed.data.githubUrl) shipUpdates.githubUrl = parsed.data.githubUrl;
   if (parsed.data.demoUrl) shipUpdates.demoUrl = parsed.data.demoUrl;
   if (parsed.data.thumbnailUrl) shipUpdates.thumbnailUrl = parsed.data.thumbnailUrl;
   if (parsed.data.aiDeclaration) shipUpdates.aiDeclaration = parsed.data.aiDeclaration;
@@ -189,6 +201,16 @@ export async function submitProjectAction(
   }
   // A name that isn't on the account used to read as zero time and pass this
   // check, which submitted a project claiming hours nobody had tracked.
+  // Archived names are refused with their own message: the maker doesn't need
+  // a new name, they need to unarchive the one they have.
+  if (read.archived.length > 0) {
+    const built = archivedHackatimeError(read.archived);
+    return reportSubmitFailure(built.error, {
+      userId: user.id,
+      projectId: project.id,
+      code: built.code,
+    });
+  }
   if (read.missing.length > 0) {
     const built = missingHackatimeError(read.missing);
     return reportSubmitFailure(built.error, {
@@ -248,9 +270,24 @@ export async function submitProjectAction(
       // the link and the projects are real; the time itself is the sum of what
       // each journal actually captured, so unjournaled elapsed time never
       // inflates the count.
-      // Sweep before reading, so the figure recorded here is everything the
-      // project has earned rather than whatever a journal happened to catch.
-      await sweepUnclaimedSeconds(user.id, current.id);
+      // Sweep inside this transaction from the verified total: the project row
+      // is already locked FOR UPDATE above, so a concurrent journal blocks on
+      // the lock instead of interleaving between the sweep and the ledger sum.
+      // Recomputing readTotal here (rather than reusing `read`) keeps the
+      // figure complete even if time landed in the seconds between the
+      // pre-check and the lock. Missing names were already refused above, so
+      // this only re-verifies readability — a failure here is a retryable
+      // outage, never a rename order.
+      const reread = await readTrackedTime(linked.accessToken, currentProjects, YSWS_START_DATE);
+      if (reread.kind !== "ok") {
+        throw new SubmissionAccountingError(
+          reread.kind === "expired"
+            ? "Your Hackatime link has expired. Re-link Hackatime, then submit again."
+            : "Couldn't verify your Hackatime hours right now. Try again in a moment — nothing was submitted.",
+        );
+      }
+      const rereadTotal = [...reread.seconds.values()].reduce((sum, n) => sum + n, 0);
+      await sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal);
       const swept = await tx.project.findUnique({
         where: { id: current.id },
         select: { unclaimedSeconds: true },

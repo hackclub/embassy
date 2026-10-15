@@ -6,6 +6,7 @@ let priorClaims: number[];
 let created: Array<Record<string, unknown>>;
 let linked: { hackatimeUid: string; accessToken: string } | null;
 let total: Map<string, number> | null;
+let archivedNames: string[];
 
 function sumClaims() {
   return priorClaims.reduce((sum, seconds) => sum + seconds, 0);
@@ -16,7 +17,12 @@ const tx = {
   project: {
     findUnique: async () => project,
     update: async ({ data }: { data: Record<string, unknown> }) => {
-      if (typeof data.unclaimedSeconds === "number") project!.unclaimedSeconds = data.unclaimedSeconds;
+      const inc = data.unclaimedSeconds as
+        | number
+        | { increment?: number }
+        | undefined;
+      if (typeof inc === "number") project!.unclaimedSeconds = inc;
+      else if (typeof inc?.increment === "number") project!.unclaimedSeconds += inc.increment;
       project!.updateCalls.push(data);
       return project;
     },
@@ -52,12 +58,14 @@ mock.module("@/lib/hackatime", () => ({
     if (readKind === "unavailable") return { kind: "unavailable" as const };
     const secs = total;
     if (secs === null) return { kind: "unavailable" as const };
-    const missing = names.filter((n) => !secs.has(n));
-    return { kind: "ok" as const, seconds: secs, missing };
+    const missing = names.filter((n) => !secs.has(n) && !archivedNames.includes(n));
+    const archived = names.filter((n) => archivedNames.includes(n));
+    return { kind: "ok" as const, seconds: secs, missing, archived };
   },
 }));
 
-const { claimedSecondsForProject, saveJournalWithTime } = await import("./journal-time");
+const { claimedSecondsForProject, saveJournalWithTime, sweepUnclaimedSecondsInTx } =
+  await import("./journal-time");
 
 const input = {
   projectId: "p1",
@@ -74,6 +82,7 @@ beforeEach(() => {
   created = [];
   linked = { hackatimeUid: "ht-1", accessToken: "test-only" };
   total = new Map([["embassy", 3600]]);
+  archivedNames = [];
 });
 
 describe("journal time claims", () => {
@@ -196,5 +205,48 @@ describe("journal time claims", () => {
   test("claimed total is the sum of every measured entry", async () => {
     priorClaims = [3600, 0, 1800];
     expect(await claimedSecondsForProject("maker", "p1")).toBe(5400);
+  });
+
+  test("an archived project reports archived-projects, not unknown", async () => {
+    project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 0, updateCalls: [] };
+    total = new Map();
+    archivedNames = ["embassy"];
+    const result = await saveJournalWithTime("maker", input);
+    expect(result.claimStatus).toBe("archived-projects");
+    expect(result.missingProjects).toEqual(["embassy"]);
+    expect(result.capturedSeconds).toBeNull();
+  });
+});
+
+describe("transactional sweep for submit", () => {
+  test("sweeps the backlog into the bucket inside the transaction", async () => {
+    priorClaims = [3600];
+    project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 0, updateCalls: [] };
+    const swept = await sweepUnclaimedSecondsInTx(tx as never, "maker", "p1", 7200);
+    expect(swept).toBe(3600);
+    expect(project!.unclaimedSeconds).toBe(3600);
+  });
+
+  test("a fully-claimed total sweeps nothing", async () => {
+    priorClaims = [7200];
+    project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 0, updateCalls: [] };
+    const swept = await sweepUnclaimedSecondsInTx(tx as never, "maker", "p1", 7200);
+    expect(swept).toBe(0);
+    expect(project!.updateCalls).toHaveLength(0);
+  });
+
+  test("an unverifiable total refuses loudly instead of recording low hours", async () => {
+    project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 0, updateCalls: [] };
+    await expect(sweepUnclaimedSecondsInTx(tx as never, "maker", "p1", NaN)).rejects.toThrow(
+      /Couldn't verify/,
+    );
+    expect(project!.updateCalls).toHaveLength(0);
+  });
+
+  test("a negative total refuses loudly", async () => {
+    project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 0, updateCalls: [] };
+    await expect(sweepUnclaimedSecondsInTx(tx as never, "maker", "p1", -5)).rejects.toThrow(
+      /Couldn't verify/,
+    );
   });
 });

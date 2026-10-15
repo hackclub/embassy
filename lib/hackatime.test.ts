@@ -280,6 +280,33 @@ describe("readTrackedTime missing-vs-zero", () => {
     expect(r.missing).toEqual([]);
     expect(r.seconds.get(" GitPurge")).toBe(21600);
   });
+
+  it("an archived name is reported as archived, not missing", async () => {
+    respondTracked(
+      { projects: [] },
+      { projects: [{ name: "GitPurge", total_seconds: 21600, archived: true }] },
+    );
+    const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.missing).toEqual([]);
+    expect(r.archived).toEqual(["GitPurge"]);
+    expect(r.seconds.has("GitPurge")).toBe(false);
+  });
+
+  it("an archived row in-window with an active account row reads as 0, not archived", async () => {
+    respondTracked(
+      { projects: [{ name: "GitPurge", total_seconds: 100, archived: true }] },
+      { projects: [{ name: "GitPurge", total_seconds: 21600, archived: false }] },
+    );
+    // The name exists active on the account (unfiltered), so it is a live
+    // project with no active in-window time — 0, not an archive refusal.
+    const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.archived).toEqual([]);
+    expect(r.seconds.get("GitPurge")).toBe(0);
+  });
 });
 
 describe("Hackatime ranges into the Airtable column format", () => {
