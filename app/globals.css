@@ -5986,6 +5986,10 @@ body.menu-open .mobile-menu-btn {
 .driver-active .driver-overlay * {
   pointer-events: none !important;
 }
+.driver-active .driver-active-element {
+  position: relative;
+  z-index: 10001;
+}
 .driver-active .ship-panel,
 .driver-active .ship-panel *,
 .driver-active .game-popup-backdrop,
