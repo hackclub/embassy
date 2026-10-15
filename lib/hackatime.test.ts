@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { fetchProjectDateRanges } from "./hackatime";
+import { fetchProjectDateRanges, readTrackedTime } from "./hackatime";
 import { formatHackatimeRanges } from "./unified";
 
 const realFetch = globalThis.fetch;
@@ -213,6 +213,72 @@ describe("fetchProjectDateRanges", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.ranges.size).toBe(0);
+  });
+});
+
+describe("readTrackedTime missing-vs-zero", () => {
+  const PROJECTS_URL =
+    "https://hackatime.hackclub.com/api/v1/authenticated/projects";
+
+  function respondTracked(
+    filtered: unknown,
+    unfiltered: unknown,
+    opts: { filteredStatus?: number; unfilteredStatus?: number } = {},
+  ): void {
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(typeof input === "string" ? input : (input as URL).toString?.() ?? input);
+      const u = new URL(url, PROJECTS_URL);
+      const hasStart = u.searchParams.has("start") || u.searchParams.has("start_date");
+      const body = hasStart ? filtered : unfiltered;
+      const status = hasStart
+        ? (opts.filteredStatus ?? 200)
+        : (opts.unfilteredStatus ?? 200);
+      return new Response(status === 200 ? JSON.stringify(body) : "", { status });
+    }) as unknown as typeof fetch;
+  }
+
+  it("a project on the account but outside the window resolves to 0, not missing", async () => {
+    // The GitPurge case: dashboard + picker (unfiltered) list the name, the
+    // window-filtered read does not. That is zero in-window time, never a
+    // rename order.
+    respondTracked(
+      { projects: [] },
+      { projects: [{ name: "GitPurge", total_seconds: 21600, archived: false }] },
+    );
+    const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.missing).toEqual([]);
+    expect(r.seconds.get("GitPurge")).toBe(0);
+  });
+
+  it("a name on neither list is still reported missing", async () => {
+    respondTracked(
+      { projects: [] },
+      { projects: [{ name: "Other", total_seconds: 100, archived: false }] },
+    );
+    const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.missing).toEqual(["GitPurge"]);
+  });
+
+  it("a failed verification read is unavailable, not a rename order", async () => {
+    respondTracked({ projects: [] }, { projects: [] }, { unfilteredStatus: 500 });
+    const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
+    expect(r.kind).toBe("unavailable");
+  });
+
+  it("trims names and accepts string totals from Hackatime", async () => {
+    respondTracked(
+      { projects: [{ name: "GitPurge ", total_seconds: "21600", archived: false }] },
+      { projects: [] },
+    );
+    const r = await readTrackedTime("token", [" GitPurge"], "2026-10-10");
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.missing).toEqual([]);
+    expect(r.seconds.get(" GitPurge")).toBe(21600);
   });
 });
 

@@ -255,10 +255,62 @@ export type HackatimeRead =
   | { kind: "expired" }
   | { kind: "unavailable" };
 
+type HackatimeProjectRow = {
+  name?: unknown;
+  archived?: unknown;
+  total_seconds?: unknown;
+};
+
+function findProjectRow(
+  rows: HackatimeProjectRow[] | undefined,
+  name: string,
+): HackatimeProjectRow | undefined {
+  const want = name.trim();
+  if (!want) return undefined;
+  return rows?.find(
+    (p) =>
+      !p.archived &&
+      typeof p.name === "string" &&
+      (p.name as string).trim() === want,
+  );
+}
+
+function rowSeconds(row: HackatimeProjectRow): number | null {
+  const v = row.total_seconds;
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)))
+    return Number(v);
+  // Entry exists but carries no usable total (e.g. null while Hackatime
+  // aggregates). Treat as zero in-window rather than as unknown.
+  return 0;
+}
+
+async function fetchProjectRows(
+  token: string,
+  params: Record<string, string>,
+): Promise<{ status: number; ok: boolean; rows: HackatimeProjectRow[] | null }> {
+  const url = new URL(HACKATIME.projectsUrl);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  const res = await fetchWithTimeout(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) return { status: res.status, ok: false, rows: null };
+  const data = (await res.json()) as { projects?: unknown };
+  if (!Array.isArray(data.projects)) return { status: res.status, ok: true, rows: null };
+  return { status: res.status, ok: true, rows: data.projects as HackatimeProjectRow[] };
+}
+
 /**
  * A name that isn't on the account is reported as missing rather than as zero
  * time: telling a maker they have no tracked time when their project name is
  * simply wrong sends them off hunting for hours they did work.
+ *
+ * A name that IS on the account but has no heartbeats inside the program
+ * window must not read as missing: the filtered response omits (or zeroes)
+ * such projects, while the picker and the dashboard read unfiltered totals.
+ * Those resolve to 0 in-window seconds so the maker is never told to rename
+ * a correctly-linked project.
  */
 export async function readTrackedTime(
   token: string,
@@ -266,35 +318,52 @@ export async function readTrackedTime(
   startDate?: string,
 ): Promise<HackatimeRead> {
   try {
-    const url = new URL(HACKATIME.projectsUrl);
-    if (startDate) url.searchParams.set("start", startDate);
-    const res = await fetchWithTimeout(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
+    const filtered = await fetchProjectRows(
+      token,
+      startDate ? { start: startDate, start_date: startDate } : {},
+    );
 
-    if (res.status === 401 || res.status === 403) return { kind: "expired" };
-    if (!res.ok) return { kind: "unavailable" };
-    const data = (await res.json()) as {
-      projects?: Array<{
-        name?: unknown;
-        archived?: unknown;
-        total_seconds?: unknown;
-      }>;
-    };
-    if (!Array.isArray(data.projects)) return { kind: "unavailable" };
+    if (filtered.status === 401 || filtered.status === 403) return { kind: "expired" };
+    if (!filtered.ok || filtered.rows === null) return { kind: "unavailable" };
+    const data = { projects: filtered.rows };
 
     const hrs = new Map<string, number>();
-    const missing: string[] = [];
+    const candidates: string[] = [];
 
     hackatimeProjects.forEach((n: string) => {
-      const project = data.projects?.find(
-        (p) =>
-          !p.archived && p.name === n && typeof p.total_seconds === "number",
-      );
-      if (project) hrs.set(n, project.total_seconds as number);
-      else missing.push(n);
+      const project = findProjectRow(data.projects, n);
+      if (project) {
+        const secs = rowSeconds(project);
+        if (secs !== null) hrs.set(n, secs);
+        else candidates.push(n);
+      } else candidates.push(n);
     });
+
+    if (candidates.length === 0 || !startDate) {
+      return { kind: "ok", seconds: hrs, missing: candidates };
+    }
+
+    // Verify against unfiltered totals before calling anything missing: a
+    // project present there exists on the account, it just has no tracked
+    // time since startDate. If the verification read itself fails, say so
+    // (unavailable, retryable) rather than ordering a rename the maker does
+    // not need: the filtered list already proved readable, so a missing
+    // verdict here would be a guess, not a fact.
+    let unfiltered: { status: number; ok: boolean; rows: HackatimeProjectRow[] | null };
+    try {
+      unfiltered = await fetchProjectRows(token, {});
+    } catch {
+      return { kind: "unavailable" };
+    }
+    if (!unfiltered.ok || unfiltered.rows === null) {
+      return { kind: "unavailable" };
+    }
+
+    const missing: string[] = [];
+    for (const n of candidates) {
+      if (findProjectRow(unfiltered.rows, n)) hrs.set(n, 0);
+      else missing.push(n);
+    }
 
     return { kind: "ok", seconds: hrs, missing };
   } catch {
