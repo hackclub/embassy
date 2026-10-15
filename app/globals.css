@@ -5969,3 +5969,22 @@ body.menu-open .mobile-menu-btn {
   text-decoration-color: #4ade80;
 }
 
+
+.driver-overlay {
+  backdrop-filter: blur(6px);
+}
+.tour-popover.driver-popover {
+  background: #ffffff;
+  border: 2px solid #0b0c0c;
+  border-radius: 0;
+  color: #0b0c0c;
+  font-family: var(--font-inconsolata);
+}
+.tour-popover .driver-popover-title {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.tour-popover .driver-popover-progress-text {
+  font-size: 0.75rem;
+}

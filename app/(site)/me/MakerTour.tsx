@@ -21,8 +21,11 @@ export default function MakerTour({
 }) {
   const driverRef = useRef<Driver | null>(null);
   const countsRef = useRef({ projectCount, journalCount });
-  countsRef.current = { projectCount, journalCount };
   const advancedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    countsRef.current = { projectCount, journalCount };
+  }, [projectCount, journalCount]);
 
   const finish = useCallback(() => {
     try {
