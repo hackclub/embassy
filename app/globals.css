@@ -5978,6 +5978,11 @@ body.menu-open .mobile-menu-btn {
   backdrop-filter: blur(6px);
 }
 .driver-active .driver-overlay,
+.driver-active .driver-overlay *,
+.driver-overlay {
+  backdrop-filter: blur(6px);
+}
+.driver-active .driver-overlay,
 .driver-active .driver-overlay * {
   pointer-events: none !important;
 }
