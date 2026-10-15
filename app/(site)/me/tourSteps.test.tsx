@@ -1,7 +1,6 @@
 import { describe, expect, test, mock } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ProjectCardData } from "./ProjectCard";
-
 mock.module("next/navigation", () => ({
   useRouter: () => ({ push() {} }),
   useSearchParams: () => new URLSearchParams(),
@@ -9,9 +8,6 @@ mock.module("next/navigation", () => ({
   redirect() { throw new Error("unexpected redirect"); },
 }));
 
-const { default: NewProjectButton } = await import("./NewProjectButton");
-const { default: ProjectCard } = await import("./ProjectCard");
-const { default: TicketStub } = await import("./TicketStub");
 
 function card(): ProjectCardData {
   return {
@@ -52,6 +48,7 @@ describe("tour targets", () => {
     expect(html).toContain('data-tour="ticket-stub"');
   });
 });
+<<<<<<< HEAD
 
 describe("buildTourSteps", () => {
   test("it returns five steps in maker order", async () => {
@@ -79,3 +76,5 @@ describe("buildTourSteps", () => {
     expect(TOUR_DONE_FLAG).toBe("embassy-tour-done");
   });
 });
+=======
+>>>>>>> 2dadd2d (feat(tour): stable selectors on tour targets)
