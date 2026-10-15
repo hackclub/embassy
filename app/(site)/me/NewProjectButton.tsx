@@ -23,6 +23,7 @@ export default function NewProjectButton({
         type="button"
         onClick={open}
         aria-haspopup="dialog"
+        data-tour="new-project"
         className="flex min-h-[210px] flex-col items-center justify-center gap-2.5 border border-govuk-grey-2 bg-white p-4 text-center hover:bg-govuk-grey-1"
       >
         <span className="font-inconsolata text-sm font-bold uppercase tracking-[0.12em] text-govuk-black">
@@ -39,6 +40,7 @@ export default function NewProjectButton({
     <Button
       size="lg"
       onClick={open}
+      data-tour="new-project"
       className="rounded-none bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
     >
       create project

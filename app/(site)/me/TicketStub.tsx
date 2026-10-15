@@ -44,6 +44,7 @@ export default function TicketStub({
   return (
     <div
       className="boarding-stub"
+      data-tour="ticket-stub"
       data-torn={torn}
       data-cutting={progress !== null && !torn}
       data-pending={pending}

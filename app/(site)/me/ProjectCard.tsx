@@ -207,6 +207,7 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
         <button
           type="button"
           onClick={openJournal}
+          data-tour="open-journal"
           className="boarding-open"
           aria-haspopup="dialog"
           aria-label={`Open build log for ${project.title}`}
