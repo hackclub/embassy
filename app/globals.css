@@ -5977,6 +5977,10 @@ body.menu-open .mobile-menu-btn {
   background: rgb(11 12 12 / 0.55);
   backdrop-filter: blur(6px);
 }
+.driver-active .driver-overlay,
+.driver-active .driver-overlay * {
+  pointer-events: none !important;
+}
 .driver-active .ship-panel,
 .driver-active .ship-panel *,
 .driver-active .game-popup-backdrop,
