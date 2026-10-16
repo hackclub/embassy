@@ -103,6 +103,11 @@ const envSchema = z.object({
   AUTH_URL: z.string().url(),
   AUTH_HCA_CLIENT_ID: z.string().min(1),
   AUTH_HCA_CLIENT_SECRET: secret("AUTH_HCA_CLIENT_SECRET", 16),
+  // Optional scope override for the Hack Club OIDC client. Defaults to the
+  // full set (openid + identity claims); set a narrower list when the
+  // provider rejects scopes the client wasn't granted
+  // ("requested scope is invalid"). `openid` is re-added automatically if omitted.
+  AUTH_HCA_SCOPES: z.string().optional(),
 
   SUPERADMIN_EMAILS: z.string().default(""),
 
@@ -112,9 +117,6 @@ const envSchema = z.object({
 
   AUTH_HACKATIME_CLIENT_ID: z.string().min(1).optional(),
   AUTH_HACKATIME_CLIENT_SECRET: secret("AUTH_HACKATIME_CLIENT_SECRET", 16).optional(),
-
-  AUTH_LAPSE_CLIENT_ID: z.string().min(1).optional(),
-  AUTH_LAPSE_CLIENT_SECRET: secret("AUTH_LAPSE_CLIENT_SECRET", 16).optional(),
 
   EMAIL_PROVIDER: z.enum(["mailpit", "loops"]).default("mailpit"),
   MAILPIT_URL: z.string().url().default("http://127.0.0.1:8025"),
@@ -135,10 +137,18 @@ const envSchema = z.object({
   FEATURE_AIRTABLE: z.string().default("false"),
   FEATURE_RECIPIENT: z.string().default("true"),
   FEATURE_ARI: z.string().default("false"),
+  FEATURE_SUBMISSIONS: z.string().default("false"),
+  FEATURE_SLACK: z.string().default("false"),
+  SLACK_BOT_TOKEN: externalCredential("SLACK_BOT_TOKEN").optional(),
 
   ARI_PROGRAM_ID: z.string().optional(),
   ARI_SIGNING_SECRET: externalCredential("ARI_SIGNING_SECRET").optional(),
   ARI_WEBHOOK_SECRET: externalCredential("ARI_WEBHOOK_SECRET").optional(),
+
+  FEATURE_UNIFIED: z.string().default("false"),
+  UNIFIED_AIRTABLE_API_KEY: externalCredential("UNIFIED_AIRTABLE_API_KEY").optional(),
+  UNIFIED_AIRTABLE_BASE_ID: z.string().optional(),
+  UNIFIED_SUBMISSIONS_TABLE_ID: z.string().optional(),
 
   R2_ACCOUNT_ID: z.string().optional(),
   R2_ACCESS_KEY_ID: z.string().optional(),
@@ -159,11 +169,13 @@ const envSchema = z.object({
 export interface EnvValidation {
   ok: boolean;
   issues: string[];
+  warnings: string[];
 }
 
 export function validateEnv(): EnvValidation {
   const parsed = envSchema.safeParse(process.env);
   const issues: string[] = [];
+  const warnings: string[] = [];
 
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
@@ -226,6 +238,32 @@ export function validateEnv(): EnvValidation {
   if (flagOn(process.env.FEATURE_EMAIL) && !(process.env.LOOPS_API_KEY || process.env.MAILPIT_URL)) {
     issues.push("FEATURE_EMAIL=true but no email provider is configured (LOOPS_API_KEY or MAILPIT_URL).");
   }
+  // Email is opt-in (FEATURE_EMAIL, default off). Only when email is enabled
+  // does production require a real provider — with the flag off the app boots
+  // fine with mailpit defaults: deliverOrderEmail() fires-and-forgets into
+  // the EmailDelivery table and processEmailQueue() short-circuits before
+  // touching any provider.
+  if (
+    isProduction &&
+    flagOn(process.env.FEATURE_EMAIL) &&
+    (process.env.EMAIL_PROVIDER ?? "mailpit").trim().toLowerCase() === "mailpit"
+  ) {
+    issues.push(
+      "FEATURE_EMAIL=true with EMAIL_PROVIDER=mailpit in production: order confirmations would report success while delivering to localhost. Set EMAIL_PROVIDER=loops with LOOPS_API_KEY, or turn email off with FEATURE_EMAIL=false.",
+    );
+  }
+  const superadminEmails = (process.env.SUPERADMIN_EMAILS ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const exampleSuperadmins = superadminEmails.filter((e) =>
+    e.endsWith("@example.com"),
+  );
+  if (exampleSuperadmins.length > 0) {
+    issues.push(
+      `SUPERADMIN_EMAILS holds example address(es) (${exampleSuperadmins.join(", ")}); anyone controlling that address becomes SUPERADMIN. Replace with real owner address(es).`,
+    );
+  }
   if (flagOn(process.env.FEATURE_ARI)) {
     for (const key of ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET"] as const) {
       if (!process.env[key]) issues.push(`FEATURE_ARI=true but ${key} is missing.`);
@@ -235,23 +273,42 @@ export function validateEnv(): EnvValidation {
     }
     const publicBase = imagePublicBase();
     if (!publicBase) {
-      issues.push("FEATURE_ARI=true but no public image base: set R2_PUBLIC_URL or AUTH_URL.");
+      warnings.push("FEATURE_ARI=true but no public image base: set R2_PUBLIC_URL or AUTH_URL.");
     } else if (isLoopbackUrl(publicBase)) {
-      issues.push(
+      warnings.push(
         isProduction
           ? "The public image base points at loopback; Ari cannot fetch thumbnails from it in production."
           : "The public image base points at loopback. Fine for local dev, but Ari cannot fetch thumbnails from it.",
       );
     }
+    if (
+      process.env.ARI_SIGNING_SECRET &&
+      process.env.ARI_SIGNING_SECRET === process.env.ARI_WEBHOOK_SECRET
+    ) {
+      issues.push(
+        "ARI_SIGNING_SECRET and ARI_WEBHOOK_SECRET are the same value. Rotate them to two distinct secrets.",
+      );
+    }
+  }
+  if (flagOn(process.env.FEATURE_UNIFIED)) {
+    for (const key of [
+      "UNIFIED_AIRTABLE_API_KEY",
+      "UNIFIED_AIRTABLE_BASE_ID",
+      "UNIFIED_SUBMISSIONS_TABLE_ID",
+    ] as const) {
+      if (!process.env[key]) issues.push(`FEATURE_UNIFIED=true but ${key} is missing.`);
+    }
+  }
+  if (flagOn(process.env.FEATURE_SLACK) && !(process.env.SLACK_BOT_TOKEN ?? "").trim()) {
+    issues.push("FEATURE_SLACK=true but SLACK_BOT_TOKEN is missing.");
   }
 
   const needsPIIKey =
     recipientDetailsEnabled() ||
-    Boolean(process.env.AUTH_HACKATIME_CLIENT_ID) ||
-    Boolean(process.env.AUTH_LAPSE_CLIENT_ID);
+    Boolean(process.env.AUTH_HACKATIME_CLIENT_ID);
   if (needsPIIKey && !(process.env.PII_ENCRYPTION_KEY ?? "").trim()) {
     issues.push(
-      "PII_ENCRYPTION_KEY is required: recipient details and linked Hackatime/Lapse tokens are encrypted with it. Generate one with `openssl rand -base64 32`.",
+      "PII_ENCRYPTION_KEY is required: recipient details and linked Hackatime tokens are encrypted with it. Generate one with `openssl rand -base64 32`.",
     );
   }
 
@@ -268,8 +325,8 @@ export function validateEnv(): EnvValidation {
   }
   const redisUrl = (process.env.REDIS_URL ?? "").trim();
   if (isProduction && !redisUrl) {
-    issues.push(
-      "REDIS_URL is required in production. Without it the app falls back to an unauthenticated local Redis and every rate limit degrades.",
+    warnings.push(
+      "REDIS_URL is not set in production, so the app falls back to an unauthenticated loopback Redis and every rate limit degrades.",
     );
   } else if (
     redisUrl &&
@@ -291,7 +348,9 @@ export function validateEnv(): EnvValidation {
       isHttps = false;
     }
     if (!isHttps) {
-      issues.push("AUTH_URL must be an absolute https:// URL in production (trustHost is enabled).");
+      warnings.push(
+        "AUTH_URL is not an absolute https:// URL in production; trustHost is enabled so callback and avatar URLs may be built wrong.",
+      );
     }
 
     const trustProxy = (process.env.TRUST_PROXY ?? "").trim().toLowerCase();
@@ -302,7 +361,7 @@ export function validateEnv(): EnvValidation {
     }
   }
 
-  return { ok: issues.length === 0, issues };
+  return { ok: issues.length === 0, issues, warnings };
 }
 
 let validated = false;
@@ -314,7 +373,14 @@ export function envFailureMessage(issues: string[]): string {
 export function assertEnv(): void {
   if (validated) return;
   validated = true;
-  const { ok, issues } = validateEnv();
+  // Next evaluates instrumentation.ts during `next build` (phase-production-build)
+  // to collect page data — production env vars (DATABASE_URL, secrets) are not
+  // present at build time by design (Dockerfile only passes a dummy DATABASE_URL
+  // for prisma generate). Validating here would fail every build, so skip: the
+  // production server re-runs register() at boot, where validation enforces.
+  if (process.env.NEXT_PHASE === "phase-production-build") return;
+  const { ok, issues, warnings } = validateEnv();
+  for (const warning of warnings) console.warn(`[env] ${warning}`);
   if (ok) return;
   if (process.env.NODE_ENV === "production") {
     for (const issue of issues) console.error(`[env] ${issue}`);

@@ -64,6 +64,60 @@ describe("ari webhook hygiene", () => {
   });
 });
 
+describe("the fraud branch", () => {
+  const branch = source.slice(
+    source.indexOf('case "review.fraud"'),
+    source.indexOf('case "ship.updated"'),
+  );
+
+  it("exists as its own case, so a verdict cannot fall through to a no-op", () => {
+    expect(branch.length).toBeGreaterThan(0);
+    expect(branch).toContain("fraudRecord");
+  });
+
+  it("moves no money, in either direction", () => {
+    expect(branch).not.toContain("addCredits");
+    expect(branch).not.toContain("reverseSubmissionCredits");
+
+    const written = branch.slice(
+      branch.indexOf("data: {"),
+      branch.indexOf("});", branch.indexOf("data: {")),
+    );
+    expect(written).toContain("ariFraudCheckedAt");
+    for (const field of [
+      "creditsAwarded",
+      "creditsBalance",
+      "status:",
+      "reviewReason",
+    ]) {
+      expect(written).not.toContain(field);
+    }
+  });
+
+  it("records the verdict, the score and the checks on the submission", () => {
+    expect(branch).toContain("ariFraudCheckedAt");
+    expect(branch).toContain("...record");
+  });
+
+  it("leaves a passed verdict out of the audit trail", () => {
+    expect(branch).toContain('event.fraud.verdict !== "failed"');
+    expect(branch).toContain("return null");
+  });
+
+  it("audits a failed verdict under an action the admin panel can be told about", () => {
+    expect(branch).toContain("SUBMISSION_FRAUD_FAILED");
+  });
+
+  it("records the settlement state, because a verdict can land either side of an approval", () => {
+    expect(branch).toContain("statusAtFraudCheck");
+    expect(branch).toContain("creditsAwardedAtFraudCheck");
+  });
+
+  it("says the trust score may not have been reported at all", () => {
+    expect(branch).toContain("not reported");
+  });
+});
+
 function review(justification: AriReview["justification"]): AriReview {
   return { note_to_maker: "", reviewer: null, justification };
 }

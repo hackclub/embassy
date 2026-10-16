@@ -292,6 +292,21 @@ So: never navigate to the provider path with a GET, and never POST to the bare
 signin path expecting it to start a flow. `usePopupSignIn` posts the form into the
 popup window instead, which is why "Start now" now opens HCA directly.
 
+### Single provider, so the chooser is skipped
+
+Only `hackclub` is configured, so the Auth.js chooser at
+`/api/auth/signin` ("Sign in with Hack Club" button) is pure friction.
+`pages.signIn` in `auth.ts` points at `/auth/signin` instead, which calls
+`signIn("hackclub")` on mount and lands straight on `auth.hackclub.com`:
+
+- `proxy.ts` redirects unauthenticated requests to `/auth/signin` (and
+  allowlists it as public, so it never redirect-loops on itself).
+- `usePopupSignIn`'s popup-blocked / failure fallback goes to `/auth/signin`
+  rather than the bare `/api/auth/signin` chooser.
+- GETing `/api/auth/signin/hackclub` directly is still a 500
+  (`UnknownAction`) — the POST + csrfToken must come from `signIn()`, which
+  is what the custom page does.
+
 ### One dev server, and it must match AUTH_URL
 
 A redirect loop on `/admin` or on sign-in is almost always this. Next.js picks
@@ -317,7 +332,8 @@ it out rather than concluding the provider is broken.
 
 ### The chain that works end to end
 
-1. `/admin` redirects to `/api/auth/signin?callbackUrl=/admin`.
+1. `/admin` redirects to `/auth/signin?callbackUrl=/admin`, which forwards
+   straight to `auth.hackclub.com` (no chooser click).
 2. Posting that form, or posting directly to the provider path, goes to
    `auth.hackclub.com` with `redirect_uri` back at `/api/auth/callback/hackclub`.
 3. HCA asks the human to sign in. In a fresh browser profile it shows the email

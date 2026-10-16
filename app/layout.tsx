@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Inter, Geist } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
+import "driver.js/dist/driver.css";
 import home from "../content/home.json";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,11 @@ const inconsolata = localFont({
     {
       path: "../node_modules/@fontsource/inconsolata/files/inconsolata-latin-400-normal.woff2",
       weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../node_modules/@fontsource/inconsolata/files/inconsolata-latin-600-normal.woff2",
+      weight: "600",
       style: "normal",
     },
     {

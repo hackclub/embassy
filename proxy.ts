@@ -9,16 +9,14 @@ const PUBLIC_PATHS = [
   "/api/auth",
   "/api/logout",
   "/api/health",
-  // OAuth callbacks land here from the provider's redirect. The browser arrives
-  // from hackatime.hackclub.com with no Embassy session cookie yet, so gating
-  // this on a session bounced it to signin and the code exchange never ran.
   "/api/hackatime/callback",
-  "/api/lapse/callback",
   "/api/feedback",
   "/api/orders",
   "/api/webhooks/ari",
   "/api/images",
+  "/monitoring",
   "/auth/popup-close",
+  "/auth/signin",
   "/submit",
   "/vote",
   "/track",
@@ -61,7 +59,7 @@ export async function proxy(request: NextRequest) {
   if (!isPublicPath(pathname) && !isAuthBypassEnabled()) {
     const session = await auth();
     if (!session?.user) {
-      const signInUrl = new URL("/api/auth/signin", request.url);
+      const signInUrl = new URL("/auth/signin", request.url);
       signInUrl.searchParams.set("callbackUrl", pathname);
       response = NextResponse.redirect(signInUrl);
     } else if (

@@ -15,9 +15,6 @@ describe("preferredName", () => {
     expect(preferredName({}, "Admin")).toBe("Admin");
   });
 
-  // An empty string is a real hazard here: the admin list renders these straight
-  // into a cell, and `||` would silently skip past a blank preferred name to the
-  // legal one, which is the opposite of what the maker asked for.
   it("does not treat an empty preferred name as absent", () => {
     expect(preferredName({ displayName: "", name: "Zainab" })).toBe("");
   });

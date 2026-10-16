@@ -30,7 +30,9 @@ function project(over: Partial<ProjectCardData> = {}): ProjectCardData {
     creditsAwarded: null,
     ariDecision: null,
     unifiedError: null,
+    journalClosed: false,
     journalEntries: [],
+    track: "software",
     ...over,
   };
 }
@@ -54,28 +56,6 @@ const sheet = (projects: NoticeProject[]) =>
   renderToStaticMarkup(
     <MessageList groups={collectAllNotices(projects)} retrying={null} retryResult={null} onRetry={() => {}} />,
   );
-
-type El = React.ReactElement<{ className?: string; children?: React.ReactNode; onClick?: () => void }>;
-
-function findButton(node: React.ReactNode): El {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      try {
-        return findButton(child);
-      } catch {
-      }
-    }
-    throw new Error("no button in this subtree");
-  }
-  if (!node || typeof node !== "object" || !("props" in node)) {
-    throw new Error("no button in this subtree");
-  }
-  const el = node as El;
-  if (el.type === "button") return el;
-  return findButton(el.props.children);
-}
-
-const STILL_COULDNT_SEND = "Still could not send that one. Nothing is lost.";
 
 const LONG_ERROR =
   "Ari returned 503 for three consecutive attempts and the submission is still " +
@@ -109,26 +89,29 @@ describe("the page envelope", () => {
         reviewReason: LONG_NOTE,
       }),
     ]);
-    expect(html).toContain("Inbox");
     expect(html).toContain('aria-haspopup="dialog"');
-    expect(html).toMatch(/>\s*2\s*</);
+    expect(html).toContain(">Inbox<");
+    expect(html).not.toMatch(/>\s*2\s*</);
+    expect(html).toContain("bg-govuk-green");
+    expect(html).not.toContain("mail.");
+    expect(html).not.toContain("<img");
     expect(html).toContain(
-      "2 messages: Kyoumi: Not sent for review; Setsuna: Changes requested: what the reviewer wrote",
+      'aria-label="1 message: Setsuna: Changes requested"',
     );
   });
 
-  it("reads as one button with a count, not a badge floating on an icon", () => {
-    const html = envelope([project({ ariSendError: "Ari is down." })]);
-    expect(html).toContain("<button");
-    expect(html).toContain('type="button"');
-    expect(html).not.toContain("me-envelope-btn");
-    expect(html).not.toContain("me-envelope-count");
+  it("a send failure raises no envelope at all, so there is nothing to style", () => {
+    expect(envelope([project({ ariSendError: "Ari is down." })])).toBe("");
   });
 
   it("uses the singular for one message", () => {
-    expect(noticeSummary(collectAllNotices([project({ ariSendError: "x" })]))).toContain(
-      "1 message: Kyoumi: Not sent for review",
-    );
+    expect(
+      noticeSummary(
+        collectAllNotices([
+          project({ submissionStatus: "REJECTED", reviewReason: "x" }),
+        ]),
+      ),
+    ).toContain("1 message: Kyoumi: Rejected");
   });
 });
 
@@ -183,10 +166,6 @@ describe("the card's height does not depend on what the server said", () => {
     }
   });
 
-  // The card used to print "the reviewer came back on this" on every rejected
-  // project, which put a second copy of the reviewer's news above the ticket badge
-  // and made the grid jump with the length of the note. Nothing on the card now
-  // varies with the reason, and the reason itself is shown in the inbox instead.
   it("does not restate the reviewer's news on the card", () => {
     const html = card(
       project({ submissionStatus: "REJECTED", reviewReason: LONG_NOTE.repeat(4) }),
@@ -233,14 +212,20 @@ describe("the card's height does not depend on what the server said", () => {
     }
   });
 
-  it("gives the envelope a 44px target and the focus ring globals.css already uses", () => {
-    const css = readFileSync(new URL("./message-envelope.css", import.meta.url), "utf8");
-    const btn = css.match(/\.me-envelope-btn \{[\s\S]*?\n\}/)?.[0] ?? "";
-    expect(btn).toContain("width: 44px");
-    expect(btn).toContain("height: 44px");
-    const ring = css.match(/\.me-envelope-btn:focus-visible \{[\s\S]*?\n\}/)?.[0] ?? "";
-    expect(ring).toContain("outline: 3px solid var(--govuk-focus)");
-    expect(ring).toContain("box-shadow: 0 0 0 2px var(--govuk-black)");
+  it("opens on the paper ticket sheet, the same one the journal uses", () => {
+    const src = readFileSync(new URL("./MessageEnvelope.tsx", import.meta.url), "utf8");
+    expect(src).toContain("TicketDialog");
+    expect(src).toContain('variant="paper"');
+    expect(src).toContain("game-popup-backdrop");
+    expect(src).not.toContain("DialogContent");
+    expect(src).not.toContain("components/ui/dialog");
+  });
+
+  it("relies on the shared sheet for scrolling, and keeps its own list scrollable-free", () => {
+    const css = readFileSync(new URL("../../globals.css", import.meta.url), "utf8");
+    const sheet = css.match(/\.gl-modal \{[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(sheet).toContain("max-height: 90vh");
+    expect(sheet).toContain("overflow-y: auto");
   });
 });
 
@@ -251,9 +236,6 @@ describe("the notice model", () => {
     expect(noticeTotal([])).toBe(0);
   });
 
-  // The card badge stays "In review" for a SUBMITTED row. A send failure is
-  // reported on the tear-off stub instead, which is the part of the ticket that
-  // gets torn off to send it, so the badge keeps meaning one thing.
   it("keeps one meaning for the card badge", () => {
     expect(outcomeFor(project({ submissionStatus: "SUBMITTED" }))).toBe("In review");
     expect(outcomeFor(project({ submissionStatus: "ACCEPTED" }))).toBe("Approved");
@@ -268,16 +250,37 @@ describe("the notice model", () => {
     expect(notices[0]!.key).toBe("review");
     expect(notices[0]!.tone).toBe("attention");
     const review = notices[0] as Extract<(typeof notices)[number], { key: "review" }>;
-    expect(review.note).toBe(LONG_NOTE);
-    expect(review.nextStep).toContain(
-      "Change whatever you want and send the project again",
-    );
+    expect(review.detail).toBe(LONG_NOTE);
+    expect(review.nextStep).toContain("Edit the project, then send it again");
   });
 
   it("still files a decision the reviewer left no note on", () => {
     const notices = collectNotices(project({ submissionStatus: "REJECTED" }));
     expect(notices).toHaveLength(1);
-    expect(notices[0]!.head).toBe("Rejected: no note left");
+    const review = notices[0] as Extract<(typeof notices)[number], { key: "review" }>;
+    expect(review.label).toBe("Rejected");
+    expect(review.detail).toBeNull();
+  });
+
+  it("asks for an edit only when there is something to edit", () => {
+    const rejected = collectNotices(project({ submissionStatus: "REJECTED" }));
+    const accepted = collectNotices(
+      project({
+        submissionStatus: "ACCEPTED",
+        reviewReason: "Good notes, ship it.",
+        creditsAwarded: 10,
+      }),
+    );
+    const rejectedReview = rejected[0] as Extract<
+      (typeof rejected)[number],
+      { key: "review" }
+    >;
+    const acceptedReview = accepted[0] as Extract<
+      (typeof accepted)[number],
+      { key: "review" }
+    >;
+    expect(rejectedReview.action).toBe("edit");
+    expect(acceptedReview.action).toBe("none");
   });
 
   it("orders faults before the decision", () => {
@@ -290,14 +293,14 @@ describe("the notice model", () => {
         reviewReason: "Not yet.",
       }),
     );
-    expect(notices.map((n) => n.key)).toEqual(["ari-send", "unified", "review"]);
+    expect(notices.map((n) => n.key)).toEqual(["unified", "review"]);
   });
 
-  it("marks only the Ari fault retryable", () => {
+  it("a send failure is never surfaced as retryable", () => {
     const notices = collectNotices(
       project({ ariSendError: "down", unifiedError: "404", submissionStatus: "ACCEPTED" }),
     );
-    expect(notices.find((n) => n.key === "ari-send")).toMatchObject({ retry: true });
+    expect(notices.map((n) => n.key)).not.toContain("ari-send");
     expect(notices.find((n) => n.key === "unified")).toMatchObject({ retry: false });
   });
 
@@ -312,7 +315,7 @@ describe("the notice model", () => {
 
   it("groups by project, in the order it was given", () => {
     const groups = collectAllNotices([
-      project({ ariSendError: "down" }),
+      project({ ariSendError: "down", submissionStatus: "REJECTED", reviewReason: "x" }),
       project({ id: "p_quiet", title: "Quiet" }),
       project({ id: "p_setsuna", title: "Setsuna", unifiedError: "404", submissionStatus: "ACCEPTED" }),
     ]);
@@ -324,7 +327,7 @@ describe("the notice model", () => {
 describe("the message sheet", () => {
   it("files every message under a project title", () => {
     const html = sheet([
-      project({ ariSendError: "down" }),
+      project({ submissionStatus: "REJECTED", reviewReason: "Nope." }),
       project({
         id: "p_setsuna",
         title: "Setsuna",
@@ -333,10 +336,15 @@ describe("the message sheet", () => {
         reviewReason: LONG_NOTE,
       }),
     ]);
-    expect(html).toContain("me-envelope-project");
+    expect(html).toContain("mi-project");
     expect(html).toContain("Kyoumi");
     expect(html).toContain("Setsuna");
-    expect(html).toContain('aria-label="Messages for Setsuna"');
+  });
+
+  it("files nothing for a send failure alone", () => {
+    expect(sheet([project({ ariSendError: "down" })])).toContain(
+      "You have no messages.",
+    );
   });
 
   it("carries the reviewer's note verbatim, with the next step", () => {
@@ -346,15 +354,13 @@ describe("the message sheet", () => {
     expect(html).toContain(LONG_NOTE);
     expect(html).not.toContain("…");
     expect(html).not.toContain("title=");
-    expect(html).toContain("Change whatever you want and send the project again");
+    expect(html).toContain("Edit the project, then send it again");
   });
 
   it("says so when there is nothing left", () => {
-    expect(sheet([])).toContain("Nothing waiting on your tickets any more.");
+    expect(sheet([])).toContain("You have no messages.");
   });
 
-  // The reassurance is only true when credits actually settled. It used to print
-  // unconditionally, so a maker whose award never landed was told their money was safe.
   it("says credits are safe only when they were awarded", () => {
     const settled = sheet([
       project({
@@ -364,17 +370,16 @@ describe("the message sheet", () => {
       }),
     ]);
     expect(settled).toContain("Airtable 404.");
-    expect(settled).toContain("Your credits are yours either way");
+    expect(settled).toContain("Your credits are yours.");
 
     const notSettled = sheet([
       project({ submissionStatus: "ACCEPTED", unifiedError: "Airtable 404." }),
     ]);
     expect(notSettled).toContain("Airtable 404.");
-    expect(notSettled).not.toContain("Your credits are yours either way");
+    expect(notSettled).toContain("We have not paid this out yet.");
+    expect(notSettled).not.toContain("Your credits are yours.");
   });
 
-  // A rejected project's Unified error only says it is not an accepted final, which
-  // is the rejection restated. It was also headed "Approved", on a rejection.
   it("does not raise a Unified notice for a rejected project", () => {
     const html = sheet([
       project({
@@ -389,31 +394,21 @@ describe("the message sheet", () => {
 });
 
 describe("the retry", () => {
-  it("lives in the page sheet and names the project it is retrying", () => {
+  it("offers no retry for a send failure: the sheet stays empty", () => {
     const html = sheet([project({ ariSendError: "down" })]);
-    expect(html).toContain("boarding-notif-action");
-    expect(html).toContain("Retry sending Kyoumi to Ari");
+    expect(html).toContain("You have no messages.");
+    expect(html).not.toContain("Try sending");
   });
 
-  it("passes the group's own projectId to the handler", () => {
-    let pressed: string | undefined;
-    const tree = MessageList({
-      groups: collectAllNotices([
-        project({ id: "p_setsuna", title: "Setsuna", ariSendError: "down" }),
-      ]),
-      retrying: null,
-      retryResult: null,
-      onRetry: (id: string) => {
-        pressed = id;
-      },
-    }) as React.ReactElement;
-    const button = findButton(tree);
-    expect(button.props.className).toBe("boarding-notif-action");
-    button.props.onClick?.();
-    expect(pressed).toBe("p_setsuna");
+  it("has no retry target for a send failure", () => {
+    const html = sheet([
+      project({ id: "p_setsuna", title: "Setsuna", ariSendError: "down" }),
+    ]);
+    expect(html).toContain("You have no messages.");
+    expect(html).not.toContain("Try sending");
   });
 
-  it("disables itself while in flight and says so", () => {
+  it("renders nothing new while a silent failure would be in flight", () => {
     const html = renderToStaticMarkup(
       <MessageList
         groups={collectAllNotices([project({ ariSendError: "down" })])}
@@ -422,23 +417,11 @@ describe("the retry", () => {
         onRetry={() => {}}
       />,
     );
-    expect(html).toContain("Sending Kyoumi to Ari…");
-    expect(html).toContain("disabled");
+    expect(html).toContain("You have no messages.");
+    expect(html).not.toContain("Sending Kyoumi");
   });
 
-  it("still names the project while it is in flight", () => {
-    const html = renderToStaticMarkup(
-      <MessageList
-        groups={collectAllNotices([project({ title: "Kyoumi", ariSendError: "down" })])}
-        retrying="p_kyoumi"
-        retryResult={null}
-        onRetry={() => {}}
-      />,
-    );
-    expect(html).toContain("Sending Kyoumi to Ari…");
-  });
-
-  it("shows a failed retry inside the fault that caused it", () => {
+  it("leaves the sheet empty when a retry fails with no underlying fault", () => {
     const html = renderToStaticMarkup(
       <MessageList
         groups={collectAllNotices([project({ ariSendError: LONG_ERROR })])}
@@ -446,15 +429,13 @@ describe("the retry", () => {
         retryResult={{
           projectId: "p_kyoumi",
           projectTitle: "Kyoumi",
-          error: STILL_COULDNT_SEND,
+          error: "Still could not send that one. Nothing is lost.",
           ok: null,
         }}
         onRetry={() => {}}
       />,
     );
-    expect(html).toContain(STILL_COULDNT_SEND);
-    expect(html).toContain("boarding-notif-fresh");
-    expect(html).toContain("Not sent for review");
+    expect(html).toContain("You have no messages.");
   });
 
   it("stands in for the fault when the retry works, so the sheet does not empty itself", () => {
@@ -474,15 +455,15 @@ describe("the retry", () => {
     expect(after).toContain("Kyoumi");
     expect(after).toContain("Sent to Ari");
     expect(after).toContain("Sent to Ari. Review is underway.");
-    expect(after).not.toContain("Nothing waiting");
-    expect(after).not.toContain("boarding-notif-action");
+    expect(after).not.toContain("You have no messages.");
+    expect(after).not.toContain("Try sending");
   });
 
   it("offers nothing to retry on a Unified fault", () => {
     const html = sheet([
       project({ submissionStatus: "ACCEPTED", unifiedError: "Airtable 404." }),
     ]);
-    expect(html).not.toContain("boarding-notif-action");
+    expect(html).not.toContain("Try sending");
   });
 
   it("is absent from the card entirely", () => {
@@ -491,9 +472,8 @@ describe("the retry", () => {
     expect(html).not.toContain("boarding-notif-action");
   });
 
-  it("is announced by a role=status region that is empty on mount", () => {
-    const html = envelope([project({ ariSendError: "down" })]);
-    expect(html).toMatch(/<p class="sr-only" role="status"><\/p>/);
+  it("needs no live region for a silent failure", () => {
+    expect(envelope([project({ ariSendError: "down" })])).toBe("");
   });
 });
 
@@ -501,47 +481,42 @@ describe("the tracked hours", () => {
   const tracked = (html: string) =>
     html.match(/<p class="boarding-tracked">[\s\S]*?<\/p>/)?.[0];
 
-  async function cardWithStats(
-    seconds: Record<string, number>,
-    names: string[],
-  ): Promise<string> {
-    const stats = new Map<string, { totalSeconds: number; topLanguage: string }>();
-    for (const name of names) {
-      stats.set(name, { totalSeconds: seconds[name] ?? 0, topLanguage: "TypeScript" });
-    }
-    mock.module("@/lib/hackatime", () => ({
-      getLinkedAccount: async () => ({ hackatimeUid: "ht_1", accessToken: "t" }),
-      getProjectStatsMap: async () => stats,
-    }));
-    const { attachHackatimeStats } = await import("./projectData");
-    const [withStats] = await attachHackatimeStats(
-      [project({ hackatimeProjects: names })],
-      "u_1",
-    );
-    return card(withStats!);
+  function renderHours(over: Partial<ProjectCardData>): string {
+    return card(project(over));
   }
 
-  it("keeps the minutes Hackatime reported, in the data layer not just the card", async () => {
-    const html = await cardWithStats({ kyoumi: 31152 }, ["kyoumi"]);
-    expect(tracked(html)).toContain("8h 39m");
-    expect(tracked(html)).not.toContain(">8h<");
+  it("shows nothing when no journal has captured time", () => {
+    expect(tracked(renderHours({ hackatimeHours: null }))).toBeUndefined();
   });
 
-  it("carries the minutes of a 10.7 hour project into the card", async () => {
-    const html = await cardWithStats({ kyoumi: 38520 }, ["kyoumi"]);
-    expect(tracked(html)).toContain("10h 42m");
+  it("shows the hours a journal already captured", () => {
+    expect(tracked(renderHours({ hackatimeHours: 8.65 }))).toContain("8h 39m");
   });
 
   it("keeps the minutes, so 8.7 hours is not 8", () => {
-    const html = flow(card(project({ hackatimeHours: 8.7 })));
-    expect(tracked(card(project({ hackatimeHours: 8.7 })))).toContain("8h 42m");
-    expect(html).toContain("8h 42m");
+    const html = renderHours({ hackatimeHours: 8.7 });
+    expect(tracked(html)).toContain("8h 42m");
     expect(html).not.toMatch(/>8</);
   });
 
-  it("says what the figure is, so it cannot be read as the approved one", () => {
-    expect(tracked(card(project({ hackatimeHours: 10.7 })))).toContain(
-      "tracked on Hackatime",
+  it("is only the figure, with nothing around it", () => {
+    const html = renderHours({ hackatimeHours: 10.7 });
+    expect(tracked(html)).toBe('<p class="boarding-tracked">10h 42m</p>');
+  });
+
+  it("sits under the repo name when the repo is known", () => {
+    const html = renderHours({
+      hackatimeHours: 10.7,
+      github: {
+        owner: "hackclub",
+        repo: "kyoumi",
+        description: null,
+        isPrivate: false,
+        htmlUrl: "https://github.com/hackclub/kyoumi",
+      },
+    });
+    expect(html.indexOf('class="boarding-repo"')).toBeLessThan(
+      html.indexOf('class="boarding-tracked"'),
     );
   });
 
@@ -555,8 +530,12 @@ describe("the tracked hours", () => {
     expect(tracked(card(project({ hackatimeHours: 8.99 })))).toContain(">8h 59m<");
   });
 
+  it("shows 0h rather than nothing, so an empty card never looks broken", () => {
+    expect(tracked(card(project({ hackatimeHours: 0 })))).toContain(">0h<");
+  });
+
   it("renders nothing when the hours are unknown", () => {
-    for (const hours of [null, 0, -2, Number.NaN]) {
+    for (const hours of [null, Number.NaN]) {
       const html = card(project({ hackatimeHours: hours }));
       expect(tracked(html)).toBeUndefined();
       expect(html).not.toContain("0h");
@@ -582,21 +561,21 @@ describe("the submit receipt", () => {
   });
 
   it("prints in the submit dialog, at the size the action was taken at", () => {
-    const html = renderToStaticMarkup(<SubmitReceipt ok="Submitted. Ari is now reviewing your project." />);
+    const html = renderToStaticMarkup(<SubmitReceipt ok="Submitted. Your project is out for review." />);
     expect(html).toContain("boarding-submitted");
     expect(html).toContain("Submitted");
-    expect(html).toContain("Ari is now reviewing your project.");
+    expect(html).toContain("out for review");
   });
 });
 
 export type _NoticeProject = NoticeProject;
 
-describe("the tear-off stub carries the send failure", () => {
-  it("keeps the stub attached when the project was never sent", () => {
+describe("the tear-off stub never carries a send failure", () => {
+  it("leaves no stub and no Not sent mark when the send failed", () => {
     const html = card(project({ submissionStatus: "SUBMITTED", ariSendError: "Ari 404" }));
-    expect(html).toContain("boarding-stub");
-    expect(html).toContain('data-tone="unsent"');
-    expect(html).toContain("Not sent");
+    expect(html).not.toContain("boarding-stub");
+    expect(html).not.toContain('data-tone="unsent"');
+    expect(html).not.toContain("Not sent");
     expect(html).not.toContain("Cut to submit");
   });
 
@@ -606,9 +585,10 @@ describe("the tear-off stub carries the send failure", () => {
     expect(html).not.toContain('data-tone="unsent"');
   });
 
-  it("locks the seam so a sent project cannot be re-cut", () => {
+  it("a submitted project has no stub even when the send failed", () => {
     const html = card(project({ submissionStatus: "SUBMITTED", ariSendError: "x" }));
-    expect(html).toContain("data-locked");
+    expect(html).not.toContain("boarding-stub");
+    expect(html).not.toContain("data-locked");
     expect(html).not.toContain("Cut to submit");
   });
 

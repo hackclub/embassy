@@ -42,15 +42,9 @@ projects". Linked, no button. The return lands on `?hackatime=<status>` and
 - `linked`: "Hackatime linked", "Your credits are ready to spend in the shop."
 - `unlinked`: "Hackatime unlinked", "Your Hackatime account has been disconnected."
 - anything else: no banner, because `?hackatime` other than those two falls
-  through the Hackatime-specific branches and only Lapse's catch-all is
-  checked separately.
+  through the Hackatime-specific branches.
 
-Lapse is linked from `/me/journal` ("Connect Lapse") and reports through
-`?lapse=<status>`, which `lapseNotice()` turns into a sentence. Every value
-needs one, or a failed link reads as a no-op: `denied`, `state_mismatch`,
-`token_error`, `already_linked`, `unconfigured`, and a default.
-
-Both OAuth callbacks are documented in `docs/API.md`: the state cookie binds the
+The OAuth callback is documented in `docs/API.md`: the state cookie binds the
 user id, the cookie has a 10 minute TTL, and a refusal is logged to a durable
 store.
 
@@ -131,24 +125,8 @@ The composer is a sheet with a write/preview tab pair. Submit is disabled until
 the trimmed body reaches 10 characters, and the counter reads "10 characters
 min", then "N more to log", then "N characters".
 
-An entry is `title` (max 120), `content` (required, min 10), `entryDate`, up to
-4 images ("Attach at most 4 images") and up to 8 lapses ("Attach at most 8
-lapses").
-
-**Lapses.** `LapsePicker` pages `/api/lapse/timelapses` and normalises the HTTP
-status away from the message: a 401 or a `link_required` body reads "Link Lapse
-to browse your timelapses.", a 503 or an `unconfigured` body reads "Lapse linking
-is not set up in this environment yet [dash] attach a lapse once the keys are
-configured.", and an empty list reads "No published lapses yet [dash] record one
-in Lapse, then come back." A lapse already attached to another journal renders
-disabled with the label "attached elsewhere", so the maker can see it exists
-without double-claiming it. Eight is the ceiling in both the picker and the zod
-schema.
-
-**Attachments freeze.** `resolveLapseEvidence` resolves ids into `lapseEvidence`
-at save time and keeps the real titles. An id that cannot be resolved (Lapse was
-down while saving) stays as a plain chip, so saving an edit cannot silently drop
-it.
+An entry is `title` (max 120), `content` (required, min 10), `entryDate` and up
+to 4 images ("Attach at most 4 images").
 
 **Hours.** `saveJournalWithTime` claims Hackatime time, and the delta rule in
 `lib/journal-time.test.ts` is the whole of it: the first entry for a project
@@ -229,8 +207,15 @@ The dialog is `TicketDialog variant="project"` titled `Submit <title>`, holding:
    and refuse if the linked projects or the Hackatime uid moved underneath the
    snapshot ("Your project or Hackatime link changed. Refresh and submit
    again.") or if a required field went missing ("Complete your project and
-   profile before submitting."). Then `assertSubmissionCanBeCreated`, then
-   create the row with `hackatimeHours` rounded to two decimals.
+   profile before submitting."). Then `assertSubmissionCanBeCreated`, then the
+   Hackatime total is re-read and compared against the sum of what journals
+   claimed. Tracked time no entry captured, 15 minutes or more, refuses with a
+   warning instead of a submission: the dialog shows journaled versus
+   unjournaled hours with "Write a journal entry first" and "Submit with
+   journaled time only". A confirmed resubmit still sweeps the backlog into the
+   project's unclaimed bucket, where the next journal picks it up, but the row
+   is created with `hackatimeHours` from claimed journals only, rounded to two
+   decimals.
 10. **Forward to Ari**, if enabled. A `flaggedAt` project is recorded but held:
     "Submitted and queued. An admin is reviewing this project, so it hasn't been
     forwarded for review yet." Then `sendSubmissionToAri`.
@@ -267,14 +252,22 @@ before sending.").
   attached, with `journals` alongside
 - `shipped_at`
 - `meta`: `note_for_reviewer` and `ai_declaration` each sliced to 500, plus
-  `lapse_links` and `journals_note` when they exist
+  `journals_note` when it exists
 - on an update, `is_update: true` and a fixed `update_message`
 
-Two behaviours worth knowing. `program_hours` is our snapshot capped at 1000 and
-rounded to one decimal, and it is not what credits are awarded on; the webhook
-awards on the reviewer's `approved_hours` (`docs/API.md`). And a journal
+Two behaviours worth knowing. `program_hours` carries only the remainder no
+journal owns, capped at 1000 and rounded to two decimals: Ari settles its
+`hackatime` + `journals` + `lapse` + `program` sources additively, so sending
+the full snapshot there would re-send every journaled minute and inflate the
+reviewer's starting total. A fully journaled ship therefore sends no
+`program_hours` at all; it is not what credits are awarded on either — the
+webhook awards on the reviewer's `approved_hours` (`docs/API.md`). And a journal
 rejection is retried once without the journals, with the reason written into
-`meta.journals_note`, so a bad devlog cannot block the whole ship.
+`meta.journals_note`, so a bad devlog cannot block the whole ship. Submissions
+recorded before journaled-only hours may carry time no entry owns; the send
+reconciles that against the unclaimed bucket so the per-journal minutes meet
+the snapshot, capped at what the bucket holds, and only what even the bucket
+cannot cover goes out as `program_hours`.
 
 ### Every outcome the maker can be shown
 
@@ -290,11 +283,12 @@ rejection is retried once without the journals, with the reason written into
 | "Couldn't verify Hackatime hours. Try again later." | dialog |
 | "Your project or Hackatime link changed. Refresh and submit again." | dialog |
 | "Complete your project and profile before submitting." | dialog |
+| "Only journaled time counts toward review. ..." | dialog, with a confirm choice |
 | "Couldn't save your submission. Try again." | dialog |
 | "Saved, but it hasn't gone out for review yet [dash] nothing is lost. Try again from your project card in a moment." | dialog, and persists as `ariSendError` |
 | "Couldn't submit. Check your connection and try again." | dialog, thrown client-side |
 | "Submitted and queued. An admin is reviewing this project, so it hasn't been forwarded for review yet." | receipt |
-| "Submitted. Ari is now reviewing your project." | receipt |
+| "Submitted. Your project is out for review." | receipt |
 | "Submitted. Your project is now in the gallery." | receipt, Ari disabled |
 
 **A defect in one of those strings.** The Ari hand-off refusal tells the maker

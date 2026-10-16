@@ -3,15 +3,14 @@
 Where Hack Club makers turn build logs into reviewed projects.
 
 Embassy tracks a maker's projects, their Hackatime time, and their build
-journal (with Lapse timelapse recordings attached as frozen evidence), then
-submits a finished project to **Ari** for review. Ari owns the review decision,
+journal, then submits a finished project to **Ari** for review. Ari owns the review decision,
 Embassy owns the accounting around it.
 
 ## Stack
 
 - **Next.js 16** (App Router, Turbopack) + React 19
 - **Prisma 7** on PostgreSQL, **Redis** for rate limits and quota
-- **Auth.js v5** with Hack Club + Hackatime + Lapse OAuth
+- **Auth.js v5** with Hack Club + Hackatime OAuth
 - **Cloudflare R2** (S3-compatible) for image uploads
 - **Ari** (`@hackclub/ari`) for review, **Sentry** for errors
 

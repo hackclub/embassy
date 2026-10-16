@@ -3,8 +3,19 @@
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 
-const MAX_PULL = 26;
-const RETURN_MS = 620;
+/**
+ * The hero passport, with a slow ambient float that you can also nudge.
+ *
+ * Two transform channels are in play: CSS `translate`/`rotate` drive the idle
+ * float (see .landing-float), inline `transform` carries the drag offset. They
+ * are separate properties, so the browser applies them in sequence rather than
+ * one overwriting the other and the float keeps running under the drag.
+ *
+ * The drag is capped at MAX_PULL and springs back with a decelerating ease, so
+ * it never leaves its column or overlaps the copy.
+ */
+const MAX_PULL = 26; // px — the hard cap in either direction
+const RETURN_MS = 620; // spring-back duration
 
 export default function FloatingPassport() {
   const ref = useRef<HTMLDivElement>(null);
@@ -13,6 +24,7 @@ export default function FloatingPassport() {
     const el = ref.current;
     if (!el) return;
 
+    // Reduced-motion users get a still image that tracks the pointer with no spring.
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -23,6 +35,8 @@ export default function FloatingPassport() {
     let frame = 0;
     let dragging = false;
 
+    // Latest drag offset, written by the pointer handlers and read by the rAF loop.
+    // A local rather than state, so a move never triggers a React render.
     let current = { x: 0, y: 0 };
 
     const clamp = (v: number) =>
@@ -108,7 +122,7 @@ export default function FloatingPassport() {
   }, []);
 
   return (
-    <div ref={ref} className="hidden shrink-0 select-none sm:block">
+    <div ref={ref} className="landing-float hidden shrink-0 select-none sm:block">
       <Image
         src="/embassy-passport.png"
         alt="A pixel-art Hack Club Passport"

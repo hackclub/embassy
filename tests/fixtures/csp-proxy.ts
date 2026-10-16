@@ -26,7 +26,7 @@ const second = await proxy(request());
 expect(second.headers.get("x-middleware-request-x-nonce")).not.toBe(nonce);
 const redirect = await proxy(new NextRequest("http://localhost/admin"));
 expect(redirect.status).toBe(307);
-expect(redirect.headers.get("location")).toContain("/api/auth/signin");
+expect(redirect.headers.get("location")).toContain("/auth/signin");
 expect(redirect.headers.get("content-security-policy-report-only")).toContain("'strict-dynamic'");
 expect(redirect.headers.get("content-security-policy")).toBe(
   redirect.headers.get("content-security-policy-report-only"),

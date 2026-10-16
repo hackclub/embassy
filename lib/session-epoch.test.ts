@@ -1,7 +1,5 @@
 import { describe, expect, it } from "bun:test";
 
-// The rule the epoch enforces, expressed without Redis so it is testable: a token is
-// dead once the epoch has moved past the moment it was issued.
 function isSuperseded(iat: number | undefined, epoch: number): boolean {
   if (typeof iat !== "number" || !Number.isFinite(iat)) return false;
   return iat < epoch;
@@ -24,7 +22,6 @@ describe("a session epoch signs out tokens issued before it", () => {
     expect(isSuperseded(1_600_000_000, 0)).toBe(false);
   });
 
-  // Fail open rather than locking everybody out if iat is ever missing or mangled.
   it("does not lock anyone out when the issue time is unusable", () => {
     expect(isSuperseded(undefined, 1_800_000_000)).toBe(false);
     expect(isSuperseded(Number.NaN, 1_800_000_000)).toBe(false);

@@ -1,146 +1,357 @@
 import Image from "next/image";
-import Link from "next/link";
-import FadeIn from "../components/FadeIn";
-import Feedback from "../components/Feedback";
-import FloatingPassport from "./landing/FloatingPassport";
-import StartNowButton from "./landing/StartNowButton";
-import faqLinks from "../../content/faq-links.json";
-import featuredItemsRaw from "../../content/featured.json";
+import type { ReactNode } from "react";
+import HeroBook from "./landing/HeroBook";
+import StampButton from "./landing/StampButton";
+import LandingFaq from "./landing/LandingFaq";
+import KonamiEgg from "./landing/KonamiEgg";
+import DraggableSwag from "./landing/DraggableSwag";
+import HeroEmailForm from "./landing/HeroEmailForm";
 
-type FeaturedLink = { label: string; href: string; external?: boolean };
-type FeaturedDescPart = string | { text: string; href: string; title: string };
-type FeaturedItem = {
-  title: string;
-  desc: string | FeaturedDescPart[];
-  img: string;
-  links?: FeaturedLink[];
-};
+const SLACK_CODE_URL = "https://app.slack.com/client/E09V59WQY1E/C0EA9S0A0";
+const SLACK_EMBASSY_URL =
+  "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
 
-const featuredItems = featuredItemsRaw as FeaturedItem[];
-import page from "../../content/home.json";
+
+/**
+ * The passport/ID spread under the section heading. Each entry is a real image
+ * in `public/stuff`; `width`/`height` are the intrinsic pixel dimensions, which
+ * Next needs to reserve the right aspect box before the file loads (otherwise
+ * the row reflows as each image arrives).
+ *
+ * The scatter is data, not randomness, so server and client agree and the layout
+ * is identical on every load:
+ *   size  — rendered width, px. Deliberately uneven: a row of equal-width tiles
+ *           reads as a grid no matter how it is rotated, so the sizes vary more
+ *           than the eye expects.
+ *   tilt  — resting rotation, degrees
+ *   nudge — resting offset along each axis, px. This is what breaks the row:
+ *           a flex row aligns items on one line by default, and the offsets are
+ *           large enough to push tiles well off that shared baseline.
+ *   drift — amplitude of the bump animation on each axis, px
+ *   dur   — seconds for one full bump cycle. Differing these across tiles stops
+ *           them moving in lockstep, which is what makes the drift read as
+ *           floating rather than as a synchronised pulse.
+ */
+const items: {
+  src: string;
+  width: number;
+  height: number;
+  size: number;
+  tilt: number;
+  nudge: [number, number];
+  drift: [number, number];
+  dur: number;
+}[] = [
+  {
+    src: "/stuff/passport.png",
+    width: 550,
+    height: 590,
+    size: 150,
+    tilt: -6,
+    nudge: [-26, -52],
+    drift: [9, 15],
+    dur: 6.5,
+  },
+  {
+    src: "/stuff/boarding_pass.png",
+    width: 610,
+    height: 860,
+    size: 128,
+    tilt: 5,
+    nudge: [18, 46],
+    drift: [8, 17],
+    dur: 7.8,
+  },
+  {
+    src: "/stuff/yubikey.webp",
+    width: 600,
+    height: 600,
+    size: 196,
+    tilt: -3,
+    nudge: [4, -14],
+    drift: [13, 11],
+    dur: 7.1,
+  },
+  {
+    src: "/java-card.avif",
+    width: 1018,
+    height: 1024,
+    size: 162,
+    tilt: 7,
+    nudge: [-14, 62],
+    drift: [10, 14],
+    dur: 8.4,
+  },
+  {
+    src: "/stuff/casio.webp",
+    width: 500,
+    height: 500,
+    size: 138,
+    tilt: -7,
+    nudge: [24, 8],
+    drift: [11, 16],
+    dur: 6.9,
+  },
+  {
+    src: "/stuff/HAJ.webp",
+    width: 600,
+    height: 419,
+    size: 176,
+    tilt: 4,
+    nudge: [-20, 40],
+    drift: [12, 10],
+    dur: 7.5,
+  },
+  {
+    src: "/stuff/Proton.jpg",
+    width: 800,
+    height: 800,
+    size: 122,
+    tilt: -5,
+    nudge: [16, -44],
+    drift: [9, 14],
+    dur: 8.8,
+  },
+  {
+    src: "/stuff/barnav.png",
+    width: 192,
+    height: 192,
+    size: 108,
+    tilt: 6,
+    nudge: [-8, 58],
+    drift: [8, 12],
+    dur: 6.2,
+  },
+];
+
+const faqs: { question: string; answer: ReactNode }[] = [
+  {
+    question: "What do I have to build?",
+    answer: "Anything that's related to identity. Be creative with your ideas!",
+  },
+  {
+    question: "How much time do I need?",
+    answer: "You need to work on your project for at least 7 hours.",
+  },
+  {
+    question: "Can beginners participate?",
+    answer: (
+      <>
+        Absolutely! Beginners are always welcome, have any code related
+        questions? Ask them in <a href={SLACK_CODE_URL}>#code</a>.
+      </>
+    ),
+  },
+  {
+    question: "How do I submit?",
+    answer: "Create a project in the Embassy platform and ship.",
+  },
+  {
+    question: "What do I get?",
+    answer:
+      "Approved projects can earn a real Hack Club Passport and/or ID, mailed to you. It also works with Attend at Hack Club events.",
+  },
+  {
+    question: "Is this free?",
+    answer:
+      "Yes. Embassy is a Hack Club program, and there is no cost to participate or receive an approved reward.",
+  },
+  {
+    question: "When will my reward arrive?",
+    answer:
+      "After review, we prepare and mail your reward. It may take a little while, so be patient.",
+  },
+  {
+    question: "I have another question…",
+    answer: (
+      <>
+        Come say hi in <a href={SLACK_EMBASSY_URL}>#embassy</a> or email{" "}
+        <a href="mailto:passports@hackclub.com">passports@hackclub.com</a>. We
+        would love to hear from you.
+      </>
+    ),
+  },
+];
+
+import LandingLightTheme from "./landing/LandingLightTheme";
 
 export default function Home() {
   return (
-    <div className="relative isolate pb-12">
-      <div className="landing-grid" aria-hidden="true" />
-      <div className="relative z-10 border-b border-govuk-grey-2 bg-white/60 px-5 py-5 backdrop-blur-sm sm:hidden">
-        <Link href="/" aria-label="Embassy home" className="inline-block">
+    <div className="embassy-home">
+      <LandingLightTheme />
+      <div className="embassy-grain" aria-hidden="true" />
+      <div className="embassy-grid" aria-hidden="true" />
+      <header className="embassy-hero" id="top">
+        <div className="embassy-hero__badge" aria-hidden="true">
+          {/* Plain img: decorative badge, keeps its native aspect. */}
+          <img src="/hackclub.webp" alt="" />
+        </div>
+        <div className="embassy-hero__cta">
+          <StampButton href="/auth/signin?callbackUrl=/me">Login</StampButton>
+        </div>
+        <div className="embassy-hero__logo">
           <Image
             src="/embassy-logo.png"
-            alt="Embassy"
-            width={1510}
-            height={590}
+            alt="Hack Club Embassy logo"
+            width={220}
+            height={86}
             priority
-            className="h-11 w-auto"
           />
-        </Link>
-      </div>
-      <FadeIn className="relative z-10 mx-auto max-w-5xl px-5 pt-10 sm:pt-14">
-        <section className="grid grid-cols-1 items-center gap-8 md:grid-cols-[1fr_auto] md:gap-12">
-          <div>
-            <h1 className="font-hc text-5xl leading-tight tracking-tight sm:text-6xl lg:text-7xl">
-              Embassy
+        </div>
+        <div className="embassy-hero__content embassy-hero__content--solo">
+          <div className="embassy-hero__copy">
+            <h1>
+              Get your own
+              <br />
+              hack club id
             </h1>
-
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-govuk-grey-4">
-              {page.heroIntro}
-            </p>
-
-            <div className="mt-8">
-              <StartNowButton />
-            </div>
+            <HeroEmailForm />
+            {/* Desc parked for now. */}
+            {false && (
+              <p className="embassy-hero__intro">
+                little memory of your journey through Hack Club every workshop
+                you&apos;ve been to, every IRL event you&apos;ve attended, and
+                all the little moments and experiences that make your journey
+                special also works with attend
+              </p>
+            )}
           </div>
+        </div>
+        {/* Passport-page furniture over the bg image (image itself untouched):
+            a sewn thread frame plus the perforated folio down the right edge. */}
+        <div className="embassy-hero__frame" aria-hidden="true" />
+        <div className="embassy-hero__folio" aria-hidden="true">
+          HC260117
+        </div>
+        {/* Rubber entry stamps on the bg, same ink treatment as the book. */}
+        <div
+          className="embassy-hero__stamp embassy-hero__stamp--coral"
+          aria-hidden="true"
+        >
+          <Image
+            src="/coral.png"
+            alt=""
+            width={512}
+            height={512}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+          />
+        </div>
+        <div
+          className="embassy-hero__stamp embassy-hero__stamp--fallout"
+          aria-hidden="true"
+        >
+          <Image
+            src="/fallout_stamp.png"
+            alt=""
+            width={512}
+            height={512}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+          />
+        </div>
+        <p className="embassy-hero__credit">
+          built with{" "}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/heidi-love.png" alt="" loading="lazy" />
+          by barnav, cloud, dsg and riitam!
+        </p>
+      </header>
 
-          <FloatingPassport />
-        </section>
-
-        <hr className="section-rule" />
-
-        <section className="grid grid-cols-1 gap-10 md:grid-cols-3">
-          <div className="md:col-span-2">
-            <h2 className="font-hc text-xl">FAQs</h2>
-            <p className="mt-1 text-sm text-govuk-text-muted">
-              {page.faqSectionIntro}
-            </p>
-            <ul className="mt-4 space-y-5">
-              {faqLinks.map((item) => (
-                <li key={item.q}>
-                  <h3 className="text-base font-bold">{item.q}</h3>
-                  <p className="mt-1 text-sm text-govuk-text-muted">
-                    {item.desc}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h2 className="font-hc text-xl">Featured</h2>
-            <p className="mt-1 text-sm text-govuk-text-muted">
-              {page.featuredSectionIntro}
-            </p>
-            <div className="mt-4">
-              {featuredItems.map((item) => (
-                <div key={item.title} className="gem-c-image-card">
-                  <div className="gem-c-image-card__image-wrapper">
-                    <Image
-                      src={item.img}
-                      alt=""
-                      width={90}
-                      height={90}
-                      className="gem-c-image-card__image"
-                    />
-                  </div>
-                  <div className="gem-c-image-card__text-wrapper">
-                    <h3 className="gem-c-image-card__title text-base font-bold">
-                      {item.title}
-                    </h3>
-                    <p className="gem-c-image-card__description">
-                      {typeof item.desc === "string" ? (
-                        item.desc
-                      ) : (
-                        item.desc.map((part, i) =>
-                          typeof part === "string" ? (
-                            <span key={i}>{part}</span>
-                          ) : (
-                            <a
-                              key={i}
-                              href={part.href}
-                              title={part.title}
-                              className="underline underline-offset-4 hover:text-govuk-black"
-                            >
-                              {part.text}
-                            </a>
-                          ),
-                        )
-                      )}
-                    </p>
-                    {item.links?.length ? (
-                      <ul className="mt-1 space-y-0.5">
-                        {item.links.map((link) => (
-                          <li key={link.href}>
-                            <a
-                              href={link.href}
-                              {...(link.external
-                                ? { target: "_blank", rel: "noopener noreferrer" }
-                                : {})}
-                              className="text-sm text-govuk-grey-4 underline underline-offset-4 hover:text-govuk-black"
-                            >
-                              {link.label}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
+      <main>
+        <section className="embassy-section embassy-section--whatis">
+          <div className="embassy-section__body">
+            <div className="embassy-whatisbox">
+              <div>
+                <p className="embassy-whatisbox-kicker">What is</p>
+                <p className="embassy-whatisbox-name">
+                  embassy<span>?</span>
+                </p>
+                <p className="embassy-whatisbox-desc">
+                  Build projects, and get a physical Hack Club Passport or ID.
+                  It works with Attend for checking in at Hack Club events, or
+                  you can keep it as a keepsake.
+                </p>
+              </div>
+              <div className="embassy-whatisbox-art" aria-hidden="true">
+                <Image
+                  src="/embassy-passport.png"
+                  alt=""
+                  width={550}
+                  height={590}
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                />
+              </div>
             </div>
           </div>
         </section>
+        <section
+          className="embassy-section embassy-section--cream embassy-section--passport"
+          id="passport"
+        >
+          <div className="embassy-section__body">
+            <h2>
+              Get your own
+              <br />
+              <span>passport, ID, stickers and cool hack club swag</span>
+            </h2>
+            <div className="embassy-items">
+              {items.map((item, index) => (
+                <DraggableSwag
+                  key={item.src}
+                  // Everything the CSS animates is handed over as a custom
+                  // property, so the keyframe can compose them without the
+                  // component owning any animation state.
+                  // The delay is negative and derived from the index so the tiles
+                  // start already out of phase — see .embassy-item in globals.css.
+                  style={
+                    {
+                      "--size": `${item.size}px`,
+                      "--tilt": `${item.tilt}deg`,
+                      "--nudge-x": `${item.nudge[0]}px`,
+                      "--nudge-y": `${item.nudge[1]}px`,
+                      "--drift-x": `${item.drift[0]}px`,
+                      "--drift-y": `${item.drift[1]}px`,
+                      "--dur": `${item.dur}s`,
+                      "--delay": `${-(index * 1.7).toFixed(2)}s`,
+                    } as React.CSSProperties
+                  }
+                >
+                  <Image
+                    src={item.src}
+                    alt=""
+                    width={item.width}
+                    height={item.height}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    sizes="(max-width: 768px) 40vw, 200px"
+                  />
+                </DraggableSwag>
+              ))}
+            </div>
+          </div>
+        </section>
 
-        <Feedback />
-      </FadeIn>
+        <section className="embassy-section embassy-section--lavender" id="faq">
+          <div className="embassy-section__body embassy-two-col">
+            <div>
+              <h2>
+                questions<span>?</span>
+              </h2>
+              <div className="embassy-faqbook">
+                <HeroBook />
+              </div>
+            </div>
+            <LandingFaq items={faqs} />
+          </div>
+        </section>
+      </main>
+      <KonamiEgg />
     </div>
   );
 }

@@ -45,6 +45,8 @@ export default async function AdminProjectsPage({
           ariSendError: true,
           creditsAwarded: true,
           hackatimeHours: true,
+          ariFraudVerdict: true,
+          ariFraudTrustScore: true,
         },
       },
       _count: { select: { journalEntries: true, submissions: true } },
@@ -93,6 +95,8 @@ export default async function AdminProjectsPage({
             ariSendError: submission.ariSendError,
             creditsAwarded: submission.creditsAwarded,
             hackatimeHours: submission.hackatimeHours,
+            fraudVerdict: submission.ariFraudVerdict,
+            fraudTrustScore: submission.ariFraudTrustScore,
             createdAt: submission.createdAt.toISOString(),
           }
         : null,

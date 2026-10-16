@@ -12,6 +12,9 @@ export type AttentionSubmission = {
   ariApprovedHours: number | null;
   ariDecision: string | null;
   ariSendError: string | null;
+  ariFraudVerdict: string | null;
+  ariFraudTrustScore: number | null;
+  ariFraudCheckedAt: string | null;
   unifiedAirtableRecordId: string | null;
   unifiedError: string | null;
   unifiedSentAt: string | null;
@@ -132,6 +135,46 @@ function zeroCreditAward(
       "a deliberate decision rather than a silent zero.",
     href: submissionHref(zero),
     linkLabel: submissionLinkLabel(zero),
+  };
+}
+
+function ariFraudFailed(rows: readonly AttentionSubmission[]): AttentionFinding | null {
+  const failed = rows.filter((row) => row.ariFraudVerdict === "failed");
+  if (failed.length === 0) return null;
+
+  const paid = failed.filter((row) => (row.creditsAwarded ?? 0) > 0);
+  const unpaid = failed.filter((row) => (row.creditsAwarded ?? 0) === 0);
+  const unscored = failed.filter((row) => row.ariFraudTrustScore == null);
+
+  const causes: string[] = [];
+  if (paid.length > 0) {
+    causes.push(
+      `${paid.length} ${plural(paid.length, "has", "have")} already paid credits on top of a failed check`,
+    );
+  }
+  if (unpaid.length > 0) {
+    causes.push(
+      `${unpaid.length} ${plural(unpaid.length, "has", "have")} not been paid yet, so nothing needs unwinding there`,
+    );
+  }
+  if (unscored.length > 0) {
+    causes.push(
+      `${unscored.length} ${plural(unscored.length, "carries", "carry")} no trust score, so Ari gave a verdict with nothing behind it to judge`,
+    );
+  }
+
+  return {
+    id: "ari-fraud-failed",
+    severity: "urgent",
+    count: failed.length,
+    label: `Failed Ari's fraud check (${failed.length} ${plural(failed.length, "submission", "submissions")})`,
+    detail:
+      "Ari ran its fraud check on these and said no. Nothing was awarded or " +
+      "reversed automatically, because Ari runs this check before reviewers and " +
+      `a verdict can land either side of an approval. ${list(causes)}. Each one ` +
+      "needs a deliberate decision here.",
+    href: submissionHref(failed),
+    linkLabel: submissionLinkLabel(failed),
   };
 }
 
@@ -333,6 +376,7 @@ type AttentionCheck = (input: AttentionPanelInput) => AttentionFinding | null;
 
 const CHECKS: readonly AttentionCheck[] = [
   (input) => zeroCreditAward(input.submissions),
+  (input) => ariFraudFailed(input.submissions),
   (input) => ledgerDrift(input),
   (input) => unifiedHandoffIncomplete(input.submissions),
   (input) => unexplainedDeflation(input.submissions, input.unexplainedDeflationIds),

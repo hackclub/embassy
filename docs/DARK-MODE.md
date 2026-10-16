@@ -281,7 +281,6 @@ judgement call per component, it is one declaration:
 | --- | --- |
 | `.boarding-pass` | the ticket, in `app/(site)/me/boarding-pass.css` |
 | `.jrnl-sheet` | the journal composer page |
-| `.jrnl-lapse-panel` | the lapse picker inside it |
 | `.gl-modal--journal` | the journal dialog, "the paper sheet IS the popup" |
 | `.gl-modal--ticket` | the project receipt, "the receipt's own ink-on-paper treatment" |
 | `.pix-artifact` | the polaroid mat |
@@ -353,6 +352,14 @@ here rather than left to look deliberate.
 
 **`--color-bg`.** `.photo-collage__section-label` reads it and nothing defines
 it. Pre-existing, unrelated, not mine to fix in this pass.
+
+## Landing stays light
+
+`/` never goes dark, whatever the stored preference or OS setting says.
+`LandingLightTheme` (`app/(site)/landing/`) strips the `dark` class while
+the route is mounted and restores the stored theme on unmount, and the
+footer skips its `ThemeToggle` on `/` so nothing fights it. Dark-mode work
+continues everywhere else.
 
 ## Tokens I could not sensibly invert, named
 

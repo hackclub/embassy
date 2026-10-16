@@ -4,7 +4,9 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
 import { Button } from "@/components/ui/button";
-import { saveProjectDraft } from "./projectDraft";
+import { saveProjectDraft, type ProjectDraft } from "./projectDraft";
+import { normalizeProjectTrack, type ProjectTrack } from "@/lib/project-track";
+import PendingLabel from "./PendingLabel";
 import {
   createProjectAction,
   updateProjectAction,
@@ -14,23 +16,28 @@ import {
 interface ProjectFormProps {
   projectId?: string;
   modern?: boolean;
+  mode?: "create" | "edit";
   defaultValues?: {
     title?: string;
     description?: string;
     githubUrl?: string;
     demoUrl?: string;
+    track?: string;
     hackatimeProjects?: string[];
     aiDeclaration?: string;
     thumbnailUrl?: string | null;
   };
-  onSuccess?: () => void;
+  onSuccess?: (state?: MeFormState) => void;
+  onDraftChange?: (draft: ProjectDraft) => void;
 }
 
 export default function ProjectForm({
   projectId,
   modern = false,
+  mode = "edit",
   defaultValues,
   onSuccess,
+  onDraftChange,
 }: ProjectFormProps) {
   const [state, formAction, pending] = useActionState<MeFormState, FormData>(
     projectId ? updateProjectAction : createProjectAction,
@@ -38,6 +45,13 @@ export default function ProjectForm({
   );
 
   const [title, setTitle] = useState(defaultValues?.title ?? "");
+  const [description, setDescription] = useState(defaultValues?.description ?? "");
+  const [githubUrl, setGithubUrl] = useState(defaultValues?.githubUrl ?? "");
+  const [demoUrl, setDemoUrl] = useState(defaultValues?.demoUrl ?? "");
+  const [track, setTrack] = useState<ProjectTrack>(
+    normalizeProjectTrack(defaultValues?.track),
+  );
+  const [aiDeclaration, setAiDeclaration] = useState(defaultValues?.aiDeclaration ?? "");
   const [thumbnail, setThumbnail] = useState<string[]>(
     defaultValues?.thumbnailUrl ? [defaultValues.thumbnailUrl] : [],
   );
@@ -49,16 +63,22 @@ export default function ProjectForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [hackatimeProjects, setHackatimeProjects] = useState<string[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [hackatimeReadable, setHackatimeReadable] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/hackatime/projects")
       .then((res) => (res.ok ? res.json() : Promise.resolve({ projects: [] })))
-      .then((data: { projects?: string[] }) => {
-        if (cancelled) return;
-        setHackatimeProjects(data.projects ?? []);
+      .then(
+        (data: { projects?: string[]; linked?: boolean; unreadable?: boolean }) => {
+          if (cancelled) return;
+          setHackatimeProjects(data.projects ?? []);
+          setHackatimeReadable(!data.unreadable && data.linked !== false);
+        },
+      )
+      .catch(() => {
+        if (!cancelled) setHackatimeReadable(false);
       })
-      .catch(() => undefined)
       .finally(() => {
         if (!cancelled) setLoadingProjects(false);
       });
@@ -68,8 +88,24 @@ export default function ProjectForm({
   }, []);
 
   useEffect(() => {
-    if (state?.ok) onSuccess?.();
+    if (state?.ok) onSuccess?.(state);
   }, [state, onSuccess]);
+
+  const emitDraftRef = useRef(onDraftChange);
+  useEffect(() => {
+    emitDraftRef.current = onDraftChange;
+  });
+  useEffect(() => {
+    emitDraftRef.current?.({
+      title: title.trim() || undefined,
+      description: description.trim() || undefined,
+      githubUrl: githubUrl.trim() || undefined,
+      demoUrl: demoUrl.trim() || undefined,
+      aiDeclaration: aiDeclaration.trim() || undefined,
+      thumbnailUrl: thumbnail[0] ?? null,
+      hackatimeProjects: linkedHackatime.length > 0 ? linkedHackatime : undefined,
+    });
+  }, [title, description, githubUrl, demoUrl, aiDeclaration, thumbnail, linkedHackatime]);
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -89,9 +125,13 @@ export default function ProjectForm({
     };
   }, [pickerOpen]);
 
-  const options = [
-    ...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean)),
-  ].sort((a, b) => a.localeCompare(b));
+  // A stale saved name must not keep the picker alive: when Hackatime returns
+// nothing there is nothing to pick from, and the maker needs to be told why.
+const options = hackatimeReadable
+    ? [...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b),
+      )
+    : [];
 
   const MAX_HACKATIME_PROJECTS = 10;
   const atLimit = linkedHackatime.length >= MAX_HACKATIME_PROJECTS;
@@ -117,6 +157,7 @@ export default function ProjectForm({
       description: text("description"),
       githubUrl: text("githubUrl"),
       demoUrl: text("demoUrl"),
+      track,
       aiDeclaration: text("aiDeclaration"),
       thumbnailUrl: thumbnail[0] ?? null,
       hackatimeProjects:
@@ -164,26 +205,22 @@ export default function ProjectForm({
           htmlFor={`project-description-${projectId ?? "new"}`}
           className={labelCls}
         >
-          Description{" "}
-          <span className="font-normal text-govuk-grey-4">
-            (you can add one later)
-          </span>
+          Description
         </label>
         <AutoGrowTextarea
           id={`project-description-${projectId ?? "new"}`}
           name="description"
           rows={2}
-          defaultValue={defaultValues?.description}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="What does it do?"
           className={areaCls}
         />
       </div>
 
       <div className={modern ? "gl-field" : undefined}>
         <span className={labelCls} id={`project-hackatime-${projectId ?? "new"}`}>
-          Hackatime projects{" "}
-          <span className="font-normal text-govuk-grey-4">
-            (select all that this project covers)
-          </span>
+          Hackatime projects
         </span>
         <input
           type="hidden"
@@ -191,7 +228,7 @@ export default function ProjectForm({
           value={loadingProjects || options.length === 0 ? "0" : "1"}
         />
         {loadingProjects ? (
-          <p className={selCls} style={{ opacity: 0.6 }} aria-busy="true">
+          <p className={modern ? "gl-empty" : selCls} aria-busy="true">
             Loading hackatime projects...
           </p>
         ) : options.length > 0 ? (
@@ -215,7 +252,7 @@ export default function ProjectForm({
               <ul
                 id={`hackatime-picker-${projectId ?? "new"}`}
                 hidden={!pickerOpen}
-                className="absolute inset-x-0 top-full z-10 mt-1 flex max-h-48 flex-col gap-1 overflow-y-auto border border-govuk-grey-2 bg-white p-2"
+                className="ticket-menu absolute inset-x-0 top-full z-10 mt-1 flex max-h-48 flex-col gap-1 overflow-y-auto p-2"
               >
                 {options.map((name) => {
                   const checked = linkedHackatime.includes(name);
@@ -245,9 +282,6 @@ export default function ProjectForm({
           </>
         ) : (
           <div className="flex flex-col items-start gap-2">
-            <p className={selCls} style={{ opacity: 0.6 }}>
-              Hackatime not connected. Link it to track time on this project.
-            </p>
             {modern ? (
               <a
                 href="/api/hackatime/authorize"
@@ -265,8 +299,29 @@ export default function ProjectForm({
                 Link Hackatime
               </a>
             )}
+            {hackatimeReadable && linkedHackatime.length > 0 && (
+              <p className={hintCls}>
+                Re-link Hackatime to pick a project that is on your account.
+              </p>
+            )}
           </div>
         )}
+      </div>
+
+      <div className={modern ? "gl-field" : undefined}>
+        <label className={labelCls} htmlFor={`project-track-${projectId ?? "new"}`}>
+          Project type
+        </label>
+        <select
+          id={`project-track-${projectId ?? "new"}`}
+          name="track"
+          value={track}
+          onChange={(e) => setTrack(e.target.value as ProjectTrack)}
+          className={textCls}
+        >
+          <option value="software">Software</option>
+          <option value="hardware">Hardware</option>
+        </select>
       </div>
 
       <div className={modern ? "gl-field" : undefined}>
@@ -274,85 +329,101 @@ export default function ProjectForm({
           htmlFor={`project-github-${projectId ?? "new"}`}
           className={labelCls}
         >
-          Code URL{" "}
-          <span className="font-normal text-govuk-grey-4">
-            (a git repository link; you can add it later)
-          </span>
+          Code URL
         </label>
         <input
           id={`project-github-${projectId ?? "new"}`}
           name="githubUrl"
           type="url"
           placeholder="https://github.com/you/your-project"
-          defaultValue={defaultValues?.githubUrl}
+          value={githubUrl}
+          onChange={(e) => setGithubUrl(e.target.value)}
           className={textCls}
         />
       </div>
 
-      <div className={modern ? "gl-field" : undefined}>
-        <label
-          htmlFor={`project-demo-${projectId ?? "new"}`}
-          className={labelCls}
-        >
-          Demo URL{" "}
-          <span className="font-normal text-govuk-grey-4">
-            (you can add one later)
-          </span>
-        </label>
-        <input
-          id={`project-demo-${projectId ?? "new"}`}
-          name="demoUrl"
-          type="url"
-          placeholder="https://your-project.demo.dev"
-          defaultValue={defaultValues?.demoUrl}
-          className={textCls}
-        />
-      </div>
-
-      <div className={modern ? "gl-field" : undefined}>
-        <ImageUpload
-          prefix="thumbnails"
-          label="Thumbnail"
-          hint="required to submit for review"
-          max={1}
-          value={thumbnail}
-          onChange={setThumbnail}
-          fieldClass={textCls}
-          labelClass={labelCls}
-        />
-        {thumbnail[0] && (
-          <input type="hidden" name="thumbnailUrl" value={thumbnail[0]} />
-        )}
-      </div>
-
-      <div className={modern ? "gl-field" : undefined}>
-        <label htmlFor={`project-ai-${projectId ?? "new"}`} className={labelCls}>
-          AI declaration <span className="font-normal text-govuk-grey-4">{muted}</span>
-        </label>
-        <AutoGrowTextarea
-          id={`project-ai-${projectId ?? "new"}`}
-          name="aiDeclaration"
-          rows={3}
-          defaultValue={defaultValues?.aiDeclaration}
-          placeholder="If you used AI to help build this, say how here (e.g. which tools, for what)."
-          className={areaCls}
-        />
-      </div>
-
-      {state?.error &&
-        (modern ? (
-          <p role="alert" className="gl-error">
-            <span aria-hidden="true">▲</span>
-            <span>{state.error}</span>
-          </p>
-        ) : (
-          <p
-            role="alert"
-            className="border-l-4 border-govuk-red bg-govuk-grey-1 px-3 py-2 font-semibold text-govuk-black"
+      {track === "software" && mode === "edit" && (
+        <div className={modern ? "gl-field" : undefined}>
+          <label
+            htmlFor={`project-demo-${projectId ?? "new"}`}
+            className={labelCls}
           >
-            {state.error}
-          </p>
-        ))}
+            Demo URL{" "}
+            <span className="font-normal text-govuk-grey-4">
+              (software needs a working demo)
+            </span>
+          </label>
+          <input
+            id={`project-demo-${projectId ?? "new"}`}
+            name="demoUrl"
+            type="url"
+            placeholder="https://your-project.demo.dev"
+            value={demoUrl}
+            onChange={(e) => setDemoUrl(e.target.value)}
+            className={textCls}
+          />
+        </div>
+      )}
+
+      {mode === "edit" && (
+        <div className={modern ? "gl-field" : undefined}>
+          <ImageUpload
+            prefix="thumbnails"
+            label="Thumbnail"
+            hint="required to submit for review"
+            max={1}
+            value={thumbnail}
+            onChange={setThumbnail}
+            fieldClass={textCls}
+            labelClass={labelCls}
+          />
+          {thumbnail[0] && (
+            <input type="hidden" name="thumbnailUrl" value={thumbnail[0]} />
+          )}
+        </div>
+      )}
+
+      {mode === "edit" && (
+        <div className={modern ? "gl-field" : undefined}>
+          <label htmlFor={`project-ai-${projectId ?? "new"}`} className={labelCls}>
+            AI declaration <span className="font-normal text-govuk-grey-4">{muted}</span>
+          </label>
+          <AutoGrowTextarea
+            id={`project-ai-${projectId ?? "new"}`}
+            name="aiDeclaration"
+            rows={3}
+            value={aiDeclaration}
+            onChange={(e) => setAiDeclaration(e.target.value)}
+            placeholder="If you used AI to help build this, say how here (e.g. which tools, for what)."
+            className={areaCls}
+          />
+        </div>
+      )}
+
+      {/* Values carried in from a restored draft: their fields are not shown
+          when creating, so they round-trip as hidden inputs instead of being
+          dropped on save. */}
+      {mode === "create" && demoUrl && (
+        <input type="hidden" name="demoUrl" value={demoUrl} />
+      )}
+      {mode === "create" && thumbnail[0] && (
+        <input type="hidden" name="thumbnailUrl" value={thumbnail[0]} />
+      )}
+      {mode === "create" && aiDeclaration && (
+        <input type="hidden" name="aiDeclaration" value={aiDeclaration} />
+      )}
+
+      {state?.error && (
+        <p className="gl-error" role="alert">
+          {state.error}
+        </p>
+      )}
+
+      {state?.ok && !state.error && (
+        <p className="gl-empty" role="status">
+          {state.ok}
+        </p>
+      )}
 
       {modern ? (
         <button
@@ -360,7 +431,9 @@ export default function ProjectForm({
           className="gl-btn-primary self-start"
           disabled={pending}
         >
-          {pending ? "Saving…" : projectId ? "Save changes" : "Create project"}
+          <PendingLabel pending={pending}>
+            {projectId ? "Save changes" : "Create project"}
+          </PendingLabel>
         </button>
       ) : (
         <Button
@@ -368,7 +441,9 @@ export default function ProjectForm({
           disabled={pending}
           className="self-start bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
         >
-          {pending ? "Saving..." : projectId ? "Save changes" : "Create project"}
+          <PendingLabel pending={pending}>
+            {projectId ? "Save changes" : "Create project"}
+          </PendingLabel>
         </Button>
       )}
     </form>

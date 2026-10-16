@@ -52,22 +52,48 @@ hours that it rounded down to no credits. A deliberate `approved_hours: 0` is
 excluded, because Ari approving zero hours is a decision and
 `lib/submission-accounting.test.ts` asserts it pays zero without complaint.
 
-### 2. `ledger-drift`, urgent
+### 2. `ari-fraud-failed`, urgent
+
+A submission Ari's fraud check returned `verdict: "failed"` for.
+
+Second because it is the one finding here that a third party is actively
+telling us about, and because the remedy (take credits back) is exactly the
+kind of irreversible action an agent should never take on its own. Credits are
+deliberately untouched by the webhook, so this list is the only place the
+signal becomes visible to a human.
+
+The detail splits the rows by what is actually at stake, because the right
+response differs:
+
+| State | What it means |
+| --- | --- |
+| paid | `creditsAwarded > 0`. Credits are out. Reversing is a deliberate admin action. |
+| unpaid | No credits awarded. Ari failed it before the award, so there is nothing to take back. |
+| no score | Ari reported no `trust_score` at all, which is not the same as a score of zero. |
+
+A null trust score is called out separately on purpose: it is the case where
+there is nothing to threshold on, and reading it as zero would make an
+"unscored" submission look identical to a maximally-distrusted one.
+
+See `docs/ARI-FRAUD.md` for why nothing here moves money automatically.
+
+### 3. `ledger-drift`, urgent
 
 A `User.creditsBalance` that disagrees with the sum of that user's
 `CreditTransaction` rows, plus balances that have no movements behind them at
 all.
 
-Second because it is the check that makes every other credits number
+Third because it is the check that makes every other credits number
 untrustworthy if it ever fires. `addCredits`, `spendCredits`, `adjustCredits` and
 `refundOrder` all write the ledger row in the same transaction as the balance, so
 a disagreement means one of those transactions did not hold, and a maker on this
 list can spend credits that were never earned.
 
-Ranked below the zero award only because nothing in the run has produced one yet.
+Ranked below the fraud verdict only because nothing in the run has produced a
+ledger disagreement yet.
 It is a whole-table aggregate, so it is the most expensive check on the page.
 
-### 3. `unified-handoff-incomplete`, urgent
+### 4. `unified-handoff-incomplete`, urgent
 
 An `ACCEPTED` submission with `ariDecision === "approved"` and a null
 `unifiedSentAt`.
@@ -88,7 +114,7 @@ approved is *expected* not to be in Unified, and `lib/services/admin-attention.t
 already says so in `unifiedAttention`. Dressing that as a finding would put a
 permanent false positive on the panel and train everyone to ignore it.
 
-### 4. `unexplained-deflation`, urgent
+### 5. `unexplained-deflation`, urgent
 
 A submission the webhook recorded `unexplainedDeflation: true` on, where
 `hackatimeHours - ariApprovedHours >= 0.05`.
@@ -103,7 +129,7 @@ row's `afterValue`, which is why the query layer reads it. The arithmetic is
 re-derived here so a flagged submission whose hours later changed is dropped
 rather than reported.
 
-### 5. `ari-send-failure`, watch
+### 6. `ari-send-failure`, watch
 
 A recorded `ariSendError` on a submission that has not been settled.
 
@@ -112,7 +138,7 @@ it through `noticeModel.ts`. The panel's contribution is the count: an admin doe
 not go looking for submissions that failed to forward, so without this the only
 way to find out is for a maker to complain.
 
-### 6. `stale-submission`, watch
+### 7. `stale-submission`, watch
 
 A `SUBMITTED` submission older than `ATTENTION_STALE_DAYS`, currently 14.
 
@@ -121,7 +147,7 @@ own turnaround, and R11 records reviewer burnout as a named failure mode, so a
 panel that treats a slow queue as an alarm trains people to dismiss it. It is a
 watch item, and the detail says the oldest age rather than an estimate.
 
-### 7. `approval-without-hours`, urgent, SUPERADMIN only
+### 8. `approval-without-hours`, urgent, SUPERADMIN only
 
 An audited `SUBMISSION_APPROVAL_WITHOUT_HOURS` on a submission still `SUBMITTED`
 with no credits awarded.
@@ -130,7 +156,7 @@ Gated because the source is the audit log, and `/admin/activity` is SUPERADMIN
 only. Surfacing it to an ADMIN would be new data crossing an authz line that
 exists on purpose.
 
-### 8. `unauthorized-attempts`, urgent, SUPERADMIN only
+### 9. `unauthorized-attempts`, urgent, SUPERADMIN only
 
 `UNAUTHORIZED_ACCESS_ATTEMPT` audit rows in the last 24 hours.
 

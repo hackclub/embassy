@@ -168,7 +168,6 @@ export const RATE_LIMITS = {
   images: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "images" },
   avatars: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "avatars" },
   hackatimeProjects: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "hackatime-projects" },
-  lapseTimelapses: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "lapse-timelapses" },
   ariWebhook: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "ari-webhook" },
   feedbackRead: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "feedback-read" },
   submit: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "submit" },

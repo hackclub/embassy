@@ -238,4 +238,3 @@ export default function DataTable<T>({
   );
 }
 
-/* eslint-enable jsx-a11y/role-supports-aria-props */

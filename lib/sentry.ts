@@ -4,7 +4,12 @@ import { redactTelemetry } from "./sentry-redaction";
 const SENTRY_DSN = process.env.SENTRY_DSN;
 const ENVIRONMENT = process.env.NODE_ENV || "development";
 
+let initialized = false;
+
 export function initSentry() {
+  if (initialized) return;
+  initialized = true;
+
   if (!SENTRY_DSN) {
     console.warn("[Sentry] SENTRY_DSN not set, skipping Sentry initialization");
     return;
@@ -15,7 +20,11 @@ export function initSentry() {
     environment: ENVIRONMENT,
     tracesSampleRate: ENVIRONMENT === "production" ? 0.1 : 1.0,
     debug: false,
-    sendDefaultPii: false,
+    dataCollection: { userInfo: false },
+    // SDK v10 defaults to 'stream', which ignores the request-lifecycle span
+    // hooks and warns about it on every boot. 'static' restores them so
+    // beforeSendSpan and ignoreSpans actually run.
+    traceLifecycle: "static",
     beforeSend: redactTelemetry,
     beforeBreadcrumb: redactTelemetry,
     beforeSendTransaction: redactTelemetry,
@@ -56,6 +65,20 @@ export function captureAPIError(
     scope.setTag("method", context.method);
     if (context.apiKeyPrefix) scope.setTag("apiKeyPrefix", "[REDACTED]");
     Sentry.captureException(error);
+  });
+}
+
+export function captureSubmissionError(
+  message: string,
+  context: { userId?: string; projectId?: string; code?: string },
+  level: "warning" | "error" = "warning",
+) {
+  Sentry.withScope((scope) => {
+    if (context.userId) scope.setUser({ id: context.userId });
+    if (context.projectId) scope.setTag("projectId", context.projectId);
+    if (context.code) scope.setTag("submitCode", context.code);
+    scope.setTag("area", "submission");
+    Sentry.captureMessage(message, level);
   });
 }
 

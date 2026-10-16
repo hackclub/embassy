@@ -67,14 +67,11 @@ sibling area covered elsewhere.
 | `pii.ts` | `maskEmail`, for pages with no session to gate on. |
 | `split-street-address.ts` | Splitting a multi-line Hack Club address into two single-line columns. |
 
-**Hackatime and Lapse**
+**Hackatime**
 
 | File | For |
 | --- | --- |
 | `hackatime.ts` | Hackatime OAuth, token storage, time reads and link audit events. |
-| `lapse.ts` | Lapse OAuth with PKCE, token refresh and link audit events. |
-| `lapse-links.ts` | Flattening journal lapse evidence into links for Ari. |
-| `journal-lapse.ts` | Resolving chosen lapse ids into evidence, with partial resolution flagged. |
 | `journal-time.ts` | Saving a journal entry and claiming only the newly-tracked Hackatime seconds. |
 | `passport.ts` | Total tracked hours against the seven-hour passport requirement, cached for two minutes. |
 | `streak.ts` | The seven-day streak view, cached for ten minutes. |
@@ -233,14 +230,13 @@ than failing every such request closed.
 - `POST /api/logout` (`app/api/logout/route.ts`)
 - `POST /api/orders` (`app/api/orders/route.ts`)
 - `POST /api/hackatime/unlink`
-- `POST /api/lapse/unlink`
 
 `POST /api/uploads` does not. It compares `Origin` against
 `new URL(request.url).origin` inline, at the top of `handleImageUpload` in
 `lib/image-upload-handler.ts`, and also refuses `Sec-Fetch-Site: cross-site`.
 Because `request.url` is `AUTH_URL`-derived, that comparison names the internal
 origin rather than the public one, so behind the proxy it is stricter than the
-other four rather than looser. What covers it today is the session gate in
+other three rather than looser. What covers it today is the session gate in
 `proxy.ts`: `/api/uploads` is not a public path and starts with `/api/`, so an
 unauthenticated caller never reaches the handler. `docs/FINDINGS.md` records this
 as a latent inconsistency worth closing if the proxy gate ever changes.
@@ -428,6 +424,16 @@ header and the report-only copy. `next.config.ts` separately sets a baseline
 header set on every response, including a `frame-ancestors 'none'` CSP. When
 both land on one response the browser enforces the intersection, which here is
 harmless because the full policy already says the same thing about framing.
+
+`connect-src` stays at `'self'` plus the Sentry DSN origin. The same-origin
+clause is what carries the Sentry browser tunnel: `tunnelRoute: "/monitoring"`
+in `next.config.ts` makes the client POST its envelopes to that path, which the
+Sentry rewrites to the ingest host. Ad-blockers cannot filter a first-party
+URL, so this is the one reason client-side errors are not silently dropped. The
+path has to sit in `PUBLIC_PATHS` in `proxy.ts`, because envelope traffic arrives
+with no session cookie. The DSN origin is still in `connect-src` for the case
+the SDK does not tunnel: only Sentry SaaS DSNs get a tunnel target, and a
+self-hosted DSN would otherwise post straight to ingest from the browser.
 
 ## bypass.ts
 

@@ -3,6 +3,7 @@
 interface SavedStyles {
   scrollY: number;
   htmlOverflow: string;
+  htmlScrollbarGutter: string;
   bodyPosition: string;
   bodyTop: string;
   bodyWidth: string;
@@ -22,12 +23,14 @@ export function acquireScrollLock(): void {
   saved = {
     scrollY: window.scrollY,
     htmlOverflow: html.style.overflow,
+    htmlScrollbarGutter: html.style.scrollbarGutter,
     bodyPosition: body.style.position,
     bodyTop: body.style.top,
     bodyWidth: body.style.width,
     bodyOverflow: body.style.overflow,
   };
 
+  html.style.scrollbarGutter = "stable";
   html.style.overflow = "hidden";
   body.style.overflow = "hidden";
   body.style.position = "fixed";
@@ -48,6 +51,7 @@ export function releaseScrollLock(): void {
   const html = document.documentElement;
   const body = document.body;
   html.style.overflow = prev.htmlOverflow;
+  html.style.scrollbarGutter = prev.htmlScrollbarGutter;
   body.style.overflow = prev.bodyOverflow;
   body.style.position = prev.bodyPosition;
   body.style.top = prev.bodyTop;

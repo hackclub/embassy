@@ -8,6 +8,7 @@ import {
 } from "@/lib/daily-streak";
 import { LEADERBOARD_TAG, LEADERBOARD_TOP_N } from "@/lib/constants";
 import { fetchSlackDisplayName } from "@/lib/slack-avatar";
+import { resolveAvatarSource } from "@/lib/avatar";
 
 export { LEADERBOARD_TAG } from "@/lib/constants";
 
@@ -102,7 +103,6 @@ async function computeStreakLeaderboard(
     select: { id: true, displayName: true, slackId: true, image: true },
   });
   const nameById = new Map(users.map((u) => [u.id, u]));
-
   // The leaderboard is public, so it never shows the legal name. A maker who has set
   // a preferred name in Hack Club Accounts is shown that. Otherwise their Hack Club
   // Slack display name is used, which is the handle other members already know them
@@ -123,7 +123,11 @@ async function computeStreakLeaderboard(
       ...row,
       rank,
       name: user?.displayName || slackNames.get(user?.slackId ?? "") || "Anonymous",
-      image: user?.image ?? null,
+      // Must match resolveAvatarSource in lib/avatar.ts, which the /api/avatar
+      // route uses. Every maker in prod has a null image column, so reading
+      // user.image alone rendered initials for everyone and made the avatar
+      // proxy's Slack fallback unreachable from the page.
+      image: user ? resolveAvatarSource(user) : null,
     };
   });
 }

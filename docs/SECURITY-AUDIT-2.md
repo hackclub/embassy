@@ -48,8 +48,8 @@ the opposite conclusion.
   (`app/actions/me.ts:802-808`) writes the expiry by hand rather than through
   `storeRecipientToken` for a documented reason.
 - **`PII_ENCRYPTION_KEY` is required when PII is in use.**
-  `lib/env.ts:224-232` fails startup if it is missing while
-  `FEATURE_RECIPIENT` is on or a Hackatime or Lapse client id is present.
+  `lib/env.ts` fails startup if it is missing while
+  `FEATURE_RECIPIENT` is on or a Hackatime client id is present.
   Previous finding 1.5's "optional key" half is fixed. The silent-plaintext half
   is not; see finding 5.
 - **The dev bypass no longer trusts a client header.**
@@ -59,9 +59,10 @@ the opposite conclusion.
 - **`set-superadmin.ts` requires `--email` and `--yes`,** refuses to run against
   `NODE_ENV=production` without `FORCE_SUPERADMIN=1`, prints the resolved
   target, and writes a `ROLE_CHANGED` audit row. Previous finding 2.5 is fixed.
-- **The Lapse callback now binds identity.** `app/api/lapse/callback/route.ts:73-78`
-  compares the Slack id on both sides and fails closed when either is empty.
-  Previous finding 2.6 is fixed.
+- **The Lapse callback bound identity before it was removed.**
+  `app/api/lapse/callback/route.ts` compared the Slack id on both sides and
+  failed closed when either was empty. The route and the Lapse link are gone
+  now (20261010000000_drop_lapse), so finding 2.6 is retired rather than fixed.
 - **Session revocation is real.** `auth.ts:111-152` puts a per-session `jti` in a
   Redis denylist on sign-out, and `auth.ts:292-295` returns `null` for a revoked
   one. Previous finding 2.7's "no server-side revocation" is fixed. See
@@ -685,6 +686,19 @@ sees it in the panel, the fraud signal is lost. This is an alerting gap.
 **Fix.** Return an audit object from the `review.fraud` branch the way
 `review.approved` does at `:72-90`, with the verdict in `afterValue`. One
 return value, no new mechanism.
+
+**Status: fixed, 2026-10-09.** The branch now records the verdict on the
+submission, returns a `SUBMISSION_FRAUD_FAILED` audit payload for a failed
+verdict, and logs at `error` rather than `warn`. A failed verdict also raises
+`ari-fraud-failed` on the admin attention panel and shows on the admin project
+page, so it no longer depends on someone tailing stdout. The prescribed fix
+grew slightly beyond "one return value" only because a stored verdict is
+useless without somewhere to read it.
+
+It still moves no money, deliberately. Ari runs the fraud check *before*
+reviewers, so a failed verdict can arrive before credits were ever awarded on
+that submission, and auto-reversing would take back credits from a maker who
+was never paid. `docs/ARI-FRAUD.md` has the reasoning.
 
 ---
 

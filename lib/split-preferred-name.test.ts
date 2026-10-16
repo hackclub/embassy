@@ -9,9 +9,6 @@ describe("splitPreferredName", () => {
     ).toEqual({ firstName: "Kyoumi", lastName: "Matsumoto" });
   });
 
-  // This is the case that makes the fallback necessary. "Kyoumi" alone would leave
-  // Last Name empty, and the YSWS push rejects a missing required field, so half a
-  // name is worse than the legal one.
   it("falls back to the legal name when the preferred name is one word", () => {
     expect(splitPreferredName("Kyoumi", "Zainab", "Al-Hussein")).toEqual({
       firstName: "Zainab",
@@ -37,7 +34,6 @@ describe("splitPreferredName", () => {
     });
   });
 
-  // Never returns a half filled pair, because that is what the push rejects.
   it("never returns one name with an empty other", () => {
     for (const preferred of [null, "", "Solo", "  ", "A B"]) {
       const got = splitPreferredName(preferred, "Zainab", "Al-Hussein");

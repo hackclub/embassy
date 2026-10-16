@@ -8,7 +8,11 @@ export async function GET() {
       { status: "healthy", timestamp: new Date().toISOString() },
       { status: 200 }
     );
-  } catch {
+  } catch (error) {
+    console.error(
+      "[health] db probe failed:",
+      error instanceof Error ? error.message : String(error),
+    );
     return NextResponse.json(
       { status: "unhealthy", timestamp: new Date().toISOString() },
       { status: 503 }

@@ -21,7 +21,6 @@ function Form({ next }: { next: string }) {
   >(saveDiscoveryAction, undefined);
   const [source, setSource] = useState<DiscoverySource | null>(null);
   const [advancing, setAdvancing] = useState(false);
-  const [advanceError, setAdvanceError] = useState<string | null>(null);
   const { update } = useSession();
   const router = useRouter();
   const advanced = useRef(false);
@@ -30,25 +29,11 @@ function Form({ next }: { next: string }) {
     if (state?.ok && !advanced.current) {
       advanced.current = true;
       setAdvancing(true);
-      update()
-        .then((session) => {
-          if (!session) {
-            setAdvanceError(
-              "Your answer is saved, but your sign-in would not refresh. Reload the page to carry on.",
-            );
-            setAdvancing(false);
-            return;
-          }
-          router.push(next);
-        })
-        .catch(() => {
-          setAdvanceError(
-            "Your answer is saved, but your sign-in would not refresh. Reload the page to carry on.",
-          );
-          setAdvancing(false);
-        });
+      update().catch(() => {});
+      router.push(next);
     }
-  }, [state, update, router, next]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, router, next]);
 
   return (
     <form action={formAction} className="mt-8 space-y-3" noValidate>
@@ -108,12 +93,6 @@ function Form({ next }: { next: string }) {
         </p>
       )}
 
-      {advanceError && (
-        <p role="alert" className="text-sm font-bold text-pix-magenta">
-          {advanceError}
-        </p>
-      )}
-
       <button
         type="submit"
         disabled={pending || advancing || !source}
@@ -126,8 +105,6 @@ function Form({ next }: { next: string }) {
 }
 
 export default function WelcomeForm({ next }: { next: string }) {
-  // Scoped here rather than the site layout: this is the only surface needing a
-  // live session client-side, to refresh the cookie after answering.
   return (
     <SessionProvider>
       <Form next={next} />

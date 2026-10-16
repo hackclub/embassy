@@ -1,0 +1,551 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import Image from "next/image";
+
+type StampArt = { src: string; alt: string };
+type VisaPageData = { kicker: string; stamps: StampArt[]; foot: string };
+
+const SPREADS: { left: VisaPageData; right: VisaPageData }[] = [
+  {
+    left: {
+      kicker: "VISAS · ENTRY",
+      stamps: [{ src: "/coral.png", alt: "Coral entry stamp" }],
+      foot: "PG 01",
+    },
+    right: {
+      kicker: "VISAS · ENTRY",
+      stamps: [{ src: "/fallout_stamp.png", alt: "Fallout entry stamp" }],
+      foot: "PG 02",
+    },
+  },
+];
+
+/** Perforated passport number: punched through every page, so identical here. */
+const FOLIO = "HC260117";
+
+/** Committed page index. CLOSED shows the cover art instead of a spread. */
+const CLOSED = -1;
+/** The book renders open on the only spread: no entrance, no auto-open. */
+const OPEN = 0;
+
+// The turning leaves rest flat; each flip swings one a full half-turn to the
+// other side, where the pre-staged spread underneath makes the swap invisible.
+const LEAF_R_REST = "perspective(1200px) rotateY(0deg)";
+const LEAF_R_TURNED = "perspective(1200px) rotateY(180deg)";
+const LEAF_L_REST = "perspective(1200px) rotateY(0deg)";
+const LEAF_L_TURNED = "perspective(1200px) rotateY(-180deg)";
+
+function VisaPage({ page, side }: { page: VisaPageData; side: "left" | "right" }) {
+  return (
+    <>
+      <div className="embassy-book3d__visahead" aria-hidden="true">
+        {page.kicker}
+      </div>
+      {page.stamps.map((stamp) => (
+        <div
+          key={stamp.src}
+          className={`embassy-book3d__visastamp embassy-book3d__visastamp--${side}`}
+        >
+          <Image
+            src={stamp.src}
+            alt={stamp.alt}
+            width={512}
+            height={512}
+            loading={side === "left" ? "eager" : "lazy"}
+            decoding="async"
+            draggable={false}
+          />
+        </div>
+      ))}
+      <div className="embassy-book3d__visarules" aria-hidden="true">
+        <span />
+        <span />
+      </div>
+      <div className="embassy-book3d__visafoot" aria-hidden="true">
+        {page.foot}
+      </div>
+      <div
+        className={`embassy-book3d__folio embassy-book3d__folio--${side}`}
+        aria-hidden="true"
+      >
+        {FOLIO}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Hero book: the passport open on a single two-page spread of entry stamps
+ * (coral on the left, fallout on the right).
+ *
+ * - The book renders open and stays open: no fly-in, no auto-open timer.
+ *   Arrow keys just nudge at the ends; there is no way back to the cover.
+ *
+ * The closed-cover and leaf-flip machinery below is retained but unreachable
+ * with a single spread: flipCover's close branch and flipLeaf only run if the
+ * book ever gains a second spread or a closed state again.
+ */
+export default function HeroBook() {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const leafLRef = useRef<HTMLDivElement>(null);
+  const leafRRef = useRef<HTMLDivElement>(null);
+  const coverLeafRef = useRef<HTMLButtonElement>(null);
+  const closedSpreadRef = useRef<HTMLDivElement>(null);
+  const closedSceneRef = useRef<HTMLDivElement>(null);
+  const closedBackRef = useRef<HTMLDivElement>(null);
+  const closedLeftRef = useRef<HTMLDivElement>(null);
+  const closedRightRef = useRef<HTMLDivElement>(null);
+  const flippingRef = useRef(false);
+  const spreadRef = useRef(OPEN);
+  const [spread, setSpread] = useState(OPEN);
+
+  const flipCover = (next: number) => {
+    // Reduced motion: swap instantly, no flip.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      spreadRef.current = next;
+      setSpread(next);
+      return;
+    }
+    const opening = next !== CLOSED;
+    if (opening) {
+      // The PNG leaf is hinged on its left edge and swings open like a real
+      // front cover, all the way flat onto the left (−180°) where its back
+      // face — a full-sized first page — lands exactly on the staged spread's
+      // left page (same content), so the branch swap is invisible. The staged
+      // pages reveal in turn: the right page as the cover lifts off it, the
+      // left page as the cover unfolds flat onto the left.
+      const leaf = coverLeafRef.current;
+      const spreadEl = closedSpreadRef.current;
+      const leftPage = closedLeftRef.current;
+      const rightPage = closedRightRef.current;
+      const wrap = wrapRef.current;
+      if (!leaf || !spreadEl || !leftPage || !rightPage) {
+        spreadRef.current = next;
+        setSpread(next);
+        return;
+      }
+      flippingRef.current = true;
+      const img = leaf.querySelector("img");
+      // The closed cover sits on the right half with its left edge (the hinge)
+      // on the book spine at the scene centre. Measure any residual gap so
+      // the pivot stays pinned to the spine through the swing; with the
+      // hinge already centred this is ~0 and the cover rotates in place.
+      const spineX = (wrap?.offsetWidth ?? leaf.offsetWidth * 2) / 2;
+      const hingeToSpine = Math.max(0, spineX - leaf.offsetLeft);
+      const anims: (Animation | undefined)[] = [
+        leaf.animate(
+          [
+            { transform: "rotateY(0deg) translateX(0px)" },
+            {
+              transform: `rotateY(-180deg) translateX(${hingeToSpine}px)`,
+            },
+          ],
+          {
+            duration: 1100,
+            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+            fill: "forwards",
+          },
+        ),
+        img?.animate(
+          [
+            {
+              filter: "brightness(1)",
+            },
+            {
+              filter: "brightness(0.55)",
+            },
+          ],
+          { duration: 1100, easing: "ease-in-out", fill: "forwards" },
+        ),
+        spreadEl.animate([{ opacity: "0" }, { opacity: "1" }], {
+          duration: 450,
+          delay: 350,
+          easing: "ease-out",
+          fill: "forwards",
+        }),
+        rightPage.animate(
+          [
+            { opacity: "0", transform: "scale(0.94)" },
+            { opacity: "1", transform: "scale(1)" },
+          ],
+          {
+            duration: 350,
+            delay: 350,
+            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+            fill: "forwards",
+          },
+        ),
+        leftPage.animate(
+          [
+            { opacity: "0", transform: "scale(0.94)" },
+            { opacity: "1", transform: "scale(1)" },
+          ],
+          {
+            duration: 300,
+            delay: 800,
+            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+            fill: "forwards",
+          },
+        ),
+        wrap?.animate(
+          [
+            { transform: "rotate(-1.5deg) translateY(0)" },
+            {
+              transform: "rotate(-1.5deg) translateY(-8px)",
+              offset: 0.4,
+            },
+            { transform: "rotate(-1.5deg) translateY(0)" },
+          ],
+          { duration: 1100, easing: "ease-in-out" },
+        ),
+      ];
+      const [leafAnim] = anims;
+      if (!leafAnim) {
+        spreadRef.current = next;
+        setSpread(next);
+        flippingRef.current = false;
+        return;
+      }
+      let committed = false;
+      const commit = () => {
+        if (committed) return;
+        committed = true;
+        window.clearTimeout(fallback);
+        // Commit the first spread with the opened cover lying flat: its back
+        // face shows the same first-page content as the staged left page
+        // beneath it, then swap in the same task — identical pixels, no flicker.
+        spreadRef.current = next;
+        flushSync(() => {
+          setSpread(next);
+        });
+        anims.forEach((anim) => anim?.cancel());
+        flippingRef.current = false;
+      };
+      // Safety net: if the finish event is ever swallowed (tab throttle, Fast
+      // Refresh remount mid-sweep), never leave the book stranded mid-pose.
+      // Skipped when the leaf is gone (branch already swapped or unmounted).
+      const fallback = window.setTimeout(() => {
+        if (coverLeafRef.current) commit();
+      }, 1500);
+      leafAnim.onfinish = commit;
+      leafAnim.oncancel = () => {
+        flippingRef.current = false;
+      };
+      return;
+    }
+    // Closing: mount the closed branch (its spread starts visible, so the swap
+    // from the open spread is invisible, with the cover leaf lying flat open
+    // on the left), then swing the cover leaf back over while the staged
+    // spread fades away underneath.
+    spreadRef.current = next;
+    flushSync(() => {
+      setSpread(next);
+    });
+    const leaf = coverLeafRef.current;
+    const spreadEl = closedSpreadRef.current;
+    const backEl = closedBackRef.current;
+    const leftPage = closedLeftRef.current;
+    const rightPage = closedRightRef.current;
+    if (!leaf || !spreadEl || !backEl || !leftPage || !rightPage) return;
+    flippingRef.current = true;
+    const img = leaf.querySelector("img");
+    const wrapEl = wrapRef.current;
+    const spineX = (wrapEl?.offsetWidth ?? leaf.offsetWidth * 2) / 2;
+    const hingeToSpine = Math.max(0, spineX - leaf.offsetLeft);
+    const anims: (Animation | undefined)[] = [
+      leaf.animate(
+        [
+          {
+            transform: `rotateY(-180deg) translateX(${hingeToSpine}px)`,
+          },
+          { transform: "rotateY(0deg) translateX(0px)" },
+        ],
+        {
+          duration: 750,
+          easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+          fill: "forwards",
+        },
+      ),
+      img?.animate(
+        [
+          {
+            filter: "brightness(0.55)",
+          },
+          {
+            filter: "brightness(1)",
+          },
+        ],
+        { duration: 750, easing: "ease-in-out", fill: "forwards" },
+      ),
+      // The staged spread is background: it clears out early (well before the
+      // cover lands at 750ms) so the descending cover never ghosts over it.
+      // Left page vanishes immediately as the cover lifts off it; the right
+      // page and the backing follow right behind, so the cover swings shut
+      // over a clean background instead of doubling the pages beneath it.
+      spreadEl.animate([{ opacity: "1" }, { opacity: "0" }], {
+        duration: 450,
+        easing: "ease-in",
+        fill: "forwards",
+      }),
+      leftPage.animate([{ opacity: "1" }, { opacity: "0" }], {
+        duration: 150,
+        easing: "ease-out",
+        fill: "both",
+      }),
+      backEl.animate([{ opacity: "1" }, { opacity: "0" }], {
+        duration: 300,
+        delay: 120,
+        easing: "ease-in",
+        fill: "both",
+      }),
+      rightPage.animate(
+        [
+          { opacity: "1", transform: "scale(1)" },
+          { opacity: "0", transform: "scale(0.96)" },
+        ],
+        {
+          duration: 300,
+          delay: 120,
+          easing: "ease-in",
+          fill: "both",
+        },
+      ),
+    ];
+    // The book carries no drop shadow, so nothing needs hiding mid-close.
+    const [leafAnim] = anims;
+    if (!leafAnim) {
+      flippingRef.current = false;
+      return;
+    }
+    leafAnim.onfinish = () => {
+      anims.forEach((anim) => anim?.cancel());
+      flippingRef.current = false;
+    };
+    leafAnim.oncancel = () => {
+      flippingRef.current = false;
+    };
+  };
+
+  const flipLeaf = (next: number, direction: 1 | -1) => {
+    const leaf = direction === 1 ? leafRRef.current : leafLRef.current;
+    // Reduced motion: swap spreads instantly, no flip.
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !leaf
+    ) {
+      spreadRef.current = next;
+      setSpread(next);
+      return;
+    }
+    flippingRef.current = true;
+    // The travelling leaf paints above its resting sibling while it crosses.
+    leaf.style.zIndex = "3";
+    const flip = leaf.animate(
+      [
+        { transform: direction === 1 ? LEAF_R_REST : LEAF_L_REST },
+        { transform: direction === 1 ? LEAF_R_TURNED : LEAF_L_TURNED },
+      ],
+      { duration: 650, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
+    );
+    flip.onfinish = () => {
+      // Commit the new spread while the finished flip still holds the leaf,
+      // then snap it home in the same task: the held pose never paints with
+      // new content, and the reset lands on identical pixels — no flicker.
+      spreadRef.current = next;
+      flushSync(() => {
+        setSpread(next);
+      });
+      flip.cancel();
+      leaf.style.zIndex = "";
+      flippingRef.current = false;
+    };
+    flip.oncancel = () => {
+      leaf.style.zIndex = "";
+      flippingRef.current = false;
+    };
+  };
+
+  const nudgeEnd = () => {
+    const wrap = wrapRef.current;
+    if (!wrap || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    wrap.animate(
+      [
+        { transform: "translateX(0)" },
+        { transform: "translateX(8px)" },
+        { transform: "translateX(0)" },
+      ],
+      { duration: 200, easing: "ease-out" },
+    );
+  };
+
+  const turnPage = (direction: 1 | -1) => {
+    if (flippingRef.current) return;
+    const total = SPREADS.length;
+    const current = spreadRef.current;
+    if (current === CLOSED) {
+      // The closed cover only opens forward; there is nothing behind it.
+      if (direction !== 1) return;
+      flipCover(0);
+      return;
+    }
+    const next = current + direction;
+    // The book stays open once opened: going back past the only spread
+    // just nudges instead of closing onto the cover.
+    if (next === CLOSED) {
+      nudgeEnd();
+      return;
+    }
+    // Clamped at the end: no looping, just a nudge that says "that's all".
+    if (next < 0 || next >= total) {
+      nudgeEnd();
+      return;
+    }
+    flipLeaf(next, direction);
+  };
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      turnPage(1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      turnPage(-1);
+    }
+  };
+
+  const total = SPREADS.length;
+  const closed = spread === CLOSED;
+  const current = closed ? null : SPREADS[spread];
+  const first = SPREADS[0];
+  const previous = !closed && spread > 0 ? SPREADS[spread - 1] : null;
+  const upcoming = !closed && spread + 1 < total ? SPREADS[spread + 1] : null;
+
+  return (
+    <span className="embassy-hero__passport-fly">
+      <div
+        ref={wrapRef}
+        className="embassy-book3d"
+        onKeyDown={closed ? undefined : handleKeyDown}
+        tabIndex={closed ? undefined : 0}
+        role={closed ? undefined : "group"}
+        aria-label={
+          closed ? undefined : "Passport preview, open on the visa pages."
+        }
+      >
+        {closed || !current ? (
+          <div
+            ref={closedSceneRef}
+            className="embassy-book3d__scene embassy-book3d__scene--closed"
+          >
+            <div
+              ref={closedSpreadRef}
+              className="embassy-book3d__closedspread"
+              aria-hidden="true"
+            >
+              <div ref={closedBackRef} className="embassy-book3d__cover" />
+              <div
+                ref={closedLeftRef}
+                className="embassy-book3d__page embassy-book3d__page--left"
+              >
+                {first ? (
+                  <VisaPage page={first.left} side="left" />
+                ) : (
+                  <div className="embassy-book3d__placeholder" />
+                )}
+              </div>
+              <div
+                ref={closedRightRef}
+                className="embassy-book3d__page embassy-book3d__page--right"
+              >
+                {first ? (
+                  <VisaPage page={first.right} side="right" />
+                ) : (
+                  <div className="embassy-book3d__placeholder" />
+                )}
+              </div>
+            </div>
+            <div className="embassy-book3d__coverwrap">
+              <button
+                ref={coverLeafRef}
+                type="button"
+                className="embassy-book3d__coverleaf"
+                onClick={() => turnPage(1)}
+                aria-label="Open the passport"
+              >
+                <span className="embassy-book3d__coverface embassy-book3d__coverface--front">
+                  <Image
+                    src="/embassy-passport-straight.png"
+                    alt="A pixel-art Hack Club Passport, closed"
+                    width={550}
+                    height={590}
+                    priority
+                  />
+                </span>
+                <span
+                  className="embassy-book3d__coverface embassy-book3d__coverface--back"
+                  aria-hidden="true"
+                >
+                  {first ? (
+                    <VisaPage page={first.left} side="left" />
+                  ) : (
+                    <div className="embassy-book3d__placeholder" />
+                  )}
+                </span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="embassy-book3d__scene" aria-hidden="true">
+            <div className="embassy-book3d__cover" />
+            <div className="embassy-book3d__page embassy-book3d__page--left">
+              {previous ? (
+                <VisaPage page={previous.left} side="left" />
+              ) : (
+                <div className="embassy-book3d__placeholder" />
+              )}
+            </div>
+            <div className="embassy-book3d__page embassy-book3d__page--right">
+              {upcoming ? (
+                <VisaPage page={upcoming.right} side="right" />
+              ) : (
+                <div className="embassy-book3d__placeholder" />
+              )}
+            </div>
+            <div
+              className="embassy-book3d__leaf embassy-book3d__leaf--left"
+              ref={leafLRef}
+            >
+              <div className="embassy-book3d__face embassy-book3d__face--front embassy-book3d__sheet--left">
+                <VisaPage page={current.left} side="left" />
+              </div>
+              <div className="embassy-book3d__face embassy-book3d__face--back embassy-book3d__sheet--right">
+                {previous ? (
+                  <VisaPage page={previous.right} side="right" />
+                ) : (
+                  <div className="embassy-book3d__placeholder" />
+                )}
+              </div>
+            </div>
+            <div
+              className="embassy-book3d__leaf embassy-book3d__leaf--right"
+              ref={leafRRef}
+            >
+              <div className="embassy-book3d__face embassy-book3d__face--front embassy-book3d__sheet--right">
+                <VisaPage page={current.right} side="right" />
+              </div>
+              <div className="embassy-book3d__face embassy-book3d__face--back embassy-book3d__sheet--left">
+                {upcoming ? (
+                  <VisaPage page={upcoming.left} side="left" />
+                ) : (
+                  <div className="embassy-book3d__placeholder" />
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </span>
+  );
+}

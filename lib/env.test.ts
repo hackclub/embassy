@@ -5,7 +5,8 @@ const keys = [
   "DATABASE_URL", "AUTH_SECRET", "AUTH_URL", "AUTH_HCA_CLIENT_ID", "AUTH_HCA_CLIENT_SECRET",
   "FEATURE_ARI", "ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET",
   "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL",
-  "REDIS_URL", "PII_ENCRYPTION_KEY",
+  "REDIS_URL", "PII_ENCRYPTION_KEY", "FEATURE_EMAIL", "EMAIL_PROVIDER", "LOOPS_API_KEY",
+  "MAILPIT_URL", "TRUST_PROXY",
 ] as const;
 const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
 
@@ -38,6 +39,7 @@ function base(over: Record<string, string> = {}) {
 }
 
 const imageIssues = () => validateEnv().issues.filter((i) => /image base|R2_PUBLIC_URL/.test(i));
+const imageWarnings = () => validateEnv().warnings.filter((i) => /image base|R2_PUBLIC_URL/.test(i));
 
 describe("TRUST_PROXY is required in production", () => {
   const env = process.env as Record<string, string | undefined>;
@@ -105,21 +107,23 @@ describe("R2_PUBLIC_URL is optional and defaults to the app's own origin", () =>
     expect(imageIssues()).toEqual([]);
   });
 
-  it("catches a loopback base whether explicit or derived", () => {
+  it("reports a loopback base as a warning rather than a boot failure", () => {
     base({ R2_PUBLIC_URL: "http://localhost:3000/api/images" });
-    expect(imageIssues().join(" ")).toContain("loopback");
+    expect(imageWarnings().join(" ")).toContain("loopback");
+    expect(imageIssues().join(" ")).not.toContain("loopback");
 
     base({ AUTH_URL: "https://embassy.hackclub.com", R2_PUBLIC_URL: "" });
     delete process.env.R2_PUBLIC_URL;
     process.env.AUTH_URL = "http://127.0.0.1:3000";
-    expect(imageIssues().join(" ")).toContain("loopback");
+    expect(imageWarnings().join(" ")).toContain("loopback");
   });
 
-  it("reports the missing image base when there is no origin to derive it from", () => {
+  it("reports the missing image base as a warning rather than a boot failure", () => {
     base({ R2_PUBLIC_URL: "" });
     delete process.env.R2_PUBLIC_URL;
     delete process.env.AUTH_URL;
-    expect(imageIssues().join(" ")).toContain("no public image base");
+    expect(imageWarnings().join(" ")).toContain("no public image base");
+    expect(imageIssues()).toEqual([]);
   });
 
   it("still requires the R2 credentials themselves", () => {
@@ -249,11 +253,10 @@ describe("PII_ENCRYPTION_KEY is required when PII is written", () => {
     base({ PII_ENCRYPTION_KEY: "", FEATURE_ARI: "false" });
     env.FEATURE_RECIPIENT = "false";
     delete env.AUTH_HACKATIME_CLIENT_ID;
-    delete env.AUTH_LAPSE_CLIENT_ID;
     expect(validateEnv().issues.filter((i) => i.includes("PII_ENCRYPTION_KEY"))).toEqual([]);
   });
 
-  it("still demands the key when Hackatime or Lapse is linked, whatever the recipient flag says", () => {
+  it("still demands the key when Hackatime is linked, whatever the recipient flag says", () => {
     for (const flag of ["true", "false"]) {
       base({ PII_ENCRYPTION_KEY: "", FEATURE_ARI: "false", AUTH_HACKATIME_CLIENT_ID: "id" });
       env.FEATURE_RECIPIENT = flag;
@@ -265,6 +268,48 @@ describe("PII_ENCRYPTION_KEY is required when PII is written", () => {
     base({ PII_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") });
     env.FEATURE_RECIPIENT = "true";
     expect(validateEnv().issues.filter((i) => i.includes("PII_ENCRYPTION_KEY"))).toEqual([]);
+  });
+});
+
+describe("email is opt-in: no provider required unless FEATURE_EMAIL=true", () => {
+  const env = process.env as Record<string, string | undefined>;
+  const savedNodeEnv = process.env.NODE_ENV;
+  afterEach(() => {
+    if (savedNodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = savedNodeEnv;
+  });
+
+  it("boots in production with email off and mailpit defaults", () => {
+    base({ FEATURE_EMAIL: "false", EMAIL_PROVIDER: "mailpit", TRUST_PROXY: "true" });
+    delete env.LOOPS_API_KEY;
+    env.NODE_ENV = "production";
+    const emailIssues = validateEnv().issues.filter((i) => /EMAIL_PROVIDER|LOOPS|FEATURE_EMAIL|mailpit/i.test(i));
+    expect(emailIssues).toEqual([]);
+  });
+
+  it("still rejects mailpit in production when email is enabled", () => {
+    base({ FEATURE_EMAIL: "true", EMAIL_PROVIDER: "mailpit", TRUST_PROXY: "true" });
+    env.NODE_ENV = "production";
+    expect(validateEnv().issues.join("\n")).toMatch(/FEATURE_EMAIL=true.*mailpit/i);
+  });
+
+  it("accepts loops with a key when email is enabled", () => {
+    base({
+      FEATURE_EMAIL: "true",
+      EMAIL_PROVIDER: "loops",
+      LOOPS_API_KEY: "loops-api-key-9f8a2c1e7b4d6a0c3e5f",
+      TRUST_PROXY: "true",
+    });
+    env.NODE_ENV = "production";
+    const emailIssues = validateEnv().issues.filter((i) => /EMAIL_PROVIDER|LOOPS|FEATURE_EMAIL|mailpit/i.test(i));
+    expect(emailIssues).toEqual([]);
+  });
+
+  it("rejects loops without a key when email is enabled", () => {
+    base({ FEATURE_EMAIL: "true", EMAIL_PROVIDER: "loops", TRUST_PROXY: "true" });
+    delete env.LOOPS_API_KEY;
+    env.NODE_ENV = "production";
+    expect(validateEnv().issues.join("\n")).toContain("LOOPS_API_KEY");
   });
 });
 

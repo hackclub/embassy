@@ -10,6 +10,7 @@ export default function SiteHeaderGate({
   const pathname = usePathname() ?? "";
   if (pathname.startsWith("/admin")) return null;
   if (pathname === "/") return null;
+  if (pathname === "/welcome" || pathname.startsWith("/welcome/")) return null;
   return <>{children}</>;
 }
 

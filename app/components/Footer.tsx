@@ -53,8 +53,9 @@ function FooterLink({
 export default function Footer() {
   const pathname = usePathname();
   const onMe = pathname === "/me" || pathname.startsWith("/me/");
+  const onLanding = pathname === "/";
   return (
-    <footer className={`ft${onMe ? " ft--grid" : ""}`}>
+    <footer className={`ft${onMe ? " ft--grid" : ""}${onLanding ? " ft--landing" : ""}`}>
       <div className="ft-container">
         <div className="ft-links">
           <div>
@@ -99,7 +100,7 @@ export default function Footer() {
             <a href="mailto:barnav@hackclub.com">barnav@hackclub.com</a>
           </p>
           <div className="ft-bottom-theme">
-            <ThemeToggle />
+            {!onLanding && <ThemeToggle />}
           </div>
         </div>
       </div>

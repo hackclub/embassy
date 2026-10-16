@@ -90,9 +90,8 @@ target and the actual column as the work still to do.
 `--color-pix-ink` cannot simply be remapped, and that is the interesting one. It
 is used as a text colour for the dark half of the theme, where it sits on
 `--color-pix-void` and measures 20.32, and as a paper colour for the cream half.
-Those two uses are mutually exclusive on a single element, and
-`app/(site)/me/JournalEntryRow.tsx` puts `bg-pix-ink` and `text-pix-ink` on the
-same anchor, which measures **1.00:1**. A timelapse title is rendering as nothing.
+Those two uses are mutually exclusive on a single element, and an element
+carrying both measures **1.00:1**.
 
 Splitting it into a text token and a surface token is the fix. Renaming is
 optional; splitting is not.

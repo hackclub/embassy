@@ -150,9 +150,6 @@ function StatCard({
       className={cn(
         shell,
         accentClasses[accent],
-        // Focus styling is left to the base layer, which draws GOV.UK's yellow
-        // outline over a black edge. The grey --ring at 50% was ~1.6:1 on the
-        // white card and so failed WCAG 2.4.11.
         "hover:bg-muted/50",
       )}
     >

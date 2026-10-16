@@ -20,10 +20,6 @@ helper in `lib/`, a proxy rule), that file is named.
 | POST | `/api/hackatime/unlink` | Severs the Hackatime link | Yes, account link |
 | GET | `/api/health` | Runs `SELECT 1` against the database | No |
 | GET | `/api/images/[prefix]/[userId]/[file]` | Streams one uploaded image out of R2 | No |
-| GET | `/api/lapse/authorize` | Starts Lapse OAuth with PKCE | Yes, cookies |
-| GET | `/api/lapse/callback` | Redeems OAuth code, links Lapse to the maker | Yes, account link |
-| GET | `/api/lapse/timelapses` | Pages through the maker's Lapse timelapses | No |
-| POST | `/api/lapse/unlink` | Severs the Lapse link | Yes, account link |
 | GET | `/api/logout` | Redirects to the Auth.js confirm page | No |
 | POST | `/api/logout` | Signs the caller out and clears OAuth cookies | Yes, session |
 | GET | `/api/orders` | Lists passport orders for a YSWS | No |
@@ -43,10 +39,8 @@ the body directly.
 these redirects to sign in or returns 401.
 
 - `/api/hackatime/*` (all four)
-- `/api/lapse/*` (all four)
 - `/api/logout` POST
 - `/api/uploads`
-- `/api/lapse/timelapses`
 
 ### Role required
 
@@ -132,13 +126,11 @@ re-resolve it.
 | --- | --- | --- |
 | `POST /api/orders` | JSON body | `createOrderSchema` (zod) |
 | `POST /api/feedback` | JSON body | `feedbackSchema` (zod) |
-| `GET /api/lapse/timelapses` | `cursor` query param | length under 512 plus `/^[A-Za-z0-9_-]+$/` |
 | `GET /api/avatar` | `userId`, `rev` path params | `USER_ID` and `REV` regexes |
 | `GET /api/images` | `prefix`, `userId`, `file` path params | `isUploadPrefix` plus two regexes |
 | `POST /api/uploads` | `x-upload-prefix` header | `isUploadPrefix`, plus exact content-type match |
 | `GET /api/hackatime/callback` | `code`, `state`, `error` query params | state matched against `readBoundState` |
-| `GET /api/lapse/callback` | same, plus PKCE verifier | state matched against `readBoundState`, verifier from cookie |
-| `POST /api/logout`, both unlink routes | `Origin`, `Sec-Fetch-Site` headers | `isSameOrigin` |
+| `POST /api/logout`, `POST /api/hackatime/unlink` | `Origin`, `Sec-Fetch-Site` headers | `isSameOrigin` |
 | `POST /api/orders` | `Origin`, `Sec-Fetch-Site` headers | `isSameOrigin` |
 
 `readBodyWithLimit` (`lib/http.ts`) sits in front of every body read in
@@ -167,7 +159,7 @@ changing if the same helper is ever reused elsewhere.
 ### OAuth state binding
 
 Both authorize routes put `<userId>.<state>` in the state cookie, not the bare
-state. Both callbacks read it back and refuse unless the embedded user id is
+state. The callback reads it back and refuses unless the embedded user id is
 whoever is currently signed in. The cookie has its own 10 minute TTL and is not
 scoped to the session that minted it, so on a shared browser an abandoned flow
 would otherwise resolve against whoever signs in next. Without the binding, the
@@ -177,9 +169,6 @@ Each callback also verifies identity against the provider before linking:
 
 - Hackatime checks the maker's verified email is in the Hackatime account's
   email list.
-- Lapse exposes no verified email, so it checks the Hack Club Slack id instead.
-  Both sides come from the same identity system, so an equal, non-empty Slack
-  id means the same person. It fails closed when either side is empty.
 
 Every refusal in both callbacks goes through `logLinkRejection`, which writes
 the attempt to a durable store. These redirects are otherwise the only trace of a
@@ -194,14 +183,12 @@ stated.
 | --- | --- | --- | --- |
 | `/api/auth/[...nextauth]` signin and callback only | 15 min | 20 | IP |
 | `/api/hackatime/authorize`, `/callback`, `/unlink` | 15 min | 20 | IP |
-| `/api/lapse/authorize`, `/callback`, `/unlink` | 15 min | 20 | IP |
 | `/api/orders` GET and POST | 1 min | 30 | IP |
 | `/api/feedback` POST | 1 hour | 5 | IP |
 | `/api/feedback` GET | 1 min | 30 | IP |
 | `/api/avatar` | 1 min | 120 | IP |
 | `/api/images` | 1 min | 120 | IP |
 | `/api/hackatime/projects` | 1 min | 30 | IP and user id |
-| `/api/lapse/timelapses` | 1 min | 30 | IP and user id |
 | `/api/uploads` | 1 hour | 30 | IP |
 | `/api/uploads` | 24 hours | 20 | user id |
 | `/api/webhooks/ari` | 1 min | 120 | IP |
@@ -292,8 +279,14 @@ so a maker can go into debt. Then status returns to `SUBMITTED` and
 the reason rather than reopened, and the audit action becomes
 `SUBMISSION_REQUEUE_QUARANTINED`.
 
-**`ship.updated` and `review.fraud`** only bump `ariLastSyncAt`. A fraud check
-that failed logs a warning.
+**`ship.updated`** only bumps `ariLastSyncAt`.
+
+**`review.fraud`** records the verdict on the submission
+(`ariFraudVerdict`, `ariFraudTrustScore`, `ariFraudChecks`,
+`ariFraudCheckedAt`). A `failed` verdict additionally logs at error level and
+returns a `SUBMISSION_FRAUD_FAILED` audit payload, which puts it on the admin
+attention panel. It never awards, reverses or changes the status of anything.
+See `docs/ARI-FRAUD.md` for why.
 
 An `unknown` event name, which is how the SDK surfaces anything Ari adds
 later, is acked with a warning.
@@ -332,11 +325,11 @@ recipient's email back, so it gets both. A session caller does not: the
 response selects `recipientName` only when `hasPIIAccess(user.role)` is true,
 which is SUPERADMIN.
 
-**`POST /api/hackatime/unlink`** and **`POST /api/lapse/unlink`** cut a path
-that leads to credits. Both are same-origin checked and rate limited, and both
-write an audit row through `unlinkUser`. The signing-out route clears the
-Hackatime and Lapse state cookies for the same reason: they outlive the session
-that made them, so a leftover flow could otherwise be redeemed by the next
+**`POST /api/hackatime/unlink`** cuts a path
+that leads to credits. It is same-origin checked and rate limited, and it
+writes an audit row through `unlinkUser`. The signing-out route clears the
+Hackatime state cookie for the same reason: it outlives the session
+that made it, so a leftover flow could otherwise be redeemed by the next
 person to sign in on that browser.
 
 ## Test coverage

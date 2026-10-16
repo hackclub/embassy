@@ -8,6 +8,7 @@ let deliveries: Set<string>;
 let ledger: Row[];
 let balance: number;
 let nextId: number;
+let journalEntries: Row[];
 let tail = Promise.resolve();
 const user = { id: "maker", email: "maker@example.test", slackId: "U_TEST", hackatimeUid: "ht-maker" };
 
@@ -63,6 +64,12 @@ function client() {
       },
     },
     orgMember: { findFirst: async () => null },
+    journalEntry: {
+      aggregate: async ({ where }: Row) => {
+        const rows = journalEntries.filter((j) => matches(j, where));
+        return { _sum: { capturedSeconds: rows.reduce((sum, j) => sum + (j.capturedSeconds ?? 0), 0) } };
+      },
+    },
     submission: {
       findUnique: async ({ where }: Row) => materialize(submissions.find((s) => matches(s, where))),
       findFirst: async ({ where }: Row) => materialize(submissions.find((s) => matches(s, where))),
@@ -128,17 +135,25 @@ const db = {
   },
 };
 mock.module("@/lib/prisma", () => ({ prisma: db }));
-mock.module("next/cache", () => ({ revalidatePath() {} }));
+mock.module("next/cache", () => ({
+  revalidatePath() {},
+  revalidateTag() {},
+  unstable_cache: <T,>(fn: T) => fn,
+  unstable_noStore() {},
+}));
 mock.module("next/navigation", () => ({ redirect() { throw new Error("unexpected redirect"); } }));
+const actualOrg = await import("@/lib/org");
 mock.module("@/lib/org", () => ({
+  ...actualOrg,
   getCurrentUser: async () => user,
   getCurrentUserWithRole: async () => ({ id: "admin", role: "ADMIN" }),
-  hasRole: () => true,
 }));
 mock.module("@/lib/hackatime", () => ({
   getProjectHackatimeHours: async () => 2,
   getLinkedAccount: async () => ({ hackatimeUid: user.hackatimeUid, accessToken: "test-only" }),
-  fetchTrackedTime: async (_token: string, names: string[]) => new Map(names.map((n) => [n, 7200])),
+  readTrackedTime: async (_token: string, names: string[]) => ({
+    kind: "ok", seconds: new Map(names.map((n) => [n, 7200])), missing: [] as string[], archived: [] as string[],
+  }),
 }));
 mock.module("@/lib/ari", () => ({
   isAriEnabled: () => false,
@@ -161,6 +176,7 @@ mock.module("@hackclub/ari", () => ({ Ari: { webhooks: { createHandler: ({ on_ev
   eventHandler = on_event;
   return async () => new Response("ok");
 } } } }));
+process.env.FEATURE_SUBMISSIONS = "true";
 const { submitProjectAction } = await import("@/app/actions/submissions");
 const ariMock = await import("@/lib/ari");
 mock.module("@/lib/ari", () => ({ ...ariMock, isAriEnabled: () => true }));
@@ -169,9 +185,10 @@ process.env.ARI_WEBHOOK_SECRET = "isolated-test-only";
 await POST(new Request("https://example.test/unused", { method: "POST" }));
 mock.module("@/lib/ari", () => ariMock);
 
-function submit(projectId: string) {
+function submit(projectId: string, confirmed = true) {
   const form = new FormData();
   form.set("projectId", projectId);
+  if (confirmed) form.set("confirmUnjournaled", "yes");
   return submitProjectAction(undefined, form);
 }
 function event(eventName: string, deliveryId: string, externalId = "s1", review: Row = {}) {
@@ -182,7 +199,7 @@ function seed(overrides: Row = {}) {
     hackatimeHours: 2, hackatimeSourceUid: "ht-maker", hackatimeSourceProjects: ["source-1"], hackatimeSourceStartDate: "2026-09-01", ariSubmissionId: null, ...overrides });
 }
 beforeEach(() => {
-  submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve(); audits = [];
+  submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve(); audits = []; journalEntries = [];
   projects = Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, userId: "maker", title: `Project ${i + 1}`, description: "Fixture", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", hackatimeProjects: [`source-${i + 1}`], thumbnailUrl: "https://example.test/image" }));
 });
 
@@ -215,6 +232,26 @@ describe("submission accounting (isolated)", () => {
     projects[1]!.hackatimeProjects = ["source-2"];
     expect((await submit("p2"))?.error).toBeUndefined();
     expect(submissions).toHaveLength(2);
+  });
+  test("tracked time with no journal entry warns instead of submitting", async () => {
+    const result = await submit("p1", false);
+    expect(result?.code).toBe("unjournaled-time");
+    expect(result?.journaledSeconds).toBe(0);
+    expect(result?.unjournaledSeconds).toBe(7200);
+    expect(submissions).toHaveLength(0);
+  });
+  test("a confirmed submit records journaled time only and leaves the rest unclaimed", async () => {
+    const result = await submit("p1", true);
+    expect(result?.error).toBeUndefined();
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]!.hackatimeHours).toBe(0);
+  });
+  test("a fully journaled total submits without warning", async () => {
+    journalEntries.push({ userId: "maker", projectId: "p1", capturedSeconds: 7200 });
+    const result = await submit("p1", false);
+    expect(result?.error).toBeUndefined();
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]!.hackatimeHours).toBe(2);
   });
   test("editing a project cannot release an accepted source snapshot", async () => {
     seed({ status: "ACCEPTED", creditsAwarded: 20 });

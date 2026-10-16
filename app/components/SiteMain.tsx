@@ -9,13 +9,15 @@ export default function SiteMain({
 }) {
   const pathname = usePathname() ?? "";
   const isLanding = pathname === "/";
+  const isChromeless =
+    isLanding || pathname === "/welcome" || pathname.startsWith("/welcome/");
   return (
     <main
       id="main-content"
       className={
-        isLanding
+        isChromeless
           ? "flex-1 scroll-mt-14"
-          : "flex-1 scroll-mt-14 pt-[var(--site-header-h,48px)]"
+          : "flex-1 scroll-mt-14 pt-[var(--site-header-h,80px)]"
       }
     >
       {children}

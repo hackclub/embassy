@@ -84,10 +84,6 @@ model User {
   hackatimeTokenEncrypted String?
   hackatimeGithubUsername String?
 
-  lapseUid            String?   @unique
-  lapseLinkedAt       DateTime?
-  lapseTokenEncrypted String?
-
   creditsBalance Int @default(0)
 
   firstName           String?
@@ -454,6 +450,11 @@ model Submission {
   ariTechnicalFeatures  String?
   ariHackatimeProjects  String?
 
+  ariFraudVerdict   String?
+  ariFraudTrustScore Float?
+  ariFraudChecks    Json?
+  ariFraudCheckedAt DateTime?
+
   unifiedAirtableRecordId String?
   unifiedError            String?
   unifiedSentAt           DateTime?
@@ -473,6 +474,7 @@ model Submission {
   @@index([userId])
   @@index([orgId])
   @@index([projectId])
+  @@index([ariFraudVerdict])
   @@index([hackatimeSourceUid])
   @@index([hackatimeSourceProjects], type: Gin)
   @@index([userId, status])
@@ -501,6 +503,8 @@ model Project {
   demoUrl          String?
   hackatimeProjects String[] @default([])
   hackatimeClaims  ProjectHackatimeClaim[]
+  unclaimedSeconds Int      @default(0)
+  track           String   @default("software")
   aiDeclaration    String?
   thumbnailUrl     String?
 
@@ -560,9 +564,7 @@ model JournalEntry {
   entryDate DateTime
   projectId String?
   imageUrls String[] @default([])
-  lapseIds String[] @default([])
   capturedSeconds Int?
-  lapseEvidence Json?
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
 

@@ -8,6 +8,9 @@
   grid-template-columns: minmax(0, 1fr) 76px;
   min-width: 0;
   color: var(--ticket-text);
+  /* A drag across the card selected its text, and the selection highlight read
+     as a coloured border. The whole card is a button, so text is not the point. */
+  user-select: none;
   isolation: isolate;
 }
 .boarding-main {
@@ -74,22 +77,12 @@
   overflow-wrap: anywhere;
 }
 .boarding-tracked {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
   margin-top: 10px;
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.8125rem;
-  line-height: 1.5;
-}
-.boarding-tracked-time {
   font-weight: 700;
+  line-height: 1.5;
   color: var(--ticket-text);
-}
-.boarding-tracked-label {
-  font-weight: 400;
-  color: var(--ticket-muted);
 }
 
 .boarding-submitted {
@@ -265,7 +258,9 @@
       100% 51% no-repeat;
   color: var(--ticket-text);
   transform-origin: bottom left;
-  transition: transform 180ms ease-out, filter 180ms ease-out, opacity 180ms ease-out;
+  transition: transform var(--motion-small) var(--motion-ease-out),
+    filter var(--motion-small) var(--motion-ease-out),
+    opacity var(--motion-small) var(--motion-ease-out);
 }
 .boarding-stub[data-cutting="true"] .boarding-stub-paper {
   transform: none;
@@ -284,10 +279,6 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-/* A submitted project whose forward to Ari failed keeps its stub, because the stub is
-   the part of the ticket that gets torn off to send it. Still attached, still
-   perforated, and stamped in the alert colour rather than the ink, because the tear
-   never happened. `data-locked` keeps the seam visible but not draggable. */
 .boarding-stub-settled {
   justify-content: center;
   gap: 18px;
@@ -344,7 +335,7 @@
   transform: rotate(90deg);
 }
 .boarding-stub[data-torn="true"] .boarding-stub-paper {
-  animation: boarding-stub-detach 420ms cubic-bezier(0.4, 0, 0.8, 0.5) forwards;
+  animation: boarding-stub-detach var(--motion-large) cubic-bezier(0.4, 0, 0.8, 0.5) forwards;
   pointer-events: none;
 }
 @keyframes boarding-stub-detach {
@@ -386,6 +377,19 @@
 }
 .boarding-badge {
   border-radius: 4px;
+}
+/* Rejected outcome: solid red fill, not the Badge destructive wash. Unlayered,
+   so it deterministically beats the variant utilities — the class merge engine
+   only knows default-palette colors and keeps both, leaving the winner to
+   stylesheet order. Tokens flip together, so dark mode stays legible. */
+.boarding-badge--rejected {
+  background-color: var(--govuk-red);
+  border-color: var(--govuk-red);
+  color: var(--govuk-white);
+}
+.boarding-badge--rejected:hover {
+  background-color: var(--govuk-red-dark);
+  border-color: var(--govuk-red-dark);
 }
 .boarding-review {
   display: flex;

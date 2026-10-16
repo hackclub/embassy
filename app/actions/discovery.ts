@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { unstable_update } from "@/auth";
 import { getCurrentUserWithRole } from "@/lib/org";
 import {
   DISCOVERY_DETAIL_MAX_LENGTH,
@@ -47,5 +48,9 @@ export async function saveDiscoveryAction(
         parsed.data.source === "other" ? (parsed.data.detail ?? null) : null,
     },
   });
+  try {
+    await unstable_update({});
+  } catch {
+  }
   return { ok: "Saved." };
 }

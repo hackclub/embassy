@@ -30,6 +30,30 @@ regexes = [
   # dev compose creds (user matches the docker-compose service); written as a
   # pattern so this file never contains a credential-shaped string
   "postgresql://whoami:[^@\\s]+@(localhost|whoami-postgres)",
+  # docker-compose.yml documents the stack's two roles against the `postgres`
+  # service. Both lines are commented out and both credentials are the compose
+  # defaults; only the user prefix and the host are pinned, never the password.
+  "postgresql://whoami_(migrator|app):[^@\\s]+@postgres:5432/",
+  # Loopback DATABASE_URLs in the audit and retention tests. Fixed usernames and
+  # a loopback host, so nothing here can address a real database whatever the
+  # password turns out to be.
+  "postgresql://audit:[^@\\s]+@127\\.0\\.0\\.1:",
+  "postgresql://unused:[^@\\s]+@127\\.0\\.0\\.1:",
+  # The rest of the env fixture in lib/env.test.ts: shaped like real secrets
+  # because the validators under test only inspect shape. Neither is a
+  # credential - the AUTH_SECRET literal is base64 for
+  # "test-fixture-secret-not-a-real-key-32b", and the Loops key reads as one.
+  # Allowed by value, since the value is the only thing that makes them safe.
+  "dGVzdC1maXh0dXJlLXNlY3JldC1ub3QtYS1yZWFsLWtleS0zMmI=",
+  "loops-api-key-9f8a2c1e7b4d6a0c3e5f",
+  # infra/BOOTSTRAP.md and the prebuilt-services plan document how to stand the
+  # stack up by hand. Every password in those strings is a compose variable or a
+  # placeholder word, so they describe the shape of a URL rather than carry a
+  # credential. Allowed by password, not by file, so a real one in these same
+  # documents would still be caught.
+  "postgresql://whoami:\\$\\{POSTGRES_PASSWORD",
+  "postgresql://whoami:STRONGPASS(?:WORD)?@127\\.0\\.0\\.1",
+  "postgresql://glitchtip:GPASS(?:WORD)?@",
 ]
 
 [[rules]]
@@ -67,7 +91,7 @@ tags = ["secret", "encryption"]
 [[rules]]
 id = "api-key"
 description = "Generic API key pattern"
-regex = '''(?i)(api[_-]?key|apikey)\s*[=:]\s*["']?[a-zA-Z0-9+/=_-]{20,}["']?'''
+regex = '''(?i)(?:api[_-]?key|apikey)\s*[=:]\s*["']?[a-zA-Z0-9+/=_-]{20,}["']?'''
 tags = ["secret", "api-key"]
 
 [[rules]]

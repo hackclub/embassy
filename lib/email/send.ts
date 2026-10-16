@@ -45,6 +45,19 @@ export async function sendEmail(opts: {
   html: string;
   text: string;
 }): Promise<{ ok: boolean; deliveryId?: string; error?: string }> {
+  if (opts.orderId) {
+    const existing = await prisma.emailDelivery.findFirst({
+      where: { orderId: opts.orderId, eventType: opts.eventType },
+      select: { id: true },
+    });
+    if (existing) {
+      logger.warn(
+        { orderId: opts.orderId, eventType: opts.eventType },
+        "email_duplicate_suppressed",
+      );
+      return { ok: true, deliveryId: existing.id };
+    }
+  }
   try {
     await getProvider().send({
       to: opts.recipientEmail,

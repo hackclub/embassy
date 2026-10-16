@@ -1,13 +1,23 @@
 import { prisma } from "@/lib/prisma";
-import { lapseLinksFromJournals } from "@/lib/lapse-links";
 import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { fetchWithTimeout } from "@/lib/http";
 import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
 import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
 import { splitPreferredName } from "@/lib/split-preferred-name";
+import { isPubliclyRoutableHost } from "@/lib/public-host";
 
-const OPS_TABLE_ID = process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "tblIZnsWz1Tj07Nnv";
+function opsTableId(): string {
+  const id = (process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "").trim();
+  if (!id) {
+    throw new Error(
+      "UNIFIED_SUBMISSIONS_TABLE_ID is not set. The Unified push carries name, email, date of birth " +
+        "and full postal address, so the destination table must be named explicitly rather than " +
+        "defaulted. Set it in .env or turn FEATURE_UNIFIED off.",
+    );
+  }
+  return id;
+}
 
 function flagOn(value: string | undefined): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
@@ -83,29 +93,7 @@ export function checkProjectUrl(
   return { ok: true, url: parsed.toString() };
 }
 
-export function isPubliclyRoutableHost(host: string): boolean {
-  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
-  if (h === "localhost" || h.endsWith(".localhost")) return false;
-  if (h === "::1" || h === "::" || h === "0.0.0.0") return false;
-  if (/^f[cd][0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h)) return false;
-  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return false;
-
-  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const a = Number(v4[1]);
-    const b = Number(v4[2]);
-    if (a === 10 || a === 127 || a === 0) return false;
-    if (a === 172 && b >= 16 && b <= 31) return false;
-    if (a === 192 && b === 168) return false;
-    if (a === 169 && b === 254) return false;
-    if (a === 192 && b === 0) return false;
-    if (a === 198 && (b === 18 || b === 19)) return false;
-    if (a >= 224) return false;
-    return true;
-  }
-  return h.includes(".");
-}
-
+export { isPubliclyRoutableHost };
 const STILL_IMAGE_EXTENSIONS = new Set([
   "webp",
   "png",
@@ -241,7 +229,6 @@ export interface UnifiedFinalInput {
   hackatimeRanges: HackatimeRanges | null;
   reviewerHackatimeProjects: string | null;
   technicalFeatures: string | null;
-  lapseLinks: string[];
   doubleDipYsws: string | null;
   doubleDipMatchedOn: string | null;
   yswsEligible: boolean | null;
@@ -346,7 +333,7 @@ export async function checkCodeUrlPublic(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const res = await fetch(target, {
+    const res = await fetchWithTimeout(target, {
       method: isGitHub ? "GET" : "HEAD",
       redirect: "follow",
       signal: controller.signal,
@@ -505,10 +492,6 @@ export function buildUnifiedFields(
   if (!isBlank(input.technicalFeatures)) {
     fields["Justification - Specific Technical Features"] = input.technicalFeatures!.trim();
   }
-  if (input.lapseLinks.length > 0) {
-    fields["Justification - Lapse Links, comma-separated"] =
-      input.lapseLinks.join(", ");
-  }
   if (!isBlank(input.githubUsername)) {
     fields["GitHub Username"] = input.githubUsername;
   }
@@ -600,11 +583,6 @@ export async function pushFinalSubmission(
           thumbnailUrl: true,
           doubleDipYsws: true,
           doubleDipMatchedOn: true,
-          journalEntries: {
-            orderBy: { entryDate: "asc" },
-            take: 200,
-            select: { lapseEvidence: true },
-          },
         },
       },
     },
@@ -649,7 +627,7 @@ export async function pushFinalSubmission(
     try {
       const rec = await airtableRequest(
         "GET",
-        `${OPS_TABLE_ID}/${submission.unifiedAirtableRecordId}`,
+        `${opsTableId()}/${submission.unifiedAirtableRecordId}`,
       );
       const value = rec?.fields?.["Optional - Override Age Justification"];
       return typeof value === "string" && value.trim() ? value : null;
@@ -719,7 +697,6 @@ export async function pushFinalSubmission(
     hackatimeRanges,
     reviewerHackatimeProjects: submission.ariHackatimeProjects,
     technicalFeatures: submission.ariTechnicalFeatures,
-    lapseLinks: lapseLinksFromJournals(submission.project?.journalEntries ?? []),
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
     yswsEligible: submission.user.yswsEligible,
@@ -737,7 +714,7 @@ export async function pushFinalSubmission(
       });
       if (seeded.ok) {
         try {
-          const created = await airtableRequest("POST", OPS_TABLE_ID, {
+          const created = await airtableRequest("POST", opsTableId(), {
             records: [{ fields: seeded.fields }],
           });
           const newId = created.records?.[0]?.id ?? null;
@@ -787,12 +764,12 @@ export async function pushFinalSubmission(
     let recordId = current?.unifiedAirtableRecordId ?? null;
     let updated = false;
     if (recordId) {
-      await airtableRequest("PATCH", OPS_TABLE_ID, {
+      await airtableRequest("PATCH", opsTableId(), {
         records: [{ id: recordId, fields: built.fields }],
       });
       updated = true;
     } else {
-      const created = await airtableRequest("POST", OPS_TABLE_ID, {
+      const created = await airtableRequest("POST", opsTableId(), {
         records: [{ fields: built.fields }],
       });
       recordId = created.records?.[0]?.id ?? null;

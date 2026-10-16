@@ -647,6 +647,6 @@ about PII, so read it before you merge the two.
 `docs/LIB-SUBDIRS.md` says `SCRUB_STATES` is written twice as string literals and
 "there is no test that would catch a drift". Both halves of that are now false.
 It also calls `retention.ts` "the only code in the repo that deletes things
-permanently", which is not right: `lib/hackatime.ts` and `lib/lapse.ts` delete
-`Account` rows on provider disconnect and `raffle.service.ts` discards
+permanently", which is not right: `lib/hackatime.ts` deletes `Account` rows on
+provider disconnect and `raffle.service.ts` discards
 unpublished draws.

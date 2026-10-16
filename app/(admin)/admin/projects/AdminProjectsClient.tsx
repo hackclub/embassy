@@ -52,6 +52,8 @@ export type AdminProjectRow = {
     ariSendError: string | null;
     creditsAwarded: number | null;
     hackatimeHours: number | null;
+    fraudVerdict: string | null;
+    fraudTrustScore: number | null;
     createdAt: string;
   } | null;
 };
@@ -196,6 +198,17 @@ function SubmissionSummary({
       {ariError && (
         <p role="alert" className="max-w-xs text-right text-xs text-destructive">
           {ariError.label}: {ariError.detail}
+        </p>
+      )}
+      {/* A fraud failure is an outstanding decision, not a settled one, so it
+          stays visible whether or not the credits were already paid. */}
+      {submission.fraudVerdict === "failed" && (
+        <p role="alert" className="max-w-xs text-right text-xs text-destructive">
+          <strong className="font-medium">Fraud check failed</strong>{" "}
+          {submission.fraudTrustScore === null
+            ? "with no trust score reported."
+            : `(trust ${submission.fraudTrustScore}).`}{" "}
+          Open the project for the per-identity breakdown.
         </p>
       )}
     </>

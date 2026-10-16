@@ -20,7 +20,7 @@ export interface MirrorTableConfig {
 }
 
 const PII_COLUMNS: Record<string, string[]> = {
-  Users: ["email", "displayName", "image", "slackId", "hcaId", "hackatimeUid", "lapseUid"],
+  Users: ["email", "displayName", "image", "slackId", "hcaId", "hackatimeUid"],
   Orders: ["recipientName", "recipientEmail"],
   "Shop Orders": ["user"],
   Submissions: ["user", "noteForReviewer", "reviewedBy", "hackatimeUid", "hackatimeProjects"],
@@ -95,8 +95,6 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
       { name: "hcaId", type: "string" },
       { name: "hackatimeUid", type: "string" },
       { name: "hackatimeLinkedAt", type: "datetime" },
-      { name: "lapseUid", type: "string" },
-      { name: "lapseLinkedAt", type: "datetime" },
       { name: "image", type: "string" },
       { name: "creditsBalance", type: "number" },
       { name: "emailVerified", type: "boolean" },
@@ -105,7 +103,7 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
     ],
     rows: async () => {
       const users = await prisma.user.findMany({
-        select: { id: true, displayName: true, email: true, verificationStatus: true, yswsEligible: true, role: true, slackId: true, hcaId: true, hackatimeUid: true, hackatimeLinkedAt: true, lapseUid: true, lapseLinkedAt: true, image: true, creditsBalance: true, emailVerified: true, createdAt: true, updatedAt: true },
+        select: { id: true, displayName: true, email: true, verificationStatus: true, yswsEligible: true, role: true, slackId: true, hcaId: true, hackatimeUid: true, hackatimeLinkedAt: true, image: true, creditsBalance: true, emailVerified: true, createdAt: true, updatedAt: true },
       });
       return users.map((u) => ({
         id: u.id,
@@ -118,8 +116,6 @@ export const MIRROR_TABLES: MirrorTableConfig[] = [
         hcaId: u.hcaId ?? null,
         hackatimeUid: u.hackatimeUid ?? null,
         hackatimeLinkedAt: iso(u.hackatimeLinkedAt),
-        lapseUid: u.lapseUid ?? null,
-        lapseLinkedAt: iso(u.lapseLinkedAt),
         image: u.image ?? null,
         creditsBalance: u.creditsBalance,
         emailVerified: u.emailVerified !== null,

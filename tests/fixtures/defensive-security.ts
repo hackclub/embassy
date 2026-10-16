@@ -64,7 +64,7 @@ if (mode === "retention") {
   await import("../../instrumentation-client");
   expect(configs).toHaveLength(2);
   for (const config of configs) {
-    expect(config.sendDefaultPii).toBe(false);
+    expect(config.dataCollection).toMatchObject({ userInfo: false });
     for (const hook of ["beforeSend", "beforeSendTransaction", "beforeBreadcrumb", "beforeSendSpan"]) {
       expect(typeof config[hook]).toBe("function");
       const result = (config[hook] as Hook)({

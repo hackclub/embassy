@@ -2,39 +2,31 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
+import MakerTour from "./MakerTour";
 import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
 
-import { toProjectCardData, attachGithubMeta, attachHackatimeStats } from "./projectData";
+import {
+  toProjectCardData,
+  attachGithubMeta,
+} from "./projectData";
 import MessageEnvelope from "./MessageEnvelope";
+import ShipProjectPanel from "./ShipProjectPanel";
 import { collectAllNotices } from "./noticeModel";
-
-function lapseNotice(status: string): string {
-  switch (status) {
-    case "denied":
-      return "You cancelled the Lapse connection. Nothing was changed.";
-    case "state_mismatch":
-      return "That Lapse link expired before it finished. Try connecting again.";
-    case "token_error":
-      return "Lapse didn't complete the sign-in. Try connecting again.";
-    case "already_linked":
-      return "That Lapse account is already linked to another maker.";
-    case "unconfigured":
-      return "Lapse linking is not set up in this environment yet. The keys are still placeholders.";
-    default:
-      return "Try connecting Lapse again.";
-  }
-}
+import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
+import { submissionsOpen } from "@/lib/submissions-open";
 
 export default async function MeHome({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string; lapse?: string }>;
+  searchParams: Promise<{ hackatime?: string; created?: string; ship?: string; tour?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime, lapse } = await searchParams;
+  const { hackatime, created, ship, tour } = await searchParams;
+  const showShip = Boolean(ship) || hackatime === "linked";
+  const linkBanner = hackatime === "unlinked" ? undefined : hackatimeLinkBanner(hackatime);
 
   const [dbUser, projects] = await Promise.all([
     prisma.user.findUnique({
@@ -47,7 +39,13 @@ export default async function MeHome({
       include: {
         journalEntries: {
           orderBy: { entryDate: "desc" },
-          select: { id: true, title: true, content: true, entryDate: true, lapseIds: true, lapseEvidence: true },
+          select: {
+            id: true,
+            title: true,
+            content: true,
+            entryDate: true,
+            capturedSeconds: true,
+          },
         },
         submissions: {
           orderBy: { createdAt: "desc" },
@@ -66,16 +64,15 @@ export default async function MeHome({
     }),
   ]);
   const projectCount = projects.length;
+  const journalCount = projects.reduce((sum, p) => sum + p.journalEntries.length, 0);
 
   const cardData = projects.map(toProjectCardData);
-  const [withGithub, withHackatime] = await Promise.all([
+  const [withGithub] = await Promise.all([
     attachGithubMeta(cardData),
-    attachHackatimeStats(cardData, user.id),
   ]);
   const projectCards = cardData.map((base, i) => ({
     ...base,
     ...withGithub[i],
-    ...withHackatime[i],
   }));
 
   const selfName = dbUser?.displayName ?? dbUser?.name ?? null;
@@ -89,48 +86,20 @@ export default async function MeHome({
         <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-govuk-black sm:text-5xl lg:text-6xl">
           {pickGreeting(new Date(), firstName)}
         </h1>
-        <MessageEnvelope groups={noticeGroups} />
       </header>
 
       <MeTabs tone="cream" />
 
-      {lapse === "linked" && (
+      {linkBanner && (
         <div
-          className="mb-6 border-l-4 border-govuk-green bg-govuk-grey-1 px-4 py-3"
-          role="alert"
+          className={`govuk-notification-banner govuk-notification-banner--${linkBanner.variant}`}
+          role="status"
         >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-green">
-            Lapse linked
-          </p>
-          <p className="text-sm text-govuk-black">
-            Your timelapses are ready to attach to journals.
-          </p>
+          <p className="text-base font-bold text-govuk-black">{linkBanner.title}</p>
+          <p className="mt-1 text-sm text-govuk-black">{linkBanner.text}</p>
         </div>
       )}
-      {lapse === "unlinked" && (
-        <div
-          className="mb-6 border-l-4 border-govuk-red bg-govuk-grey-1 px-4 py-3"
-          role="alert"
-        >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-red">
-            Lapse unlinked
-          </p>
-          <p className="text-sm text-govuk-black">
-            Your Lapse account has been disconnected.
-          </p>
-        </div>
-      )}
-      {lapse && lapse !== "linked" && lapse !== "unlinked" && (
-        <div
-          className="mb-6 border-l-4 border-govuk-red bg-govuk-grey-1 px-4 py-3"
-          role="alert"
-        >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-red">
-            Lapse not connected
-          </p>
-          <p className="text-sm text-govuk-black">{lapseNotice(lapse)}</p>
-        </div>
-      )}
+
       {hackatime === "unlinked" && (
         <div
           className="mb-6 border-l-4 border-govuk-red bg-govuk-grey-1 px-4 py-3"
@@ -145,30 +114,40 @@ export default async function MeHome({
         </div>
       )}
 
+      {showShip && <ShipProjectPanel />}
+
+      {process.env.NEXT_PUBLIC_MAKER_TOUR === "true" && (
+        <MakerTour
+          projectCount={projectCount}
+          journalCount={journalCount}
+          firstProjectId={projects[0]?.id ?? null}
+          autoStart={projectCount === 0 || journalCount === 0}
+          forceStart={tour === "1"}
+        />
+      )}
+
+      {!showShip && (
       <section aria-label="Your projects" className="relative mt-2">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <h2 className="font-pixel-hackers text-3xl leading-none text-govuk-black sm:text-4xl">
             Your projects
           </h2>
           <div className="me-primary-actions flex flex-wrap items-center gap-3">
+            <MessageEnvelope groups={noticeGroups} />
             <NewProjectButton />
           </div>
         </div>
         <div>
-          {projectCount === 0 ? null : (
+          {projectCount > 0 && (
             <div className="grid min-w-0 gap-5 lg:grid-cols-2">
               {projectCards.map((project) => (
-                <ProjectCard key={project.id} project={project} />
+                <ProjectCard key={project.id} project={project} justCreated={created === project.id} submissionsOpen={submissionsOpen()} />
               ))}
             </div>
           )}
         </div>
       </section>
-
-      <div className="mt-14">
-        <div className="min-w-0">
-        </div>
-      </div>
+      )}
     </>
   );
 }

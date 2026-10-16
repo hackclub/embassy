@@ -8,6 +8,31 @@
 :root {
   color-scheme: light;
 
+  /* Motion. Four steps and three curves, so that a duration picked for a
+     hover reads differently from one picked for a dialog opening without
+     anyone having to remember which of 0.15s/0.18s/0.2s/0.22s/0.3s was which.
+     Duration says how far the eye travels; easing says who is in a hurry. */
+  --motion-micro: 90ms;   /* press feedback, anything that must feel instant */
+  --motion-small: 160ms;  /* hover, colour, most one-property changes */
+  --motion-medium: 240ms; /* dropdowns, popovers, tabs, toasts */
+  --motion-large: 320ms;  /* dialogs, drawers, anything that covers the page */
+  --motion-exit: 200ms;   /* exits run at ~60% of the enter they undo */
+
+  /* Asymmetric: accelerate hard out of rest, decelerate long into it. An
+     exit that decelerates reads as reluctance, so exits use the same curves
+     but shorter. */
+  --motion-ease-in: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-out: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  /* Emphasis only: a 3.8% overshoot that settles once, sampled from the same
+     damped-spring ODE MeTabs uses for its tab bar (zeta 0.72, omega 11). For
+     the thing that moved being the point of the motion, not for decoration. */
+  --motion-ease-spring: linear(
+    0, 0.1154, 0.348, 0.5863, 0.7787, 0.911, 0.9891,
+    1.0268, 1.0385, 1.0361, 1.0277, 1.0184, 1.0105, 1.0049,
+    1.0014, 0.9997, 0.999, 0.999, 0.9993, 0.9997, 1
+  );
+
   /* GOV.UK */
   --govuk-black: #0b0c0c;
   --govuk-white: #ffffff;
@@ -22,7 +47,7 @@
   --govuk-grey-2: #cecece;
   --govuk-grey-4: #484949;
   --govuk-border: #cecece;
-  --govuk-focus: #ffdd00;
+  --govuk-focus: #006b3f;
 
   /* Ink for text that sits ON a filled accent (the yellow focus fill, a green
      or red pill). Deliberately outside the dark override: the yellow, green
@@ -118,6 +143,20 @@
 }
 
 @theme inline {
+  /* Maps the motion tokens above onto Tailwind's namespace, so `duration-small`
+     and `ease-out` resolve to the same values as the hand-written CSS. The
+     raw tokens carry a --motion- prefix because Tailwind's own theme already
+     owns --ease-in and --ease-out, and a same-named entry here would just
+     point at itself. */
+  --transition-duration-micro: var(--motion-micro);
+  --transition-duration-small: var(--motion-small);
+  --transition-duration-medium: var(--motion-medium);
+  --transition-duration-large: var(--motion-large);
+  --ease-in: var(--motion-ease-in);
+  --ease-out: var(--motion-ease-out);
+  --ease-standard: var(--motion-ease-standard);
+  --ease-spring: var(--motion-ease-spring);
+
   --color-govuk-black: var(--govuk-black);
   --color-govuk-white: var(--govuk-white);
   --color-govuk-blue: var(--govuk-blue);
@@ -306,10 +345,10 @@ html {
 }
 
 ::selection {
-  background: var(--govuk-yellow);
-  /* Dark ink on yellow in both themes: yellow is the one fill that does not
-     move, so it does not get to use the flipping ink token. */
-  color: var(--govuk-accent-ink);
+  background: var(--govuk-green);
+  /* Both tokens flip together, so contrast holds in both themes: white on
+     #006b3f is 6.61:1, and the dark sheet ink on #2f9e6b is 5.81:1. */
+  color: var(--govuk-white);
 }
 
 /* ---- Zarathustra ---- */
@@ -336,7 +375,7 @@ html {
   font-size: 1.25rem;
   padding: 0.6rem 1.5rem 0.4rem;
   box-shadow: 0 4px 0 var(--govuk-black);
-  transition: background 0.15s ease;
+  transition: background var(--motion-small) var(--motion-ease-standard);
 }
 .start-now:hover {
   background: #ffeb33;
@@ -765,7 +804,7 @@ details summary::marker {
   }
 }
 .fade-in {
-  animation: fadeInUp 0.4s ease-out both;
+  animation: fadeInUp var(--motion-medium) var(--motion-ease-out) both;
 }
 
 /* ---- Section divider ---- */
@@ -793,7 +832,7 @@ details summary::marker {
   padding: 0.75rem 1rem;
   margin: 0 -1rem;
   border-radius: 0;
-  transition: background 0.15s ease;
+  transition: background var(--motion-small) var(--motion-ease-standard);
   cursor: pointer;
   list-style: none;
 }
@@ -818,7 +857,7 @@ details summary::marker {
   font-weight: 700;
   font-size: 1.125rem;
   color: var(--govuk-blue);
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-small) var(--motion-ease-standard);
 }
 details[open] > summary .faq-indicator {
   transform: rotate(45deg);
@@ -836,7 +875,7 @@ details[open] > summary .faq-indicator {
   }
 }
 details[open] .faq-answer {
-  animation: faqReveal 0.25s ease-out both;
+  animation: faqReveal var(--motion-small) var(--motion-ease-out) both;
 }
 @media (prefers-reduced-motion: reduce) {
   details[open] .faq-answer {
@@ -861,7 +900,7 @@ details[open] .faq-answer {
   border: none;
   cursor: pointer;
   text-decoration: none;
-  transition: background 0.15s ease;
+  transition: background var(--motion-small) var(--motion-ease-standard);
 }
 .govuk-button:hover {
   background: var(--govuk-green-dark);
@@ -1012,6 +1051,11 @@ details[open] .faq-answer {
 /* ---- /me game aesthetic ---- */
 
 /* Markdown rendering for /me journal entries */
+.journal-markdown {
+  /* Long unbroken strings (URLs, hashes) wrap to the next line instead of
+     blowing out the column. Code blocks keep their own horizontal scroll. */
+  overflow-wrap: anywhere;
+}
 .journal-markdown h1,
 .journal-markdown h2 {
   font-size: 1.25rem;
@@ -1139,7 +1183,7 @@ details[open] .faq-answer {
     0 10px 14px rgba(0, 0, 0, 0.18);
   cursor: pointer;
   text-decoration: none;
-  transition: transform 0.1s ease;
+  transition: transform var(--motion-micro) var(--motion-ease-standard);
 }
 .btn-game:hover {
   background: var(--govuk-green-dark);
@@ -1192,7 +1236,7 @@ details[open] .faq-answer {
   justify-content: center;
   z-index: 100;
   padding: 1rem;
-  animation: popup-backdrop-in 0.18s ease-out;
+  animation: popup-backdrop-in var(--motion-small) var(--motion-ease-out);
 }
 .game-popup {
   background: #ffffff;
@@ -1205,7 +1249,7 @@ details[open] .faq-answer {
   scrollbar-width: none;
   padding: 1.5rem;
   box-shadow: 0 10px 0 0 rgba(0, 0, 0, 0.12);
-  animation: popup-in 0.2s ease-out;
+  animation: popup-in var(--motion-medium) var(--motion-ease-out);
 }
 @keyframes popup-backdrop-in {
   from {
@@ -1361,7 +1405,7 @@ details[open] .faq-answer {
 
 /* GOV.UK-at-rest tabs for /me: plain blue links with no boxes or rules;
    the underline appears only on hover/focus (with the pixel wash), the
-   active page keeps a heavier black bar. Rest-state palette is pure
+   active page keeps a heavier gray bar. Rest-state palette is pure
    GOV.UK: black text, #1d70b8 links, yellow focus. */
 .me-tabs .pix-tab {
   --pixel-color: rgba(0, 0, 0, 0.06);
@@ -1383,8 +1427,8 @@ details[open] .faq-answer {
      active state moves. */
   border-bottom: 0.375rem solid transparent;
   transition:
-    color 0.15s ease,
-    border-color 0.15s ease;
+    color var(--motion-small) var(--motion-ease-standard),
+    border-color var(--motion-small) var(--motion-ease-standard);
 }
 .me-tabs .pix-tab:hover,
 .me-tabs .pix-tab:focus-visible {
@@ -1424,18 +1468,18 @@ details[open] .faq-answer {
   background:
     repeating-linear-gradient(
         to right,
-        var(--govuk-black) 0 6px,
+        var(--govuk-grey-4) 0 6px,
         transparent 6px 8px
       )
       no-repeat top / 100% 2px,
-    var(--govuk-black);
+    var(--govuk-grey-4);
   /* Duration only: the timing function is a spring supplied per-move from
      MeTabs, so it can overshoot. `width` keeps the plain curve: the bar only
      changes width between tabs of different label lengths and overshooting that
      would look like a wobble rather than a settle. */
   transition:
-    transform 0.42s cubic-bezier(0.4, 0, 0.2, 1),
-    width 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+    transform var(--motion-large) cubic-bezier(0.4, 0, 0.2, 1),
+    width var(--motion-large) cubic-bezier(0.4, 0, 0.2, 1);
 }
 /* Until the first measured position has been painted there is nothing to travel
    from, so the transition stays off; otherwise a cold load slides the marker in
@@ -1455,9 +1499,9 @@ details[open] .faq-answer {
   width: 4px;
   z-index: 0;
   pointer-events: none;
-  background: var(--govuk-black);
+  background: var(--govuk-grey-4);
   opacity: 0;
-  animation: me-tab-trail 300ms steps(4, end) forwards;
+  animation: me-tab-trail var(--motion-medium) steps(4, end) forwards;
 }
 @keyframes me-tab-trail {
   0% {
@@ -1618,7 +1662,7 @@ details[open] .faq-answer {
   overflow-y: auto;
   padding: 24px;
   scrollbar-width: thin;
-  animation: popup-in 0.2s ease-out;
+  animation: popup-in var(--motion-medium) var(--motion-ease-out);
 }
 .gl-modal--wide {
   max-width: 48rem;
@@ -1927,8 +1971,8 @@ details[open] .faq-answer {
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--motion-small) var(--motion-ease-standard),
+    color var(--motion-small) var(--motion-ease-standard);
 }
 .gl-close:hover {
   background: rgba(255, 251, 241, 0.08);
@@ -1971,8 +2015,8 @@ details[open] .faq-answer {
   font-size: 0.9375rem;
   line-height: 1.5;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--motion-small) var(--motion-ease-standard),
+    box-shadow var(--motion-small) var(--motion-ease-standard);
 }
 .gl-textarea {
   font-family: var(--font-inconsolata), monospace;
@@ -2073,7 +2117,7 @@ details[open] .faq-answer {
   font-weight: 500;
   line-height: 1.2;
   cursor: pointer;
-  transition: filter 0.15s ease;
+  transition: filter var(--motion-small) var(--motion-ease-standard);
 }
 .gl-btn-primary:hover {
   filter: brightness(1.08);
@@ -2106,9 +2150,9 @@ details[open] .faq-answer {
   cursor: pointer;
   text-decoration: none;
   transition:
-    border-color 0.15s ease,
-    color 0.15s ease,
-    background-color 0.15s ease;
+    border-color var(--motion-small) var(--motion-ease-standard),
+    color var(--motion-small) var(--motion-ease-standard),
+    background-color var(--motion-small) var(--motion-ease-standard);
 }
 .gl-btn-ghost:hover {
   color: rgba(255, 251, 241, 0.95);
@@ -2139,8 +2183,8 @@ details[open] .faq-answer {
   cursor: pointer;
   text-decoration: none;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+    background-color var(--motion-small) var(--motion-ease-standard),
+    border-color var(--motion-small) var(--motion-ease-standard);
 }
 .gl-btn-danger:hover {
   background: rgba(255, 90, 90, 0.08);
@@ -2170,7 +2214,7 @@ details[open] .faq-answer {
   line-height: 1.2;
   cursor: pointer;
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition: color var(--motion-small) var(--motion-ease-standard);
 }
 .gl-btn-quiet:hover {
   color: rgba(255, 251, 241, 0.9);
@@ -2214,8 +2258,8 @@ details[open] .faq-answer {
   text-decoration: none;
   white-space: nowrap;
   transition:
-    color 0.15s ease,
-    background 0.15s ease;
+    color var(--motion-small) var(--motion-ease-standard),
+    background var(--motion-small) var(--motion-ease-standard);
 }
 .pix-tab:hover {
   color: var(--color-pix-ink);
@@ -2322,8 +2366,8 @@ body.menu-open .header-glider {
   background-color: currentColor;
   border-radius: 0px;
   transition:
-    transform 0.3s ease,
-    opacity 0.3s ease;
+    transform var(--motion-medium) var(--motion-ease-standard),
+    opacity var(--motion-medium) var(--motion-ease-standard);
 }
 .mobile-menu-btn[aria-expanded="true"] .mobile-menu-btn__line:nth-child(1) {
   transform: translateY(12px) rotate(45deg);
@@ -2343,8 +2387,8 @@ body.menu-open .mobile-menu-btn {
   visibility: hidden;
   transform: translateY(-100%);
   transition:
-    transform 0.7s cubic-bezier(0.12, 0.85, 0.25, 1),
-    visibility 0.7s;
+    transform var(--motion-large) cubic-bezier(0.12, 0.85, 0.25, 1),
+    visibility var(--motion-large);
 }
 .mobile-menu.is-open {
   visibility: visible;
@@ -2446,9 +2490,9 @@ body.menu-open .mobile-menu-btn {
   text-decoration: none;
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+    color var(--motion-small) var(--motion-ease-standard),
+    background-color var(--motion-small) var(--motion-ease-standard),
+    border-color var(--motion-small) var(--motion-ease-standard);
 }
 .pix-action--yellow {
   color: var(--color-pix-yellow);
@@ -2611,7 +2655,7 @@ body.menu-open .mobile-menu-btn {
      choice: it is the one colour that reads on white, black, green and blue at
      once. */
   --govuk-yellow: #ffdd00;
-  --govuk-focus: #ffdd00;
+  --govuk-focus: #5cc48f;
 
   /* Notification washes: the same accents at low alpha over the sheet rather
      than over white, so the 4px left rule still carries the tone. */
@@ -2907,7 +2951,7 @@ body.menu-open .mobile-menu-btn {
   border: 3px solid rgba(255, 251, 241, 0.12);
   border-radius: 0;
   box-sizing: border-box;
-  transition: border-color 0.2s ease;
+  transition: border-color var(--motion-small) var(--motion-ease-standard);
 }
 @media (hover: hover) {
   .photo-collage__piece:hover {
@@ -2969,7 +3013,7 @@ body.menu-open .mobile-menu-btn {
   inset: 0;
   filter: url(#ph-dither-bw);
   opacity: 1;
-  transition: opacity 0.22s ease-out;
+  transition: opacity var(--motion-small) var(--motion-ease-out);
   will-change: opacity;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -2988,7 +3032,7 @@ body.menu-open .mobile-menu-btn {
   box-shadow:
     0 16px 30px rgba(0, 0, 0, 0.42),
     0 4px 10px rgba(0, 0, 0, 0.3);
-  transition: box-shadow 0.22s ease-out;
+  transition: box-shadow var(--motion-small) var(--motion-ease-out);
 }
 .photo-collage--desktop .dphoto__layer--color {
   height: auto;
@@ -3179,7 +3223,7 @@ body.menu-open .mobile-menu-btn {
   max-width: 240px;
   opacity: 0;
   transform: translateY(4px);
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity var(--motion-small) var(--motion-ease-standard), transform var(--motion-small) var(--motion-ease-standard);
 }
 .photo-caption.is-visible {
   opacity: 1;
@@ -3235,7 +3279,7 @@ body.menu-open .mobile-menu-btn {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--motion-small) var(--motion-ease-standard);
 }
 .logo-grid-cell:hover .logo-grid-img--brand,
 .logo-grid-cell:focus-visible .logo-grid-img--brand {
@@ -3264,6 +3308,404 @@ body.menu-open .mobile-menu-btn {
 .jrnl-sheet {
   background: var(--color-pix-ink);
   color: var(--govuk-black);
+}
+
+/* Build-log dialog: journals left, writer right. Stacked on narrow screens,
+   side by side once the wide dialog has room. `minmax(0, …)` keeps long
+   unbroken strings inside their column instead of forcing the grid wider. */
+.jrnl-split {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .jrnl-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+  }
+}
+/* Journal dialog wants most of the viewport: two columns plus padding.
+   The backdrop keeps 1rem of breathing room on each side. */
+.gl-modal--buildlog {
+  max-width: min(72rem, calc(100vw - 2rem));
+}
+/* Build-log panes scroll independently: the dialog locks to the viewport
+   height and each column scrolls its own content instead of the page
+   growing as one unit. Headers (entry count, writer tabs) stay pinned at
+   the top of their pane. On narrow screens the dialog scrolls as one
+   column, which is the natural reading order. */
+@media (min-width: 768px) {
+  .gl-modal--buildlog {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2rem);
+    overflow: hidden;
+  }
+  /* The split's wrapper div (mt-5) sits between the flex modal and the
+     grid: without this it grows unbounded, the columns never get a height
+     cap, and `overflow: hidden` above just clips them with no scroll. */
+  .gl-modal--buildlog > div:has(> .jrnl-split) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .gl-modal--buildlog .jrnl-split {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .gl-modal--buildlog .jrnl-sheet {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .gl-modal--buildlog .jrnl-sheet > .jrnl-meta {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-pix-ink);
+  }
+}
+/* Long journal text wraps to the next line (word-by-word, anywhere for
+   unbroken strings like URLs/hashes) instead of stretching the column. */
+.jrnl-split > section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Ship a project: form left, live ticket preview right ---- */
+/* The create form is a plain inline section of the /me page: it hugs its own
+   fields instead of claiming the leftover viewport, so nothing is clipped and
+   the ticket only ever gets the height the form needs. */
+.ship-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0 0 32px;
+}
+.gl-ship-split {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .gl-ship-split {
+    flex: 1;
+    min-height: 0;
+    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+    align-items: stretch;
+  }
+}
+/* Stage for the rotated ticket. A size container on purpose: the ticket is
+   turned 90deg, so it cannot size itself off the viewport and stay inside the
+   stage - it reads the stage's own box with cq units instead. */
+.gl-ship-preview {
+  position: relative;
+  container-type: size;
+  min-width: 0;
+  /* Stacked layout: a bounded stage, since nothing gives the column a height.
+     Length follows the viewport width rather than the height so the stage
+     stays proportional next to the form it sits under. */
+  height: min(26svh, 240px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+@media (min-width: 900px) {
+  /* Side by side: the panel's height flows into the grid row, so the stage
+     just stretches to it. */
+  .gl-ship-preview {
+    height: auto;
+  }
+}
+/* Ship a project is a plain inline section of the /me page - no modal, no
+   overlay, no portal. Cream ticket paper on the left, rotated passport right. */
+.ship-panel {
+  margin: 0 0 32px;
+}
+.ship-panel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ship-panel__title {
+  font-family: var(--font-pixel-hackers), monospace;
+  font-size: 1.375rem;
+  line-height: 1.1;
+  color: var(--govuk-black);
+  margin: 0;
+}
+.ship-panel__close {
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--govuk-grey-4);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 4px 12px;
+}
+.ship-panel__close:hover {
+  color: var(--govuk-black);
+}
+/* The create form is printed on the same stock as the boarding pass it mints:
+   cream ticket paper, mono type, dashed rules. Fields read as lines written on
+   a ticket instead of boxes floating on a white card. */
+.gl-ship-form {
+  min-width: 0;
+  background: #ffffff;
+  color: #241a0e;
+  border: 1px solid rgba(36, 26, 14, 0.2);
+  border-radius: 0;
+  padding: 12px 16px 14px;
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.6);
+  font-family: var(--font-inconsolata), monospace;
+}
+/* Same rhythm as the dialog form, minus the padding: four short fields. */
+.gl-ship-form .gl-form {
+  gap: 9px;
+}
+/* Compact: the panel hugs its fields, so tighten the label-to-input gap too. */
+.gl-ship-form .gl-field {
+  gap: 4px;
+}
+.gl-ship-form .gl-label {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6b5d4a;
+}
+/* The parenthetical hints ride along with the label in sentence case, so
+   "you can add it later" reads as help rather than a second label. */
+.gl-ship-form .gl-label span {
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: rgba(107, 93, 74, 0.9);
+}
+.gl-ship-form .gl-hint {
+  color: #6b5d4a;
+}
+/* Fields sit on cream ticket stock with no rules of their own. The white form
+   box and the global focus-visible ring carry the edges, so there is nothing
+   under a field to double up with a textbox's own border. */
+.gl-ship-form .gl-input,
+.gl-ship-form .gl-textarea,
+.gl-ship-form .gl-select {
+  background: transparent;
+  color: #241a0e;
+  border: 0;
+  border-radius: 0;
+  padding: 6px 2px;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.gl-ship-form .gl-textarea {
+  resize: vertical;
+}
+/* The dashed rules are gone, so focus needs its own indicator. A drawn
+   underline rather than an outline: it keeps the ticket paper flat and still
+   clears the 3:1 non-text contrast requirement. */
+.gl-ship-form .gl-input:focus-visible,
+.gl-ship-form .gl-textarea:focus-visible,
+.gl-ship-form .gl-select:focus-visible {
+  outline: none;
+  border-bottom: 1px solid #006b3f;
+}
+/* Focus swaps the dashed rule for a solid green one — the field's own focus
+   indicator. No ring, no box, no yellow. */
+.gl-ship-form .gl-input::placeholder,
+.gl-ship-form .gl-textarea::placeholder {
+  color: rgba(107, 93, 74, 0.75);
+}
+/* Native file picker, dressed as a stub of the same paper. */
+.gl-ship-form .gl-input::file-selector-button {
+  margin-right: 10px;
+  padding: 4px 10px;
+  border: 1px dashed rgba(36, 26, 14, 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: #241a0e;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.gl-ship-form .gl-input::file-selector-button:hover {
+  border-color: #006b3f;
+  color: #006b3f;
+}
+.gl-ship-form input[type="checkbox"] {
+  accent-color: #006b3f;
+}
+/* The title is the one field that gets the pass's headline face. */
+.gl-ship-form input[name="title"] {
+  font-family: var(--font-pixel-hackers), monospace;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+/* Perforation between fields, like the seam above a torn stub. */
+.gl-ship-form .gl-field + .gl-field {
+  border-top: 1px dashed rgba(36, 26, 14, 0.22);
+  padding-top: 12px;
+}
+/* Sentence-like states (loading, Hackatime not connected) are plain lines,
+   not underlined fields. */
+.gl-ship-form .gl-empty {
+  margin: 0;
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: #6b5d4a;
+}
+/* .gl-error is built for the dark modal surface, where its near-white ink is
+   legible. The ship form is a white card, so it needs the ink inverted. */
+.gl-ship-form .gl-error {
+  margin: 0;
+  border-radius: 0;
+  border-color: rgba(180, 30, 30, 0.35);
+  border-left-color: #b71c1c;
+  background: rgba(183, 28, 28, 0.06);
+  color: #8c1616;
+  font-family: var(--font-inconsolata), monospace;
+}
+/* The Hackatime picker floats above the page, so it carries its own surface in
+   every form that hosts it. */
+.ticket-menu {
+  background: #ffffff;
+  color: #241a0e;
+}
+/* Hackatime picker: same dashed cut as the fields, dropped off the form on
+   white so the options read against the card. */
+.gl-ship-form .ticket-menu {
+  border: 1px dashed rgba(36, 26, 14, 0.45);
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.55);
+}
+/* Action: a stamped rectangle in the pass's green, mono and shouted. Compact on
+   purpose: the panel is a short form, so a full-size button would dominate it. */
+.gl-ship-form .gl-btn-primary {
+  background: #006b3f;
+  color: #ffffff;
+  border: 2px solid #006b3f;
+  border-radius: 0;
+  font-family: var(--font-inconsolata), monospace;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 7px 16px;
+  font-size: 0.8125rem;
+}
+.gl-ship-form .gl-btn-primary:hover {
+  background: #00562f;
+  border-color: #00562f;
+}
+
+/* Preview ticket: same paper as a real pass, stood on its side. */
+.boarding-pass--preview {
+  /* Stood on its side, so the CSS axes are swapped on screen: the element's
+     width is the ticket's on-screen height and its height the on-screen
+     width. Both come straight off the stage (a size container) minus a
+     gutter, which keeps the ticket inside the stage at any size instead of
+     guessing with viewport units. */
+  transform: rotate(90deg);
+  transform-origin: center;
+  /* CSS width is the ticket's on-screen height, CSS height its on-screen
+     width. The stage is a size container, so both come off its box (minus a
+     gutter) and the flex centering keeps the ticket dead centre at any size. */
+  width: min(calc(100cqh - 24px), 900px);
+  height: min(calc(100cqw - 24px), 320px);
+  flex: 0 0 auto;
+}
+/* The paper grows with the taller ticket: main fills the grid row and the
+   content block absorbs the leftover space, so the barcode and links stay
+   pinned to the paper's bottom edge. */
+.boarding-pass--preview .boarding-main {
+  align-self: stretch;
+}
+/* The stub here is a picture of the tearable part, not a control. */
+.boarding-pass--preview .boarding-stub-action {
+  cursor: default;
+}
+.boarding-pass--preview .boarding-content {
+  pointer-events: auto;
+}
+.boarding-preview-thumb {
+  aspect-ratio: 16 / 9;
+  max-height: 130px;
+  width: 100%;
+  overflow: hidden;
+  background: rgba(107, 93, 74, 0.12);
+  border-bottom: 2px dashed rgba(36, 26, 14, 0.35);
+}
+.boarding-preview-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.boarding-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+.boarding-preview-chips li {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ticket-text);
+  background: rgba(107, 93, 74, 0.12);
+  border: 1px solid rgba(36, 26, 14, 0.25);
+  padding: 3px 7px;
+  overflow-wrap: anywhere;
+}
+
+/* The freshly-created card settles into its place with a brief highlight. */
+@keyframes boarding-land {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 107, 63, 0);
+    transform: translateY(-6px);
+  }
+  35% {
+    box-shadow: 0 0 0 4px rgba(0, 107, 63, 0.55);
+    transform: translateY(0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 107, 63, 0);
+    transform: translateY(0);
+  }
+}
+.boarding-pass[data-just-created="true"] {
+  animation: boarding-land 1.1s ease-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .boarding-pass[data-just-created="true"] {
+    animation: none;
+    box-shadow: 0 0 0 4px rgba(0, 107, 63, 0.55);
+  }
+}
+
+.jrnl-lapsepane {
+  padding: 14px 16px 16px;
 }
 
 .jrnl-meta {
@@ -3398,7 +3840,7 @@ body.menu-open .mobile-menu-btn {
    had no focus indicator at all. It is a borderless textarea on the cream
    sheet, so the indicator has to be drawn rather than removed. */
 .jrnl-body:focus-visible {
-  outline: 3px solid var(--govuk-focus);
+  outline: 3px solid #006b3f;
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--govuk-black);
 }
@@ -3417,6 +3859,7 @@ body.menu-open .mobile-menu-btn {
   font-size: 0.9375rem;
   line-height: 1.65;
   color: #2b2114;
+  overflow-wrap: anywhere;
 }
 .jrnl-md a {
   color: var(--color-pix-purple);
@@ -3608,6 +4051,20 @@ body.menu-open .mobile-menu-btn {
   gap: 10px 16px;
   padding: 12px 16px 14px;
   border-top: 2px dashed rgba(36, 26, 14, 0.35);
+  /* The Log entry button stays put while a long entry scrolls: sticks to the
+     viewport bottom (or the dialog scrollport in the modal) with an opaque
+     ground so the journals slide cleanly underneath. No-op on short entries. */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--color-pix-ink);
+}
+/* Flush variant: no space below the button bar. Cancels the foot's own
+   bottom padding and the dialog's 24px padding so the button sits exactly
+   on the sheet's bottom edge. */
+.jrnl-foot--flush {
+  padding-bottom: 0;
+  margin-bottom: -24px;
 }
 
 .jrnl-submit {
@@ -3625,7 +4082,7 @@ body.menu-open .mobile-menu-btn {
   padding: 10px 20px;
   cursor: pointer;
   box-shadow: 3px 3px 0 rgba(0, 107, 63, 0.9);
-  transition: transform 0.05s ease, box-shadow 0.05s ease;
+  transition: transform var(--motion-micro) var(--motion-ease-standard), box-shadow var(--motion-micro) var(--motion-ease-standard);
 }
 .jrnl-submit:hover:not(:disabled) {
   transform: translate(-1px, -1px);
@@ -3675,4 +4132,1888 @@ body.menu-open .mobile-menu-btn {
   .jrnl-submit {
     transition: none;
   }
+}
+
+/* ==========================================================================
+   EMBASSY LANDING ("/") — restored from staging
+
+   The landing markup in app/(site)/page.tsx renders .embassy-* elements whose
+   styles lived in staging’s globals.css. Taking main’s globals.css wholesale
+   dropped all of them, which shipped the page as unstyled HTML.
+
+   Two things from staging are deliberately NOT here:
+     - `.dark { color-scheme: dark }` and `.dark body { background }`. Staging
+       scoped its theme script to "/"; main applies .dark site-wide, so those
+       two rules would repaint every page. Main already sets both.
+     - the .embassy-theme-toggle rules — staging had its own floating toggle,
+       which the merge did not take.
+   ========================================================================== */
+/* ==========================================================================
+   EMBASSY LANDING (`/`)
+
+   Everything the landing page in app/(site)/page.tsx renders: .embassy-home
+   and its section/step/item/faq/what-is descendants.
+
+   These rules are all scoped under .embassy-* and none of them collide with
+   the rest of the site, but they DO read tokens from :root — --font-departure
+   for the display type and --govuk-* for the hero button — so they have to be
+   declared after the :root block above.
+
+   --font-pixelify is aliased to --font-pixel-hackers because the Google
+   "Pixelify Sans" next/font import this heading used was dropped when the local
+   app/fonts/PixelHackers.woff2 took over. Without the alias the h1 silently
+   fell back to a generic sans and lost its chunky pixel letterforms.
+   ========================================================================== */
+
+.embassy-home {
+  --embassy-ink: #17152f;
+  --embassy-purple: #6f8f10;
+  --embassy-lilac: #e9d7ff;
+  --embassy-yellow: #fe5;
+  /* See note above: the Google Pixelify import is gone, PixelHackers is the
+     pixel face actually loaded by app/layout.tsx. */
+  --font-pixelify: var(--font-pixel-hackers);
+  /* Landing-wide swap: every Departure Mono reference on this page resolves
+     to pixelHackers instead. Inconsolata body-copy rules are unaffected. */
+  --font-departure: var(--font-pixel-hackers), "PixelHackers", fantasy;
+  color: var(--embassy-ink);
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  image-rendering: pixelated;
+  background-color: #f3f3eb;
+  position: relative;
+  overflow: hidden;
+}
+
+.embassy-grain {
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.1;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+  position: fixed;
+  inset: 0;
+}
+
+.embassy-grid {
+  z-index: 3;
+  pointer-events: none;
+  --embassy-grid-cell: 10px;
+  --embassy-grid-line: #17152f12;
+  background-image: linear-gradient(
+      to right,
+      var(--embassy-grid-line) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, var(--embassy-grid-line) 1px, transparent 1px);
+  background-size: var(--embassy-grid-cell) var(--embassy-grid-cell);
+  position: fixed;
+  inset: 0;
+}
+
+/* Page-wide graph grid, mounted in page.tsx next to the grain. Sections are
+   transparent so the one overlay covers hero and content alike. */
+.embassy-home .embassy-grid {
+  --embassy-grid-cell: 32px;
+  --embassy-grid-line: #17152f14;
+  /* The page drifts under the reader: one full cell per loop, so the tiling
+     stays seamless. */
+  animation: embassy-grid-drift 12s linear infinite;
+}
+
+@keyframes embassy-grid-drift {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 32px 32px, 32px 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .embassy-home .embassy-grid {
+    animation: none;
+  }
+}
+
+/* Landing CTA green: olive instead of govuk green. Scoped to the landing
+   page so the global govuk tokens stay untouched. */
+.embassy-home .start-now.start-now--green {
+  background-color: #6f8f10 !important;
+  box-shadow: 0 2px 0 #59720d !important;
+}
+.embassy-home .start-now.start-now--green:hover {
+  background-color: #59720d !important;
+}
+
+.embassy-hero {
+  min-height: 100svh;
+  color: var(--embassy-ink);
+  background-color: transparent;
+  background-image: url("/assemble.png");
+  background-size: cover;
+  background-position: center;
+  padding: 8px 5vw 40px;
+  position: relative;
+  overflow: hidden;
+}
+
+.embassy-hero:before {
+  content: "";
+  opacity: 0.12;
+  background-image: linear-gradient(#17152f1f 1px, #0000 1px),
+    linear-gradient(90deg, #17152f1f 1px, #0000 1px);
+  background-size: 34px 34px;
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000, #0000 80%);
+  mask-image: linear-gradient(90deg, #000, #0000 80%);
+}
+
+/* Sewn thread frame just inside the hero edge, like a passport page binding.
+   Paper thread with a soft shadow so it reads over any bg image. */
+.embassy-hero__frame {
+  position: absolute;
+  inset: 14px;
+  border: 2px dashed rgba(255, 253, 244, 0.65);
+  border-radius: 10px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+
+/* Perforated folio down the hero's right edge — same number as the book. */
+.embassy-hero__folio {
+  position: absolute;
+  top: 28px;
+  bottom: 28px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-pixel-hackers), "PixelHackers", fantasy;
+  font-size: 0.6rem;
+  letter-spacing: 0.32em;
+  color: #fffdf4;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  writing-mode: vertical-rl;
+  background-image: radial-gradient(circle, rgba(255, 253, 244, 0.7) 1.1px, transparent 1.3px);
+  background-size: 9px 9px;
+  background-position: center;
+  padding: 0 2px;
+  pointer-events: none;
+}
+
+/* Rubber entry stamps: same pressed-ink treatment as the book (multiply sink,
+   turbulence knock-out, hand-stamped tilt), parked at the hero edges. */
+.embassy-hero__stamp {
+  position: absolute;
+  width: clamp(180px, 26vw, 320px);
+  pointer-events: none;
+}
+
+.embassy-hero__stamp--coral {
+  left: 5%;
+  bottom: 12%;
+  transform: rotate(-8deg);
+}
+
+.embassy-hero__stamp--fallout {
+  right: 9%;
+  top: 24%;
+  transform: rotate(6deg);
+}
+
+.embassy-hero__stamp img {
+  width: 100%;
+  height: auto;
+  mix-blend-mode: multiply;
+  opacity: 0.94;
+  filter: saturate(1.25) contrast(1.06);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 3.2 -0.55'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-mask-size: 140px;
+  mask-size: 140px;
+}
+
+.embassy-hero__credit {
+  position: absolute;
+  left: 22px;
+  bottom: 16px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--embassy-ink);
+  text-shadow:
+    0 1px 0 rgba(255, 253, 244, 0.85),
+    0 0 18px rgba(255, 253, 244, 0.9);
+  pointer-events: none;
+}
+
+.embassy-hero__credit img {
+  height: 1.4em;
+  width: auto;
+}
+
+.embassy-hero__badge {
+  position: absolute;
+  top: 28px;
+  left: 5vw;
+  width: clamp(90px, 12vw, 140px);
+  z-index: 2;
+}
+
+.embassy-hero__badge img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.embassy-hero__logo {
+  display: flex;
+  justify-content: center;
+  padding: 20px 5vw 0;
+  position: relative;
+  z-index: 1;
+}
+
+.embassy-hero__logo img {
+  width: min(220px, 60vw);
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.embassy-hero__content.embassy-hero__content--solo {
+  grid-template-columns: 1fr;
+  margin-top: 32px;
+  /* The headline sits in the middle of the bg photo, not tucked under the logo. */
+  align-content: center;
+  min-height: min(46svh, 460px);
+}
+
+/* Standalone intro section below the hero: one centered ticket box with a
+   small kicker, a big name, and a one-line description of Embassy. */
+.embassy-section--whatis {
+  padding-top: clamp(48px, 6vw, 90px);
+  padding-bottom: 0;
+}
+
+.embassy-whatisbox {
+  position: relative;
+  z-index: 1;
+  max-width: 1020px;
+  min-height: min(52svh, 480px);
+  margin: 0 auto;
+  background: #221c1c;
+  padding: clamp(20px, 3vw, 36px) clamp(24px, 5vw, 64px) clamp(48px, 7vw, 96px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+  text-align: left;
+}
+
+.embassy-whatisbox-art {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.embassy-whatisbox-art img {
+  width: min(100%, 320px);
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(10px 12px rgba(0, 0, 0, 0.45));
+}
+
+.embassy-section .embassy-whatisbox-kicker {
+  margin: 0;
+  justify-self: stretch;
+  text-align: left;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 253, 244, 0.7);
+}
+
+.embassy-section .embassy-whatisbox-name {
+  margin: 4px 0 0;
+  justify-self: stretch;
+  text-align: left;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: clamp(4rem, 10vw, 7rem);
+  font-weight: 700;
+  line-height: 1;
+  color: #fffdf4;
+}
+
+.embassy-section .embassy-whatisbox-name span {
+  color: var(--embassy-purple);
+}
+
+.embassy-section .embassy-whatisbox-desc {
+  margin: 16px 0 0;
+  justify-self: stretch;
+  text-align: left;
+  max-width: 56ch;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
+  font-size: clamp(1.1rem, 2.4vw, 1.35rem);
+  line-height: 1.55;
+  color: rgba(255, 253, 244, 0.85);
+}
+
+.embassy-hero__email {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: stretch;
+  max-width: 640px;
+  margin: 28px auto 0;
+  position: relative;
+  z-index: 1;
+}
+
+.embassy-hero__email input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  border: 3px solid var(--embassy-ink);
+  border-radius: 0;
+  background: #fffdf4;
+  padding: 0.85rem 20.5rem 0.75rem 1.4rem;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 1.5rem;
+  color: var(--embassy-ink);
+}
+
+.embassy-hero__email input::placeholder {
+  color: #17152f66;
+}
+
+.embassy-hero__email input:focus-visible {
+  outline: 3px solid var(--embassy-purple);
+  outline-offset: 2px;
+}
+
+.embassy-hero__email-field {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+}
+
+.embassy-hero__email-field .start-now {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  bottom: 7px;
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding-left: 1.6rem;
+  padding-right: 1.6rem;
+  font-size: 1.5rem;
+}
+
+.embassy-hero__email-field .start-now:active {
+  transform: none;
+}
+
+.embassy-hero__email .start-now {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  white-space: nowrap;
+  border: 0;
+  cursor: pointer;
+}
+
+.embassy-hero__content--solo .embassy-hero__copy {
+  text-align: center;
+}
+
+.embassy-hero__content--solo .embassy-hero__intro {
+  margin: 0 auto;
+}
+
+.embassy-hero__content {
+  z-index: 1;
+  grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.7fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 60px);
+  max-width: 1220px;
+  margin: 0 auto;
+  display: grid;
+  position: relative;
+}
+
+.embassy-hero h1 {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: clamp(3rem, 7vw, 6rem);
+  font-weight: 400;
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--embassy-ink);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.embassy-hero__intro {
+  color: #17152fd9;
+  max-width: 900px;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 700;
+  margin-top: 20px;
+  font-size: clamp(1.35rem, 2.2vw, 2rem);
+  line-height: 1.4;
+}
+
+/* Footer credit links use the site green underline, not yellow. */
+.ft-madewith .ft-textlink {
+  text-decoration: underline;
+  text-decoration-color: var(--govuk-green);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.ft-madewith .ft-textlink:hover {
+  text-decoration-color: var(--govuk-green);
+  text-decoration-thickness: 2px;
+}
+
+.embassy-hero__art {
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 500px;
+  display: flex;
+  position: relative;
+}
+
+.embassy-hero__art img {
+  z-index: 1;
+  width: min(100%, 380px);
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(18px 25px #0000004d);
+  position: relative;
+}
+
+.embassy-hero__passport-fly {
+  z-index: 2;
+  width: fit-content;
+  max-width: 100%;
+  display: block;
+  position: relative;
+}
+
+.embassy-book3d {
+  width: 380px;
+  max-width: 100%;
+  transform: rotate(-1.5deg);
+  /* Independent property so the WAAPI transform animations (fly-in, cover
+     swing) keep working untouched: the book rests turned on its side. */
+  rotate: 90deg;
+  position: relative;
+}
+
+.embassy-book3d__scene {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+  display: grid;
+  position: relative;
+  z-index: 0;
+}
+
+.embassy-book3d__cover {
+  background: var(--embassy-ink);
+  border-radius: 5px 14px 14px 5px;
+  position: absolute;
+  inset: -8px -10px -13px;
+  z-index: -1;
+}
+
+.embassy-book3d__page,
+.embassy-book3d__face {
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 13px;
+  display: flex;
+}
+
+.embassy-book3d__page {
+  /* Real passport proportions (~88 x 125mm): tall and narrow, not A4. */
+  aspect-ratio: 88 / 125;
+  position: relative;
+}
+
+.embassy-book3d__page--left,
+.embassy-book3d__sheet--left {
+  background: #fffdf4;
+  border: 1px solid var(--embassy-ink);
+  border-radius: 8px 2px 2px 8px;
+}
+
+.embassy-book3d__page--right,
+.embassy-book3d__sheet--right {
+  background: #fffdf4;
+  border: 1px solid var(--embassy-ink);
+  border-radius: 2px 8px 8px 2px;
+}
+
+.embassy-book3d__leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform-style: preserve-3d;
+  perspective: 1200px;
+  z-index: 2;
+}
+
+.embassy-book3d__leaf--right {
+  left: 50%;
+  right: 0;
+  transform-origin: left center;
+}
+
+.embassy-book3d__leaf--left {
+  left: 0;
+  right: 50%;
+  transform-origin: right center;
+}
+
+.embassy-book3d__face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  transform: none;
+  transform-origin: center;
+}
+
+.embassy-book3d__face--back {
+  transform: rotateY(180deg);
+}
+
+/* Closed state: the first spread sits underneath (hidden) while the PNG cover
+   leaf rests on top of it. Opening swings the PNG around its left edge like a
+   real front cover, revealing the spread beneath. */
+.embassy-book3d__scene--closed {
+  display: block;
+  position: relative;
+}
+
+.embassy-book3d__closedspread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+  opacity: 0;
+  position: relative;
+}
+
+/* The staged pages start hidden; the open/close animations reveal each side
+   in turn (right as the cover lifts, left as it lands flat). */
+.embassy-book3d__closedspread .embassy-book3d__page {
+  opacity: 0;
+}
+
+.embassy-book3d__coverwrap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  perspective: 1200px;
+  z-index: 3;
+}
+
+.embassy-book3d__coverleaf {
+  position: relative;
+  display: block;
+  /* Exactly one half: the closed cover sits on the right half with its left
+     edge (the hinge) on the book spine at the scene centre, like a real
+     closed book. Opening then pivots around the centre, not the far left. */
+  width: 50%;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+}
+
+.embassy-book3d__coverface {
+  display: block;
+  backface-visibility: hidden;
+}
+
+.embassy-book3d__coverface--front img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  /* The closed scene already carries the book shadow; the legacy
+     .embassy-hero__art img drop-shadow would double it into a slab. */
+  filter: none;
+  display: block;
+}
+
+.embassy-book3d__coverface--back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  overflow: hidden;
+  /* Inside front cover: a full-cover-sized first page (same size as the
+     passport itself), revealed as the leaf swings past edge-on. */
+  background: #fffdf4;
+  border: 1px solid var(--embassy-ink);
+  border-radius: 8px 2px 2px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 13px;
+}
+
+.embassy-book3d__coverleaf:focus-visible {
+  outline: 3px solid var(--embassy-purple);
+  outline-offset: 4px;
+}
+
+.embassy-book3d__placeholder {
+  aspect-ratio: 16 / 9;
+  color: #17152f80;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 0.95rem;
+  background: #17152f08;
+  border: 2px dashed #17152f38;
+  border-radius: 6px;
+  place-items: center;
+  display: grid;
+}
+
+/* Visa pages: faint official furniture (header, entry rules, folio) with one
+   hand-stamped entry visa per side. The stamp PNGs are flat vector art, so
+   the realism comes from print treatment: multiply blend sinks the ink into
+   the paper, the tilt keeps it from reading as printed, and a turbulence
+   mask knocks out specks so the ink looks pressed, not pasted. */
+.embassy-book3d__visahead {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.22em;
+  color: #17152f59;
+  border-bottom: 1px solid #17152f1f;
+  padding-bottom: 6px;
+  white-space: nowrap;
+}
+
+.embassy-book3d__visastamp {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 0;
+  margin: 2px -4px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.embassy-book3d__visastamp img {
+  width: 100%;
+  height: auto;
+  mix-blend-mode: multiply;
+  opacity: 0.94;
+  /* Never a drag source: the prop alone doesn't always stick, so the
+     image also opts out at the CSS level and lets clicks fall through. */
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  filter: saturate(1.25) contrast(1.06);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 3.2 -0.55'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 3.2 -0.55'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-mask-size: 140px;
+  mask-size: 140px;
+}
+
+.embassy-book3d__visastamp--left img {
+  transform: rotate(-8deg) scale(1.04);
+}
+
+.embassy-book3d__visastamp--right img {
+  transform: rotate(6deg) scale(1.04);
+}
+
+.embassy-book3d__visarules {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.embassy-book3d__visarules span {
+  display: block;
+  height: 7px;
+  border-bottom: 1px solid #17152f26;
+}
+
+.embassy-book3d__visafoot {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.22em;
+  color: #17152f59;
+  border-top: 1px solid #17152f1f;
+  padding-top: 6px;
+}
+
+/* Left page prints the scanned visa artwork full-bleed (portrait crop keeps
+   the group and the OUTERNET folio; the sides fall away). The stamp sits on
+   top of it, and the generic furniture stays off so nothing doubles. */
+.embassy-book3d__page--left,
+.embassy-book3d__sheet--left,
+.embassy-book3d__coverface--back {
+  /* Paper veil over the scan to whiten it; stamp content is unaffected. */
+  background-image:
+    linear-gradient(rgba(255, 253, 244, 0.4), rgba(255, 253, 244, 0.4)),
+    url("/passport-page-1.png");
+  background-size: cover;
+  background-position: center;
+}
+
+.embassy-book3d__page--left
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot),
+.embassy-book3d__sheet--left
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot),
+.embassy-book3d__coverface--back
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot) {
+  display: none;
+}
+
+/* Right page mirrors the left: scanned visa artwork full-bleed under the
+   same paper veil, furniture off so nothing doubles. */
+.embassy-book3d__page--right,
+.embassy-book3d__sheet--right {
+  background-image:
+    linear-gradient(rgba(255, 253, 244, 0.4), rgba(255, 253, 244, 0.4)),
+    url("/passport-page-2.png");
+  background-size: cover;
+  background-position: center;
+}
+
+.embassy-book3d__page--right
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot),
+.embassy-book3d__sheet--right
+  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot) {
+  display: none;
+}
+
+/* Perforated folio: the passport number punched down the outer margin of
+   every page. Same number both sides; digits over a column of punched dots. */
+.embassy-book3d__folio {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 0.5rem;
+  letter-spacing: 0.32em;
+  color: #17152f66;
+  writing-mode: vertical-rl;
+  background-image: radial-gradient(circle, #17152f40 1.1px, transparent 1.3px);
+  background-size: 9px 9px;
+  background-position: center;
+  padding: 0 2px;
+  pointer-events: none;
+}
+
+.embassy-book3d__folio--left {
+  left: 2px;
+}
+
+.embassy-book3d__folio--right {
+  right: 2px;
+}
+
+/* Paper grain: a whisper of fibre noise over every page so the scans stop
+   reading as flat vectors. Multiply at 5% — felt, not seen. */
+.embassy-book3d__page::after,
+.embassy-book3d__face::after,
+.embassy-book3d__coverface--back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 120px;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* Spine stitching: twin dashed binding thread just inside the gutter, like
+   real passport saddle-stitching. */
+.embassy-book3d__page--left::before,
+.embassy-book3d__sheet--left::before,
+.embassy-book3d__coverface--back::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  right: 5px;
+  width: 7px;
+  background-image:
+    repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px),
+    repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px);
+  background-size: 2px 100%, 2px 100%;
+  background-position: left top, right top;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.embassy-book3d__page--right::before,
+.embassy-book3d__sheet--right::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 5px;
+  width: 7px;
+  background-image:
+    repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px),
+    repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px);
+  background-size: 2px 100%, 2px 100%;
+  background-position: left top, right top;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.embassy-hero__cta {
+  z-index: 2;
+  position: absolute;
+  top: 28px;
+  right: 5vw;
+  display: flex;
+}
+
+.embassy-hero__cta .start-now {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  padding: 0.7rem 2.2rem 0.5rem;
+  font-size: 1.35rem;
+  text-decoration: none;
+}
+
+.embassy-photos {
+  padding: clamp(48px, 6vw, 90px) 5vw clamp(56px, 6vw, 96px);
+  position: relative;
+  overflow: visible;
+}
+
+.embassy-photos__heading {
+  max-width: 1400px;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  margin: 0 auto clamp(28px, 4vw, 54px);
+  font-size: clamp(2.5rem, 5.5vw, 5rem);
+  font-weight: 400;
+  line-height: 0.95;
+}
+
+.embassy-photos__heading span {
+  color: var(--embassy-purple);
+}
+
+.embassy-photos__strip {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+}
+
+.embassy-photo {
+  flex: 0 0 clamp(240px, 26vw, 340px);
+  min-width: 0;
+  margin: 0;
+  transition: transform 0.25s;
+  position: relative;
+}
+
+.embassy-photo + .embassy-photo {
+  margin-left: calc(-1 * clamp(30px, 5vw, 70px));
+}
+
+.embassy-photo:first-child {
+  z-index: 1;
+  transform: rotate(-5deg);
+}
+.embassy-photo:nth-child(2) {
+  z-index: 2;
+  transform: rotate(4deg) translateY(18px);
+}
+.embassy-photo:nth-child(3) {
+  z-index: 3;
+  transform: rotate(-3deg) translateY(-8px);
+}
+.embassy-photo:nth-child(4) {
+  z-index: 2;
+  transform: rotate(4.5deg) translateY(14px);
+}
+.embassy-photo:nth-child(5) {
+  z-index: 1;
+  transform: rotate(-4.5deg);
+}
+
+.embassy-photo__frame {
+  aspect-ratio: 4 / 3;
+  border: 3px solid var(--embassy-ink);
+  cursor: pointer;
+  /* Polaroid: white mat, thicker base for the caption, tinted wash per
+     print so the b&w → color develop reads even on placeholders. */
+  padding: 12px 12px 30px;
+  filter: grayscale(1) sepia(0.12);
+  transition: filter 0.9s ease, transform 0.25s;
+  box-sizing: border-box;
+  border-radius: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  display: flex;
+  box-shadow: 6px 6px #17152fe6;
+}
+.embassy-photo:nth-child(1) .embassy-photo__frame {
+  background: #ffe9f0;
+}
+.embassy-photo:nth-child(2) .embassy-photo__frame {
+  background: #e3f4ff;
+}
+.embassy-photo:nth-child(3) .embassy-photo__frame {
+  background: #fff6d9;
+}
+.embassy-photo:nth-child(4) .embassy-photo__frame {
+  background: #e9ffe9;
+}
+.embassy-photo:nth-child(5) .embassy-photo__frame {
+  background: #f1e9ff;
+}
+.embassy-photo.is-developed .embassy-photo__frame {
+  filter: none;
+}
+
+.embassy-photo__label {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.embassy-photo__hint {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  opacity: 0.6;
+  font-size: 0.85rem;
+}
+
+.embassy-photo:hover,
+.embassy-photo:focus-within {
+  z-index: 10;
+  transform: rotate(0) scale(1.25);
+}
+
+.embassy-section {
+  padding: clamp(72px, 10vw, 150px) 5vw;
+  position: relative;
+}
+
+.embassy-faqbook {
+  display: grid;
+  justify-items: start;
+  margin-top: clamp(64px, 8vw, 120px);
+}
+
+.embassy-section__body {
+  max-width: 1080px;
+  margin: auto;
+}
+
+.embassy-two-col {
+  grid-template-columns: 0.85fr 1fr;
+  align-items: start;
+  gap: clamp(40px, 10vw, 150px);
+  display: grid;
+}
+
+.embassy-section h2 {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  letter-spacing: 0;
+  margin: 0;
+  font-size: clamp(3.4rem, 7vw, 7rem);
+  font-weight: 400;
+  line-height: 0.95;
+}
+
+.embassy-section h2 span {
+  color: var(--embassy-purple);
+}
+
+.embassy-section p {
+  max-width: 560px;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
+  margin: 0 0 20px;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.embassy-lede {
+  font-size: clamp(1.2rem, 2vw, 1.7rem) !important;
+  line-height: 1.35 !important;
+}
+
+.embassy-section,
+.embassy-section--cream,
+.embassy-section--ink,
+.embassy-section--yellow,
+.embassy-section--lavender,
+.embassy-section--white,
+.embassy-photos {
+  color: var(--embassy-ink);
+  background: transparent;
+}
+
+.embassy-steps {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 34px;
+  margin-top: 64px;
+  display: grid;
+}
+
+.embassy-step {
+  grid-template-columns: 45px 1fr;
+  gap: 14px;
+  padding: 23px 0 25px;
+  display: grid;
+}
+
+.embassy-home a {
+  text-underline-offset: 3px;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+}
+.embassy-home a:hover {
+  text-decoration-thickness: 2.5px;
+}
+.embassy-home a:focus-visible {
+  outline: 3px solid var(--embassy-purple);
+  outline-offset: 2px;
+  border-radius: 0;
+}
+
+.embassy-step__number {
+  background: var(--embassy-ink);
+  width: 40px;
+  height: 26px;
+  color: var(--embassy-yellow);
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  border-radius: 0;
+  justify-content: center;
+  align-items: center;
+  font-size: 1.05rem;
+  font-weight: 400;
+  line-height: 1;
+  display: inline-flex;
+  box-shadow: 3px 3px #17152f40;
+}
+
+.embassy-step h3 {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  margin: 0 0 8px;
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.embassy-step p {
+  color: #17152fe6;
+  margin: 0;
+  font-size: 1rem;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
+}
+
+.embassy-faqs {
+  flex-direction: column;
+  display: flex;
+}
+
+.embassy-section#faq h2 {
+  font-size: clamp(2.5rem, 4.5vw, 4rem);
+}
+
+.embassy-section--passport {
+  padding-bottom: clamp(72px, 9vw, 130px);
+}
+
+.embassy-section--passport h2 {
+  text-align: left;
+  text-wrap: balance;
+  max-width: 22ch;
+  font-size: clamp(2.2rem, 4.2vw, 3.6rem);
+}
+
+.embassy-items {
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  align-items: flex-start;
+  gap: clamp(40px, 6vw, 78px);
+  margin-top: clamp(40px, 6vw, 76px);
+  padding: clamp(40px, 6vw, 80px) 0 clamp(56px, 8vw, 104px);
+  display: flex;
+}
+
+/* The resting transform composes --nudge/--tilt (from the `items` table in
+   page.tsx) and the bump keyframe below composes those same custom properties
+   again plus --drift, so no animation state has to live in React. --delay is
+   negative and index-derived, so the tiles start already out of phase. */
+.embassy-item {
+  width: min(var(--size, 150px), 34vw);
+  transform: translate(var(--nudge-x, 0px), var(--nudge-y, 0px))
+    rotate(var(--tilt, 0deg));
+  animation: embassy-bump var(--dur, 7s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+  will-change: transform;
+  flex: 0 auto;
+  transition: scale 0.25s;
+  display: block;
+  position: relative;
+}
+
+@keyframes embassy-bump {
+  0%,
+  100% {
+    transform: translate(var(--nudge-x, 0px), var(--nudge-y, 0px))
+      rotate(var(--tilt, 0deg));
+  }
+  50% {
+    transform: translate(
+        calc(var(--nudge-x, 0px) + var(--drift-x, 0px)),
+        calc(var(--nudge-y, 0px) + var(--drift-y, 0px))
+      )
+      rotate(calc(var(--tilt, 0deg) * -0.6));
+  }
+}
+
+.embassy-item img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(6px 8px #17152f38);
+  display: block;
+  -webkit-user-drag: none;
+}
+
+/* Draggable swag tiles: grab cursor, touch dragging without scrolling the
+   page, and a raised tile while pulled. The snap-back transition itself is
+   applied inline by DraggableSwag only for the release frame. */
+.embassy-item {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.embassy-item.is-drag {
+  cursor: grabbing;
+  z-index: 3;
+}
+
+.embassy-item:hover,
+.embassy-item:focus-within {
+  z-index: 2;
+  animation-play-state: paused;
+  scale: 1.07;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .embassy-item {
+    animation: none;
+  }
+}
+
+.embassy-faqs details {
+  padding: 14px 0;
+}
+
+.embassy-faqs summary {
+  cursor: pointer;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  grid-template-columns: 40px 1fr 24px;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 0;
+  font-size: 1.45rem;
+  line-height: 1.1;
+  list-style: none;
+  display: grid;
+}
+
+.embassy-faqs summary::-webkit-details-marker {
+  display: none;
+}
+
+.embassy-faqs summary > span {
+  color: #6f8f10;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 1.1rem;
+  font-weight: 400;
+}
+
+.embassy-faqs summary b {
+  text-align: right;
+  font-size: 1.6rem;
+  font-weight: 400;
+  transition: transform 0.2s;
+}
+
+.embassy-faqs details[open] summary b {
+  transform: rotate(45deg);
+}
+
+.embassy-faqs details p {
+  color: #17152fd9;
+  max-width: 570px;
+  margin: 0 0 30px 40px;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
+}
+
+.embassy-whatis {
+  display: inline-block;
+  position: relative;
+}
+
+.embassy-whatis__trigger {
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  white-space: nowrap;
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: 2px solid #17152f80;
+  border-radius: 0;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  font-size: 1.1em;
+  font-weight: 400;
+  line-height: 1.4;
+  display: inline-flex;
+  text-decoration: none !important;
+}
+
+.embassy-whatis__trigger:hover,
+.embassy-whatis:focus-within .embassy-whatis__trigger {
+  background: var(--embassy-ink);
+  color: #fffbf1;
+  border-color: var(--embassy-ink);
+}
+
+.embassy-whatis__popup {
+  z-index: 20;
+  border: 3px solid var(--embassy-ink);
+  background: var(--embassy-ink);
+  color: #fffbf1;
+  width: max-content;
+  max-width: min(280px, 70vw);
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  border-radius: 0;
+  padding: 12px 12px 10px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  transform: translateY(4px);
+  box-shadow: 6px 6px #17152f59;
+}
+
+.embassy-whatis__popup:after {
+  content: "";
+  border: 7px solid #0000;
+  border-top-color: var(--embassy-ink);
+  position: absolute;
+  top: 100%;
+  left: 22px;
+}
+
+.embassy-whatis:hover .embassy-whatis__popup,
+.embassy-whatis:focus-within .embassy-whatis__popup {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.embassy-whatis__popup a {
+  font-weight: 700;
+  color: var(--embassy-yellow) !important;
+}
+
+.embassy-whatis__text {
+  display: block;
+  color: #fffbf1 !important;
+  margin: 0 0 8px !important;
+  font-size: 0.95rem !important;
+}
+
+@media (max-width: 760px) {
+  .embassy-hero {
+    min-height: auto;
+    padding-bottom: 90px;
+  }
+  /* Narrow screens crowd the absolute-positioned badge, logo and login
+     into one row (logo ends up clipped behind the button), so shrink the
+     corners and drop the centred logo below them instead of between them. */
+  .embassy-hero__badge {
+    width: 64px;
+    top: 20px;
+  }
+  .embassy-hero__cta .start-now {
+    font-size: 1rem;
+    padding: 0.55rem 1.4rem 0.4rem;
+  }
+  .embassy-hero__logo {
+    padding: 76px 5vw 0;
+  }
+  .embassy-hero__logo img {
+    width: min(180px, 55vw);
+  }
+  /* The 180px-minimum stamps each cover half a phone screen and bury the
+     logo, so cap them and pin them to the hero corners. */
+  .embassy-hero__stamp {
+    width: clamp(110px, 30vw, 160px);
+  }
+  .embassy-hero__stamp--coral {
+    left: 3%;
+    bottom: 6%;
+  }
+  .embassy-hero__stamp--fallout {
+    right: 3%;
+    top: 22%;
+  }
+  /* The perforated folio doubles the right-edge clutter next to the login. */
+  .embassy-hero__folio {
+    display: none;
+  }
+  .embassy-hero__content,
+  .embassy-two-col {
+    grid-template-columns: 1fr;
+  }
+  .embassy-hero__content {
+    margin-top: 75px;
+  }
+  .embassy-hero__content--solo {
+    margin-top: 24px;
+  }
+  /* Phones: the desktop 58svh headline block would stretch the hero into a
+     tall empty photo, so let it flow with breathing room instead. */
+  .embassy-hero__content.embassy-hero__content--solo {
+    min-height: 0;
+    padding: 20px 0 56px;
+  }
+  .embassy-hero__email {
+    flex-direction: column;
+  }
+  .embassy-hero__email input {
+    padding-right: 14.5rem;
+  }
+  .embassy-hero__email-field .start-now {
+    font-size: 1.1rem;
+    padding-left: 0.8rem;
+    padding-right: 0.8rem;
+  }
+  /* 4rem min would overflow a 390px screen: 13 glyphs of "hack club id"
+     break out of the viewport, so size the headline by viewport instead. */
+  .embassy-hero h1 {
+    font-size: clamp(2rem, 11vw, 4rem);
+  }
+  .embassy-whatisbox {
+    grid-template-columns: 1fr;
+  }
+  .embassy-whatisbox-art img {
+    width: min(64vw, 240px);
+  }
+  .embassy-whatisbox-art {
+    justify-content: center;
+  }
+  .embassy-hero__art {
+    min-height: 390px;
+    margin-top: 8px;
+  }
+  .embassy-hero__art img {
+    width: min(78vw, 350px);
+  }
+  .embassy-book3d {
+    width: 350px;
+    max-width: 82vw;
+  }
+  .embassy-faqbook {
+    justify-items: center;
+    margin-top: 80px;
+  }
+  .embassy-steps {
+    grid-template-columns: 1fr;
+    margin-top: 42px;
+  }
+  /* Two even columns instead of a staggered flex row: the desktop nudge
+     offsets (up to ±52px) read as broken, gappy single-file stacking on a
+     390px screen. The soft bump below damps those offsets to ~35% so the
+     tiles keep floating without blowing out the rhythm. */
+  .embassy-items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
+    align-items: center;
+    gap: 28px 16px;
+    margin-top: 32px;
+    padding: 32px 0 48px;
+  }
+  .embassy-item {
+    width: min(var(--size, 150px), 40vw);
+    animation-name: embassy-bump-soft;
+  }
+  /* Long questions wrap to three lines at the desktop size; tighten up. */
+  .embassy-faq__trigger {
+    font-size: 1.15rem;
+    padding: 20px 0;
+  }
+  .embassy-faq__inner p {
+    margin-left: 32px;
+  }
+  .embassy-photos__strip {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .embassy-photo {
+    flex: 40%;
+  }
+  .embassy-photo + .embassy-photo {
+    margin-left: 0;
+  }
+}
+
+@keyframes embassy-bump-soft {
+  0%,
+  100% {
+    transform: translate(
+        calc(var(--nudge-x, 0px) * 0.35),
+        calc(var(--nudge-y, 0px) * 0.35)
+      )
+      rotate(var(--tilt, 0deg));
+  }
+  50% {
+    transform: translate(
+        calc((var(--nudge-x, 0px) + var(--drift-x, 0px)) * 0.35),
+        calc((var(--nudge-y, 0px) + var(--drift-y, 0px)) * 0.35)
+      )
+      rotate(calc(var(--tilt, 0deg) * -0.6));
+  }
+}
+
+/* ---- Embassy micro-interactions (stamp CTA, photo fan, smooth FAQ, konami) ---- */
+
+.embassy-stamp-btn {
+  position: relative;
+  text-decoration: none !important;
+}
+.embassy-stamp-btn__label {
+  position: relative;
+  z-index: 1;
+}
+.embassy-stamp {
+  position: absolute;
+  top: -16px;
+  right: -22px;
+  z-index: 2;
+  border: 3px double var(--hc-red, #e33f54);
+  color: var(--hc-red, #e33f54);
+  background: rgba(255, 255, 255, 0.94);
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 10px;
+  opacity: 0;
+  transform: rotate(-12deg) scale(2.2);
+  transition: opacity 0.15s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.embassy-stamp-btn.is-hover .embassy-stamp,
+.embassy-stamp-btn:focus-visible .embassy-stamp {
+  opacity: 1;
+  transform: rotate(-12deg) scale(1);
+}
+.embassy-stamp-btn.is-slammed {
+  animation: embassy-shake 0.4s ease;
+}
+.embassy-stamp-btn.is-slammed .embassy-stamp {
+  animation: embassy-stamp-slam 0.45s cubic-bezier(0.2, 1.4, 0.3, 1);
+  opacity: 1;
+}
+@keyframes embassy-stamp-slam {
+  0% {
+    opacity: 0;
+    transform: rotate(-12deg) scale(2.6);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(-12deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-12deg) scale(1);
+  }
+}
+@keyframes embassy-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25% {
+    translate: -2px 1px;
+  }
+  50% {
+    translate: 2px -1px;
+  }
+  75% {
+    translate: -1px -1px;
+  }
+}
+
+.embassy-photo {
+  cursor: zoom-in;
+}
+/* Future real photos: fill the print and inherit the frame's b&w filter,
+   so grayscale → color developing keeps working with zero JS changes. */
+.embassy-photo__frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.embassy-photo.is-shaken .embassy-photo__frame {
+  animation: embassy-polaroid 0.55s ease;
+}
+@keyframes embassy-polaroid {
+  0% {
+    transform: rotate(0) translateY(0);
+  }
+  20% {
+    transform: rotate(-3deg) translateY(-7px);
+  }
+  45% {
+    transform: rotate(2.5deg) translateY(2px);
+  }
+  70% {
+    transform: rotate(-1.5deg) translateY(-2px);
+  }
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+}
+
+.embassy-faq {
+  padding: 0;
+}
+.embassy-faq__trigger {
+  all: unset;
+  cursor: pointer;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  display: grid;
+  grid-template-columns: 40px 1fr 24px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 26px 0;
+  font-size: 1.45rem;
+  line-height: 1.1;
+  box-sizing: border-box;
+}
+.embassy-faq__trigger:focus-visible {
+  outline: 3px solid var(--embassy-purple);
+  outline-offset: 2px;
+}
+.embassy-faq__num {
+  color: #6f8f10;
+  font-size: 1.1rem;
+}
+.embassy-faq__plus {
+  text-align: right;
+  font-size: 1.6rem;
+  font-weight: 400;
+  display: inline-block;
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+.embassy-faq.is-open .embassy-faq__plus {
+  transform: rotate(45deg) scale(1.15);
+}
+.embassy-faq__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.24s ease, visibility 0.24s;
+}
+.embassy-faq.is-open .embassy-faq__panel {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+.embassy-faq__inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.embassy-faq__inner p {
+  color: #17152fd9;
+  max-width: 570px;
+  margin: 0 0 30px 40px;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
+}
+.embassy-faq.is-open .embassy-faq__inner p {
+  animation: embassy-faq-in 0.25s ease-out both;
+}
+@keyframes embassy-faq-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.embassy-konami {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  pointer-events: none;
+}
+.embassy-konami__card {
+  pointer-events: auto;
+  background: #fffdf4;
+  border: 3px solid var(--embassy-ink, #17152f);
+  box-shadow: 8px 8px #17152f59;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  padding: 28px 24px 24px;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  animation: embassy-stamp-slam 0.45s cubic-bezier(0.2, 1.4, 0.3, 1);
+}
+.embassy-konami__stamp {
+  display: inline-block;
+  border: 4px double var(--hc-red, #e33f54);
+  color: var(--hc-red, #e33f54);
+  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 1.7rem;
+  letter-spacing: 0.04em;
+  padding: 4px 16px;
+  transform: rotate(-8deg);
+  margin-bottom: 16px;
+}
+.embassy-konami__card p {
+  margin: 0 0 16px !important;
+  max-width: none !important;
+  font-family: var(--font-inconsolata), "Inconsolata", monospace;
+  font-weight: 600;
+}
+.embassy-konami__card .start-now {
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-departure), "Departure Mono", monospace;
+  text-decoration: none;
+}
+.embassy-konami__card .start-now:active {
+  transform: translateY(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .embassy-photo__frame {
+    transition: none;
+  }
+  .embassy-stamp-btn.is-slammed,
+  .embassy-stamp-btn.is-slammed .embassy-stamp,
+  .embassy-photo.is-shaken .embassy-photo__frame,
+  .embassy-konami__card {
+    animation: none;
+  }
+  .embassy-faq__panel {
+    transition: none;
+  }
+  .embassy-faq.is-open .embassy-faq__inner p {
+    animation: none;
+  }
+}
+
+/* END embassy landing */
+
+/* Landing dark mode. Scoped to .embassy-* (plus the footer link underline)
+   so it cannot leak onto pages the landing does not own. */
+.dark .embassy-home {
+  background-color: #232845;
+  color: #f4f2ff;
+}
+
+/* Fixed full-page overlays */
+.dark .embassy-grain {
+  mix-blend-mode: screen;
+  opacity: 0.12;
+}
+.dark .embassy-grid {
+  --embassy-grid-line: rgba(244, 242, 255, 0.09);
+}
+
+/* Hero */
+.dark .embassy-hero {
+  background: transparent;
+  color: #f4f2ff;
+}
+.dark .embassy-hero:before {
+  background-image: linear-gradient(rgba(244, 242, 255, 0.09) 1px, #0000 1px),
+    linear-gradient(90deg, rgba(244, 242, 255, 0.09) 1px, #0000 1px);
+}
+.dark .embassy-hero__intro {
+  color: rgba(244, 242, 255, 0.85);
+}
+
+/* Sections: every variant is flat #fff in light mode, flat navy in dark */
+.dark .embassy-section,
+.dark .embassy-section--cream,
+.dark .embassy-section--ink,
+.dark .embassy-section--yellow,
+.dark .embassy-section--lavender,
+.dark .embassy-section--white,
+.dark .embassy-photos,
+.dark .embassy-section#how {
+  color: #f4f2ff;
+  background: #232845;
+}
+.dark .embassy-section h2 span,
+.dark .embassy-photos__heading span {
+  color: #4ade80;
+}
+.dark .embassy-section p,
+.dark .embassy-step p,
+.dark .embassy-faq__inner p {
+  color: rgba(244, 242, 255, 0.82);
+}
+.dark .embassy-step__number {
+  background: #f4f2ff;
+  color: #17152f;
+  box-shadow: 3px 3px rgba(0, 0, 0, 0.55);
+}
+.dark .embassy-faq__num {
+  color: #4ade80;
+}
+
+/* Passport book: pages stay paper on the dark ground (which is lifted a step
+   lighter than the ink cover so the closed passport reads as an object,
+   not a hole). */
+
+/* Photo prints stay pastel; only the hard shadow deepens */
+.dark .embassy-photo__frame {
+  box-shadow: 6px 6px rgba(0, 0, 0, 0.55);
+}
+
+/* Swag tiles: shadow deepens, tooltips gain a paper edge on the dark ground */
+.dark .embassy-item img {
+  filter: drop-shadow(6px 8px rgba(0, 0, 0, 0.55));
+}
+/* (?) popups keep their ink fill; the edge goes paper so they read on navy */
+.dark .embassy-whatis__trigger {
+  border-color: rgba(244, 242, 255, 0.55);
+}
+.dark .embassy-whatis__trigger:hover,
+.dark .embassy-whatis:focus-within .embassy-whatis__trigger {
+  background: #f4f2ff;
+  color: #17152f;
+  border-color: #f4f2ff;
+}
+.dark .embassy-whatis__popup {
+  border-color: #f4f2ff;
+}
+
+/* Green focus rings are near-invisible on navy; lighten them in dark mode */
+.dark .embassy-home a:focus-visible,
+.dark .embassy-faq__trigger:focus-visible,
+.dark .embassy-book3d__coverleaf:focus-visible {
+  outline-color: #4ade80;
+}
+
+/* Footer credit links use the site green underline, not yellow. */
+.dark .ft-madewith .ft-textlink {
+  text-decoration-color: #4ade80;
+}
+.dark .ft-madewith .ft-textlink:hover {
+  text-decoration-color: #4ade80;
+}
+
+
+.tour-dim {
+  position: fixed;
+  z-index: 9000;
+  pointer-events: none;
+  background: rgb(11 12 12 / 0.55);
+  backdrop-filter: blur(6px);
+}
+.driver-active .driver-overlay,
+.driver-active .driver-overlay * {
+  pointer-events: none !important;
+}
+.driver-active .ship-panel,
+.driver-active .ship-panel *,
+.driver-active .game-popup-backdrop,
+.driver-active .game-popup-backdrop * {
+  pointer-events: auto;
+}
+body[data-tour-ship-demo="yes"] .boarding-seam {
+  animation: tour-seam-pulse 1.2s ease-in-out infinite;
+}
+body[data-tour-ship-demo="yes"] .boarding-scissors {
+  display: inline-block;
+  animation: tour-cut-hint 1.2s ease-in-out infinite;
+}
+@keyframes tour-seam-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes tour-cut-hint {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(10px); }
+}
+.tour-popover.driver-popover {
+  background: #ffffff;
+  border: 2px solid #0b0c0c;
+  border-radius: 0;
+  color: #0b0c0c;
+  font-family: var(--font-inconsolata);
+}
+.tour-popover .driver-popover-title {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.tour-popover .driver-popover-progress-text {
+  font-size: 0.75rem;
 }

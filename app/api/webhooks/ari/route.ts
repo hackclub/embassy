@@ -1,6 +1,7 @@
 import { Ari, type AriWebhookEvent } from "@hackclub/ari";
 import {
   approvedHoursFrom,
+  fraudRecord,
   reviewerJustification,
   type AriReviewWithSeconds,
 } from "@/lib/ari-review-fields";
@@ -11,6 +12,7 @@ import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
+import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 import { readBodyWithLimit, BodyTooLargeError } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
@@ -110,7 +112,10 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
       });
     }
     if (submission.ariSubmissionId && submission.ariSubmissionId !== event.id) {
-      throw new Error("Ari submission identity mismatch");
+      notApplied(false, "error", "ari submission identity mismatch", {
+        event: event.event, ariId: event.id, deliveryId, externalId: event.external_id,
+        storedAriId: submission.ariSubmissionId,
+      });
     }
 
     const sync = { ariSubmissionId: event.id, ariLastSyncAt: new Date() };
@@ -358,15 +363,45 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           },
         };
       }
+      case "review.fraud": {
+        const record = fraudRecord(event.fraud);
+        await tx.submission.update({
+          where: { id: submission.id },
+          data: { ariLastSyncAt: new Date(), ariFraudCheckedAt: new Date(), ...record },
+        });
+
+        if (event.fraud.verdict !== "failed") return null;
+
+        ariWebhookLog.error(
+          { ...delivered, submissionId: submission.id, status: submission.status,
+            creditsAwarded: submission.creditsAwarded, trustScore: record.ariFraudTrustScore },
+          "ari fraud check failed; credits left alone and an admin has to decide",
+        );
+        return {
+          id: submission.id,
+          action: "SUBMISSION_FRAUD_FAILED",
+          description:
+            `Ari failed its fraud check on submission "${submission.title}" (lowest ` +
+            `trust score ${record.ariFraudTrustScore ?? "not reported"}). Ari runs ` +
+            `this check before reviewers, so it cannot tell from our side whether ` +
+            `credits have already been paid on this submission: they are ` +
+            `${submission.creditsAwarded ?? "not"} here and the status is ` +
+            `${submission.status}. Nothing was awarded or reversed, because ` +
+            `reversing on a verdict that arrives before an approval would take ` +
+            `credits back off a submission that was never paid. The submission is ` +
+            `listed on the admin attention panel for a deliberate decision.`,
+          afterValue: {
+            ...delivered,
+            verdict: event.fraud.verdict,
+            trustScore: record.ariFraudTrustScore,
+            checks: record.ariFraudChecks,
+            statusAtFraudCheck: submission.status,
+            creditsAwardedAtFraudCheck: submission.creditsAwarded,
+          },
+        };
+      }
       case "ship.updated":
-      case "review.fraud":
         await tx.submission.update({ where: { id: submission.id }, data: { ariLastSyncAt: new Date() } });
-        if (event.event === "review.fraud" && event.fraud.verdict === "failed") {
-          ariWebhookLog.warn(
-            { ...delivered, submissionId: submission.id, verdict: event.fraud.verdict },
-            "ari fraud check failed for this submission",
-          );
-        }
         return null;
     }
   }, { isolationLevel: "ReadCommitted" });
@@ -408,14 +443,23 @@ async function deliver(event: AriWebhookEvent, deliveryId: string): Promise<Resp
       description: audit.description,
     });
     revalidatePath("/me");
+    if (audit.action === "SUBMISSION_ACCEPTED" || audit.action === "SUBMISSION_REJECTED") {
+      await notifyMakerOfReview(audit.id);
+    }
     if (audit.action === "SUBMISSION_ACCEPTED") {
       try {
         const { pushFinalSubmission } = await import("@/lib/unified");
-        await pushFinalSubmission(audit.id);
+        const pushed = await pushFinalSubmission(audit.id);
+        if (!pushed.ok) {
+          ariWebhookLog.error(
+            { submissionId: audit.id, err: pushed.error },
+            "the unified handoff failed after an ari approval settled; the record is flagged for retry",
+          );
+        }
       } catch (e) {
-        ariWebhookLog.warn(
+        ariWebhookLog.error(
           { submissionId: audit.id, err: e instanceof Error ? e.message : String(e) },
-          "the unified handoff failed after an ari approval settled",
+          "the unified handoff threw after an ari approval settled; the record is flagged for retry",
         );
       }
     }
@@ -437,7 +481,11 @@ const handler = async (request: Request): Promise<Response> => {
     raw = await readBodyWithLimit(request, MAX_WEBHOOK_BYTES);
   } catch (e) {
     if (e instanceof BodyTooLargeError) {
-      return new Response("Payload too large", { status: 413 });
+      ariWebhookLog.error(
+        { err: e instanceof Error ? e.message : String(e) },
+        "an ari delivery exceeded the read limit; answering 503 so ari retries instead of failing it for good",
+      );
+      return new Response("Payload too large", { status: 503 });
     }
     throw e;
   }

@@ -5,7 +5,6 @@ import { createJournalAction, type MeFormState } from "@/app/actions/me";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import InlineImageButton from "./InlineImageButton";
 import JournalMarkdown from "./JournalMarkdown";
-import LapsePicker from "./LapsePicker";
 import { useImagePaste } from "./useImagePaste";
 import { Button } from "@/components/ui/button";
 
@@ -13,13 +12,11 @@ export default function LogComposer({
   projectId,
   projects,
   tall = false,
-  takenLapseIds = [],
   onSuccess,
 }: {
   projectId?: string;
   projects?: { id: string; title: string }[];
   tall?: boolean;
-  takenLapseIds?: string[];
   onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState<MeFormState, FormData>(
@@ -41,7 +38,6 @@ export default function LogComposer({
         projectId={projectId}
         projects={projects}
         tall={tall}
-        takenLapseIds={takenLapseIds}
       />
       {state?.ok && (
         <p role="status" className="gl-note">
@@ -59,7 +55,6 @@ function ComposerForm({
   projectId,
   projects,
   tall,
-  takenLapseIds,
 }: {
   action: (formData: FormData) => void;
   pending: boolean;
@@ -67,7 +62,6 @@ function ComposerForm({
   projectId?: string;
   projects?: { id: string; title: string }[];
   tall: boolean;
-  takenLapseIds: string[];
 }) {
   const [content, setContent] = useState("");
   const [title, setTitle] = useState("");
@@ -185,7 +179,6 @@ function ComposerForm({
 
         <div className="jrnl-tools">
           <InlineImageButton ghost onInsert={insertAtCursor} />
-          <LapsePicker takenIds={takenLapseIds} />
           <span className="jrnl-tools-note" aria-live="polite">
             {pasting
               ? "uploading pasted image…"
@@ -206,7 +199,7 @@ function ComposerForm({
           <Button
             type="submit"
             disabled={pending || !ready}
-            className="bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+            className="rounded-none bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
           >
             {pending ? "Logging…" : "Log entry"}
           </Button>
@@ -214,8 +207,7 @@ function ComposerForm({
 
         {error && (
           <p role="alert" className="jrnl-error">
-            <span aria-hidden="true">▲</span>
-            <span>{error}</span>
+            {error}
           </p>
         )}
       </form>

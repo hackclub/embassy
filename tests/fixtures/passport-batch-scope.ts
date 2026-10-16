@@ -251,7 +251,12 @@ mock.module("../../lib/services/order.service", () => ({
   },
   InvalidOrderTransitionError: class InvalidOrderTransitionError extends Error {},
 }));
-mock.module("next/cache", () => ({ revalidatePath: () => {} }));
+mock.module("next/cache", () => ({
+  revalidatePath: () => {},
+  revalidateTag: () => {},
+  unstable_cache: <T,>(fn: T) => fn,
+  unstable_noStore: () => {},
+}));
 mock.module("next/navigation", () => ({
   redirect: () => {
     throw new Error("redirect");
