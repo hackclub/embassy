@@ -57,7 +57,7 @@ const { sendSubmissionToAri } = await import("./ari");
 beforeEach(() => {
   row.status = "SUBMITTED"; row.ariSubmissionId = null; row.ariPhase = null; row.ariDecision = null;
   row.creditsAwarded = null; row.hackatimeSourceProjects = ["original-project"];
-  row.ariSendError = null;
+  row.ariSendError = null; row.hackatimeHours = 2;
   row.project.journalEntries = [];
   row.project.unclaimedSeconds = 0;
   payload = undefined; afterSend = undefined; afterStatus = undefined; statusQueue = [];
@@ -106,6 +106,31 @@ test("reviewers receive the program hours Hackatime reported", async () => {
   const meta = payload?.meta as Record<string, unknown>;
   expect(meta).not.toHaveProperty("lapse_links");
   expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
+});
+test("a fully journaled ship sends no program_hours, so Ari cannot count the same time twice", async () => {
+  row.project.journalEntries = [
+    { id: "j1", userId: "maker", projectId: "", title: "Built it", content: "Built the whole thing.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 7200 },
+  ];
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect((payload?.journals as Array<unknown>)).toHaveLength(1);
+  expect(payload?.maker).not.toHaveProperty("program_hours");
+});
+test("a partially journaled ship sends only the remainder as program_hours", async () => {
+  row.project.journalEntries = [
+    { id: "j1", userId: "maker", projectId: "", title: "Built half", content: "Built half of it.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 3600 },
+  ];
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect((payload?.journals as Array<{ minutes: number }>)[0]?.minutes).toBe(60);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(1);
+});
+test("a one-minute rounding gap between hours and journals sends no program_hours", async () => {
+  row.hackatimeHours = 7.21;
+  row.project.journalEntries = [
+    { id: "j1", userId: "maker", projectId: "", title: "Big push", content: "Most of the work.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 25200 },
+    { id: "j2", userId: "maker", projectId: "", title: "Polish", content: "Small fixes.", entryDate: new Date("2026-09-11T00:00:00Z"), capturedSeconds: 740 },
+  ];
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect(payload?.maker).not.toHaveProperty("program_hours");
 });
 test("a legacy submission whose hours exceed its journals is reconciled from the bucket", async () => {
   row.project.unclaimedSeconds = 1800;

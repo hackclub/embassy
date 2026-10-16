@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Inter, Geist } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
+import "driver.js/dist/driver.css";
 import home from "../content/home.json";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";

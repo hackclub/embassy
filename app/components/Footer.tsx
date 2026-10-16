@@ -100,7 +100,7 @@ export default function Footer() {
             <a href="mailto:barnav@hackclub.com">barnav@hackclub.com</a>
           </p>
           <div className="ft-bottom-theme">
-            <ThemeToggle />
+            {!onLanding && <ThemeToggle />}
           </div>
         </div>
       </div>

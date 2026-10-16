@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
+import MakerTour from "./MakerTour";
 import MeTabs from "./MeTabs";
 import { pickGreeting } from "@/lib/pixel/greeting";
 
@@ -18,12 +19,12 @@ import { submissionsOpen } from "@/lib/submissions-open";
 export default async function MeHome({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string; created?: string; ship?: string }>;
+  searchParams: Promise<{ hackatime?: string; created?: string; ship?: string; tour?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime, created, ship } = await searchParams;
+  const { hackatime, created, ship, tour } = await searchParams;
   const showShip = Boolean(ship) || hackatime === "linked";
   const linkBanner = hackatime === "unlinked" ? undefined : hackatimeLinkBanner(hackatime);
 
@@ -63,6 +64,7 @@ export default async function MeHome({
     }),
   ]);
   const projectCount = projects.length;
+  const journalCount = projects.reduce((sum, p) => sum + p.journalEntries.length, 0);
 
   const cardData = projects.map(toProjectCardData);
   const [withGithub] = await Promise.all([
@@ -113,6 +115,16 @@ export default async function MeHome({
       )}
 
       {showShip && <ShipProjectPanel />}
+
+      {process.env.NEXT_PUBLIC_MAKER_TOUR === "true" && (
+        <MakerTour
+          projectCount={projectCount}
+          journalCount={journalCount}
+          firstProjectId={projects[0]?.id ?? null}
+          autoStart={projectCount === 0 || journalCount === 0}
+          forceStart={tour === "1"}
+        />
+      )}
 
       {!showShip && (
       <section aria-label="Your projects" className="relative mt-2">

@@ -353,6 +353,14 @@ here rather than left to look deliberate.
 **`--color-bg`.** `.photo-collage__section-label` reads it and nothing defines
 it. Pre-existing, unrelated, not mine to fix in this pass.
 
+## Landing stays light
+
+`/` never goes dark, whatever the stored preference or OS setting says.
+`LandingLightTheme` (`app/(site)/landing/`) strips the `dark` class while
+the route is mounted and restores the stored theme on unmount, and the
+footer skips its `ThemeToggle` on `/` so nothing fights it. Dark-mode work
+continues everywhere else.
+
 ## Tokens I could not sensibly invert, named
 
 1. **The console status pairs**, above. Reachable only by restructuring the

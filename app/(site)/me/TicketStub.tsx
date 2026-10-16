@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { advanceTicketCut } from "./ticketCut";
+import { notifyShipDemoTorn } from "./shipDemoIntent";
 
 export default function TicketStub({
   title,
@@ -31,7 +32,16 @@ export default function TicketStub({
     dragging.current = false;
     setProgress(1);
     setTorn(true);
+    const demo =
+      typeof document !== "undefined" && document.body.dataset.tourShipDemo === "yes";
     timer.current = setTimeout(async () => {
+      if (demo) {
+        setTorn(false);
+        setProgress(null);
+        cutting.current = false;
+        notifyShipDemoTorn();
+        return;
+      }
       const result = await onCut();
       if (result?.error) {
         setTorn(false);
@@ -44,6 +54,7 @@ export default function TicketStub({
   return (
     <div
       className="boarding-stub"
+      data-tour="ticket-stub"
       data-torn={torn}
       data-cutting={progress !== null && !torn}
       data-pending={pending}

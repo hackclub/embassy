@@ -16,6 +16,7 @@ import { SubmitError } from "./SubmitError";
 import { UnjournaledWarning } from "./UnjournaledWarning";
 import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 import { onProjectEditRequest } from "./editIntent";
+import { onProjectJournalRequest } from "./journalIntent";
 
 import type { RepoMeta } from "@/lib/github";
 import type { ProjectTrack } from "@/lib/project-track";
@@ -117,6 +118,12 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
     }),
     [project.id],
   );
+  useEffect(
+    () => onProjectJournalRequest((intent) => {
+      if (intent.projectId === project.id) setDialog("journal");
+    }),
+    [project.id],
+  );
   useBodyScrollLock(dialog !== null);
 
   const submitted =
@@ -207,6 +214,7 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
         <button
           type="button"
           onClick={openJournal}
+          data-tour="open-journal"
           className="boarding-open"
           aria-haspopup="dialog"
           aria-label={`Open build log for ${project.title}`}
