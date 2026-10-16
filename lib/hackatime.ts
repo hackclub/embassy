@@ -7,6 +7,7 @@ import { auditLog } from "@/lib/audit";
 import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
 import { fetchWithTimeout, AUTH_TIMEOUT_MS } from "@/lib/http";
+import { getBaseUrl } from "@/lib/base-url";
 
 const HACKATIME = {
   authorizeUrl: "https://hackatime.hackclub.com/oauth/authorize",
@@ -122,22 +123,7 @@ export function isHackatimeConfigured(): boolean {
   return !placeholder(id) && !placeholder(secret);
 }
 
-export function getBaseUrl(origin?: string): string {
-  const envUrl = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL;
-  if (envUrl) {
-    try {
-      return new URL(envUrl).origin;
-    } catch {
-    }
-  }
-  if (origin) {
-    try {
-      return new URL(origin).origin;
-    } catch {
-    }
-  }
-  return "http://localhost:3000";
-}
+export { getBaseUrl };
 
 export function getRedirectUri(origin?: string): string {
   return `${getBaseUrl(origin)}/api/hackatime/callback`;

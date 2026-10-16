@@ -11,6 +11,7 @@ import { sendSubmissionToAri } from "@/lib/ari";
 import { isUnifiedEnabled, pushFinalSubmission } from "@/lib/unified";
 import { findDoubleDip } from "@/lib/double-dip";
 import { isAdminSettableStatus, reviewReasonSchema } from "@/lib/services/admin-attention";
+import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
 import type { AdminFormState } from "./admin";
 
 
@@ -415,6 +416,9 @@ export async function setSubmissionStatusAction(
 
   revalidatePath("/admin/projects");
   if (existing.projectId) revalidatePath(`/admin/projects/${existing.projectId}`);
+  // Best-effort maker DM. Never throws and never changes the decision, so a
+  // Slack outage cannot fail an override that already committed.
+  await notifyMakerOfReview(existing.id);
   return { ok: `"${existing.title}" is now ${parsed.data.status}.` };
 }
 

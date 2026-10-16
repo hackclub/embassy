@@ -12,6 +12,7 @@ import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
+import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 import { readBodyWithLimit, BodyTooLargeError } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
@@ -442,6 +443,9 @@ async function deliver(event: AriWebhookEvent, deliveryId: string): Promise<Resp
       description: audit.description,
     });
     revalidatePath("/me");
+    if (audit.action === "SUBMISSION_ACCEPTED" || audit.action === "SUBMISSION_REJECTED") {
+      await notifyMakerOfReview(audit.id);
+    }
     if (audit.action === "SUBMISSION_ACCEPTED") {
       try {
         const { pushFinalSubmission } = await import("@/lib/unified");

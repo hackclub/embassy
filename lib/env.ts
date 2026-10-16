@@ -138,6 +138,8 @@ const envSchema = z.object({
   FEATURE_RECIPIENT: z.string().default("true"),
   FEATURE_ARI: z.string().default("false"),
   FEATURE_SUBMISSIONS: z.string().default("false"),
+  FEATURE_SLACK: z.string().default("false"),
+  SLACK_BOT_TOKEN: externalCredential("SLACK_BOT_TOKEN").optional(),
 
   ARI_PROGRAM_ID: z.string().optional(),
   ARI_SIGNING_SECRET: externalCredential("ARI_SIGNING_SECRET").optional(),
@@ -296,6 +298,9 @@ export function validateEnv(): EnvValidation {
     ] as const) {
       if (!process.env[key]) issues.push(`FEATURE_UNIFIED=true but ${key} is missing.`);
     }
+  }
+  if (flagOn(process.env.FEATURE_SLACK) && !(process.env.SLACK_BOT_TOKEN ?? "").trim()) {
+    issues.push("FEATURE_SLACK=true but SLACK_BOT_TOKEN is missing.");
   }
 
   const needsPIIKey =
