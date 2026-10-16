@@ -255,14 +255,19 @@ before sending.").
   `journals_note` when it exists
 - on an update, `is_update: true` and a fixed `update_message`
 
-Two behaviours worth knowing. `program_hours` is our snapshot capped at 1000 and
-rounded to one decimal, and it is not what credits are awarded on; the webhook
-awards on the reviewer's `approved_hours` (`docs/API.md`). And a journal
+Two behaviours worth knowing. `program_hours` carries only the remainder no
+journal owns, capped at 1000 and rounded to two decimals: Ari settles its
+`hackatime` + `journals` + `lapse` + `program` sources additively, so sending
+the full snapshot there would re-send every journaled minute and inflate the
+reviewer's starting total. A fully journaled ship therefore sends no
+`program_hours` at all; it is not what credits are awarded on either — the
+webhook awards on the reviewer's `approved_hours` (`docs/API.md`). And a journal
 rejection is retried once without the journals, with the reason written into
 `meta.journals_note`, so a bad devlog cannot block the whole ship. Submissions
 recorded before journaled-only hours may carry time no entry owns; the send
 reconciles that against the unclaimed bucket so the per-journal minutes meet
-`program_hours`, capped at what the bucket holds.
+the snapshot, capped at what the bucket holds, and only what even the bucket
+cannot cover goes out as `program_hours`.
 
 ### Every outcome the maker can be shown
 

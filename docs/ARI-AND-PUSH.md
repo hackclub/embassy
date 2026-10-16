@@ -60,8 +60,10 @@ Built in `lib/ari.ts`:
 - `title`, and `description` from the submission, falling back to the project
   description and then the title, because Ari rejects a blank description.
 - `maker.email`, `maker.slack_id`, `maker.hackatime_id` from the submission's
-  **source** snapshot, and `maker.program_hours` when Hackatime hours exist
-  (rounded to one decimal, capped at 1000, which is Ari's own ceiling).
+  **source** snapshot, and `maker.program_hours` only for the remainder no
+  journal owns (rounded to two decimals, capped at 1000, which is Ari's own
+  ceiling). Ari settles its time sources additively, so the full snapshot
+  must not go here or every journaled minute is counted twice.
 - `maker.name` is `User.displayName` or the email. **Never `User.name`**, which
   may hold a legal name. Ari is a third party and the email is already in the
   payload as the identifier a reviewer needs.

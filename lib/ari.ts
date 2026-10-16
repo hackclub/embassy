@@ -223,6 +223,22 @@ export async function sendSubmissionToAri(
     });
   }
 
+  // Ari settles hackatime + journals + lapse + program additively, so sending
+  // the full snapshot as program_hours re-sends every journaled minute. Only
+  // the remainder no journal owns goes out as program_hours; a fully
+  // journaled ship sends none. Both sides are whole minutes from different
+  // roundings (hours to 2 decimals, each journal to a whole minute), so a
+  // 1-minute remainder is rounding noise, not real time.
+  const sentJournalMinutes = journalResult.journals.reduce(
+    (sum, journal) => sum + (journal.minutes ?? 0),
+    0,
+  );
+  const remainderMinutes = programMinutes - sentJournalMinutes;
+  const remainderHours =
+    remainderMinutes > 1
+      ? Math.min(1000, Math.round((remainderMinutes / 60) * 100) / 100)
+      : undefined;
+
   const omittedHackatimeProjects =
     submission.hackatimeSourceProjects.length - ARI_MAX_HACKATIME_PROJECTS;
 
@@ -235,7 +251,7 @@ export async function sendSubmissionToAri(
       name: user.displayName ?? user.email,
       slack_id: user.slackId,
       hackatime_id: submission.hackatimeSourceUid,
-      ...(programHours !== undefined ? { program_hours: programHours } : {}),
+      ...(remainderHours !== undefined ? { program_hours: remainderHours } : {}),
     },
     repo_url: project.githubUrl,
     // AriShipInput is a discriminated union on the track literal; the hardware
