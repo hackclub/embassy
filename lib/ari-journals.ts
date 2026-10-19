@@ -2,8 +2,6 @@ import type { AriJournalInput } from "@hackclub/ari";
 
 export const ARI_JOURNAL_LIMIT = 200;
 
-export const ARI_JOURNAL_MAX_MINUTES = 1440;
-
 export const ARI_JOURNAL_MAX_TEXT = 10_000;
 
 const TRUNCATION_MARKER = "\n\n[truncated]";
@@ -15,7 +13,11 @@ export type AriJournalSource = {
   title: string;
   content: string;
   entryDate: Date;
-  capturedSeconds: number | null;
+  // Accepted but ignored: journal text is sent as evidence only, always with
+  // minutes: 0, so the authoritative Hackatime total reaches Ari exactly once
+  // via maker.program_hours + hackatime_projects. Kept so callers don't have
+  // to reshape their rows.
+  capturedSeconds?: number | null;
 };
 
 export type AriJournalScope = {
@@ -26,9 +28,7 @@ export type AriJournalScope = {
 export type AriJournalSkipReason =
   | "other_project"
   | "other_user"
-  | "unmeasured"
   | "bad_date"
-  | "over_24h"
   | "blank_text"
   | "over_limit";
 
@@ -44,12 +44,10 @@ function inScope(entry: AriJournalSource, scope: AriJournalScope): AriJournalSki
   return null;
 }
 
-function measuredMinutes(capturedSeconds: number | null): number | null {
-  if (typeof capturedSeconds !== "number" || !Number.isFinite(capturedSeconds)) return null;
-  if (capturedSeconds < 0) return null;
-  return Math.round(capturedSeconds / 60);
-}
-
+// Journals are evidence, not time claims: every entry goes out with minutes: 0
+// (Ari's SDK rejects a journal with no duration at all) while the real total
+// travels once via maker.program_hours + hackatime_projects. Sending journal
+// slices of the same Hackatime total made Ari add total + slices together.
 function entryText(title: unknown, content: unknown): string | null {
   const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
   const parts = [clean(title), clean(content)].filter((part) => part !== "");
@@ -77,9 +75,7 @@ function emptySkipped(): Record<AriJournalSkipReason, number> {
   return {
     other_project: 0,
     other_user: 0,
-    unmeasured: 0,
     bad_date: 0,
-    over_24h: 0,
     blank_text: 0,
     over_limit: 0,
   };
@@ -111,17 +107,6 @@ export function buildAriJournals(
       continue;
     }
 
-    const minutes = measuredMinutes(entry.capturedSeconds);
-    if (minutes === null) {
-      skipped.unmeasured += 1;
-      continue;
-    }
-
-    if (minutes > ARI_JOURNAL_MAX_MINUTES) {
-      skipped.over_24h += 1;
-      continue;
-    }
-
     const at = entry.entryDate instanceof Date ? entry.entryDate : new Date(entry.entryDate);
     if (Number.isNaN(at.getTime())) {
       skipped.bad_date += 1;
@@ -136,7 +121,7 @@ export function buildAriJournals(
 
     kept.push({
       at,
-      minutes,
+      minutes: 0,
       text: clipText(text),
       markdown: clipText(text),
     });

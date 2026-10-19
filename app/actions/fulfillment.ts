@@ -104,10 +104,6 @@ export async function fulfillShopOrdersAction(
   };
 }
 
-/**
- * Undo a delivery. Batch-capable so the toast's Undo can reverse a bulk
- * action, not just a single row.
- */
 export async function reopenShopOrdersAction(
   _prev: FulfillmentFormState,
   formData: FormData,
@@ -145,7 +141,6 @@ export async function reopenShopOrdersAction(
   };
 }
 
-/** Undo a fulfilment. The usual cause is marking the wrong row. */
 export async function reopenShopOrderAction(
   _prev: FulfillmentFormState,
   formData: FormData,

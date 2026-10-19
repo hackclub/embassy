@@ -64,9 +64,6 @@ function StickerImage({
         width={600}
         height={600}
         draggable={false}
-        /* Self-hosted images go through the route unoptimized. Letting the
-           optimizer fetch them makes the server request its own hostname for a
-           file that is already an immutable webp. */
         unoptimized={selfHosted}
         className={`size-full select-none object-contain [filter:${STICKER_FILTER}]`}
       />

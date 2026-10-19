@@ -1,15 +1,3 @@
-/**
- * Sweeps Hackatime time that no journal entry has claimed yet into each
- * project's unclaimed bucket.
- *
- * The journal path does this on the maker's next entry, which is invisible to
- * them but needs them to write one. This does it for everyone at once, so a
- * maker whose link died mid-programme gets their hours back without knowing any
- * of this happened. Safe to re-run: the bucket is what makes it idempotent.
- *
- *   bun scripts/sweep-hours.ts           # dry run
- *   bun scripts/sweep-hours.ts --apply
- */
 import { prisma } from "../lib/prisma";
 import { sweepUnclaimedSeconds } from "../lib/journal-time";
 

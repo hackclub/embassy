@@ -39,8 +39,6 @@ const submitSchema = z.object({
     .trim()
     .max(2000, "Note to reviewer is too long (maximum 2000 characters)")
     .optional(),
-  // Ship-time details, asked in the stub-tear dialog. Same strictness as the
-  // project form: they land on the project the same way either way.
   description: z
     .string()
     .trim()
@@ -132,8 +130,6 @@ export async function submitProjectAction(
     );
   }
 
-  // Ship-time answers are saved first, so the completeness check below sees the
-  // project as it will actually be submitted.
   const shipUpdates: Prisma.ProjectUpdateInput = {};
   if (parsed.data.description) shipUpdates.description = parsed.data.description;
   if (parsed.data.githubUrl) shipUpdates.githubUrl = parsed.data.githubUrl;
@@ -199,7 +195,6 @@ export async function submitProjectAction(
     }
   }
 
-  // No remote I/O inside locks.
   const linked = await getLinkedAccount(user.id);
   if (!linked)
     return reportSubmitFailure("Link your Hackatime account before submitting.", {
@@ -220,10 +215,6 @@ export async function submitProjectAction(
       { userId: user.id, projectId: project.id, code: "hackatime-unavailable" },
     );
   }
-  // A name that isn't on the account used to read as zero time and pass this
-  // check, which submitted a project claiming hours nobody had tracked.
-  // Archived names are refused with their own message: the maker doesn't need
-  // a new name, they need to unarchive the one they have.
   if (read.archived.length > 0) {
     const built = archivedHackatimeError(read.archived);
     return reportSubmitFailure(built.error, {
@@ -240,9 +231,6 @@ export async function submitProjectAction(
       code: HACKATIME_MISSING_CODE,
     });
   }
-  // Double-dip check: approved in another YSWS programme? Recorded for admins,
-  // never used to block: a feed outage or false positive must not stop a
-  // legitimate submission.
   const doubleDip = await findDoubleDip({
     codeUrl: project.githubUrl,
     demoUrl: project.demoUrl,
@@ -267,7 +255,6 @@ export async function submitProjectAction(
   try {
     submission = await prisma.$transaction(async (tx) => {
       await lockSubmissionUser(tx, user.id);
-      // Lock before revalidating, so the source can't change underneath it.
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
       const current = await tx.project.findFirst({ where: { id: project.id, userId: user.id } });
       const currentUser = await tx.user.findUnique({ where: { id: user.id } });
@@ -292,7 +279,7 @@ export async function submitProjectAction(
         throw new SubmissionAccountingError(
           reread.kind === "expired"
             ? "Your Hackatime link has expired. Re-link Hackatime, then submit again."
-            : "Couldn't verify your Hackatime hours right now. Try again in a moment — nothing was submitted.",
+            : "Couldn't verify your Hackatime hours right now. Try again in a moment. Nothing was submitted.",
         );
       }
       const rereadTotal = [...reread.seconds.values()].reduce((sum, n) => sum + n, 0);
@@ -339,9 +326,6 @@ export async function submitProjectAction(
   }
 
   if (ariOn) {
-    // A flagged project is recorded but not forwarded to Ari until an admin
-    // clears the flag. Re-checked here so a flag raised after submit also
-    // stops the retry path.
     const held = submission.projectId
       ? await prisma.project.findUnique({
           where: { id: submission.projectId },
@@ -356,10 +340,6 @@ export async function submitProjectAction(
     }
     const sent = await sendSubmissionToAri(submission.id);
     if (!sent.ok) {
-      // The submission row exists and is intact, so the maker has lost nothing
-      // and the retry button on their card will pick this up. `sent.error` is an
-      // upstream string (an Ari API error, or one of our own internal phrases).
-      // It goes to the log for whoever is on call, never into maker-facing copy.
       logger.warn(
         { submissionId: submission.id, projectId: submission.projectId, ariError: sent.error },
         "submission saved but not forwarded to Ari",
@@ -418,7 +398,6 @@ export async function retryAriSendAction(
   const sent = await sendSubmissionToAri(submission.id);
   revalidatePath("/me");
   if (!sent.ok) {
-    // Same split as submit: the reason is for the log, not for the maker.
     logger.warn(
       { submissionId: submission.id, projectId, ariError: sent.error },
       "ari resend failed",

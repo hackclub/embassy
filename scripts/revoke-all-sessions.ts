@@ -60,8 +60,6 @@ try {
     process.exit(1);
   }
 
-  // Written with an expiry so the key cannot outlive the longest lived token it
-  // affects. A token issued after this point is newer than the epoch and passes.
   await redis.set(EPOCH_KEY, String(now), "EX", EPOCH_TTL_SECONDS);
   const stored = await readEpoch();
   if (stored !== now) {

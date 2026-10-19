@@ -11,27 +11,6 @@ const SLACK_CODE_URL = "https://app.slack.com/client/E09V59WQY1E/C0EA9S0A0";
 const SLACK_EMBASSY_URL =
   "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
 
-
-/**
- * The passport/ID spread under the section heading. Each entry is a real image
- * in `public/stuff`; `width`/`height` are the intrinsic pixel dimensions, which
- * Next needs to reserve the right aspect box before the file loads (otherwise
- * the row reflows as each image arrives).
- *
- * The scatter is data, not randomness, so server and client agree and the layout
- * is identical on every load:
- *   size  — rendered width, px. Deliberately uneven: a row of equal-width tiles
- *           reads as a grid no matter how it is rotated, so the sizes vary more
- *           than the eye expects.
- *   tilt  — resting rotation, degrees
- *   nudge — resting offset along each axis, px. This is what breaks the row:
- *           a flex row aligns items on one line by default, and the offsets are
- *           large enough to push tiles well off that shared baseline.
- *   drift — amplitude of the bump animation on each axis, px
- *   dur   — seconds for one full bump cycle. Differing these across tiles stops
- *           them moving in lockstep, which is what makes the drift read as
- *           floating rather than as a synchronised pulse.
- */
 const items: {
   src: string;
   width: number;
@@ -183,7 +162,6 @@ export default function Home() {
       <div className="embassy-grid" aria-hidden="true" />
       <header className="embassy-hero" id="top">
         <div className="embassy-hero__badge" aria-hidden="true">
-          {/* Plain img: decorative badge, keeps its native aspect. */}
           <img src="/hackclub.webp" alt="" />
         </div>
         <div className="embassy-hero__cta">
@@ -206,7 +184,6 @@ export default function Home() {
               hack club id
             </h1>
             <HeroEmailForm />
-            {/* Desc parked for now. */}
             {false && (
               <p className="embassy-hero__intro">
                 little memory of your journey through Hack Club every workshop
@@ -217,13 +194,10 @@ export default function Home() {
             )}
           </div>
         </div>
-        {/* Passport-page furniture over the bg image (image itself untouched):
-            a sewn thread frame plus the perforated folio down the right edge. */}
         <div className="embassy-hero__frame" aria-hidden="true" />
         <div className="embassy-hero__folio" aria-hidden="true">
           HC260117
         </div>
-        {/* Rubber entry stamps on the bg, same ink treatment as the book. */}
         <div
           className="embassy-hero__stamp embassy-hero__stamp--coral"
           aria-hidden="true"
@@ -303,11 +277,6 @@ export default function Home() {
               {items.map((item, index) => (
                 <DraggableSwag
                   key={item.src}
-                  // Everything the CSS animates is handed over as a custom
-                  // property, so the keyframe can compose them without the
-                  // component owning any animation state.
-                  // The delay is negative and derived from the index so the tiles
-                  // start already out of phase — see .embassy-item in globals.css.
                   style={
                     {
                       "--size": `${item.size}px`,

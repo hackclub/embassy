@@ -151,11 +151,6 @@ export const resolveWithSystemDns: ResolveHostAddresses = async (hostname) => {
   return rows.map((row) => ({ address: row.address, family: row.family }));
 };
 
-/**
- * Resolve a hostname once and refuse the whole name if any address it points at
- * is not public. A name is only safe if every answer is safe, because the
- * connection layer is free to pick whichever answer it likes.
- */
 export async function pinPublicHost(
   hostname: string,
   resolveHostAddresses: ResolveHostAddresses = resolveWithSystemDns,
@@ -212,14 +207,6 @@ function readBody(res: IncomingMessage, maxBytes: number): Promise<Buffer> {
   });
 }
 
-/**
- * One upstream request whose socket is pinned to addresses we already checked.
- *
- * `fetch` is not used here on purpose. `fetch` resolves the hostname itself, so
- * whatever address we validated is not the address it dials, and that gap is the
- * rebinding window. Passing `lookup` to node:http means the only addresses this
- * socket can reach are the ones `pinPublicHost` returned.
- */
 export async function fetchPinnedImage(
   target: URL,
   addresses: ResolvedAddress[],

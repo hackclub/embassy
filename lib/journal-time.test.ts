@@ -178,8 +178,6 @@ describe("journal time claims", () => {
     project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 1800, updateCalls: [] };
     total = new Map([["embassy", 5400]]);
     const result = await saveJournalWithTime("maker", input);
-    // 5400 total, 1800 already waiting: the entry ends up owning all of it, and
-    // the sum across the project stays 5400 rather than counting the bucket twice.
     expect(result.capturedSeconds).toBe(5400);
     expect(result.claimStatus).toBe("claimed");
   });
@@ -198,7 +196,6 @@ describe("journal time claims", () => {
     const result = await saveJournalWithTime("maker", input);
     expect(result.claimStatus).toBe("expired");
     expect(result.capturedSeconds).toBeNull();
-    // The backlog stays put rather than being burned on a read that failed.
     expect(project!.unclaimedSeconds).toBe(900);
   });
 

@@ -39,7 +39,6 @@ export function mirrorPiiEnabled(): boolean {
   return v === "true" || v === "1";
 }
 
-
 const id: AirtableFieldSpec = { name: "id", type: "string" };
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 const joinList = (v: string[] | null | undefined): string | null =>

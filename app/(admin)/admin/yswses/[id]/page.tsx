@@ -240,8 +240,6 @@ export default async function AdminYSWSDetailPage({
                   {
                     key: "recipient",
                     header: "Recipient",
-                    // A recipient name is PII, and this is a scalar column on
-                    // the order, so the select above could not withhold it.
                     render: (o: (typeof ysws.orders)[number]) =>
                       redactForRole(o.recipientName, canViewPII) ?? "Not set",
                   },

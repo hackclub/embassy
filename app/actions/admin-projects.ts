@@ -14,7 +14,6 @@ import { isAdminSettableStatus, reviewReasonSchema } from "@/lib/services/admin-
 import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
 import type { AdminFormState } from "./admin";
 
-
 async function requireAdmin() {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin/projects");
@@ -36,9 +35,6 @@ const flagSchema = z.object({
   reason: z.string().trim().max(500, "Reason is too long").optional(),
 });
 
-/** Flags a project. No Submission status changes: the maker's pending
- * submission stays undecided until the flag is cleared. Anything already in
- * Ari is withdrawn. */
 export async function flagProjectAction(
   _prev: AdminFormState,
   formData: FormData,
@@ -80,7 +76,6 @@ export async function flagProjectAction(
   let withdrawn = 0;
   const failures: string[] = [];
   for (const submission of forwarded) {
-    // Isolated: one failure must not abort the rest, nor skip the audit log.
     try {
       const { withdrawSubmissionFromAri } = await import("@/lib/ari");
       await withdrawSubmissionFromAri(submission.id);
@@ -174,18 +169,6 @@ export async function unflagProjectAction(
   return { ok: `Cleared the flag on "${project.title}".${released}` };
 }
 
-/**
- * Re-sends a submission to Ari after a failed forward.
- *
- * The gate is the hold check inside `sendSubmissionToAri` itself, not one
- * repeated here: that function refuses a flagged project, an already-decided
- * ship and a non-pending submission, and it is the same path submit and the
- * hourly cron take. It awards no credits. Only the webhook does that.
- *
- * This exists because `flagProjectAction` tells the admin to retry, and
- * `unflagProjectAction` tells them to retry "from the project card", and until
- * now neither pointed at anything.
- */
 export async function retryAriSendAction(
   _prev: AdminFormState,
   formData: FormData,
@@ -207,8 +190,6 @@ export async function retryAriSendAction(
 
   const sent = await sendSubmissionToAri(submission.id);
 
-  // Audited on both outcomes: a refused retry is exactly the thing an admin
-  // needs to be able to find later.
   await auditLog({
     entityType: "Submission",
     entityId: submission.id,
@@ -295,10 +276,6 @@ export async function pushToUnifiedAction(
   revalidatePath("/admin/projects");
   if (submission.projectId) revalidatePath(`/admin/projects/${submission.projectId}`);
 
-  // `result.error` is the validation message from `buildUnifiedFields` or the
-  // claim/Airtable failure: it is already written to `unifiedError` and
-  // rendered on this page, so returning it is surfacing it, not adding a
-  // second copy.
   if (!result.ok) return { error: result.error };
   return {
     ok: `Pushed "${submission.title}" to Unified as record ${result.recordId}${result.updated ? " (updated the existing record)." : "."}`,
@@ -307,17 +284,10 @@ export async function pushToUnifiedAction(
 
 const statusSchema = z.object({
   submissionId: z.string().min(1),
-  // ACCEPTED is parsed but then refused by isAdminSettableStatus below, so the
-  // admin gets "approval has to come from Ari" rather than a bare schema error.
   status: z.enum(["DRAFT", "SUBMITTED", "REJECTED", "ACCEPTED"]),
-  // R10: an admin-authored status lands in `reviewReason`, which is the field
-  // the maker reads. The rule itself lives in lib/services/admin-attention.ts
-  // so it is unit-testable: a `"use server"` module cannot export a non-async
-  // value, so a schema declared here could not be imported by a test.
   reason: reviewReasonSchema,
 });
 
-/** Status override. Does not touch credits. Awarding is Ari's job. */
 export async function setSubmissionStatusAction(
   _prev: AdminFormState,
   formData: FormData,
@@ -358,25 +328,6 @@ export async function setSubmissionStatusAction(
     };
   }
 
-  // ACCEPTED is not an admin's to write.
-  //
-  // Credits are the payout, so this is the difference between "an admin tidied
-  // up a status" and "an admin minted money". An override that wrote ACCEPTED
-  // directly produced a row with no Ari decision behind it: `ariDecision: null`,
-  // which the next line below then set explicitly. Nothing refused it.
-  //
-  // It did not reach Unified, because `pushFinalSubmission` independently requires
-  // an Ari approval and I added that check earlier today. But the row still read
-  // as accepted in the admin panel, it still blocked the real webhook path
-  // (`review.approved` returns early when `status === "ACCEPTED"`), and it left
-  // the project permanently unsettleable: `scripts/settle-approved.ts` refuses
-  // unless the row is SUBMITTED. So the override could strand a genuinely approved
-  // project with no route to a payout.
-  //
-  // Ari is the middleman. Approval arrives on its webhook, or through
-  // settle-approved, which asks Ari directly. Every other status stays available
-  // to an admin, because holding a submission back is a judgement call and
-  // approving one is not.
   if (!isAdminSettableStatus(parsed.data.status)) {
     return {
       error:
@@ -391,11 +342,8 @@ export async function setSubmissionStatusAction(
     data: {
       status: parsed.data.status,
       reviewedAt: new Date(),
-      // The maker-facing reason is the admin's own words, and the actor goes in
-      // the machine-readable column rather than being discarded into prose.
       reviewedById: actor.id,
       reviewReason: parsed.data.reason,
-      // Stops a stale Ari webhook re-deciding this.
       ariDecision: null,
       ariSendError: null,
     },
@@ -408,8 +356,6 @@ export async function setSubmissionStatusAction(
     actor: actor.id,
     actorType: "ADMIN",
     beforeValue: { status: existing.status },
-    // The reason is in the audit row too: "who flipped this and on what grounds"
-    // is the question an audit is for.
     afterValue: { status: parsed.data.status, reason: parsed.data.reason },
     description: `Submission "${existing.title}": ${existing.status} → ${parsed.data.status}: ${parsed.data.reason}`,
   });
@@ -422,7 +368,6 @@ export async function setSubmissionStatusAction(
   return { ok: `"${existing.title}" is now ${parsed.data.status}.` };
 }
 
-/** Re-runs the double-dip check for one project and stores the result. */
 export async function recheckDoubleDipAction(
   _prev: AdminFormState,
   formData: FormData,

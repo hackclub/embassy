@@ -207,12 +207,6 @@ describe("the org predicate is a complete boolean expression", () => {
   });
 
   test("a NULL orgId cannot slip past the foreign-order check", async () => {
-    // `orgId = ANY(...)` is NULL, not false, when orgId is NULL. So the predicate
-    // was NULL, and NOT NULL is NULL, which no WHERE clause treats as true. A row
-    // with a NULL orgId was therefore invisible to the one guard in this file
-    // written to fail closed, and deletePassportBatch would have released it.
-    // orgId is NOT NULL in the schema today, so this could not fire, but the guard
-    // has to be right rather than accidentally right.
     await createPassportBatch(["order-a"], ["org-1"], "apple-pear");
     await listPassportBatches(["org-1"]);
     await passportOrdersInBatch("batch-1", ["org-1"]);

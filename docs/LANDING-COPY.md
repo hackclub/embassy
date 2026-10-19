@@ -1,7 +1,6 @@
 # Landing page copy
 
-Written 2026-10-06. Source carries no comments (`CODE_STYLE.md`), so the reasoning
-behind the landing copy lives here.
+Written 2026-10-06.
 
 ## Where the copy lives
 

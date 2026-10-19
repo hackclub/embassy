@@ -115,11 +115,6 @@ function StatCard({
   const body = (
     <>
       <div className="flex items-center gap-1.5">
-        {/* One icon only. This used to stack an AlertTriangle beside the card's
-            own icon, which said the same thing twice and read as clutter; the
-            escalation is carried by the accent border, the dot colour and the
-            hint text. The label already names the card, so the glyph is
-            decorative either way. */}
         <Icon className={cn("size-3.5", iconClasses[accent])} aria-hidden="true" />
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
       </div>

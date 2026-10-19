@@ -1,9 +1,6 @@
 # Architecture
 
-How the standalone modules in `lib/` fit together, and why the security-relevant
-ones are shaped the way they are. Source carries no comments, so this is where
-the decisions live. `docs/API.md` holds the route inventory, `docs/FINDINGS.md`
-holds known gaps, `DECISIONS.md` holds choices with their cost.
+How the standalone modules in `lib/` fit together. `docs/API.md` holds the route inventory.
 
 ## The modules
 
@@ -95,601 +92,123 @@ sibling area covered elsewhere.
 
 ## env.ts
 
-Defends against an operator deploying a configuration that looks valid and is not.
+`secret()` is for credentials we generate, with a 32-byte entropy floor (16 for OAuth client secrets). `externalCredential()` is for Ari, Loops, Airtable and Cloudflare formats, where a floor would break the integration. It only rejects placeholder-shaped values. `aesKeyBase64()` requires canonical base64 decoding to 16, 24 or 32 bytes. All three share `PLACEHOLDER_RE`, which rejects the literals in `.env.example`. The example `AUTH_SECRET` is `generate-with-openssl-rand-base64-32` (36 chars), so a bare `z.string().min(32)` accepts it. That key encrypts every session cookie. Entropy is measured on decoded length for hex and canonical base64, raw byte length otherwise, because `Buffer.from(_, "base64")` silently drops unrecognised chars.
 
-The validators differ on one point, how strict to be. `secret()` is for
-credentials we generate ourselves, so it enforces a real entropy floor of 32
-bytes, 16 for the OAuth client secrets. `externalCredential()` is for
-credentials whose format is decided by Ari, Loops, Airtable or Cloudflare, where
-an entropy floor would break the integration, so it only rejects
-placeholder-shaped values. `aesKeyBase64()` requires a canonical base64 string
-decoding to exactly 16, 24 or 32 bytes, because AES-GCM accepts nothing else and
-the alternative is a throw deep inside a request.
+`validateEnv()` covers what per-field schemas cannot:
 
-All three share `PLACEHOLDER_RE`, which rejects the literals that ship in
-`.env.example`. That one is load-bearing. The example `AUTH_SECRET` is the string
-`generate-with-openssl-rand-base64-32`, 36 characters, so a bare
-`z.string().min(32)` accepts it. An operator who copies the example, fills in
-everything else and deploys is running on a publicly-known JWE key, and
-`AUTH_SECRET` is the key every session cookie is encrypted with. There is no
-second factor behind it. Entropy is measured on the decoded length for hex and
-canonical base64, and on the raw byte length otherwise, because
-`Buffer.from(_, "base64")` silently drops characters it does not recognise and
-would report a plausible-looking short length for a value that is not base64 at
-all.
-
-`validateEnv()` then applies the rules a per-field schema cannot express:
-
-- `ADMIN_BYPASS` set in production is an issue, and `assertEnv()` throws.
-- `FEATURE_AIRTABLE`, `FEATURE_EMAIL` and `FEATURE_ARI` each require their own
-  credentials. Ari additionally needs all four R2 settings and a public image
-  base that is not loopback, because Ari has to fetch thumbnails over the public
-  internet.
-- `PII_ENCRYPTION_KEY` is required whenever `FEATURE_RECIPIENT` is on or either
-  third-party OAuth client id is set. The schema tolerates an empty value so
-  local dev and CI can boot; this is where it becomes fatal. Without the check a
-  production boot with no key passed startup and then failed on the first write
-  inside `encryptPII`. Worse, `decryptPII` returns a value it could not parse as
-  an encrypted envelope unchanged, so a legacy plaintext row comes back and is
-  rendered as the recipient's own address.
-- `DATABASE_URL` on a non-loopback host must carry `sslmode=require` or stronger,
-  and `REDIS_URL` on a non-loopback host must use `rediss://`. Loopback is exempt
-  so local dev and CI need no certificates.
-- In production, `AUTH_URL` must be `https://`, because NextAuth runs with
-  `trustHost` and derives the origin from `Host`.
-- In production, `TRUST_PROXY` must be `true` or `1`.
-
-That last one deserves spelling out. With `TRUST_PROXY` off, `clientIpFrom`
-returns the constant `"unproxied"` for every caller, so all per-IP rate limits
-collapse onto a single Redis key. One attacker then locks out every user, and no
-limit can be exceeded by anyone individually.
+- `ADMIN_BYPASS` set in production throws at boot.
+- `FEATURE_AIRTABLE`, `FEATURE_EMAIL`, `FEATURE_ARI` each require their credentials. Ari also needs all four R2 settings plus a non-loopback public image base, since Ari fetches thumbnails over the public internet.
+- `PII_ENCRYPTION_KEY` is required when `FEATURE_RECIPIENT` is on or either OAuth client id is set. Empty is tolerated by the schema so dev and CI boot. Without this check, production boots then fails on the first `encryptPII` write. `decryptPII` returns an unparsable envelope unchanged, so a legacy plaintext row renders as the real address.
+- Non-loopback `DATABASE_URL` needs `sslmode=require` or stronger. Non-loopback `REDIS_URL` needs `rediss://`. Loopback is exempt for dev and CI.
+- Production `AUTH_URL` must be `https://`, since NextAuth uses `trustHost` and derives origin from `Host`.
+- Production `TRUST_PROXY` must be `true` or `1`. With it off, `clientIpFrom` returns `"unproxied"` for everyone. All per-IP limits collapse onto one Redis key. One attacker locks out all users.
 
 ## guards.ts
 
-Defends against an admin page running its queries and serialising the results
-into the RSC payload for any signed-in participant.
-
-Next.js is explicit that a layout is not a security boundary. A layout that
-hides or swaps a page does not stop the page running or stop its props appearing
-in the payload. So the check has to sit with the data access, and it has to be
-hard to forget. These three helpers are that point: one call, uniform behaviour,
-and a redirect rather than a rendered denial card, so a refused page emits no
-body at all.
-
-Two admin pages used to open with a hand-written check, and both got it wrong.
-`app/(admin)/admin/page.tsx` called `getCurrentUserWithRole()` and discarded the
-result, and `app/(admin)/admin/raffle/page.tsx` had no check at all.
-
-`ADMIN_HOME` is `/me`, not `/admin`. `/admin` is itself guarded, so pointing
-there answers a PARTICIPANT with `307` to `/admin`, which asks the same question
-again, and the browser ends up in an `ERR_TOO_MANY_REDIRECTS` loop. The "Admin
-access required" card in `app/(admin)/layout.tsx` renders the denial correctly
-and was never reached, because the page's redirect aborted the render first.
-`/me` is a page every signed-in role can actually load, and it is the same
-fallback `safeNext` uses.
+A layout is not a security boundary. A layout that hides a page does not stop the page running or its props reaching the RSC payload. So the check sits with data access. One call, uniform behaviour, redirect rather than a denial card, so a refused page emits no body. Two pages got this wrong before: `app/(admin)/admin/page.tsx` called `getCurrentUserWithRole()` and discarded the result, `app/(admin)/admin/raffle/page.tsx` had no check. `ADMIN_HOME` is `/me`, not `/admin`. `/admin` is guarded, so pointing there answers a PARTICIPANT with `307` to `/admin`, which asks again. The browser loops with `ERR_TOO_MANY_REDIRECTS`. The denial card in `app/(admin)/layout.tsx` was never reached because the redirect aborted render first.
 
 ## safe-next.ts
 
-Defends against an open redirect through `?next=`.
-
-The comparison is made through the URL parser, against a sentinel origin, not by
-string prefix. Browsers treat `\` as `/` for special schemes, so a plain
-`!raw.startsWith("//")` test lets `/\evil.com` through and a `Location` header
-carrying that navigates to `https://evil.com/`. Comparing the parsed origin is
-the check that an encoding or separator trick cannot defeat.
-
-`/` and `//` are rejected before the parser runs, so it only ever sees plausible
-candidates. `/welcome` is refused as a target, because redirecting there
-re-asks the question forever. The result is re-emitted as `pathname + search +
-hash` so backslashes and dot segments are already normalised.
-
-Consumers: `app/(site)/welcome/page.tsx`, `app/auth/popup-close/page.tsx` and
-`components/auth/use-popup-sign-in.ts`. Loosen this and the app becomes somewhere
-to send a maker after they sign in, from a link on our own domain that survives a
-casual look.
+Comparison goes through the URL parser against a sentinel origin, not a string prefix. Browsers treat `\` as `/` for special schemes. A plain `!raw.startsWith("//")` test lets `/\evil.com` through, and that `Location` navigates to `https://evil.com/`. `/` and `//` are rejected before parsing. `/welcome` is refused, since redirecting there re-asks forever. Output is re-emitted as `pathname + search + hash`, so backslashes and dot segments are normalised. Consumers: `app/(site)/welcome/page.tsx`, `app/auth/popup-close/page.tsx`, `components/auth/use-popup-sign-in.ts`.
 
 ## same-origin.ts
 
-Defends against CSRF on the cookie-authenticated POST routes.
-
-### Which headers it trusts
-
 | Header | Treatment |
 | --- | --- |
-| `Sec-Fetch-Site` | Trusted. A browser sets it and a page cannot forge it. `cross-site` is an immediate refusal. |
+| `Sec-Fetch-Site` | Trusted. Browser-set, unforgeable from a page. `cross-site` is an immediate refusal. |
 | `Origin` | Trusted, and its absence passes. |
 | `Host` | Trusted as the anchor. |
 | `X-Forwarded-Host`, `X-Forwarded-Proto` | Read only when `TRUST_PROXY` is on. |
-| `request.url` | Used only as a fallback when there is no `Host` at all. |
+| `request.url` | Fallback only when no `Host` exists. |
 
-The forwarded headers are the whole story. Behind Caddy they are set by the
-proxy and describe the request as the outside world saw it. From a direct peer
-they are whatever the caller typed. The two are indistinguishable from inside
-the app, so the only safe rule is to believe them only when a proxy is known to be
-in front. This check used to read them unconditionally, which let a caller send
-`Origin: https://evil.com` alongside `X-Forwarded-Host: evil.com` and satisfy
-it. A browser cannot set `X-Forwarded-Host` without a preflight the app does not
-answer, so that was not reachable from a page. Any non-browser client can set it,
-and so can the day CORS headers exist. That is a live CSRF bypass on
-`/api/logout` and `/api/orders`.
+Behind Caddy the forwarded headers describe the outside world. From a direct peer they are whatever the caller typed. The two look identical from inside the app. So believe them only with a known proxy in front. This check once read them unconditionally: `Origin: https://evil.com` plus `X-Forwarded-Host: evil.com` satisfied it. Only the first forwarded entry is read, since the lists are comma-delimited with the client-facing entry first. The anchor is `Host`, not `request.url`, because Next.js rebuilds `request.url` from `AUTH_URL` and the two differ behind the proxy. Missing `Origin` passes for same-origin form posts and API clients. All four routes are POST. With no `Host`, the request URL is used rather than failing closed.
 
-Forwarded headers are comma-delimited lists with the client-facing entry first,
-and only that first entry is read.
-
-The anchor is `Host`, not `request.url`, because Next.js rebuilds `request.url`
-from `AUTH_URL`. Behind the proxy the two name different origins and comparing
-`Origin` to `request.url` refuses every legitimate request.
-
-Absence of `Origin` passes, which is correct for same-origin form posts and for
-API clients. Callers must pair this with a non-GET method, and all four routes
-are POST. If there is no `Host` to anchor on, the request URL is used rather
-than failing every such request closed.
-
-### Which routes use it
-
-- `POST /api/logout` (`app/api/logout/route.ts`)
-- `POST /api/orders` (`app/api/orders/route.ts`)
-- `POST /api/hackatime/unlink`
-
-`POST /api/uploads` does not. It compares `Origin` against
-`new URL(request.url).origin` inline, at the top of `handleImageUpload` in
-`lib/image-upload-handler.ts`, and also refuses `Sec-Fetch-Site: cross-site`.
-Because `request.url` is `AUTH_URL`-derived, that comparison names the internal
-origin rather than the public one, so behind the proxy it is stricter than the
-other three rather than looser. What covers it today is the session gate in
-`proxy.ts`: `/api/uploads` is not a public path and starts with `/api/`, so an
-unauthenticated caller never reaches the handler. `docs/FINDINGS.md` records this
-as a latent inconsistency worth closing if the proxy gate ever changes.
+Routes: `POST /api/logout` (`app/api/logout/route.ts`), `POST /api/orders` (`app/api/orders/route.ts`), `POST /api/hackatime/unlink`. `POST /api/uploads` is separate. It compares `Origin` against `new URL(request.url).origin` inline at the top of `handleImageUpload` in `lib/image-upload-handler.ts`, plus refuses `Sec-Fetch-Site: cross-site`. That names the internal origin behind the proxy, so it is stricter than the other three. What covers it is the session gate in `proxy.ts`: `/api/uploads` is not public and starts with `/api/`, so unauthenticated callers never reach the handler. That is a latent inconsistency if the proxy gate ever changes.
 
 ## client-ip.ts
 
-`isTrustedProxy()` reads `TRUST_PROXY` and accepts `true` or `1`.
-
-`clientIpFrom()` returns the constant `"unproxied"` when the proxy is not
-trusted. That is the safe default. Keying a rate limit on `X-Forwarded-For` with
-the proxy off would let any caller mint a fresh bucket per request by sending a
-different header value.
-
-When the proxy is trusted, it takes the rightmost hop. That is the entry Caddy
-appended, which the browser cannot influence. The leftmost entry is whatever the
-client sent, so trusting it would reopen the spoofing hole. The value is
-truncated to 64 characters.
-
-Two consequences worth knowing. Rate limits are per IP only, so everyone behind
-one school NAT or one carrier NAT shares a bucket. And if a CDN is ever put in
-front of Caddy that appends to `X-Forwarded-For` rather than replacing it, the
-rightmost hop becomes the CDN's address and every client shares a bucket again.
-The right choice depends on the topology, so check it before changing the
-topology.
-
-`getClientIdentifier()` in `lib/redis.ts` appends a fixed `:ip` and deliberately
-does not mix in User-Agent, which is client-controlled and would hand anyone a
-fresh bucket on request.
+`isTrustedProxy()` accepts `true` or `1`. `clientIpFrom()` returns `"unproxied"` with no trusted proxy. Keying a limit on `X-Forwarded-For` while untrusted lets any caller mint a fresh bucket per request. With a trusted proxy it takes the rightmost hop, the entry Caddy appended. The leftmost entry is client-controlled. Values truncate to 64 chars. Limits are per IP only, so one school or carrier NAT shares a bucket. If a CDN is ever placed in front of Caddy and appends rather than replaces, the rightmost hop becomes the CDN address and everyone shares a bucket again. Check topology before changing it. `getClientIdentifier()` in `lib/redis.ts` appends `:ip` and never mixes in User-Agent, which would hand out a fresh bucket per request.
 
 ## rate-limit.ts
 
-Defends against an unauthenticated caller spending unbounded work on any endpoint.
-
-Redis is the store. A Lua script increments the counter and arms the window on
-the first hit, then returns count and remaining ttl, so a burst cannot race the
-window open. The script also repairs a key whose ttl came back negative, which
-happens if the key was restored from a snapshot taken between `INCR` and
-`PEXPIRE`, or written by other tooling sharing the prefix. Left alone, the window
-never closes and the counter grows without bound.
-
-`failOpen` defaults to **false**. The flag used to be `failClosed`, which
-defaulted to the opposite: a Redis blip silently removed the throttle from every
-limit that had not opted in, and almost none had.
-
-When the store is unreachable and `failOpen` is false, the limit is still
-enforced, against an in-process map. Failing closed outright turns a blip into a
-total outage. Enforcing per process means the ceiling during an outage is
-`maxRequests` multiplied by the replica count, so the control degrades in
-accuracy instead of disappearing. `degraded` on the result marks that path, and
-`__resetLocalQuotas` exists for tests.
-
-`RATE_LIMITS` is the named window table. A new endpoint needs a row here, or it
-has no limit.
+Redis is the store. A Lua script increments and arms the window on first hit, returning count plus remaining ttl, so a burst cannot race the window open. It also repairs keys with negative ttl (snapshot restore between `INCR` and `PEXPIRE`, or foreign tooling sharing the prefix). Left alone, the window never closes. `failOpen` defaults to false. The old `failClosed` flag defaulted the other way: a Redis blip silently removed every limit that had not opted in. On store failure with `failOpen: false`, limits still enforce against an in-process map. Failing closed outright turns a blip into an outage. Per-process enforcement caps the outage ceiling at `maxRequests` times replica count. `degraded` marks that path. `__resetLocalQuotas` exists for tests. `RATE_LIMITS` is the named window table. A new endpoint needs a row or it has no limit.
 
 ## recipient-token.ts
 
-The recipient magic link is the only thing authorising `/recipient/[token]`,
-which renders decrypted personal data. This file is the entire access-control
-story for that surface.
-
-A token is 32 CSPRNG bytes rendered as hex. It is stored twice: a SHA-256 hash
-for lookup, and an AES-GCM ciphertext so the same link can be put in a second
-email. Lookup matches the hash and compares against an expiry, and input over 256
-characters is rejected before the query runs. Storing the token in the clear
-would put a live bearer credential in the database, so the hash column is the one
-that gets compared.
-
-The TTL is 90 days. Long enough for a real overseas application, which asks for a
-photo, a date of birth and an emergency contact. Short enough that a forwarded
-or leaked URL stops working.
-
-A NULL expiry is accepted, which covers rows written before the column existed.
-Rejecting them would backdate a live order into an unusable state, and that is
-worse than the gap it closes. Those tokens are bounded elsewhere instead:
-`runRetentionPurge` in `lib/services/retention.ts` clears `recipientToken` and
-`recipientTokenHash` once an order reaches DELIVERED, CANCELLED or ERROR and
-passes the shipping window, after which no lookup can match.
-
-`revealRecipientToken()` logs `recipient_token_decrypt_failed` and returns null.
-Callers treat null as nothing to do and return quietly, so a rotated or wrong
-`PII_ENCRYPTION_KEY` used to stop every transactional email with no signal
-anywhere, and left tracking pages stale after a shipment was added.
+The magic link is the whole access control for `/recipient/[token]`, which renders decrypted personal data. Tokens are 32 CSPRNG bytes as hex. Stored twice: SHA-256 hash for lookup, AES-GCM ciphertext so the link can be re-emailed. Lookup matches hash plus expiry. Input over 256 chars is rejected pre-query. Cleartext storage would put a live bearer credential in the database. TTL is 90 days. Long enough for an overseas application (photo, birth date, emergency contact). Short enough that a leaked URL dies. NULL expiry is accepted for rows written before the column existed. Rejecting them would brick live orders. Those tokens are bounded by `runRetentionPurge` in `lib/services/retention.ts`, which clears both token columns once an order passes the shipping window in DELIVERED, CANCELLED or ERROR. `revealRecipientToken()` logs `recipient_token_decrypt_failed` and returns null. Callers treat null as nothing to do. A rotated or wrong `PII_ENCRYPTION_KEY` used to halt every transactional email with no signal and leave tracking pages stale after shipment.
 
 ## sentry-redaction.ts
 
-Defends against shipping personal data to a third party.
-
-Every Sentry hook runs through it: `beforeSend`, `beforeBreadcrumb`,
-`beforeSendTransaction` and `beforeSendSpan`. What it does:
-
-- Any key matching `sensitiveKey` becomes `[REDACTED]`. The pattern is broad on
-  purpose and covers email, address, token, secret, cookie, authorisation, phone,
-  postcode, date of birth, emergency contact, city, state, payload, body, query,
-  args and forwarded or real IP.
-- A key named `headers` is replaced with an empty object regardless of its
-  contents. Credentials hide under arbitrary custom header names, so no allowlist
-  by name is good enough.
-- Strings are percent-decoded up to three times before matching. A malformed
-  escape returns `[REDACTED]` rather than the raw value, and so does any value
-  with a `%` still in it afterwards. Encoding is not a way to smuggle a secret
-  past the pattern.
-- URL-shaped keys go through `redactTelemetryUrl`, which drops userinfo, query
-  and hash, rewrites `/recipient/<token>` and `/track/<token>` paths, and masks
-  email addresses, 64-character hex digests and `wom_` keys.
-- Other strings go through `redactText`, which discards anything that looks like
-  JSON or carries a `token=`, `password=`, `secret=`, `code=`, `email=` or
-  `name=` assignment outright, then replaces URLs, `Bearer` and `Basic`
-  credentials, emails, `wom_` keys, hex digests and UUIDs.
-- Recursion stops at depth 20 and a `WeakSet` catches cycles.
-- A `user` object keeps only `id` and `role`.
-- Copies go through `Object.defineProperty` so a payload key named `__proto__` or
-  `constructor` cannot reach a prototype setter.
-
-Loosen any of this and Sentry receives a copy of everything the app holds,
-including minors' legal names, dates of birth, home addresses, recipient emails
-and client IPs. `sendDefaultPii` is false in `lib/sentry.ts`, which stops the SDK
-adding its own, but nothing stops a careless call site.
+Every Sentry hook (`beforeSend`, `beforeBreadcrumb`, `beforeSendTransaction`, `beforeSendSpan`) passes through it. Keys matching `sensitiveKey` become `[REDACTED]`: email, address, token, secret, cookie, authorisation, phone, postcode, birth date, emergency contact, city, state, payload, body, query, args, forwarded and real IP. A key named `headers` is replaced with `{}` regardless of contents, since credentials hide under custom names. Strings are percent-decoded up to three times before matching. Malformed escapes and leftover `%` return `[REDACTED]`. URL-shaped keys go through `redactTelemetryUrl`: drops userinfo, query and hash, rewrites `/recipient/<token>` and `/track/<token>`, masks emails, 64-char hex digests and `wom_` keys. Other strings go through `redactText`: drops JSON-looking values and `token=` / `password=` / `secret=` / `code=` / `email=` / `name=` assignments, then replaces URLs, `Bearer` / `Basic` credentials, emails, `wom_` keys, hex digests, UUIDs. Recursion stops at depth 20 with a `WeakSet` for cycles. `user` keeps only `id` and `role`. Copies use `Object.defineProperty` so `__proto__` and `constructor` keys cannot reach a prototype setter. `sendDefaultPii` is false in `lib/sentry.ts`, but nothing stops a careless call site.
 
 ## pii.ts
 
-`maskEmail` turns `jane.doe@example.com` into `j***@example.com`. The domain
-survives because that is how a recipient tells a school address from a personal
-one. The local part is cut to its first character. Anything without a usable local
-part returns null rather than the raw value or a string that looks masked but is
-not.
-
-It has exactly one caller: `app/track/[token]/page.tsx`. That page is a public
-bearer-token URL with no session and no user role, so it cannot use the
-authorisation path. Everywhere else, recipient PII goes through `hasPIIAccess`
-and `redactForRole` in `lib/org.ts`, applied at the query so the raw value never
-reaches the browser.
-
-Two branded types make that tier something the compiler enforces rather than
-something twelve call sites remember. `PIIAccess` is a branded boolean, so
-`hasPIIAccess(role)` is still assignable wherever a boolean is wanted and no
-existing page breaks, but a bare `true` or a `hasRole(...)` result will not
-satisfy `redactForRole`'s second argument. `PIIValue` is a branded string and
-`piiValueFor(role, value)` is the only thing that mints one, returning null for
-any role below SUPERADMIN, so a legal name is not interchangeable with a label
-by accident. Both keep their runtime checks; the brands are on top of them, not
-instead of them.
-
-The two are not interchangeable. `redactForRole` renders the literal string
-`withheld`, which says the value was withheld. Masking is context free: it says
-nothing about whether this viewer was allowed to see it. Using `maskEmail` in
-place of the role check on an authed page makes that page readable by anyone who
-reaches it, and the output looks deliberate.
+`maskEmail` turns `jane.doe@example.com` into `j***@example.com`. The domain survives so a recipient can tell school from personal. The local part keeps its first char. Anything without a usable local part returns null, never the raw value. One caller: `app/track/[token]/page.tsx`. That page is a public bearer-token URL with no session, so it cannot use the role path. Everywhere else, `hasPIIAccess` and `redactForRole` in `lib/org.ts` apply at the query, so raw values never reach the browser. Two branded types enforce the tier at compile time. `PIIAccess` is a branded boolean: `hasPIIAccess(role)` fits where a boolean fits, but a bare `true` or `hasRole(...)` result does not satisfy `redactForRole`. `PIIValue` is a branded string minted only by `piiValueFor(role, value)`, null for any role below SUPERADMIN. The runtime checks stay underneath. `redactForRole` renders the literal `withheld`, which states the value was withheld. Masking is context free and says nothing about permission. Swapping `maskEmail` into an authed page makes that page readable by anyone who reaches it, and the output looks deliberate.
 
 ## HTML escaping in email
 
-The only escaping helper in the app is the local `esc` at the top of
-`lib/services/email.service.ts`, and every email template interpolates through
-it. It escapes `&`, `<`, `>`, `"` and `'`, which is what stops a value such as
-`Ada<img src=x onerror=...>` becoming markup in an email body, where there is no
-sanitiser downstream and the recipient's mail client is the last thing between
-the value and a script.
-
-There was a second, identical `escHtml` in `lib/html-escape.ts` with no callers.
-It is gone. Two copies of an escaping helper is a trap rather than redundancy:
-the next person reaches for the exported one, and the day the two drift the
-wrong one is the one in a template. If a second call site ever needs to escape
-HTML, move `esc` out of `email.service.ts` and import it, rather than adding a
-third spelling.
+The only escaping helper is the local `esc` at the top of `lib/services/email.service.ts`. Every template interpolates through it. It escapes `&`, `<`, `>`, `"` and `'`. That stops `Ada<img src=x onerror=...>` becoming markup in a body with no downstream sanitiser. A second copy, `escHtml` in `lib/html-escape.ts`, had no callers and is gone. Two copies are a trap: the next person reaches for the exported one, and the day they drift the wrong one lands in a template. If a second call site needs escaping, move `esc` out and import it.
 
 ## security-headers.ts
 
-`contentSecurityPolicy` builds the policy `proxy.ts` applies.
-
-`httpsOrigin()` is the part that matters. An origin from configuration is only
-accepted if it is `https`, carries no password, and has a hostname matching
-`[a-z0-9.-]+`. That last test is host-only: a raw value with a space, a semicolon
-or a quote in it could otherwise carry CSP delimiters out of the environment and
-into the policy. A username is tolerated for the Sentry DSN and nothing else.
-
-The policy itself: `default-src 'self'`, a per-request nonce with
-`strict-dynamic` for scripts plus `unsafe-eval` only in development,
-`object-src 'none'`, `base-uri 'self'`, `form-action 'self'` alongside
-`auth.hackclub.com`, and `frame-ancestors 'none'`. `img-src` is the one
-permissive list: the Hack Club asset hosts, GitHub and Google avatars, the Auth.js
-default, and the configured image origin.
-
-`proxy.ts` is the only consumer. It sets the policy as a request header so the
-nonce reaches server components, and on the response it sets both the enforcing
-header and the report-only copy. `next.config.ts` separately sets a baseline
-header set on every response, including a `frame-ancestors 'none'` CSP. When
-both land on one response the browser enforces the intersection, which here is
-harmless because the full policy already says the same thing about framing.
-
-`connect-src` stays at `'self'` plus the Sentry DSN origin. The same-origin
-clause is what carries the Sentry browser tunnel: `tunnelRoute: "/monitoring"`
-in `next.config.ts` makes the client POST its envelopes to that path, which the
-Sentry rewrites to the ingest host. Ad-blockers cannot filter a first-party
-URL, so this is the one reason client-side errors are not silently dropped. The
-path has to sit in `PUBLIC_PATHS` in `proxy.ts`, because envelope traffic arrives
-with no session cookie. The DSN origin is still in `connect-src` for the case
-the SDK does not tunnel: only Sentry SaaS DSNs get a tunnel target, and a
-self-hosted DSN would otherwise post straight to ingest from the browser.
+`contentSecurityPolicy` builds the policy `proxy.ts` applies. `httpsOrigin()` accepts a configured origin only if `https`, no password, hostname matching `[a-z0-9.-]+`. That test is host-only: a value with a space, semicolon or quote could carry CSP delimiters into the policy. A username is tolerated for the Sentry DSN only. Policy: `default-src 'self'`, per-request nonce with `strict-dynamic` plus `unsafe-eval` in dev only, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` plus `auth.hackclub.com`, `frame-ancestors 'none'`. `img-src` is the permissive list: Hack Club asset hosts, GitHub and Google avatars, the Auth.js default, the configured image origin. `proxy.ts` sets the policy as a request header so the nonce reaches server components, plus enforcing and report-only copies on the response. `next.config.ts` sets baseline headers including `frame-ancestors 'none'`; the browser enforces the intersection, which is harmless here. `connect-src` stays `'self'` plus the Sentry DSN origin. `'self'` carries the browser tunnel: `tunnelRoute: "/monitoring"` in `next.config.ts` POSTs envelopes first-party so ad-blockers cannot drop them. The path must sit in `PUBLIC_PATHS` in `proxy.ts` since envelopes arrive cookieless. The DSN origin stays listed for self-hosted DSNs, which post straight to ingest.
 
 ## bypass.ts
 
-A local and preview authentication bypass. `isAuthBypassEnabled()` returns false
-whenever `NODE_ENV` is `production`, whatever the environment says, and warns
-once on the console when it is on. `lib/env.ts` separately refuses to boot a
-production process with `ADMIN_BYPASS` set at all. `lib/org.ts` only grants the
-bypass identity when `AUTH_URL` is loopback.
-
-`bypassRole()` defaults to `PARTICIPANT`. Reaching an admin surface under the
-bypass takes a second, explicit opt-in via `ADMIN_BYPASS_ROLE`. The permissive
-case used to be the default case, so flipping `ADMIN_BYPASS` on anywhere handed
-over the highest role in the app.
-
-If this ever runs in production the app has no authentication at all: admin
-pages, the dashboard and every action are open. `NODE_ENV`, the boot-time check
-in `lib/env.ts` and the loopback `AUTH_URL` test in `lib/org.ts` each refuse it
-independently, so all of them would have to fail at once.
+Local and preview bypass only. `isAuthBypassEnabled()` returns false whenever `NODE_ENV` is production and warns once on console when on. `lib/env.ts` refuses to boot production with `ADMIN_BYPASS` set at all. `lib/org.ts` grants the bypass identity only when `AUTH_URL` is loopback. `bypassRole()` defaults to PARTICIPANT. Admin surfaces need a second opt-in via `ADMIN_BYPASS_ROLE`. The permissive case used to be the default, so flipping the flag handed over the highest role. If this ever runs in production there is no auth at all. Three independent refusals (`NODE_ENV`, boot check, loopback test) would all have to fail at once.
 
 ## r2.ts and the upload path
 
-`getR2Config()` returns null unless `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
-`R2_SECRET_ACCESS_KEY`, `R2_BUCKET` and a public base are all present, and
-`isR2Enabled()` is that being non-null. Missing configuration is a 503, not a
-silent local write.
+`getR2Config()` returns null unless `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` and a public base are all present. `isR2Enabled()` is that check. Missing config is a 503, not a silent local write. The public base comes from `r2-public-url.ts`: `R2_PUBLIC_URL` if set, else `AUTH_URL` plus `/api/images`. Images serve through the app by default, not off a public bucket. The client is memoised per account id on `globalThis`. The SDK holds a connection pool, so per-request construction paid a fresh TLS handshake each time. It is never torn down per request.
 
-The public base comes from `r2-public-url.ts`: `R2_PUBLIC_URL` if set, otherwise
-`AUTH_URL` with `/api/images` appended. The default is therefore that images are
-served back through the app, not off a public bucket.
+`POST /api/uploads` runs `handleImageUpload` with session, feature check, quotas and store injected:
 
-The client is memoised per account id on `globalThis`. The AWS SDK keeps a
-connection pool inside the client, so constructing one per request paid a fresh
-TLS handshake on every upload and every image GET, and threw the pool away each
-time. It is not torn down after a request either, for the same reason.
+1. Origin and `Sec-Fetch-Site` checked inline.
+2. Session required, R2 required.
+3. `content-type` must be exactly `application/octet-stream`. `x-upload-prefix` must be `thumbnails`, `journals` or `shop`.
+4. IP quota, then per-user quota. `storeImageUpload` runs only after both.
+5. `readImageBody` streams into a fixed 5 MiB buffer, cancelled at 15 seconds. Non-numeric or over-limit `content-length` is refused unread. No `formData()` or `arrayBuffer()`, since both allocate whatever the client claims.
+6. `normalizeImage` re-encodes via sharp: 20 megapixel limit, `failOn: "warning"`, first page only, png/jpeg/webp/gif/heif-with-AV1 only. Output is webp quality 85 with a 10s timeout, re-checked against 5 MiB. Original bytes are never published, so polyglots and EXIF payloads do not survive.
+7. Key is `prefix/userId/uuid.webp`. User id must match `[a-zA-Z0-9_-]+`, prefix is re-checked server-side. Random uuid, so keys cannot be chosen.
+8. PUT sets `ContentType: image/webp` from the bytes (never the client), `ContentDisposition: inline`, one-year immutable `Cache-Control`, `IfNoneMatch: "*"` so keys are never overwritten. SigV4 via the R2 key pair, abort at 15s. No presigned URLs, no credentials to clients.
 
-### The write path
-
-`POST /api/uploads` runs `handleImageUpload`, with the session, the feature check,
-both quota checks and the store all injected.
-
-1. Origin and `Sec-Fetch-Site` checked inline (see `same-origin.ts` above).
-2. Session required, R2 configured required.
-3. `content-type` must be exactly `application/octet-stream`, and the
-   `x-upload-prefix` header must be one of `thumbnails`, `journals`, `shop`.
-4. IP quota, then per-user quota. `storeImageUpload` is only reached after both
-   reservations.
-5. `readImageBody` reads the stream. A declared `content-length` that is
-   non-numeric or over 5 MiB is refused without reading. Otherwise the body is
-   streamed into a fixed 5 MiB buffer and cancelled at 15 seconds. `formData()`
-   and `arrayBuffer()` are not used anywhere on this path, because both allocate
-   whatever the client says the body is.
-6. `normalizeImage` re-encodes. sharp decodes with a 20 megapixel limit,
-   `failOn: "warning"`, first page only, and requires the format to be png,
-   jpeg, webp, gif, or heif with AV1 compression. The output is webp at quality
-   85 with a 10 second timeout, re-checked against the 5 MiB cap. The original
-   bytes are never published, so a polyglot or a payload hidden in EXIF does not
-   survive.
-7. The key is `prefix/userId/uuid.webp`, with the user id checked against
-   `[a-zA-Z0-9_-]+` and the prefix re-checked server-side. The uuid is random, so
-   a key cannot be chosen.
-8. The PUT sets `ContentType: image/webp` from the re-encoded bytes rather than
-   from anything the client said, `ContentDisposition: inline`, a one-year
-   immutable `Cache-Control`, and `IfNoneMatch: "*"` so an existing key is never
-   overwritten. The request is signed with SigV4 by the SDK using the R2 key pair
-   and aborts after 15 seconds. No presigned URL is issued and no credential
-   reaches a client.
-
-### The read path
-
-`GET /api/images/[prefix]/[userId]/[file]` rate limits, validates the prefix
-against `UPLOAD_PREFIXES`, the user id against `[a-zA-Z0-9_-]+` and the filename
-against 32 hex characters plus `.webp`, then derives the key from those three
-validated segments. `If-None-Match` is passed through to R2 so a revalidation can
-answer 304.
-
-`upload-cleanup.ts` walks a prefix and collects keys older than seven days that
-no row references. Its key pattern is built from `UPLOAD_PREFIXES` rather than
-hardcoded, because a stale hardcoded list stops matching and the run then reports
-zero candidates, which reads exactly like "nothing to clean". Apply mode refuses
-to run unless writes are paused.
+`GET /api/images/[prefix]/[userId]/[file]` rate limits, validates prefix against `UPLOAD_PREFIXES`, user id against `[a-zA-Z0-9_-]+`, filename against 32 hex chars plus `.webp`, then derives the key. `If-None-Match` passes through for 304s. `upload-cleanup.ts` collects keys older than seven days with no referencing row. Its pattern is built from `UPLOAD_PREFIXES`, not hardcoded, since a stale list reports zero candidates, which reads as "nothing to clean". Apply mode refuses to run unless writes are paused.
 
 ## avatar.ts
 
-`isFetchableImageUrl` is two gates: the scheme must be `http` or `https`, and the
-hostname must pass `isPubliclyFetchableHost`.
+`isFetchableImageUrl` has two gates: scheme `http`/`https`, and hostname passing `isPubliclyFetchableHost`. The filter strips ports and IPv6 brackets, then runs bare hosts through the URL parser so decimal, octal and hex IPv4 spellings collapse to the dotted quad actually dialled. Without that, `2130706433`, `0x7f.0.0.1`, `127.1` and `0177.0.0.1` all pass as opaque names. Blocked IPv4: `0/8`, `10/8`, `172.16` to `172.31`, `192.168/16`, `100.64` to `100.127` (carrier-grade NAT, common in containers and CI), `127/8`, `169.254.0.0/24` (cloud metadata: instance credentials on AWS, GCP, Azure, DigitalOcean, Alibaba). `224` and up is refused (multicast, reserved, broadcast). `localhost` and `*.localhost` refused. Blocked IPv6: `::/96` and `::ffff:0:0/96` judged by their low 32 bits, plus `fc00::/7`, `fe80::/10`, `ff00::/8`. Unparsable input is refused. The port never changes the verdict. That rule closes `localhost:6379`. `fetchPublicImage` follows redirects by hand (`redirect: "manual"`), re-checking every hop, max four, one deadline for the chain. `redirect: "follow"` would let a public first hop `302` to `169.254.169.254`. Nothing from our own database is trusted on that account.
 
-The host filter strips an optional port and IPv6 brackets, then runs a bare host
-through the URL parser so the decimal, octal and hex spellings of an IPv4 address
-collapse to the dotted quad that will actually be dialled. Without that step
-`2130706433`, `0x7f.0.0.1`, `127.1` and `0177.0.0.1` are all opaque hostnames and
-all pass.
-
-Blocked IPv4: `0/8`, `10/8`, `172.16` to `172.31`, `192.168/16`, `100.64` to
-`100.127` (carrier-grade NAT, common in container and CI networks), `127/8`, and
-`169.254.0.0/24`. That last one is the cloud metadata range: on AWS, GCP, Azure,
-DigitalOcean and Alibaba, `169.254.169.254` serves instance credentials and, on
-GCP, the project's access token to anything that can make an HTTP request from
-inside the instance. Anything from `224` up is refused, covering multicast,
-reserved and broadcast. `localhost` and `*.localhost` are refused.
-
-Blocked IPv6: `::/96` and `::ffff:0:0/96` are judged by the IPv4 address in their
-low 32 bits, since that is what the socket layer dials. The low 32 bits are one
-address, not two, so `::ffff:172.32.0.1` is read as `172.32` and passes. Also
-`fc00::/7`, `fe80::/10` and `ff00::/8`. Anything that will not parse is refused;
-this filter is on attacker-influenced input, so ambiguity fails closed.
-
-The port must never change the verdict. The gap that rule closes was literally
-`localhost:6379`.
-
-`fetchPublicImage` follows redirects by hand with `redirect: "manual"` and
-re-runs the same check on every hop, up to four, with one deadline for the whole
-chain. Handing redirects to `redirect: "follow"` gives the runtime permission to
-chase a `Location` to any host, so a perfectly public first hop could answer
-`302` pointing at `169.254.169.254` and the metadata request would still be made.
-Nothing is trusted merely for having come out of our own database.
-
-### The limitation
-
-`isFetchableImageUrl` checks the hostname. It does not check where that hostname
-resolves, and a hostname that is not an IP literal is deliberately allowed.
-
-Deciding whether a name is safe means resolving it, and every answer a resolver
-gives can be a different answer at connect time. That is DNS rebinding, and it
-defeats a blocklist of domains exactly as completely as it defeats a blocklist of
-resolved addresses. A list of known-good CDN names would also break the moment
-Hack Club ID moved its avatar host, which turns a defence into an outage.
-
-So this is a cheap first filter. It removes the addresses reachable with no name
-resolution at all, which are the ones an attacker tries first and the ones a
-misconfiguration exposes by accident. Anything it misses is a gap, and closing
-it properly means pinning the resolved address to the connection or routing
-through an egress proxy. `docs/FINDINGS.md` records this as a known limitation.
-
-The same reasoning is why `slackAvatarUrl` embeds Cachet's `/r` redirect form
-directly, and why `avatarRevision` derives a cache-buster from the upstream URL
-rather than a timestamp: both are scoped to one specific source, so the year-long
-`Cache-Control` on `/api/avatar` is true rather than a lie.
+Limitation, stated plainly. The check covers the hostname, not where it resolves. A non-IP hostname is allowed. Resolving safely means pinning the resolved address to the connection or routing through an egress proxy, since any resolver answer can change by connect time (DNS rebinding). So this is a cheap first filter. It removes addresses reachable with no resolution, the ones tried first and the ones misconfigurations expose. Related: `slackAvatarUrl` embeds Cachet's `/r` redirect form directly, and `avatarRevision` derives its cache-buster from the upstream URL rather than a timestamp, so the year-long `Cache-Control` on `/api/avatar` holds.
 
 ## creditsForHours
 
-`lib/helpers.ts` has one function. It takes Hackatime's cumulative hours and
-returns `floor(hours * CREDITS_PER_HOUR)`, or 0 for anything it will not pay
-for: null, a negative, a non-finite, or more than `MAX_REVIEWABLE_HOURS`.
-
-- `CREDITS_PER_HOUR` is `10` and `MAX_REVIEWABLE_HOURS` is `2_000`, so the most
-  one award can be is 20,000 credits. Both are in `lib/constants.ts`.
-- The input is not chosen here. `hours` is Hackatime's cumulative total, written
-  verbatim at submit time, so it is upstream data. `creditsForHours` has one
-  caller, `app/api/webhooks/ari/route.ts`, applied to `approvedHours ??
-  recordedHours`, plus `scripts/settle-approved.ts`.
-- The ceiling was originally `100_000`, which bounded nothing. It permitted an
-  award of 1,000,000 credits, and both `CreditTransaction.amount` and
-  `User.creditsBalance` are Postgres `integer`, so the column would not have
-  rejected it either. 100,000 hours is 11.4 years of continuous waking life.
-- A figure above the ceiling pays **zero**, and does not throw. Throwing is the
-  failure the clamp existed to prevent: the call sits inside the Ari webhook
-  transaction, so a throw rolls back the delivery receipt as well as the award
-  and Ari retries the same approval with no terminal state. Zero commits the
-  receipt, marks the submission accepted with `creditsAwarded: 0`, and is
-  visible to a human in a way that 20,000 credits for a nonsense number is not.
-  `DECISIONS.md` D1.24 has the full reasoning and the cost.
+`lib/helpers.ts` holds one function: `floor(hours * CREDITS_PER_HOUR)`, or 0 for null, negative, non-finite, or above `MAX_REVIEWABLE_HOURS`. `CREDITS_PER_HOUR` is `10`, `MAX_REVIEWABLE_HOURS` is `2_000`, so the max award is 20,000 credits. Both live in `lib/constants.ts`. `hours` is Hackatime's cumulative total, written verbatim at submit time. One caller applies it to `approvedHours ?? recordedHours`: `app/api/webhooks/ari/route.ts`, plus `scripts/settle-approved.ts`. The ceiling was once `100_000`, which bounded nothing: a 1,000,000-credit award, inside Postgres `integer` columns that would not have rejected it. 100,000 hours is 11.4 years of continuous waking life. Above the ceiling pays zero, not a throw. The call sits inside the Ari webhook transaction, so a throw rolls back the delivery receipt and Ari retries with no terminal state. Zero commits the receipt, marks the submission accepted with `creditsAwarded: 0`, and reads as wrong to a human in a way 20,000 credits for a nonsense number does not.
 
 ## ysws-context.ts
 
-`resolveAPIKeyContext` has two branches, an API key and a session, and both end
-at the same `denied` helper on failure.
-
-`denied` logs to pino with the reason, the `yswsId` when it is known, the client
-IP and the user agent, then returns. Every refusal used to collapse into a bare
-`null` and a 401, which is indistinguishable from "no such key" and leaves nothing
-to investigate when someone is probing keys or replaying a rotated one.
-
-### Key material is never logged
-
-Not the value, not a prefix of it, not a hash of it. Only the branch that refused
-it and the IP. `getClientIdentifier` and `redis.ts` follow the same rule, and
-`lib/sentry-redaction.ts` redacts `wom_` keys from anything that does reach
-Sentry.
-
-### Which branches write an audit row
-
-A durable `AuditLog` row is written only when the presented key was recognised,
-that is when a `yswsId` is known. That is an attributable event with a known
-actor.
-
-The branches that write no row, and log to pino only:
+`resolveAPIKeyContext` has an API-key branch and a session branch, both ending at `denied` on failure. `denied` logs reason, `yswsId` when known, client IP and user agent to pino, then returns. Bare `null` plus 401 used to be the whole signal. That hid probing and rotated-key replays. Key material is never logged. Not the value, not a prefix, not a hash. Only the branch and the IP. `getClientIdentifier` and `redis.ts` follow the same rule, and `lib/sentry-redaction.ts` redacts `wom_` keys. A durable `AuditLog` row is written only when the presented key was recognised (a `yswsId` is known). Pino-only otherwise:
 
 | Reason | Why |
 | --- | --- |
-| `malformed_key` | Key does not start with `wom_` or is too short. Nothing recognised it. |
-| `unknown_key` | Prefix matched nothing, or nothing verified. Nothing recognised it. |
-| `no_credentials` | No session and no bypass, or a session that resolved to no user. |
-| `insufficient_role` | A demoted user keeps their `OrgMember` row, so membership alone is not revocation. The session branch needs the same role gate as the API key branch. |
-| `no_org_membership` | The user has no org row at all. |
+| `malformed_key` | No `wom_` prefix or too short. Nothing recognised it. |
+| `unknown_key` | Prefix matched nothing, or nothing verified. |
+| `no_credentials` | No session and no bypass, or a session with no user. |
+| `insufficient_role` | A demoted user keeps their `OrgMember` row, so membership alone is not revocation. |
+| `no_org_membership` | No org row at all. |
 
-A row per attempt is a database write amplifier reachable without credentials,
-which is exactly the shape of a denial-of-service primitive. The audit write
-itself is best effort: a failure is swallowed so an audit problem can never turn
-a refused request into a 500.
-
-`touchApiKeyLastUsed` throttles to once per five minutes. A failed write is
-logged as `api_key_last_used_write_failed` and the request carries on, because a
-bookkeeping column is not worth rejecting a valid API call over. That is a
-deliberate difference from the audit write above: the audit row is what makes a
-denied request answerable afterwards, where `apiKeyLastUsed` is a convenience.
+A row per unauthenticated attempt is a write amplifier reachable without credentials. The audit write is best effort: failure is swallowed so an audit problem never turns a refusal into a 500. `touchApiKeyLastUsed` throttles to once per five minutes. Its write failure logs `api_key_last_used_write_failed` and the request continues. Bookkeeping is not worth rejecting a valid call over. The audit row is different. It is what makes a denial answerable afterwards.
 
 ## Order scoping in order-batches.ts
 
-The pattern recurs across the batch tools, so it is worth stating. `OrgScope` is a
-required argument rather than a default, so a batch function added later cannot
-silently inherit every org. Forgetting to scope is a type error instead of a data
-leak.
+`OrgScope` is required, never defaulted, so a later batch function cannot silently inherit every org. Forgetting it is a type error, not a leak. `null` means unrestricted and only comes from SUPERADMIN or the local bypass. An empty array is a real scope matching nothing, so a non-member admin fails closed. `scopeFragment` is a boolean flag, not two divergent statements, so org ids stay bound parameters. The first parameter binds `true` when unrestricted; `TRUE OR <anything>` is true in three-valued logic. `?? []` keeps the array non-null, so empty scope compares `= ANY('{}')` to false (no rows) rather than NULL (unknown, which passes WHERE). Reads and writes both take the scope. `passportOrdersInBatch` applies it on `PassportOrder."orgId"` beside the join, since `batchId` is attacker-supplied. The column argument interpolates with `Prisma.raw` and its type is the union of the three legal spellings (`"PassportOrder"."orgId"`, `"p"."orgId"`, `"po"."orgId"`). Callers cannot inject an arbitrary identifier. It once emitted bare `"orgId"` with callers appending qualifiers, which produced `... ) ON "PassportOrder"."orgId"` in three of four queries. Those threw on every call.
 
-`null` means unrestricted and is only ever produced for a SUPERADMIN or the local
-bypass identity. An empty array is a real scope that matches nothing, which is
-what makes a non-member admin fail closed rather than fall through to
-unrestricted.
-
-`scopeFragment` is a boolean flag rather than two divergent statements, so the
-org ids stay bound parameters and never reach the SQL text. The first parameter
-binds `true` when unrestricted, and `TRUE OR <anything>` is true in SQL's
-three-valued logic, so an unrestricted caller keeps every row while a scoped one
-is filtered. `?? []` guarantees the array parameter is never null, so an empty
-scope compares `= ANY('{}')` to false (no rows) rather than to NULL (unknown,
-which would pass a WHERE clause).
-
-Reads and writes both take the scope, and `passportOrdersInBatch` applies it on
-`PassportOrder."orgId"` beside the join rather than trusting the caller to have
-filtered, because `batchId` is attacker-supplied.
-
-`scopeFragment` takes the qualified column as an argument and interpolates it
-with `Prisma.raw`, so the qualification is part of the expression rather than
-something a caller appends afterwards. The type of that argument is a union of
-the three legal spellings (`"PassportOrder"."orgId"`, `"p"."orgId"`,
-`"po"."orgId"`), so a caller cannot interpolate an arbitrary identifier. It used
-to emit a bare `"orgId"` and expect each caller to append its own qualifier,
-which produced `... ) ON "PassportOrder"."orgId"` in three of the four queries
-and left the fourth relying on `"orgId"` happening to be unambiguous. Three
-statements did not parse and threw on every call.
-
-`OrderBatch` has no `orgId` of its own, which is the design question underneath
-the syntax. A batch spans whatever orders were put in it, so a batch can hold
-orders from two orgs at once, and there is no single org to scope the batch row
-by. The tools therefore scope on the joined orders:
+`OrderBatch` has no `orgId`. A batch spans whatever orders were put in it, so one batch can hold two orgs. Tools scope on the joined orders:
 
 | Function | Scopes on | Consequence |
 | --- | --- | --- |
-| `listPassportBatches` | `po."orgId"` through a LEFT JOIN | A mixed batch is listed for both orgs, with `orderCount` counting only the caller's own orders. Two admins see different counts for the same batch. |
-| `passportOrdersInBatch` | `p."orgId"` | A scoped admin acting on a mixed batch changes only their own org's orders. The other org's orders sit in the same batch untouched, which is the safe direction. |
-| `deletePassportBatch` | negates the same predicate | A scoped admin cannot delete a mixed batch at all, because releasing it would release the other org's orders. |
-| `createPassportBatch` | `PassportOrder."orgId"` | A scoped admin cannot form a mixed batch, and cannot take an order out of one that already exists. |
+| `listPassportBatches` | `po."orgId"` through a LEFT JOIN | A mixed batch lists for both orgs. `orderCount` counts only the caller's orders. Two admins see different counts. |
+| `passportOrdersInBatch` | `p."orgId"` | A scoped admin on a mixed batch changes only their own orders. Safe direction. |
+| `deletePassportBatch` | negates the same predicate | A scoped admin cannot delete a mixed batch, since releasing it would release the other org's orders. |
+| `createPassportBatch` | `PassportOrder."orgId"` | A scoped admin cannot form a mixed batch or pull an order out of one. |
 
-So the leak is bounded: nobody outside an org can see, move, or delete an order,
-and the only oddity is cosmetic, a `orderCount` that is relative to the viewer.
-The alternative, giving `OrderBatch` an `orgId` and a foreign key, would make
-mixed batches impossible at the schema level, at the cost of a migration and of
-a rule that a superadmin can no longer batch across orgs. See
-`docs/FINDINGS.md` for the open question about whether that trade is worth
-making.
+Nobody outside an org can see, move or delete an order. The only oddity is cosmetic: a viewer-relative `orderCount`. The alternative is an `orgId` plus foreign key on `OrderBatch`, which makes mixed batches impossible at the schema level. Cost is a migration plus a rule that superadmins can no longer batch across orgs. Open question whether that trade is worth it.

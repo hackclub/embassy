@@ -31,7 +31,6 @@ describe("Hackatime project name disjointness", () => {
 
   it("blocks a partial overlap, not just an exact match", async () => {
     const guard = makeGuard([{ id: "p1", title: "p1", hackatimeProjects: ["alpha"] }]);
-    // alpha collides even though beta is free, so the whole request must fail.
     await expect(guard("u1", ["beta", "alpha"])).rejects.toThrow(/already linked/);
   });
 
@@ -43,7 +42,6 @@ describe("Hackatime project name disjointness", () => {
 
   it("allows a project to keep its own names when re-saved", async () => {
     const guard = makeGuard([{ id: "p1", title: "p1", hackatimeProjects: ["alpha"] }]);
-    // Without excluding self, editing a title would fail forever once linked.
     await guard("u1", ["alpha"], "p1");
     expect(true).toBe(true);
   });
@@ -56,7 +54,6 @@ describe("Hackatime project name disjointness", () => {
 
   it("counts each name once within a single request", async () => {
     const guard = makeGuard([]);
-    // Duplicate names in one submission must not become a self-conflict.
     await guard("u1", ["alpha", "alpha"]);
   });
 });

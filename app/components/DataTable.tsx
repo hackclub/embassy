@@ -133,7 +133,6 @@ export default function DataTable<T>({
 
   return (
     <div className={className}>
-      {/* Desktop table */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full border-collapse text-left" role="grid">
           <thead>
@@ -178,7 +177,6 @@ export default function DataTable<T>({
         </table>
       </div>
 
-      {/* Mobile card layout */}
       <div className="md:hidden space-y-4">
         {paginatedData.map((row) => (
           <div

@@ -2,7 +2,6 @@
 
 import { prisma } from "../lib/prisma";
 
-
 const host = process.env.DATABASE_URL ?? "";
 if (!/(localhost|127\.0\.0\.1)/.test(host)) {
   console.error(

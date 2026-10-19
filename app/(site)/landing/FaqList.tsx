@@ -4,11 +4,6 @@ import { useState, type ReactNode } from "react";
 
 export type FaqItem = { question: string; answer: ReactNode };
 
-/**
- * FAQ accordion. First row open by default. The icon is a 32px navy square;
- * only the yellow plus glyph rotates (45deg), never the box. The open row
- * gets the yellow background; the panel animates 0fr → 1fr in 200ms.
- */
 export default function FaqList({ items }: { items: FaqItem[] }) {
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
 

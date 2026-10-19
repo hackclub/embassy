@@ -130,10 +130,6 @@ export default async function TrackPage({
           </div>
         </Section>
 
-        {/* Recipient details. No legal name and no full address here: this URL is
-            a bearer token that leaks through email forwarding, chat pastes and
-            browser history, so anything rendered on this page is effectively
-            public. The recipient's own name is reachable at /recipient/<token>. */}
         <Section title="Your details" divider={false}>
           <dl className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -153,7 +149,6 @@ export default async function TrackPage({
           </dl>
         </Section>
 
-        {/* Shipment info */}
         {order.shipments.length > 0 && (
           <Section title="Shipment" divider={false}>
             {order.shipments.map((shipment) => (
@@ -201,7 +196,6 @@ export default async function TrackPage({
           </Section>
         )}
 
-        {/* What happens next */}
         {currentStateIndex < TIMELINE_STEPS.length - 1 && order.currentState !== "CANCELLED" && order.currentState !== "ERROR" && (
           <Section title="What happens next" divider={false}>
             <div className="govuk-inset">

@@ -85,8 +85,6 @@ export async function saveJournalWithTime(
           select: { unclaimedSeconds: true },
         }),
       ]);
-      // Backlog swept in while the link was dead counts as already claimed, so
-      // the maker is never asked to re-journal to recover it.
       const alreadyClaimed =
         (prior._sum.capturedSeconds ?? 0) + (pending?.unclaimedSeconds ?? 0);
 
@@ -146,12 +144,6 @@ export async function saveJournalWithTime(
   );
 }
 
-/**
- * A token that no longer authenticates can never come back on its own, so the
- * link is cleared the moment we learn that. The maker then sees the ordinary
- * Link Hackatime prompt on their next visit instead of hours that quietly stay
- * at zero.
- */
 async function releaseDeadLink(tx: TxClient, userId: string): Promise<void> {
   try {
     await tx.user.updateMany({
@@ -159,7 +151,6 @@ async function releaseDeadLink(tx: TxClient, userId: string): Promise<void> {
       data: { hackatimeUid: null, hackatimeTokenEncrypted: null },
     });
   } catch {
-    // Losing the pointer is a courtesy; never fail a journal over it.
   }
 }
 
@@ -174,18 +165,6 @@ export async function claimedSecondsForProject(
   return prior._sum.capturedSeconds ?? 0;
 }
 
-/**
- * Time a maker earned while their link was dead used to be unrecoverable:
- * claiming only ever happened as a side effect of writing an entry, so the
- * backlog sat invisible until they happened to write another one. This moves
- * it into the project's unclaimed bucket instead, where the next journal
- * picks it up automatically.
- *
- * The transactional variant below is the one the submit path must use: the
- * standalone one reads and writes outside any lock, so a journal landing
- * between its read and the submit transaction's read double-counts or drops
- * seconds, and a failed Hackatime read silently records low hours.
- */
 export async function sweepUnclaimedSeconds(
   userId: string,
   projectId: string,
@@ -217,16 +196,6 @@ export async function sweepUnclaimedSeconds(
   return backlog;
 }
 
-/**
- * Sweep inside the caller's transaction, using a Hackatime total the caller
- * already verified. The project row must already be locked FOR UPDATE by the
- * caller (the submit path does this before revalidating the source), which
- * serialises concurrent journals: they block on the row lock instead of
- * interleaving a read between this sweep and the ledger sum below.
- *
- * Throws SubmissionAccountingError when the total is not verifiable, so the
- * submit path refuses loudly instead of recording low hours silently.
- */
 export async function sweepUnclaimedSecondsInTx(
   tx: TxClient,
   userId: string,
@@ -235,7 +204,7 @@ export async function sweepUnclaimedSecondsInTx(
 ): Promise<number> {
   if (!Number.isFinite(trackedSeconds) || trackedSeconds < 0) {
     throw new SubmissionAccountingError(
-      "Couldn't verify your Hackatime hours right now. Try again in a moment — nothing was submitted.",
+      "Couldn't verify your Hackatime hours right now. Try again in a moment. Nothing was submitted.",
     );
   }
   const alreadyClaimed =

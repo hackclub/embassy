@@ -6,7 +6,7 @@ in `docs/PAGES.md`, the HTTP surface is in `docs/API.md`, the palette and the
 focus contract are in `docs/DESIGN.md`, and the rules being obeyed here (R1 to
 R17) are in `CONTEXT.md`.
 
-Source carries no comments (`CODE_STYLE.md`), so this is where the reasoning
+This is where the reasoning
 lives. Every claim below is checkable against the file named beside it.
 
 Where a maker-facing string is quoted it is verbatim, because these strings are

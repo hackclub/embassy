@@ -105,11 +105,6 @@ function fallbackJournalTitle() {
   return `Devlog ${journalTitleFmt.format(new Date())}`;
 }
 
-/**
- * Unchecked checkboxes submit nothing, so `getAll` is `[]` both when the maker
- * deselected everything and when the picker never rendered.
- * `hackatimeProjectsReady` disambiguates: until then, empty means unknown.
- */
 function readHackatimeProjects(
   formData: FormData,
 ): { value: string[]; ready: boolean } {
@@ -117,22 +112,6 @@ function readHackatimeProjects(
   return { value: formData.getAll("hackatimeProject") as string[], ready };
 }
 
-/**
- * Rejects Hackatime names linked to another of the maker's projects: totals are
- * cumulative per name, so a name backing two projects counts twice, and
- * capturedSeconds is the only input to the leaderboard and raffle tickets.
- *
- * Comparison is case-insensitive (Hackatime treats `GitPurge` and `gitpurge`
- * as the same project): `GitPurge` on one project and `gitpurge` on another
- * would otherwise pass as different claims and double-count one project's
- * time. The stored spelling is preserved — only the comparison folds case.
- *
- * The friendly pre-check below is a UX affordance only. The rule itself is
- * enforced by a unique constraint on ProjectHackatimeClaim(userId, name): this
- * function used to be the *only* enforcement, as a findFirst followed by a
- * separate create with no transaction, so two concurrent creates both saw a
- * clean slate and both persisted the same name. See `claimHackatimeNames`.
- */
 async function assertHackatimeNamesUnclaimed(
   userId: string,
   names: string[],
@@ -140,11 +119,6 @@ async function assertHackatimeNamesUnclaimed(
 ) {
   const unique = [...new Set(names.filter(Boolean))];
   if (unique.length === 0) return;
-  // Case-insensitive: Hackatime treats `GitPurge` and `gitpurge` as one
-  // project, so `GitPurge` here must collide with `gitpurge` there. The
-  // stored spelling is preserved; only the comparison folds case. Scanned in
-  // code rather than by index because Postgres array operators are
-  // case-sensitive and a per-user project list is small.
   const siblings = await prisma.project.findMany({
     where: {
       userId,
@@ -166,20 +140,6 @@ async function assertHackatimeNamesUnclaimed(
   }
 }
 
-/**
- * Take the DB-level claims for `names`, inside the caller's transaction.
- *
- * Mirrors the pg_advisory_xact_lock pattern in lib/submission-accounting.ts:
- * serialise the decision, then rely on the unique index as the backstop that
- * holds even if this code path is bypassed or two transactions interleave after
- * the lock. Both are needed -- the lock gives a clean error message, the index
- * gives the guarantee.
- *
- * Written as raw SQL against the ProjectHackatimeClaim table rather than
- * through the generated client so it does not depend on `prisma generate`
- * having been re-run in this environment; the schema and the migration carry
- * the model, and the unique index does the enforcement either way.
- */
 async function claimHackatimeNames(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -188,15 +148,10 @@ async function claimHackatimeNames(
 ) {
   const unique = [...new Set(names.filter(Boolean))];
   if (unique.length === 0) return;
-  // Lock on the folded name so `GitPurge` and `gitpurge` serialise together,
-  // and store one row per spelling-variant-safe key: the claim row keeps the
-  // maker's spelling, but the lock and the conflict query fold case.
   for (const name of unique) {
     const key = JSON.stringify([userId, name.toLowerCase()]);
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
   }
-  // Case-insensitive backstop inside the transaction: catches a differently-
-  // cased claim the unique index (case-sensitive) would miss.
   const clash = await tx.$queryRaw<{ name: string; title: string }[]>`
     SELECT c."name", p."title"
       FROM "ProjectHackatimeClaim" c
@@ -218,8 +173,6 @@ async function claimHackatimeNames(
     `;
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
-    // Lost the race, or the pre-check was stale. Name the offender so the maker
-    // knows which link to move rather than just being told it failed.
     const taken = await tx.$queryRaw<{ name: string; title: string }[]>`
       SELECT c."name", p."title"
         FROM "ProjectHackatimeClaim" c
@@ -238,7 +191,6 @@ async function claimHackatimeNames(
   }
 }
 
-/** Release a project's claims so those Hackatime names become reusable. */
 async function releaseHackatimeNames(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -249,16 +201,12 @@ async function releaseHackatimeNames(
   `;
 }
 
-/** Postgres unique_violation. */
 function isUniqueViolation(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const code = (err as { code?: unknown }).code;
-  // 23505: raw Postgres. P2002: the Prisma client, if a future refactor routes
-  // this through the generated model instead.
   return code === "23505" || code === "P2002";
 }
 
-/** Same shape minus the Hackatime field, for updates where it must not change. */
 function omitHackatimeProjects<T extends { hackatimeProjects: string[] }>(
   data: T,
 ): Omit<T, "hackatimeProjects"> {
@@ -295,7 +243,6 @@ async function createProjectData(formData: FormData) {
       thumbnailUrl: parsed.data.thumbnailUrl ?? null,
       track: parsed.data.track,
     },
-    // False while the picker is loading; the caller keeps the existing selection.
     hackatimeProjectsReady: hackatime.ready,
   } as const;
 }
@@ -333,7 +280,6 @@ export async function createProjectAction(
     });
   } catch (error) {
     if (error instanceof SubmissionAccountingError) return { error: error.message };
-    // The unique index is the real enforcement; report it the same way.
     if (isUniqueViolation(error)) {
       return {
         error:
@@ -366,7 +312,6 @@ export async function updateProjectAction(
   const parsed = await createProjectData(formData);
   if ("error" in parsed) return { error: parsed.error };
 
-  // Only on a changed selection, so re-saving a title can't fail on a stale link.
   if (parsed.hackatimeProjectsReady) {
     try {
       await assertHackatimeNamesUnclaimed(
@@ -388,16 +333,11 @@ export async function updateProjectAction(
     await prisma.$transaction(async (tx) => {
       await tx.project.update({
         where: { id: existing.id },
-        // Omit hackatimeProjects when the picker never rendered, so a mid-load
-        // title edit can't unlink them.
         data: parsed.hackatimeProjectsReady
           ? parsed.data
           : omitHackatimeProjects(parsed.data),
       });
       if (parsed.hackatimeProjectsReady) {
-        // Re-derive this project's claims inside the same transaction as the
-        // write. Releasing first keeps the old names free for reuse, and the
-        // unique index rejects any name another project already holds.
         await releaseHackatimeNames(tx, user.id, existing.id);
         await claimHackatimeNames(
           tx,
@@ -451,11 +391,6 @@ export async function deleteProjectAction(
       } as const;
     }
 
-    // JournalEntry.project is onDelete: Cascade, so deleting the project would
-    // silently destroy every entry attached to it, including the measured ones
-    // that deleteJournalAction refuses to remove on their own. That protection
-    // is only real if it also applies here, otherwise deleting the project is a
-    // way around it and it rewrites the maker's own streak and raffle standing.
     const measured = await tx.journalEntry.findFirst({
       where: { projectId: existing.id, capturedSeconds: { gt: 0 } },
       select: { id: true },
@@ -571,10 +506,6 @@ export async function createJournalAction(
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
-  // The cached leaderboard reads the same journal rows this write just changed.
-  // expire: 0 rather than a stale-while-revalidate window: the maker who
-  // logged the time is the one reloading, and a streak that reads stale is
-  // worse than one that costs a recompute.
   revalidateTag(LEADERBOARD_TAG, { expire: 0 });
   return {
     ok: `Journal saved · ${claimMessage(entry.capturedSeconds, entry.claimStatus, entry.missingProjects)}`,
@@ -613,9 +544,6 @@ export async function updateJournalAction(
     };
   }
 
-  // Moving a measured entry would strand its seconds: the source project loses
-  // the claim and nothing claims them again, so the time vanishes from both.
-  // Same reasoning as the delete guard, so it is refused rather than recomputed.
   if (
     existing.capturedSeconds !== null &&
     existing.capturedSeconds > 0 &&
@@ -646,8 +574,6 @@ export async function updateJournalAction(
     };
   }
 
-  // A capturedSeconds write is a claim-ledger change, so it takes the same user
-  // lock; `moved` is re-derived from the locked row.
   const data = {
     projectId: project.id,
     title: parsed.data.title || fallbackJournalTitle(),
@@ -699,8 +625,6 @@ export async function deleteJournalAction(
   const journalId = String(formData.get("journalId") ?? "");
   if (!journalId) return { ok: "Deleted." };
 
-  // The claim ledger is derived from live rows, so deleting a measured entry
-  // would return its seconds to the pool. No unclaim affordance.
   const existing = await prisma.journalEntry.findFirst({
     where: { id: journalId, userId: user.id },
     select: { id: true, capturedSeconds: true },
@@ -726,7 +650,6 @@ export type ShopFormState =
   | { error?: string; ok?: string; trackUrl?: string }
   | undefined;
 
-// Unique DB key referenced by existing orders; renaming it would orphan them.
 const SHOP_ORG_SLUG = "whoami-shop";
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -799,7 +722,6 @@ export async function buyShopItemAction(
       } | null = null;
 
       if (isPassport) {
-        // lock first so the next check can't be raced
         await lockUserPurchases(tx, user.id);
         const activeOrderCount = await tx.passportOrder.count({
           where: {
@@ -842,15 +764,6 @@ export async function buyShopItemAction(
           },
           select: { id: true },
         });
-        // Hand-rolled rather than storeRecipientToken() because that helper writes
-        // through the global prisma client: calling it inside this transaction
-        // would run the UPDATE on a second connection, where the order row
-        // created above is still uncommitted and therefore invisible: the write
-        // would silently match zero rows. What that helper must not lose is the
-        // expiry: this statement used to omit recipientTokenExpiresAt, and a NULL
-        // expiry reads as valid forever in findOrderIdByRecipientToken, so a shop
-        // purchase minted a permanent bearer credential for a minor's /recipient
-        // link. Mirrors storeRecipientToken(); keep the two in step.
         await tx.$executeRawUnsafe(
           `UPDATE "PassportOrder" SET "recipientToken" = $1, "recipientTokenHash" = $2, "recipientTokenExpiresAt" = $3 WHERE "id" = $4`,
           token.enc,
@@ -882,7 +795,6 @@ export async function buyShopItemAction(
           : `Bought ${quantity} × ${item.name}`,
       );
 
-      // Links the passport to the paid shop order so a refund can cancel it.
       if (passport) {
         await tx.passportOrder.update({
           where: { id: passport.orderId },

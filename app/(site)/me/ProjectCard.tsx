@@ -145,8 +145,6 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
   const [cutJournaled, setCutJournaled] = useState<number | null>(null);
   const [cutUnjournaled, setCutUnjournaled] = useState<number | null>(null);
   const [note, setNote] = useState("");
-  // Ship-time details: whatever the project is still missing is asked here, in
-  // the stub-tear dialog, rather than up front when the project is created.
   const [shipDescription, setShipDescription] = useState("");
   const [shipGithub, setShipGithub] = useState("");
   const [shipDemo, setShipDemo] = useState("");
@@ -177,8 +175,6 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
       if (confirmed) formData.set("confirmUnjournaled", "yes");
       const trimmed = note.trim();
       if (trimmed) formData.set("noteForReviewer", trimmed);
-      // Anything filled in at ship time travels with the submission and is
-      // saved before the completeness check runs.
       const desc = shipDescription.trim();
       if (desc) formData.set("description", desc);
       const github = shipGithub.trim();
@@ -310,8 +306,6 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                   </div>
                 ) : (
                   <div className="gl-form">
-                    {/* Ship-time details, asked only while something is still
-                        missing so a complete project ships in one go. */}
                     {!project.description && (
                       <div className="gl-field">
                         <label htmlFor={`ship-description-${project.id}`} className="gl-label">

@@ -101,7 +101,6 @@ export function HcaAddress({ address }: { address?: MakerAddress | null }) {
   );
 }
 
-
 export default function BuyItemForm({
   itemId,
   itemName,

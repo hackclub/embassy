@@ -84,7 +84,6 @@ function DrawerBody({
   const [note, setNote] = useState(order.fulfillmentNote ?? "");
   const [refundOpen, setRefundOpen] = useState(false);
 
-
   const deliver = () => {
     const body = new FormData();
     body.append("orderId", order.id);
@@ -218,8 +217,6 @@ function DrawerBody({
 
       <section className="space-y-2">
         <SectionLabel>Address</SectionLabel>
-        {/* TODO(backend): these are HCA-verified identity claims, not a
-            confirmed delivery address for this order. See addressLines(). */}
         <div className="flex items-start gap-1.5">
           <MapPinIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           {address.length > 0 ? (

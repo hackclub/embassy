@@ -1,6 +1,3 @@
-/**
- * Hero login link. Plain CTA button, no stamp/hover theatrics.
- */
 export default function StampButton({
   href,
   children,

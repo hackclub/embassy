@@ -16,7 +16,6 @@ export interface RateLimitResult {
   degraded?: boolean;
 }
 
-
 const localBuckets = new Map<string, { count: number; resetTime: number }>();
 const LOCAL_BUCKET_SWEEP_MS = 60_000;
 let lastSweep = 0;

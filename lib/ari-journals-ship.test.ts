@@ -132,7 +132,7 @@ test("a ship with no journals sends no journals key and keeps commits only", asy
   expect(sent[0]?.evidence).toEqual(["commits"]);
 });
 
-test("journals reach Ari, with devlog claimed because journals were sent", async () => {
+test("journals reach Ari as zero-minute evidence, with devlog claimed because journals were sent", async () => {
   row.project.journalEntries = [journal()];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   expect(sent[0]?.evidence).toEqual(["commits", "devlog"]);
@@ -140,19 +140,19 @@ test("journals reach Ari, with devlog claimed because journals were sent", async
   expect(journals).toHaveLength(1);
   expect(journals[0]).toEqual({
     at: new Date("2026-09-14T09:30:00Z"),
-    minutes: 75,
+    minutes: 0,
     text: "Shipped the parser\n\nReplaced the tokenizer with a hand-written one.",
     markdown: "Shipped the parser\n\nReplaced the tokenizer with a hand-written one.",
   });
 });
 
-test("a maker whose entries are all unmeasured gets no devlog claim", async () => {
+test("an entry with no capturedSeconds is still sent as zero-minute evidence", async () => {
   row.project.journalEntries = [journal({ capturedSeconds: null })];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
-  expect(sent[0]).not.toHaveProperty("journals");
-  expect(sent[0]?.evidence).toEqual(["commits"]);
-  const meta = sent[0]?.meta as Record<string, unknown>;
-  expect(String(meta.journals_note)).toContain("unmeasured=1");
+  expect(sent[0]?.evidence).toEqual(["commits", "devlog"]);
+  const journals = sent[0]?.journals as Array<Record<string, unknown>>;
+  expect(journals).toHaveLength(1);
+  expect(journals[0]).toHaveProperty("minutes", 0);
 });
 
 test("another project's entries never ride along on this ship", async () => {

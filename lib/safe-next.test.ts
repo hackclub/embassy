@@ -97,7 +97,6 @@ describe("safeNext", () => {
     expect(safeNext("/welcome?next=/me", "/me", { allowWelcome: true })).toBe(
       "/welcome?next=/me",
     );
-    // The opt-in is scoped to /welcome, not to other loops.
     expect(safeNext("/auth/signin", "/me", { allowWelcome: true })).toBe("/me");
     expect(safeNext("//evil.com", "/me", { allowWelcome: true })).toBe("/me");
   });
@@ -167,9 +166,6 @@ describe("safeNext", () => {
       const source = readConsumer(path);
       const reads =
         source.match(/\.get\(\s*["'](?:next|callbackUrl)["']\s*\)/g) ?? [];
-      // A read is covered when it is either inline inside safeNext(...) or
-      // assigned to a variable that is the first argument to safeNext
-      // (const raw = ...get("callbackUrl"); safeNext(raw, ...)).
       const inline =
         source.match(
           /safeNext\([^()]*\.get\(\s*["'](?:next|callbackUrl)["']\s*\)/g,

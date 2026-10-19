@@ -34,7 +34,6 @@ export default function LandingLightTheme() {
       try {
         applyTheme(currentTheme());
       } catch {
-        // The stored preference is best-effort on the way out.
       }
     };
   }, []);

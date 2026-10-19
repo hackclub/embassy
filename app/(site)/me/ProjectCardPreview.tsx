@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import type { ProjectDraft } from "./projectDraft";
 
-/** owner/repo from a git URL, for the ticket's repo line. */
 function parseRepo(url: string | undefined): string | null {
   if (!url) return null;
   try {
@@ -46,11 +45,6 @@ function Barcode({ seed }: { seed: string }) {
   );
 }
 
-/**
- * The tearable stub, shown but inert: a preview of what gets cut at ship time,
- * not something you drag here. Same paper and seam as the real stub, with the
- * cut instructions left out - a preview has nothing to teach the maker.
- */
 function PreviewStub() {
   return (
     <div className="boarding-stub" data-locked="true">
@@ -62,13 +56,6 @@ function PreviewStub() {
   );
 }
 
-/**
- * Live preview of the boarding pass a new project will become. Read-only;
- * mirrors the visual language of the real card (same boarding-pass classes)
- * so the maker sees exactly what ships — including the stub that gets cut at
- * ship time, shown inert. No open-build-log button: that only makes sense for
- * a saved project.
- */
 export default function ProjectCardPreview({ draft }: { draft: ProjectDraft }) {
   const title = draft.title?.trim() || "Untitled project";
   const description = draft.description?.trim() || "No description yet.";

@@ -15,24 +15,6 @@ function hasSeparateCdn(): boolean {
   return Boolean((process.env.R2_PUBLIC_URL ?? "").trim());
 }
 
-/**
- * True when an image URL points at this deployment's own origin, where the
- * `/api/images` route serves it from R2.
- *
- * It has to be detected rather than assumed, because the optimizer resolves a
- * remote `src` with a server-side fetch to that same URL. When the URL is our
- * own origin that fetch is the server asking itself for a resource, which only
- * works if the deployment can reach its own public hostname - and inside the
- * cluster it cannot, so the optimizer fails and the image never loads.
- *
- * `R2_PUBLIC_URL` being set is what makes an image CDN-hosted rather than
- * self-hosted: that base is a separate host the optimizer can reach, so it
- * should still be optimized. Only the `AUTH_URL` fallback is our own app.
- *
- * `origin` is passed explicitly when the caller has the request's own origin,
- * which is authoritative behind a proxy where `AUTH_URL` can disagree with the
- * host a request actually arrived on.
- */
 export function isSelfHostedImageUrl(
   url: string | null | undefined,
   origin?: string | null,
@@ -48,7 +30,6 @@ export function isSelfHostedImageUrl(
   }
 
   if (origin === undefined) {
-    // A separate CDN is reachable, so anything on it is fine to optimize.
     if (hasSeparateCdn()) return false;
     const base = imagePublicBase();
     if (!base) return false;

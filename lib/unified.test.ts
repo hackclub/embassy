@@ -148,8 +148,6 @@ describe("buildUnifiedFields", () => {
     });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    // The column belongs to whoever fills it by hand. If the app also wrote it,
-    // a re-push would overwrite the human's words with a machine's.
     expect(Object.keys(r.fields)).not.toContain(
       "Optional - Override Age Justification",
     );

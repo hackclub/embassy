@@ -1,14 +1,3 @@
-/**
- * Soft-unlink Hackatime for accounts whose token no longer authenticates.
- *
- * Clears only the link pointer on User; the Account row and providerAccountId
- * are left in place so the link stays auditable and reversible. Restore with
- * scripts/relink-hackatime.ts --restore <backup.json>.
- *
- *   bun scripts/relink-hackatime.ts            # dry run, prints the plan
- *   bun scripts/relink-hackatime.ts --apply    # writes
- *   bun scripts/relink-hackatime.ts --restore backup.json
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import { prisma } from "../lib/prisma";
 import { readTrackedTime } from "../lib/hackatime";

@@ -193,14 +193,6 @@ export default function ProjectDetailForms({
                     defaultValue={latestSubmission.status}
                   />
                 </div>
-                {/* ACCEPTED is not offered, and the server refuses it too. Ari
-                    returns the approval; an admin cannot write one, because
-                    credits are the payout. Offering it here would have made the
-                    form and the action disagree. */}
-                {/* Required, and it is the text the maker reads: R10 is that a
-                    rejection nobody can act on is the most-cited YSWS failure,
-                    so the reason is typed here rather than templated in the
-                    action. */}
                 <div className="space-y-1.5">
                   <Label htmlFor="status-reason">Reason the maker will see</Label>
                   <Textarea
@@ -241,9 +233,6 @@ export default function ProjectDetailForms({
             <CardTitle>Forwarding</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* The retry target `flagProjectAction` and `unflagProjectAction`
-                already told the admin to use: both messages end in "retry",
-                and until this existed neither pointed at anything. */}
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">
                 Sends the latest submission to Ari if the original forward
@@ -270,9 +259,6 @@ export default function ProjectDetailForms({
             </div>
 
             <div className="space-y-2 border-t border-govuk-border pt-4">
-              {/* Neutral on purpose: most submissions are never meant to reach
-                  Unified, so "not in Unified" is information, not a fault.
-                  Only `unifiedError` is styled as an error. */}
               <p className="text-sm text-muted-foreground">
                 Unified:{" "}
                 <span

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-/** Full-bleed section wrapper: tone, 120px rhythm, container, eyebrow + H2. */
 export default function Section({
   id,
   tone,

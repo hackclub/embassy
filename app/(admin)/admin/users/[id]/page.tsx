@@ -445,9 +445,6 @@ export default async function AdminUserDetailPage({
                       key: "recipient",
                       header: "Recipient",
                       render: (o: (typeof targetUser.createdOrders)[number]) =>
-                        // Withheld names arrive as undefined from the select
-                        // above, so this collapses to the same "Not set" as a recipient
-                        // who never gave one.
                         o.recipientName ?? "Not set",
                     },
                     {

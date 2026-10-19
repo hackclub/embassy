@@ -91,8 +91,6 @@ mock.module("@/lib/prisma", () => ({ prisma: db }));
 const HACKATIME_TOKEN = await encryptPII("maker-token");
 let hackatimeToken: string | null = HACKATIME_TOKEN;
 
-
-
 const { pushFinalSubmission } = await import("@/lib/unified");
 
 const ENV_KEYS = [

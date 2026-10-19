@@ -137,20 +137,15 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Nonces are request-specific: a prerendered shell cannot carry the proxy's
-  // nonce. This opts every page into dynamic rendering (no static/ISR cache).
   await connection();
 
   return (
     <html
       lang="en"
-      // The theme script sets className on this element before React hydrates, so
-      // React would otherwise log a mismatch on every load.
       suppressHydrationWarning
       className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, departureMono.variable, "font-sans", geist.variable)}
     >
       <head>
-        {/* Before first paint, or every dark mode load flashes white. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-govuk-white text-govuk-text">

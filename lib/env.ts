@@ -103,10 +103,6 @@ const envSchema = z.object({
   AUTH_URL: z.string().url(),
   AUTH_HCA_CLIENT_ID: z.string().min(1),
   AUTH_HCA_CLIENT_SECRET: secret("AUTH_HCA_CLIENT_SECRET", 16),
-  // Optional scope override for the Hack Club OIDC client. Defaults to the
-  // full set (openid + identity claims); set a narrower list when the
-  // provider rejects scopes the client wasn't granted
-  // ("requested scope is invalid"). `openid` is re-added automatically if omitted.
   AUTH_HCA_SCOPES: z.string().optional(),
 
   SUPERADMIN_EMAILS: z.string().default(""),
@@ -238,11 +234,6 @@ export function validateEnv(): EnvValidation {
   if (flagOn(process.env.FEATURE_EMAIL) && !(process.env.LOOPS_API_KEY || process.env.MAILPIT_URL)) {
     issues.push("FEATURE_EMAIL=true but no email provider is configured (LOOPS_API_KEY or MAILPIT_URL).");
   }
-  // Email is opt-in (FEATURE_EMAIL, default off). Only when email is enabled
-  // does production require a real provider — with the flag off the app boots
-  // fine with mailpit defaults: deliverOrderEmail() fires-and-forgets into
-  // the EmailDelivery table and processEmailQueue() short-circuits before
-  // touching any provider.
   if (
     isProduction &&
     flagOn(process.env.FEATURE_EMAIL) &&
@@ -373,11 +364,6 @@ export function envFailureMessage(issues: string[]): string {
 export function assertEnv(): void {
   if (validated) return;
   validated = true;
-  // Next evaluates instrumentation.ts during `next build` (phase-production-build)
-  // to collect page data — production env vars (DATABASE_URL, secrets) are not
-  // present at build time by design (Dockerfile only passes a dummy DATABASE_URL
-  // for prisma generate). Validating here would fail every build, so skip: the
-  // production server re-runs register() at boot, where validation enforces.
   if (process.env.NEXT_PHASE === "phase-production-build") return;
   const { ok, issues, warnings } = validateEnv();
   for (const warning of warnings) console.warn(`[env] ${warning}`);

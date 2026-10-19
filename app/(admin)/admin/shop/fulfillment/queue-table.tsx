@@ -153,11 +153,6 @@ export default function QueueTable({
 
   return (
     <div className="rounded-sm border-govuk-border border">
-      {/*
-        Select-all is scoped to the filtered view rather than the visible page,
-        so it says so. Without the count an admin can't tell whether they're
-        about to post 12 orders or 120.
-      */}
       {selectedCount > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-govuk-border border-b bg-muted/40 px-3 py-2">
           <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
@@ -187,8 +182,6 @@ export default function QueueTable({
       )}
       <div className="max-h-[70vh] overflow-auto">
         <Table>
-          {/* Opaque, not blurred: translucency lets rows show through a sticky
-              header, and blur isn't in the standard. */}
           <TableHeader className="sticky top-0 z-10 bg-govuk-grey-1">
             <TableRow className="hover:bg-transparent">
               <TableHead className="h-9 w-10">
@@ -256,12 +249,7 @@ export default function QueueTable({
                 <TableRow
                   key={order.id}
                   id={`queue-row-${order.id}`}
-                  // Rows are activatable, so they're focusable and expose it.
                   tabIndex={isActive ? 0 : -1}
-                  // No `aria-selected`: this is a plain `table`, and a row may
-                  // only carry that state inside a grid/treegrid. The selection
-                  // is a native checkbox with its own accessible name, which is
-                  // where the state belongs.
                   onClick={() => onOpenDetail(order)}
                   onKeyDown={(e) => handleRowKeyDown(e, index, order)}
                   className={cn(
@@ -269,10 +257,6 @@ export default function QueueTable({
                     selected
                       ? "bg-status-info-bg hover:bg-status-info-bg"
                       : "hover:bg-muted/50",
-                    // A `tr` isn't matched by the base focus rule, so it carries the
-                    // same GOV.UK pair the rest of the product does: a 3px yellow
-                    // outline over a black inset edge. The yellow alone is 1.35:1
-                    // on white, so the black edge is what carries it.
                     "focus-visible:bg-muted/60 focus-visible:outline-3 focus-visible:-outline-offset-2 focus-visible:outline-govuk-yellow focus-visible:shadow-[inset_0_0_0_2px_var(--govuk-black)]",
                   )}
                 >
@@ -346,9 +330,6 @@ export default function QueueTable({
                     </StatusPill>
                   </TableCell>
                   <TableCell
-                    // Pinned, so it paints over the cells scrolling beneath it
-                    // and therefore over the row's own hover tint Not set which left a
-                    // seam. `group-*` re-tints it in step with the row.
                     className={cn(
                       "sticky right-0 py-1",
                       selected
@@ -426,10 +407,6 @@ function SortableHead({
   );
 }
 
-/**
- * `indeterminate` has no JSX attribute Not set it only exists as a DOM property, so
- * it has to be assigned through a ref.
- */
 export function SelectionCheckbox({
   label,
   checked,
@@ -445,7 +422,6 @@ export function SelectionCheckbox({
 }) {
   const ref = useRef<HTMLInputElement>(null);
 
-  // Ref callback rather than useEffect: cheaper, and runs before paint.
   const attachRef = (node: HTMLInputElement | null) => {
     ref.current = node;
     if (node) node.indeterminate = indeterminate;

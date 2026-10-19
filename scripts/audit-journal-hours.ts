@@ -1,15 +1,3 @@
-/**
- * Read-only audit of the journaled-hours ledger, for diagnosing "no hours show".
- *
- * Run it against any environment by pointing DATABASE_URL there:
- *   DATABASE_URL="$PROD_URL" bun scripts/audit-journal-hours.ts
- *
- * It reports, without mutating anything:
- *  - how much journaled time exists per user and per project
- *  - how many journals captured seconds vs. captured nothing, and why
- *  - which Hackatime projects are claimed, and by how many projects
- *  - whether any account's token can still be read by Hackatime
- */
 import { prisma } from "../lib/prisma";
 import { getLinkedAccount, fetchTrackedTime } from "../lib/hackatime";
 import { YSWS_START_DATE } from "../lib/constants";

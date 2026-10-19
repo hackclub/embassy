@@ -192,16 +192,11 @@ function SubmissionSummary({
           : "Not forwarded"}
         {submission.hackatimeHours !== null && ` · ${submission.hackatimeHours}h`}
       </p>
-      {/* Rendered as text, not a `title=`: a tooltip is invisible on touch and
-          unread by a screen reader, and this is the only place the admin learns
-          *why* a submission never reached Ari. */}
       {ariError && (
         <p role="alert" className="max-w-xs text-right text-xs text-destructive">
           {ariError.label}: {ariError.detail}
         </p>
       )}
-      {/* A fraud failure is an outstanding decision, not a settled one, so it
-          stays visible whether or not the credits were already paid. */}
       {submission.fraudVerdict === "failed" && (
         <p role="alert" className="max-w-xs text-right text-xs text-destructive">
           <strong className="font-medium">Fraud check failed</strong>{" "}
@@ -260,9 +255,6 @@ export default function AdminProjectsClient({
               checked={flaggedOnly}
               onChange={(e) => {
                 setFlaggedOnly(e.target.checked);
-                // history.replaceState, not router.replace: a local toggle should
-                // not refetch the whole RSC payload, and overlapping replaces
-                // render a list matching neither state.
                 const url = e.target.checked
                   ? "/admin/projects?flagged=1"
                   : "/admin/projects";

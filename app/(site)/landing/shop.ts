@@ -1,16 +1,3 @@
-/**
- * Shop data for the landing page.
- *
- * Unit prices from the fulfillment queue; names/categories mirror the rows
- * that power admin "Manage items" (prisma seed + scripts/seed-fulfillment.ts).
- * Passport/ID card photos are the real prize images; the other four items have
- * no landing-ready artwork, so their records carry no image and the card
- * renders the deliberate initials fallback.
- *
- * TODO: wire the live ShopItem source (name, category, price, imageUrl,
- * stock) so shop edits show up here without a code change. Never show a price
- * for an item that is not in the data.
- */
 export type ShopRecord = {
   name: string;
   category: string;
@@ -87,7 +74,6 @@ export const SHOP_ITEMS: ShopRecord[] = [
 
 export const SHOP_CATEGORIES = [...new Set(SHOP_ITEMS.map((i) => i.category))];
 
-/** Deliberate image fallback: initials in the display face, 96px navy. */
 export function initials(name: string) {
   return name
     .split(/\s+/)

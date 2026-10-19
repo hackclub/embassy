@@ -9,8 +9,6 @@ export type HackatimeBanner = {
 
 export const HACKATIME_LINK_BANNERS: Record<string, HackatimeBanner> = {
   linked: {
-    // No credit for connecting. Stamps come from journaled time, so saying
-    // they are ready here was promising something linking does not do.
     title: "Hackatime linked",
     text: "Your Hackatime account is connected. Link it to a project, then write build log entries to claim the time you worked on it.",
     variant: "success",

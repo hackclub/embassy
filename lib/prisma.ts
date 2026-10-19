@@ -12,7 +12,7 @@ const globalForPrisma = globalThis as unknown as {
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
   throw new Error(
-    "DATABASE_URL is not set — Prisma cannot connect without it. " +
+    "DATABASE_URL is not set. Prisma cannot connect without it. " +
       "Add it to .env (see .env.example) and restart the dev server.",
   );
 }
