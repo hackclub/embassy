@@ -60,10 +60,6 @@ export default function MakerTour({
     countsRef.current = { projectCount, journalCount, firstProjectId };
   }, [projectCount, journalCount, firstProjectId]);
 
-  useEffect(() => {
-    countsRef.current = { projectCount, journalCount };
-  }, [projectCount, journalCount]);
-
   const finish = useCallback(() => {
     try {
       localStorage.setItem(TOUR_DONE_FLAG, "yes");
