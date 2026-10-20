@@ -41,10 +41,36 @@ export function previewLog(
   n = 30,
 ): { text: string; truncated: boolean } {
   const plain = content
+    .replace(/!\[[^\]]*]\([^)]*\)/g, " ")
     .replace(/[#*_>`~[\]()]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   const words = plain.split(" ");
   if (words.length <= n) return { text: plain, truncated: false };
   return { text: words.slice(0, n).join(" "), truncated: true };
+}
+
+export type JournalImage = { url: string; alt: string };
+
+export function journalImages(
+  content: string,
+  imageUrls: string[] = [],
+): JournalImage[] {
+  const images: JournalImage[] = [];
+  const pattern = /!\[([^\]]*)]\(\s*(<[^>]+>|[^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g;
+
+  for (const match of content.matchAll(pattern)) {
+    images.push({
+      url: (match[2] ?? "").replace(/^<|>$/g, ""),
+      alt: match[1] || "Journal image",
+    });
+  }
+  for (const url of imageUrls) images.push({ url, alt: "Journal image" });
+
+  const seen = new Set<string>();
+  return images.filter(({ url }) => {
+    if (!/^(https?:\/\/|\/)/i.test(url) || seen.has(url)) return false;
+    seen.add(url);
+    return true;
+  });
 }

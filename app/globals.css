@@ -3385,6 +3385,21 @@ body.menu-open .mobile-menu-btn {
   max-width: 100%;
   border: 2px solid var(--color-pix-void);
 }
+.jrnl-past-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.jrnl-past-images a {
+  display: block;
+}
+.jrnl-past-images img {
+  width: 100%;
+  height: 88px;
+  object-fit: cover;
+  border: 2px solid var(--color-pix-void);
+}
 .jrnl-md code {
   font-family: var(--font-inconsolata), monospace;
   background: rgba(36, 26, 14, 0.08);

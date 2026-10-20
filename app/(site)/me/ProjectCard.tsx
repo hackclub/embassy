@@ -10,6 +10,7 @@ import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
+import JournalPastImages from "./JournalPastImages";
 import { deleteProjectAction } from "@/app/actions/me";
 import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
 import { SubmitError } from "./SubmitError";
@@ -51,6 +52,7 @@ export type ProjectCardData = {
     title: string;
     content: string;
     entryDate: string;
+    imageUrls: string[];
   }[];
   github?: RepoMeta;
 };
@@ -532,6 +534,10 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                               {text}
                               {truncated && "…"}
                             </p>
+                            <JournalPastImages
+                              content={entry.content}
+                              imageUrls={entry.imageUrls}
+                            />
                           </li>
                         );
                       })}

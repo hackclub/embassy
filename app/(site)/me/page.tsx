@@ -46,6 +46,7 @@ export default async function MeHome({
             content: true,
             entryDate: true,
             capturedSeconds: true,
+            imageUrls: true,
           },
         },
         submissions: {

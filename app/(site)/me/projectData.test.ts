@@ -8,6 +8,7 @@ function entry(capturedSeconds: number | null) {
     content: "c",
     entryDate: new Date("2026-10-11T00:00:00Z"),
     capturedSeconds,
+    imageUrls: [],
   };
 }
 
