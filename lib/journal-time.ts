@@ -230,9 +230,3 @@ export async function sweepUnclaimedSecondsInTx(
   return backlog;
 }
 
-export const UNJOURNALED_WARN_SECONDS = 900;
-
-export function unjournaledSeconds(trackedSeconds: number, claimedSeconds: number): number {
-  return Math.max(0, Math.floor(trackedSeconds - claimedSeconds));
-}
-

@@ -64,7 +64,7 @@ mock.module("@/lib/hackatime", () => ({
   },
 }));
 
-const { claimedSecondsForProject, saveJournalWithTime, sweepUnclaimedSecondsInTx, unjournaledSeconds, UNJOURNALED_WARN_SECONDS } =
+const { claimedSecondsForProject, saveJournalWithTime, sweepUnclaimedSecondsInTx } =
   await import("./journal-time");
 
 const input = {
@@ -212,24 +212,6 @@ describe("journal time claims", () => {
     expect(result.claimStatus).toBe("archived-projects");
     expect(result.missingProjects).toEqual(["embassy"]);
     expect(result.capturedSeconds).toBeNull();
-  });
-});
-
-describe("unjournaled gap for the submit warning", () => {
-  test("the gap is tracked time minus what journals claimed", () => {
-    expect(unjournaledSeconds(7200, 3600)).toBe(3600);
-  });
-
-  test("a fully journaled total leaves no gap", () => {
-    expect(unjournaledSeconds(3600, 3600)).toBe(0);
-  });
-
-  test("a shrunken total never goes negative", () => {
-    expect(unjournaledSeconds(1000, 2000)).toBe(0);
-  });
-
-  test("the warning threshold is fifteen minutes", () => {
-    expect(UNJOURNALED_WARN_SECONDS).toBe(900);
   });
 });
 

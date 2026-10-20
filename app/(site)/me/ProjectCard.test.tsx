@@ -478,73 +478,75 @@ describe("the retry", () => {
 });
 
 describe("the tracked hours", () => {
-  const tracked = (html: string) =>
-    html.match(/<p class="boarding-tracked">[\s\S]*?<\/p>/)?.[0];
+  const hours = (html: string) =>
+    html.match(/<p class="boarding-hours">([\s\S]*?)<\/p>/)?.[1];
 
-  function renderHours(over: Partial<ProjectCardData>): string {
-    return card(project(over));
-  }
-
-  it("shows nothing when no journal has captured time", () => {
-    expect(tracked(renderHours({ hackatimeHours: null }))).toBeUndefined();
-  });
-
-  it("shows the hours a journal already captured", () => {
-    expect(tracked(renderHours({ hackatimeHours: 8.65 }))).toContain("8h 39m");
+  it("shows only the hour count", () => {
+    const html = card(project({ hackatimeHours: 10.7 }));
+    expect(hours(html)).toBe("10h 42m");
+    expect(html).not.toContain("tracked on Hackatime");
+    expect(html).not.toContain("will be submitted");
   });
 
   it("keeps the minutes, so 8.7 hours is not 8", () => {
-    const html = renderHours({ hackatimeHours: 8.7 });
-    expect(tracked(html)).toContain("8h 42m");
+    const html = card(project({ hackatimeHours: 8.7 }));
+    expect(hours(html)).toBe("8h 42m");
     expect(html).not.toMatch(/>8</);
   });
 
-  it("is only the figure, with nothing around it", () => {
-    const html = renderHours({ hackatimeHours: 10.7 });
-    expect(tracked(html)).toBe('<p class="boarding-tracked">10h 42m</p>');
-  });
-
   it("sits under the repo name when the repo is known", () => {
-    const html = renderHours({
-      hackatimeHours: 10.7,
-      github: {
-        owner: "hackclub",
-        repo: "kyoumi",
-        description: null,
-        isPrivate: false,
-        htmlUrl: "https://github.com/hackclub/kyoumi",
-      },
-    });
+    const html = card(
+      project({
+        hackatimeHours: 10.7,
+        github: {
+          owner: "hackclub",
+          repo: "kyoumi",
+          description: null,
+          isPrivate: false,
+          htmlUrl: "https://github.com/hackclub/kyoumi",
+        },
+      }),
+    );
     expect(html.indexOf('class="boarding-repo"')).toBeLessThan(
-      html.indexOf('class="boarding-tracked"'),
+      html.indexOf('class="boarding-hours"'),
     );
   });
 
   it("drops a minutes remainder of zero rather than writing a bare 0", () => {
-    expect(tracked(card(project({ hackatimeHours: 8 })))).toContain(">8h<");
-    expect(tracked(card(project({ hackatimeHours: 1.4 })))).toContain(">1h 24m<");
+    expect(hours(card(project({ hackatimeHours: 8 })))).toBe("8h");
+    expect(hours(card(project({ hackatimeHours: 1.4 })))).toBe("1h 24m");
   });
 
   it("carries a rounded-up 60 minutes into the hour instead of printing 9h 60m", () => {
-    expect(tracked(card(project({ hackatimeHours: 9.999 })))).toContain(">10h<");
-    expect(tracked(card(project({ hackatimeHours: 8.99 })))).toContain(">8h 59m<");
+    expect(hours(card(project({ hackatimeHours: 9.999 })))).toBe("10h");
+    expect(hours(card(project({ hackatimeHours: 8.99 })))).toBe("8h 59m");
   });
 
   it("shows 0h rather than nothing, so an empty card never looks broken", () => {
-    expect(tracked(card(project({ hackatimeHours: 0 })))).toContain(">0h<");
+    expect(hours(card(project({ hackatimeHours: 0 })))).toBe("0h");
   });
 
-  it("renders nothing when the hours are unknown", () => {
-    for (const hours of [null, Number.NaN]) {
-      const html = card(project({ hackatimeHours: hours }));
-      expect(tracked(html)).toBeUndefined();
+  it("shows the recorded hours once the project has gone out", () => {
+    const html = card(
+      project({ submissionStatus: "SUBMITTED", hackatimeHours: 8 }),
+    );
+    expect(hours(html)).toBe("8h");
+  });
+
+  it("renders nothing when Hackatime returned no hours", () => {
+    for (const value of [null, Number.NaN]) {
+      const html = card(project({ hackatimeHours: value }));
+      expect(hours(html)).toBeUndefined();
       expect(html).not.toContain("0h");
-      expect(html).not.toContain("tracked on Hackatime");
     }
   });
 
+  it("still shows the hours to ship when the live read failed", () => {
+    expect(hours(card(project({ hackatimeHours: 3 })))).toBe("3h");
+  });
+
   it("reads in minutes for a maker under an hour", () => {
-    expect(tracked(card(project({ hackatimeHours: 0.5 })))).toContain(">30m<");
+    expect(hours(card(project({ hackatimeHours: 0.5 })))).toBe("30m");
   });
 });
 

@@ -60,10 +60,10 @@ Built in `lib/ari.ts`:
 - `title`, and `description` from the submission, falling back to the project
   description and then the title, because Ari rejects a blank description.
 - `maker.email`, `maker.slack_id`, `maker.hackatime_id` from the submission's
-  **source** snapshot, and `maker.program_hours` only for the remainder no
-  journal owns (rounded to two decimals, capped at 1000, which is Ari's own
-  ceiling). Ari settles its time sources additively, so the full snapshot
-  must not go here or every journaled minute is counted twice.
+  **source** snapshot, and `maker.program_hours` for the remainder of the
+  recorded total that no journal minutes cover (rounded to two decimals, capped
+  at 1000, which is Ari's own ceiling). Ari settles its time sources additively,
+  so journal slices of the same total must not be counted twice.
 - `maker.name` is `User.displayName` or the email. **Never `User.name`**, which
   may hold a legal name. Ari is a third party and the email is already in the
   payload as the identifier a reviewer needs.
@@ -129,7 +129,8 @@ Each entry is sent as `at`, `minutes: 0`, `text` and `markdown`. Journals are
 evidence, not time claims: every entry carries zero minutes, because sending
 journal slices of the same Hackatime total made Ari add `program_hours` and the
 journal minutes together (e.g. a 2h38 ship reading as 4h41 captured). The real
-total travels exactly once via `maker.program_hours` + `hackatime_projects`.
+total travels exactly once via `maker.program_hours`, any unclaimed-bucket
+journal minutes, and `hackatime_projects`.
 `minutes: 0` rather than no duration at all because Ari's SDK rejects a journal
 with no duration. Never `hours`: the SDK types minutes and hours as a union of
 one. Never `email`: that field is for collaborative projects and must match a

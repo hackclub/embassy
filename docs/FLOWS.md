@@ -208,14 +208,11 @@ The dialog is `TicketDialog variant="project"` titled `Submit <title>`, holding:
    snapshot ("Your project or Hackatime link changed. Refresh and submit
    again.") or if a required field went missing ("Complete your project and
    profile before submitting."). Then `assertSubmissionCanBeCreated`, then the
-   Hackatime total is re-read and compared against the sum of what journals
-   claimed. Tracked time no entry captured, 15 minutes or more, refuses with a
-   warning instead of a submission: the dialog shows journaled versus
-   unjournaled hours with "Write a journal entry first" and "Submit with
-   journaled time only". A confirmed resubmit still sweeps the backlog into the
-   project's unclaimed bucket, where the next journal picks it up, but the row
-   is created with `hackatimeHours` from claimed journals only, rounded to two
-   decimals.
+   Hackatime total is re-read. The gap between that total and what journals
+   claimed is swept into the project's unclaimed bucket for bookkeeping, where
+   the next journal picks it up. The row is created with `hackatimeHours` from
+   the live Hackatime total, rounded to two decimals. Journals are evidence, not
+   a gate: time no entry captured is still submitted.
 10. **Forward to Ari**, if enabled. A `flaggedAt` project is recorded but held:
     "Submitted and queued. An admin is reviewing this project, so it hasn't been
     forwarded for review yet." Then `sendSubmissionToAri`.
@@ -255,19 +252,18 @@ before sending.").
   `journals_note` when it exists
 - on an update, `is_update: true` and a fixed `update_message`
 
-Two behaviours worth knowing. `program_hours` carries only the remainder no
-journal owns, capped at 1000 and rounded to two decimals: Ari settles its
-`hackatime` + `journals` + `lapse` + `program` sources additively, so sending
-the full snapshot there would re-send every journaled minute and inflate the
-reviewer's starting total. A fully journaled ship therefore sends no
-`program_hours` at all; it is not what credits are awarded on either — the
-webhook awards on the reviewer's `approved_hours` (`docs/API.md`). And a journal
-rejection is retried once without the journals, with the reason written into
-`meta.journals_note`, so a bad devlog cannot block the whole ship. Submissions
-recorded before journaled-only hours may carry time no entry owns; the send
-reconciles that against the unclaimed bucket so the per-journal minutes meet
-the snapshot, capped at what the bucket holds, and only what even the bucket
-cannot cover goes out as `program_hours`.
+Two behaviours worth knowing. Journals go out with `minutes: 0`, so
+`program_hours` normally carries the full recorded Hackatime total, capped at
+1000 and rounded to two decimals: Ari settles its `hackatime` + `journals` +
+`lapse` + `program` sources additively, and sending journal slices of the same
+total would inflate the reviewer's starting figure. When the snapshot exceeds
+what journals cover and the project has an unclaimed bucket, a synthetic journal
+absorbs up to that bucket, and only the rest goes out as `program_hours`. Either
+way the total reaches Ari exactly once. `program_hours` is not what credits are
+awarded on — the webhook awards on the reviewer's `approved_hours`
+(`docs/API.md`). And a journal rejection is retried once without the journals,
+with the reason written into `meta.journals_note`, so a bad devlog cannot block
+the whole ship.
 
 ### Every outcome the maker can be shown
 
@@ -283,7 +279,6 @@ cannot cover goes out as `program_hours`.
 | "Couldn't verify Hackatime hours. Try again later." | dialog |
 | "Your project or Hackatime link changed. Refresh and submit again." | dialog |
 | "Complete your project and profile before submitting." | dialog |
-| "Only journaled time counts toward review. ..." | dialog, with a confirm choice |
 | "Couldn't save your submission. Try again." | dialog |
 | "Saved, but it hasn't gone out for review yet [dash] nothing is lost. Try again from your project card in a moment." | dialog, and persists as `ariSendError` |
 | "Couldn't submit. Check your connection and try again." | dialog, thrown client-side |

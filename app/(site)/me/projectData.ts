@@ -1,5 +1,7 @@
 import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
 import { getRepoMeta } from "@/lib/github";
+import { getLinkedAccount, readTrackedTime } from "@/lib/hackatime";
+import { YSWS_START_DATE } from "@/lib/constants";
 import { normalizeProjectTrack } from "@/lib/project-track";
 
 export type ProjectRow = {
@@ -32,13 +34,9 @@ export type ProjectRow = {
 };
 
 export function toProjectCardData(p: ProjectRow): ProjectCardData {
-  const journaledSeconds = p.journalEntries.reduce(
-    (sum, e) => sum + (e.capturedSeconds ?? 0),
-    0,
-  );
-const trackedHours = p.hackatimeProjects.length > 0
-    ? Math.round((journaledSeconds / 3600) * 100) / 100
-    : null;
+  const latest = p.submissions[0];
+  const settled =
+    latest?.status === "SUBMITTED" || latest?.status === "ACCEPTED";
   return {
     id: p.id,
     title: p.title,
@@ -49,13 +47,13 @@ const trackedHours = p.hackatimeProjects.length > 0
     aiDeclaration: p.aiDeclaration,
     thumbnailUrl: p.thumbnailUrl,
     track: normalizeProjectTrack(p.track),
-    submissionStatus: p.submissions[0]?.status ?? null,
-    reviewReason: p.submissions[0]?.reviewReason ?? null,
-    hackatimeHours: p.submissions[0]?.hackatimeHours ?? trackedHours,
-    ariSendError: p.submissions[0]?.ariSendError ?? null,
-    creditsAwarded: p.submissions[0]?.creditsAwarded ?? null,
-    ariDecision: p.submissions[0]?.ariDecision ?? null,
-    unifiedError: p.submissions[0]?.unifiedError ?? null,
+    submissionStatus: latest?.status ?? null,
+    reviewReason: latest?.reviewReason ?? null,
+    hackatimeHours: settled ? (latest?.hackatimeHours ?? null) : null,
+    ariSendError: latest?.ariSendError ?? null,
+    creditsAwarded: latest?.creditsAwarded ?? null,
+    ariDecision: latest?.ariDecision ?? null,
+    unifiedError: latest?.unifiedError ?? null,
     journalClosed: p.submissions.some((s) => s.status === "ACCEPTED"),
     journalEntries: p.journalEntries.map((e) => ({
       id: e.id,
@@ -75,4 +73,38 @@ export async function attachGithubMeta(
       return meta ? { ...c, github: meta } : c;
     }),
   );
+}
+
+export async function attachHackatimeHours(
+  cards: ProjectCardData[],
+  userId: string,
+): Promise<ProjectCardData[]> {
+  const names = [...new Set(cards.flatMap((c) => c.hackatimeProjects))];
+  if (names.length === 0) return cards;
+
+  const linked = await getLinkedAccount(userId);
+  if (!linked) return cards;
+
+  const read = await readTrackedTime(
+    linked.accessToken,
+    names,
+    YSWS_START_DATE,
+  );
+  if (read.kind !== "ok") return cards;
+
+  return cards.map((card) => {
+    if (card.hackatimeProjects.length === 0) return card;
+    if (card.hackatimeProjects.some((name) => !read.seconds.has(name))) {
+      return card;
+    }
+    const seconds = card.hackatimeProjects.reduce(
+      (sum, name) => sum + (read.seconds.get(name) ?? 0),
+      0,
+    );
+    const hours = Math.round((seconds / 3600) * 100) / 100;
+    if (card.submissionStatus === "SUBMITTED" || card.submissionStatus === "ACCEPTED") {
+      return card;
+    }
+    return { ...card, hackatimeHours: hours };
+  });
 }

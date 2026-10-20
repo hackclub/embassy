@@ -11,7 +11,7 @@ import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { readTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { submissionsOpen, SUBMISSIONS_CLOSED_MESSAGE } from "@/lib/submissions-open";
-import { sweepUnclaimedSecondsInTx, unjournaledSeconds, UNJOURNALED_WARN_SECONDS } from "@/lib/journal-time";
+import { sweepUnclaimedSecondsInTx } from "@/lib/journal-time";
 import {
   assertSubmissionCanBeCreated,
   lockSubmissionUser,
@@ -26,10 +26,8 @@ import { httpUrlSchema } from "@/lib/http-url";
 import { captureSubmissionError } from "@/lib/sentry";
 import {
   HACKATIME_MISSING_CODE,
-  UNJOURNALED_TIME_CODE,
   archivedHackatimeError,
   missingHackatimeError,
-  unjournaledTimeError,
 } from "@/lib/submission-errors";
 
 const submitSchema = z.object({
@@ -53,7 +51,6 @@ const submitSchema = z.object({
     .trim()
     .max(1000, "AI declaration is too long (maximum 1000 characters)")
     .optional(),
-  confirmUnjournaled: z.string().optional(),
 });
 
 export type SubmitFormState =
@@ -61,21 +58,8 @@ export type SubmitFormState =
       error?: string;
       ok?: string;
       code?: string;
-      journaledSeconds?: number;
-      unjournaledSeconds?: number;
     }
   | undefined;
-
-class UnjournaledTimeRefusal extends SubmissionAccountingError {
-  code = UNJOURNALED_TIME_CODE;
-  journaledSeconds: number;
-  unjournaledSeconds: number;
-  constructor(journaledSeconds: number, unjournaledSeconds: number) {
-    super(unjournaledTimeError(journaledSeconds, unjournaledSeconds).error);
-    this.journaledSeconds = journaledSeconds;
-    this.unjournaledSeconds = unjournaledSeconds;
-  }
-}
 
 const SIGNIN_URL = "/api/auth/signin?callbackUrl=/me";
 
@@ -121,7 +105,6 @@ export async function submitProjectAction(
     demoUrl: (formData.get("demoUrl") as string) || undefined,
     thumbnailUrl: (formData.get("thumbnailUrl") as string) || undefined,
     aiDeclaration: (formData.get("aiDeclaration") as string) || undefined,
-    confirmUnjournaled: (formData.get("confirmUnjournaled") as string) || undefined,
   });
   if (!parsed.success) {
     return reportSubmitFailure(
@@ -283,15 +266,6 @@ export async function submitProjectAction(
         );
       }
       const rereadTotal = [...reread.seconds.values()].reduce((sum, n) => sum + n, 0);
-      const claimed = await tx.journalEntry.aggregate({
-        where: { userId: user.id, projectId: current.id, capturedSeconds: { not: null } },
-        _sum: { capturedSeconds: true },
-      });
-      const claimedSeconds = claimed._sum.capturedSeconds ?? 0;
-      const unjournaled = unjournaledSeconds(rereadTotal, claimedSeconds);
-      if (parsed.data.confirmUnjournaled !== "yes" && unjournaled >= UNJOURNALED_WARN_SECONDS) {
-        throw new UnjournaledTimeRefusal(claimedSeconds, unjournaled);
-      }
       await sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal);
       return tx.submission.create({ data: {
         userId: user.id,
@@ -301,19 +275,11 @@ export async function submitProjectAction(
         description: current.description,
         url: current.githubUrl ?? current.demoUrl,
         noteForReviewer: parsed.data.noteForReviewer,
-        hackatimeHours: Math.round((claimedSeconds / 3600) * 100) / 100,
+        hackatimeHours: Math.round((rereadTotal / 3600) * 100) / 100,
         ...source,
       } });
     }, { isolationLevel: "ReadCommitted" });
   } catch (error) {
-    if (error instanceof UnjournaledTimeRefusal) {
-      return {
-        error: error.message,
-        code: error.code,
-        journaledSeconds: error.journaledSeconds,
-        unjournaledSeconds: error.unjournaledSeconds,
-      };
-    }
     const message =
       error instanceof SubmissionAccountingError
         ? error.message

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
+import { headers } from "next/headers";
 import { Inter, Geist } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -138,6 +139,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   await connection();
+  // proxy.ts mints the CSP nonce per request; an inline script without it is
+  // blocked by our own script-src and its theme boot never runs.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     <html
@@ -146,7 +150,7 @@ export default async function RootLayout({
       className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, departureMono.variable, "font-sans", geist.variable)}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-govuk-white text-govuk-text">
         {children}

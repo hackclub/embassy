@@ -13,7 +13,6 @@ import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
 import { deleteProjectAction } from "@/app/actions/me";
 import { submitProjectAction, type SubmitFormState } from "@/app/actions/submissions";
 import { SubmitError } from "./SubmitError";
-import { UnjournaledWarning } from "./UnjournaledWarning";
 import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 import { onProjectEditRequest } from "./editIntent";
 import { onProjectJournalRequest } from "./journalIntent";
@@ -136,14 +135,12 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
   const gh = project.github;
   const blurb = project.description ?? gh?.description ?? null;
   const modern = dialog !== null;
-  const tracked = formatTrackedHours(project.hackatimeHours);
+  const shippingHours = formatTrackedHours(project.hackatimeHours);
 
   const [cutPending, setCutPending] = useState(false);
   const [cutError, setCutError] = useState<string | null>(null);
   const [cutCode, setCutCode] = useState<string | null>(null);
   const [cutOk, setCutOk] = useState<string | null>(null);
-  const [cutJournaled, setCutJournaled] = useState<number | null>(null);
-  const [cutUnjournaled, setCutUnjournaled] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [shipDescription, setShipDescription] = useState("");
   const [shipGithub, setShipGithub] = useState("");
@@ -162,17 +159,14 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
     setDialog("journal");
   }
 
-  async function cutAndSubmit(confirmed = false): Promise<SubmitFormState> {
+  async function cutAndSubmit(): Promise<SubmitFormState> {
     setCutPending(true);
     setCutError(null);
     setCutCode(null);
     setCutOk(null);
-    setCutJournaled(null);
-    setCutUnjournaled(null);
     try {
       const formData = new FormData();
       formData.set("projectId", project.id);
-      if (confirmed) formData.set("confirmUnjournaled", "yes");
       const trimmed = note.trim();
       if (trimmed) formData.set("noteForReviewer", trimmed);
       const desc = shipDescription.trim();
@@ -189,8 +183,6 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
       if (result?.error) {
         setCutError(result.error);
         setCutCode(result.code ?? null);
-        setCutJournaled(result.journaledSeconds ?? null);
-        setCutUnjournaled(result.unjournaledSeconds ?? null);
       } else if (result?.ok) setCutOk(result.ok);
       return result;
     } catch {
@@ -231,7 +223,7 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
               {gh.owner}/{gh.repo}
             </p>
           )}
-          {tracked && <p className="boarding-tracked">{tracked}</p>}
+          {shippingHours && <p className="boarding-hours">{shippingHours}</p>}
           </div>
         <div className="boarding-links">
           <span className="boarding-label">Open build log ↗</span>
@@ -249,8 +241,6 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
           onCut={() => {
             setCutError(null);
             setCutCode(null);
-            setCutJournaled(null);
-            setCutUnjournaled(null);
             setDialog("submit");
           }}
         />
@@ -395,6 +385,21 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                         </button>
                       </div>
                     )}
+                    {project.hackatimeProjects.length > 0 && (
+                      <div className="gl-field">
+                        <p className="gl-label">Hours to submit</p>
+                        <p className="gl-note">
+                          {shippingHours ? (
+                            <strong>{shippingHours}</strong>
+                          ) : (
+                            <>
+                              We couldn&apos;t read your time just now. It is
+                              checked again when you submit.
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    )}
                     <div className="gl-field">
                       <label htmlFor={`submit-note-${project.id}`} className="gl-label">
                         Note to reviewer <span className="font-normal opacity-60">(optional)</span>
@@ -426,18 +431,7 @@ export default function ProjectCard({ project, justCreated = false, submissionsO
                         {cutPending ? "Submitting…" : "Confirm submission"}
                       </button>
                     </form>
-                    {cutCode === "unjournaled-time" && cutError && cutJournaled !== null && cutUnjournaled !== null ? (
-                      <UnjournaledWarning
-                        message={cutError}
-                        journaledLabel={formatTrackedHours(cutJournaled) ?? "0h"}
-                        unjournaledLabel={formatTrackedHours(cutUnjournaled) ?? "15m"}
-                        pending={cutPending}
-                        onJournalFirst={() => setDialog("journal")}
-                        onConfirm={() => {
-                          void cutAndSubmit(true);
-                        }}
-                      />
-                    ) : cutError ? (
+                    {cutError ? (
                       <SubmitError
                         error={cutError}
                         code={cutCode ?? undefined}

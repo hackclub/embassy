@@ -75,7 +75,7 @@
   color: var(--ticket-muted);
   overflow-wrap: anywhere;
 }
-.boarding-tracked {
+.boarding-hours {
   margin-top: 10px;
   font-family: var(--font-inconsolata), monospace;
   font-size: 0.8125rem;

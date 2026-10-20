@@ -9,6 +9,7 @@ import { pickGreeting } from "@/lib/pixel/greeting";
 import {
   toProjectCardData,
   attachGithubMeta,
+  attachHackatimeHours,
 } from "./projectData";
 import MessageEnvelope from "./MessageEnvelope";
 import ShipProjectPanel from "./ShipProjectPanel";
@@ -67,13 +68,14 @@ export default async function MeHome({
   const journalCount = projects.reduce((sum, p) => sum + p.journalEntries.length, 0);
 
   const cardData = projects.map(toProjectCardData);
-  const [withGithub] = await Promise.all([
+  const [withGithub, withTrackedHours] = await Promise.all([
     attachGithubMeta(cardData),
+    attachHackatimeHours(cardData, user.id),
   ]);
-  const projectCards = cardData.map((base, i) => ({
-    ...base,
-    ...withGithub[i],
-  }));
+  const projectCards = withTrackedHours.map((card, i) => {
+    const github = withGithub[i]?.github;
+    return github ? { ...card, github } : card;
+  });
 
   const selfName = dbUser?.displayName ?? dbUser?.name ?? null;
   const firstName = selfName ? (selfName.split(" ")[0] ?? null) : null;
