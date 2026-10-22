@@ -107,30 +107,32 @@ test("reviewers receive the program hours Hackatime reported", async () => {
   expect(meta).not.toHaveProperty("lapse_links");
   expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
 });
-test("a fully journaled ship sends no program_hours, so Ari cannot count the same time twice", async () => {
+test("a fully journaled ship sends its journals as evidence with zero minutes", async () => {
   row.project.journalEntries = [
     { id: "j1", userId: "maker", projectId: "", title: "Built it", content: "Built the whole thing.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 7200 },
   ];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
-  expect((payload?.journals as Array<unknown>)).toHaveLength(1);
-  expect(payload?.maker).not.toHaveProperty("program_hours");
+  const journals = payload?.journals as Array<{ minutes: number }>;
+  expect(journals).toHaveLength(1);
+  expect(journals[0]?.minutes).toBe(0);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
 });
-test("a partially journaled ship sends only the remainder as program_hours", async () => {
+test("a partially journaled ship still sends the full tracked total once", async () => {
   row.project.journalEntries = [
     { id: "j1", userId: "maker", projectId: "", title: "Built half", content: "Built half of it.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 3600 },
   ];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
-  expect((payload?.journals as Array<{ minutes: number }>)[0]?.minutes).toBe(60);
-  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(1);
+  expect((payload?.journals as Array<{ minutes: number }>)[0]?.minutes).toBe(0);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
 });
-test("a one-minute rounding gap between hours and journals sends no program_hours", async () => {
+test("a fractional-hour total survives the minutes round-trip", async () => {
   row.hackatimeHours = 7.21;
   row.project.journalEntries = [
     { id: "j1", userId: "maker", projectId: "", title: "Big push", content: "Most of the work.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 25200 },
     { id: "j2", userId: "maker", projectId: "", title: "Polish", content: "Small fixes.", entryDate: new Date("2026-09-11T00:00:00Z"), capturedSeconds: 740 },
   ];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
-  expect(payload?.maker).not.toHaveProperty("program_hours");
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(7.22);
 });
 test("a legacy submission whose hours exceed its journals is reconciled from the bucket", async () => {
   row.project.unclaimedSeconds = 1800;
@@ -142,15 +144,17 @@ test("a legacy submission whose hours exceed its journals is reconciled from the
     Math.round(1800 / 60) + journalMinutes,
   );
 });
-test("journals that already add up to the recorded hours send nothing extra", async () => {
+test("unclaimed time is sent as its own journal, with program_hours covering the rest", async () => {
   row.project.journalEntries = [
     { id: "j1", userId: "maker", projectId: "", title: "Built it", content: "Built the whole thing.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 7200 },
   ];
   row.project.unclaimedSeconds = 1800;
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   const journals = payload?.journals as Array<{ minutes: number; text: string }>;
-  expect(journals).toHaveLength(1);
-  expect(journals[0]?.minutes).toBe(120);
+  expect(journals).toHaveLength(2);
+  expect(journals[0]?.minutes).toBe(0);
+  expect(journals[1]?.minutes).toBe(30);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(1.5);
 });
 test("a ship withdrawn in Ari is sent fresh, not as a correction", async () => {
   row.ariSubmissionId = "ari-old"; row.ariPhase = "review";

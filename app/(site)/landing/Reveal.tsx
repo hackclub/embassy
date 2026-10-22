@@ -2,11 +2,6 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-/**
- * Scroll-in fade-up wrapper (24px, 220ms, once, 40ms stagger via --i).
- * Starts visible; the hidden state applies only after mount, so no-JS and
- * reduced-motion render the final state immediately.
- */
 export default function Reveal({
   children,
   index = 0,
@@ -26,8 +21,6 @@ export default function Reveal({
     const el = ref.current;
     if (!el) return;
     let observer: IntersectionObserver | null = null;
-    // Settle state after first paint to keep set-state-in-effect happy; the
-    // server-rendered content is already visible, this only arms the fade.
     const raf = requestAnimationFrame(() => {
       setMounted(true);
       if (

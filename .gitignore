@@ -55,6 +55,8 @@ next-env.d.ts
 plan.md
 fixies.md
 todo.md
+.planning/
+sentry-wizard-*.log
 
 certificates
 .prod.env

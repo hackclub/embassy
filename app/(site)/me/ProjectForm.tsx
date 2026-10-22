@@ -125,8 +125,6 @@ export default function ProjectForm({
     };
   }, [pickerOpen]);
 
-  // A stale saved name must not keep the picker alive: when Hackatime returns
-// nothing there is nothing to pick from, and the maker needs to be told why.
 const options = hackatimeReadable
     ? [...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean))].sort((a, b) =>
         a.localeCompare(b),
@@ -400,9 +398,6 @@ const options = hackatimeReadable
         </div>
       )}
 
-      {/* Values carried in from a restored draft: their fields are not shown
-          when creating, so they round-trip as hidden inputs instead of being
-          dropped on save. */}
       {mode === "create" && demoUrl && (
         <input type="hidden" name="demoUrl" value={demoUrl} />
       )}

@@ -115,7 +115,6 @@ export function collectNotices(project: NoticeProject): Notice[] {
   const outcome = outcomeFor(project);
   const action = actionFor(project.submissionStatus);
 
-
   if (project.unifiedError && project.submissionStatus === "ACCEPTED") {
     notices.push({
       key: "unified",

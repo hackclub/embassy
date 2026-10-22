@@ -22,16 +22,11 @@ const SPREADS: { left: VisaPageData; right: VisaPageData }[] = [
   },
 ];
 
-/** Perforated passport number: punched through every page, so identical here. */
 const FOLIO = "HC260117";
 
-/** Committed page index. CLOSED shows the cover art instead of a spread. */
 const CLOSED = -1;
-/** The book renders open on the only spread: no entrance, no auto-open. */
 const OPEN = 0;
 
-// The turning leaves rest flat; each flip swings one a full half-turn to the
-// other side, where the pre-staged spread underneath makes the swap invisible.
 const LEAF_R_REST = "perspective(1200px) rotateY(0deg)";
 const LEAF_R_TURNED = "perspective(1200px) rotateY(180deg)";
 const LEAF_L_REST = "perspective(1200px) rotateY(0deg)";
@@ -76,17 +71,6 @@ function VisaPage({ page, side }: { page: VisaPageData; side: "left" | "right" }
   );
 }
 
-/**
- * Hero book: the passport open on a single two-page spread of entry stamps
- * (coral on the left, fallout on the right).
- *
- * - The book renders open and stays open: no fly-in, no auto-open timer.
- *   Arrow keys just nudge at the ends; there is no way back to the cover.
- *
- * The closed-cover and leaf-flip machinery below is retained but unreachable
- * with a single spread: flipCover's close branch and flipLeaf only run if the
- * book ever gains a second spread or a closed state again.
- */
 export default function HeroBook() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const leafLRef = useRef<HTMLDivElement>(null);
@@ -102,7 +86,6 @@ export default function HeroBook() {
   const [spread, setSpread] = useState(OPEN);
 
   const flipCover = (next: number) => {
-    // Reduced motion: swap instantly, no flip.
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       spreadRef.current = next;
       setSpread(next);
@@ -110,12 +93,6 @@ export default function HeroBook() {
     }
     const opening = next !== CLOSED;
     if (opening) {
-      // The PNG leaf is hinged on its left edge and swings open like a real
-      // front cover, all the way flat onto the left (−180°) where its back
-      // face — a full-sized first page — lands exactly on the staged spread's
-      // left page (same content), so the branch swap is invisible. The staged
-      // pages reveal in turn: the right page as the cover lifts off it, the
-      // left page as the cover unfolds flat onto the left.
       const leaf = coverLeafRef.current;
       const spreadEl = closedSpreadRef.current;
       const leftPage = closedLeftRef.current;
@@ -128,10 +105,6 @@ export default function HeroBook() {
       }
       flippingRef.current = true;
       const img = leaf.querySelector("img");
-      // The closed cover sits on the right half with its left edge (the hinge)
-      // on the book spine at the scene centre. Measure any residual gap so
-      // the pivot stays pinned to the spine through the swing; with the
-      // hinge already centred this is ~0 and the cover rotates in place.
       const spineX = (wrap?.offsetWidth ?? leaf.offsetWidth * 2) / 2;
       const hingeToSpine = Math.max(0, spineX - leaf.offsetLeft);
       const anims: (Animation | undefined)[] = [
@@ -213,9 +186,6 @@ export default function HeroBook() {
         if (committed) return;
         committed = true;
         window.clearTimeout(fallback);
-        // Commit the first spread with the opened cover lying flat: its back
-        // face shows the same first-page content as the staged left page
-        // beneath it, then swap in the same task — identical pixels, no flicker.
         spreadRef.current = next;
         flushSync(() => {
           setSpread(next);
@@ -223,9 +193,6 @@ export default function HeroBook() {
         anims.forEach((anim) => anim?.cancel());
         flippingRef.current = false;
       };
-      // Safety net: if the finish event is ever swallowed (tab throttle, Fast
-      // Refresh remount mid-sweep), never leave the book stranded mid-pose.
-      // Skipped when the leaf is gone (branch already swapped or unmounted).
       const fallback = window.setTimeout(() => {
         if (coverLeafRef.current) commit();
       }, 1500);
@@ -235,10 +202,6 @@ export default function HeroBook() {
       };
       return;
     }
-    // Closing: mount the closed branch (its spread starts visible, so the swap
-    // from the open spread is invisible, with the cover leaf lying flat open
-    // on the left), then swing the cover leaf back over while the staged
-    // spread fades away underneath.
     spreadRef.current = next;
     flushSync(() => {
       setSpread(next);
@@ -279,11 +242,6 @@ export default function HeroBook() {
         ],
         { duration: 750, easing: "ease-in-out", fill: "forwards" },
       ),
-      // The staged spread is background: it clears out early (well before the
-      // cover lands at 750ms) so the descending cover never ghosts over it.
-      // Left page vanishes immediately as the cover lifts off it; the right
-      // page and the backing follow right behind, so the cover swings shut
-      // over a clean background instead of doubling the pages beneath it.
       spreadEl.animate([{ opacity: "1" }, { opacity: "0" }], {
         duration: 450,
         easing: "ease-in",
@@ -313,7 +271,6 @@ export default function HeroBook() {
         },
       ),
     ];
-    // The book carries no drop shadow, so nothing needs hiding mid-close.
     const [leafAnim] = anims;
     if (!leafAnim) {
       flippingRef.current = false;
@@ -330,7 +287,6 @@ export default function HeroBook() {
 
   const flipLeaf = (next: number, direction: 1 | -1) => {
     const leaf = direction === 1 ? leafRRef.current : leafLRef.current;
-    // Reduced motion: swap spreads instantly, no flip.
     if (
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       !leaf
@@ -340,7 +296,6 @@ export default function HeroBook() {
       return;
     }
     flippingRef.current = true;
-    // The travelling leaf paints above its resting sibling while it crosses.
     leaf.style.zIndex = "3";
     const flip = leaf.animate(
       [
@@ -350,9 +305,6 @@ export default function HeroBook() {
       { duration: 650, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" },
     );
     flip.onfinish = () => {
-      // Commit the new spread while the finished flip still holds the leaf,
-      // then snap it home in the same task: the held pose never paints with
-      // new content, and the reset lands on identical pixels — no flicker.
       spreadRef.current = next;
       flushSync(() => {
         setSpread(next);
@@ -386,19 +338,15 @@ export default function HeroBook() {
     const total = SPREADS.length;
     const current = spreadRef.current;
     if (current === CLOSED) {
-      // The closed cover only opens forward; there is nothing behind it.
       if (direction !== 1) return;
       flipCover(0);
       return;
     }
     const next = current + direction;
-    // The book stays open once opened: going back past the only spread
-    // just nudges instead of closing onto the cover.
     if (next === CLOSED) {
       nudgeEnd();
       return;
     }
-    // Clamped at the end: no looping, just a nudge that says "that's all".
     if (next < 0 || next >= total) {
       nudgeEnd();
       return;

@@ -238,9 +238,6 @@ describe("readTrackedTime missing-vs-zero", () => {
   }
 
   it("a project on the account but outside the window resolves to 0, not missing", async () => {
-    // The GitPurge case: dashboard + picker (unfiltered) list the name, the
-    // window-filtered read does not. That is zero in-window time, never a
-    // rename order.
     respondTracked(
       { projects: [] },
       { projects: [{ name: "GitPurge", total_seconds: 21600, archived: false }] },
@@ -299,8 +296,6 @@ describe("readTrackedTime missing-vs-zero", () => {
       { projects: [{ name: "GitPurge", total_seconds: 100, archived: true }] },
       { projects: [{ name: "GitPurge", total_seconds: 21600, archived: false }] },
     );
-    // The name exists active on the account (unfiltered), so it is a live
-    // project with no active in-window time — 0, not an archive refusal.
     const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
     expect(r.kind).toBe("ok");
     if (r.kind !== "ok") return;

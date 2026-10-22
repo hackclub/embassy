@@ -1,29 +1,5 @@
 #!/usr/bin/env bun
 
-/**
- * Rewrites legacy plaintext PII into encrypted envelopes.
- *
- * `decryptPII` is fail-closed: a value that is neither `v1:iv:data` nor an
- * unversioned `iv:data` envelope is refused rather than returned as-is. Rows
- * written before that hardening still hold plaintext, so every read of them
- * throws and lands in Sentry as `pii_legacy_plaintext_read`. Affected makers
- * lose their Hackatime links (both read paths return null on a
- * decrypt failure), which means they cannot submit a project.
- *
- * This script re-encrypts those values in place. It is the fix; the fail-closed
- * read is the intended behaviour, not a bug to soften.
- *
- * Scope: every column the app encrypts at rest EXCEPT the User identity fields,
- * which `backfill-user-pii.ts` already owns. Run that one too if its dry run
- * reports plaintext.
- *
- * Dry run by default. Nothing is written without --apply, and a partial run is
- * safe to repeat: values that are already envelopes are skipped, so a re-run
- * only touches what is left.
- *
- * Only counts are ever logged. No value, and no prefix of a value, is printed.
- */
-
 import { prisma } from "../lib/prisma";
 import { encryptIfPlaintext, isEncryptedEnvelope } from "../lib/encryption";
 
@@ -62,7 +38,6 @@ type Target = {
   update: (id: string, data: Record<string, string>) => Promise<unknown>;
 };
 
-/** Fields whose plaintext a re-run must never rewrite: they are hashes or ids. */
 const targets: Target[] = [
   {
     label: "User.hackatimeTokenEncrypted",
@@ -80,8 +55,6 @@ const targets: Target[] = [
     update: (id, data) => prisma.user.update({ where: { id }, data: data as never }),
   },
   {
-    // Only the provider this app links itself. Encrypting a NextAuth-owned
-    // provider's tokens would break that provider's own session refresh.
     label: "Account.access_token / Account.refresh_token (hackatime)",
     fields: ["access_token", "refresh_token"],
     list: (cursor) =>

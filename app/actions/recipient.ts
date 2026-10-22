@@ -234,7 +234,6 @@ export async function submitRecipientPhotoAction(
     if (!parsed.success) {
       return { error: parsed.error.issues[0]?.message ?? "Invalid photo" };
     }
-    // Trust sniffed bytes, not client-declared MIME.
     const bytes = new Uint8Array(await photo.arrayBuffer());
     const detected = detectImageMime(bytes);
     if (!detected) {

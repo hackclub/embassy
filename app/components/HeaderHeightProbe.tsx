@@ -15,7 +15,6 @@ export default function HeaderHeightProbe() {
     };
 
     apply();
-    // Fires on padding, logo and breakpoint changes alike.
     const observer = new ResizeObserver(apply);
     observer.observe(header);
     return () => observer.disconnect();

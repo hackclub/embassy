@@ -141,9 +141,6 @@ export default function FulfillmentQueueClient({
     });
   }, [orders, status, itemFilter, query]);
 
-  // The tab is the work list, so its default order is longest-waiting first.
-  // Switching to a history tab flips to newest-first, which is how you read
-  // what already happened.
   const sorted = useMemo(() => {
     const direction = sort.direction === "asc" ? 1 : -1;
     const value = (order: QueueOrder): string | number => {
@@ -173,14 +170,6 @@ export default function FulfillmentQueueClient({
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, totalPages);
 
-  // The selection that is actually actionable. `selectedIds` can outlive the
-  // current view: a bulk deliver revalidates and the rows leave the PENDING
-  // tab, and changing the item/status/search filter hides rows that are still
-  // selected. Deriving the counts from `sorted` while dispatching the raw
-  // `selectedIds` meant the confirmation dialog could describe a different
-  // action than the one that ran -- e.g. "Refund 5 orders? returns 0 credits"
-  // immediately before refunding 5 real orders. Intersect so the count, the
-  // credit total and the posted ids are always the same set.
   const visibleIds = useMemo(() => new Set(sorted.map((o) => o.id)), [sorted]);
   const effectiveIds = useMemo(
     () => selectedIds.filter((id) => visibleIds.has(id)),
@@ -206,7 +195,6 @@ export default function FulfillmentQueueClient({
     setParam("status", next === "PENDING" ? null : next);
     setPage(1);
     setSelectedIds([]);
-    // Pending reads oldest-first; history reads newest-first.
     setSort({
       key: "createdAt",
       direction: next === "PENDING" ? "asc" : "desc",
@@ -222,11 +210,6 @@ export default function FulfillmentQueueClient({
 
   const hasActiveFilters = Boolean(query || itemFilter);
 
-  /**
-   * Header checkbox covers the whole filtered view, not just the visible page:
-   * "post everything in Pending" is the common case for this queue, and a
-   * page-limited select-all would silently leave half the queue behind.
-   */
   const pendingIds = useMemo(
     () => sorted.filter((o) => o.status === "PENDING").map((o) => o.id),
     [sorted],
@@ -312,13 +295,6 @@ export default function FulfillmentQueueClient({
       {groupByItem && <GroupSummary orders={sorted} />}
 
       <div className="mt-6 flex flex-col gap-3">
-        {/*
-          Toggle buttons, not a tablist. These filter one table in place Not set there
-          is no tabpanel for `aria-controls` to point at Not set so `role="tab"` would
-          promise the APG's arrow-key roving focus that this component does not
-          implement. `aria-pressed` states the same thing honestly and matches
-          the category chips in the buyer shop's ShopGrid.
-        */}
         <div
           role="group"
           aria-label="Order status"
@@ -331,12 +307,6 @@ export default function FulfillmentQueueClient({
               aria-pressed={status === tab.value}
               onClick={() => changeTab(tab.value)}
               className={
-                // No shadow on the active tab: the console has one elevation
-                // level and this isn't it. A border marks it instead, and the
-                // inactive tabs carry a transparent one so nothing shifts.
-                // Focus styling is left to the base layer, which draws GOV.UK's
-                // yellow outline over a black edge Not set 3:1, where the grey --ring
-                // on white was not.
                 status === tab.value
                   ? "inline-flex h-7 items-center gap-1.5 rounded-sm border border-govuk-border bg-background px-2.5 text-sm font-medium text-foreground transition-colors"
                   : "inline-flex h-7 items-center gap-1.5 rounded-sm border border-transparent px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -361,8 +331,6 @@ export default function FulfillmentQueueClient({
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
             />
-            {/* The placeholder is a hint, not a name Not set a placeholder disappears
-                the moment you type, which fails 3.3.2 (Labels or Instructions). */}
             <label htmlFor="queue-search" className="sr-only">
               Search orders by buyer, email, item or order ID
             </label>
@@ -560,9 +528,6 @@ export default function FulfillmentQueueClient({
       />
 
       <OrderDrawer
-        // Remount per order so the drawer's local state (the fulfilment note,
-        // the refund dialog) initialises from the new order instead of being
-        // carried over from the previously opened one.
         key={detailOrder?.id ?? "closed"}
         order={detailOrder}
         open={detailOrder !== null}
@@ -572,7 +537,6 @@ export default function FulfillmentQueueClient({
         isSuperadmin={isSuperadmin}
       />
 
-      {/* Prize totals for the current view Not set what to physically pick and post. */}
       {groupByItem && selectedOrders.length === 0 && (
         <p className="sr-only" aria-live="polite">
           {selectedPrizes} prizes selected
@@ -582,10 +546,6 @@ export default function FulfillmentQueueClient({
   );
 }
 
-/**
- * "Group by item" summary: one line per prize with the unit count, so a run to
- * the post office is a packing list rather than 25 table rows.
- */
 function GroupSummary({ orders }: { orders: QueueOrder[] }) {
   const groups = useMemo(() => {
     const map = new Map<string, { name: string; units: number; orders: number; category: string | null }>();

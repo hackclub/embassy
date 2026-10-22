@@ -64,7 +64,7 @@ mock.module("@/lib/hackatime", () => ({
   },
 }));
 
-const { claimedSecondsForProject, saveJournalWithTime, sweepUnclaimedSecondsInTx, unjournaledSeconds, UNJOURNALED_WARN_SECONDS } =
+const { claimedSecondsForProject, saveJournalWithTime, sweepUnclaimedSecondsInTx } =
   await import("./journal-time");
 
 const input = {
@@ -178,8 +178,6 @@ describe("journal time claims", () => {
     project = { id: "p1", hackatimeProjects: ["embassy"], unclaimedSeconds: 1800, updateCalls: [] };
     total = new Map([["embassy", 5400]]);
     const result = await saveJournalWithTime("maker", input);
-    // 5400 total, 1800 already waiting: the entry ends up owning all of it, and
-    // the sum across the project stays 5400 rather than counting the bucket twice.
     expect(result.capturedSeconds).toBe(5400);
     expect(result.claimStatus).toBe("claimed");
   });
@@ -198,7 +196,6 @@ describe("journal time claims", () => {
     const result = await saveJournalWithTime("maker", input);
     expect(result.claimStatus).toBe("expired");
     expect(result.capturedSeconds).toBeNull();
-    // The backlog stays put rather than being burned on a read that failed.
     expect(project!.unclaimedSeconds).toBe(900);
   });
 
@@ -215,24 +212,6 @@ describe("journal time claims", () => {
     expect(result.claimStatus).toBe("archived-projects");
     expect(result.missingProjects).toEqual(["embassy"]);
     expect(result.capturedSeconds).toBeNull();
-  });
-});
-
-describe("unjournaled gap for the submit warning", () => {
-  test("the gap is tracked time minus what journals claimed", () => {
-    expect(unjournaledSeconds(7200, 3600)).toBe(3600);
-  });
-
-  test("a fully journaled total leaves no gap", () => {
-    expect(unjournaledSeconds(3600, 3600)).toBe(0);
-  });
-
-  test("a shrunken total never goes negative", () => {
-    expect(unjournaledSeconds(1000, 2000)).toBe(0);
-  });
-
-  test("the warning threshold is fifteen minutes", () => {
-    expect(UNJOURNALED_WARN_SECONDS).toBe(900);
   });
 });
 

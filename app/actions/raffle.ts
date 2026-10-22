@@ -61,7 +61,6 @@ export async function drawRaffleAction(): Promise<AdminFormState> {
 
 const idSchema = z.object({ id: z.string().min(1) });
 
-/** Publishes a verified draft: it appears on the leaderboard page. */
 export async function publishRaffleAction(
   _prev: AdminFormState,
   formData: FormData,
@@ -92,7 +91,6 @@ export async function publishRaffleAction(
   }
 }
 
-/** Discards an unpublished draft (e.g. the winner fails verification). */
 export async function discardRaffleAction(
   _prev: AdminFormState,
   formData: FormData,

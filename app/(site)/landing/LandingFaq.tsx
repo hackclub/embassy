@@ -4,11 +4,6 @@ import { useState, type ReactNode } from "react";
 
 export type LandingFaqItem = { question: string; answer: ReactNode };
 
-/**
- * Smooth-sheet FAQ. Grid-rows 0fr → 1fr transition (no height measuring,
- * no layout jump); the plus pops with a spring to ×. Multiple rows may be
- * open; all closed by default to match the old <details> behaviour.
- */
 export default function LandingFaq({ items }: { items: LandingFaqItem[] }) {
   const [open, setOpen] = useState<Set<number>>(new Set());
 

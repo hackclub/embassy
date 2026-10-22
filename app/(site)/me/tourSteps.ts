@@ -28,7 +28,7 @@ export function buildTourSteps(): TourStep[] {
       element: TOUR_SELECTORS.openJournal,
       popover: {
         title: "Write your first build log",
-        description: "Only journaled time counts toward review. Each entry captures the tracked time since your last one. Write one to move on.",
+        description: "Each entry captures the tracked time since your last one and adds it to your devlog. Write one to move on.",
       },
       requireAction: "journal",
       waitForElement: 5000,

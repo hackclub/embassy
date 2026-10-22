@@ -13,6 +13,7 @@ const { default: NewProjectButton } = await import("./NewProjectButton");
 const { default: ProjectCard } = await import("./ProjectCard");
 const { default: TicketStub } = await import("./TicketStub");
 
+
 function card(): ProjectCardData {
   return {
     id: "p1",

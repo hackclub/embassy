@@ -21,9 +21,6 @@ export function initSentry() {
     tracesSampleRate: ENVIRONMENT === "production" ? 0.1 : 1.0,
     debug: false,
     dataCollection: { userInfo: false },
-    // SDK v10 defaults to 'stream', which ignores the request-lifecycle span
-    // hooks and warns about it on every boot. 'static' restores them so
-    // beforeSendSpan and ignoreSpans actually run.
     traceLifecycle: "static",
     beforeSend: redactTelemetry,
     beforeBreadcrumb: redactTelemetry,

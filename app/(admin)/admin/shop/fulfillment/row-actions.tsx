@@ -71,8 +71,6 @@ export default function RowActions({
   );
 }
 
-// A delivered row's only action is reopen, so it needs no detail handler: the
-// whole row is already the drawer trigger in `queue-table`.
 function ReopenAction({ order }: { order: QueueOrder }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -110,9 +108,6 @@ function ReopenAction({ order }: { order: QueueOrder }) {
         <UndoIcon aria-hidden="true" />
         {pending ? "Reopening…" : "Reopen"}
       </Button>
-      {/* Mounted only while there is an error. A live region that is always in
-          the DOM announces nothing useful and just costs a screen reader a node
-          on every row of a 25-row page. */}
       {error && (
         <span role="alert" className="sr-only">
           {error}
@@ -170,10 +165,6 @@ function RefundButton({ order }: { order: QueueOrder }) {
   );
 }
 
-/**
- * Shared confirmation for single and bulk refunds. Always states the credits
- * going back, because that's the part an admin can't undo.
- */
 export function RefundDialog({
   open,
   onOpenChange,

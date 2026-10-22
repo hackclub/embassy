@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-// Classic Konami: ↑↑↓↓←→←→ B A
 const SEQUENCE = [
   "ArrowUp",
   "ArrowUp",
@@ -18,13 +17,6 @@ const SEQUENCE = [
 
 const COLORS = ["#FFD21F", "#D92B45", "#01BBFF", "#006B3F", "#FF8A00"];
 
-/**
- * Konami-code easter egg. Entering the code fires real physics-based
- * confetti (canvas-confetti, loaded on demand so the landing bundle stays
- * lean) and slams an oversized VISA APPROVED stamp card with a Start now
- * link. Esc dismisses; the card auto-dismisses. Reduced-motion users get
- * the card with no confetti via disableForReducedMotion.
- */
 export default function KonamiEgg() {
   const [fired, setFired] = useState(false);
 
@@ -69,7 +61,6 @@ export default function KonamiEgg() {
         zIndex: 300,
         disableForReducedMotion: true,
       };
-      // Center pop, then side cannons for the full celebration arc.
       confetti({ ...base, particleCount: 130, spread: 100, origin: { y: 0.6 } });
       timers.push(
         setTimeout(() => {

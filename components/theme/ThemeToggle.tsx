@@ -127,8 +127,6 @@ export default function ThemeToggle() {
     () => "system" as const,
   );
 
-  // Re-apply on mount and whenever the OS preference changes, so "system" is a
-  // live setting rather than a one-time read at first paint.
   useEffect(() => {
     const media = window.matchMedia(DARK_MEDIA_QUERY);
     const apply = () => {

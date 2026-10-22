@@ -105,8 +105,6 @@ function CreateBatchButton({
     createPassportBatchAction,
     undefined,
   );
-  // Toast once per result, then clear the selection so the next batch starts
-  // clean. Keyed on the message so a repeat run with the same count toasts too.
   const handled = useRef<string | null>(null);
   const ok = state?.ok;
   const error = state?.error;
@@ -165,8 +163,6 @@ function BatchCard({
     FormData
   >(exportBatchEmailsAction, undefined);
 
-  // The export returns CSV text, which becomes a file client-side: no blob
-  // endpoint, and recipient emails never land in server-rendered HTML.
   const csv = exportState?.csv;
   useEffect(() => {
     if (!csv) return;
@@ -283,8 +279,6 @@ export default function BatchesClient({
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [name, setName] = useState("");
-  // Free-form counts for the newest/oldest selectors, so an admin types the
-  // number they actually mean rather than picking from fixed sizes.
   const [newestCount, setNewestCount] = useState("25");
   const [oldestCount, setOldestCount] = useState("25");
 
@@ -304,15 +298,9 @@ export default function BatchesClient({
       current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
     );
 
-  /**
-   * Convenience selectors. Ticking orders one by one is the slow way to batch,
-   * so the common shapes are one click: everything in view, the newest N, the
-   * oldest N, or one state (batching "everything shipping" is the usual move).
-   */
   const selectAll = () => setSelected(filtered.map((o) => o.id));
 
   const selectLatest = (count: number) => {
-    // The picker is newest-first, so the newest N are the first N in view.
     const ids = filtered.slice(0, Math.max(0, count)).map((o) => o.id);
     setSelected((current) => [...new Set([...current, ...ids])]);
   };
@@ -406,8 +394,6 @@ export default function BatchesClient({
               Clear
             </Button>
           </div>
-          {/* Bulk selection. Ticking rows one by one is the slow way to batch,
-              so the shapes an admin actually wants are one click each. */}
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Button
               variant="outline"
@@ -455,9 +441,6 @@ export default function BatchesClient({
                   className="size-4 accent-govuk-black"
                 />
                 <span className="min-w-0 flex-1 truncate text-sm">
-                  {/* `recipientName` is null below SUPERADMIN: the page's query
-                      withholds it, so there is nothing to mask here. The email
-                      below is the identifier the picker is actually sorted on. */}
                   {order.recipientName ?? "Name withheld"}{" "}
                   <span className="text-muted-foreground">{order.recipientEmail ?? ""}</span>
                 </span>

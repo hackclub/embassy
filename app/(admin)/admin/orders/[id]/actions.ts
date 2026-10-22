@@ -321,10 +321,6 @@ export async function createShipmentAction(
       });
       advancedToShipping = true;
     } catch (err) {
-      // The shipment row is already written, so this is a partial success. It
-      // used to be swallowed entirely, which left the order in its old state
-      // while the recipient was emailed that it had shipped: the tracking page
-      // and the internal pipeline then disagreed with no signal to anyone.
       shippingError = err instanceof Error ? err.message : "unknown error";
       logger.error(
         { err: shippingError, orderId },
@@ -335,12 +331,6 @@ export async function createShipmentAction(
   await deliverOrderEmail(orderId, "shipped");
 
   revalidatePath(`/admin/orders/${orderId}`);
-  // This token is a bearer credential for the recipient's address, date of
-  // birth, emergency contact and photo, so decrypting it is PII-tier, not an
-  // ordinary admin field (same rule as the order page). An ADMIN here only needs
-  // the tracking page refreshed, so revalidatePath("/track") covers that without
-  // handing out the plaintext. recipientTokenHash is not selected and cannot
-  // help anyway: revalidatePath() takes a path, not a cache key.
   if (hasPIIAccess(actor.role)) {
     const trackRaw = await revealRecipientToken(order.recipientToken);
     if (trackRaw) revalidatePath(`/track/${trackRaw}`);

@@ -4,12 +4,6 @@ import Image from "next/image";
 import { useState } from "react";
 import { SHOP_CATEGORIES, SHOP_ITEMS, initials } from "./shop";
 
-/**
- * The shop grid: category chips filter client-side and instantly. The grid
- * keeps a min-height so filtering never jumps the page. Every card is one
- * anchor to the sign-in route, and its name/image/price all come from the
- * same SHOP_ITEMS record (see data-* attributes, asserted by check-layout).
- */
 const SIGNIN_SHOP = "/api/auth/signin?callbackUrl=/me/shop";
 
 export default function ShopGrid() {

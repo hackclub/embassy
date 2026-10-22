@@ -12,7 +12,6 @@ export type PrizeItem = {
   height: number;
 };
 
-/** Past prizes for the "Check these out" gallery. Final captions TBD. */
 const ITEMS: PrizeItem[] = [
   {
     src: "/stuff/yubikey.webp",
@@ -49,7 +48,7 @@ const ITEMS: PrizeItem[] = [
   {
     src: "/stuff/Proton.jpg",
     alt: "Proton",
-    caption: "Proton — for projects that need mail",
+    caption: "Proton. For projects that need mail",
     author: "Hack Club",
     width: 800,
     height: 800,

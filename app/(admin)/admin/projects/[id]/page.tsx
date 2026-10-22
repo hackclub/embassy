@@ -19,11 +19,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-/**
- * sanitizedFraudChecks caps the shape before it is written, but the column is
- * Json so a row written before those checks existed can still hold anything.
- * Read defensively rather than trusting the write path.
- */
 function fraudChecks(s: { ariFraudChecks: unknown }): AriStoredFraudCheck[] {
   const raw = s.ariFraudChecks;
   if (!Array.isArray(raw)) return [];
@@ -294,10 +289,6 @@ export default async function AdminProjectDetailPage({
                           </ul>
                         </div>
                       )}
-                      {/* A cut the reviewer gave no reason for is the one thing
-                          here an admin can still act on: credits have already
-                          been paid on the lower figure, so appealing is the only
-                          remedy left. */}
                       {(() => {
                         const cut = deflationAttention({
                           ariApprovedHours: s.ariApprovedHours,
@@ -334,20 +325,12 @@ export default async function AdminProjectDetailPage({
                           </p>
                         );
                       })()}
-                      {/* A submission that never reached Unified is the normal
-                          case Not set only an accepted, Ari-approved final is
-                          forwarded Not set so the resting state is stated as a plain
-                          fact, never as a warning. The record id is an
-                          Airtable row pointer, not maker PII. */}
                       {!s.unifiedError && (
                         <p className="text-muted-foreground text-xs">
                           {unifiedAttention({
                             unifiedAirtableRecordId: s.unifiedAirtableRecordId,
                             unifiedSentAt:
                               s.unifiedSentAt?.toISOString() ?? null,
-                            // Already branched on above: this branch only runs
-                            // when there is no error, and the error line below
-                            // stays the single error signal.
                             unifiedError: null,
                           }).detail}
                         </p>

@@ -102,16 +102,6 @@ export function displayName(user: QueueOrder["user"]): string {
   return preferredName(user, "Unknown user");
 }
 
-/**
- * TODO(backend): shop orders don't capture a delivery address of their own.
- * These are the buyer's HCA-verified identity claims, which is a person's
- * registered address rather than somewhere a prize should be posted.
- *
- * Needed: a `ShopOrder.shippingAddress` (or a JSON column) populated at
- * checkout, ideally confirmed by the buyer, since passport orders already
- * collect an address via `PassportRecipient`. Until then the drawer labels
- * these claims for what they are.
- */
 export function addressLines(user: QueueOrder["user"]): string[] {
   if (!user) return [];
   return [
@@ -136,11 +126,6 @@ export type CsvRow = {
   orderedAt: string;
 };
 
-/**
- * Pick-and-pack list. Address is emitted as a single quoted field so the
- * columns stay aligned, and the leading apostrophe guards Excel against
- * interpreting a postal code or order ID as a formula.
- */
 export function ordersToCsv(orders: QueueOrder[]): string {
   const rows: string[][] = [
     [

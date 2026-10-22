@@ -89,7 +89,6 @@ export default function ServerTable<T>({
         </table>
       </div>
 
-      {/* Mobile card layout */}
       <div className="md:hidden space-y-4">
         {sortedData.map((row) => (
           <div

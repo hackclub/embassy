@@ -97,11 +97,6 @@ export async function deletePassportBatchAction(
 
 const stateSchema = z.enum(ORDER_TRANSITIONS);
 
-/**
- * Moves every order in a batch to one state. Each order goes through the same
- * transition service as the single-order form, so an illegal jump is rejected
- * per order rather than corrupting the batch.
- */
 export async function updateBatchStateAction(
   _prev: PassportBatchState,
   formData: FormData,
@@ -120,9 +115,6 @@ export async function updateBatchStateAction(
 
   const orders = await passportOrdersInBatch(batchId, await orgScopeFor(actor));
   if (orders.length === 0) {
-    // Deliberately does not distinguish "empty batch" from "batch belongs to an
-    // org you don't hold": confirming which batches exist elsewhere is itself
-    // a small leak, and the operator's next step is the same either way.
     return { error: "That batch has no orders you can access." };
   }
 
@@ -176,11 +168,6 @@ export async function updateBatchStateAction(
   };
 }
 
-/**
- * CSV of the batch's recipients, returned as text for the client to download.
- * Emails are recipient PII, so this is an admin-gated explicit export rather
- * than anything the list view renders by default.
- */
 export async function exportBatchEmailsAction(
   _prev: PassportBatchState,
   formData: FormData,
@@ -191,15 +178,8 @@ export async function exportBatchEmailsAction(
   if (typeof batchId !== "string" || !batchId) return { error: "Missing batch." };
   const orders = await passportOrdersInBatch(batchId, await orgScopeFor(actor));
   if (orders.length === 0) {
-    // Same reasoning as updateBatchStateAction: an out-of-scope batch must not
-    // be distinguishable from an empty one.
     return { error: "That batch has no orders you can access." };
   }
-  // `recipientName` is the legal name a passport is issued in, and this is a
-  // bulk export that leaves the app as a file. Emails are operational and stay
-  // at admin tier; the name column is SUPERADMIN-only. Emitting the header
-  // conditionally keeps the two CSVs honest about their own shape rather than
-  // shipping a column of blanks.
   const canViewPII = hasPIIAccess(actor.role);
   const rows: string[][] = [
     canViewPII
@@ -211,13 +191,6 @@ export async function exportBatchEmailsAction(
         : [o.recipientEmail ?? "", o.id, o.currentState],
     ),
   ];
-  // A bulk PII export is the one action here whose effect is invisible to the
-  // audit trail unless it is written, so it is logged strictly (not
-  // auditLogSafe): if the row cannot be written, the export should not happen.
-  // Nothing identifying goes in: lib/audit.ts hashes anything email-shaped in
-  // both structured values and free text, and the recipient rows themselves are
-  // deliberately not listed. What the trail needs to answer afterwards is how
-  // much left the app and whether the legal-name column rode along.
   await auditLog({
     entityType: "OrderBatch",
     entityId: batchId,
@@ -226,14 +199,9 @@ export async function exportBatchEmailsAction(
     actorType: "ADMIN",
     afterValue: {
       rowCount: orders.length,
-      // `recipientName` is Confidential-tier (R6): recording which tier of the
-      // export ran is what makes a later disclosure question answerable.
       includedRecipientNames: canViewPII,
     },
     description: `Exported ${orders.length} recipient emails for batch ${batchId}.`,
   });
-  // LF, as this export has always emitted; `recipientName` is free text from an
-  // unauthenticated token holder, so the encoder also has to neutralise cells
-  // Excel would evaluate as a formula (see lib/csv.ts).
   return { csv: toCsv(rows, { eol: "\n" }) };
 }

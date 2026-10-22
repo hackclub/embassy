@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   ARI_JOURNAL_LIMIT,
-  ARI_JOURNAL_MAX_MINUTES,
   ARI_JOURNAL_MAX_TEXT,
   buildAriJournals,
   skippedSummary,
@@ -23,68 +22,20 @@ function entry(over: Partial<AriJournalSource> = {}): AriJournalSource {
   };
 }
 
-describe("capturedSeconds to minutes", () => {
-  test("whole hours map to whole hours", () => {
-    const { journals, skipped } = buildAriJournals([entry({ capturedSeconds: 7200 })], SCOPE);
-    expect(journals[0]?.minutes).toBe(120);
-    expect(skipped.unmeasured).toBe(0);
-  });
-
-  test("minutes round to nearest, not down", () => {
-    expect(buildAriJournals([entry({ capturedSeconds: 90 })], SCOPE).journals[0]?.minutes).toBe(2);
-    expect(buildAriJournals([entry({ capturedSeconds: 89 })], SCOPE).journals[0]?.minutes).toBe(1);
-    expect(buildAriJournals([entry({ capturedSeconds: 150 })], SCOPE).journals[0]?.minutes).toBe(3);
-  });
-
-  test("sub-minute work still reaches the reviewer as one minute, not zero", () => {
-    expect(buildAriJournals([entry({ capturedSeconds: 1 })], SCOPE).journals[0]?.minutes).toBe(0);
-  });
-
-  test("a measured zero is sent as zero minutes", () => {
-    const { journals, skipped } = buildAriJournals([entry({ capturedSeconds: 0 })], SCOPE);
-    expect(journals).toHaveLength(1);
-    expect(journals[0]?.minutes).toBe(0);
-    expect(skipped.unmeasured).toBe(0);
-  });
-
-  test("negative and non-finite measurements are refused, not sent", () => {
-    for (const bad of [-60, Number.NaN, Number.POSITIVE_INFINITY]) {
-      const { journals, skipped } = buildAriJournals([entry({ capturedSeconds: bad })], SCOPE);
-      expect(journals).toHaveLength(0);
-      expect(skipped.unmeasured).toBe(1);
+describe("journals are evidence, not time claims", () => {
+  test("every entry goes out with minutes: 0 regardless of capturedSeconds", () => {
+    for (const capturedSeconds of [7200, 90, 89, 150, 1, 0, null, -60, Number.NaN]) {
+      const { journals } = buildAriJournals([entry({ capturedSeconds })], SCOPE);
+      expect(journals).toHaveLength(1);
+      expect(journals[0]?.minutes).toBe(0);
     }
   });
-});
 
-describe("a null capturedSeconds has no duration, so the entry is omitted", () => {
-  test("it is not sent as minutes: 0", () => {
-    const { journals, skipped, considered } = buildAriJournals(
-      [entry({ capturedSeconds: null })],
-      SCOPE,
-    );
-    expect(journals).toHaveLength(0);
-    expect(skipped.unmeasured).toBe(1);
-    expect(considered).toBe(1);
-  });
-
-  test("the omission is reported rather than silent", () => {
-    const result = buildAriJournals(
-      [entry({ capturedSeconds: 3600 }), entry({ id: "j2", capturedSeconds: null })],
-      SCOPE,
-    );
-    const note = skippedSummary(result);
-    expect(note).not.toBeNull();
-    expect(note).toContain("unmeasured=1");
-    expect(note).toContain("sent 1 of 2");
-  });
-
-  test("an unmeasured entry does not cancel out a measured one", () => {
-    const { journals } = buildAriJournals(
-      [entry({ id: "old", capturedSeconds: null }), entry({ id: "new", capturedSeconds: 1800 })],
-      SCOPE,
-    );
+  test("capturedSeconds is accepted but ignored, so no time is ever attached", () => {
+    const { journals, skipped } = buildAriJournals([entry({ capturedSeconds: 7200 })], SCOPE);
     expect(journals).toHaveLength(1);
-    expect(journals[0]?.minutes).toBe(30);
+    expect(journals.reduce((sum, j) => sum + (j.minutes ?? 0), 0)).toBe(0);
+    expect(skippedSummary({ skipped, considered: 1 })).toBeNull();
   });
 });
 
@@ -151,35 +102,27 @@ describe("text", () => {
   });
 });
 
-describe("entries claiming more than 24 hours", () => {
-  test("are dropped, not clamped", () => {
+describe("no duration filter remains", () => {
+  test("even a huge capturedSeconds value is sent with minutes: 0", () => {
     const { journals, skipped } = buildAriJournals(
-      [entry({ capturedSeconds: (ARI_JOURNAL_MAX_MINUTES + 60) * 60 })],
+      [entry({ capturedSeconds: 200_000 })],
       SCOPE,
     );
-    expect(journals).toHaveLength(0);
-    expect(skipped.over_24h).toBe(1);
+    expect(journals).toHaveLength(1);
+    expect(journals[0]?.minutes).toBe(0);
+    expect(skippedSummary({ skipped, considered: 1 })).toBeNull();
   });
 
-  test("exactly 24 hours is allowed", () => {
-    const { journals, skipped } = buildAriJournals(
-      [entry({ capturedSeconds: ARI_JOURNAL_MAX_MINUTES * 60 })],
-      SCOPE,
-    );
-    expect(journals[0]?.minutes).toBe(ARI_JOURNAL_MAX_MINUTES);
-    expect(skipped.over_24h).toBe(0);
-  });
-
-  test("an over-24h entry does not stop its neighbours being sent", () => {
-    const { journals, skipped } = buildAriJournals(
+  test("a large claim does not stop its neighbours being sent", () => {
+    const { journals } = buildAriJournals(
       [
         entry({ id: "big", capturedSeconds: 200_000 }),
         entry({ id: "ok", capturedSeconds: 900 }),
       ],
       SCOPE,
     );
-    expect(journals).toHaveLength(1);
-    expect(skipped.over_24h).toBe(1);
+    expect(journals).toHaveLength(2);
+    expect(journals.every((j) => j.minutes === 0)).toBe(true);
   });
 });
 
@@ -209,7 +152,7 @@ describe("the 200 cap", () => {
     );
     const { journals } = buildAriJournals(entries, SCOPE);
     expect(journals).toHaveLength(200);
-    expect(journals.every((j) => j.minutes === 30)).toBe(true);
+    expect(journals.every((j) => j.minutes === 0)).toBe(true);
   });
 
   test("how many the cap discarded is reported", () => {
@@ -344,7 +287,7 @@ describe("the exact payload Ari receives", () => {
     const sent = journals[0]!;
     expect(sent).toEqual({
       at: new Date("2026-09-14T09:30:00Z"),
-      minutes: 75,
+      minutes: 0,
       text: "Shipped the parser\n\nReplaced the tokenizer with a hand-written one.",
       markdown: "Shipped the parser\n\nReplaced the tokenizer with a hand-written one.",
     });
@@ -362,10 +305,10 @@ describe("the exact payload Ari receives", () => {
     expect("email" in sent).toBe(false);
   });
 
-  test("every sent entry survives Ari's own pre-flight rules", () => {
+  test("every sent entry carries zero minutes and survives Ari's own pre-flight rules", () => {
     const entries: AriJournalSource[] = [
       entry({ id: "a", capturedSeconds: 1 }),
-      entry({ id: "b", capturedSeconds: ARI_JOURNAL_MAX_MINUTES * 60 }),
+      entry({ id: "b", capturedSeconds: 86_400 }),
       entry({ id: "c", capturedSeconds: null }),
       entry({ id: "d", capturedSeconds: 999_999 }),
       entry({ id: "e", title: "", content: "" }),
@@ -378,8 +321,7 @@ describe("the exact payload Ari receives", () => {
     expect(journals.length).toBeGreaterThan(0);
     for (const journal of journals) {
       expect(Number.isNaN(new Date(journal.at).getTime())).toBe(false);
-      expect(journal.minutes).toBeGreaterThanOrEqual(0);
-      expect(journal.minutes).toBeLessThanOrEqual(ARI_JOURNAL_MAX_MINUTES);
+      expect(journal.minutes).toBe(0);
       expect(journal.text.trim().length).toBeGreaterThan(0);
       expect(journal.text.length).toBeLessThanOrEqual(ARI_JOURNAL_MAX_TEXT);
       expect("hours" in journal).toBe(false);

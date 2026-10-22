@@ -64,7 +64,6 @@ export default function MakerTour({
     try {
       localStorage.setItem(TOUR_DONE_FLAG, "yes");
     } catch {
-      // A blocked store must never break the page.
     }
     if (typeof document !== "undefined") delete document.body.dataset.tourShipDemo;
     driverRef.current?.destroy();

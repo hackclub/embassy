@@ -2,10 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 
-/**
- * The 7-hour tracker: 7 squares that fill with yellow one by one (120ms
- * stagger) when scrolled into view. Reduced motion shows them filled at once.
- */
 export default function HoursBlocks() {
   const ref = useRef<HTMLUListElement>(null);
   const [lit, setLit] = useState(0);
@@ -18,7 +14,6 @@ export default function HoursBlocks() {
         window.matchMedia("(prefers-reduced-motion: reduce)").matches) ||
       typeof IntersectionObserver === "undefined"
     ) {
-      // Settle state after first paint to keep set-state-in-effect happy.
       const raf = requestAnimationFrame(() => setLit(7));
       return () => cancelAnimationFrame(raf);
     }
@@ -28,7 +23,6 @@ export default function HoursBlocks() {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           observer.disconnect();
-          // Staggered fill, one block per 120ms.
           timers = Array.from({ length: 7 }, (_, i) =>
             window.setTimeout(() => setLit(i + 1), i * 120),
           );

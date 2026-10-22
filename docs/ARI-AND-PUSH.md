@@ -60,10 +60,10 @@ Built in `lib/ari.ts`:
 - `title`, and `description` from the submission, falling back to the project
   description and then the title, because Ari rejects a blank description.
 - `maker.email`, `maker.slack_id`, `maker.hackatime_id` from the submission's
-  **source** snapshot, and `maker.program_hours` only for the remainder no
-  journal owns (rounded to two decimals, capped at 1000, which is Ari's own
-  ceiling). Ari settles its time sources additively, so the full snapshot
-  must not go here or every journaled minute is counted twice.
+  **source** snapshot, and `maker.program_hours` for the remainder of the
+  recorded total that no journal minutes cover (rounded to two decimals, capped
+  at 1000, which is Ari's own ceiling). Ari settles its time sources additively,
+  so journal slices of the same total must not be counted twice.
 - `maker.name` is `User.displayName` or the email. **Never `User.name`**, which
   may hold a legal name. Ari is a third party and the email is already in the
   payload as the identifier a reviewer needs.
@@ -109,24 +109,14 @@ and count it rather than sending a number that reads as true and is not.
 | --- | --- |
 | `other_project` | `projectId` is not this project's. A null projectId lands here too. |
 | `other_user` | `userId` is not the submitting maker's. `JournalEntry.userId` is a separate column with no database constraint tying it to `Project.userId`, so both halves of the scope check are load-bearing. Checking only the project is not enough to stop a stranger's words riding along. |
-| `unmeasured` | `capturedSeconds` is null, negative or non-finite. |
-| `over_24h` | More than 1440 minutes. Exactly 1440 is fine. |
 | `bad_date` | `entryDate` will not parse. |
 | `blank_text` | Title and body both blank. Sent as an empty string this is a 422 on `journals.text` for the whole ship. |
 | `over_limit` | Beyond the 200 most recent. Counted as it goes, so the figure says exactly how many the cap discarded. |
 
-The `unmeasured` case is the one worth arguing for. Ari requires a duration on
-every journal entry, so the only way to send such a write-up is to invent
-`minutes: 0`, and a reviewer reads `0 minutes` as "this entry claims no work".
-That is a claim we cannot make on the maker's behalf. No hours are lost: the same
-tracked total reaches Ari through `hackatime_projects`, which is the
-authoritative source for it. A measured `0` is a different thing and is sent:
-Hackatime was readable and had nothing new.
-
-`over_24h` is usually a Hackatime total that jumped between two saves, which
-happens whenever a maker journals less often than they codes. Clamping to 1440
-would turn that bug into a confident wrong number the reviewer has to catch, and
-there is no honest way to split it here.
+There is deliberately no duration filter. `capturedSeconds` is accepted but
+ignored: since every entry goes out with `minutes: 0`, a null, negative or huge
+measurement changes nothing, and dropping an entry over its duration would hide
+a maker's words from the reviewer for no reason.
 
 The 200 kept are the most recent by `entryDate`, ties broken on `id` so a retry
 of the same ship shows the same set. Ordering by `capturedSeconds` was the other
@@ -135,19 +125,23 @@ display would be the ones that move the money and the set would change as
 Hackatime totals move. Output is sorted oldest first, because a build log reads
 forwards.
 
-Each entry is sent as `at`, `minutes`, `text` and `markdown`. Never `hours`:
-the SDK types minutes and hours as a union of one, minutes is the unit Hackatime
-stores, and converting could round twice. Never `email`: that field is for
-collaborative projects and must match a collaborator on the ship, which a solo
-submission has none of. Minutes round to nearest, so a 90-second entry reports 2
-and a 1-second entry reports 0.
+Each entry is sent as `at`, `minutes: 0`, `text` and `markdown`. Journals are
+evidence, not time claims: every entry carries zero minutes, because sending
+journal slices of the same Hackatime total made Ari add `program_hours` and the
+journal minutes together (e.g. a 2h38 ship reading as 4h41 captured). The real
+total travels exactly once via `maker.program_hours`, any unclaimed-bucket
+journal minutes, and `hackatime_projects`.
+`minutes: 0` rather than no duration at all because Ari's SDK rejects a journal
+with no duration. Never `hours`: the SDK types minutes and hours as a union of
+one. Never `email`: that field is for collaborative projects and must match a
+collaborator on the ship, which a solo submission has none of.
 
 Text is clipped at 10000 characters with a visible `[truncated]` marker, sized so
 head plus marker never exceeds the cap. The clip drops a trailing lone surrogate
 so it cannot split an emoji.
 
 Omitted entries are never silent. `skippedSummary` produces
-`sent 47 of 52 journal entries; omitted other_project=1, unmeasured=4` into
+`sent 47 of 52 journal entries; omitted other_project=1, bad_date=4` into
 `meta.journals_note`. A gap a reviewer cannot see is a gap they cannot act on, and
 a partial set reading as "this is everything the maker wrote" is its own failure.
 
@@ -266,6 +260,13 @@ before trusting it.
 ## Credits on approval
 
 The reviewer's figure is the one that gets paid.
+
+Since Ari's 2026-10-05 seconds release: `approved_seconds` (whole seconds) plus
+`seconds_breakdown` are the exact figures. `approved_minutes`
+(`floor((seconds + 30) / 60)`) and `approved_hours` (minutes / 60, one decimal)
+remain as rounded compatibility views. Read seconds first (`seconds / 3600`),
+fall back to minutes then hours. SDK `@hackclub/ari@0.1.1` types omit the new
+fields.
 
 `approved_hours`, else `approved_minutes / 60`, else nothing at all. `??` is
 used throughout, never `||`: automatic Ari decisions arrive with zeroed hours,

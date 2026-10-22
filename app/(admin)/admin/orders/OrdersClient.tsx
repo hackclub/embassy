@@ -124,8 +124,6 @@ export default function AdminOrdersClient({
 
   const filteredOrders = useMemo(() => {
     return initialOrders.filter((o) => {
-      // `recipientName` is null unless the caller is a superadmin, so this arm is
-      // inert for an admin and email/order-ID search still works.
       const name = (o.recipientName ?? "").toLowerCase();
       const email = (o.recipientEmail ?? "").toLowerCase();
       const id = o.id.toLowerCase();

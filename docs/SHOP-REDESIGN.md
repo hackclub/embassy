@@ -3,7 +3,7 @@
 Written 2026-10-06. Covers `app/(site)/me/shop/page.tsx`,
 `app/(site)/me/shop/ShopItemCard.tsx`, `app/(site)/me/shop/BuyItemForm.tsx`
 and the `note` field that `buyShopItemAction` in `app/actions/me.ts` now
-reads. Source carries no comments (`CODE_STYLE.md`), so the reasoning is here.
+reads.
 
 The owner's brief: the shop should just have PNGs of the item, greyed out if
 the credits are short and coloured when they are enough, and a click should
@@ -76,7 +76,7 @@ being bought.
 `DialogContent` also brings the modal contract with it. base-ui's `Popup` traps
 focus, closes on Escape, moves focus in on open and returns it to the trigger
 on close, and marks the rest of the document inert. Hand-rolling that is the
-thing `docs/DESIGN.md` and `CODE_STYLE.md` both warn about.
+thing `docs/DESIGN.md` warns about.
 
 The trigger is the whole card. It renders as a `<button>` with
 `aria-haspopup="dialog"`, and it is one big target rather than a small "buy"

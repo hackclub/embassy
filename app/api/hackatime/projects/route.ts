@@ -47,7 +47,5 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({ projects, linked: true });
   }
-  // Linked but unreadable: an expired token. Told apart from not-linked so the
-  // form can offer a re-link rather than an empty picker.
   return NextResponse.json({ projects: [], linked: true, unreadable: true });
 }

@@ -123,7 +123,7 @@ export async function regenerateApiKeyAction(
 
   const orgId = formData.get("orgId");
   const yswsId = formData.get("yswsId");
-  
+
   if (typeof orgId !== "string" || !orgId) {
     return { error: "Missing org." };
   }
@@ -140,7 +140,7 @@ export async function regenerateApiKeyAction(
   if (!yswsIdStr) {
     return { error: "Missing YSWS." };
   }
-  
+
   const access = await verifyYSWSAccess(user.id, yswsIdStr);
   if (!access || access.orgId !== orgId) return { error: "You are not authorized for this YSWS." };
 
@@ -153,7 +153,7 @@ export async function regenerateApiKeyAction(
 
   await prisma.ySWS.update({
     where: { id: ysws.id },
-    data: { 
+    data: {
       apiKeyHash: apiKeyData.hash,
       apiKeyPrefix: apiKeyData.prefix,
       apiKeyDisplay: apiKeyData.display,
@@ -253,9 +253,6 @@ export async function issuePassportAction(
       newState: "AWAITING_RECIPIENT_DETAILS" as const,
       actor: user.id,
       actorType: "ORGANIZER" as const,
-      // The event feed is read in bulk by admins and is a stored record, not a view,
-      // so the legal name is not written into it at all: email only. A
-      // superadmin who needs the name opens the order, which reveals it.
       description: `Passport order created for ${email}`,
     },
   });

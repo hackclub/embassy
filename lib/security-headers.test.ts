@@ -10,6 +10,7 @@ describe("nonce CSP", () => {
   it("keeps script nonces strict without blocking existing inline UI styles", () => {
     const policy = contentSecurityPolicy("request-nonce", false);
     expect(directive(policy, "script-src")).toBe("script-src 'self' 'nonce-request-nonce' 'strict-dynamic'");
+    expect(directive(policy, "script-src-elem")).toBe("script-src-elem 'self' 'nonce-request-nonce'");
     expect(directive(policy, "style-src")).toBe("style-src 'self' 'unsafe-inline'");
     expect(policy).not.toContain("unsafe-eval");
   });

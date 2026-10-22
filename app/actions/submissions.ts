@@ -11,7 +11,7 @@ import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { readTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { submissionsOpen, SUBMISSIONS_CLOSED_MESSAGE } from "@/lib/submissions-open";
-import { sweepUnclaimedSecondsInTx, unjournaledSeconds, UNJOURNALED_WARN_SECONDS } from "@/lib/journal-time";
+import { sweepUnclaimedSecondsInTx } from "@/lib/journal-time";
 import {
   assertSubmissionCanBeCreated,
   lockSubmissionUser,
@@ -26,10 +26,8 @@ import { httpUrlSchema } from "@/lib/http-url";
 import { captureSubmissionError } from "@/lib/sentry";
 import {
   HACKATIME_MISSING_CODE,
-  UNJOURNALED_TIME_CODE,
   archivedHackatimeError,
   missingHackatimeError,
-  unjournaledTimeError,
 } from "@/lib/submission-errors";
 
 const submitSchema = z.object({
@@ -39,8 +37,6 @@ const submitSchema = z.object({
     .trim()
     .max(2000, "Note to reviewer is too long (maximum 2000 characters)")
     .optional(),
-  // Ship-time details, asked in the stub-tear dialog. Same strictness as the
-  // project form: they land on the project the same way either way.
   description: z
     .string()
     .trim()
@@ -55,7 +51,6 @@ const submitSchema = z.object({
     .trim()
     .max(1000, "AI declaration is too long (maximum 1000 characters)")
     .optional(),
-  confirmUnjournaled: z.string().optional(),
 });
 
 export type SubmitFormState =
@@ -63,21 +58,8 @@ export type SubmitFormState =
       error?: string;
       ok?: string;
       code?: string;
-      journaledSeconds?: number;
-      unjournaledSeconds?: number;
     }
   | undefined;
-
-class UnjournaledTimeRefusal extends SubmissionAccountingError {
-  code = UNJOURNALED_TIME_CODE;
-  journaledSeconds: number;
-  unjournaledSeconds: number;
-  constructor(journaledSeconds: number, unjournaledSeconds: number) {
-    super(unjournaledTimeError(journaledSeconds, unjournaledSeconds).error);
-    this.journaledSeconds = journaledSeconds;
-    this.unjournaledSeconds = unjournaledSeconds;
-  }
-}
 
 const SIGNIN_URL = "/api/auth/signin?callbackUrl=/me";
 
@@ -123,7 +105,6 @@ export async function submitProjectAction(
     demoUrl: (formData.get("demoUrl") as string) || undefined,
     thumbnailUrl: (formData.get("thumbnailUrl") as string) || undefined,
     aiDeclaration: (formData.get("aiDeclaration") as string) || undefined,
-    confirmUnjournaled: (formData.get("confirmUnjournaled") as string) || undefined,
   });
   if (!parsed.success) {
     return reportSubmitFailure(
@@ -132,8 +113,6 @@ export async function submitProjectAction(
     );
   }
 
-  // Ship-time answers are saved first, so the completeness check below sees the
-  // project as it will actually be submitted.
   const shipUpdates: Prisma.ProjectUpdateInput = {};
   if (parsed.data.description) shipUpdates.description = parsed.data.description;
   if (parsed.data.githubUrl) shipUpdates.githubUrl = parsed.data.githubUrl;
@@ -199,7 +178,6 @@ export async function submitProjectAction(
     }
   }
 
-  // No remote I/O inside locks.
   const linked = await getLinkedAccount(user.id);
   if (!linked)
     return reportSubmitFailure("Link your Hackatime account before submitting.", {
@@ -220,10 +198,6 @@ export async function submitProjectAction(
       { userId: user.id, projectId: project.id, code: "hackatime-unavailable" },
     );
   }
-  // A name that isn't on the account used to read as zero time and pass this
-  // check, which submitted a project claiming hours nobody had tracked.
-  // Archived names are refused with their own message: the maker doesn't need
-  // a new name, they need to unarchive the one they have.
   if (read.archived.length > 0) {
     const built = archivedHackatimeError(read.archived);
     return reportSubmitFailure(built.error, {
@@ -240,9 +214,6 @@ export async function submitProjectAction(
       code: HACKATIME_MISSING_CODE,
     });
   }
-  // Double-dip check: approved in another YSWS programme? Recorded for admins,
-  // never used to block: a feed outage or false positive must not stop a
-  // legitimate submission.
   const doubleDip = await findDoubleDip({
     codeUrl: project.githubUrl,
     demoUrl: project.demoUrl,
@@ -267,7 +238,6 @@ export async function submitProjectAction(
   try {
     submission = await prisma.$transaction(async (tx) => {
       await lockSubmissionUser(tx, user.id);
-      // Lock before revalidating, so the source can't change underneath it.
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
       const current = await tx.project.findFirst({ where: { id: project.id, userId: user.id } });
       const currentUser = await tx.user.findUnique({ where: { id: user.id } });
@@ -292,19 +262,10 @@ export async function submitProjectAction(
         throw new SubmissionAccountingError(
           reread.kind === "expired"
             ? "Your Hackatime link has expired. Re-link Hackatime, then submit again."
-            : "Couldn't verify your Hackatime hours right now. Try again in a moment — nothing was submitted.",
+            : "Couldn't verify your Hackatime hours right now. Try again in a moment. Nothing was submitted.",
         );
       }
       const rereadTotal = [...reread.seconds.values()].reduce((sum, n) => sum + n, 0);
-      const claimed = await tx.journalEntry.aggregate({
-        where: { userId: user.id, projectId: current.id, capturedSeconds: { not: null } },
-        _sum: { capturedSeconds: true },
-      });
-      const claimedSeconds = claimed._sum.capturedSeconds ?? 0;
-      const unjournaled = unjournaledSeconds(rereadTotal, claimedSeconds);
-      if (parsed.data.confirmUnjournaled !== "yes" && unjournaled >= UNJOURNALED_WARN_SECONDS) {
-        throw new UnjournaledTimeRefusal(claimedSeconds, unjournaled);
-      }
       await sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal);
       return tx.submission.create({ data: {
         userId: user.id,
@@ -314,19 +275,11 @@ export async function submitProjectAction(
         description: current.description,
         url: current.githubUrl ?? current.demoUrl,
         noteForReviewer: parsed.data.noteForReviewer,
-        hackatimeHours: Math.round((claimedSeconds / 3600) * 100) / 100,
+        hackatimeHours: Math.round((rereadTotal / 3600) * 100) / 100,
         ...source,
       } });
     }, { isolationLevel: "ReadCommitted" });
   } catch (error) {
-    if (error instanceof UnjournaledTimeRefusal) {
-      return {
-        error: error.message,
-        code: error.code,
-        journaledSeconds: error.journaledSeconds,
-        unjournaledSeconds: error.unjournaledSeconds,
-      };
-    }
     const message =
       error instanceof SubmissionAccountingError
         ? error.message
@@ -339,9 +292,6 @@ export async function submitProjectAction(
   }
 
   if (ariOn) {
-    // A flagged project is recorded but not forwarded to Ari until an admin
-    // clears the flag. Re-checked here so a flag raised after submit also
-    // stops the retry path.
     const held = submission.projectId
       ? await prisma.project.findUnique({
           where: { id: submission.projectId },
@@ -356,10 +306,6 @@ export async function submitProjectAction(
     }
     const sent = await sendSubmissionToAri(submission.id);
     if (!sent.ok) {
-      // The submission row exists and is intact, so the maker has lost nothing
-      // and the retry button on their card will pick this up. `sent.error` is an
-      // upstream string (an Ari API error, or one of our own internal phrases).
-      // It goes to the log for whoever is on call, never into maker-facing copy.
       logger.warn(
         { submissionId: submission.id, projectId: submission.projectId, ariError: sent.error },
         "submission saved but not forwarded to Ari",
@@ -418,7 +364,6 @@ export async function retryAriSendAction(
   const sent = await sendSubmissionToAri(submission.id);
   revalidatePath("/me");
   if (!sent.ok) {
-    // Same split as submit: the reason is for the log, not for the maker.
     logger.warn(
       { submissionId: submission.id, projectId, ariError: sent.error },
       "ari resend failed",

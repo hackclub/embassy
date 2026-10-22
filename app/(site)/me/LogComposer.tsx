@@ -147,13 +147,12 @@ function ComposerForm({
           />
         </div>
 
+        <input type="hidden" name="content" value={content} />
         <div className="jrnl-page">
           {tab === "write" ? (
             <AutoGrowTextarea
               ref={areaRef}
               id={contentId}
-              name="content"
-              required
               rows={tall ? 12 : 5}
               value={content}
               onChange={(e) => setContent(e.target.value)}

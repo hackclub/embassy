@@ -56,7 +56,7 @@ const PIECES: CollagePiece[] = [
     src: "/hero_photo12.webp",
     alt: "Keep building",
     title: "Keep building",
-    desc: "Anything identity-related — IDs, auth, NFC, whatever excites you",
+    desc: "Anything identity-related: IDs, auth, NFC, whatever excites you",
   },
   {
     piece: "photo-collage__piece--7",

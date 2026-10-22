@@ -6,7 +6,7 @@ surface; this file covers the landing page, the shop's admin side, the admin
 panel, the organizer dashboard, the auth pages, the org pages, the content
 components and the layouts and error boundaries they hang off.
 
-Source carries no comments (see `CODE_STYLE.md`). What used to be worth knowing
+What used to be worth knowing
 about a page is here.
 
 ## The map

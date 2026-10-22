@@ -166,7 +166,6 @@ export default async function AdminOrderDetailPage({
                         {order.ysws?.name ?? order.org.name}
                       </Link>
                     ) : (
-                      // No linked YSWS: an org id would not resolve in the YSWS detail route.
                       order.org.name
                     ),
                   },

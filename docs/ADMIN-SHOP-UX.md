@@ -2,8 +2,7 @@
 
 Written 2026-10-06. Covers `app/(admin)/admin/shop/ShopAdminClient.tsx`,
 `app/(admin)/admin/shop/page.tsx` and the three actions in
-`app/actions/shop.ts`. Source carries no comments (`CODE_STYLE.md`), so the
-reasoning lives here.
+`app/actions/shop.ts`.
 
 Delete has its own document, `docs/SHOP-DELETE.md`. Nothing here changes that
 behaviour.

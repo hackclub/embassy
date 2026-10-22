@@ -138,13 +138,7 @@ export default function AdjustCreditsForm({
         pendingLabel="Applying…"
         pending={pending}
         destructive={removing}
-        // Only taking credits away gets the pause. Awarding credits is the
-        // common case, and making that type a number is how a confirmation step
-        // gets reflexively dismissed.
         typeToConfirm={removing ? String(delta) : undefined}
-        // `adjustCreditsAction` is not idempotent. Its own comment in `admin.ts`
-        // warns that a retry double-applies it Not set so confirming re-submits this
-        // form rather than calling the action from a second handler.
         onConfirm={() => formRef.current?.requestSubmit()}
       />
     </div>

@@ -1,7 +1,6 @@
 # Deleting a shop item
 
-Written 2026-10-06. Source carries no comments (`CODE_STYLE.md`), so the reasoning
-for `deleteShopItemAction` and the delete button lives here.
+Written 2026-10-06.
 
 ## The bug this replaces
 

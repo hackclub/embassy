@@ -1,7 +1,6 @@
 # The hours fields, and who fills them
 
-Open. Needs the owner's decision. Nothing in the code has been changed, and
-nothing in Airtable has been changed.
+Open: needs the owner's decision.
 
 ## What was wrong in the first version of this document
 

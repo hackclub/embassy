@@ -35,7 +35,6 @@ export default function HeaderBehavior() {
       });
     }
 
-
     if (menuToggle && menu) {
       function openMenu() {
         menu!.classList.add("is-open");

@@ -53,12 +53,7 @@ function formatDate(value: Date): string {
 }
 
 export default async function RafflePage() {
-  // This page had no role check whatsoever. Entries, ticket counts and the
-  // review winner (email, slackId, Hackatime uid) were serialised for any
-  // signed-in participant; the layout gate does not stop a page running.
   await requireAdminPage();
-  // The published history does not depend on the draft under review, so it can
-  // be issued alongside it rather than after it.
   const [draft, history] = await Promise.all([
     getLatestDraft(),
     prisma.raffleDraw.findMany({

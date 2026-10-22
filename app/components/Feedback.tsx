@@ -9,22 +9,16 @@ function keyFor(page: string): string {
 
 export default function Feedback() {
   const [submitted, setSubmitted] = useState(false);
-  // Which button is in flight (true | false | null). A single boolean would flip
-  // both labels to "Sending..." at once.
   const [sending, setSending] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Mirror the server's 30-day "already submitted" marker locally, or the prompt
-  // comes back on every reload and the second click always hits the 409 path.
   useEffect(() => {
-    // Read localStorage after first paint to keep it off the synchronous render path.
     const raf = requestAnimationFrame(() => {
       try {
         if (window.localStorage.getItem(keyFor(window.location.pathname))) {
           setSubmitted(true);
         }
       } catch {
-        // Storage blocked (private mode): fall back to prompting each visit.
       }
     });
     return () => cancelAnimationFrame(raf);
@@ -34,7 +28,6 @@ export default function Feedback() {
     try {
       window.localStorage.setItem(keyFor(window.location.pathname), "1");
     } catch {
-      // Non-fatal: `submitted` still hides the prompt for this page view.
     }
   }
 
@@ -50,8 +43,6 @@ export default function Feedback() {
         body: JSON.stringify({ useful, page: window.location.pathname }),
       });
 
-      // 409 = the server already has a submission from this client (other tab, or
-      // localStorage cleared). Not actionable, so treat it as done.
       if (res.status === 409) {
         markDone();
         setSubmitted(true);
@@ -64,7 +55,6 @@ export default function Feedback() {
       setSubmitted(true);
     } catch {
       setError("Something went wrong. Please try again.");
-      // Allow a retry: nothing was recorded server-side or locally.
     } finally {
       setSending(null);
     }
@@ -87,7 +77,6 @@ export default function Feedback() {
             </p>
           )}
           <div className="flex gap-3">
-            {/* Only the clicked button shows "Sending...". */}
             <button
               onClick={() => handleFeedback(true)}
               disabled={sending !== null}
