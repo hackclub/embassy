@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# KNOWN LIMITATION — the app and the migration runner share one Postgres role.
+# KNOWN LIMITATION, the app and the migration runner share one Postgres role.
 #
 # Today `whoami` is simultaneously the database owner, the role that applies
 # migrations (via `migrate deploy` in the app container's command), and the
@@ -56,7 +56,7 @@
 #      tables that do not exist yet on a fresh database. Compose has no hook
 #      that runs "after the app container's first migrate", so wiring this in
 #      safely needs a real init/migration step (a separate one-shot service, or
-#      an image that ships postgresql-client) — not a half-applied change here.
+#      an image that ships postgresql-client), not a half-applied change here.
 #   2. The runtime image is oven/bun:-alpine with no psql, so the app container
 #      cannot run the GRANT bootstrap itself without adding a client package.
 #   3. Half of the split (roles created, URLs switched, no GRANTs) would give a
@@ -181,7 +181,7 @@ services:
       sh -c "bun node_modules/prisma/build/index.js migrate deploy &&
         exec bun server.js"
     ports:
-      # Localhost only — expose via the fronting proxy (Caddy), never 0.0.0.0.
+      # Localhost only, expose via the fronting proxy (Caddy), never 0.0.0.0.
       - "127.0.0.1:3000:3000"
     restart: unless-stopped
     networks:

@@ -11,7 +11,7 @@
 -- `failed` verdict can arrive before we have awarded credits for the submission
 -- at all, and reversing on it would claw back credits from a submission that
 -- was never paid. The webhook records this and raises it on the admin attention
--- panel; a human decides. See docs/ARI-FRAUD.md.
+-- panel; a human decides.
 ALTER TABLE "Submission" ADD COLUMN "ariFraudVerdict" TEXT;
 ALTER TABLE "Submission" ADD COLUMN "ariFraudTrustScore" DOUBLE PRECISION;
 ALTER TABLE "Submission" ADD COLUMN "ariFraudChecks" JSONB;

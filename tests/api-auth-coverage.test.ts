@@ -115,18 +115,14 @@ describe("the avatar proxy only ever renders a Slack or OAuth profile image", ()
   });
 
   test("User.image is written only from the OAuth profile picture", () => {
-    // Only value positions (comma/brace-terminated), never the `image:
-    // string | null` type annotation in the adapter's row helper.
+    // match value positions only, never the adapter's type annotation.
     const writes = [...authSource.matchAll(/image:\s*([^;,}\n]+)[,}]/g)].map((m) =>
       m[1]!.trim(),
     );
     expect(writes.length).toBeGreaterThan(0);
     for (const write of writes) {
       expect(
-        // `p.avatar/p.picture` is the OAuth profile; `user.image`,
-        // `data.image` (adapter create/update input) and `u.image` (adapter
-        // row passthrough) are that same value round-tripped through Auth.js
-        // core and the DB row — still OAuth-sourced, one hop removed.
+        // every accepted field is the OAuth profile image, one hop removed.
         /\b(p\.(avatar|picture)|(user|data|u)\.image)\b/.test(write),
         `auth.ts writes image from something unexpected: ${write}`,
       ).toBe(true);

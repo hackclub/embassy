@@ -3,7 +3,7 @@
 # runtime toolchain could change underneath the built image (and drifted from
 # the Bun version CI used) with no diff in this repo. 1.4.2-alpine is also the
 # version in /.bun-version, which every workflow reads via
-# `bun-version-file` — keep the three in sync when bumping.
+# `bun-version-file`, keep the three in sync when bumping.
 FROM oven/bun:1.4.2-alpine@sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f AS base
 WORKDIR /app
 
@@ -25,7 +25,7 @@ COPY . .
 # prisma generate runs AFTER the source copy so the client is always built
 # fresh from the checked-in schema. generated/ is gitignored and no longer
 # tracked (see .gitignore), so a stale client can no longer enter the build
-# through the repo at all — this step is the only source of generated/.
+# through the repo at all, this step is the only source of generated/.
 # generate needs a DATABASE_URL to parse the datasource, but never connects.
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
 RUN bunx prisma generate
@@ -37,7 +37,7 @@ RUN --mount=type=cache,target=/app/.next/cache \
     bun run build
 # Stage the prisma CLI require-closure under a single parent dir. This two-step
 # exists because a multi-source `COPY dir1 dir2 dest/` merges directory
-# *contents* into dest — one COPY straight from node_modules would dump every
+# *contents* into dest, one COPY straight from node_modules would dump every
 # package's files flat into ./node_modules instead of ./node_modules/<pkg>.
 # (`cp -rL` materialises any internal symlinks as real files so the COPY below
 # carries exactly what `migrate deploy` resolves.)
@@ -87,7 +87,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/generated ./generated
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./
-# `migrate deploy` is the ONLY consumer of node_modules at runtime — the Next
+# `migrate deploy` is the ONLY consumer of node_modules at runtime, the Next
 # server runs from .next/standalone's traced modules. So instead of the full
 # ~1.1GB production tree, copy just the prisma CLI require-closure (~260MB,
 # verified by loading `migrate deploy` against exactly this set until it

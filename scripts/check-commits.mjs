@@ -71,7 +71,7 @@ for (const { hash, body } of raw) {
     problems.push(
       `${hash.slice(0, 8)}  unknown type \`${type}\`\n` +
         `          known: ${[...KNOWN_TYPES].sort().join(", ")}\n` +
-        `          (other types are legal per rule 10 — add it here if it is intentional)`,
+        `          (other types are legal per rule 10, add it here if it is intentional)`,
     );
   }
   if (desc.length < 10) {

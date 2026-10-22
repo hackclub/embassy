@@ -66,7 +66,7 @@
             # Belt-and-braces: `npx` will silently download and execute an
             # arbitrary package from the registry if it is asked for something
             # not in node_modules. Every alias below uses bun/bunx against a
-            # declared dependency, so nothing here should ever need npx — this
+            # declared dependency, so nothing here should ever need npx, this
             # makes an accidental npx invocation fail loudly instead of
             # fetching unpinned third-party code and running it.
             export npm_config_yes=false

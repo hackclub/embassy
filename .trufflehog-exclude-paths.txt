@@ -10,7 +10,7 @@
 # exclusion to it specifically, e.g.:
 #   docker-compose\.example\.ya?ml$
 
-# .gitleaks.toml holds gitleaks allowlist regexes and keywords — i.e. strings
+# .gitleaks.toml holds gitleaks allowlist regexes and keywords, i.e. strings
 # that are *shaped* like credentials by design. Scanning it produces a stream of
 # unverifiable matches that train reviewers to ignore scanner output.
 \.gitleaks\.toml$

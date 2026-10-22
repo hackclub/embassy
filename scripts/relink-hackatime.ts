@@ -74,7 +74,7 @@ if (args[0] === "--restore") {
   await apply();
 } else {
   const rows = await plan();
-  console.log(`dry run — ${rows.length} linked, would unlink:\n`);
+  console.log(`dry run, ${rows.length} linked, would unlink:\n`);
   for (const r of rows.filter((x) => x.expired === true)) {
     console.log(`  ${String(r.email).padEnd(38)} uid=${r.uid}`);
   }

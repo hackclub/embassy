@@ -6,7 +6,7 @@
 -- Unified as a dangling `[SPECIFIC TECHNICAL FEATURES]` heading under the
 -- Hackatime lines. We generated our own text for that column before, from data
 -- that is not a reviewer's words, which is what the other four comparable
--- programs all avoid. See docs/RESEARCH-JUSTIFICATION.md.
+-- programs all avoid.
 --
 -- `hackatime_projects` is the reviewer's own reading of which Hackatime
 -- projects back the award. The base's field description asks for one date range

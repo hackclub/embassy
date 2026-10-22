@@ -41,7 +41,7 @@ async function main() {
   const existingYsws = await prisma.ySWS.findUnique({ where: { slug: "hackclub" } });
   if (!existingYsws) {
     console.log("");
-    console.log("  ┌─ YSWS API key (shown ONCE — store it now) ─────────────");
+    console.log("  ┌─ YSWS API key (shown ONCE, store it now) ─────────────");
     console.log(`  │  ${newApiKey}`);
     console.log("  │  Seeded INACTIVE. Enable it from the admin UI when needed.");
     console.log("  └─────────────────────────────────────────────────────────");
@@ -224,7 +224,7 @@ async function main() {
   console.log(`  Organizer: ${organizerEmail} (ORGANIZER)`);
   console.log(`  Participant: ${participantEmail} (PARTICIPANT)`);
   console.log("  Superadmin: sign in once, then SUPERADMIN_EMAILS grants the role.");
-  console.log("  YSWS API key: seeded inactive — enable it from the admin UI.");
+  console.log("  YSWS API key: seeded inactive, enable it from the admin UI.");
   console.log("\nNext steps:");
   console.log("  1. Run 'bun run dev' to start development server");
   console.log("  2. Visit http://localhost:3000");

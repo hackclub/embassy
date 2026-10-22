@@ -1,20 +1,6 @@
-/**
- * Slack Web API client for the review bot.
- *
- * This module is deliberately free of any database import: it only builds and
- * sends messages, so it can be unit-tested with a stubbed `fetch` and imported
- * from anywhere without pulling in Prisma. The DB-facing orchestration lives in
- * `lib/services/review-notify.service.ts`.
- *
- * The bot posts a DM to the maker when their submission is reviewed. Slack
- * delivery is best-effort by design: it must never be able to fail a review,
- * reverse credits, or ask Ari to retry a delivery that already settled.
- */
-
 const SLACK_API_BASE = "https://slack.com/api";
 
-// Slack section text tops out at 3000 characters. The header and the label
-// line are small, so leave room for them when truncating the reviewer note.
+// Slack section text tops out at 3000 characters; leave room for the header.
 const SECTION_TEXT_LIMIT = 3000;
 const NOTE_RESERVED = 64;
 const API_TIMEOUT_MS = 5000;
@@ -23,17 +9,12 @@ function flagOn(value: string | undefined): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
 }
 
-/**
- * Slack DMs are opt-in: both the flag and a bot token have to be present, so a
- * deployment that never configured Slack simply never sends anything.
- */
 export function isSlackEnabled(): boolean {
   return flagOn(process.env.FEATURE_SLACK) && Boolean(process.env.SLACK_BOT_TOKEN?.trim());
 }
 
 export type ReviewableStatus = "ACCEPTED" | "REJECTED";
 
-/** The same words the maker sees on their project card (`noticeModel.ts`). */
 export function reviewStatusLabel(
   status: ReviewableStatus,
   ariDecision?: string | null,
@@ -43,11 +24,7 @@ export function reviewStatusLabel(
   return "Rejected";
 }
 
-/**
- * Escape Slack's mrkdwn control characters. Reviewer prose is arbitrary text,
- * and an unescaped `<` would let it smuggle in a link or an `@`/`!channel`
- * mention, so `&`, `<` and `>` are all escaped here.
- */
+// reviewer prose is arbitrary; escape mrkdwn so it cannot smuggle links or mentions.
 export function escapeMrkdwn(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -70,7 +47,6 @@ export interface ReviewDmContent {
   dashboardUrl?: string | null;
 }
 
-/** Pure message builder, so the wording is unit-testable without any network. */
 export function buildReviewDm(input: ReviewDmContent): SlackMessage {
   const title = input.title.trim() || "Your project";
   const label = reviewStatusLabel(input.status, input.ariDecision);
@@ -83,7 +59,7 @@ export function buildReviewDm(input: ReviewDmContent): SlackMessage {
         type: "mrkdwn",
         text:
           "*Your project has been reviewed*\n" +
-          `*${escapeMrkdwn(title)}* — *${label}*`,
+          `*${escapeMrkdwn(title)}*, *${label}*`,
       },
     },
     {
@@ -104,7 +80,6 @@ export function buildReviewDm(input: ReviewDmContent): SlackMessage {
     });
   }
 
-  // Plain-text fallback, shown in the notification preview and screen readers.
   return { text: `Your project "${title}" has been reviewed: ${label}.`, blocks };
 }
 
@@ -135,10 +110,7 @@ export interface SendReviewDmInput extends ReviewDmContent {
 
 export type SlackSendResult = { ok: true } | { ok: false; error: string };
 
-/**
- * Open (or reuse) the DM with the maker and post the review message. Returns a
- * result rather than throwing so the caller can log and continue.
- */
+
 export async function sendReviewDm(input: SendReviewDmInput): Promise<SlackSendResult> {
   const token = process.env.SLACK_BOT_TOKEN?.trim();
   if (!isSlackEnabled() || !token) {

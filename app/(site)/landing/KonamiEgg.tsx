@@ -36,7 +36,7 @@ export default function KonamiEgg() {
     const onFirstKey = () => {
       if (!hinted) {
         hinted = true;
-        console.log("%cpsst — try the konami code ↑↑↓↓←→←→BA", "font-weight:bold");
+        console.log("%cpsst, try the konami code ↑↑↓↓←→←→BA", "font-weight:bold");
       }
     };
     window.addEventListener("keydown", onKey);

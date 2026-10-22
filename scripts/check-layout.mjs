@@ -141,7 +141,7 @@ const AUDIT = () => {
     if (size < 14) {
       problems.push({
         check: "font-too-small",
-        detail: `${label(el)} is ${size}px — "${text.slice(0, 32)}"`,
+        detail: `${label(el)} is ${size}px, "${text.slice(0, 32)}"`,
       });
     }
   }

@@ -106,7 +106,7 @@ const AUDIT = () => {
     if (s.display === "none" || s.visibility === "hidden") continue;
     const size = parseFloat(s.fontSize);
     if (size < 14) {
-      problems.push({ check: "font-too-small", detail: `${el.tagName.toLowerCase()} is ${size}px — "${text.slice(0, 28)}"` });
+      problems.push({ check: "font-too-small", detail: `${el.tagName.toLowerCase()} is ${size}px, "${text.slice(0, 28)}"` });
       continue;
     }
     const fgL = lum(s.color);

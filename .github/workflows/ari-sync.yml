@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     # Mirrors the email-queue.yml:17 guard: the schedule stays inert until the
     # repo sets the variable, deliberately. 8de683b disabled it by commenting
-    # out `schedule:`, and da695dc — a landing-page commit — put it back with no
+    # out `schedule:`, and da695dc, a landing-page commit, put it back with no
     # reference to 8de683b, which is exactly what a comment cannot survive and a
     # config flag can. The cron stays in place; only the job is gated.
     if: ${{ vars.FEATURE_ARI == 'true' }}

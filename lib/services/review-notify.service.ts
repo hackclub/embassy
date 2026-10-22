@@ -6,14 +6,6 @@ import { isSlackEnabled, sendReviewDm } from "@/lib/slack";
 
 const notifyLog = createLogger({ component: "review-notify" });
 
-/**
- * DMs the maker when their submission has a review outcome.
- *
- * Best-effort on purpose. It is called after the review itself has committed,
- * and it never throws: a Slack outage must not turn an applied decision into a
- * failed one, nor make Ari retry a delivery that already settled. A failed send
- * is logged and audited so it can be chased up, but the review stands.
- */
 export async function notifyMakerOfReview(submissionId: string): Promise<void> {
   if (!isSlackEnabled()) return;
 

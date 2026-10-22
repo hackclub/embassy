@@ -22,7 +22,7 @@ jobs:
 
       - run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Audit dependencies (SCA gate — fails on actionable high/critical)
+      - name: Audit dependencies (SCA gate, fails on actionable high/critical)
         run: bun scripts/sca-gate.ts --level high
 
       - name: Generate Prisma client

@@ -362,8 +362,7 @@ export async function setSubmissionStatusAction(
 
   revalidatePath("/admin/projects");
   if (existing.projectId) revalidatePath(`/admin/projects/${existing.projectId}`);
-  // Best-effort maker DM. Never throws and never changes the decision, so a
-  // Slack outage cannot fail an override that already committed.
+  // best-effort DM; a Slack outage must not fail the committed override.
   await notifyMakerOfReview(existing.id);
   return { ok: `"${existing.title}" is now ${parsed.data.status}.` };
 }

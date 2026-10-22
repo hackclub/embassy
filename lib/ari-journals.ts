@@ -13,10 +13,7 @@ export type AriJournalSource = {
   title: string;
   content: string;
   entryDate: Date;
-  // Accepted but ignored: journal text is sent as evidence only, always with
-  // minutes: 0, so the authoritative Hackatime total reaches Ari exactly once
-  // via maker.program_hours + hackatime_projects. Kept so callers don't have
-  // to reshape their rows.
+  // ignored: journals are evidence only, never time claims.
   capturedSeconds?: number | null;
 };
 
@@ -44,10 +41,7 @@ function inScope(entry: AriJournalSource, scope: AriJournalScope): AriJournalSki
   return null;
 }
 
-// Journals are evidence, not time claims: every entry goes out with minutes: 0
-// (Ari's SDK rejects a journal with no duration at all) while the real total
-// travels once via maker.program_hours + hackatime_projects. Sending journal
-// slices of the same Hackatime total made Ari add total + slices together.
+// journals go out at minutes: 0 so the Hackatime total is not added twice.
 function entryText(title: unknown, content: unknown): string | null {
   const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
   const parts = [clean(title), clean(content)].filter((part) => part !== "");

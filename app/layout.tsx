@@ -139,8 +139,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   await connection();
-  // proxy.ts mints the CSP nonce per request; an inline script without it is
-  // blocked by our own script-src and its theme boot never runs.
+  // the inline theme boot needs the per-request CSP nonce.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (

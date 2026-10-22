@@ -18,7 +18,7 @@ async function main(): Promise<void> {
   });
 
   const flushed = await Sentry.flush(5000);
-  console.log(flushed ? "[sentry-test] Flushed ✓ — check Sentry → Issues → search 'smoke test'" : "[sentry-test] Flush timed out ✗ — check network/DSN");
+  console.log(flushed ? "[sentry-test] Flushed ✓, check Sentry → Issues → search 'smoke test'" : "[sentry-test] Flush timed out ✗, check network/DSN");
   process.exit(flushed ? 0 : 1);
 }
 

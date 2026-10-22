@@ -43,7 +43,7 @@ jobs:
         #
         # `--apply` is explicit because `bun run retention` is now dry-run by
         # default (scripts/run-retention.ts). This weekly job is the one
-        # unattended caller that MUST keep purging — dropping it would silently
+        # unattended caller that MUST keep purging, dropping it would silently
         # stop the recipient-PII scrub, which is the control, not the deletes.
         # The flag is safe here because runRetentionPurge() rejects windows
         # under 1 month and deletes in bounded batches, so no single run can

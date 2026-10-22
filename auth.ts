@@ -11,17 +11,7 @@ import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
 import { encryptIfPlaintext, encryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 
-/**
- * Minimal Auth.js adapter over the Prisma 7 client.
- *
- * `@auth/prisma-adapter@2.11` only supports `@prisma/client <= 6`
- * (peer range `>=2.26.0 || >=3 || >=4 || >=5 || >=6`). On Prisma 7 its
- * `getUserByAccount` throws `PrismaClientKnownRequestError` on a plain
- * `account.findUnique`, which surfaces as `?error=Configuration` at the
- * OAuth callback. This adapter implements the same contract directly
- * against the Prisma 7 generated client, so no third-party adapter
- * version gates sign-in.
- */
+// Auth.js's Prisma adapter does not support Prisma 7, so implement the contract directly.
 function EmbassyPrismaAdapter(): Adapter {
   const toAdapterUser = (u: {
     id: string;
@@ -65,14 +55,11 @@ function EmbassyPrismaAdapter(): Adapter {
         });
         return link ? toAdapterUser(link.user) : null;
       } catch (e) {
-        // TEMP DEBUG: Prisma's "Invalid invocation" message names the exact
-        // offending argument, but Auth.js truncates it. Log it whole here.
+        // Auth.js truncates Prisma's error, so log the full arguments.
         authLogger.error(
           {
             prismaArgs: JSON.stringify({ provider, providerAccountId }),
-            // e.message for connection failures (e.g. ECONNREFUSED when
-            // DATABASE_URL is unset) is an empty "Invalid invocation"
-            // header, so log code/meta too — they carry the real cause.
+            // connection failures leave e.message empty; code and meta carry the cause.
             prismaCode:
               typeof (e as { code?: unknown })?.code === "string"
                 ? (e as { code: string }).code
@@ -178,9 +165,7 @@ const HCA_DEFAULT_SCOPES =
 function hcaScopes(): string {
   const raw = (process.env.AUTH_HCA_SCOPES ?? "").trim();
   if (!raw) return HCA_DEFAULT_SCOPES;
-  // Normalise whitespace; drop empties and dupes while keeping order so the
-  // authorize URL stays clean. `openid` is required by OIDC — re-add it if a
-  // deployment omitted it rather than failing cryptically at the provider.
+  // openid is required, so keep it even if a deployment omits it.
   const parts = raw.split(/\s+/).filter(Boolean);
   const deduped = [...new Set(parts)];
   if (!deduped.includes("openid")) deduped.unshift("openid");
@@ -197,14 +182,7 @@ const providers: [OIDCConfig<Record<string, unknown>>] = [
     clientId: process.env.AUTH_HCA_CLIENT_ID,
     clientSecret: process.env.AUTH_HCA_CLIENT_SECRET,
     authorization: {
-      // Full set needs an OAuth client granted every scope; a client without
-      // e.g. phone/birthdate/address gets "requested scope is invalid" from
-      // the provider at authorize time. AUTH_HCA_SCOPES lets a deployment ask
-      // only for what its client is granted. Defaults to the full set; set a
-      // minimal value (e.g. "openid profile email name slack_id
-      // verification_status") when the provider rejects the extras. profile()
-      // below already nulls every missing claim, so narrowing scopes only
-      // loses data, never crashes.
+      // a client only accepts scopes it was granted; missing claims are nulled below.
       params: { scope: hcaScopes() },
     },
     token: "https://auth.hackclub.com/oauth/token",
@@ -310,10 +288,7 @@ export async function revokeSession(jti: string | undefined): Promise<boolean> {
 
 const EPOCH_KEY = "auth:epoch";
 
-// Every JWT carries an `iat`. Bumping the epoch to now invalidates every token that
-// was issued before it, in one write, which is the only way to sign everybody out at
-// once: the session id (jti) lives only in each browser's cookie, so there is no
-// server side list of who is signed in to walk.
+// the JWT iat against this epoch is the only way to sign every user out at once.
 export async function currentSessionEpochSeconds(): Promise<number> {
   try {
     const raw = await redis.get(EPOCH_KEY);
@@ -456,40 +431,26 @@ const authResult = NextAuth({
   },
   trustHost: true,
   pages: {
-    // Single-provider app: skip Auth.js's built-in chooser at
-    // /api/auth/signin (an extra "Sign in with Hack Club" click) and land
-    // straight on auth.hackclub.com via /auth/signin instead.
+    // skip Auth.js's chooser; this app has one provider.
     signIn: "/auth/signin",
   },
-  // Never hand Auth.js an undefined clientId/secret: OIDC discovery still
-  // succeeds, but the token exchange then fails and surfaces only as
-  // `?error=Configuration` with empty details. Fail loudly at boot instead.
-  // Skipped under bun test (NODE_ENV=test): suites import server actions that
-  // transitively import this module, and CI provides no OAuth creds. The check
-  // still runs on every real boot (dev server, production), which is the only
-  // place a missing client can actually break a sign-in.
+  // fail at boot rather than surfacing ?error=Configuration; skipped under test.
   ...(() => {
     if (process.env.NODE_ENV === "test") return {};
     if (!process.env.AUTH_HCA_CLIENT_ID?.trim()) {
       throw new Error(
-        "AUTH_HCA_CLIENT_ID is not set — the Hack Club OAuth callback cannot succeed without it.",
+        "AUTH_HCA_CLIENT_ID is not set, the Hack Club OAuth callback cannot succeed without it.",
       );
     }
     if (!process.env.AUTH_HCA_CLIENT_SECRET?.trim()) {
       throw new Error(
-        "AUTH_HCA_CLIENT_SECRET is not set — the Hack Club OAuth callback cannot succeed without it.",
+        "AUTH_HCA_CLIENT_SECRET is not set, the Hack Club OAuth callback cannot succeed without it.",
       );
     }
     return {};
   })(),
   providers,
-  // `debug: true` in dev surfaces the real provider/adapter error behind
-  // `?error=Configuration` on the /api/auth/error page (which otherwise shows
-  // a bare "Configuration" with `[auth][details]: {}` in the logs).
-  // NOTE: a custom `logger` is deliberately NOT set: Auth.js v5 calls it only
-  // for known AuthError codes, while provider/adapter throws during the
-  // callback bypass it — the debug page is the reliable surface.
-  // In production the default (false) keeps those details out of responses.
+  // debug surfaces provider errors; production keeps them out of responses.
   debug: process.env.NODE_ENV !== "production",
   callbacks: {
     async jwt({ token, user }) {
@@ -499,14 +460,8 @@ const authResult = NextAuth({
         const slackId = (user as { slackId?: string | null }).slackId;
         if (slackId !== undefined) token.slackId = slackId;
       }
-      // discoverySource is written at runtime by saveDiscoveryAction, so a token
-      // that remembers it stays wrong for the whole 30 day life of the cookie. The
-      // proxy gate reads it on every request, so a stale null bounces the user to
-      // /welcome, /welcome then redirects them back, and they loop until re-login.
-      // One indexed primary key lookup per call is cheaper than that.
-      // Fail-open: a transient DB error here must degrade to "ask again", not
-      // nuke the whole session (a throw inside jwt becomes JWTSessionError and
-      // signs the user out everywhere).
+      // read discoverySource live, or a stale token loops through /welcome.
+      // fail open so a DB blip does not sign everyone out.
       if (token.id) {
         try {
           const row = await prisma.user.findUnique({

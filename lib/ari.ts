@@ -18,9 +18,7 @@ export {
 
 type TrackShipFields = { track: ProjectTrack; demo_url?: string };
 
-// Ari rejects a software ship with a 422 field demo_url when demo_url is
-// missing, and only hardware ships may omit it. repo_url stays required for
-// both tracks.
+// software ships must send demo_url; hardware may omit it.
 export function projectTrackShipFields(project: {
   track?: unknown;
   demoUrl?: string | null;
@@ -223,12 +221,7 @@ export async function sendSubmissionToAri(
     });
   }
 
-  // Ari settles hackatime + journals + lapse + program additively, so sending
-  // the full snapshot as program_hours re-sends every journaled minute. Only
-  // the remainder no journal owns goes out as program_hours; a fully
-  // journaled ship sends none. Both sides are whole minutes from different
-  // roundings (hours to 2 decimals, each journal to a whole minute), so a
-  // 1-minute remainder is rounding noise, not real time.
+  // Ari adds journals to program_hours, so send only the unjournaled remainder.
   const sentJournalMinutes = journalResult.journals.reduce(
     (sum, journal) => sum + (journal.minutes ?? 0),
     0,
@@ -254,9 +247,7 @@ export async function sendSubmissionToAri(
       ...(remainderHours !== undefined ? { program_hours: remainderHours } : {}),
     },
     repo_url: project.githubUrl,
-    // AriShipInput is a discriminated union on the track literal; the hardware
-    // branch is the only one with an optional demo_url, so the runtime-narrowed
-    // fields are cast to it. Ari re-validates track and demo_url server-side.
+    // AriShipInput narrows on track; hardware is the only branch with demo_url.
     ...(projectTrackShipFields(project) as { track: "hardware"; demo_url?: string }),
     thumbnail_url: thumbnailUrl,
     hackatime_projects: submission.hackatimeSourceProjects.slice(0, ARI_MAX_HACKATIME_PROJECTS),

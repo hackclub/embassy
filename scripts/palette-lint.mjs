@@ -62,14 +62,14 @@ for (const file of FILES) {
         const n = norm(match);
         if (n && ALLOWED_HEX.has(n)) continue;
         failures++;
-        console.log(`FAIL ${file}:${idx + 1}: ${match.trim()} — ${line.trim().slice(0, 90)}`);
+        console.log(`FAIL ${file}:${idx + 1}: ${match.trim()}, ${line.trim().slice(0, 90)}`);
       } else if (/^rgba?\(/i.test(match)) {
         if (rgbaOk(match)) continue;
         failures++;
-        console.log(`FAIL ${file}:${idx + 1}: ${match.trim()} — ${line.trim().slice(0, 90)}`);
+        console.log(`FAIL ${file}:${idx + 1}: ${match.trim()}, ${line.trim().slice(0, 90)}`);
       } else {
         failures++;
-        console.log(`FAIL ${file}:${idx + 1}: ${match.trim()} — ${line.trim().slice(0, 90)}`);
+        console.log(`FAIL ${file}:${idx + 1}: ${match.trim()}, ${line.trim().slice(0, 90)}`);
       }
     }
   });

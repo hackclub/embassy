@@ -1,4 +1,4 @@
-# CODEOWNERS — https://docs.github.com/articles/about-code-owners
+# CODEOWNERS, https://docs.github.com/articles/about-code-owners
 #
 # Every path below is a supply-chain or privilege boundary: a change to it can
 # execute code in CI, change what the container runs, grant the app database
@@ -9,7 +9,7 @@
 # ACTION REQUIRED (CODEOWNERS alone is not enforcement):
 #   1. Confirm the owners below have push access to hackclub/embassy. GitHub
 #      silently ignores an owner it cannot resolve, which turns these rules
-#      into a no-op — if you have no push access, add yourself.
+#      into a no-op, if you have no push access, add yourself.
 #   2. In Settings -> Branches -> branch protection for `main`, enable
 #      "Require a pull request" AND set "Require approvals" to 2. Without that
 #      setting, a CODEOWNERS review request is advisory only.

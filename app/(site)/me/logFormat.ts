@@ -26,14 +26,14 @@ export function fmtCount(n: number): string {
 
 export function displayLogTitle(title: string): { title: string; auto: boolean } {
   const t = title.trim();
-  if (/^Devlog(\s*[·—–‒-]?\s*\d{1,2}\s*[A-Za-z]{3,9}\.?\s*\d{4})?$/i.test(t)) {
+  if (/^Devlog(\s*[·\u2014\u2013\u2012-]?\s*\d{1,2}\s*[A-Za-z]{3,9}\.?\s*\d{4})?$/i.test(t)) {
     return { title: "Devlog", auto: true };
   }
   return { title: t, auto: false };
 }
 
 export function cleanLogTitle(title: string): string {
-  return title.replace(/^Devlog\s*[—–‒]\s*/i, "Devlog ");
+  return title.replace(/^Devlog\s*[\u2014\u2013\u2012]\s*/i, "Devlog ");
 }
 
 export function previewLog(

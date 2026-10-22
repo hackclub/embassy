@@ -90,7 +90,7 @@ async function main() {
   console.log(`  role new: SUPERADMIN`);
 
   if (user.role === "SUPERADMIN") {
-    console.log("\nAlready SUPERADMIN — no change made.");
+    console.log("\nAlready SUPERADMIN, no change made.");
     return;
   }
 
