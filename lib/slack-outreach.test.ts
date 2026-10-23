@@ -46,6 +46,7 @@ const {
   buildJoinFailedDm,
   isSlackOutreachEnabled,
   loadChannelMemberIds,
+  nextSpacingMs,
   outreachAllowlist,
   outreachAllowed,
   outreachDenyAction,
@@ -70,8 +71,8 @@ function firstPost(): PostedMessage {
   return call;
 }
 
-function slackError(method: string, code: string): Error {
-  return new realSlackApi.SlackApiError(method, code, 200, null);
+function slackError(method: string, code: string, retryAfterSeconds: number | null = null): Error {
+  return new realSlackApi.SlackApiError(method, code, 200, retryAfterSeconds);
 }
 
 beforeEach(() => {
@@ -319,6 +320,19 @@ describe("sendOutreachDm", () => {
     }
   });
 
+  it("keeps Retry-After on a transient failure", async () => {
+    postError = slackError("chat.postMessage", "ratelimited", 7);
+
+    expect(
+      await sendOutreachDm({ slackId: "U1", outreachId: "or_1", clientMsgId: "cmid_1" }),
+    ).toEqual({
+      ok: false,
+      failureClass: "transient",
+      code: "ratelimited",
+      retryAfterSeconds: 7,
+    });
+  });
+
   it("returns transient when Slack times out or the network fails", async () => {
     openError = slackError("conversations.open", "request_timeout");
 
@@ -332,5 +346,41 @@ describe("sendOutreachDm", () => {
     expect(
       await sendOutreachDm({ slackId: "U1", outreachId: "or_1", clientMsgId: "cmid_2" }),
     ).toEqual({ ok: false, failureClass: "transient", code: "network_error" });
+  });
+});
+
+describe("nextSpacingMs", () => {
+  it("keeps the normal spacing for success and permanent failures", () => {
+    expect(nextSpacingMs({ ok: true, channelId: "D1", messageTs: "1.0" }, 1100)).toBe(1100);
+    expect(
+      nextSpacingMs({ ok: false, failureClass: "permanent", code: "user_not_found" }, 1100),
+    ).toBe(1100);
+  });
+
+  it("waits for Retry-After when it is longer than the normal spacing", () => {
+    expect(
+      nextSpacingMs(
+        { ok: false, failureClass: "transient", code: "ratelimited", retryAfterSeconds: 5 },
+        1100,
+      ),
+    ).toBe(5000);
+  });
+
+  it("never waits less than the normal spacing", () => {
+    expect(
+      nextSpacingMs(
+        { ok: false, failureClass: "transient", code: "ratelimited", retryAfterSeconds: 1 },
+        1100,
+      ),
+    ).toBe(1100);
+  });
+
+  it("caps the wait at thirty seconds", () => {
+    expect(
+      nextSpacingMs(
+        { ok: false, failureClass: "transient", code: "ratelimited", retryAfterSeconds: 120 },
+        1100,
+      ),
+    ).toBe(30000);
   });
 });

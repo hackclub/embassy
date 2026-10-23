@@ -85,6 +85,15 @@ describe("slack interactivity route", () => {
     expect(handleBlockAction).not.toHaveBeenCalled();
   });
 
+  it("accepts a case-insensitive feature flag", async () => {
+    process.env.FEATURE_SLACK_OUTREACH = "True";
+    const body = "payload=%7B%7D";
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const response = await POST(request(body, timestamp, sign(body, timestamp)));
+    expect(response.status).toBe(200);
+    expect(handleBlockAction).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects a bad signature", async () => {
     const body = "payload=%7B%7D";
     const timestamp = String(Math.floor(Date.now() / 1000));

@@ -1,23 +1,27 @@
 import type { SlackMessage } from "@/lib/slack";
+import { createLogger } from "@/lib/logger";
 import {
   listChannelMembers,
   openDm,
   postDm,
   SlackApiError,
-  type SlackFailureClass,
 } from "@/lib/slack-api";
 
 export const outreachJoinAction = "outreach_join_channel";
 export const outreachDenyAction = "outreach_deny";
 export const outreachAllowAction = "outreach_allow";
 
-function flagOn(value: string | undefined): boolean {
+const outreachLog = createLogger({ component: "slack-outreach" });
+
+export function slackOutreachFlagOn(
+  value: string | undefined = process.env.FEATURE_SLACK_OUTREACH,
+): boolean {
   return (value ?? "").trim().toLowerCase() === "true";
 }
 
 export function isSlackOutreachEnabled(): boolean {
   return (
-    flagOn(process.env.FEATURE_SLACK_OUTREACH) &&
+    slackOutreachFlagOn(process.env.FEATURE_SLACK_OUTREACH) &&
     Boolean(process.env.SLACK_BOT_TOKEN?.trim())
   );
 }
@@ -150,14 +154,28 @@ export async function loadChannelMemberIds(
   try {
     return await listChannelMembers(token, channelId);
   } catch (error) {
-    if (error instanceof SlackApiError) return new Set();
+    if (error instanceof SlackApiError) {
+      outreachLog.warn(
+        { code: error.code },
+        "could not load the updates channel members; treating everyone as not joined",
+      );
+      return new Set();
+    }
     throw error;
   }
 }
 
 export type SlackSendOutcome =
   | { ok: true; channelId: string; messageTs: string }
-  | { ok: false; failureClass: SlackFailureClass; code: string };
+  | { ok: false; failureClass: "permanent" | "config"; code: string }
+  | { ok: false; failureClass: "transient"; code: string; retryAfterSeconds?: number };
+
+export function nextSpacingMs(outcome: SlackSendOutcome, sendSpacingMs: number): number {
+  if (!outcome.ok && outcome.failureClass === "transient" && outcome.retryAfterSeconds) {
+    return Math.min(Math.max(outcome.retryAfterSeconds * 1000, sendSpacingMs), 30000);
+  }
+  return sendSpacingMs;
+}
 
 export async function sendOutreachDm(input: {
   slackId: string;
@@ -180,7 +198,18 @@ export async function sendOutreachDm(input: {
     return { ok: true, channelId, messageTs };
   } catch (error) {
     if (error instanceof SlackApiError) {
-      return { ok: false, failureClass: error.failureClass, code: error.code };
+      const failureClass = error.failureClass;
+      if (failureClass === "transient") {
+        return error.retryAfterSeconds
+          ? {
+              ok: false,
+              failureClass,
+              code: error.code,
+              retryAfterSeconds: error.retryAfterSeconds,
+            }
+          : { ok: false, failureClass, code: error.code };
+      }
+      return { ok: false, failureClass, code: error.code };
     }
     return { ok: false, failureClass: "transient", code: "network_error" };
   }
