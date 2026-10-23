@@ -1,0 +1,282 @@
+import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+
+const realSlackApi = await import("@/lib/slack-api");
+
+type PostedMessage = {
+  token: string;
+  channelId: string;
+  message: { text: string; blocks: Array<Record<string, unknown>> };
+  clientMsgId: string;
+};
+
+let opened: Array<{ token: string; slackId: string }>;
+let posted: PostedMessage[];
+let openError: Error | null;
+let postError: Error | null;
+
+mock.module("@/lib/slack-api", () => ({
+  ...realSlackApi,
+  openDm: async (token: string, slackId: string) => {
+    opened.push({ token, slackId });
+    if (openError) throw openError;
+    return "D123";
+  },
+  postDm: async (
+    token: string,
+    channelId: string,
+    message: PostedMessage["message"],
+    clientMsgId: string,
+  ) => {
+    posted.push({ token, channelId, message, clientMsgId });
+    if (postError) throw postError;
+    return "1700000000.000100";
+  },
+}));
+
+const {
+  buildAllowedDm,
+  buildConsentDm,
+  buildDeniedDm,
+  buildJoinedDm,
+  buildJoinFailedDm,
+  isSlackOutreachEnabled,
+  outreachAllowlist,
+  outreachAllowed,
+  outreachDenyAction,
+  outreachJoinAction,
+  sendOutreachDm,
+} = await import("@/lib/slack-outreach");
+
+const originalFeature = process.env.FEATURE_SLACK_OUTREACH;
+const originalToken = process.env.SLACK_BOT_TOKEN;
+
+function restoreEnv(name: string, value: string | undefined) {
+  if (value === undefined) {
+    delete process.env[name];
+  } else {
+    process.env[name] = value;
+  }
+}
+
+function firstPost(): PostedMessage {
+  const call = posted[0];
+  if (!call) throw new Error("expected a posted message");
+  return call;
+}
+
+function slackError(method: string, code: string): Error {
+  return new realSlackApi.SlackApiError(method, code, 200, null);
+}
+
+beforeEach(() => {
+  opened = [];
+  posted = [];
+  openError = null;
+  postError = null;
+  process.env.FEATURE_SLACK_OUTREACH = "true";
+  process.env.SLACK_BOT_TOKEN = "test-token";
+});
+
+afterAll(() => {
+  mock.module("@/lib/slack-api", () => realSlackApi);
+  mock.restore();
+  restoreEnv("FEATURE_SLACK_OUTREACH", originalFeature);
+  restoreEnv("SLACK_BOT_TOKEN", originalToken);
+});
+
+describe("consent DM", () => {
+  it("has exactly the two buttons in the agreed order", () => {
+    const message = buildConsentDm("outreach_1");
+    const actions = message.blocks.find((block) => block.type === "actions");
+    const elements = actions?.elements as Array<Record<string, unknown>>;
+    expect(elements.map((element) => element.action_id)).toEqual([
+      outreachJoinAction,
+      outreachDenyAction,
+    ]);
+    expect(elements.map((element) => (element.text as { text: string }).text)).toEqual([
+      "Join the channel",
+      "Stop DMs from Embassy",
+    ]);
+    expect(elements.every((element) => element.value === "outreach_1")).toBe(true);
+  });
+
+  it("includes no user data and no names", () => {
+    expect(buildConsentDm("x").text).not.toMatch(/@|<|>/);
+  });
+
+  it("keeps an opt-out button with the outreach id after joining", () => {
+    const actions = buildJoinedDm("or_1").blocks.find((block) => block.type === "actions");
+    const element = (
+      actions?.elements as Array<{ action_id: string; value: string }> | undefined
+    )?.[0];
+    expect(element?.action_id).toBe(outreachDenyAction);
+    expect(element?.value).toBe("or_1");
+  });
+
+  it("offers the channel link when an invite fails", () => {
+    const message = buildJoinFailedDm("https://slack.com/app_redirect?channel=C123", "or_1");
+    expect(message.blocks[0]?.text).toMatchObject({
+      text: expect.stringContaining("https://slack.com/app_redirect?channel=C123"),
+    });
+  });
+
+  it("explains that opting out also stops review DMs", () => {
+    expect(buildDeniedDm("or_1").text).toContain("review results");
+    expect(buildAllowedDm("or_1").text).toContain("back on");
+  });
+});
+
+describe("allowlist", () => {
+  it("parses and trims a comma separated list", () => {
+    expect(outreachAllowlist(" U1, ,U2 ")).toEqual(["U1", "U2"]);
+  });
+
+  it("blocks everyone in development when the list is empty", () => {
+    expect(outreachAllowed("U1", "development", [])).toBe(false);
+  });
+
+  it("allows only listed people in development", () => {
+    expect(outreachAllowed("U1", "development", ["U1"])).toBe(true);
+    expect(outreachAllowed("U2", "development", ["U1"])).toBe(false);
+  });
+
+  it("allows everyone in production when the list is empty", () => {
+    expect(outreachAllowed("U1", "production", [])).toBe(true);
+    expect(outreachAllowed("U2", "production", ["U1"])).toBe(false);
+  });
+});
+
+describe("feature gate", () => {
+  it("needs both the flag and a bot token", () => {
+    expect(isSlackOutreachEnabled()).toBe(true);
+    process.env.FEATURE_SLACK_OUTREACH = "false";
+    expect(isSlackOutreachEnabled()).toBe(false);
+    process.env.FEATURE_SLACK_OUTREACH = "true";
+    process.env.SLACK_BOT_TOKEN = "   ";
+    expect(isSlackOutreachEnabled()).toBe(false);
+  });
+});
+
+describe("sendOutreachDm", () => {
+  it("opens the DM then posts the consent message", async () => {
+    const outcome = await sendOutreachDm({
+      slackId: "U1",
+      outreachId: "or_1",
+      clientMsgId: "cmid_1",
+    });
+
+    expect(outcome).toEqual({
+      ok: true,
+      channelId: "D123",
+      messageTs: "1700000000.000100",
+    });
+    expect(opened).toEqual([{ token: "test-token", slackId: "U1" }]);
+    expect(posted).toHaveLength(1);
+
+    const call = firstPost();
+    expect(call.token).toBe("test-token");
+    expect(call.channelId).toBe("D123");
+    expect(call.clientMsgId).toBe("cmid_1");
+    const actions = call.message.blocks.find((block) => block.type === "actions");
+    const elements = actions?.elements as Array<{ value: string }>;
+    expect(elements.map((element) => element.value)).toEqual(["or_1", "or_1"]);
+  });
+
+  it("does nothing when the feature is off", async () => {
+    process.env.FEATURE_SLACK_OUTREACH = "false";
+
+    const outcome = await sendOutreachDm({
+      slackId: "U1",
+      outreachId: "or_1",
+      clientMsgId: "cmid_1",
+    });
+
+    expect(outcome).toEqual({ ok: false, failureClass: "config", code: "slack_disabled" });
+    expect(opened).toEqual([]);
+    expect(posted).toEqual([]);
+  });
+
+  it("does nothing when the token is missing", async () => {
+    delete process.env.SLACK_BOT_TOKEN;
+
+    const outcome = await sendOutreachDm({
+      slackId: "U1",
+      outreachId: "or_1",
+      clientMsgId: "cmid_1",
+    });
+
+    expect(outcome).toEqual({ ok: false, failureClass: "config", code: "slack_disabled" });
+    expect(opened).toEqual([]);
+    expect(posted).toEqual([]);
+  });
+
+  it("returns config when Slack omits the DM channel", async () => {
+    openError = slackError("conversations.open", "no_channel");
+
+    const outcome = await sendOutreachDm({
+      slackId: "U1",
+      outreachId: "or_1",
+      clientMsgId: "cmid_1",
+    });
+
+    expect(outcome).toEqual({ ok: false, failureClass: "config", code: "no_channel" });
+    expect(posted).toEqual([]);
+  });
+
+  it("returns permanent when the DM message is gone", async () => {
+    postError = slackError("chat.postMessage", "message_not_found");
+
+    const outcome = await sendOutreachDm({
+      slackId: "U1",
+      outreachId: "or_1",
+      clientMsgId: "cmid_1",
+    });
+
+    expect(outcome).toEqual({
+      ok: false,
+      failureClass: "permanent",
+      code: "message_not_found",
+    });
+  });
+
+  it("keeps Slack's code for repeat joins and missing timestamps", async () => {
+    const cases = [
+      {
+        error: slackError("chat.postMessage", "already_in_channel"),
+        failureClass: "permanent",
+        code: "already_in_channel",
+      },
+      {
+        error: slackError("chat.postMessage", "no_ts"),
+        failureClass: "config",
+        code: "no_ts",
+      },
+    ] as const;
+
+    for (const testCase of cases) {
+      postError = testCase.error;
+      expect(
+        await sendOutreachDm({ slackId: "U1", outreachId: "or_1", clientMsgId: "cmid_1" }),
+      ).toEqual({
+        ok: false,
+        failureClass: testCase.failureClass,
+        code: testCase.code,
+      });
+    }
+  });
+
+  it("returns transient when Slack times out or the network fails", async () => {
+    openError = slackError("conversations.open", "request_timeout");
+
+    expect(
+      await sendOutreachDm({ slackId: "U1", outreachId: "or_1", clientMsgId: "cmid_1" }),
+    ).toEqual({ ok: false, failureClass: "transient", code: "request_timeout" });
+
+    openError = null;
+    postError = new Error("socket hang up");
+
+    expect(
+      await sendOutreachDm({ slackId: "U1", outreachId: "or_1", clientMsgId: "cmid_2" }),
+    ).toEqual({ ok: false, failureClass: "transient", code: "network_error" });
+  });
+});
