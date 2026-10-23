@@ -15,7 +15,12 @@ export default async function AdminSlackPage() {
   const enabled = isSlackOutreachEnabled();
   const allowlist = outreachAllowlist();
   const allowlistCount = allowlist.length;
-  const allowlistActive = process.env.NODE_ENV !== "production" && allowlistCount > 0;
+  const allowlistState =
+    allowlistCount > 0
+      ? "restricted"
+      : process.env.NODE_ENV === "production"
+        ? "open"
+        : "noneAllowed";
 
   let eligible = 0;
   let consentGroups: Array<{
@@ -58,7 +63,7 @@ export default async function AdminSlackPage() {
   return (
     <SlackOutreachClient
       enabled={enabled}
-      allowlistActive={allowlistActive}
+      allowlistState={allowlistState}
       allowlistCount={allowlistCount}
       counts={{
         eligible,

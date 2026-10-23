@@ -31,7 +31,7 @@ type Counts = {
 
 type Props = {
   enabled: boolean;
-  allowlistActive: boolean;
+  allowlistState: "restricted" | "noneAllowed" | "open";
   allowlistCount: number;
   counts: Counts;
   previewText: string;
@@ -42,7 +42,7 @@ type Mode = "idle" | "queue" | "send";
 
 export default function SlackOutreachClient({
   enabled,
-  allowlistActive,
+  allowlistState,
   allowlistCount,
   counts,
   previewText,
@@ -56,6 +56,24 @@ export default function SlackOutreachClient({
 
   const busy = mode !== "idle";
   const nextBatch = Math.min(15, counts.queued);
+  const allowlistCopy =
+    allowlistState === "restricted"
+      ? {
+          title: "Allowlist restricts sends",
+          description: `Only ${allowlistCount} allowlisted Slack account${
+            allowlistCount === 1 ? "" : "s"
+          } receive DMs. Everyone else is skipped.`,
+        }
+      : allowlistState === "noneAllowed"
+        ? {
+            title: "No one can receive DMs",
+            description:
+              "SLACK_OUTREACH_ALLOWED_SLACK_IDS is empty, and this environment only messages allowlisted IDs. Every row will be skipped.",
+          }
+        : {
+            title: "Allowlist off",
+            description: "Every eligible user can receive a DM.",
+          };
 
   useEffect(() => {
     return () => {
@@ -147,17 +165,12 @@ export default function SlackOutreachClient({
         </Card>
       ) : (
         <>
-          {allowlistActive && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Local allowlist active</CardTitle>
-                <CardDescription>
-                  Only {allowlistCount} Slack account{allowlistCount === 1 ? "" : "s"} can
-                  receive a DM. Everyone else is skipped without a Slack call.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          )}
+          <Card>
+            <CardHeader>
+              <CardTitle>{allowlistCopy.title}</CardTitle>
+              <CardDescription>{allowlistCopy.description}</CardDescription>
+            </CardHeader>
+          </Card>
 
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
