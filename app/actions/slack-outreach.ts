@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/guards";
 import { auditLog } from "@/lib/audit";
 import {
   isSlackOutreachEnabled,
+  loadChannelMemberIds,
   outreachAllowed,
   sendOutreachDm,
 } from "@/lib/slack-outreach";
@@ -142,6 +143,13 @@ export async function runSlackOutreachBatchAction(): Promise<RunOutreachBatchRes
   let skipped = 0;
   let configError: string | null = null;
   const handled = new Set<string>();
+  const memberIds =
+    claimed.length > 0
+      ? await loadChannelMemberIds(
+          process.env.SLACK_BOT_TOKEN ?? "",
+          process.env.SLACK_UPDATES_CHANNEL_ID,
+        )
+      : new Set<string>();
 
   for (const row of claimed) {
     const current = await prisma.slackOutreachRun.findUnique({
@@ -183,6 +191,7 @@ export async function runSlackOutreachBatchAction(): Promise<RunOutreachBatchRes
       slackId: user!.slackId!,
       outreachId: row.id,
       clientMsgId: row.clientMsgId,
+      alreadyInChannel: memberIds.has(user!.slackId!),
     });
     handled.add(row.id);
 

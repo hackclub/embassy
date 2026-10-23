@@ -168,3 +168,72 @@ export async function inviteToChannel(
 ): Promise<void> {
   await callSlack(token, "conversations.invite", { channel: channelId, users: slackId });
 }
+
+export async function listChannelMembers(
+  token: string,
+  channelId: string,
+): Promise<Set<string>> {
+  const members = new Set<string>();
+  let cursor = "";
+
+  do {
+    const url = new URL("https://slack.com/api/conversations.members");
+    url.searchParams.set("channel", channelId);
+    url.searchParams.set("limit", "200");
+    if (cursor) url.searchParams.set("cursor", cursor);
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(requestTimeoutMs),
+      });
+    } catch {
+      throw new SlackApiError("conversations.members", "network_error", noResponseStatus, null);
+    }
+
+    const retryAfter = retryAfterOf(response);
+    if (!response.ok) {
+      throw new SlackApiError(
+        "conversations.members",
+        `http_${response.status}`,
+        response.status,
+        retryAfter,
+      );
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = await response.json();
+    } catch {
+      throw new SlackApiError("conversations.members", "network_error", response.status, retryAfter);
+    }
+
+    if (!parsed || typeof parsed !== "object") {
+      throw new SlackApiError("conversations.members", "network_error", response.status, retryAfter);
+    }
+
+    const payload = parsed as Record<string, unknown>;
+    if (payload.ok !== true) {
+      throw new SlackApiError(
+        "conversations.members",
+        String(payload.error ?? "unknown_error"),
+        response.status,
+        retryAfter,
+      );
+    }
+
+    if (Array.isArray(payload.members)) {
+      for (const member of payload.members) {
+        if (typeof member === "string") members.add(member);
+      }
+    }
+
+    const metadata = payload.response_metadata as { next_cursor?: unknown } | undefined;
+    cursor = typeof metadata?.next_cursor === "string" ? metadata.next_cursor : "";
+  } while (cursor);
+
+  return members;
+}

@@ -63,6 +63,7 @@ const updateUser = mock(async () => ({}));
 const updateOutreach = mock(async () => ({}));
 const updateManyOutreach = mock(async () => ({ count: 0 }));
 const auditLog = mock(async () => undefined);
+const loadChannelMemberIds = mock(async () => new Set<string>());
 const outreachAllowed = mock((slackId: string) => allowlisted && Boolean(slackId));
 
 const executeRaw = mock(async (sql: TemplateStringsArray, ...values: unknown[]) => {
@@ -76,7 +77,7 @@ const queryRaw = mock(async (sql: TemplateStringsArray, ...values: unknown[]) =>
 });
 
 const sendOutreachDm = mock(
-  async (input: { slackId: string; outreachId: string; clientMsgId: string }) => {
+  async (input: { slackId: string; outreachId: string; clientMsgId: string; alreadyInChannel?: boolean }) => {
     const run = cancelAfterSend ? runningRun() : null;
     if (run) run.cancelRequestedAt = new Date();
     const next = sendOutcomes.shift();
@@ -110,7 +111,8 @@ mock.module("@/lib/guards", () => ({
 mock.module("@/lib/audit", () => ({ auditLog, auditLogSafe: auditLog }));
 
 const realSlackOutreach = await import("@/lib/slack-outreach");
-mock.module("@/lib/slack-outreach", () => ({ ...realSlackOutreach, outreachAllowed, sendOutreachDm }));
+const slackOutreachMock = { ...realSlackOutreach, loadChannelMemberIds, outreachAllowed, sendOutreachDm };
+mock.module("@/lib/slack-outreach", () => slackOutreachMock);
 
 const {
   cancelSlackOutreachAction,
@@ -230,6 +232,7 @@ describe("runSlackOutreachBatchAction", () => {
       slackId: "U1",
       outreachId: "o1",
       clientMsgId: "cm1",
+      alreadyInChannel: false,
     });
     expectOutreachUpdate("o1", {
       status: "SENT",
@@ -246,6 +249,18 @@ describe("runSlackOutreachBatchAction", () => {
     expect(auditLog).toHaveBeenCalledWith(
       expect.objectContaining({ action: "SLACK_OUTREACH_BATCH", actor: "admin_1" }),
     );
+  });
+
+  it("reads channel members once and flags rows already in the channel", async () => {
+    claimedRows = [
+      { id: "o1", userId: "u1", clientMsgId: "cm1", attempts: 1 },
+      { id: "o2", userId: "u2", clientMsgId: "cm2", attempts: 1 },
+    ];
+    loadChannelMemberIds.mockResolvedValueOnce(new Set(["U1"]));
+    await runSlackOutreachBatchAction();
+    expect(loadChannelMemberIds).toHaveBeenCalledTimes(1);
+    const flags = sendOutreachDm.mock.calls.map(([input]) => input.alreadyInChannel);
+    expect(flags).toEqual([true, false]);
   });
 
   it("starts a run when none is running", async () => {

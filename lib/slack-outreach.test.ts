@@ -40,6 +40,7 @@ const {
   buildJoinedDm,
   buildJoinFailedDm,
   isSlackOutreachEnabled,
+  loadChannelMemberIds,
   outreachAllowlist,
   outreachAllowed,
   outreachDenyAction,
@@ -100,6 +101,20 @@ describe("consent DM", () => {
     expect(elements.every((element) => element.value === "outreach_1")).toBe(true);
   });
 
+  it("drops the join button for people already in the channel", () => {
+    const message = buildConsentDm("outreach_1", { alreadyInChannel: true });
+    const actions = message.blocks.find((block) => block.type === "actions");
+    const elements = actions?.elements as Array<{ action_id: string; value: string }>;
+    expect(elements.map((element) => element.action_id)).toEqual([outreachDenyAction]);
+    expect(elements[0]?.value).toBe("outreach_1");
+  });
+
+  it("keeps both buttons when the person is not in the channel", () => {
+    expect(buildConsentDm("outreach_1", { alreadyInChannel: false })).toEqual(
+      buildConsentDm("outreach_1"),
+    );
+  });
+
   it("includes no user data and no names", () => {
     expect(buildConsentDm("x").text).not.toMatch(/@|<|>/);
   });
@@ -130,6 +145,14 @@ describe("consent DM", () => {
   it("explains that opting out also stops review DMs", () => {
     expect(buildDeniedDm("or_1").text).toContain("review results");
     expect(buildAllowedDm("or_1").text).toContain("back on");
+  });
+});
+
+describe("loadChannelMemberIds", () => {
+  it("returns an empty set without a token or channel", async () => {
+    expect((await loadChannelMemberIds("", "C1")).size).toBe(0);
+    expect((await loadChannelMemberIds("token", undefined)).size).toBe(0);
+    expect((await loadChannelMemberIds("   ", "C1")).size).toBe(0);
   });
 });
 
@@ -165,6 +188,19 @@ describe("feature gate", () => {
 });
 
 describe("sendOutreachDm", () => {
+  it("forwards alreadyInChannel to the consent message", async () => {
+    await sendOutreachDm({
+      slackId: "U1",
+      outreachId: "or_1",
+      clientMsgId: "cmid_1",
+      alreadyInChannel: true,
+    });
+
+    const actions = firstPost().message.blocks.find((block) => block.type === "actions");
+    const elements = actions?.elements as Array<{ action_id: string }>;
+    expect(elements.map((element) => element.action_id)).toEqual([outreachDenyAction]);
+  });
+
   it("opens the DM then posts the consent message", async () => {
     const outcome = await sendOutreachDm({
       slackId: "U1",

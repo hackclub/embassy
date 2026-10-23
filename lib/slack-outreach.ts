@@ -1,5 +1,11 @@
 import type { SlackMessage } from "@/lib/slack";
-import { openDm, postDm, SlackApiError, type SlackFailureClass } from "@/lib/slack-api";
+import {
+  listChannelMembers,
+  openDm,
+  postDm,
+  SlackApiError,
+  type SlackFailureClass,
+} from "@/lib/slack-api";
 
 export const outreachJoinAction = "outreach_join_channel";
 export const outreachDenyAction = "outreach_deny";
@@ -55,24 +61,24 @@ function button(
   };
 }
 
-export function buildConsentDm(outreachId: string): SlackMessage {
+export function buildConsentDm(
+  outreachId: string,
+  options?: { alreadyInChannel?: boolean },
+): SlackMessage {
   const text = [
     "hey! it's us from embassy :)",
     "we have a channel where we share updates about embassy, and thought we'd give you a heads up here too! we'll occasionally dm you things we think you'd wanna know about, like upcoming deadlines, new features, or cool stuff happening around embassy.",
     "we'll keep it to things worth sharing, promise. and if you'd rather not get dms, you can always opt out anytime!",
   ].join("\n\n");
+  const elements = options?.alreadyInChannel
+    ? [button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger")]
+    : [
+        button(outreachJoinAction, "Join the channel", outreachId, "primary"),
+        button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger"),
+      ];
   return {
     text,
-    blocks: [
-      section(text),
-      {
-        type: "actions",
-        elements: [
-          button(outreachJoinAction, "Join the channel", outreachId, "primary"),
-          button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger"),
-        ],
-      },
-    ],
+    blocks: [section(text), { type: "actions", elements }],
   };
 }
 
@@ -136,6 +142,19 @@ export function buildAllowedDm(outreachId: string): SlackMessage {
   };
 }
 
+export async function loadChannelMemberIds(
+  token: string,
+  channelId: string | undefined,
+): Promise<Set<string>> {
+  if (!token.trim() || !channelId?.trim()) return new Set();
+  try {
+    return await listChannelMembers(token, channelId);
+  } catch (error) {
+    if (error instanceof SlackApiError) return new Set();
+    throw error;
+  }
+}
+
 export type SlackSendOutcome =
   | { ok: true; channelId: string; messageTs: string }
   | { ok: false; failureClass: SlackFailureClass; code: string };
@@ -144,6 +163,7 @@ export async function sendOutreachDm(input: {
   slackId: string;
   outreachId: string;
   clientMsgId: string;
+  alreadyInChannel?: boolean;
 }): Promise<SlackSendOutcome> {
   const token = process.env.SLACK_BOT_TOKEN?.trim();
   if (!isSlackOutreachEnabled() || !token) {
@@ -154,7 +174,7 @@ export async function sendOutreachDm(input: {
     const messageTs = await postDm(
       token,
       channelId,
-      buildConsentDm(input.outreachId),
+      buildConsentDm(input.outreachId, { alreadyInChannel: input.alreadyInChannel }),
       input.clientMsgId,
     );
     return { ok: true, channelId, messageTs };

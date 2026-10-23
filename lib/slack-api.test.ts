@@ -4,6 +4,7 @@ import {
   callSlack,
   classifySlackError,
   inviteToChannel,
+  listChannelMembers,
   openDm,
   postDm,
   SlackApiError,
@@ -202,6 +203,50 @@ describe("callSlack", () => {
 
     expect(error.code).toBe("network_error");
     expect(error.failureClass).toBe("transient");
+  });
+});
+
+describe("listChannelMembers", () => {
+  it("follows the cursor and unions members across pages", async () => {
+    const calls = stubFetch((call) => {
+      const cursor = new URL(call.url).searchParams.get("cursor");
+      return cursor === "page2"
+        ? jsonResponse({
+            ok: true,
+            members: ["U3", "U4"],
+            response_metadata: { next_cursor: "" },
+          })
+        : jsonResponse({
+            ok: true,
+            members: ["U1", "U2"],
+            response_metadata: { next_cursor: "page2" },
+          });
+    });
+
+    const members = await listChannelMembers("bot-token", "C1");
+
+    expect([...members].sort()).toEqual(["U1", "U2", "U3", "U4"]);
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      const url = new URL(call.url);
+      expect(`${url.origin}${url.pathname}`).toBe("https://slack.com/api/conversations.members");
+      expect(url.searchParams.get("channel")).toBe("C1");
+      expect(url.searchParams.get("limit")).toBe("200");
+      expect(call.init.method).toBe("GET");
+      expect(call.init.body).toBeUndefined();
+      expect((call.init.headers as Record<string, string>).Authorization).toBe("Bearer bot-token");
+    }
+    expect(new URL(calls[1]!.url).searchParams.get("cursor")).toBe("page2");
+  });
+
+  it("throws a SlackApiError when slack rejects the call", async () => {
+    stubFetch(() => jsonResponse({ ok: false, error: "missing_scope" }));
+
+    const error = await captureError(() => listChannelMembers("bot-token", "C1"));
+
+    expect(error.method).toBe("conversations.members");
+    expect(error.code).toBe("missing_scope");
+    expect(error.status).toBe(200);
   });
 });
 
