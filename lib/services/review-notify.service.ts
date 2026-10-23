@@ -18,7 +18,14 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
         status: true,
         ariDecision: true,
         reviewReason: true,
-        user: { select: { slackId: true } },
+        user: {
+          select: {
+            slackId: true,
+            slackDmConsent: true,
+            slackUnreachableAt: true,
+            slackUnreachableReason: true,
+          },
+        },
       },
     });
     if (!submission) return;
@@ -29,6 +36,17 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
       notifyLog.info(
         { submissionId },
         "maker has no linked Slack account; review DM not sent",
+      );
+      return;
+    }
+    if (submission.user?.slackDmConsent === "DENIED") {
+      notifyLog.info({ submissionId }, "maker opted out of Slack DMs; review DM not sent");
+      return;
+    }
+    if (submission.user?.slackUnreachableAt) {
+      notifyLog.info(
+        { submissionId, reason: submission.user.slackUnreachableReason ?? "unknown" },
+        "maker is unreachable on Slack; review DM not sent",
       );
       return;
     }
