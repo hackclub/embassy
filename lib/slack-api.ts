@@ -68,27 +68,10 @@ function retryAfterOf(response: Response): number | null {
   return Math.min(seconds, maxRetryAfterSeconds);
 }
 
-export async function callSlack(
-  token: string,
+async function readSlackResponse(
   method: string,
-  body: Record<string, unknown>,
+  response: Response,
 ): Promise<Record<string, unknown>> {
-  let response: Response;
-  try {
-    response = await fetch(`${slackApiBase}/${method}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json; charset=utf-8",
-      },
-      body: JSON.stringify(body),
-      cache: "no-store",
-      signal: AbortSignal.timeout(requestTimeoutMs),
-    });
-  } catch {
-    throw new SlackApiError(method, "network_error", noResponseStatus, null);
-  }
-
   const retryAfter = retryAfterOf(response);
   if (!response.ok) {
     throw new SlackApiError(method, `http_${response.status}`, response.status, retryAfter);
@@ -115,6 +98,30 @@ export async function callSlack(
     );
   }
   return payload;
+}
+
+export async function callSlack(
+  token: string,
+  method: string,
+  body: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  let response: Response;
+  try {
+    response = await fetch(`${slackApiBase}/${method}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json; charset=utf-8",
+      },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(requestTimeoutMs),
+    });
+  } catch {
+    throw new SlackApiError(method, "network_error", noResponseStatus, null);
+  }
+
+  return readSlackResponse(method, response);
 }
 
 export async function openDm(token: string, slackId: string): Promise<string> {
@@ -177,7 +184,7 @@ export async function listChannelMembers(
   let cursor = "";
 
   do {
-    const url = new URL("https://slack.com/api/conversations.members");
+    const url = new URL(`${slackApiBase}/conversations.members`);
     url.searchParams.set("channel", channelId);
     url.searchParams.set("limit", "200");
     if (cursor) url.searchParams.set("cursor", cursor);
@@ -194,36 +201,7 @@ export async function listChannelMembers(
       throw new SlackApiError("conversations.members", "network_error", noResponseStatus, null);
     }
 
-    const retryAfter = retryAfterOf(response);
-    if (!response.ok) {
-      throw new SlackApiError(
-        "conversations.members",
-        `http_${response.status}`,
-        response.status,
-        retryAfter,
-      );
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = await response.json();
-    } catch {
-      throw new SlackApiError("conversations.members", "network_error", response.status, retryAfter);
-    }
-
-    if (!parsed || typeof parsed !== "object") {
-      throw new SlackApiError("conversations.members", "network_error", response.status, retryAfter);
-    }
-
-    const payload = parsed as Record<string, unknown>;
-    if (payload.ok !== true) {
-      throw new SlackApiError(
-        "conversations.members",
-        String(payload.error ?? "unknown_error"),
-        response.status,
-        retryAfter,
-      );
-    }
+    const payload = await readSlackResponse("conversations.members", response);
 
     if (Array.isArray(payload.members)) {
       for (const member of payload.members) {
@@ -232,7 +210,9 @@ export async function listChannelMembers(
     }
 
     const metadata = payload.response_metadata as { next_cursor?: unknown } | undefined;
-    cursor = typeof metadata?.next_cursor === "string" ? metadata.next_cursor : "";
+    const nextCursor = typeof metadata?.next_cursor === "string" ? metadata.next_cursor : "";
+    if (nextCursor === cursor) break;
+    cursor = nextCursor;
   } while (cursor);
 
   return members;

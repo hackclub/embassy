@@ -13,9 +13,14 @@ let opened: Array<{ token: string; slackId: string }>;
 let posted: PostedMessage[];
 let openError: Error | null;
 let postError: Error | null;
+let listMembersError: Error | null;
 
 mock.module("@/lib/slack-api", () => ({
   ...realSlackApi,
+  listChannelMembers: async () => {
+    if (listMembersError) throw listMembersError;
+    return new Set<string>();
+  },
   openDm: async (token: string, slackId: string) => {
     opened.push({ token, slackId });
     if (openError) throw openError;
@@ -74,6 +79,7 @@ beforeEach(() => {
   posted = [];
   openError = null;
   postError = null;
+  listMembersError = null;
   process.env.FEATURE_SLACK_OUTREACH = "true";
   process.env.SLACK_BOT_TOKEN = "test-token";
 });
@@ -153,6 +159,11 @@ describe("loadChannelMemberIds", () => {
     expect((await loadChannelMemberIds("", "C1")).size).toBe(0);
     expect((await loadChannelMemberIds("token", undefined)).size).toBe(0);
     expect((await loadChannelMemberIds("   ", "C1")).size).toBe(0);
+  });
+
+  it("fails open when the member lookup errors", async () => {
+    listMembersError = slackError("conversations.members", "missing_scope");
+    expect((await loadChannelMemberIds("token", "C1")).size).toBe(0);
   });
 });
 

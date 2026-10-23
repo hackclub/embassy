@@ -63,7 +63,7 @@ const updateUser = mock(async () => ({}));
 const updateOutreach = mock(async () => ({}));
 const updateManyOutreach = mock(async () => ({ count: 0 }));
 const auditLog = mock(async () => undefined);
-const loadChannelMemberIds = mock(async () => new Set<string>());
+const loadChannelMemberIds = mock<typeof realSlackOutreach.loadChannelMemberIds>(async () => new Set<string>());
 const outreachAllowed = mock((slackId: string) => allowlisted && Boolean(slackId));
 
 const executeRaw = mock(async (sql: TemplateStringsArray, ...values: unknown[]) => {
@@ -131,6 +131,7 @@ function expectRequeue(ids: string[]) {
 beforeEach(() => {
   process.env.FEATURE_SLACK_OUTREACH = "true";
   process.env.SLACK_BOT_TOKEN = "token";
+  process.env.SLACK_UPDATES_CHANNEL_ID = "C1";
   mock.clearAllMocks();
   usersById = {
     u1: { slackId: "U1", slackDmConsent: "ALLOWED", slackUnreachableAt: null },
@@ -148,6 +149,7 @@ beforeEach(() => {
 afterEach(() => {
   delete process.env.FEATURE_SLACK_OUTREACH;
   delete process.env.SLACK_BOT_TOKEN;
+  delete process.env.SLACK_UPDATES_CHANNEL_ID;
 });
 
 afterAll(() => mock.restore());
@@ -258,9 +260,8 @@ describe("runSlackOutreachBatchAction", () => {
     ];
     loadChannelMemberIds.mockResolvedValueOnce(new Set(["U1"]));
     await runSlackOutreachBatchAction();
-    expect(loadChannelMemberIds).toHaveBeenCalledTimes(1);
-    const flags = sendOutreachDm.mock.calls.map(([input]) => input.alreadyInChannel);
-    expect(flags).toEqual([true, false]);
+    expect(loadChannelMemberIds.mock.calls).toEqual([["token", "C1"]]);
+    expect(sendOutreachDm.mock.calls.map(([input]) => input.alreadyInChannel)).toEqual([true, false]);
   });
 
   it("starts a run when none is running", async () => {
