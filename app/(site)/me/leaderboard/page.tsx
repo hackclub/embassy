@@ -35,20 +35,6 @@ export default async function LeaderboardPage() {
     getStreakLeaderboard(),
     getLatestPublished(),
   ]);
-  let winnerStreak: number | null = null;
-  if (latestWinner?.winnerId && Array.isArray(latestWinner.entries)) {
-    for (const record of latestWinner.entries) {
-      if (
-        typeof record === "object" &&
-        record !== null &&
-        (record as { userId?: unknown }).userId === latestWinner.winnerId &&
-        typeof (record as { streak?: unknown }).streak === "number"
-      ) {
-        winnerStreak = (record as { streak: number }).streak;
-        break;
-      }
-    }
-  }
 
   return (
     <>
@@ -57,8 +43,8 @@ export default async function LeaderboardPage() {
           Leaderboard
         </h1>
         <p className="mt-2 text-sm text-govuk-text-muted">
-          Journal at least {STREAK_DAY_SECONDS / 3600}h a day to keep your streak
-          alive. Consecutive days, most recent first.
+          Log at least {STREAK_DAY_SECONDS / 3600}h on Hackatime in a day to keep
+          your streak alive. Consecutive days, most recent first.
         </p>
       </div>
 
@@ -71,11 +57,7 @@ export default async function LeaderboardPage() {
             <strong>{latestWinner.winnerName}</strong>
           </p>
           <p className="mt-1 font-inconsolata text-xs tabular-nums text-govuk-text-muted">
-            {winnerStreak === 0 ? (
-              <>no active streak</>
-            ) : (
-              <>{latestWinner.winnerTickets}-day streak</>
-            )}
+            {latestWinner.winnerTickets}-day streak
             {" · "}
             {latestWinner.publishedAt.toLocaleDateString("en-US", {
               year: "numeric",
@@ -92,16 +74,16 @@ export default async function LeaderboardPage() {
             Nobody has started a streak yet
           </p>
           <p className="mt-1 max-w-prose text-sm text-govuk-black">
-            A streak is {STREAK_DAY_SECONDS / 3600}h or more journalled on a day,
-            counted back from the most recent one. Break a day and the count
-            starts again from zero.
+            A streak is {STREAK_DAY_SECONDS / 3600}h or more on Hackatime in a
+            day, counted back from the most recent one. Break a day and the
+            count starts again from zero.
           </p>
           <p className="mt-3 max-w-prose text-sm text-govuk-black">
             <a
-              href="/me/journal"
+              href="/api/hackatime/authorize"
               className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
             >
-              Journal your first entry
+              Link Hackatime
             </a>
           </p>
         </div>

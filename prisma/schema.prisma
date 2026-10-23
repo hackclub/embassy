@@ -118,6 +118,7 @@ model User {
   projects       Project[]
   flaggedProjects Project[]      @relation("ProjectFlaggedBy")
   journalEntries JournalEntry[]
+  hackatimeDays  HackatimeDay[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -574,6 +575,20 @@ model JournalEntry {
   @@index([userId])
   @@index([projectId])
   @@index([entryDate])
+}
+
+model HackatimeDay {
+  id           String   @id @default(cuid())
+  userId       String
+  hackatimeUid String
+  day          String
+  seconds      Int
+  syncedAt     DateTime @default(now()) @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([day])
+  @@index([hackatimeUid])
 }
 
 enum CreditTransactionType {

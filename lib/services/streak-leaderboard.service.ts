@@ -6,11 +6,10 @@ import {
   summariseStreak,
   type StreakSummary,
 } from "@/lib/daily-streak";
+import { querySecondsByUserDay } from "@/lib/hackatime-days";
 import { LEADERBOARD_TAG, LEADERBOARD_TOP_N } from "@/lib/constants";
 import { fetchSlackDisplayName } from "@/lib/slack-avatar";
 import { resolveAvatarSource } from "@/lib/avatar";
-
-export { LEADERBOARD_TAG } from "@/lib/constants";
 
 const SLACK_NAME_LOOKUP_BUDGET_MS = 1500;
 
@@ -39,38 +38,6 @@ export type StreakLeaderboardEntry = StreakSummary & {
   name: string;
   image: string | null;
 };
-
-type DailyRow = {
-  userId: string;
-  day: string;
-  seconds: bigint | number;
-};
-
-export async function querySecondsByUserDay(): Promise<
-  Map<string, Map<string, number>>
-> {
-  const rows = await prisma.$queryRaw<DailyRow[]>`
-    SELECT "userId",
-           to_char(date_trunc('day', "entryDate" AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS "day",
-           SUM("capturedSeconds")::bigint AS "seconds"
-    FROM "JournalEntry"
-    WHERE "capturedSeconds" IS NOT NULL
-    GROUP BY 1, 2
-  `;
-
-  const byUser = new Map<string, Map<string, number>>();
-  for (const row of rows) {
-    const seconds = Number(row.seconds);
-    if (!Number.isFinite(seconds)) continue;
-    let days = byUser.get(row.userId);
-    if (!days) {
-      days = new Map();
-      byUser.set(row.userId, days);
-    }
-    days.set(row.day, seconds);
-  }
-  return byUser;
-}
 
 async function computeStreakLeaderboard(
   options: { now?: Date; take?: number; threshold?: number } = {},

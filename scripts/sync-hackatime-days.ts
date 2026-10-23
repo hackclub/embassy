@@ -1,0 +1,21 @@
+import { prisma } from "../lib/prisma";
+import { syncHackatimeDays } from "../lib/hackatime-days";
+import { YSWS_START_DATE } from "../lib/constants";
+
+const sinceArg = process.argv.find((arg) => arg.startsWith("--since="));
+const concurrencyArg = process.argv.find((arg) => arg.startsWith("--concurrency="));
+const since = sinceArg?.slice("--since=".length) || YSWS_START_DATE;
+const concurrency = Number(concurrencyArg?.slice("--concurrency=".length)) || 4;
+
+const result = await syncHackatimeDays({ since, concurrency });
+
+console.log(
+  `hackatime days: ${result.users} linked users, ${result.fetched} days refreshed, ` +
+    `${result.failed} users failed, ${result.skipped} without a token (since ${since})`,
+);
+
+if (result.users > 0 && result.fetched === 0 && result.failed > 0) {
+  process.exitCode = 1;
+}
+
+await prisma.$disconnect();

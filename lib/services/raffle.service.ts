@@ -6,7 +6,8 @@ import {
   dayKeyUTC,
   summariseStreak,
 } from "@/lib/daily-streak";
-import { querySecondsByUserDay } from "./streak-leaderboard.service";
+import { querySecondsByUserDay } from "@/lib/hackatime-days";
+import { YSWS_START_DATE } from "@/lib/constants";
 
 export type RaffleEntry = {
   userId: string;
@@ -104,34 +105,31 @@ export async function getDrawForReview(id: string) {
     },
   });
   if (!draw || !draw.winnerId) return null;
-  const [winner, journals] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: draw.winnerId },
-      select: {
-        id: true,
-        displayName: true,
-        email: true,
-        slackId: true,
-        hackatimeUid: true,
-        hackatimeLinkedAt: true,
-        createdAt: true,
-      },
-    }),
-    prisma.journalEntry.findMany({
-      where: { userId: draw.winnerId },
-      orderBy: { entryDate: "desc" },
-      take: 10,
-      select: {
-        id: true,
-        title: true,
-        content: true,
-        entryDate: true,
-        capturedSeconds: true,
-        project: { select: { title: true } },
-      },
-    }),
-  ]);
-  return { draw, winner, journals };
+  const winner = await prisma.user.findUnique({
+    where: { id: draw.winnerId },
+    select: {
+      id: true,
+      displayName: true,
+      email: true,
+      slackId: true,
+      hackatimeUid: true,
+      hackatimeLinkedAt: true,
+      createdAt: true,
+    },
+  });
+  const days = winner?.hackatimeUid
+    ? await prisma.hackatimeDay.findMany({
+        where: {
+          userId: draw.winnerId,
+          hackatimeUid: winner.hackatimeUid,
+          day: { gte: YSWS_START_DATE },
+        },
+        orderBy: { day: "desc" },
+        take: 30,
+        select: { day: true, seconds: true },
+      })
+    : [];
+  return { draw, winner, days };
 }
 
 export async function getLatestDraft() {

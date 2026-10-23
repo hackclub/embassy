@@ -37,8 +37,7 @@ function parseEntries(value: unknown): EntryView[] {
   });
 }
 
-function formatHours(seconds: number | null): string {
-  if (seconds === null) return "unmeasured";
+function formatHours(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
@@ -72,9 +71,9 @@ export default async function RafflePage() {
     <div className="space-y-6">
       <PageHeader
         title="Streak raffle"
-        description={`One ticket per active streak day (journal at least ${
+        description={`One ticket per active streak day (${
           STREAK_DAY_SECONDS / 3600
-        }h a day). A draw stores an unpublished draft, verify the winner's journals below, then publish to show them on the leaderboard.`}
+        }h or more on Hackatime). A draw stores an unpublished draft, verify the winner's Hackatime days below, then publish to show them on the leaderboard.`}
       />
 
       <Card>
@@ -156,32 +155,23 @@ export default async function RafflePage() {
 
             <div>
               <h3 className="mb-2 text-sm font-bold uppercase tracking-wide">
-                Recent journals ({review.journals.length})
+                Recent Hackatime days ({review.days.length})
               </h3>
-              {review.journals.length === 0 ? (
+              {review.days.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No journals on record Not set do not publish until this maker has
-                  valid entries.
+                  No Hackatime days synced for this maker yet.
                 </p>
               ) : (
                 <ol className="divide-y rounded-lg border-govuk-border border">
-                  {review.journals.map((journal) => (
-                    <li key={journal.id} className="px-4 py-3">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="font-semibold">
-                          {journal.title}{" "}
-                          <span className="font-normal text-muted-foreground">
-                            · {journal.project?.title ?? "no project"}
-                          </span>
-                        </p>
-                        <p className="font-mono text-xs text-muted-foreground">
-                          {formatDate(journal.entryDate)} ·{" "}
-                          {formatHours(journal.capturedSeconds)}
-                        </p>
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                        {journal.content.slice(0, 200)}
-                        {journal.content.length > 200 ? "…" : ""}
+                  {review.days.map((day) => (
+                    <li
+                      key={day.day}
+                      className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3"
+                    >
+                      <p className="font-mono text-sm">{day.day}</p>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {formatHours(day.seconds)}
+                        {day.seconds >= STREAK_DAY_SECONDS ? " · qualifies" : ""}
                       </p>
                     </li>
                   ))}

@@ -13,6 +13,7 @@
     "sync:airtable": "bun scripts/sync-airtable.ts",
     "email:queue": "bun scripts/email-queue.ts",
     "ari:sync": "bun scripts/sync-ari.ts",
+    "hackatime:sync": "bun scripts/sync-hackatime-days.ts",
     "push:unified": "bun scripts/push-unified.ts",
     "settle:approved": "bun scripts/settle-approved.ts",
     "retention": "bun scripts/run-retention.ts",

@@ -121,7 +121,7 @@ export default async function JournalPage() {
           )}
           {entryData.length === 0 ? (
             <p className="jrnl-empty">
-              No entries yet. Write one above to start your streak.
+              No entries yet. Write one above to record what you built.
             </p>
           ) : (
             <ul className="space-y-4" role="list">

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -16,7 +16,6 @@ import { httpUrlSchema } from "@/lib/http-url";
 import { normalizeProjectTrack, PROJECT_TRACKS, type ProjectTrack } from "@/lib/project-track";
 import { SubmissionAccountingError, lockSubmissionUser } from "@/lib/submission-accounting";
 import { buyItemInTx, lockUserPurchases, ShopError } from "@/lib/services/shop.service";
-import { LEADERBOARD_TAG } from "@/lib/services/streak-leaderboard.service";
 
 export type MeFormState = {
   error?: string;
@@ -506,7 +505,6 @@ export async function createJournalAction(
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
-  revalidateTag(LEADERBOARD_TAG, { expire: 0 });
   return {
     ok: `Journal saved · ${claimMessage(entry.capturedSeconds, entry.claimStatus, entry.missingProjects)}`,
     savedId: entry.id,
@@ -608,7 +606,6 @@ export async function updateJournalAction(
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
-  revalidateTag(LEADERBOARD_TAG, { expire: 0 });
   return {
     ok: moved
       ? "Journal entry updated · project changed, so its claimed time was released to your original project."
@@ -642,7 +639,6 @@ export async function deleteJournalAction(
 
   revalidatePath("/me/journal");
   revalidatePath("/me");
-  revalidateTag(LEADERBOARD_TAG, { expire: 0 });
   return { ok: "Journal entry deleted." };
 }
 

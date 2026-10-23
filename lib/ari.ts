@@ -111,7 +111,6 @@ export async function sendSubmissionToAri(
           aiDeclaration: true,
           flaggedAt: true,
           flaggedReason: true,
-          unclaimedSeconds: true,
           journalEntries: {
             orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
             take: ARI_JOURNAL_QUERY_WINDOW,
@@ -208,30 +207,6 @@ export async function sendSubmissionToAri(
   });
   const journalNote = skippedSummary(journalResult);
 
-  const journalMinutes = journalResult.journals.reduce((sum, journal) => sum + (journal.minutes ?? 0), 0);
-  const programMinutes = programHours !== undefined ? Math.round(programHours * 60) : 0;
-  const missingMinutes = programMinutes - journalMinutes;
-  const unclaimedMinutes = Math.round((project.unclaimedSeconds ?? 0) / 60);
-  if (missingMinutes > 0 && unclaimedMinutes > 0) {
-    journalResult.journals.push({
-      at: new Date(),
-      minutes: Math.min(missingMinutes, unclaimedMinutes),
-      text: "Time worked before this build log was linked. No entry was written for it, but it was tracked.",
-      markdown: "Time worked before this build log was linked. No entry was written for it, but it was tracked.",
-    });
-  }
-
-  // Ari adds journals to program_hours, so send only the unjournaled remainder.
-  const sentJournalMinutes = journalResult.journals.reduce(
-    (sum, journal) => sum + (journal.minutes ?? 0),
-    0,
-  );
-  const remainderMinutes = programMinutes - sentJournalMinutes;
-  const remainderHours =
-    remainderMinutes > 1
-      ? Math.min(1000, Math.round((remainderMinutes / 60) * 100) / 100)
-      : undefined;
-
   const omittedHackatimeProjects =
     submission.hackatimeSourceProjects.length - ARI_MAX_HACKATIME_PROJECTS;
 
@@ -244,7 +219,7 @@ export async function sendSubmissionToAri(
       name: user.displayName ?? user.email,
       slack_id: user.slackId,
       hackatime_id: submission.hackatimeSourceUid,
-      ...(remainderHours !== undefined ? { program_hours: remainderHours } : {}),
+      ...(programHours !== undefined ? { program_hours: programHours } : {}),
     },
     repo_url: project.githubUrl,
     // AriShipInput narrows on track; hardware is the only branch with demo_url.
