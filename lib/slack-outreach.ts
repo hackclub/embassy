@@ -56,8 +56,11 @@ function button(
 }
 
 export function buildConsentDm(outreachId: string): SlackMessage {
-  const text =
-    "Hey — it's the Embassy team. We've started a channel for updates, and we'll sometimes DM you things worth a look: deadlines, new features, that kind of thing. You can stop DMs any time.";
+  const text = [
+    "hey! it's us from embassy :)",
+    "we have a channel where we share updates about embassy, and thought we'd give you a heads up here too! we'll occasionally dm you things we think you'd wanna know about, like upcoming deadlines, new features, or cool stuff happening around embassy.",
+    "we'll keep it to things worth sharing, promise. and if you'd rather not get dms, you can always opt out anytime!",
+  ].join("\n\n");
   return {
     text,
     blocks: [
