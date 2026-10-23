@@ -15,11 +15,13 @@ import { Separator } from "@/components/ui/separator";
 import {
   cancelSlackOutreachAction,
   queueSlackOutreachAction,
+  requeueSlackOutreachAction,
   runSlackOutreachBatchAction,
 } from "@/app/actions/slack-outreach";
 
 type Counts = {
   eligible: number;
+  retryable: number;
   allowed: number;
   denied: number;
   queued: number;
@@ -38,7 +40,7 @@ type Props = {
   latestRun: { status: string; createdAtLabel: string } | null;
 };
 
-type Mode = "idle" | "queue" | "send";
+type Mode = "idle" | "queue" | "requeue" | "send";
 
 export default function SlackOutreachClient({
   enabled,
@@ -108,13 +110,19 @@ export default function SlackOutreachClient({
     setError(null);
     setMessage(null);
     stopped.current = false;
+    let first = true;
     try {
       for (;;) {
         if (stopped.current) break;
-        const result = await runSlackOutreachBatchAction();
+        const result = await runSlackOutreachBatchAction(first ? { resume: true } : undefined);
+        first = false;
         if (stopped.current) break;
         if (result.error) {
           setError(result.error);
+          break;
+        }
+        if (result.stopped) {
+          setMessage("Stopped. Resume any time.");
           break;
         }
         const sent = result.sent ?? 0;
@@ -125,6 +133,25 @@ export default function SlackOutreachClient({
       }
     } catch {
       setError("The batch request failed. Try again.");
+    } finally {
+      setMode("idle");
+    }
+  }
+
+  async function requeue() {
+    setMode("requeue");
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await requeueSlackOutreachAction();
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setMessage(`Requeued ${result.requeued ?? 0}.`);
+      }
+      router.refresh();
+    } catch {
+      setError("The retry request failed. Try again.");
     } finally {
       setMode("idle");
     }
@@ -215,6 +242,13 @@ export default function SlackOutreachClient({
                   <Button onClick={queue} disabled={busy}>
                     {mode === "queue" ? "Queueing…" : "Queue DMs"}
                   </Button>
+                  {counts.retryable > 0 && (
+                    <Button onClick={requeue} disabled={busy} variant="outline">
+                      {mode === "requeue"
+                        ? "Retrying…"
+                        : `Retry failed and skipped (${counts.retryable})`}
+                    </Button>
+                  )}
                   <Button onClick={sendBatches} disabled={busy} variant="secondary">
                     {mode === "send" ? "Sending…" : `Send next batch (${nextBatch})`}
                   </Button>

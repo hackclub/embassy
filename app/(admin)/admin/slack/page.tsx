@@ -23,6 +23,7 @@ export default async function AdminSlackPage() {
         : "noneAllowed";
 
   let eligible = 0;
+  let retryable = 0;
   let consentGroups: Array<{
     slackDmConsent: "ALLOWED" | "DENIED";
     _count: { _all: number };
@@ -31,13 +32,16 @@ export default async function AdminSlackPage() {
   let latestRun: { status: string; createdAt: Date } | null = null;
 
   if (enabled) {
-    [eligible, consentGroups, statusGroups, latestRun] = await Promise.all([
+    [eligible, retryable, consentGroups, statusGroups, latestRun] = await Promise.all([
       prisma.user.count({
         where: {
           slackId: { notIn: [""] },
           slackDmConsent: "ALLOWED",
           slackUnreachableAt: null,
         },
+      }),
+      prisma.slackOutreach.count({
+        where: { status: { in: ["FAILED", "SKIPPED"] } },
       }),
       prisma.user.groupBy({
         by: ["slackDmConsent"],
@@ -67,6 +71,7 @@ export default async function AdminSlackPage() {
       allowlistCount={allowlistCount}
       counts={{
         eligible,
+        retryable,
         allowed: consentCount("ALLOWED"),
         denied: consentCount("DENIED"),
         queued: statusCount("QUEUED"),

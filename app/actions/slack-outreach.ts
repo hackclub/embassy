@@ -7,6 +7,7 @@ import { auditLog } from "@/lib/audit";
 import {
   isSlackOutreachEnabled,
   loadChannelMemberIds,
+  nextSpacingMs,
   outreachAllowed,
   sendOutreachDm,
 } from "@/lib/slack-outreach";
@@ -35,6 +36,12 @@ export type RunOutreachBatchResult = {
   unreachable?: number;
   skipped?: number;
   remaining?: number;
+  stopped?: boolean;
+};
+
+export type RequeueOutreachResult = {
+  error?: string;
+  requeued?: number;
 };
 
 async function remainingCount(): Promise<number> {
@@ -93,7 +100,9 @@ export async function queueSlackOutreachAction(): Promise<QueueOutreachResult> {
   return { queued: created.count, skipped: users.length - created.count };
 }
 
-export async function runSlackOutreachBatchAction(): Promise<RunOutreachBatchResult> {
+export async function runSlackOutreachBatchAction(options?: {
+  resume?: boolean;
+}): Promise<RunOutreachBatchResult> {
   const actor = await requireRole("ADMIN");
   if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
 
@@ -112,6 +121,12 @@ export async function runSlackOutreachBatchAction(): Promise<RunOutreachBatchRes
     orderBy: { createdAt: "desc" },
   });
   if (!run) {
+    const newest = await prisma.slackOutreachRun.findFirst({
+      orderBy: { createdAt: "desc" },
+    });
+    if (newest?.status === "CANCELLED" && !options?.resume) {
+      return { sent: 0, remaining: await remainingCount(), stopped: true };
+    }
     run = await prisma.slackOutreachRun.create({
       data: { startedByUserId: actor.id },
     });
@@ -237,7 +252,7 @@ export async function runSlackOutreachBatchAction(): Promise<RunOutreachBatchRes
       failed += 1;
     }
 
-    await sleep(sendSpacingMs);
+    await sleep(nextSpacingMs(outcome, sendSpacingMs));
   }
 
   const unhandled = claimed.filter((row) => !handled.has(row.id)).map((row) => row.id);
@@ -285,6 +300,57 @@ export async function runSlackOutreachBatchAction(): Promise<RunOutreachBatchRes
   }
 
   return { sent, failed, unreachable, skipped, remaining };
+}
+
+export async function requeueSlackOutreachAction(): Promise<RequeueOutreachResult> {
+  const actor = await requireRole("ADMIN");
+  if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
+
+  const rows = await prisma.slackOutreach.findMany({
+    where: { status: { in: ["FAILED", "SKIPPED"] } },
+    select: {
+      id: true,
+      user: { select: { slackId: true, slackDmConsent: true } },
+    },
+  });
+
+  const ids = rows
+    .filter((row) => {
+      const slackId = row.user.slackId;
+      return (
+        row.user.slackDmConsent === "ALLOWED" &&
+        slackId !== null &&
+        slackId !== "" &&
+        outreachAllowed(slackId)
+      );
+    })
+    .map((row) => row.id);
+
+  if (ids.length > 0) {
+    await prisma.slackOutreach.updateMany({
+      where: { id: { in: ids } },
+      data: {
+        status: "QUEUED",
+        attempts: 0,
+        errorCode: null,
+        lastAttemptAt: null,
+        sentAt: null,
+      },
+    });
+
+    await auditLog({
+      entityType: "SlackOutreach",
+      entityId: "requeue",
+      action: "SLACK_OUTREACH_REQUEUED",
+      actor: actor.id,
+      actorType: "ADMIN",
+      afterValue: { requeued: ids.length },
+      description: `Requeued ${ids.length} failed and skipped Slack consent DMs`,
+    });
+  }
+
+  revalidatePath("/admin/slack");
+  return { requeued: ids.length };
 }
 
 export async function cancelSlackOutreachAction(): Promise<{ ok: true } | { error: string }> {
