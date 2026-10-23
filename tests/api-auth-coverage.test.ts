@@ -23,6 +23,8 @@ const KNOWN_PUBLIC: Record<string, string> = {
     "anonymous feedback by design: rate-limited, Redis NX-deduped, 2KB body cap; reads are ADMIN-gated",
   "avatar/[userId]/[rev]":
     "caching proxy for Slack avatars, which are already rendered publicly on the leaderboard; `private` cache headers, 512KB cap, both path segments regex-validated. The source is resolved and pinned by lib/avatar.ts, so only public addresses are dialled. The PII question it carried is answered by the test below, not by a comment.",
+  "webhooks/slack/interactivity":
+    "Slack signs every request with SLACK_SIGNING_SECRET; lib/slack-interactivity.ts verifies the HMAC and rejects timestamps older than five minutes before any work runs",
 };
 
 const AVATAR_ROUTE = "avatar/[userId]/[rev]";
