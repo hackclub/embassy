@@ -15,6 +15,8 @@ const permanentCodes = new Set([
   "cannot_dm_bot",
   "invalid_users",
   "cannot_dm_self",
+  "already_in_channel",
+  "message_not_found",
 ]);
 
 const transientCodes = new Set([

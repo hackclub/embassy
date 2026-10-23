@@ -33,6 +33,11 @@ describe("classifySlackError", () => {
     expect(classifySlackError("anything", 503)).toBe("transient");
   });
 
+  it("treats a repeat invite and a deleted message as permanent", () => {
+    expect(classifySlackError("already_in_channel", 200)).toBe("permanent");
+    expect(classifySlackError("message_not_found", 200)).toBe("permanent");
+  });
+
   it("treats auth, scopes, and unknown codes as config", () => {
     for (const code of [
       "invalid_auth",
