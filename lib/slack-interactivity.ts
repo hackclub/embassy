@@ -1,0 +1,198 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import { createLogger } from "@/lib/logger";
+import type { SlackMessage } from "@/lib/slack";
+import { SlackApiError, inviteToChannel, updateDm } from "@/lib/slack-api";
+import {
+	buildAllowedDm,
+	buildDeniedDm,
+	buildJoinFailedDm,
+	buildJoinedDm,
+	outreachAllowAction,
+	outreachDenyAction,
+	outreachJoinAction,
+} from "@/lib/slack-outreach";
+import { prisma } from "@/lib/prisma";
+import { setSlackConsent } from "@/lib/services/slack-consent.service";
+
+const interactivityLog = createLogger({ component: "slack-interactivity" });
+const maxClockSkewMs = 5 * 60 * 1000;
+const base64Pattern = /^[A-Za-z0-9+/]+={0,2}$/;
+
+export interface SlackBlockAction {
+	userId: string;
+	actionId: string;
+	value: string;
+	responseUrl: string;
+	channelId?: string;
+	messageTs?: string;
+}
+
+export function verifySlackSignature(input: {
+	secret: string;
+	timestamp: string;
+	signature: string;
+	body: string;
+	now?: number;
+}): boolean {
+	if (!input.secret || !input.signature || !/^\d+$/.test(input.timestamp)) return false;
+
+	const now = input.now ?? Date.now();
+	const sentAt = Number(input.timestamp) * 1000;
+	if (!Number.isFinite(sentAt) || Math.abs(now - sentAt) > maxClockSkewMs) return false;
+
+	if (!input.signature.startsWith("v0=")) return false;
+	const provided = input.signature.slice(3);
+	if (!base64Pattern.test(provided)) return false;
+
+	const expected = createHmac("sha256", input.secret)
+		.update(`v0:${input.timestamp}:${input.body}`)
+		.digest();
+	const providedBytes = Buffer.from(provided, "base64");
+	if (providedBytes.length !== expected.length) return false;
+
+	return timingSafeEqual(providedBytes, expected);
+}
+
+const payloadSchema = z.object({
+	type: z.literal("block_actions"),
+	user: z.object({ id: z.string().min(1) }),
+	actions: z
+		.array(
+			z.object({
+				action_id: z.string().min(1),
+				value: z.string().optional(),
+			}),
+		)
+		.min(1),
+	response_url: z.string().url(),
+	container: z.object({ channel_id: z.string().optional() }).optional(),
+	message: z.object({ ts: z.string().optional() }).optional(),
+});
+
+export function parseBlockActions(body: string): SlackBlockAction | null {
+	const encoded = new URLSearchParams(body).get("payload");
+	if (!encoded) return null;
+
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(encoded);
+	} catch {
+		return null;
+	}
+
+	const result = payloadSchema.safeParse(parsed);
+	if (!result.success) return null;
+
+	const payload = result.data;
+	const action = payload.actions[0];
+	if (!action) return null;
+
+	return {
+		userId: payload.user.id,
+		actionId: action.action_id,
+		value: action.value ?? "",
+		responseUrl: payload.response_url,
+		channelId: payload.container?.channel_id,
+		messageTs: payload.message?.ts,
+	};
+}
+
+async function replaceMessage(
+	action: SlackBlockAction,
+	message: SlackMessage,
+	stored: { channelId: string | null; messageTs: string | null },
+): Promise<void> {
+	try {
+		const response = await fetch(action.responseUrl, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ replace_original: true, ...message }),
+			signal: AbortSignal.timeout(5000),
+		});
+		if (response.ok) return;
+	} catch {
+		// the response_url can expire, so fall through to chat.update
+	}
+
+	const token = process.env.SLACK_BOT_TOKEN?.trim();
+	if (!token || !stored.channelId || !stored.messageTs) return;
+	try {
+		await updateDm(token, stored.channelId, stored.messageTs, message);
+	} catch (error) {
+		interactivityLog.error(
+			{ err: error instanceof Error ? error.message : String(error) },
+			"could not replace the outreach message",
+		);
+	}
+}
+
+async function markUnreachable(userId: string, code: string): Promise<void> {
+	await prisma.user.update({
+		where: { id: userId },
+		data: { slackUnreachableAt: new Date(), slackUnreachableReason: code },
+	});
+}
+
+export async function handleBlockAction(action: SlackBlockAction): Promise<void> {
+	if (!action.value) return;
+
+	const token = process.env.SLACK_BOT_TOKEN?.trim();
+	if (!token) return;
+
+	const outreach = await prisma.slackOutreach.findUnique({
+		where: { id: action.value },
+		select: {
+			id: true,
+			userId: true,
+			channelId: true,
+			messageTs: true,
+			user: { select: { slackId: true } },
+		},
+	});
+	if (!outreach || outreach.user.slackId !== action.userId) {
+		interactivityLog.warn(
+			{ actionId: action.actionId },
+			"ignoring a Slack action that does not match the outreach recipient",
+		);
+		return;
+	}
+
+	const channelId = process.env.SLACK_UPDATES_CHANNEL_ID?.trim();
+
+	if (action.actionId === outreachJoinAction) {
+		if (!channelId) {
+			await replaceMessage(action, buildJoinFailedDm("", outreach.id), outreach);
+			return;
+		}
+		try {
+			await inviteToChannel(token, channelId, action.userId);
+		} catch (error) {
+			if (!(error instanceof SlackApiError && error.code === "already_in_channel")) {
+				if (error instanceof SlackApiError && error.failureClass === "permanent") {
+					await markUnreachable(outreach.userId, error.code);
+				}
+				const joinUrl = `https://slack.com/app_redirect?channel=${encodeURIComponent(channelId)}`;
+				await replaceMessage(action, buildJoinFailedDm(joinUrl, outreach.id), outreach);
+				return;
+			}
+		}
+		await prisma.user.update({
+			where: { id: outreach.userId },
+			data: { slackChannelJoinedAt: new Date() },
+		});
+		await replaceMessage(action, buildJoinedDm(outreach.id), outreach);
+		return;
+	}
+
+	if (action.actionId === outreachDenyAction) {
+		await setSlackConsent(outreach.userId, "DENIED", "dm");
+		await replaceMessage(action, buildDeniedDm(outreach.id), outreach);
+		return;
+	}
+
+	if (action.actionId === outreachAllowAction) {
+		await setSlackConsent(outreach.userId, "ALLOWED", "dm");
+		await replaceMessage(action, buildAllowedDm(outreach.id), outreach);
+	}
+}
