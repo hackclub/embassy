@@ -120,6 +120,13 @@ describe("consent DM", () => {
     });
   });
 
+  it("explains a missing channel without rendering a link", () => {
+    const message = buildJoinFailedDm("", "or_1");
+    expect(message.text).toContain("isn't set up yet");
+    expect(message.text).not.toContain("<");
+    expect(message.text).not.toContain("|");
+  });
+
   it("explains that opting out also stops review DMs", () => {
     expect(buildDeniedDm("or_1").text).toContain("review results");
     expect(buildAllowedDm("or_1").text).toContain("back on");

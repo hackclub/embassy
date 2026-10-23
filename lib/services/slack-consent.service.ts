@@ -10,6 +10,7 @@ export async function setSlackConsent(
 		where: { id: userId },
 		select: { slackDmConsent: true },
 	});
+	if (before?.slackDmConsent === consent) return;
 
 	await prisma.user.update({
 		where: { id: userId },

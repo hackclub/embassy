@@ -12,6 +12,7 @@ const outreach = {
 const findUniqueOutreach = mock(async () => outreach);
 const findUniqueUser = mock(async () => ({ slackDmConsent: "ALLOWED" }));
 const updateUser = mock(async () => ({}));
+const auditCreate = mock(async (input: { data: Record<string, unknown> }) => input);
 
 type FetchCall = { url: string; init?: RequestInit };
 let fetchCalls: FetchCall[] = [];
@@ -39,6 +40,7 @@ mock.module("@/lib/prisma", () => ({
 	prisma: {
 		slackOutreach: { findUnique: findUniqueOutreach },
 		user: { findUnique: findUniqueUser, update: updateUser },
+		auditLog: { create: auditCreate },
 	},
 }));
 
@@ -205,11 +207,13 @@ describe("handleBlockAction", () => {
 		process.env.SLACK_UPDATES_CHANNEL_ID = "C1";
 		findUniqueOutreach.mockClear();
 		updateUser.mockClear();
+		auditCreate.mockClear();
 		fetchMock.mockClear();
 		fetchCalls = [];
 		inviteError = null;
 		globalThis.fetch = fetchMock as unknown as typeof fetch;
 		findUniqueOutreach.mockImplementation(async () => outreach);
+		findUniqueUser.mockImplementation(async () => ({ slackDmConsent: "ALLOWED" }));
 	});
 
 	const base = {
@@ -235,16 +239,38 @@ describe("handleBlockAction", () => {
 			where: { id: "user_1" },
 			data: expect.objectContaining({ slackDmConsent: "DENIED", slackDmConsentSource: "dm" }),
 		});
+		const audit = auditCreate.mock.calls[0]?.[0];
+		expect(auditCreate).toHaveBeenCalledTimes(1);
+		expect(audit?.data).toMatchObject({
+			action: "SLACK_DM_CONSENT_CHANGED",
+			actor: "user_1",
+			actorType: "RECIPIENT",
+			afterValue: { consent: "DENIED", source: "dm" },
+		});
 		expect(fetchCalls.some((call) => call.url === base.responseUrl)).toBe(true);
 	});
 
 	it("turns consent back on", async () => {
+		findUniqueUser.mockImplementation(async () => ({ slackDmConsent: "DENIED" }));
 		await handleBlockAction({ ...base, userId: "U1", actionId: "outreach_allow" });
 		expect(updateUser).toHaveBeenCalledWith({
 			where: { id: "user_1" },
 			data: expect.objectContaining({ slackDmConsent: "ALLOWED", slackDmConsentSource: "dm" }),
 		});
+		const audit = auditCreate.mock.calls[0]?.[0];
+		expect(auditCreate).toHaveBeenCalledTimes(1);
+		expect(audit?.data).toMatchObject({
+			action: "SLACK_DM_CONSENT_CHANGED",
+			actorType: "RECIPIENT",
+			afterValue: { consent: "ALLOWED", source: "dm" },
+		});
 		expect(fetchCalls.some((call) => call.url === base.responseUrl)).toBe(true);
+	});
+
+	it("does not rewrite or audit consent that is already set", async () => {
+		await handleBlockAction({ ...base, userId: "U1", actionId: "outreach_allow" });
+		expect(updateUser).not.toHaveBeenCalled();
+		expect(auditCreate).not.toHaveBeenCalled();
 	});
 
 	it("invites and records the join", async () => {
@@ -278,10 +304,22 @@ describe("handleBlockAction", () => {
 		expect(fetchCalls.some((call) => call.url === base.responseUrl)).toBe(true);
 	});
 
-	it("does nothing without a bot token", async () => {
+	it("records consent without a bot token", async () => {
 		process.env.SLACK_BOT_TOKEN = "";
 		await handleBlockAction({ ...base, userId: "U1", actionId: "outreach_deny" });
-		expect(findUniqueOutreach).not.toHaveBeenCalled();
+		expect(findUniqueOutreach).toHaveBeenCalled();
+		expect(updateUser).toHaveBeenCalledWith({
+			where: { id: "user_1" },
+			data: expect.objectContaining({ slackDmConsent: "DENIED", slackDmConsentSource: "dm" }),
+		});
+		expect(auditCreate).toHaveBeenCalledTimes(1);
+		expect(fetchCalls.some((call) => call.url === base.responseUrl)).toBe(true);
+	});
+
+	it("does not invite without a bot token", async () => {
+		process.env.SLACK_BOT_TOKEN = "";
+		await handleBlockAction({ ...base, userId: "U1", actionId: "outreach_join_channel" });
+		expect(inviteCalls()).toHaveLength(0);
 		expect(updateUser).not.toHaveBeenCalled();
 		expect(fetchCalls).toHaveLength(0);
 	});
@@ -291,7 +329,11 @@ describe("handleBlockAction", () => {
 		await handleBlockAction({ ...base, userId: "U1", actionId: "outreach_join_channel" });
 		expect(inviteCalls()).toHaveLength(0);
 		expect(updateUser).not.toHaveBeenCalled();
-		expect(fetchCalls.some((call) => call.url === base.responseUrl)).toBe(true);
+		const post = fetchCalls.find((call) => call.url === base.responseUrl);
+		const body = JSON.parse(String(post?.init?.body)) as { text: string };
+		expect(body.text).toContain("isn't set up yet");
+		expect(body.text).not.toContain("<");
+		expect(body.text).not.toContain("|");
 	});
 });
 

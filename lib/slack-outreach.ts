@@ -89,7 +89,9 @@ export function buildJoinedDm(outreachId: string): SlackMessage {
 }
 
 export function buildJoinFailedDm(joinUrl: string, outreachId: string): SlackMessage {
-  const text = `I couldn't add you to the channel automatically. <${joinUrl}|Join it here> instead.`;
+  const text = joinUrl
+    ? `I couldn't add you to the channel automatically. <${joinUrl}|Join it here> instead.`
+    : "I couldn't add you to the channel automatically — the channel isn't set up yet. Your DM setting is unchanged.";
   return {
     text,
     blocks: [

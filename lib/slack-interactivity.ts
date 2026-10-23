@@ -137,9 +137,6 @@ async function markUnreachable(userId: string, code: string): Promise<void> {
 export async function handleBlockAction(action: SlackBlockAction): Promise<void> {
 	if (!action.value) return;
 
-	const token = process.env.SLACK_BOT_TOKEN?.trim();
-	if (!token) return;
-
 	const outreach = await prisma.slackOutreach.findUnique({
 		where: { id: action.value },
 		select: {
@@ -158,9 +155,10 @@ export async function handleBlockAction(action: SlackBlockAction): Promise<void>
 		return;
 	}
 
-	const channelId = process.env.SLACK_UPDATES_CHANNEL_ID?.trim();
-
 	if (action.actionId === outreachJoinAction) {
+		const token = process.env.SLACK_BOT_TOKEN?.trim();
+		const channelId = process.env.SLACK_UPDATES_CHANNEL_ID?.trim();
+		if (!token) return;
 		if (!channelId) {
 			await replaceMessage(action, buildJoinFailedDm("", outreach.id), outreach);
 			return;
