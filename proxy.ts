@@ -13,6 +13,7 @@ const PUBLIC_PATHS = [
   "/api/feedback",
   "/api/orders",
   "/api/webhooks/ari",
+  "/api/webhooks/slack/interactivity",
   "/api/images",
   "/monitoring",
   "/auth/popup-close",

@@ -6,7 +6,6 @@ import {
   parseBlockActions,
   verifySlackSignature,
 } from "@/lib/slack-interactivity";
-import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +28,7 @@ function urlVerificationChallenge(body: string): string | null {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!isSlackOutreachEnabled()) return new Response(null, { status: 503 });
+  if (process.env.FEATURE_SLACK_OUTREACH !== "true") return new Response(null, { status: 503 });
 
   const secret = process.env.SLACK_SIGNING_SECRET?.trim();
   if (!secret) return new Response(null, { status: 503 });

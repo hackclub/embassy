@@ -13,7 +13,7 @@ mock.module("@/lib/slack-interactivity", () => ({
       "v0=" +
       createHmac("sha256", input.secret)
         .update(`v0:${input.timestamp}:${input.body}`)
-        .digest("hex");
+        .digest("base64");
     return expected === input.signature;
   },
   parseBlockActions: () => ({
@@ -34,9 +34,17 @@ mock.module("next/server", () => ({
 const { POST } = await import("@/app/api/webhooks/slack/interactivity/route");
 
 const secret = "shhh";
+const originalFeature = process.env.FEATURE_SLACK_OUTREACH;
+const originalToken = process.env.SLACK_BOT_TOKEN;
+const originalSecret = process.env.SLACK_SIGNING_SECRET;
+
+function restoreEnv(name: string, value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+}
 
 function sign(body: string, timestamp: string): string {
-  return "v0=" + createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("hex");
+  return "v0=" + createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("base64");
 }
 
 function request(
@@ -65,8 +73,9 @@ describe("slack interactivity route", () => {
   });
 
   afterEach(() => {
-    delete process.env.FEATURE_SLACK_OUTREACH;
-    delete process.env.SLACK_SIGNING_SECRET;
+    restoreEnv("FEATURE_SLACK_OUTREACH", originalFeature);
+    restoreEnv("SLACK_BOT_TOKEN", originalToken);
+    restoreEnv("SLACK_SIGNING_SECRET", originalSecret);
   });
 
   it("returns 503 when the feature is off", async () => {
@@ -99,6 +108,15 @@ describe("slack interactivity route", () => {
   });
 
   it("answers 200 for a valid signature and handles the action", async () => {
+    const body = "payload=%7B%7D";
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const response = await POST(request(body, timestamp, sign(body, timestamp)));
+    expect(response.status).toBe(200);
+    expect(handleBlockAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles a deny action without a bot token", async () => {
+    delete process.env.SLACK_BOT_TOKEN;
     const body = "payload=%7B%7D";
     const timestamp = String(Math.floor(Date.now() / 1000));
     const response = await POST(request(body, timestamp, sign(body, timestamp)));
