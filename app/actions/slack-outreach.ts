@@ -98,7 +98,10 @@ export async function runSlackOutreachBatchAction(): Promise<RunOutreachBatchRes
 
   await prisma.$executeRaw`
     UPDATE "SlackOutreach"
-    SET status = 'QUEUED'::"SlackOutreachStatus"
+    SET status = 'QUEUED'::"SlackOutreachStatus",
+        attempts = attempts - 1,
+        "lastAttemptAt" = NULL,
+        "errorCode" = NULL
     WHERE status = 'SENDING'::"SlackOutreachStatus"
       AND "lastAttemptAt" < now() - interval '10 minutes'
   `;
@@ -232,7 +235,12 @@ export async function runSlackOutreachBatchAction(): Promise<RunOutreachBatchRes
   if (unhandled.length > 0) {
     await prisma.slackOutreach.updateMany({
       where: { id: { in: unhandled } },
-      data: { status: "QUEUED" },
+      data: {
+        status: "QUEUED",
+        attempts: { decrement: 1 },
+        lastAttemptAt: null,
+        errorCode: null,
+      },
     });
   }
 
@@ -279,8 +287,8 @@ export async function cancelSlackOutreachAction(): Promise<{ ok: true } | { erro
   });
   if (!run) return { error: "There is no run to stop." };
 
-  await prisma.slackOutreachRun.update({
-    where: { id: run.id },
+  await prisma.slackOutreachRun.updateMany({
+    where: { status: "RUNNING" },
     data: { cancelRequestedAt: new Date(), status: "CANCELLED" },
   });
 

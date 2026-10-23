@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 
 type ClaimedRow = { id: string; userId: string; clientMsgId: string; attempts: number };
+type RunRow = { id: string; status: string; cancelRequestedAt: Date | null; createdAt: number };
+type RunUpdate = { status?: string; cancelRequestedAt?: Date | null };
 
 type SendOutcome =
   | { ok: true; channelId: string; messageTs: string }
@@ -13,18 +15,45 @@ let usersById: Record<
 let claimedRows: ClaimedRow[];
 let sendOutcomes: SendOutcome[];
 let allowlisted: boolean;
-let runningRun: { id: string; cancelRequestedAt: Date | null } | null;
-let runCancelRequestedAt: Date | null;
+let runs: RunRow[];
 let cancelAfterSend: boolean;
 let claimSql: string;
 let recoverySql: string;
 
+const requeueData = {
+  status: "QUEUED",
+  attempts: { decrement: 1 },
+  lastAttemptAt: null,
+  errorCode: null,
+};
+
+function makeRun(id: string, createdAt: number, status = "RUNNING"): RunRow {
+  return { id, status, cancelRequestedAt: null, createdAt };
+}
+
+function runningRun(): RunRow | null {
+  const running = runs.filter((run) => run.status === "RUNNING");
+  return running.sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+}
+
 const findMany = mock(async () => [{ id: "u1" }, { id: "u2" }]);
-const findFirstRun = mock(async () => runningRun);
-const findUniqueRun = mock(async () => ({ cancelRequestedAt: runCancelRequestedAt }));
-const createRun = mock(async () => ({ id: "run_1" }));
+const findFirstRun = mock(async () => runningRun());
+const findUniqueRun = mock(async () => ({
+  cancelRequestedAt: runningRun()?.cancelRequestedAt ?? null,
+}));
+const createRun = mock(async () => ({ id: "run_1", cancelRequestedAt: null }));
 const updateRun = mock(async () => ({}));
-const updateManyRun = mock(async () => ({ count: 1 }));
+const updateManyRun = mock(
+  async (args: { where: { id?: string; status?: string }; data: RunUpdate }) => {
+    const matched = runs.filter(
+      (run) =>
+        (args.where.id === undefined || run.id === args.where.id) &&
+        (args.where.status === undefined || run.status === args.where.status),
+    );
+    for (const run of matched) Object.assign(run, args.data);
+    return { count: matched.length };
+  },
+);
 const createMany = mock(async () => ({ count: 2 }));
 const countOutreach = mock(async () => 0);
 const findUniqueUser = mock(
@@ -48,14 +77,10 @@ const queryRaw = mock(async (sql: TemplateStringsArray, ...values: unknown[]) =>
 
 const sendOutreachDm = mock(
   async (input: { slackId: string; outreachId: string; clientMsgId: string }) => {
-    if (cancelAfterSend) runCancelRequestedAt = new Date();
-    return (
-      sendOutcomes.shift() ?? {
-        ok: true as const,
-        channelId: `D-${input.outreachId}`,
-        messageTs: "1.000",
-      }
-    );
+    const run = cancelAfterSend ? runningRun() : null;
+    if (run) run.cancelRequestedAt = new Date();
+    const next = sendOutcomes.shift();
+    return next ?? { ok: true as const, channelId: `D-${input.outreachId}`, messageTs: "1.000" };
   },
 );
 
@@ -85,11 +110,7 @@ mock.module("@/lib/guards", () => ({
 mock.module("@/lib/audit", () => ({ auditLog, auditLogSafe: auditLog }));
 
 const realSlackOutreach = await import("@/lib/slack-outreach");
-mock.module("@/lib/slack-outreach", () => ({
-  ...realSlackOutreach,
-  outreachAllowed,
-  sendOutreachDm,
-}));
+mock.module("@/lib/slack-outreach", () => ({ ...realSlackOutreach, outreachAllowed, sendOutreachDm }));
 
 const {
   cancelSlackOutreachAction,
@@ -97,11 +118,18 @@ const {
   runSlackOutreachBatchAction,
 } = await import("@/app/actions/slack-outreach");
 
+function expectOutreachUpdate(id: string, data: Record<string, unknown>) {
+  expect(updateOutreach).toHaveBeenCalledWith({ where: { id }, data });
+}
+
+function expectRequeue(ids: string[]) {
+  expect(updateManyOutreach).toHaveBeenCalledWith({ where: { id: { in: ids } }, data: requeueData });
+}
+
 beforeEach(() => {
   process.env.FEATURE_SLACK_OUTREACH = "true";
   process.env.SLACK_BOT_TOKEN = "token";
   mock.clearAllMocks();
-
   usersById = {
     u1: { slackId: "U1", slackDmConsent: "ALLOWED", slackUnreachableAt: null },
     u2: { slackId: "U2", slackDmConsent: "ALLOWED", slackUnreachableAt: null },
@@ -109,8 +137,7 @@ beforeEach(() => {
   claimedRows = [];
   sendOutcomes = [];
   allowlisted = true;
-  runningRun = { id: "run_1", cancelRequestedAt: null };
-  runCancelRequestedAt = null;
+  runs = [makeRun("run_1", 1)];
   cancelAfterSend = false;
   claimSql = "";
   recoverySql = "";
@@ -120,6 +147,8 @@ afterEach(() => {
   delete process.env.FEATURE_SLACK_OUTREACH;
   delete process.env.SLACK_BOT_TOKEN;
 });
+
+afterAll(() => mock.restore());
 
 describe("queueSlackOutreachAction", () => {
   it("queues only consenting, reachable, unmessaged users", async () => {
@@ -157,13 +186,7 @@ describe("queueSlackOutreachAction", () => {
   it("is idempotent: a repeat call inserts nothing and closes the empty run", async () => {
     createMany.mockResolvedValueOnce({ count: 0 });
     const result = await queueSlackOutreachAction();
-    expect(createMany).toHaveBeenCalledWith({
-      data: [
-        { userId: "u1", runId: "run_1" },
-        { userId: "u2", runId: "run_1" },
-      ],
-      skipDuplicates: true,
-    });
+    expect(createMany).toHaveBeenCalledWith(expect.objectContaining({ skipDuplicates: true }));
     expect(updateRun).toHaveBeenCalledWith({
       where: { id: "run_1" },
       data: { status: "DONE", finishedAt: expect.any(Date) },
@@ -181,40 +204,39 @@ describe("queueSlackOutreachAction", () => {
 });
 
 describe("runSlackOutreachBatchAction", () => {
-  it("recovers stale SENDING rows before claiming", async () => {
+  it("recovers stale SENDING rows without burning an attempt", async () => {
     countOutreach.mockResolvedValueOnce(1);
     await runSlackOutreachBatchAction();
     expect(recoverySql).toContain("'SENDING'");
     expect(recoverySql).toContain("'QUEUED'");
     expect(recoverySql).toContain("10 minutes");
+    expect(recoverySql).toContain("attempts = attempts - 1");
+    expect(recoverySql).toContain('"lastAttemptAt" = NULL');
+    expect(recoverySql).toContain('"errorCode" = NULL');
   });
 
   it("claims with a skip-locked update and sends the stored clientMsgId", async () => {
     claimedRows = [{ id: "o1", userId: "u1", clientMsgId: "cm1", attempts: 1 }];
-
     const result = await runSlackOutreachBatchAction();
-
     expect(claimSql).toContain("FOR UPDATE SKIP LOCKED");
     expect(claimSql).toContain("attempts < 3");
     expect(claimSql).toContain("'SENDING'");
     expect(claimSql).toContain("LIMIT 15");
     expect(claimSql).toContain("'QUEUED'");
     expect(claimSql).toContain("'FAILED'");
+    expect(claimSql).toContain('RETURNING id, "userId", "clientMsgId", attempts');
     expect(createRun).not.toHaveBeenCalled();
     expect(sendOutreachDm).toHaveBeenCalledWith({
       slackId: "U1",
       outreachId: "o1",
       clientMsgId: "cm1",
     });
-    expect(updateOutreach).toHaveBeenCalledWith({
-      where: { id: "o1" },
-      data: {
-        status: "SENT",
-        channelId: "D-o1",
-        messageTs: "1.000",
-        sentAt: expect.any(Date),
-        errorCode: null,
-      },
+    expectOutreachUpdate("o1", {
+      status: "SENT",
+      channelId: "D-o1",
+      messageTs: "1.000",
+      sentAt: expect.any(Date),
+      errorCode: null,
     });
     expect(updateManyRun).toHaveBeenCalledWith({
       where: { id: "run_1", status: "RUNNING" },
@@ -227,11 +249,9 @@ describe("runSlackOutreachBatchAction", () => {
   });
 
   it("starts a run when none is running", async () => {
-    runningRun = null;
+    runs = [];
     countOutreach.mockResolvedValueOnce(2);
-
     const result = await runSlackOutreachBatchAction();
-
     expect(createRun).toHaveBeenCalledWith({ data: { startedByUserId: "admin_1" } });
     expect(updateManyRun).not.toHaveBeenCalled();
     expect(result).toEqual({ sent: 0, failed: 0, unreachable: 0, skipped: 0, remaining: 2 });
@@ -240,14 +260,9 @@ describe("runSlackOutreachBatchAction", () => {
   it("rechecks consent at claim time and skips without calling Slack", async () => {
     claimedRows = [{ id: "o1", userId: "u1", clientMsgId: "cm1", attempts: 1 }];
     usersById.u1 = { slackId: "U1", slackDmConsent: "DENIED", slackUnreachableAt: null };
-
     const result = await runSlackOutreachBatchAction();
-
     expect(sendOutreachDm).not.toHaveBeenCalled();
-    expect(updateOutreach).toHaveBeenCalledWith({
-      where: { id: "o1" },
-      data: { status: "SKIPPED", errorCode: "consent_withdrawn" },
-    });
+    expectOutreachUpdate("o1", { status: "SKIPPED", errorCode: "consent_withdrawn" });
     expect(result).toEqual({ sent: 0, failed: 0, unreachable: 0, skipped: 1, remaining: 0 });
   });
 
@@ -258,18 +273,10 @@ describe("runSlackOutreachBatchAction", () => {
     ];
     allowlisted = false;
     usersById.u2 = { slackId: "U2", slackDmConsent: "ALLOWED", slackUnreachableAt: new Date() };
-
     const result = await runSlackOutreachBatchAction();
-
     expect(sendOutreachDm).not.toHaveBeenCalled();
-    expect(updateOutreach).toHaveBeenCalledWith({
-      where: { id: "o1" },
-      data: { status: "SKIPPED", errorCode: "not_allowlisted" },
-    });
-    expect(updateOutreach).toHaveBeenCalledWith({
-      where: { id: "o2" },
-      data: { status: "SKIPPED", errorCode: "unreachable" },
-    });
+    expectOutreachUpdate("o1", { status: "SKIPPED", errorCode: "not_allowlisted" });
+    expectOutreachUpdate("o2", { status: "SKIPPED", errorCode: "unreachable" });
     expect(result.skipped).toBe(2);
   });
 
@@ -277,13 +284,8 @@ describe("runSlackOutreachBatchAction", () => {
     claimedRows = [{ id: "o1", userId: "u1", clientMsgId: "cm1", attempts: 1 }];
     sendOutcomes = [{ ok: false, failureClass: "transient", code: "rate_limited" }];
     countOutreach.mockResolvedValueOnce(1);
-
     const result = await runSlackOutreachBatchAction();
-
-    expect(updateOutreach).toHaveBeenCalledWith({
-      where: { id: "o1" },
-      data: { status: "QUEUED", errorCode: "rate_limited" },
-    });
+    expectOutreachUpdate("o1", { status: "QUEUED", errorCode: "rate_limited" });
     expect(result).toEqual({ sent: 0, failed: 0, unreachable: 0, skipped: 0, remaining: 1 });
     expect(updateManyRun).not.toHaveBeenCalled();
   });
@@ -291,26 +293,16 @@ describe("runSlackOutreachBatchAction", () => {
   it("fails a row after the third transient failure", async () => {
     claimedRows = [{ id: "o1", userId: "u1", clientMsgId: "cm1", attempts: 3 }];
     sendOutcomes = [{ ok: false, failureClass: "transient", code: "rate_limited" }];
-
     const result = await runSlackOutreachBatchAction();
-
-    expect(updateOutreach).toHaveBeenCalledWith({
-      where: { id: "o1" },
-      data: { status: "FAILED", errorCode: "rate_limited" },
-    });
+    expectOutreachUpdate("o1", { status: "FAILED", errorCode: "rate_limited" });
     expect(result.failed).toBe(1);
   });
 
   it("marks permanent failures unreachable and stops messaging the user", async () => {
     claimedRows = [{ id: "o1", userId: "u1", clientMsgId: "cm1", attempts: 1 }];
     sendOutcomes = [{ ok: false, failureClass: "permanent", code: "user_not_found" }];
-
     const result = await runSlackOutreachBatchAction();
-
-    expect(updateOutreach).toHaveBeenCalledWith({
-      where: { id: "o1" },
-      data: { status: "UNREACHABLE", errorCode: "user_not_found" },
-    });
+    expectOutreachUpdate("o1", { status: "UNREACHABLE", errorCode: "user_not_found" });
     expect(updateUser).toHaveBeenCalledWith({
       where: { id: "u1" },
       data: { slackUnreachableAt: expect.any(Date), slackUnreachableReason: "user_not_found" },
@@ -325,18 +317,14 @@ describe("runSlackOutreachBatchAction", () => {
     ];
     sendOutcomes = [{ ok: false, failureClass: "config", code: "invalid_auth" }];
     countOutreach.mockResolvedValueOnce(2);
-
     const result = await runSlackOutreachBatchAction();
-
     expect(sendOutreachDm).toHaveBeenCalledTimes(1);
-    expect(updateOutreach).toHaveBeenCalledWith({
-      where: { id: "o1" },
-      data: { status: "QUEUED", errorCode: "invalid_auth", attempts: { decrement: 1 } },
+    expectOutreachUpdate("o1", {
+      status: "QUEUED",
+      errorCode: "invalid_auth",
+      attempts: { decrement: 1 },
     });
-    expect(updateManyOutreach).toHaveBeenCalledWith({
-      where: { id: { in: ["o2"] } },
-      data: { status: "QUEUED" },
-    });
+    expectRequeue(["o2"]);
     expect(updateUser).not.toHaveBeenCalled();
     expect(result.error).toBeDefined();
     expect(result.remaining).toBe(2);
@@ -349,24 +337,17 @@ describe("runSlackOutreachBatchAction", () => {
     ];
     cancelAfterSend = true;
     countOutreach.mockResolvedValueOnce(1);
-
     const result = await runSlackOutreachBatchAction();
-
     expect(sendOutreachDm).toHaveBeenCalledTimes(1);
-    expect(updateManyOutreach).toHaveBeenCalledWith({
-      where: { id: { in: ["o2"] } },
-      data: { status: "QUEUED" },
-    });
+    expectRequeue(["o2"]);
     expect(result.sent).toBe(1);
     expect(updateManyRun).not.toHaveBeenCalled();
   });
 
   it("does not claim anything when the run is already cancelled", async () => {
-    runningRun = { id: "run_1", cancelRequestedAt: new Date() };
+    runs = [{ ...makeRun("run_1", 1), cancelRequestedAt: new Date() }];
     countOutreach.mockResolvedValueOnce(3);
-
     const result = await runSlackOutreachBatchAction();
-
     expect(queryRaw).not.toHaveBeenCalled();
     expect(sendOutreachDm).not.toHaveBeenCalled();
     expect(updateManyRun).not.toHaveBeenCalled();
@@ -375,13 +356,18 @@ describe("runSlackOutreachBatchAction", () => {
 });
 
 describe("cancelSlackOutreachAction", () => {
-  it("marks the running run cancelled", async () => {
+  it("cancels every running run, not just the newest", async () => {
+    runs = [makeRun("run_1", 1), makeRun("run_2", 2)];
     const result = await cancelSlackOutreachAction();
-
-    expect(updateRun).toHaveBeenCalledWith({
-      where: { id: "run_1" },
+    expect(runs.map((run) => [run.id, run.status, run.cancelRequestedAt !== null])).toEqual([
+      ["run_1", "CANCELLED", true],
+      ["run_2", "CANCELLED", true],
+    ]);
+    expect(updateManyRun).toHaveBeenCalledWith({
+      where: { status: "RUNNING" },
       data: { cancelRequestedAt: expect.any(Date), status: "CANCELLED" },
     });
+    expect(auditLog).toHaveBeenCalledTimes(1);
     expect(auditLog).toHaveBeenCalledWith(
       expect.objectContaining({ action: "SLACK_OUTREACH_CANCELLED", actor: "admin_1" }),
     );
@@ -389,9 +375,9 @@ describe("cancelSlackOutreachAction", () => {
   });
 
   it("returns an error when there is no running run", async () => {
-    runningRun = null;
+    runs = [];
     const result = await cancelSlackOutreachAction();
-    expect(updateRun).not.toHaveBeenCalled();
+    expect(updateManyRun).not.toHaveBeenCalled();
     expect(result).toEqual({ error: "There is no run to stop." });
   });
 });
