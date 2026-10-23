@@ -5,6 +5,7 @@ export async function setSlackConsent(
 	userId: string,
 	consent: "ALLOWED" | "DENIED",
 	source: string,
+	options?: { clearUnreachable?: boolean },
 ): Promise<void> {
 	const before = await prisma.user.findUnique({
 		where: { id: userId },
@@ -18,6 +19,9 @@ export async function setSlackConsent(
 			slackDmConsent: consent,
 			slackDmConsentAt: new Date(),
 			slackDmConsentSource: source,
+			...(options?.clearUnreachable
+				? { slackUnreachableAt: null, slackUnreachableReason: null }
+				: {}),
 		},
 	});
 

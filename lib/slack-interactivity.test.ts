@@ -267,6 +267,19 @@ describe("handleBlockAction", () => {
 		expect(fetchCalls.some((call) => call.url === base.responseUrl)).toBe(true);
 	});
 
+	it("clears the unreachable flag when consent is turned back on", async () => {
+		findUniqueUser.mockImplementation(async () => ({ slackDmConsent: "DENIED" }));
+		await handleBlockAction({ ...base, userId: "U1", actionId: "outreach_allow" });
+		expect(updateUser).toHaveBeenCalledWith({
+			where: { id: "user_1" },
+			data: expect.objectContaining({
+				slackDmConsent: "ALLOWED",
+				slackUnreachableAt: null,
+				slackUnreachableReason: null,
+			}),
+		});
+	});
+
 	it("does not rewrite or audit consent that is already set", async () => {
 		await handleBlockAction({ ...base, userId: "U1", actionId: "outreach_allow" });
 		expect(updateUser).not.toHaveBeenCalled();
@@ -281,7 +294,11 @@ describe("handleBlockAction", () => {
 		expect(JSON.parse(String(invite?.init?.body))).toEqual({ channel: "C1", users: "U1" });
 		expect(updateUser).toHaveBeenCalledWith({
 			where: { id: "user_1" },
-			data: { slackChannelJoinedAt: expect.any(Date) },
+			data: {
+				slackChannelJoinedAt: expect.any(Date),
+				slackUnreachableAt: null,
+				slackUnreachableReason: null,
+			},
 		});
 	});
 
@@ -290,7 +307,11 @@ describe("handleBlockAction", () => {
 		await handleBlockAction({ ...base, userId: "U1", actionId: "outreach_join_channel" });
 		expect(updateUser).toHaveBeenCalledWith({
 			where: { id: "user_1" },
-			data: { slackChannelJoinedAt: expect.any(Date) },
+			data: {
+				slackChannelJoinedAt: expect.any(Date),
+				slackUnreachableAt: null,
+				slackUnreachableReason: null,
+			},
 		});
 	});
 

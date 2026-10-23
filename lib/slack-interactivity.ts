@@ -177,7 +177,11 @@ export async function handleBlockAction(action: SlackBlockAction): Promise<void>
 		}
 		await prisma.user.update({
 			where: { id: outreach.userId },
-			data: { slackChannelJoinedAt: new Date() },
+			data: {
+				slackChannelJoinedAt: new Date(),
+				slackUnreachableAt: null,
+				slackUnreachableReason: null,
+			},
 		});
 		await replaceMessage(action, buildJoinedDm(outreach.id), outreach);
 		return;
@@ -190,7 +194,7 @@ export async function handleBlockAction(action: SlackBlockAction): Promise<void>
 	}
 
 	if (action.actionId === outreachAllowAction) {
-		await setSlackConsent(outreach.userId, "ALLOWED", "dm");
+		await setSlackConsent(outreach.userId, "ALLOWED", "dm", { clearUnreachable: true });
 		await replaceMessage(action, buildAllowedDm(outreach.id), outreach);
 	}
 }
