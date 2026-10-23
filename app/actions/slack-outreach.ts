@@ -1,0 +1,298 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/guards";
+import { auditLog } from "@/lib/audit";
+import {
+  isSlackOutreachEnabled,
+  outreachAllowed,
+  sendOutreachDm,
+} from "@/lib/slack-outreach";
+
+const batchSize = 15;
+const sendSpacingMs = 1100;
+const maxAttempts = 3;
+
+type ClaimedRow = {
+  id: string;
+  userId: string;
+  clientMsgId: string;
+  attempts: number;
+};
+
+export type QueueOutreachResult = {
+  error?: string;
+  queued?: number;
+  skipped?: number;
+};
+
+export type RunOutreachBatchResult = {
+  error?: string;
+  sent?: number;
+  failed?: number;
+  unreachable?: number;
+  skipped?: number;
+  remaining?: number;
+};
+
+async function remainingCount(): Promise<number> {
+  return prisma.slackOutreach.count({
+    where: { status: { in: ["QUEUED", "FAILED"] }, attempts: { lt: maxAttempts } },
+  });
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function queueSlackOutreachAction(): Promise<QueueOutreachResult> {
+  const actor = await requireRole("ADMIN");
+  if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
+
+  const users = await prisma.user.findMany({
+    where: {
+      slackId: { notIn: [""] },
+      slackDmConsent: "ALLOWED",
+      slackUnreachableAt: null,
+      slackOutreach: { is: null },
+    },
+    select: { id: true },
+  });
+
+  if (users.length === 0) return { queued: 0, skipped: 0 };
+
+  const run = await prisma.slackOutreachRun.create({
+    data: { startedByUserId: actor.id },
+  });
+
+  const created = await prisma.slackOutreach.createMany({
+    data: users.map((user) => ({ userId: user.id, runId: run.id })),
+    skipDuplicates: true,
+  });
+
+  if (created.count === 0) {
+    await prisma.slackOutreachRun.update({
+      where: { id: run.id },
+      data: { status: "DONE", finishedAt: new Date() },
+    });
+  }
+
+  await auditLog({
+    entityType: "SlackOutreachRun",
+    entityId: run.id,
+    action: "SLACK_OUTREACH_QUEUED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    afterValue: { queued: created.count, considered: users.length },
+    description: `Queued ${created.count} Slack consent DMs`,
+  });
+
+  revalidatePath("/admin/slack");
+  return { queued: created.count, skipped: users.length - created.count };
+}
+
+export async function runSlackOutreachBatchAction(): Promise<RunOutreachBatchResult> {
+  const actor = await requireRole("ADMIN");
+  if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
+
+  await prisma.$executeRaw`
+    UPDATE "SlackOutreach"
+    SET status = 'QUEUED'::"SlackOutreachStatus"
+    WHERE status = 'SENDING'::"SlackOutreachStatus"
+      AND "lastAttemptAt" < now() - interval '10 minutes'
+  `;
+
+  let run = await prisma.slackOutreachRun.findFirst({
+    where: { status: "RUNNING" },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!run) {
+    run = await prisma.slackOutreachRun.create({
+      data: { startedByUserId: actor.id },
+    });
+  }
+  const runId = run.id;
+
+  let claimed: ClaimedRow[] = [];
+  if (!run.cancelRequestedAt) {
+    claimed = await prisma.$queryRaw<ClaimedRow[]>`
+      UPDATE "SlackOutreach"
+      SET status = 'SENDING'::"SlackOutreachStatus",
+          "lastAttemptAt" = now(),
+          attempts = attempts + 1
+      WHERE id IN (
+        SELECT id FROM "SlackOutreach"
+        WHERE status IN ('QUEUED'::"SlackOutreachStatus", 'FAILED'::"SlackOutreachStatus")
+          AND attempts < 3
+        ORDER BY "createdAt"
+        LIMIT ${batchSize}
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING id, "userId", "clientMsgId", attempts
+    `;
+  }
+
+  let sent = 0;
+  let failed = 0;
+  let unreachable = 0;
+  let skipped = 0;
+  let configError: string | null = null;
+  const handled = new Set<string>();
+
+  for (const row of claimed) {
+    const current = await prisma.slackOutreachRun.findUnique({
+      where: { id: runId },
+      select: { cancelRequestedAt: true },
+    });
+    if (current?.cancelRequestedAt) break;
+
+    const user = await prisma.user.findUnique({
+      where: { id: row.userId },
+      select: {
+        slackId: true,
+        slackDmConsent: true,
+        slackUnreachableAt: true,
+      },
+    });
+
+    const skipReason = !user?.slackId
+      ? "missing_slack_id"
+      : user.slackDmConsent !== "ALLOWED"
+        ? "consent_withdrawn"
+        : user.slackUnreachableAt
+          ? "unreachable"
+          : !outreachAllowed(user.slackId)
+            ? "not_allowlisted"
+            : null;
+
+    if (skipReason) {
+      await prisma.slackOutreach.update({
+        where: { id: row.id },
+        data: { status: "SKIPPED", errorCode: skipReason },
+      });
+      handled.add(row.id);
+      skipped += 1;
+      continue;
+    }
+
+    const outcome = await sendOutreachDm({
+      slackId: user!.slackId!,
+      outreachId: row.id,
+      clientMsgId: row.clientMsgId,
+    });
+    handled.add(row.id);
+
+    if (outcome.ok) {
+      await prisma.slackOutreach.update({
+        where: { id: row.id },
+        data: {
+          status: "SENT",
+          channelId: outcome.channelId,
+          messageTs: outcome.messageTs,
+          sentAt: new Date(),
+          errorCode: null,
+        },
+      });
+      sent += 1;
+    } else if (outcome.failureClass === "permanent") {
+      await prisma.slackOutreach.update({
+        where: { id: row.id },
+        data: { status: "UNREACHABLE", errorCode: outcome.code },
+      });
+      await prisma.user.update({
+        where: { id: row.userId },
+        data: { slackUnreachableAt: new Date(), slackUnreachableReason: outcome.code },
+      });
+      unreachable += 1;
+    } else if (outcome.failureClass === "config") {
+      await prisma.slackOutreach.update({
+        where: { id: row.id },
+        data: { status: "QUEUED", errorCode: outcome.code, attempts: { decrement: 1 } },
+      });
+      configError = outcome.code;
+      break;
+    } else if (row.attempts < maxAttempts) {
+      await prisma.slackOutreach.update({
+        where: { id: row.id },
+        data: { status: "QUEUED", errorCode: outcome.code },
+      });
+    } else {
+      await prisma.slackOutreach.update({
+        where: { id: row.id },
+        data: { status: "FAILED", errorCode: outcome.code },
+      });
+      failed += 1;
+    }
+
+    await sleep(sendSpacingMs);
+  }
+
+  const unhandled = claimed.filter((row) => !handled.has(row.id)).map((row) => row.id);
+  if (unhandled.length > 0) {
+    await prisma.slackOutreach.updateMany({
+      where: { id: { in: unhandled } },
+      data: { status: "QUEUED" },
+    });
+  }
+
+  const remaining = await remainingCount();
+  if (remaining === 0) {
+    await prisma.slackOutreachRun.updateMany({
+      where: { id: runId, status: "RUNNING" },
+      data: { status: "DONE", finishedAt: new Date() },
+    });
+  }
+
+  await auditLog({
+    entityType: "SlackOutreachRun",
+    entityId: runId,
+    action: "SLACK_OUTREACH_BATCH",
+    actor: actor.id,
+    actorType: "ADMIN",
+    afterValue: { sent, failed, unreachable, skipped, remaining, configError },
+    description: `Slack outreach batch: ${sent} sent, ${failed} failed, ${unreachable} unreachable`,
+  });
+
+  revalidatePath("/admin/slack");
+
+  if (configError) {
+    return {
+      error: `Slack rejected the request with "${configError}". Fix the app configuration and resume; nobody was marked unreachable.`,
+      sent,
+      failed,
+      unreachable,
+      skipped,
+      remaining,
+    };
+  }
+
+  return { sent, failed, unreachable, skipped, remaining };
+}
+
+export async function cancelSlackOutreachAction(): Promise<{ ok: true } | { error: string }> {
+  const actor = await requireRole("ADMIN");
+
+  const run = await prisma.slackOutreachRun.findFirst({
+    where: { status: "RUNNING" },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!run) return { error: "There is no run to stop." };
+
+  await prisma.slackOutreachRun.update({
+    where: { id: run.id },
+    data: { cancelRequestedAt: new Date(), status: "CANCELLED" },
+  });
+
+  await auditLog({
+    entityType: "SlackOutreachRun",
+    entityId: run.id,
+    action: "SLACK_OUTREACH_CANCELLED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    description: "Stopped a Slack outreach run",
+  });
+
+  revalidatePath("/admin/slack");
+  return { ok: true };
+}
