@@ -15,6 +15,27 @@ enum Role {
   SUPERADMIN
 }
 
+enum SlackDmConsent {
+  ALLOWED
+  DENIED
+}
+
+enum SlackOutreachStatus {
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+  UNREACHABLE
+  SKIPPED
+}
+
+enum SlackOutreachRunStatus {
+  RUNNING
+  PAUSED
+  DONE
+  CANCELLED
+}
+
 enum OrderStatus {
   PENDING
   CONFIRMED
@@ -79,6 +100,13 @@ model User {
   hcaId         String?   @unique
   role          Role      @default(PARTICIPANT)
 
+  slackDmConsent          SlackDmConsent @default(ALLOWED)
+  slackDmConsentAt        DateTime?
+  slackDmConsentSource    String?
+  slackChannelJoinedAt    DateTime?
+  slackUnreachableAt      DateTime?
+  slackUnreachableReason  String?
+
   hackatimeUid            String?   @unique
   hackatimeLinkedAt       DateTime?
   hackatimeTokenEncrypted String?
@@ -119,6 +147,7 @@ model User {
   flaggedProjects Project[]      @relation("ProjectFlaggedBy")
   journalEntries JournalEntry[]
   hackatimeDays  HackatimeDay[]
+  slackOutreach  SlackOutreach?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -700,6 +729,40 @@ model WaitlistSignup {
   id        String   @id @default(cuid())
   email     String   @unique
   createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model SlackOutreach {
+  id            String               @id @default(cuid())
+  userId        String               @unique
+  runId         String?
+  clientMsgId   String               @unique @default(uuid())
+  status        SlackOutreachStatus  @default(QUEUED)
+  attempts      Int                  @default(0)
+  errorCode     String?
+  messageTs     String?
+  channelId     String?
+  createdAt     DateTime             @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+
+  user User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  run  SlackOutreachRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([runId, status])
+  @@index([status, createdAt])
+}
+
+model SlackOutreachRun {
+  id                String                  @id @default(cuid())
+  startedByUserId   String
+  status            SlackOutreachRunStatus  @default(RUNNING)
+  cancelRequestedAt DateTime?
+  createdAt         DateTime                @default(now())
+  finishedAt        DateTime?
+
+  outreaches SlackOutreach[]
 
   @@index([createdAt])
 }

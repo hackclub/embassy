@@ -136,6 +136,10 @@ const envSchema = z.object({
   FEATURE_SUBMISSIONS: z.string().default("false"),
   FEATURE_SLACK: z.string().default("false"),
   SLACK_BOT_TOKEN: externalCredential("SLACK_BOT_TOKEN").optional(),
+  FEATURE_SLACK_OUTREACH: z.string().default("false"),
+  SLACK_SIGNING_SECRET: externalCredential("SLACK_SIGNING_SECRET").optional(),
+  SLACK_UPDATES_CHANNEL_ID: z.string().optional(),
+  SLACK_OUTREACH_ALLOWED_SLACK_IDS: z.string().optional(),
 
   ARI_PROGRAM_ID: z.string().optional(),
   ARI_SIGNING_SECRET: externalCredential("ARI_SIGNING_SECRET").optional(),
@@ -292,6 +296,22 @@ export function validateEnv(): EnvValidation {
   }
   if (flagOn(process.env.FEATURE_SLACK) && !(process.env.SLACK_BOT_TOKEN ?? "").trim()) {
     issues.push("FEATURE_SLACK=true but SLACK_BOT_TOKEN is missing.");
+  }
+  if (flagOn(process.env.FEATURE_SLACK_OUTREACH)) {
+    for (const key of [
+      "SLACK_BOT_TOKEN",
+      "SLACK_SIGNING_SECRET",
+      "SLACK_UPDATES_CHANNEL_ID",
+    ] as const) {
+      if (!(process.env[key] ?? "").trim()) {
+        issues.push(`FEATURE_SLACK_OUTREACH=true but ${key} is missing.`);
+      }
+    }
+    if (!isProduction && !(process.env.SLACK_OUTREACH_ALLOWED_SLACK_IDS ?? "").trim()) {
+      warnings.push(
+        "FEATURE_SLACK_OUTREACH=true without SLACK_OUTREACH_ALLOWED_SLACK_IDS outside production: no DMs will be sent.",
+      );
+    }
   }
 
   const needsPIIKey =
