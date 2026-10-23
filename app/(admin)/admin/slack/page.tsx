@@ -1,0 +1,84 @@
+import { requireAdminPage } from "@/lib/guards";
+import { prisma } from "@/lib/prisma";
+import {
+  buildConsentDm,
+  isSlackOutreachEnabled,
+  outreachAllowlist,
+} from "@/lib/slack-outreach";
+import SlackOutreachClient from "./SlackOutreachClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminSlackPage() {
+  await requireAdminPage();
+
+  const enabled = isSlackOutreachEnabled();
+  const allowlist = outreachAllowlist();
+  const allowlistCount = allowlist.length;
+  const allowlistActive = process.env.NODE_ENV !== "production" && allowlistCount > 0;
+
+  let eligible = 0;
+  let consentGroups: Array<{
+    slackDmConsent: "ALLOWED" | "DENIED";
+    _count: { _all: number };
+  }> = [];
+  let statusGroups: Array<{ status: string; _count: { _all: number } }> = [];
+  let latestRun: { status: string; createdAt: Date } | null = null;
+
+  if (enabled) {
+    [eligible, consentGroups, statusGroups, latestRun] = await Promise.all([
+      prisma.user.count({
+        where: {
+          slackId: { notIn: [""] },
+          slackDmConsent: "ALLOWED",
+          slackUnreachableAt: null,
+        },
+      }),
+      prisma.user.groupBy({
+        by: ["slackDmConsent"],
+        _count: { _all: true },
+      }),
+      prisma.slackOutreach.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      prisma.slackOutreachRun.findFirst({
+        orderBy: { createdAt: "desc" },
+        select: { status: true, createdAt: true },
+      }),
+    ]);
+  }
+
+  const consentCount = (value: "ALLOWED" | "DENIED") =>
+    consentGroups.find((group) => group.slackDmConsent === value)?._count._all ?? 0;
+
+  const statusCount = (value: string) =>
+    statusGroups.find((group) => group.status === value)?._count._all ?? 0;
+
+  return (
+    <SlackOutreachClient
+      enabled={enabled}
+      allowlistActive={allowlistActive}
+      allowlistCount={allowlistCount}
+      counts={{
+        eligible,
+        allowed: consentCount("ALLOWED"),
+        denied: consentCount("DENIED"),
+        queued: statusCount("QUEUED"),
+        sent: statusCount("SENT"),
+        failed: statusCount("FAILED"),
+        unreachable: statusCount("UNREACHABLE"),
+        skipped: statusCount("SKIPPED"),
+      }}
+      previewText={buildConsentDm("preview").text}
+      latestRun={
+        latestRun
+          ? {
+              status: latestRun.status,
+              createdAtLabel: latestRun.createdAt.toLocaleString("en-GB"),
+            }
+          : null
+      }
+    />
+  );
+}
