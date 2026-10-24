@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/guards";
@@ -331,7 +332,13 @@ export async function resendToMeAction(): Promise<RunOutreachBatchResult> {
   await prisma.slackOutreach.upsert({
     where: { userId: user.id },
     create: { userId: user.id, runId: run.id },
-    update: { status: "QUEUED", attempts: 0, errorCode: null, lastAttemptAt: null },
+    update: {
+      status: "QUEUED",
+      attempts: 0,
+      errorCode: null,
+      lastAttemptAt: null,
+      clientMsgId: randomUUID(),
+    },
   });
 
   return runSlackOutreachBatchAction({ resume: true });
@@ -377,6 +384,13 @@ export async function requeueSlackOutreachAction(): Promise<RequeueOutreachResul
         sentAt: null,
       },
     });
+
+    // slack dedupes on client_msg_id, so a requeued row needs a fresh one to send again
+    await prisma.$executeRaw`
+      UPDATE "SlackOutreach"
+      SET "clientMsgId" = gen_random_uuid()::text
+      WHERE id = ANY(${ids}::text[])
+    `;
 
     await auditLog({
       entityType: "SlackOutreach",
