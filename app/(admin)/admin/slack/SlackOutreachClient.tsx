@@ -58,7 +58,6 @@ export default function SlackOutreachClient({
   const [message, setMessage] = useState<string | null>(null);
 
   const busy = mode !== "idle";
-  const nextBatch = Math.min(15, counts.queued);
   const allowlistCopy =
     allowlistState === "restricted"
       ? {
@@ -306,7 +305,7 @@ export default function SlackOutreachClient({
                   >
                     {mode === "send"
                       ? "Sending…"
-                      : `Send next batch (${nextBatch})`}
+                      : `Send all (${counts.queued})`}
                   </Button>
                   <Button
                     onClick={stop}

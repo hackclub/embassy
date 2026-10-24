@@ -232,7 +232,6 @@ describe("runSlackOutreachBatchAction", () => {
     expect(createRun).not.toHaveBeenCalled();
     expect(sendOutreachDm).toHaveBeenCalledWith({
       slackId: "U1",
-      userId: "u1",
       outreachId: "o1",
       clientMsgId: "cm1",
       alreadyInChannel: false,
