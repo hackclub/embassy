@@ -1,4 +1,3 @@
-import { prisma } from "../lib/prisma";
 import { syncHackatimeDays } from "../lib/hackatime-days";
 import { YSWS_START_DATE } from "../lib/constants";
 
@@ -17,5 +16,3 @@ console.log(
 if (result.users > 0 && result.fetched === 0 && result.failed > 0) {
   process.exitCode = 1;
 }
-
-await prisma.$disconnect();
