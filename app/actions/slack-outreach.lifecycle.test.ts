@@ -5,6 +5,7 @@ type RunRow = { id: string; status: string; cancelRequestedAt: Date | null; crea
 type OutreachRow = {
   id: string;
   status: string;
+  attempts?: number;
   user: { slackId: string | null; slackDmConsent: string };
 };
 
