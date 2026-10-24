@@ -247,7 +247,7 @@ describe("runSlackOutreachBatchAction", () => {
       where: { id: "run_1", status: "RUNNING" },
       data: { status: "DONE", finishedAt: expect.any(Date) },
     });
-    expect(result).toEqual({ sent: 1, failed: 0, unreachable: 0, skipped: 0, remaining: 0 });
+    expect(result).toEqual({ sent: 1, claimed: 1, failed: 0, unreachable: 0, skipped: 0, remaining: 0 });
     expect(auditLog).toHaveBeenCalledWith(
       expect.objectContaining({ action: "SLACK_OUTREACH_BATCH", actor: "admin_1" }),
     );
@@ -270,7 +270,7 @@ describe("runSlackOutreachBatchAction", () => {
     const result = await runSlackOutreachBatchAction();
     expect(createRun).toHaveBeenCalledWith({ data: { startedByUserId: "admin_1" } });
     expect(updateManyRun).not.toHaveBeenCalled();
-    expect(result).toEqual({ sent: 0, failed: 0, unreachable: 0, skipped: 0, remaining: 2 });
+    expect(result).toEqual({ sent: 0, claimed: 0, failed: 0, unreachable: 0, skipped: 0, remaining: 2 });
   });
 
   it("rechecks consent at claim time and skips without calling Slack", async () => {
@@ -279,7 +279,7 @@ describe("runSlackOutreachBatchAction", () => {
     const result = await runSlackOutreachBatchAction();
     expect(sendOutreachDm).not.toHaveBeenCalled();
     expectOutreachUpdate("o1", { status: "SKIPPED", errorCode: "consent_withdrawn" });
-    expect(result).toEqual({ sent: 0, failed: 0, unreachable: 0, skipped: 1, remaining: 0 });
+    expect(result).toEqual({ sent: 0, claimed: 1, failed: 0, unreachable: 0, skipped: 1, remaining: 0 });
   });
 
   it("skips users who are not allowlisted or known unreachable", async () => {
@@ -302,7 +302,7 @@ describe("runSlackOutreachBatchAction", () => {
     countOutreach.mockResolvedValueOnce(1);
     const result = await runSlackOutreachBatchAction();
     expectOutreachUpdate("o1", { status: "QUEUED", errorCode: "rate_limited" });
-    expect(result).toEqual({ sent: 0, failed: 0, unreachable: 0, skipped: 0, remaining: 1 });
+    expect(result).toEqual({ sent: 0, claimed: 1, failed: 0, unreachable: 0, skipped: 0, remaining: 1 });
     expect(updateManyRun).not.toHaveBeenCalled();
   });
 
@@ -375,7 +375,7 @@ describe("runSlackOutreachBatchAction", () => {
     expect(queryRaw).not.toHaveBeenCalled();
     expect(sendOutreachDm).not.toHaveBeenCalled();
     expect(updateManyRun).not.toHaveBeenCalled();
-    expect(result).toEqual({ sent: 0, failed: 0, unreachable: 0, skipped: 0, remaining: 3 });
+    expect(result).toEqual({ sent: 0, claimed: 0, failed: 0, unreachable: 0, skipped: 0, remaining: 3 });
   });
 });
 

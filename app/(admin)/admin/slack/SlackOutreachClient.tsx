@@ -133,7 +133,12 @@ export default function SlackOutreachClient({
           break;
         }
         previousRemaining = remaining;
-        setMessage(`Sent ${sent} in this batch. ${remaining} left.`);
+        const claimed = result.claimed ?? 0;
+        setMessage(
+          claimed === 0 && remaining > 0
+            ? `Claimed nothing; ${remaining} still queued. If attempts are exhausted, use Retry.`
+            : `Sent ${sent} in this batch. ${remaining} left.`,
+        );
         router.refresh();
         if (remaining === 0) break;
       }
@@ -252,7 +257,7 @@ export default function SlackOutreachClient({
                     <Button onClick={requeue} disabled={busy} variant="outline">
                       {mode === "requeue"
                         ? "Retrying…"
-                        : `Retry failed and skipped (${counts.retryable})`}
+                        : `Retry failed or stalled (${counts.retryable})`}
                     </Button>
                   )}
                   <Button onClick={sendBatches} disabled={busy} variant="secondary">

@@ -34,9 +34,14 @@ const createRun = mock(async () => ({ id: "run_new", cancelRequestedAt: null }))
 const updateManyRun = mock(async () => ({ count: 0 }));
 const countOutreach = mock(async () => remaining);
 const findManyOutreach = mock(
-  async (args: { where?: { status?: { in?: string[] } } }) => {
-    const statuses = args?.where?.status?.in ?? [];
-    return outreachRows.filter((row) => statuses.includes(row.status));
+  async (args: { where?: { OR?: unknown[] } }) => {
+    if (!Array.isArray(args?.where?.OR)) return outreachRows;
+    return outreachRows.filter(
+      (row) =>
+        row.status === "FAILED" ||
+        row.status === "SKIPPED" ||
+        (row.status === "QUEUED" && (row.attempts ?? 0) >= 3),
+    );
   },
 );
 const updateManyOutreach = mock(async () => ({ count: 0 }));
@@ -149,19 +154,25 @@ describe("requeueSlackOutreachAction", () => {
       { id: "o_sent", status: "SENT", user: { slackId: "U1", slackDmConsent: "ALLOWED" } },
       { id: "o_denied", status: "FAILED", user: { slackId: "U4", slackDmConsent: "DENIED" } },
       { id: "o_not_listed", status: "SKIPPED", user: { slackId: "U5", slackDmConsent: "ALLOWED" } },
+      { id: "o_stalled", status: "QUEUED", attempts: 3, user: { slackId: "U1", slackDmConsent: "ALLOWED" } },
     ];
 
     const result = await requeueSlackOutreachAction();
 
     expect(findManyOutreach).toHaveBeenCalledWith({
-      where: { status: { in: ["FAILED", "SKIPPED"] } },
+      where: {
+        OR: [
+          { status: { in: ["FAILED", "SKIPPED"] } },
+          { status: "QUEUED", attempts: { gte: 3 } },
+        ],
+      },
       select: {
         id: true,
         user: { select: { slackId: true, slackDmConsent: true } },
       },
     });
     expect(updateManyOutreach).toHaveBeenCalledWith({
-      where: { id: { in: ["o_failed", "o_skipped"] } },
+      where: { id: { in: ["o_failed", "o_skipped", "o_stalled"] } },
       data: {
         status: "QUEUED",
         attempts: 0,
@@ -170,13 +181,13 @@ describe("requeueSlackOutreachAction", () => {
         sentAt: null,
       },
     });
-    expect(result).toEqual({ requeued: 2 });
+    expect(result).toEqual({ requeued: 3 });
     expect(auditLog).toHaveBeenCalledTimes(1);
     expect(auditLog).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "SLACK_OUTREACH_REQUEUED",
         actor: "admin_1",
-        afterValue: { requeued: 2 },
+        afterValue: { requeued: 3 },
       }),
     );
   });

@@ -41,7 +41,12 @@ export default async function AdminSlackPage() {
         },
       }),
       prisma.slackOutreach.count({
-        where: { status: { in: ["FAILED", "SKIPPED"] } },
+        where: {
+          OR: [
+            { status: { in: ["FAILED", "SKIPPED"] } },
+            { status: "QUEUED", attempts: { gte: 3 } },
+          ],
+        },
       }),
       prisma.user.groupBy({
         by: ["slackDmConsent"],

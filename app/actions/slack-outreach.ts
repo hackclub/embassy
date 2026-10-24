@@ -32,6 +32,7 @@ export type QueueOutreachResult = {
 export type RunOutreachBatchResult = {
   error?: string;
   sent?: number;
+  claimed?: number;
   failed?: number;
   unreachable?: number;
   skipped?: number;
@@ -304,7 +305,7 @@ export async function runSlackOutreachBatchAction(options?: {
     };
   }
 
-  return { sent, failed, unreachable, skipped, remaining };
+  return { sent, claimed: claimed.length, failed, unreachable, skipped, remaining };
 }
 
 export async function requeueSlackOutreachAction(): Promise<RequeueOutreachResult> {
@@ -312,7 +313,12 @@ export async function requeueSlackOutreachAction(): Promise<RequeueOutreachResul
   if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
 
   const rows = await prisma.slackOutreach.findMany({
-    where: { status: { in: ["FAILED", "SKIPPED"] } },
+    where: {
+      OR: [
+        { status: { in: ["FAILED", "SKIPPED"] } },
+        { status: "QUEUED", attempts: { gte: 3 } },
+      ],
+    },
     select: {
       id: true,
       user: { select: { slackId: true, slackDmConsent: true } },
