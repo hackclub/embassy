@@ -1,4 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { fetchDayHours, getLinkedAccount } from "./hackatime";
+import { YSWS_START_DATE } from "./constants";
+import { dayKeyUTC } from "./daily-streak";
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL || "postgresql://whoami:whoami@127.0.0.1:5566/whoami?schema=public",
@@ -68,10 +72,8 @@ export async function syncUserHackatimeDays(
   const days = dayKeysBetween(options.since, today);
   if (days.length === 0) return { fetched: 0, failed: 0, skipped: false };
 
-  const { rows: existing } = await query<
-    { day: string; hackatimeUid: string }[]
-  >(
-    `SELECT day, hackatimeUid FROM "HackatimeDay" WHERE userId = $1 AND day = ANY($2)`,
+  const existing = await query<{ day: string; hackatimeUid: string }[]>(
+    `SELECT "day", "hackatimeUid" FROM "HackatimeDay" WHERE "userId" = $1 AND "day" = ANY($2)`,
     [userId, days],
   );
   const have = new Set(
@@ -87,8 +89,8 @@ export async function syncUserHackatimeDays(
     const seconds = await fetchDayHours(linked.accessToken, day);
     if (seconds === null) return { fetched, failed: 1, skipped: false };
     await query(
-      `INSERT INTO "HackatimeDay" (userId, hackatimeUid, day, seconds) VALUES ($1, $2, $3, $4) ON CONFLICT (userId, day) DO UPDATE SET hackatimeUid = $2, seconds = $4`,
-      [userId, linked.hackatimeUid, day, seconds],
+      `INSERT INTO "HackatimeDay" ("id", "userId", "hackatimeUid", "day", "seconds") VALUES ($1, $2, $3, $4, $5) ON CONFLICT ("userId", "day") DO UPDATE SET "hackatimeUid" = $3, "seconds" = $5`,
+      [randomUUID(), userId, linked.hackatimeUid, day, seconds],
     );
     fetched++;
   }
@@ -101,9 +103,7 @@ export async function syncHackatimeDays(
   const since = options.since ?? YSWS_START_DATE;
   const now = options.now ?? new Date();
 
-  const { rows: users } = await query<
-    { id: string }[]
-  >(
+  const users = await query<{ id: string }[]>(
     `SELECT id FROM "User" WHERE "hackatimeUid" IS NOT NULL`,
   );
 
@@ -126,9 +126,7 @@ export async function syncHackatimeDays(
 export async function querySecondsByUserDay(
   since: string = YSWS_START_DATE,
 ): Promise<Map<string, Map<string, number>>> {
-  const { rows: users } = await query<
-    { id: string; hackatimeUid: string }[]
-  >(
+  const users = await query<{ id: string; hackatimeUid: string }[]>(
     `SELECT id, "hackatimeUid" FROM "User" WHERE "hackatimeUid" IS NOT NULL`,
   );
 
@@ -136,10 +134,10 @@ export async function querySecondsByUserDay(
 
   const currentUid = new Map(users.map((user) => [user.id, user.hackatimeUid]));
 
-  const { rows: rows } = await query<
+  const rows = await query<
     { userId: string; hackatimeUid: string; day: string; seconds: number }[]
   >(
-    `SELECT "userId", "hackatimeUid", day, seconds FROM "HackatimeDay" WHERE day >= $1 AND "userId" = ANY($2)`,
+    `SELECT "userId", "hackatimeUid", "day", "seconds" FROM "HackatimeDay" WHERE "day" >= $1 AND "userId" = ANY($2)`,
     [since, users.map((user) => user.id)],
   );
 
