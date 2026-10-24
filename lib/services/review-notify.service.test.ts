@@ -23,6 +23,8 @@ function submission(user: Record<string, unknown>) {
     status: "ACCEPTED",
     ariDecision: null,
     reviewReason: null,
+    ariApprovedHours: null,
+    hackatimeHours: null,
     user: { slackId: "U1", ...user },
   };
 }

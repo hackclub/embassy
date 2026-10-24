@@ -45,12 +45,16 @@ export interface ReviewDmContent {
   ariDecision?: string | null;
   note?: string | null;
   dashboardUrl?: string | null;
+  approvedHours?: number | null;
+  recordedHours?: number | null;
 }
 
 export function buildReviewDm(input: ReviewDmContent): SlackMessage {
   const title = input.title.trim() || "Your project";
   const label = reviewStatusLabel(input.status, input.ariDecision);
   const note = (input.note ?? "").trim();
+  const hours = input.approvedHours ?? input.recordedHours;
+  const hoursLine = hours != null ? `, ${Math.round(hours * 10) / 10}h` : "";
 
   const blocks: SlackBlock[] = [
     {
@@ -59,7 +63,7 @@ export function buildReviewDm(input: ReviewDmContent): SlackMessage {
         type: "mrkdwn",
         text:
           "*Your project has been reviewed*\n" +
-          `*${escapeMrkdwn(title)}*, *${label}*`,
+          `*${escapeMrkdwn(title)}*, *${label}*${hoursLine}`,
       },
     },
     {
@@ -67,7 +71,7 @@ export function buildReviewDm(input: ReviewDmContent): SlackMessage {
       text: {
         type: "mrkdwn",
         text: note
-          ? `*Reviewer note*\n${escapeMrkdwn(note).slice(0, SECTION_TEXT_LIMIT - NOTE_RESERVED)}`
+          ? `*Reviewer note*\n> ${escapeMrkdwn(note).slice(0, SECTION_TEXT_LIMIT - NOTE_RESERVED)}`
           : "*Reviewer note*\nThe reviewer didn't leave one. Ask us if you want the detail.",
       },
     },

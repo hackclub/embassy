@@ -18,6 +18,8 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
         status: true,
         ariDecision: true,
         reviewReason: true,
+        ariApprovedHours: true,
+        hackatimeHours: true,
         user: {
           select: {
             slackId: true,
@@ -56,6 +58,8 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
       status: submission.status,
       ariDecision: submission.ariDecision,
       note: submission.reviewReason,
+      approvedHours: submission.ariApprovedHours,
+      recordedHours: submission.hackatimeHours,
       dashboardUrl: `${getBaseUrl()}/me`,
     });
 
