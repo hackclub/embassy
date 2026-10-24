@@ -329,19 +329,60 @@ export async function resendToMeAction(): Promise<RunOutreachBatchResult> {
     run = await prisma.slackOutreachRun.create({ data: { startedByUserId: actor.id } });
   }
 
-  await prisma.slackOutreach.upsert({
+  const row = await prisma.slackOutreach.upsert({
     where: { userId: user.id },
     create: { userId: user.id, runId: run.id },
     update: {
-      status: "QUEUED",
-      attempts: 0,
+      status: "SENDING",
+      attempts: { increment: 1 },
       errorCode: null,
-      lastAttemptAt: null,
+      lastAttemptAt: new Date(),
       clientMsgId: randomUUID(),
+    },
+    select: { id: true, clientMsgId: true },
+  });
+
+  const memberIds = await loadChannelMemberIds(
+    process.env.SLACK_BOT_TOKEN ?? "",
+    process.env.SLACK_UPDATES_CHANNEL_ID,
+  );
+  const outcome = await sendOutreachDm({
+    slackId: user.slackId,
+    outreachId: row.id,
+    clientMsgId: row.clientMsgId,
+    alreadyInChannel: memberIds.has(user.slackId),
+  });
+
+  if (!outcome.ok) {
+    await prisma.slackOutreach.update({
+      where: { id: row.id },
+      data: { status: "FAILED", errorCode: outcome.code },
+    });
+    return { error: `Slack rejected the DM with "${outcome.code}".` };
+  }
+
+  await prisma.slackOutreach.update({
+    where: { id: row.id },
+    data: {
+      status: "SENT",
+      channelId: outcome.channelId,
+      messageTs: outcome.messageTs,
+      sentAt: new Date(),
+      errorCode: null,
     },
   });
 
-  return runSlackOutreachBatchAction({ resume: true });
+  await auditLog({
+    entityType: "SlackOutreach",
+    entityId: row.id,
+    action: "SLACK_OUTREACH_RESENT",
+    actor: actor.id,
+    actorType: "ADMIN",
+    description: "Resent the consent DM to the signed-in admin",
+  });
+
+  revalidatePath("/admin/slack");
+  return { sent: 1, claimed: 1, remaining: await remainingCount() };
 }
 
 export async function requeueSlackOutreachAction(): Promise<RequeueOutreachResult> {
