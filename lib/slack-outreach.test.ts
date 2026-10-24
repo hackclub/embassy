@@ -221,6 +221,7 @@ describe("sendOutreachDm", () => {
   it("forwards alreadyInChannel to the consent message", async () => {
     await sendOutreachDm({
       slackId: "U1",
+      userId: "user_1",
       outreachId: "or_1",
       clientMsgId: "cmid_1",
       alreadyInChannel: true,
@@ -238,6 +239,7 @@ describe("sendOutreachDm", () => {
   it("opens the DM then posts the consent message", async () => {
     const outcome = await sendOutreachDm({
       slackId: "U1",
+      userId: "user_1",
       outreachId: "or_1",
       clientMsgId: "cmid_1",
     });
@@ -266,6 +268,7 @@ describe("sendOutreachDm", () => {
 
     const outcome = await sendOutreachDm({
       slackId: "U1",
+      userId: "user_1",
       outreachId: "or_1",
       clientMsgId: "cmid_1",
     });
@@ -284,6 +287,7 @@ describe("sendOutreachDm", () => {
 
     const outcome = await sendOutreachDm({
       slackId: "U1",
+      userId: "user_1",
       outreachId: "or_1",
       clientMsgId: "cmid_1",
     });
@@ -302,6 +306,7 @@ describe("sendOutreachDm", () => {
 
     const outcome = await sendOutreachDm({
       slackId: "U1",
+      userId: "user_1",
       outreachId: "or_1",
       clientMsgId: "cmid_1",
     });
@@ -319,6 +324,7 @@ describe("sendOutreachDm", () => {
 
     const outcome = await sendOutreachDm({
       slackId: "U1",
+      userId: "user_1",
       outreachId: "or_1",
       clientMsgId: "cmid_1",
     });
@@ -349,6 +355,7 @@ describe("sendOutreachDm", () => {
       expect(
         await sendOutreachDm({
           slackId: "U1",
+          userId: "user_1",
           outreachId: "or_1",
           clientMsgId: "cmid_1",
         }),
@@ -366,6 +373,7 @@ describe("sendOutreachDm", () => {
     expect(
       await sendOutreachDm({
         slackId: "U1",
+        userId: "user_1",
         outreachId: "or_1",
         clientMsgId: "cmid_1",
       }),
@@ -383,6 +391,7 @@ describe("sendOutreachDm", () => {
     expect(
       await sendOutreachDm({
         slackId: "U1",
+        userId: "user_1",
         outreachId: "or_1",
         clientMsgId: "cmid_1",
       }),
@@ -398,6 +407,7 @@ describe("sendOutreachDm", () => {
     expect(
       await sendOutreachDm({
         slackId: "U1",
+        userId: "user_1",
         outreachId: "or_1",
         clientMsgId: "cmid_2",
       }),

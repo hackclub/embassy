@@ -1,5 +1,7 @@
-import type { SlackMessage } from "@/lib/slack";
+import type { SlackBlock, SlackMessage } from "@/lib/slack";
+import { getBaseUrl } from "@/lib/base-url";
 import { createLogger } from "@/lib/logger";
+import { slackConsentToken } from "@/lib/slack-consent-token";
 import {
   listChannelMembers,
   openDm,
@@ -67,7 +69,7 @@ function button(
 
 export function buildConsentDm(
   outreachId: string,
-  options?: { alreadyInChannel?: boolean },
+  options?: { alreadyInChannel?: boolean; manageUrl?: string },
 ): SlackMessage {
   const text = [
     "hey! it's us from embassy :)",
@@ -80,10 +82,14 @@ export function buildConsentDm(
         button(outreachJoinAction, "Join the channel", outreachId, "primary"),
         button(outreachDenyAction, "Stop update DMs", outreachId, "danger"),
       ];
-  return {
-    text,
-    blocks: [section(text), { type: "actions", elements }],
-  };
+  const blocks: SlackBlock[] = [section(text), { type: "actions", elements }];
+  if (options?.manageUrl) {
+    blocks.push({
+      type: "context",
+      elements: [{ type: "mrkdwn", text: `<${options.manageUrl}|Manage update DMs on the website>` }],
+    });
+  }
+  return { text, blocks };
 }
 
 export function buildJoinedDm(outreachId: string): SlackMessage {
@@ -210,6 +216,7 @@ export function nextSpacingMs(
 
 export async function sendOutreachDm(input: {
   slackId: string;
+  userId: string;
   outreachId: string;
   clientMsgId: string;
   alreadyInChannel?: boolean;
@@ -225,6 +232,7 @@ export async function sendOutreachDm(input: {
       channelId,
       buildConsentDm(input.outreachId, {
         alreadyInChannel: input.alreadyInChannel,
+        manageUrl: `${getBaseUrl()}/api/slack/consent?uid=${encodeURIComponent(input.userId)}&token=${encodeURIComponent(slackConsentToken(input.userId))}&action=stop`,
       }),
       input.clientMsgId,
     );

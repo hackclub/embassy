@@ -214,6 +214,7 @@ export async function runSlackOutreachBatchAction(options?: {
 
     const outcome = await sendOutreachDm({
       slackId: user!.slackId!,
+      userId: row.userId,
       outreachId: row.id,
       clientMsgId: row.clientMsgId,
       alreadyInChannel: memberIds.has(user!.slackId!),
@@ -371,6 +372,7 @@ export async function resendToMeAction(): Promise<RunOutreachBatchResult> {
   );
   const outcome = await sendOutreachDm({
     slackId: user.slackId,
+    userId: user.id,
     outreachId: row.id,
     clientMsgId: row.clientMsgId,
     alreadyInChannel: memberIds.has(user.slackId),
