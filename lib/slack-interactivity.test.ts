@@ -61,7 +61,7 @@ function restoreEnv(name: string, value: string | undefined) {
 }
 
 function sign(secret: string, timestamp: string, body: string): string {
-	return "v0=" + createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("base64");
+	return "v0=" + createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("hex");
 }
 
 describe("verifySlackSignature", () => {

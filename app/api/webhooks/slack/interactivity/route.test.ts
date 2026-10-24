@@ -13,7 +13,7 @@ mock.module("@/lib/slack-interactivity", () => ({
       "v0=" +
       createHmac("sha256", input.secret)
         .update(`v0:${input.timestamp}:${input.body}`)
-        .digest("base64");
+        .digest("hex");
     return expected === input.signature;
   },
   parseBlockActions: () => ({
@@ -44,7 +44,7 @@ function restoreEnv(name: string, value: string | undefined) {
 }
 
 function sign(body: string, timestamp: string): string {
-  return "v0=" + createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("base64");
+  return "v0=" + createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("hex");
 }
 
 function request(

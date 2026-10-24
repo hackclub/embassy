@@ -17,7 +17,7 @@ import { setSlackConsent } from "@/lib/services/slack-consent.service";
 
 const interactivityLog = createLogger({ component: "slack-interactivity" });
 const maxClockSkewMs = 5 * 60 * 1000;
-const base64Pattern = /^[A-Za-z0-9+/]+={0,2}$/;
+const hexSignaturePattern = /^v0=[0-9a-f]{64}$/i;
 
 export interface SlackBlockAction {
 	userId: string;
@@ -41,17 +41,12 @@ export function verifySlackSignature(input: {
 	const sentAt = Number(input.timestamp) * 1000;
 	if (!Number.isFinite(sentAt) || Math.abs(now - sentAt) > maxClockSkewMs) return false;
 
-	if (!input.signature.startsWith("v0=")) return false;
+	if (!hexSignaturePattern.test(input.signature)) return false;
 	const provided = input.signature.slice(3);
-	if (!base64Pattern.test(provided)) return false;
-
 	const expected = createHmac("sha256", input.secret)
 		.update(`v0:${input.timestamp}:${input.body}`)
 		.digest();
-	const providedBytes = Buffer.from(provided, "base64");
-	if (providedBytes.length !== expected.length) return false;
-
-	return timingSafeEqual(providedBytes, expected);
+	return timingSafeEqual(Buffer.from(provided, "hex"), expected);
 }
 
 const payloadSchema = z.object({
