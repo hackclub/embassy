@@ -32,6 +32,6 @@ jobs:
       - name: Sync daily Hackatime seconds
         run: bun run hackatime:sync
         env:
-          DATABASE_URL: "postgresql://placeholder:5432/placeholder"
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PII_ENCRYPTION_KEY: ${{ secrets.PII_ENCRYPTION_KEY }}
           YSWS_START_DATE: ${{ vars.YSWS_START_DATE || '2026-10-10' }}
