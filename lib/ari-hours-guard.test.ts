@@ -46,4 +46,58 @@ describe("approvedHoursFrom", () => {
   test("does not itself cap: that is creditsForHours' job, and it logs", () => {
     expect(approvedHoursFrom({ approved_seconds: 3600 * 5000 })).toBe(5000);
   });
+
+  test("subtracts program-added minutes from the approved figure", () => {
+    // 4h approved, 1h program-added → 3h real
+    expect(
+      approvedHoursFrom({
+        approved_minutes: 240,
+        minutes_breakdown: { program: 60 },
+      }),
+    ).toBeCloseTo(3, 4);
+  });
+
+  test("subtracts program-added seconds from the approved figure", () => {
+    expect(
+      approvedHoursFrom({
+        approved_seconds: 14400,
+        seconds_breakdown: { program: 3600 },
+      }),
+    ).toBeCloseTo(3, 4);
+  });
+
+  test("does not subtract when program breakdown is absent or zero", () => {
+    expect(approvedHoursFrom({ approved_hours: 5 })).toBe(5);
+    expect(
+      approvedHoursFrom({
+        approved_hours: 5,
+        minutes_breakdown: { program: 0 },
+      }),
+    ).toBe(5);
+    expect(
+      approvedHoursFrom({
+        approved_hours: 5,
+        minutes_breakdown: { program: null },
+      }),
+    ).toBe(5);
+  });
+
+  test("does not subtract when program breakdown is negative", () => {
+    expect(
+      approvedHoursFrom({
+        approved_hours: 5,
+        minutes_breakdown: { program: -30 },
+      }),
+    ).toBe(5);
+  });
+
+  test("prefers minutes_breakdown.program over seconds_breakdown.program", () => {
+    expect(
+      approvedHoursFrom({
+        approved_minutes: 300,
+        minutes_breakdown: { program: 60 },
+        seconds_breakdown: { program: 3600 },
+      }),
+    ).toBeCloseTo(4, 4);
+  });
 });

@@ -196,11 +196,6 @@ export async function sendSubmissionToAri(
     return fail("An admin must verify this legacy submission's original Hackatime source before sending.");
   }
 
-  const programHours =
-    submission.hackatimeHours && submission.hackatimeHours > 0
-      ? Math.min(1000, Math.round(submission.hackatimeHours * 100) / 100)
-      : undefined;
-
   const journalResult = buildAriJournals(project.journalEntries ?? [], {
     projectId: submission.projectId ?? "",
     userId: submission.userId,
@@ -219,7 +214,6 @@ export async function sendSubmissionToAri(
       name: user.displayName ?? user.email,
       slack_id: user.slackId,
       hackatime_id: submission.hackatimeSourceUid,
-      ...(programHours !== undefined ? { program_hours: programHours } : {}),
     },
     repo_url: project.githubUrl,
     // AriShipInput narrows on track; hardware is the only branch with demo_url.

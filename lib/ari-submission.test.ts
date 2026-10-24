@@ -101,11 +101,11 @@ test("a non-pending submission is never newly sent for review", async () => {
   expect((await sendSubmissionToAri("s1")).ok).toBe(false);
   expect(payload).toBeUndefined();
 });
-test("reviewers receive the program hours Hackatime reported", async () => {
+test("reviewers receive no program_hours because Hackatime time is not program-added time", async () => {
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   const meta = payload?.meta as Record<string, unknown>;
   expect(meta).not.toHaveProperty("lapse_links");
-  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBeUndefined();
 });
 test("a fully journaled ship sends its journals as evidence with zero minutes", async () => {
   row.project.journalEntries = [
@@ -115,7 +115,7 @@ test("a fully journaled ship sends its journals as evidence with zero minutes", 
   const journals = payload?.journals as Array<{ minutes: number }>;
   expect(journals).toHaveLength(1);
   expect(journals[0]?.minutes).toBe(0);
-  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBeUndefined();
 });
 test("a partially journaled ship still sends the full tracked total once", async () => {
   row.project.journalEntries = [
@@ -123,7 +123,7 @@ test("a partially journaled ship still sends the full tracked total once", async
   ];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   expect((payload?.journals as Array<{ minutes: number }>)[0]?.minutes).toBe(0);
-  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBeUndefined();
 });
 test("a fractional-hour total is sent as reported", async () => {
   row.hackatimeHours = 7.21;
@@ -132,13 +132,13 @@ test("a fractional-hour total is sent as reported", async () => {
     { id: "j2", userId: "maker", projectId: "", title: "Polish", content: "Small fixes.", entryDate: new Date("2026-09-11T00:00:00Z"), capturedSeconds: 740 },
   ];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
-  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(7.21);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBeUndefined();
 });
 test("unclaimed tracked time never becomes a journal entry", async () => {
   row.project.unclaimedSeconds = 1800;
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   expect(payload).not.toHaveProperty("journals");
-  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBeUndefined();
 });
 test("journals stay at zero minutes even when unclaimed tracked time exists", async () => {
   row.project.journalEntries = [
@@ -149,7 +149,7 @@ test("journals stay at zero minutes even when unclaimed tracked time exists", as
   const journals = payload?.journals as Array<{ minutes: number }>;
   expect(journals).toHaveLength(1);
   expect(journals[0]?.minutes).toBe(0);
-  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBe(2);
+  expect((payload?.maker as Record<string, unknown>)?.program_hours).toBeUndefined();
 });
 test("a ship withdrawn in Ari is sent fresh, not as a correction", async () => {
   row.ariSubmissionId = "ari-old"; row.ariPhase = "review";

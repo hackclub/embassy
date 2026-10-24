@@ -14,11 +14,40 @@ export function approvedHoursFrom(review: {
   approved_seconds?: number | null;
   approved_minutes?: number | null;
   approved_hours?: number | null;
+  minutes_breakdown?: {
+    hackatime?: number | null;
+    journals?: number | null;
+    lapse?: number | null;
+    program?: number | null;
+  } | null;
+  seconds_breakdown?: {
+    hackatime?: number | null;
+    journals?: number | null;
+    lapse?: number | null;
+    program?: number | null;
+  } | null;
 }): number | undefined {
-  if (review.approved_seconds != null) return review.approved_seconds / 3600;
-  if (review.approved_minutes != null) return review.approved_minutes / 60;
-  if (review.approved_hours != null) return review.approved_hours;
-  return undefined;
+  let hours: number | undefined;
+  if (review.approved_seconds != null) {
+    hours = review.approved_seconds / 3600;
+  } else if (review.approved_minutes != null) {
+    hours = review.approved_minutes / 60;
+  } else if (review.approved_hours != null) {
+    hours = review.approved_hours;
+  } else {
+    return undefined;
+  }
+
+  // Subtract program-added hours (debug time, etc.) that should not count toward the award
+  const programMinutes = review.minutes_breakdown?.program;
+  const programSeconds = review.seconds_breakdown?.program;
+  if (typeof programMinutes === "number" && programMinutes > 0) {
+    hours -= programMinutes / 60;
+  } else if (typeof programSeconds === "number" && programSeconds > 0) {
+    hours -= programSeconds / 3600;
+  }
+
+  return hours;
 }
 
 export function reviewerJustification(review: AriReview): {
