@@ -360,6 +360,14 @@ describe("runSlackOutreachBatchAction", () => {
     expect(updateManyRun).not.toHaveBeenCalled();
   });
 
+  it("returns the claim error instead of throwing", async () => {
+    queryRaw.mockRejectedValueOnce(new Error('type "SlackOutreachStatus" does not exist'));
+    const result = await runSlackOutreachBatchAction();
+    expect(result.error).toContain("Could not claim rows");
+    expect(result.error).toContain("does not exist");
+    expect(sendOutreachDm).not.toHaveBeenCalled();
+  });
+
   it("does not claim anything when the run is already cancelled", async () => {
     runs = [{ ...makeRun("run_1", 1), cancelRequestedAt: new Date() }];
     countOutreach.mockResolvedValueOnce(3);

@@ -135,21 +135,26 @@ export async function runSlackOutreachBatchAction(options?: {
 
   let claimed: ClaimedRow[] = [];
   if (!run.cancelRequestedAt) {
-    claimed = await prisma.$queryRaw<ClaimedRow[]>`
-      UPDATE "SlackOutreach"
-      SET status = 'SENDING'::"SlackOutreachStatus",
-          "lastAttemptAt" = now(),
-          attempts = attempts + 1
-      WHERE id IN (
-        SELECT id FROM "SlackOutreach"
-        WHERE status IN ('QUEUED'::"SlackOutreachStatus", 'FAILED'::"SlackOutreachStatus")
-          AND attempts < 3
-        ORDER BY "createdAt"
-        LIMIT ${batchSize}
-        FOR UPDATE SKIP LOCKED
-      )
-      RETURNING id, "userId", "clientMsgId", attempts
-    `;
+    try {
+      claimed = await prisma.$queryRaw<ClaimedRow[]>`
+        UPDATE "SlackOutreach"
+        SET status = 'SENDING'::"SlackOutreachStatus",
+            "lastAttemptAt" = now(),
+            attempts = attempts + 1
+        WHERE id IN (
+          SELECT id FROM "SlackOutreach"
+          WHERE status IN ('QUEUED'::"SlackOutreachStatus", 'FAILED'::"SlackOutreachStatus")
+            AND attempts < 3
+          ORDER BY "createdAt"
+          LIMIT ${batchSize}
+          FOR UPDATE SKIP LOCKED
+        )
+        RETURNING id, "userId", "clientMsgId", attempts
+      `;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "unknown error";
+      return { error: `Could not claim rows: ${detail.slice(0, 300)}` };
+    }
   }
 
   let sent = 0;

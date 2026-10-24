@@ -111,6 +111,7 @@ export default function SlackOutreachClient({
     setMessage(null);
     stopped.current = false;
     let first = true;
+    let previousRemaining: number | null = null;
     try {
       for (;;) {
         if (stopped.current) break;
@@ -127,6 +128,11 @@ export default function SlackOutreachClient({
         }
         const sent = result.sent ?? 0;
         const remaining = result.remaining ?? 0;
+        if (sent === 0 && previousRemaining === remaining) {
+          setError(`No progress: 0 sent while ${remaining} remain. Check the deployment logs.`);
+          break;
+        }
+        previousRemaining = remaining;
         setMessage(`Sent ${sent} in this batch. ${remaining} left.`);
         router.refresh();
         if (remaining === 0) break;
