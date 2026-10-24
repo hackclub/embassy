@@ -18,7 +18,7 @@ send path built here are reused when the DM becomes automatic at signup.
 
 - DM every user who has a linked Slack ID, once.
 - One primary action: join the updates channel.
-- One opt-out: stop all DMs from the bot, including review results.
+- One opt-out: stop update DMs. Review results are not affected.
 - Never fail a batch because one person is missing, deactivated, or a bot.
 - Be resumable: an interrupted run continues where it stopped, and no one gets a
   second copy.
@@ -37,10 +37,10 @@ send path built here are reused when the DM becomes automatic at signup.
 
 | Decision | Choice |
 | --- | --- |
-| Consent model | Opt-out. `ALLOWED` is the default; `DENIED` stops everything. |
+| Consent model | Opt-out. `ALLOWED` is the default; `DENIED` stops update DMs only. |
 | First contact | One DM to everyone with a Slack ID, sent from an admin page. |
 | Join behavior | Button calls `conversations.invite`. Clicking is consent. |
-| Opt-out scope | One switch: no DMs at all, including review results. |
+| Opt-out scope | One switch: no update DMs. Review results still arrive. |
 | Failure policy | Permanent Slack errors mark the person unreachable and are never retried. |
 | Send driver | Admin page with batched server actions, not an in-request full run. |
 
@@ -111,17 +111,17 @@ Two buttons, no third option.
 > sometimes DM you things worth a look: deadlines, new features, that kind of thing.
 > You can stop DMs any time.
 >
-> **[Join the channel] [Stop DMs from Embassy]**
+> **[Join the channel] [Stop update DMs]**
 
 After a successful join, the original message is replaced with:
 
 > You're in the channel. Updates land there first. DMs stay on unless you stop them.
 >
-> **[Stop DMs from Embassy]**
+> **[Stop update DMs]**
 
 After opting out:
 
-> Done — no more DMs from Embassy, including project review results. Those will show
+> Done, no more update DMs from Embassy. Project review results still arrive.
 > on your dashboard instead.
 >
 > **[Turn DMs back on]**
@@ -259,7 +259,7 @@ This is the failure class the feature exists to survive.
 Honor `Retry-After` on 429, capped at thirty seconds. Every send is wrapped per
 person; an unexpected throw marks that row `FAILED` and the batch continues.
 
-`notifyMakerOfReview` gains a guard: skip when `slackDmConsent = DENIED` or
+`notifyMakerOfReview` sends regardless of `slackDmConsent`; it still skips when
 `slackUnreachableAt` is set, and log the skip. This is a deliberate behavior change
 for people who opt out.
 
@@ -347,7 +347,7 @@ No tests for the admin visual layer.
 4. Switch to the production app and remove the allowlist only when the behaviour is
    verified. Send the rest in batches. Expect roughly a minute per seventy people at
    1.1 s spacing; a five-thousand-person list takes over an hour, which is intended.
-5. Verify a `DENIED` participant no longer receives review DMs.
+5. Verify a `DENIED` participant still receives review DMs.
 
 ## Risks
 

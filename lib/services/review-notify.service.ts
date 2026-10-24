@@ -21,7 +21,6 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
         user: {
           select: {
             slackId: true,
-            slackDmConsent: true,
             slackUnreachableAt: true,
             slackUnreachableReason: true,
           },
@@ -29,7 +28,8 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
       },
     });
     if (!submission) return;
-    if (submission.status !== "ACCEPTED" && submission.status !== "REJECTED") return;
+    if (submission.status !== "ACCEPTED" && submission.status !== "REJECTED")
+      return;
 
     const slackId = submission.user?.slackId?.trim();
     if (!slackId) {
@@ -39,13 +39,12 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
       );
       return;
     }
-    if (submission.user?.slackDmConsent === "DENIED") {
-      notifyLog.info({ submissionId }, "maker opted out of Slack DMs; review DM not sent");
-      return;
-    }
     if (submission.user?.slackUnreachableAt) {
       notifyLog.info(
-        { submissionId, reason: submission.user.slackUnreachableReason ?? "unknown" },
+        {
+          submissionId,
+          reason: submission.user.slackUnreachableReason ?? "unknown",
+        },
         "maker is unreachable on Slack; review DM not sent",
       );
       return;
@@ -83,7 +82,10 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
     });
   } catch (error) {
     notifyLog.error(
-      { submissionId, err: error instanceof Error ? error.message : String(error) },
+      {
+        submissionId,
+        err: error instanceof Error ? error.message : String(error),
+      },
       "review DM to maker threw",
     );
   }

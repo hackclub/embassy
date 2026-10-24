@@ -116,7 +116,9 @@ export default function SlackOutreachClient({
     try {
       for (;;) {
         if (stopped.current) break;
-        const result = await runSlackOutreachBatchAction(first ? { resume: true } : undefined);
+        const result = await runSlackOutreachBatchAction(
+          first ? { resume: true } : undefined,
+        );
         first = false;
         if (stopped.current) break;
         if (result.error) {
@@ -130,7 +132,9 @@ export default function SlackOutreachClient({
         const sent = result.sent ?? 0;
         const remaining = result.remaining ?? 0;
         if (sent === 0 && previousRemaining === remaining) {
-          setError(`No progress: 0 sent while ${remaining} remain. Check the deployment logs.`);
+          setError(
+            `No progress: 0 sent while ${remaining} remain. Check the deployment logs.`,
+          );
           break;
         }
         previousRemaining = remaining;
@@ -160,7 +164,9 @@ export default function SlackOutreachClient({
         setError(result.error);
       } else {
         setMessage(
-          result.sent ? "Sent one DM to your Slack account." : "Nothing was sent; check the counts.",
+          result.sent
+            ? "Sent one DM to your Slack account."
+            : "Nothing was sent; check the counts.",
         );
       }
       router.refresh();
@@ -210,7 +216,7 @@ export default function SlackOutreachClient({
     <div className="space-y-6">
       <PageHeader
         title="Slack DMs"
-        description="One consent DM per person. Opting out stops every bot DM, including review results."
+        description="One consent DM per person. Opting out stops update DMs. Review results still arrive."
       />
 
       {!enabled ? (
@@ -218,8 +224,8 @@ export default function SlackOutreachClient({
           <CardHeader>
             <CardTitle>Off</CardTitle>
             <CardDescription>
-              Set FEATURE_SLACK_OUTREACH=true, SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET and
-              SLACK_UPDATES_CHANNEL_ID to enable.
+              Set FEATURE_SLACK_OUTREACH=true, SLACK_BOT_TOKEN,
+              SLACK_SIGNING_SECRET and SLACK_UPDATES_CHANNEL_ID to enable.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -236,7 +242,9 @@ export default function SlackOutreachClient({
             <Card>
               <CardHeader>
                 <CardTitle>Audience</CardTitle>
-                <CardDescription>{counts.eligible} people can be queued.</CardDescription>
+                <CardDescription>
+                  {counts.eligible} people can be queued.
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <Row label="Updates allowed" value={counts.allowed} />
@@ -254,7 +262,8 @@ export default function SlackOutreachClient({
               <CardHeader>
                 <CardTitle>Send</CardTitle>
                 <CardDescription>
-                  Batches of 15, about one per second. Closing this tab pauses the run.
+                  Batches of 15, about one per second. Closing this tab pauses
+                  the run.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -263,7 +272,8 @@ export default function SlackOutreachClient({
                 </p>
                 {latestRun && (
                   <p className="text-muted-foreground text-xs">
-                    Last run: {latestRun.status.toLowerCase()} · {latestRun.createdAtLabel}
+                    Last run: {latestRun.status.toLowerCase()} ·{" "}
+                    {latestRun.createdAtLabel}
                   </p>
                 )}
                 {error && (
@@ -282,13 +292,27 @@ export default function SlackOutreachClient({
                         : `Retry failed or stalled (${counts.retryable})`}
                     </Button>
                   )}
-                  <Button onClick={resendToMe} disabled={busy} variant="outline">
+                  <Button
+                    onClick={resendToMe}
+                    disabled={busy}
+                    variant="outline"
+                  >
                     {mode === "resend" ? "Sending…" : "Resend to me"}
                   </Button>
-                  <Button onClick={sendBatches} disabled={busy} variant="secondary">
-                    {mode === "send" ? "Sending…" : `Send next batch (${nextBatch})`}
+                  <Button
+                    onClick={sendBatches}
+                    disabled={busy}
+                    variant="secondary"
+                  >
+                    {mode === "send"
+                      ? "Sending…"
+                      : `Send next batch (${nextBatch})`}
                   </Button>
-                  <Button onClick={stop} disabled={mode !== "send"} variant="outline">
+                  <Button
+                    onClick={stop}
+                    disabled={mode !== "send"}
+                    variant="outline"
+                  >
                     Stop
                   </Button>
                 </div>
@@ -308,7 +332,7 @@ export default function SlackOutreachClient({
               <div className="flex gap-2">
                 <Button disabled>Join the channel</Button>
                 <Button disabled variant="destructive">
-                  Stop DMs from Embassy
+                  Stop update DMs
                 </Button>
               </div>
             </CardContent>

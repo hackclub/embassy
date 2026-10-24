@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Consent model: `ALLOWED` by default; `DENIED` stops all DMs, including review results.
-- Two buttons only: `Join the channel` then `Stop DMs from Embassy`.
+- Two buttons only: `Join the channel` then `Stop update DMs`.
 - Outside production, an empty `SLACK_OUTREACH_ALLOWED_SLACK_IDS` sends nothing. During development the allowlist holds only the developer's Slack ID, in the untracked `.env`.
 - Never commit Slack user IDs, channel IDs, or the developer's ID. `.env.example` holds empty strings.
 - Tests mock every Slack call. No test reads a real bot token or touches `slack.com`.
@@ -507,7 +507,7 @@ describe("consent DM", () => {
     ]);
     expect(elements.map((element) => (element.text as { text: string }).text)).toEqual([
       "Join the channel",
-      "Stop DMs from Embassy",
+      "Stop update DMs",
     ]);
     expect(elements.every((element) => element.value === "outreach_1")).toBe(true);
   });
@@ -643,7 +643,7 @@ export function buildConsentDm(outreachId: string): SlackMessage {
         type: "actions",
         elements: [
           button(outreachJoinAction, "Join the channel", outreachId, "primary"),
-          button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger"),
+          button(outreachDenyAction, "Stop update DMs", outreachId, "danger"),
         ],
       },
     ],
@@ -659,7 +659,7 @@ export function buildJoinedDm(outreachId: string): SlackMessage {
       section(text),
       {
         type: "actions",
-        elements: [button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger")],
+        elements: [button(outreachDenyAction, "Stop update DMs", outreachId, "danger")],
       },
     ],
   };
@@ -673,7 +673,7 @@ export function buildJoinFailedDm(joinUrl: string, outreachId: string): SlackMes
       section(text),
       {
         type: "actions",
-        elements: [button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger")],
+        elements: [button(outreachDenyAction, "Stop update DMs", outreachId, "danger")],
       },
     ],
   };
@@ -702,7 +702,7 @@ export function buildAllowedDm(outreachId: string): SlackMessage {
       section(text),
       {
         type: "actions",
-        elements: [button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger")],
+        elements: [button(outreachDenyAction, "Stop update DMs", outreachId, "danger")],
       },
     ],
   };
@@ -2168,7 +2168,7 @@ export default function SlackOutreachClient({
               <div className="flex gap-2">
                 <Button disabled>Join the channel</Button>
                 <Button disabled variant="destructive">
-                  Stop DMs from Embassy
+                  Stop update DMs
                 </Button>
               </div>
             </CardContent>
@@ -2405,7 +2405,7 @@ Expected: success. `FEATURE_SLACK_OUTREACH` stays off in the build environment, 
 2. Start `bun run dev` and open `/admin/slack` as an admin.
 3. Queue DMs. Confirm the queued count equals the allowlisted reachable users, not the whole table.
 4. Send one batch. Only your DM arrives.
-5. Click `Stop DMs from Embassy`, confirm the database shows `DENIED` and the message is replaced with `Turn DMs back on`.
+5. Click `Stop update DMs`, confirm the database shows `DENIED` and the message is replaced with `Turn DMs back on`.
 6. Click `Turn DMs back on`, confirm `ALLOWED`.
 7. For the join button, confirm either the invite or the fallback link appears.
 8. Set `SLACK_OUTREACH_ALLOWED_SLACK_IDS=""`, queue remains, send: every row becomes `SKIPPED` with `not_allowlisted`, and no Slack call is made.

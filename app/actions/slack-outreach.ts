@@ -48,7 +48,10 @@ export type RequeueOutreachResult = {
 
 async function remainingCount(): Promise<number> {
   return prisma.slackOutreach.count({
-    where: { status: { in: ["QUEUED", "FAILED"] }, attempts: { lt: maxAttempts } },
+    where: {
+      status: { in: ["QUEUED", "FAILED"] },
+      attempts: { lt: maxAttempts },
+    },
   });
 }
 
@@ -236,13 +239,20 @@ export async function runSlackOutreachBatchAction(options?: {
       });
       await prisma.user.update({
         where: { id: row.userId },
-        data: { slackUnreachableAt: new Date(), slackUnreachableReason: outcome.code },
+        data: {
+          slackUnreachableAt: new Date(),
+          slackUnreachableReason: outcome.code,
+        },
       });
       unreachable += 1;
     } else if (outcome.failureClass === "config") {
       await prisma.slackOutreach.update({
         where: { id: row.id },
-        data: { status: "QUEUED", errorCode: outcome.code, attempts: { decrement: 1 } },
+        data: {
+          status: "QUEUED",
+          errorCode: outcome.code,
+          attempts: { decrement: 1 },
+        },
       });
       configError = outcome.code;
       break;
@@ -262,7 +272,9 @@ export async function runSlackOutreachBatchAction(options?: {
     await sleep(nextSpacingMs(outcome, sendSpacingMs));
   }
 
-  const unhandled = claimed.filter((row) => !handled.has(row.id)).map((row) => row.id);
+  const unhandled = claimed
+    .filter((row) => !handled.has(row.id))
+    .map((row) => row.id);
   if (unhandled.length > 0) {
     await prisma.slackOutreach.updateMany({
       where: { id: { in: unhandled } },
@@ -306,7 +318,14 @@ export async function runSlackOutreachBatchAction(options?: {
     };
   }
 
-  return { sent, claimed: claimed.length, failed, unreachable, skipped, remaining };
+  return {
+    sent,
+    claimed: claimed.length,
+    failed,
+    unreachable,
+    skipped,
+    remaining,
+  };
 }
 
 export async function resendToMeAction(): Promise<RunOutreachBatchResult> {
@@ -318,15 +337,19 @@ export async function resendToMeAction(): Promise<RunOutreachBatchResult> {
     select: { id: true, slackId: true, slackDmConsent: true },
   });
   if (!user?.slackId) return { error: "Your account has no Slack ID." };
-  if (user.slackDmConsent !== "ALLOWED") return { error: "Your DMs are turned off." };
-  if (!outreachAllowed(user.slackId)) return { error: "Your Slack ID is not on the allowlist." };
+  if (user.slackDmConsent !== "ALLOWED")
+    return { error: "Your DMs are turned off." };
+  if (!outreachAllowed(user.slackId))
+    return { error: "Your Slack ID is not on the allowlist." };
 
   let run = await prisma.slackOutreachRun.findFirst({
     where: { status: "RUNNING" },
     orderBy: { createdAt: "desc" },
   });
   if (!run) {
-    run = await prisma.slackOutreachRun.create({ data: { startedByUserId: actor.id } });
+    run = await prisma.slackOutreachRun.create({
+      data: { startedByUserId: actor.id },
+    });
   }
 
   const row = await prisma.slackOutreach.upsert({
@@ -448,7 +471,9 @@ export async function requeueSlackOutreachAction(): Promise<RequeueOutreachResul
   return { requeued: ids.length };
 }
 
-export async function cancelSlackOutreachAction(): Promise<{ ok: true } | { error: string }> {
+export async function cancelSlackOutreachAction(): Promise<
+  { ok: true } | { error: string }
+> {
   const actor = await requireRole("ADMIN");
 
   const run = await prisma.slackOutreachRun.findFirst({

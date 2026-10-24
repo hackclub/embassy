@@ -75,10 +75,10 @@ export function buildConsentDm(
     "we'll keep it to things worth sharing, promise. and if you'd rather not get dms, you can always opt out anytime!",
   ].join("\n\n");
   const elements = options?.alreadyInChannel
-    ? [button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger")]
+    ? [button(outreachDenyAction, "Stop update DMs", outreachId, "danger")]
     : [
         button(outreachJoinAction, "Join the channel", outreachId, "primary"),
-        button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger"),
+        button(outreachDenyAction, "Stop update DMs", outreachId, "danger"),
       ];
   return {
     text,
@@ -95,23 +95,30 @@ export function buildJoinedDm(outreachId: string): SlackMessage {
       section(text),
       {
         type: "actions",
-        elements: [button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger")],
+        elements: [
+          button(outreachDenyAction, "Stop update DMs", outreachId, "danger"),
+        ],
       },
     ],
   };
 }
 
-export function buildJoinFailedDm(joinUrl: string, outreachId: string): SlackMessage {
+export function buildJoinFailedDm(
+  joinUrl: string,
+  outreachId: string,
+): SlackMessage {
   const text = joinUrl
     ? `I couldn't add you to the channel automatically. <${joinUrl}|Join it here> instead.`
-    : "I couldn't add you to the channel automatically — the channel isn't set up yet. Your DM setting is unchanged.";
+    : "I couldn't add you to the channel automatically, the channel isn't set up yet. Your DM setting is unchanged.";
   return {
     text,
     blocks: [
       section(text),
       {
         type: "actions",
-        elements: [button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger")],
+        elements: [
+          button(outreachDenyAction, "Stop update DMs", outreachId, "danger"),
+        ],
       },
     ],
   };
@@ -119,28 +126,37 @@ export function buildJoinFailedDm(joinUrl: string, outreachId: string): SlackMes
 
 export function buildDeniedDm(outreachId: string): SlackMessage {
   const text =
-    "Done — no more DMs from Embassy, including project review results. Those will show on your dashboard instead.";
+    "Done, no more update DMs from Embassy. Project review results still arrive here. You can turn updates back on any time.";
   return {
     text,
     blocks: [
       section(text),
       {
         type: "actions",
-        elements: [button(outreachAllowAction, "Turn DMs back on", outreachId, "primary")],
+        elements: [
+          button(
+            outreachAllowAction,
+            "Turn DMs back on",
+            outreachId,
+            "primary",
+          ),
+        ],
       },
     ],
   };
 }
 
 export function buildAllowedDm(outreachId: string): SlackMessage {
-  const text = "Okay — DMs are back on. You can stop them again any time.";
+  const text = "Okay, updates are back on. You can stop them again any time.";
   return {
     text,
     blocks: [
       section(text),
       {
         type: "actions",
-        elements: [button(outreachDenyAction, "Stop DMs from Embassy", outreachId, "danger")],
+        elements: [
+          button(outreachDenyAction, "Stop update DMs", outreachId, "danger"),
+        ],
       },
     ],
   };
@@ -168,11 +184,26 @@ export async function loadChannelMemberIds(
 export type SlackSendOutcome =
   | { ok: true; channelId: string; messageTs: string }
   | { ok: false; failureClass: "permanent" | "config"; code: string }
-  | { ok: false; failureClass: "transient"; code: string; retryAfterSeconds?: number };
+  | {
+      ok: false;
+      failureClass: "transient";
+      code: string;
+      retryAfterSeconds?: number;
+    };
 
-export function nextSpacingMs(outcome: SlackSendOutcome, sendSpacingMs: number): number {
-  if (!outcome.ok && outcome.failureClass === "transient" && outcome.retryAfterSeconds) {
-    return Math.min(Math.max(outcome.retryAfterSeconds * 1000, sendSpacingMs), 30000);
+export function nextSpacingMs(
+  outcome: SlackSendOutcome,
+  sendSpacingMs: number,
+): number {
+  if (
+    !outcome.ok &&
+    outcome.failureClass === "transient" &&
+    outcome.retryAfterSeconds
+  ) {
+    return Math.min(
+      Math.max(outcome.retryAfterSeconds * 1000, sendSpacingMs),
+      30000,
+    );
   }
   return sendSpacingMs;
 }
@@ -192,7 +223,9 @@ export async function sendOutreachDm(input: {
     const messageTs = await postDm(
       token,
       channelId,
-      buildConsentDm(input.outreachId, { alreadyInChannel: input.alreadyInChannel }),
+      buildConsentDm(input.outreachId, {
+        alreadyInChannel: input.alreadyInChannel,
+      }),
       input.clientMsgId,
     );
     return { ok: true, channelId, messageTs };

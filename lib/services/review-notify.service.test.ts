@@ -13,7 +13,8 @@ mock.module("@/lib/slack", () => ({
 }));
 mock.module("@/lib/audit", () => ({ auditLogSafe }));
 
-const { notifyMakerOfReview } = await import("@/lib/services/review-notify.service");
+const { notifyMakerOfReview } =
+  await import("@/lib/services/review-notify.service");
 
 function submission(user: Record<string, unknown>) {
   return {
@@ -33,15 +34,19 @@ describe("notifyMakerOfReview consent", () => {
   });
 
   it("sends when consent is allowed", async () => {
-    findUnique.mockImplementation(async () => submission({ slackDmConsent: "ALLOWED" }));
+    findUnique.mockImplementation(async () =>
+      submission({ slackDmConsent: "ALLOWED" }),
+    );
     await notifyMakerOfReview("sub_1");
     expect(sendReviewDm).toHaveBeenCalled();
   });
 
-  it("skips when consent is denied", async () => {
-    findUnique.mockImplementation(async () => submission({ slackDmConsent: "DENIED" }));
+  it("still sends when updates are turned off", async () => {
+    findUnique.mockImplementation(async () =>
+      submission({ slackDmConsent: "DENIED" }),
+    );
     await notifyMakerOfReview("sub_1");
-    expect(sendReviewDm).not.toHaveBeenCalled();
+    expect(sendReviewDm).toHaveBeenCalled();
   });
 
   it("skips when the person is unreachable", async () => {

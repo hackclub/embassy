@@ -71,7 +71,11 @@ function firstPost(): PostedMessage {
   return call;
 }
 
-function slackError(method: string, code: string, retryAfterSeconds: number | null = null): Error {
+function slackError(
+  method: string,
+  code: string,
+  retryAfterSeconds: number | null = null,
+): Error {
   return new realSlackApi.SlackApiError(method, code, 200, retryAfterSeconds);
 }
 
@@ -101,18 +105,24 @@ describe("consent DM", () => {
       outreachJoinAction,
       outreachDenyAction,
     ]);
-    expect(elements.map((element) => (element.text as { text: string }).text)).toEqual([
-      "Join the channel",
-      "Stop DMs from Embassy",
-    ]);
-    expect(elements.every((element) => element.value === "outreach_1")).toBe(true);
+    expect(
+      elements.map((element) => (element.text as { text: string }).text),
+    ).toEqual(["Join the channel", "Stop update DMs"]);
+    expect(elements.every((element) => element.value === "outreach_1")).toBe(
+      true,
+    );
   });
 
   it("drops the join button for people already in the channel", () => {
     const message = buildConsentDm("outreach_1", { alreadyInChannel: true });
     const actions = message.blocks.find((block) => block.type === "actions");
-    const elements = actions?.elements as Array<{ action_id: string; value: string }>;
-    expect(elements.map((element) => element.action_id)).toEqual([outreachDenyAction]);
+    const elements = actions?.elements as Array<{
+      action_id: string;
+      value: string;
+    }>;
+    expect(elements.map((element) => element.action_id)).toEqual([
+      outreachDenyAction,
+    ]);
     expect(elements[0]?.value).toBe("outreach_1");
   });
 
@@ -127,18 +137,26 @@ describe("consent DM", () => {
   });
 
   it("keeps an opt-out button with the outreach id after joining", () => {
-    const actions = buildJoinedDm("or_1").blocks.find((block) => block.type === "actions");
+    const actions = buildJoinedDm("or_1").blocks.find(
+      (block) => block.type === "actions",
+    );
     const element = (
-      actions?.elements as Array<{ action_id: string; value: string }> | undefined
+      actions?.elements as
+        Array<{ action_id: string; value: string }> | undefined
     )?.[0];
     expect(element?.action_id).toBe(outreachDenyAction);
     expect(element?.value).toBe("or_1");
   });
 
   it("offers the channel link when an invite fails", () => {
-    const message = buildJoinFailedDm("https://slack.com/app_redirect?channel=C123", "or_1");
+    const message = buildJoinFailedDm(
+      "https://slack.com/app_redirect?channel=C123",
+      "or_1",
+    );
     expect(message.blocks[0]?.text).toMatchObject({
-      text: expect.stringContaining("https://slack.com/app_redirect?channel=C123"),
+      text: expect.stringContaining(
+        "https://slack.com/app_redirect?channel=C123",
+      ),
     });
   });
 
@@ -149,7 +167,7 @@ describe("consent DM", () => {
     expect(message.text).not.toContain("|");
   });
 
-  it("explains that opting out also stops review DMs", () => {
+  it("explains that opting out leaves review DMs alone", () => {
     expect(buildDeniedDm("or_1").text).toContain("review results");
     expect(buildAllowedDm("or_1").text).toContain("back on");
   });
@@ -208,9 +226,13 @@ describe("sendOutreachDm", () => {
       alreadyInChannel: true,
     });
 
-    const actions = firstPost().message.blocks.find((block) => block.type === "actions");
+    const actions = firstPost().message.blocks.find(
+      (block) => block.type === "actions",
+    );
     const elements = actions?.elements as Array<{ action_id: string }>;
-    expect(elements.map((element) => element.action_id)).toEqual([outreachDenyAction]);
+    expect(elements.map((element) => element.action_id)).toEqual([
+      outreachDenyAction,
+    ]);
   });
 
   it("opens the DM then posts the consent message", async () => {
@@ -232,7 +254,9 @@ describe("sendOutreachDm", () => {
     expect(call.token).toBe("test-token");
     expect(call.channelId).toBe("D123");
     expect(call.clientMsgId).toBe("cmid_1");
-    const actions = call.message.blocks.find((block) => block.type === "actions");
+    const actions = call.message.blocks.find(
+      (block) => block.type === "actions",
+    );
     const elements = actions?.elements as Array<{ value: string }>;
     expect(elements.map((element) => element.value)).toEqual(["or_1", "or_1"]);
   });
@@ -246,7 +270,11 @@ describe("sendOutreachDm", () => {
       clientMsgId: "cmid_1",
     });
 
-    expect(outcome).toEqual({ ok: false, failureClass: "config", code: "slack_disabled" });
+    expect(outcome).toEqual({
+      ok: false,
+      failureClass: "config",
+      code: "slack_disabled",
+    });
     expect(opened).toEqual([]);
     expect(posted).toEqual([]);
   });
@@ -260,7 +288,11 @@ describe("sendOutreachDm", () => {
       clientMsgId: "cmid_1",
     });
 
-    expect(outcome).toEqual({ ok: false, failureClass: "config", code: "slack_disabled" });
+    expect(outcome).toEqual({
+      ok: false,
+      failureClass: "config",
+      code: "slack_disabled",
+    });
     expect(opened).toEqual([]);
     expect(posted).toEqual([]);
   });
@@ -274,7 +306,11 @@ describe("sendOutreachDm", () => {
       clientMsgId: "cmid_1",
     });
 
-    expect(outcome).toEqual({ ok: false, failureClass: "config", code: "no_channel" });
+    expect(outcome).toEqual({
+      ok: false,
+      failureClass: "config",
+      code: "no_channel",
+    });
     expect(posted).toEqual([]);
   });
 
@@ -311,7 +347,11 @@ describe("sendOutreachDm", () => {
     for (const testCase of cases) {
       postError = testCase.error;
       expect(
-        await sendOutreachDm({ slackId: "U1", outreachId: "or_1", clientMsgId: "cmid_1" }),
+        await sendOutreachDm({
+          slackId: "U1",
+          outreachId: "or_1",
+          clientMsgId: "cmid_1",
+        }),
       ).toEqual({
         ok: false,
         failureClass: testCase.failureClass,
@@ -324,7 +364,11 @@ describe("sendOutreachDm", () => {
     postError = slackError("chat.postMessage", "ratelimited", 7);
 
     expect(
-      await sendOutreachDm({ slackId: "U1", outreachId: "or_1", clientMsgId: "cmid_1" }),
+      await sendOutreachDm({
+        slackId: "U1",
+        outreachId: "or_1",
+        clientMsgId: "cmid_1",
+      }),
     ).toEqual({
       ok: false,
       failureClass: "transient",
@@ -337,30 +381,52 @@ describe("sendOutreachDm", () => {
     openError = slackError("conversations.open", "request_timeout");
 
     expect(
-      await sendOutreachDm({ slackId: "U1", outreachId: "or_1", clientMsgId: "cmid_1" }),
-    ).toEqual({ ok: false, failureClass: "transient", code: "request_timeout" });
+      await sendOutreachDm({
+        slackId: "U1",
+        outreachId: "or_1",
+        clientMsgId: "cmid_1",
+      }),
+    ).toEqual({
+      ok: false,
+      failureClass: "transient",
+      code: "request_timeout",
+    });
 
     openError = null;
     postError = new Error("socket hang up");
 
     expect(
-      await sendOutreachDm({ slackId: "U1", outreachId: "or_1", clientMsgId: "cmid_2" }),
+      await sendOutreachDm({
+        slackId: "U1",
+        outreachId: "or_1",
+        clientMsgId: "cmid_2",
+      }),
     ).toEqual({ ok: false, failureClass: "transient", code: "network_error" });
   });
 });
 
 describe("nextSpacingMs", () => {
   it("keeps the normal spacing for success and permanent failures", () => {
-    expect(nextSpacingMs({ ok: true, channelId: "D1", messageTs: "1.0" }, 1100)).toBe(1100);
     expect(
-      nextSpacingMs({ ok: false, failureClass: "permanent", code: "user_not_found" }, 1100),
+      nextSpacingMs({ ok: true, channelId: "D1", messageTs: "1.0" }, 1100),
+    ).toBe(1100);
+    expect(
+      nextSpacingMs(
+        { ok: false, failureClass: "permanent", code: "user_not_found" },
+        1100,
+      ),
     ).toBe(1100);
   });
 
   it("waits for Retry-After when it is longer than the normal spacing", () => {
     expect(
       nextSpacingMs(
-        { ok: false, failureClass: "transient", code: "ratelimited", retryAfterSeconds: 5 },
+        {
+          ok: false,
+          failureClass: "transient",
+          code: "ratelimited",
+          retryAfterSeconds: 5,
+        },
         1100,
       ),
     ).toBe(5000);
@@ -369,7 +435,12 @@ describe("nextSpacingMs", () => {
   it("never waits less than the normal spacing", () => {
     expect(
       nextSpacingMs(
-        { ok: false, failureClass: "transient", code: "ratelimited", retryAfterSeconds: 1 },
+        {
+          ok: false,
+          failureClass: "transient",
+          code: "ratelimited",
+          retryAfterSeconds: 1,
+        },
         1100,
       ),
     ).toBe(1100);
@@ -378,7 +449,12 @@ describe("nextSpacingMs", () => {
   it("caps the wait at thirty seconds", () => {
     expect(
       nextSpacingMs(
-        { ok: false, failureClass: "transient", code: "ratelimited", retryAfterSeconds: 120 },
+        {
+          ok: false,
+          failureClass: "transient",
+          code: "ratelimited",
+          retryAfterSeconds: 120,
+        },
         1100,
       ),
     ).toBe(30000);
