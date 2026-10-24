@@ -4,6 +4,7 @@ import {
   buildConsentDm,
   isSlackOutreachEnabled,
   outreachAllowlist,
+  outreachAllowed,
 } from "@/lib/slack-outreach";
 import SlackOutreachClient from "./SlackOutreachClient";
 
@@ -40,14 +41,25 @@ export default async function AdminSlackPage() {
           slackUnreachableAt: null,
         },
       }),
-      prisma.slackOutreach.count({
-        where: {
-          OR: [
-            { status: { in: ["FAILED", "SKIPPED"] } },
-            { status: "QUEUED", attempts: { gte: 3 } },
-          ],
-        },
-      }),
+      prisma.slackOutreach
+        .findMany({
+          where: {
+            OR: [
+              { status: { in: ["FAILED", "SKIPPED"] } },
+              { status: "QUEUED", attempts: { gte: 3 } },
+            ],
+          },
+          select: { user: { select: { slackId: true, slackDmConsent: true } } },
+        })
+        .then(
+          (rows) =>
+            rows.filter(
+              (row) =>
+                row.user.slackId &&
+                row.user.slackDmConsent === "ALLOWED" &&
+                outreachAllowed(row.user.slackId),
+            ).length,
+        ),
       prisma.user.groupBy({
         by: ["slackDmConsent"],
         _count: { _all: true },

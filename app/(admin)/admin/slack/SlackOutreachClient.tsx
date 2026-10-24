@@ -16,6 +16,7 @@ import {
   cancelSlackOutreachAction,
   queueSlackOutreachAction,
   requeueSlackOutreachAction,
+  resendToMeAction,
   runSlackOutreachBatchAction,
 } from "@/app/actions/slack-outreach";
 
@@ -40,7 +41,7 @@ type Props = {
   latestRun: { status: string; createdAtLabel: string } | null;
 };
 
-type Mode = "idle" | "queue" | "requeue" | "send";
+type Mode = "idle" | "queue" | "requeue" | "resend" | "send";
 
 export default function SlackOutreachClient({
   enabled,
@@ -144,6 +145,27 @@ export default function SlackOutreachClient({
       }
     } catch {
       setError("The batch request failed. Try again.");
+    } finally {
+      setMode("idle");
+    }
+  }
+
+  async function resendToMe() {
+    setMode("resend");
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await resendToMeAction();
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setMessage(
+          result.sent ? "Sent one DM to your Slack account." : "Nothing was sent; check the counts.",
+        );
+      }
+      router.refresh();
+    } catch {
+      setError("The resend request failed. Try again.");
     } finally {
       setMode("idle");
     }
@@ -260,6 +282,9 @@ export default function SlackOutreachClient({
                         : `Retry failed or stalled (${counts.retryable})`}
                     </Button>
                   )}
+                  <Button onClick={resendToMe} disabled={busy} variant="outline">
+                    {mode === "resend" ? "Sending…" : "Resend to me"}
+                  </Button>
                   <Button onClick={sendBatches} disabled={busy} variant="secondary">
                     {mode === "send" ? "Sending…" : `Send next batch (${nextBatch})`}
                   </Button>
