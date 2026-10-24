@@ -57,7 +57,7 @@ function request(
     method: "POST",
     headers: {
       "content-type": contentType,
-      "x-slack-timestamp": timestamp,
+      "x-slack-request-timestamp": timestamp,
       "x-slack-signature": signature,
     },
     body,
@@ -98,6 +98,24 @@ describe("slack interactivity route", () => {
     const body = "payload=%7B%7D";
     const timestamp = String(Math.floor(Date.now() / 1000));
     const response = await POST(request(body, timestamp, "v0=deadbeef"));
+    expect(response.status).toBe(401);
+    expect(handleBlockAction).not.toHaveBeenCalled();
+  });
+
+  it("requires Slack's X-Slack-Request-Timestamp header", async () => {
+    const body = "payload=%7B%7D";
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const response = await POST(
+      new Request("http://localhost/api/webhooks/slack/interactivity", {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          "x-slack-timestamp": timestamp,
+          "x-slack-signature": sign(body, timestamp),
+        },
+        body,
+      }),
+    );
     expect(response.status).toBe(401);
     expect(handleBlockAction).not.toHaveBeenCalled();
   });

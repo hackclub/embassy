@@ -43,10 +43,14 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const body = new TextDecoder().decode(raw);
-  const timestamp = request.headers.get("x-slack-timestamp") ?? "";
+  const timestamp = request.headers.get("x-slack-request-timestamp") ?? "";
   const signature = request.headers.get("x-slack-signature") ?? "";
 
   if (!verifySlackSignature({ secret, timestamp, signature, body })) {
+    interactivityLog.warn(
+      { hasTimestamp: timestamp.length > 0, hasSignature: signature.length > 0 },
+      "rejected a Slack request with an invalid signature",
+    );
     return new Response(null, { status: 401 });
   }
 
