@@ -63,13 +63,31 @@ export async function saveJournalWithTime(
   input: JournalSaveInput,
 ): Promise<JournalSaveResult> {
   const project = await prisma.project.findFirst({
-    where: { id: input.projectId, userId },
-    select: { id: true, hackatimeProjects: true },
+    where: {
+      id: input.projectId,
+      OR: [{ userId }, { members: { some: { userId } } }],
+    },
+    select: {
+      id: true,
+      userId: true,
+      hackatimeProjects: true,
+      hackatimeClaims: { where: { userId }, select: { name: true } },
+    },
   });
   if (!project) throw new SubmissionAccountingError("Project not found.");
 
-  const read: TotalRead = project.hackatimeProjects.length > 0
-    ? await readProjectTotal(userId, project.hackatimeProjects)
+  // each member's hours come from their own linked projects, so a collaborator's
+  // time is theirs alone; only the owner falls back to the legacy project array
+  const ownClaims = project.hackatimeClaims?.map((c) => c.name) ?? [];
+  const hackatimeProjects =
+    ownClaims.length > 0
+      ? ownClaims
+      : project.userId === userId
+        ? project.hackatimeProjects
+        : [];
+
+  const read: TotalRead = hackatimeProjects.length > 0
+    ? await readProjectTotal(userId, hackatimeProjects)
     : { kind: "unavailable" };
 
   return prisma.$transaction(
@@ -91,7 +109,7 @@ export async function saveJournalWithTime(
       let capturedSeconds: number | null = null;
       let claimStatus: JournalClaimStatus;
       let missingProjects: string[] = [];
-      if (project.hackatimeProjects.length === 0) {
+      if (hackatimeProjects.length === 0) {
         claimStatus = "no-project";
       } else if (read.kind === "unlinked") {
         claimStatus = "unlinked";
@@ -171,11 +189,24 @@ export async function sweepUnclaimedSeconds(
 ): Promise<number> {
   const project = await prisma.project.findFirst({
     where: { id: projectId, userId },
-    select: { hackatimeProjects: true },
+    select: {
+      userId: true,
+      hackatimeProjects: true,
+      hackatimeClaims: { where: { userId }, select: { name: true } },
+    },
   });
-  if (!project || project.hackatimeProjects.length === 0) return 0;
+  const ownClaims = project?.hackatimeClaims?.map((c) => c.name) ?? [];
+  const projects =
+    project == null
+      ? []
+      : ownClaims.length > 0
+        ? ownClaims
+        : project.userId === userId
+          ? project.hackatimeProjects
+          : [];
+  if (projects.length === 0) return 0;
 
-  const read = await readProjectTotal(userId, project.hackatimeProjects);
+  const read = await readProjectTotal(userId, projects);
   if (read.kind !== "ok" || read.missing.length > 0) return 0;
 
   const alreadyClaimed = await claimedSecondsForProject(userId, projectId);

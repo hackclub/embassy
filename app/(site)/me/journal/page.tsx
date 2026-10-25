@@ -34,7 +34,9 @@ export default async function JournalPage() {
       },
     }),
     prisma.project.findMany({
-      where: { userId: user.id },
+      where: {
+        OR: [{ userId: user.id }, { members: { some: { userId: user.id } } }],
+      },
       orderBy: { updatedAt: "desc" },
       select: {
         id: true,
