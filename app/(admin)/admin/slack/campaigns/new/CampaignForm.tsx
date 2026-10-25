@@ -18,6 +18,7 @@ import {
   CAMPAIGN_MESSAGE_MAX_LENGTH,
   CAMPAIGN_VARIABLES,
   SEGMENT_DESCRIPTIONS,
+  SEGMENT_LABELS,
   campaignMessageProblems,
   renderCampaignMessage,
 } from "@/lib/slack-campaigns";
@@ -135,8 +136,8 @@ export default function CampaignForm({
           <CardHeader>
             <CardTitle>Audience</CardTitle>
             <CardDescription>
-              Pick who this message reaches. Segments never overlap, and opted
-              out or unreachable users are excluded automatically.
+              Pick who this message reaches. Everyone is all segments combined;
+              opted out or unreachable users are excluded automatically.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -153,7 +154,8 @@ export default function CampaignForm({
               >
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">
-                    {option.segment.replaceAll("_", " ")}
+                    {SEGMENT_LABELS[option.segment] ??
+                      option.segment.replaceAll("_", " ")}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {SEGMENT_DESCRIPTIONS[option.segment] ?? ""}

@@ -7,7 +7,14 @@ import {
   outreachAllowed,
 } from "@/lib/slack-outreach";
 import { audienceView, type AudienceView } from "@/lib/services/slack-campaign.service";
-import { SEGMENTS, SEGMENT_LABELS, SEGMENT_DESCRIPTIONS } from "@/lib/slack-campaigns";
+import { recentDirectDms } from "@/lib/services/slack-direct.service";
+import {
+  ALL_SEGMENT,
+  SEGMENTS,
+  SEGMENT_LABELS,
+  SEGMENT_DESCRIPTIONS,
+  type Segment,
+} from "@/lib/slack-campaigns";
 import SlackHubClient from "./SlackHubClient";
 
 export const dynamic = "force-dynamic";
@@ -34,9 +41,11 @@ export default async function AdminSlackPage() {
   let statusGroups: Array<{ status: string; _count: { _all: number } }> = [];
   let latestRun: { status: string; createdAt: Date } | null = null;
   let campaignsActive = 0;
+  let directDms: Awaited<ReturnType<typeof recentDirectDms>> = [];
 
   const emptyAudience: AudienceView = {
     counts: {
+      ALL: 0,
       NEVER_STARTED: 0,
       PROJECT_NO_JOURNAL: 0,
       JOURNALING_NO_SHIP: 0,
@@ -49,7 +58,7 @@ export default async function AdminSlackPage() {
   const audience = enabled ? await audienceView() : emptyAudience;
 
   if (enabled) {
-    [eligible, retryable, consentGroups, statusGroups, latestRun, campaignsActive] =
+    [eligible, retryable, consentGroups, statusGroups, latestRun, campaignsActive, directDms] =
       await Promise.all([
         prisma.user.count({
           where: {
@@ -90,6 +99,7 @@ export default async function AdminSlackPage() {
           select: { status: true, createdAt: true },
         }),
         prisma.slackCampaign.count({ where: { status: "ACTIVE" } }),
+        recentDirectDms(8),
       ]);
   }
 
@@ -99,12 +109,18 @@ export default async function AdminSlackPage() {
   const statusCount = (value: string) =>
     statusGroups.find((group) => group.status === value)?._count._all ?? 0;
 
-  const segments = SEGMENTS.map((segment) => ({
-    segment,
-    label: SEGMENT_LABELS[segment] ?? segment,
-    description: SEGMENT_DESCRIPTIONS[segment] ?? "",
-    count: audience.counts[segment],
-    sample: audience.samples[segment] ?? null,
+  const segmentViews: Array<{ segment: typeof ALL_SEGMENT | Segment; count: number }> = [
+    { segment: ALL_SEGMENT, count: audience.counts.ALL ?? 0 },
+    ...SEGMENTS.map((segment) => ({
+      segment,
+      count: audience.counts[segment],
+    })),
+  ];
+  const segments = segmentViews.map((view) => ({
+    ...view,
+    label: SEGMENT_LABELS[view.segment] ?? view.segment,
+    description: SEGMENT_DESCRIPTIONS[view.segment] ?? "",
+    sample: audience.samples[view.segment] ?? null,
   }));
 
   return (
@@ -125,6 +141,15 @@ export default async function AdminSlackPage() {
       }}
       segments={segments}
       campaignsActive={campaignsActive}
+      directDms={directDms.map((dm) => ({
+        id: dm.id,
+        slackId: dm.slackId,
+        message: dm.message,
+        status: dm.status,
+        attempts: dm.attempts,
+        errorCode: dm.errorCode,
+        createdAtLabel: dm.createdAt.toLocaleString("en-GB"),
+      }))}
       previewText={buildConsentDm("preview").text}
       latestRun={
         latestRun

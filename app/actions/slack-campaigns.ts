@@ -7,10 +7,11 @@ import { requireRole } from "@/lib/guards";
 import { auditLog } from "@/lib/audit";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
 import {
+  ALL_SEGMENT,
   CAMPAIGN_MESSAGE_MAX_LENGTH,
   campaignMessageProblems,
   SEGMENTS,
-  type Segment,
+  type CampaignAudience,
 } from "@/lib/slack-campaigns";
 import {
   cancelCampaign,
@@ -32,7 +33,9 @@ export const campaignDraftSchema = z.object({
   segment: z
     .string()
     .refine(
-      (value): value is Segment => (SEGMENTS as readonly string[]).includes(value),
+      (value): value is CampaignAudience =>
+        value === ALL_SEGMENT ||
+        (SEGMENTS as readonly string[]).includes(value),
       "Pick an audience segment.",
     ),
 });
@@ -52,7 +55,7 @@ function validatedDraft(input: {
   message: string;
   segment: string;
 }):
-  | { ok: true; value: { name: string; message: string; segment: (typeof SEGMENTS)[number] } }
+  | { ok: true; value: { name: string; message: string; segment: CampaignAudience } }
   | { ok: false; error: string } {
   const parsed = campaignDraftSchema.safeParse(input);
   if (!parsed.success) {

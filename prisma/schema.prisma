@@ -37,6 +37,7 @@ enum SlackOutreachRunStatus {
 }
 
 enum SlackCampaignSegment {
+  ALL
   NEVER_STARTED
   PROJECT_NO_JOURNAL
   JOURNALING_NO_SHIP
@@ -167,6 +168,7 @@ model User {
   slackOutreach  SlackOutreach?
   createdCampaigns  SlackCampaign[] @relation("SlackCampaignsCreated")
   campaignDeliveries SlackCampaignDelivery[]
+  directDms          SlackDirectDm[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -848,4 +850,26 @@ model SlackCampaignDelivery {
   @@unique([campaignId, userId])
   @@index([campaignId, status])
   @@index([status, createdAt])
+}
+
+model SlackDirectDm {
+  id            String              @id @default(cuid())
+  userId        String?
+  slackId       String
+  message       String
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
+  errorCode     String?
+  channelId     String?
+  messageTs     String?
+  skipReason    String?
+  createdById   String?
+  createdAt     DateTime            @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([slackId, createdAt])
 }

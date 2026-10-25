@@ -23,6 +23,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   cancelSlackOutreachAction,
   queueSlackOutreachAction,
@@ -30,6 +33,7 @@ import {
   resendToMeAction,
   runSlackOutreachBatchAction,
 } from "@/app/actions/slack-outreach";
+import { sendDirectDmAction } from "@/app/actions/slack-direct";
 
 type Counts = {
   eligible: number;
@@ -57,6 +61,16 @@ type SegmentView = {
   } | null;
 };
 
+type DirectDmView = {
+  id: string;
+  slackId: string;
+  message: string;
+  status: string;
+  attempts: number;
+  errorCode: string | null;
+  createdAtLabel: string;
+};
+
 type Props = {
   enabled: boolean;
   allowlistState: "restricted" | "noneAllowed" | "open";
@@ -64,6 +78,7 @@ type Props = {
   counts: Counts;
   segments: SegmentView[];
   campaignsActive: number;
+  directDms: DirectDmView[];
   previewText: string;
   latestRun: { status: string; createdAtLabel: string } | null;
 };
@@ -77,6 +92,7 @@ export default function SlackHubClient({
   counts,
   segments,
   campaignsActive,
+  directDms,
   previewText,
   latestRun,
 }: Props) {
@@ -85,6 +101,11 @@ export default function SlackHubClient({
   const [mode, setMode] = useState<Mode>("idle");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [slackId, setSlackId] = useState("");
+  const [dmMessage, setDmMessage] = useState("");
+  const [dmBusy, setDmBusy] = useState(false);
+  const [dmError, setDmError] = useState<string | null>(null);
+  const [dmResult, setDmResult] = useState<string | null>(null);
 
   const busy = mode !== "idle";
 
@@ -185,6 +206,29 @@ export default function SlackHubClient({
       router.refresh();
     } catch {
       setError("The stop request failed. Try again.");
+    }
+  }
+
+  async function sendDirect() {
+    setDmBusy(true);
+    setDmError(null);
+    setDmResult(null);
+    try {
+      const result = await sendDirectDmAction({
+        slackId,
+        message: dmMessage,
+      });
+      if ("error" in result) setDmError(result.error);
+      else {
+        setDmResult("Queued and sending now.");
+        setSlackId("");
+        setDmMessage("");
+      }
+      router.refresh();
+    } catch {
+      setDmError("The direct DM request failed. Try again.");
+    } finally {
+      setDmBusy(false);
     }
   }
 
@@ -409,6 +453,99 @@ export default function SlackHubClient({
               </CardContent>
             </Card>
           </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <SendIcon className="size-4" />
+                Direct DM
+              </CardTitle>
+              <CardDescription>
+                A one-off message to a specific Slack member, by their user id
+                (e.g. U01ABC234DE). This bypasses the opt-out and the allowlist:
+                use it for follow-ups that a campaign cannot target.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="direct-slack-id">Slack user id</Label>
+                    <Input
+                      id="direct-slack-id"
+                      value={slackId}
+                      onChange={(event) => setSlackId(event.target.value)}
+                      placeholder="U01ABC234DE"
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="direct-message">Message</Label>
+                    <Textarea
+                      id="direct-message"
+                      value={dmMessage}
+                      onChange={(event) => setDmMessage(event.target.value)}
+                      rows={4}
+                      placeholder="Just a heads-up: …"
+                    />
+                  </div>
+                  {dmError && (
+                    <p role="alert" className="text-destructive text-sm">
+                      {dmError}
+                    </p>
+                  )}
+                  {dmResult && (
+                    <p role="status" className="text-sm text-emerald-600">
+                      {dmResult}
+                    </p>
+                  )}
+                  <Button
+                    onClick={sendDirect}
+                    disabled={dmBusy || !slackId.trim() || !dmMessage.trim()}
+                  >
+                    <SendIcon className="size-4" />
+                    {dmBusy ? "Sending…" : "Send direct DM"}
+                  </Button>
+                </div>
+                {directDms.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Recent sends
+                    </p>
+                    <ul className="divide-y rounded-lg border">
+                      {directDms.map((dm) => (
+                        <li
+                          key={dm.id}
+                          className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate font-mono text-xs">
+                              {dm.slackId}
+                            </span>
+                            <span className="block truncate text-muted-foreground">
+                              {dm.message}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="text-xs text-muted-foreground">
+                              {dm.createdAtLabel}
+                            </span>
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+                              {dm.status.toLowerCase()}
+                              {dm.attempts > 0 && dm.status === "FAILED"
+                                ? ` ×${dm.attempts}`
+                                : ""}
+                              {dm.errorCode ? ` · ${dm.errorCode}` : ""}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </>
       )}
     </div>

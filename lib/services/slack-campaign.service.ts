@@ -8,7 +8,9 @@ import {
   outreachDenyAction,
 } from "@/lib/slack-outreach";
 import {
+  ALL_SEGMENT,
   audienceBySegment,
+  audienceRowsFor,
   daysBetween,
   renderCampaignMessage,
   type AudienceRow,
@@ -90,8 +92,8 @@ export type SegmentSample = {
 };
 
 export type AudienceView = {
-  counts: Record<Segment, number>;
-  samples: Partial<Record<Segment, SegmentSample>>;
+  counts: Record<Segment | typeof ALL_SEGMENT, number>;
+  samples: Partial<Record<Segment | typeof ALL_SEGMENT, SegmentSample>>;
 };
 
 const audienceCache = new Map<string, { at: number; view: AudienceView }>();
@@ -134,8 +136,8 @@ export async function audienceView(options?: { fresh?: boolean }): Promise<Audie
     }
   }
 
-  const counts = {} as Record<Segment, number>;
-  const samples = {} as Partial<Record<Segment, SegmentSample>>;
+  const counts = {} as Record<Segment | typeof ALL_SEGMENT, number>;
+  const samples = {} as Partial<Record<Segment | typeof ALL_SEGMENT, SegmentSample>>;
   for (const segment of Object.keys(grouped) as Segment[]) {
     const group = grouped[segment];
     counts[segment] = group.length;
@@ -151,6 +153,20 @@ export async function audienceView(options?: { fresh?: boolean }): Promise<Audie
       projectTitle: projectTitleByUser.get(first.id) ?? null,
       journalCount: first.journalCount,
       daysSinceSignup: daysBetween(first.createdAt, new Date()),
+    };
+  }
+  counts.ALL = deliverable.length;
+  const everyone = deliverable[0];
+  if (everyone) {
+    const user = users.find((u) => u.id === everyone.id);
+    samples.ALL = {
+      id: everyone.id,
+      name: user
+        ? user.displayName?.trim() || user.name?.split(/\s+/)[0] || "this user"
+        : "this user",
+      projectTitle: projectTitleByUser.get(everyone.id) ?? null,
+      journalCount: everyone.journalCount,
+      daysSinceSignup: daysBetween(everyone.createdAt, new Date()),
     };
   }
 
@@ -273,7 +289,9 @@ export async function queueCampaign(campaignId: string): Promise<{
   const rows = await loadAudienceRows();
   const deliverable = deliverableRows(rows);
   const grouped = audienceBySegment(deliverable);
-  const segmentIds = grouped[campaign.segment].map((row) => row.id);
+  const segmentIds = audienceRowsFor(campaign.segment, grouped).map(
+    (row) => row.id,
+  );
 
   const created = await prisma.slackCampaignDelivery.createMany({
     data: segmentIds.map((userId) => ({ campaignId, userId })),

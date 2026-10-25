@@ -65,6 +65,7 @@ export function campaignMessageProblems(message: string): string[] {
 }
 
 export const SEGMENT_LABELS: Record<string, string> = {
+  ALL: "Everyone",
   NEVER_STARTED: "Never started",
   PROJECT_NO_JOURNAL: "Project, no journals",
   JOURNALING_NO_SHIP: "Journaling, not shipped",
@@ -74,6 +75,7 @@ export const SEGMENT_LABELS: Record<string, string> = {
 };
 
 export const SEGMENT_DESCRIPTIONS: Record<string, string> = {
+  ALL: "Everyone eligible for outreach, across all segments.",
   NEVER_STARTED:
     "Signed up, but never created a project or written a journal entry.",
   PROJECT_NO_JOURNAL:
@@ -94,6 +96,10 @@ export type Segment =
   | "SHIPPED"
   | "REJECTED"
   | "LAPSED";
+
+export const ALL_SEGMENT = "ALL";
+
+export type CampaignAudience = Segment | typeof ALL_SEGMENT;
 
 export const SEGMENTS: Segment[] = [
   "NEVER_STARTED",
@@ -150,4 +156,14 @@ export function audienceBySegment(rows: AudienceRow[]): Record<Segment, Audience
     grouped[classifyUser(row)].push(row);
   }
   return grouped;
+}
+
+export function audienceRowsFor(
+  segment: CampaignAudience,
+  grouped: Record<Segment, AudienceRow[]>,
+): AudienceRow[] {
+  if (segment === ALL_SEGMENT) {
+    return SEGMENTS.flatMap((key) => grouped[key]);
+  }
+  return grouped[segment];
 }

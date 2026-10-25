@@ -4,6 +4,7 @@ import {
   renderCampaignMessage,
   campaignMessageProblems,
   audienceBySegment,
+  audienceRowsFor,
   CAMPAIGN_MESSAGE_MAX_LENGTH,
   type AudienceRow,
 } from "@/lib/slack-campaigns";
@@ -90,6 +91,26 @@ describe("audienceBySegment", () => {
     expect(grouped.PROJECT_NO_JOURNAL.map((r) => r.id)).toEqual(["d"]);
     expect(grouped.NEVER_STARTED.map((r) => r.id)).toEqual(["e"]);
     expect(grouped.LAPSED.map((r) => r.id)).toEqual(["f"]);
+  });
+});
+
+describe("audienceRowsFor", () => {
+  const rows = [
+    row({ id: "shipped", shipped: true }),
+    row({ id: "fresh" }),
+    row({ id: "maker", projectCount: 1 }),
+  ];
+  const grouped = audienceBySegment(rows);
+
+  it("unions every segment for ALL without duplicates", () => {
+    const all = audienceRowsFor("ALL", grouped).map((r) => r.id);
+    expect(all.sort()).toEqual(["fresh", "maker", "shipped"]);
+  });
+
+  it("returns only the asked-for segment otherwise", () => {
+    expect(audienceRowsFor("NEVER_STARTED", grouped).map((r) => r.id)).toEqual([
+      "fresh",
+    ]);
   });
 });
 

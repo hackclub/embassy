@@ -242,6 +242,24 @@ describe("queueCampaign", () => {
     expect(result.error).toContain("cancelled");
     expect(createManyDelivery).not.toHaveBeenCalled();
   });
+
+  it("queues every segment member for the ALL audience", async () => {
+    campaigns[0]!.segment = "ALL";
+    audienceRows = [
+      { id: "u1", slackId: "U1", createdAt: new Date(), projectCount: 1, journalCount: 2, shipped: false, rejected: false, lastActivityAt: new Date() },
+      { id: "u3", slackId: "U3", createdAt: new Date(), projectCount: 1, journalCount: 0, shipped: false, rejected: false, lastActivityAt: new Date() },
+    ];
+    const result = await queueCampaign("c1");
+    expect(result.error).toBeUndefined();
+    expect(createManyDelivery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.arrayContaining([
+          { campaignId: "c1", userId: "u1" },
+          { campaignId: "c1", userId: "u3" },
+        ]),
+      }),
+    );
+  });
 });
 
 describe("drainCampaignDeliveriesBatch", () => {
