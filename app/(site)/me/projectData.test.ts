@@ -124,6 +124,27 @@ describe("card hours before the Hackatime sync", () => {
   });
 });
 
+describe("per-member Hackatime hours", () => {
+  test("a collaborator card reads their own claims, not the project array", () => {
+    const data = toProjectCardData(
+      row({
+        hackatimeProjects: ["owners-project"],
+        hackatimeClaims: [{ name: "my-project" }, { name: "my-project" }],
+      }),
+      "u2",
+    );
+    expect(data.hackatimeProjects).toEqual(["my-project"]);
+  });
+
+  test("an owner without claims falls back to the project array", () => {
+    const data = toProjectCardData(
+      row({ hackatimeProjects: ["legacy-project"] }),
+      "u1",
+    );
+    expect(data.hackatimeProjects).toEqual(["legacy-project"]);
+  });
+});
+
 describe("team member names", () => {
   const memberRow = (
     overrides: Partial<NonNullable<ProjectRow["members"]>[number]> = {},

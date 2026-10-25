@@ -299,6 +299,11 @@ export async function createProjectAction(
         select: { id: true },
       });
       newId = project.id;
+      // every project's owner is a member so invites, shipping and the deadweight
+      // gate can rely on the roster
+      await tx.projectMember.create({
+        data: { projectId: project.id, userId: user.id, role: "OWNER" },
+      });
       await claimHackatimeNames(
         tx,
         user.id,

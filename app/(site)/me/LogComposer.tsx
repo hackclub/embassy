@@ -2,6 +2,11 @@
 
 import { useEffect, useId, useRef, useState, useActionState } from "react";
 import { createJournalAction, type MeFormState } from "@/app/actions/me";
+import {
+  saveJournalDraft,
+  readJournalDraft,
+  clearJournalDraft,
+} from "./journalDraft";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import InlineImageButton from "./InlineImageButton";
 import JournalMarkdown from "./JournalMarkdown";
@@ -23,6 +28,9 @@ export default function LogComposer({
     createJournalAction,
     undefined,
   );
+  const [activeProjectId, setActiveProjectId] = useState(
+    projectId ?? projects?.[0]?.id ?? "",
+  );
 
   useEffect(() => {
     if (state?.ok) onSuccess?.();
@@ -31,12 +39,14 @@ export default function LogComposer({
   return (
     <div className="space-y-3">
       <ComposerForm
-        key={state?.savedId ?? "idle"}
         action={action}
         pending={pending}
         error={state?.error}
+        savedId={state?.savedId}
         projectId={projectId}
         projects={projects}
+        activeProjectId={activeProjectId}
+        onSelectProjectId={setActiveProjectId}
         tall={tall}
       />
       {state?.ok && (
@@ -52,38 +62,76 @@ function ComposerForm({
   action,
   pending,
   error,
+  savedId,
   projectId,
   projects,
+  activeProjectId,
+  onSelectProjectId,
   tall,
 }: {
   action: (formData: FormData) => void;
   pending: boolean;
   error?: string;
+  savedId?: string;
   projectId?: string;
   projects?: { id: string; title: string }[];
+  activeProjectId: string;
+  onSelectProjectId: (id: string) => void;
   tall: boolean;
 }) {
-  const [content, setContent] = useState("");
-  const [title, setTitle] = useState("");
+  const [content, setContent] = useState(
+    () => readJournalDraft(activeProjectId)?.content ?? "",
+  );
+  const [title, setTitle] = useState(
+    () => readJournalDraft(activeProjectId)?.title ?? "",
+  );
   const [tab, setTab] = useState<"write" | "preview">("write");
   const contentId = useId();
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const lastSavedId = useRef(savedId);
   const len = content.trim().length;
   const ready = len >= 10;
 
-  function insertAtCursor(markdown: string) {
-    const el = areaRef.current;
-    if (!el) {
-      setContent((c) => (c ? `${c}\n\n${markdown}\n` : `${markdown}\n`));
+  // a fresh entry clears the draft and the form; switching projects loads that
+  // project's draft instead
+  useEffect(() => {
+    if (savedId && savedId !== lastSavedId.current) {
+      lastSavedId.current = savedId;
+      if (activeProjectId) clearJournalDraft(activeProjectId);
+      setTitle("");
+      setContent("");
       return;
     }
-    const start = el.selectionStart ?? content.length;
-    const end = el.selectionEnd ?? content.length;
-    const next = `${content.slice(0, start)}\n\n${markdown}\n${content.slice(end)}`;
-    setContent(next);
+    setTitle(readJournalDraft(activeProjectId)?.title ?? "");
+    setContent(readJournalDraft(activeProjectId)?.content ?? "");
+  }, [savedId, activeProjectId]);
+
+  function setBoth(nextTitle: string, nextContent: string) {
+    setTitle(nextTitle);
+    setContent(nextContent);
+    if (activeProjectId) {
+      saveJournalDraft(activeProjectId, {
+        title: nextTitle.trim() || undefined,
+        content: nextContent.trim() || undefined,
+      });
+    }
+  }
+
+  function insertAtCursor(markdown: string) {
+    const el = areaRef.current;
+    let next: string;
+    if (!el) {
+      next = content ? `${content}\n\n${markdown}\n` : `${markdown}\n`;
+    } else {
+      const start = el.selectionStart ?? content.length;
+      const end = el.selectionEnd ?? content.length;
+      next = `${content.slice(0, start)}\n\n${markdown}\n${content.slice(end)}`;
+    }
+    setBoth(title, next);
     requestAnimationFrame(() => {
+      if (!el) return;
       el.focus();
-      const pos = start + markdown.length + 3;
+      const pos = (el.selectionStart ?? next.length) + markdown.length + 3;
       el.setSelectionRange(pos, pos);
     });
   }
@@ -103,7 +151,8 @@ function ComposerForm({
               <select
                 name="projectId"
                 required
-                defaultValue={projects[0]!.id}
+                value={activeProjectId}
+                onChange={(e) => onSelectProjectId(e.target.value)}
                 className="jrnl-project"
               >
                 {projects.map((p) => (
@@ -141,7 +190,7 @@ function ComposerForm({
             required
             maxLength={120}
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => setBoth(e.target.value, content)}
             placeholder="Shipped the login flow"
             className="jrnl-title"
           />
@@ -155,7 +204,7 @@ function ComposerForm({
               id={contentId}
               rows={tall ? 12 : 5}
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={(e) => setBoth(title, e.target.value)}
               onPaste={(e) => void onPaste(e)}
               placeholder={
                 "- shipped the login flow\n- fixed two bugs\n- broke staging (again)"

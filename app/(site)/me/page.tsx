@@ -52,6 +52,10 @@ export default async function MeHome({
             user: { select: { name: true, displayName: true, slackId: true } },
           },
         },
+        hackatimeClaims: {
+          where: { userId: user.id },
+          select: { name: true },
+        },
         journalEntries: {
           orderBy: { entryDate: "desc" },
           select: {
@@ -90,8 +94,8 @@ export default async function MeHome({
     attachGithubMeta(cardData),
     attachHackatimeHours(cardData, user.id),
   ]);
-  const withNames = await attachSlackNames(withTrackedHours);
-  const projectCards = withNames.map((card, i) => {
+  const withSlackNames = await attachSlackNames(withTrackedHours);
+  const projectCards = withSlackNames.map((card, i) => {
     const github = withGithub[i]?.github;
     return github ? { ...card, github } : card;
   });
