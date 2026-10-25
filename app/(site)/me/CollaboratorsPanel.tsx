@@ -132,7 +132,7 @@ export default function CollaboratorsPanel({
               </div>
             </div>
           ) : (
-            <button type="button" onClick={invite} className="gl-btn-quiet">
+            <button type="button" onClick={invite} className="gl-btn-fill">
               Invite a collaborator
             </button>
           )}

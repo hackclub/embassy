@@ -25,7 +25,6 @@ import { onProjectJournalRequest } from "./journalIntent";
 import type { RepoMeta } from "@/lib/github";
 import type { ProjectTrack } from "@/lib/project-track";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 
 export type SubmissionStatus = "DRAFT" | "SUBMITTED" | "ACCEPTED" | "REJECTED";
 
@@ -58,13 +57,14 @@ export type ProjectCardData = {
     id: string;
     userId: string;
     role: string;
+    slackId: string | null;
     displayName: string;
   }[];
   viewerIsOwner?: boolean;
   github?: RepoMeta;
 };
 
-type Dialog = "journal" | "edit" | "submit" | null;
+type Dialog = "journal" | "edit" | "submit" | "team" | null;
 
 export function formatTrackedHours(hours: number | null): string | null {
   if (hours === null || !Number.isFinite(hours)) return null;
@@ -268,6 +268,9 @@ export default function ProjectCard({
               Edit
             </button>
           )}
+          <button type="button" onClick={() => setDialog("team")}>
+            Team
+          </button>
           {project.githubUrl && (
             <a
               href={project.githubUrl}
@@ -312,6 +315,8 @@ export default function ProjectCard({
               title={
                 dialog === "journal" ? undefined : dialog === "edit" ? (
                   "Edit project"
+                ) : dialog === "team" ? (
+                  "Team"
                 ) : (
                   <>
                     Submit{" "}
@@ -322,9 +327,11 @@ export default function ProjectCard({
               label={
                 dialog === "edit"
                   ? "Edit project"
-                  : dialog === "submit"
-                    ? `Submit ${project.title}`
-                    : `${project.title} build log`
+                  : dialog === "team"
+                    ? `Team for ${project.title}`
+                    : dialog === "submit"
+                      ? `Submit ${project.title}`
+                      : `${project.title} build log`
               }
               onClose={closeDialog}
             >
@@ -530,50 +537,13 @@ export default function ProjectCard({
                     }}
                     onSuccess={() => setDialog(null)}
                   />
-                  <form
-                    action={async (formData) => {
-                      if (
-                        !window.confirm(
-                          `Delete "${project.title}"? This also deletes its ${project.journalEntries.length} journal ${project.journalEntries.length === 1 ? "entry" : "entries"}.`,
-                        )
-                      ) {
-                        return;
-                      }
-                      setDeleteError(null);
-                      const result = await deleteProjectAction(formData);
-                      if (result?.error) {
-                        setDeleteError(result.error);
-                        return;
-                      }
-                      setDialog(null);
-                    }}
-                    className={modern ? "mt-5" : "mt-4"}
-                  >
-                    <input type="hidden" name="projectId" value={project.id} />
-                    {deleteError ? (
-                      <p
-                        role="alert"
-                        className="mb-2 text-sm font-bold text-govuk-red"
-                      >
-                        {deleteError}
-                      </p>
-                    ) : null}
-                    <button
-                      type="submit"
-                      className={
-                        modern
-                          ? "gl-btn-danger"
-                          : "font-inconsolata text-sm font-bold uppercase text-govuk-red underline underline-offset-4 hover:opacity-80"
-                      }
-                    >
-                      Delete project
-                    </button>
-                  </form>
+                </div>
+              ) : dialog === "team" ? (
+                <div className={modern ? "mt-5" : undefined}>
                   <CollaboratorsPanel
                     projectId={project.id}
                     members={project.members ?? []}
                     viewerIsOwner={Boolean(project.viewerIsOwner)}
-                    className={"mt-6"}
                   />
                 </div>
               ) : (
@@ -664,6 +634,44 @@ export default function ProjectCard({
                       : "mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-govuk-grey-2 pt-3"
                   }
                 >
+                  {deleteError ? (
+                    <p
+                      role="alert"
+                      className="w-full text-sm font-bold text-govuk-red"
+                    >
+                      {deleteError}
+                    </p>
+                  ) : null}
+                  <form
+                    action={async (formData) => {
+                      if (
+                        !window.confirm(
+                          `Delete "${project.title}"? This also deletes its ${project.journalEntries.length} journal ${project.journalEntries.length === 1 ? "entry" : "entries"}.`,
+                        )
+                      ) {
+                        return;
+                      }
+                      setDeleteError(null);
+                      const result = await deleteProjectAction(formData);
+                      if (result?.error) {
+                        setDeleteError(result.error);
+                        return;
+                      }
+                      setDialog(null);
+                    }}
+                  >
+                    <input type="hidden" name="projectId" value={project.id} />
+                    <button
+                      type="submit"
+                      className={
+                        modern
+                          ? "gl-btn-danger"
+                          : "font-inconsolata text-sm font-bold uppercase text-govuk-red underline underline-offset-4 hover:opacity-80"
+                      }
+                    >
+                      Delete project
+                    </button>
+                  </form>
                   {project.demoUrl && (
                     <a
                       href={project.demoUrl}

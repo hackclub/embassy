@@ -1,6 +1,7 @@
 import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
 import { getRepoMeta } from "@/lib/github";
 import { getLinkedAccount, readTrackedTime } from "@/lib/hackatime";
+import { fetchSlackDisplayName } from "@/lib/slack-avatar";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { normalizeProjectTrack } from "@/lib/project-track";
 
@@ -19,7 +20,11 @@ export type ProjectRow = {
     id: string;
     userId: string;
     role: string;
-    user: { name: string | null; displayName: string | null };
+    user: {
+      name: string | null;
+      displayName: string | null;
+      slackId: string | null;
+    };
   }[];
   journalEntries: {
     id: string;
@@ -76,7 +81,8 @@ export function toProjectCardData(
       id: m.id,
       userId: m.userId,
       role: m.role,
-      displayName: m.user.displayName ?? m.user.name ?? "a member",
+      slackId: m.user.slackId,
+      displayName: "a member",
     })),
     viewerIsOwner:
       viewerUserId != null &&
@@ -84,6 +90,31 @@ export function toProjectCardData(
         (m) => m.userId === viewerUserId && m.role === "OWNER",
       ),
   };
+}
+
+export async function attachSlackNames(
+  cards: ProjectCardData[],
+): Promise<ProjectCardData[]> {
+  const ids = [
+    ...new Set(
+      cards.flatMap((c) => c.members ?? []).flatMap((m) => m.slackId ?? []),
+    ),
+  ];
+  if (ids.length === 0) return cards;
+  const names = new Map<string, string>();
+  await Promise.all(
+    ids.map(async (id) => {
+      const name = await fetchSlackDisplayName(id);
+      if (name) names.set(id, name);
+    }),
+  );
+  return cards.map((card) => ({
+    ...card,
+    members: (card.members ?? []).map((m) => ({
+      ...m,
+      displayName: m.slackId ? (names.get(m.slackId) ?? "a member") : "a member",
+    })),
+  }));
 }
 
 export async function attachGithubMeta(

@@ -1,5 +1,20 @@
-import { describe, expect, test } from "bun:test";
-import { toProjectCardData, type ProjectRow } from "./projectData";
+import { describe, expect, mock, test } from "bun:test";
+import {
+  attachSlackNames,
+  toProjectCardData,
+  type ProjectRow,
+} from "./projectData";
+
+const slackNames = mock(async (slackId: string) => {
+  const names: Record<string, string> = {
+    U1: "alice_dev",
+  };
+  return names[slackId] ?? null;
+});
+
+mock.module("@/lib/slack-avatar", () => ({
+  fetchSlackDisplayName: slackNames,
+}));
 
 function entry(capturedSeconds: number | null) {
   return {
@@ -106,5 +121,46 @@ describe("card hours before the Hackatime sync", () => {
       }),
     );
     expect(data.hackatimeHours).toBeNull();
+  });
+});
+
+describe("team member names", () => {
+  const memberRow = (
+    overrides: Partial<NonNullable<ProjectRow["members"]>[number]> = {},
+  ) => ({
+    id: "m1",
+    userId: "u1",
+    role: "COLLABORATOR",
+    user: { name: "Jane Doe", displayName: "jane", slackId: "U1" },
+    ...overrides,
+  });
+
+  test("card data never carries the HCA name", () => {
+    const data = toProjectCardData(
+      row({ members: [memberRow()] }),
+      "u1",
+    );
+    const member = data.members?.[0];
+    if (!member) throw new Error("expected a member");
+    expect(member.displayName).toBe("a member");
+    expect(member.slackId).toBe("U1");
+  });
+
+  test("attachSlackNames swaps in the slack display name", async () => {
+    const data = toProjectCardData(row({ members: [memberRow()] }));
+    const [named] = await attachSlackNames([data]);
+    if (!named) throw new Error("expected a card");
+    expect(named.members?.[0]?.displayName).toBe("alice_dev");
+  });
+
+  test("members without a fetchable slack name stay anonymous", async () => {
+    slackNames.mock.calls.length = 0;
+    const data = toProjectCardData(
+      row({ members: [memberRow({ user: { name: "John Smith", displayName: "john", slackId: null } })] }),
+    );
+    const [named] = await attachSlackNames([data]);
+    if (!named) throw new Error("expected a card");
+    expect(named.members?.[0]?.displayName).toBe("a member");
+    expect(slackNames.mock.calls.length).toBe(0);
   });
 });

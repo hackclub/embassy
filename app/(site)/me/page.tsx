@@ -10,6 +10,7 @@ import {
   toProjectCardData,
   attachGithubMeta,
   attachHackatimeHours,
+  attachSlackNames,
 } from "./projectData";
 import MessageEnvelope from "./MessageEnvelope";
 import ShipProjectPanel from "./ShipProjectPanel";
@@ -48,7 +49,7 @@ export default async function MeHome({
       include: {
         members: {
           include: {
-            user: { select: { name: true, displayName: true } },
+            user: { select: { name: true, displayName: true, slackId: true } },
           },
         },
         journalEntries: {
@@ -89,7 +90,8 @@ export default async function MeHome({
     attachGithubMeta(cardData),
     attachHackatimeHours(cardData, user.id),
   ]);
-  const projectCards = withTrackedHours.map((card, i) => {
+  const withNames = await attachSlackNames(withTrackedHours);
+  const projectCards = withNames.map((card, i) => {
     const github = withGithub[i]?.github;
     return github ? { ...card, github } : card;
   });

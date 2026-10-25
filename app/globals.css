@@ -1585,6 +1585,7 @@ details[open] .faq-answer {
   max-width: 38rem;
   padding: 32px clamp(20px, 5vw, 36px);
   background: var(--govuk-white);
+  border: none;
   font-family: var(--font-inconsolata), monospace;
 }
 .project-ticket-meta {
@@ -1999,6 +2000,32 @@ details[open] .faq-answer {
 }
 
 .gl-btn-quiet:focus-visible {
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
+}
+
+.gl-btn-fill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--govuk-green);
+  color: #ffffff;
+  border: none;
+  border-radius: 0;
+  padding: 10px 16px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--motion-small) var(--motion-ease-standard);
+}
+.gl-btn-fill:hover {
+  background: var(--govuk-green-dark);
+}
+
+.gl-btn-fill:focus-visible {
   outline: 3px solid var(--govuk-focus);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--govuk-black);
