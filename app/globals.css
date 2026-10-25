@@ -1728,6 +1728,7 @@ details[open] .faq-answer {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+  margin-bottom: 20px;
 }
 .gl-title {
   font-family: var(--font-polysans), sans-serif;

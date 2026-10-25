@@ -392,7 +392,10 @@ export default function ProjectCard({
                 ) : (
                   <>
                     Submit{" "}
-                    <span className="gl-title-subject">{project.title}</span>
+                    <span className="gl-title-subject">{project.title}</span> with{" "}
+                    <span className="gl-title-subject">
+                      {shippingHours ?? "0h"}
+                    </span>
                   </>
                 )
               }
@@ -408,7 +411,17 @@ export default function ProjectCard({
               onClose={closeDialog}
             >
               {dialog === "journal" && (
-                <h2 className="gl-title gl-title--sheet">Build logs</h2>
+                <div className="gl-head">
+                  <h2 className="gl-title gl-title--sheet">Build logs</h2>
+                  <button
+                    type="button"
+                    onClick={closeDialog}
+                    className="gl-close"
+                    aria-label="Close"
+                  >
+                    ×
+                  </button>
+                </div>
               )}
 
               {dialog === "submit" ? (
@@ -530,21 +543,6 @@ export default function ProjectCard({
                         </button>
                       </div>
                     )}
-                    {project.hackatimeProjects.length > 0 && (
-                      <div className="gl-field">
-                        <p className="gl-label">Hours to submit</p>
-                        <p className="gl-note">
-                          {shippingHours ? (
-                            <strong>{shippingHours}</strong>
-                          ) : (
-                            <>
-                              We couldn&apos;t read your time just now. It is
-                              checked again when you submit.
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    )}
                     <div className="gl-field">
                       <label
                         htmlFor={`submit-note-${project.id}`}
@@ -619,7 +617,7 @@ export default function ProjectCard({
                   />
                 </div>
               ) : (
-                <div className={modern ? "mt-5" : ""}>
+                <div>
                   <div className="jrnl-split">
                     <section
                       className="jrnl-sheet"
@@ -632,14 +630,6 @@ export default function ProjectCard({
                             ? "entry"
                             : "entries"}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setDialog(null)}
-                          className="jrnl-tab"
-                          aria-label="Close"
-                        >
-                          close ×
-                        </button>
                       </div>
                       {project.journalEntries.length > 0 ? (
                         <ul role="list">
