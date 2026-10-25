@@ -1,7 +1,8 @@
 import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
 import { getRepoMeta } from "@/lib/github";
 import { getLinkedAccount, readTrackedTime } from "@/lib/hackatime";
-import { fetchSlackDisplayName } from "@/lib/slack-avatar";
+import { fetchSlackDisplayName, slackAvatarUrl } from "@/lib/slack-avatar";
+import { avatarProxyUrl } from "@/lib/avatar";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { normalizeProjectTrack } from "@/lib/project-track";
 
@@ -90,6 +91,9 @@ export function toProjectCardData(
       role: m.role,
       slackId: m.user.slackId,
       displayName: "a member",
+      avatarUrl: m.user.slackId
+        ? avatarProxyUrl(m.userId, slackAvatarUrl(m.user.slackId) ?? "")
+        : null,
     })),
     viewerIsOwner:
       viewerUserId != null &&

@@ -59,6 +59,7 @@ export type ProjectCardData = {
     role: string;
     slackId: string | null;
     displayName: string;
+    avatarUrl: string | null;
   }[];
   viewerIsOwner?: boolean;
   github?: RepoMeta;
@@ -254,10 +255,30 @@ export default function ProjectCard({
             </p>
           )}
           {project.members && project.members.length > 1 && (
-            <p className="boarding-hours">
-              Team · {project.members.length}{" "}
-              {project.members.length === 1 ? "member" : "members"}
-            </p>
+            <div className="flex items-center gap-1.5">
+              {project.members.map((member) =>
+                member.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={member.id}
+                    src={member.avatarUrl}
+                    alt={member.displayName}
+                    width={24}
+                    height={24}
+                    decoding="async"
+                    className="h-6 w-6 rounded-full bg-govuk-grey-1 object-cover"
+                  />
+                ) : (
+                  <span
+                    key={member.id}
+                    aria-hidden="true"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-govuk-grey-1 font-inconsolata text-xs font-bold text-govuk-black"
+                  >
+                    {(member.displayName[0] ?? "?").toUpperCase()}
+                  </span>
+                ),
+              )}
+            </div>
           )}
           {shippingHours && <p className="boarding-hours">{shippingHours}</p>}
         </div>
