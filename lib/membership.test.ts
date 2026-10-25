@@ -101,7 +101,6 @@ describe("requireProjectMember / requireProjectOwner", () => {
 
 describe("assertRosterShippingReady", () => {
   const claimCount = mock(async () => 1);
-  const journalCount = mock(async () => 1);
   const txMembers = mock(async () => [
     {
       projectId: "p1",
@@ -114,28 +113,15 @@ describe("assertRosterShippingReady", () => {
   const tx = {
     projectMember: { findMany: txMembers },
     projectHackatimeClaim: { count: claimCount },
-    journalEntry: { count: journalCount },
   } as never;
 
-  function setEvidence(hasTime: boolean, hasJournal: boolean) {
-    claimCount.mockImplementation(async () => (hasTime ? 1 : 0));
-    journalCount.mockImplementation(async () => (hasJournal ? 1 : 0));
-  }
-
-  it("passes when every member has tracked time and a journal entry", async () => {
-    setEvidence(true, true);
+  it("passes when every member has linked tracked time", async () => {
+    claimCount.mockImplementation(async () => 1);
     await membership.assertRosterShippingReady(tx, "p1");
   });
 
-  it("names a member with no journal and blocks the team", async () => {
-    setEvidence(true, false);
-    await expect(
-      membership.assertRosterShippingReady(tx, "p1"),
-    ).rejects.toThrow(/Alice/);
-  });
-
-  it("names a member with no tracked time and blocks the team", async () => {
-    setEvidence(false, true);
+  it("names a member with no tracked-time link and blocks the team", async () => {
+    claimCount.mockImplementation(async () => 0);
     await expect(
       membership.assertRosterShippingReady(tx, "p1"),
     ).rejects.toThrow(/Alice/);

@@ -63,15 +63,14 @@ export async function memberHasEvidence(
   projectId: string,
   userId: string,
 ): Promise<boolean> {
-  const [claims, journal] = await Promise.all([
-    tx.projectHackatimeClaim.count({ where: { projectId, userId } }),
-    tx.journalEntry.count({ where: { projectId, userId } }),
-  ]);
-  return claims > 0 && journal > 0;
+  const claims = await tx.projectHackatimeClaim.count({
+    where: { projectId, userId },
+  });
+  return claims > 0;
 }
 
-// a listed member with no tracked time or journal is a deadweight rider; they
-// block the team from shipping until the owner removes them or they actually ship
+// a listed member who hasn't linked any tracked time is a deadweight rider;
+// they block the team from shipping until the owner removes them or they link
 export async function assertRosterShippingReady(
   tx: Prisma.TransactionClient,
   projectId: string,
@@ -92,6 +91,6 @@ export async function assertRosterShippingReady(
   const noun = missing.length === 1 ? "member has" : "members have";
   const names = missing.map((name) => `“${name}”`).join(", ");
   throw new ProjectMembershipError(
-    `${names} ${noun} no tracked time or journal on this project yet. Ask the team to ship before submitting.`,
+    `${names} ${noun} no tracked-time link on this project yet. Have the team link their Hackatime before submitting.`,
   );
 }

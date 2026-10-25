@@ -87,7 +87,6 @@
   position: relative;
   pointer-events: auto;
   cursor: help;
-  border-bottom: 1px dotted var(--ticket-muted);
 }
 .team-time-tip {
   position: absolute;

@@ -13,8 +13,8 @@ export type ProjectRow = {
   githubUrl: string | null;
   demoUrl: string | null;
   hackatimeProjects: string[];
-  // the viewer's own linked Hackatime names for this project, when they have any
-  hackatimeClaims?: { name: string }[];
+  // every member's linked Hackatime names for this project
+  hackatimeClaims?: { userId: string; name: string }[];
   unclaimedSeconds: number;
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
@@ -56,26 +56,23 @@ export function toProjectCardData(
   const latest = p.submissions[0];
   const settled =
     latest?.status === "SUBMITTED" || latest?.status === "ACCEPTED";
-  const secondsByUser = new Map<string, number>();
-  for (const e of p.journalEntries) {
-    if (e.capturedSeconds == null) continue;
-    secondsByUser.set(
-      e.userId,
-      (secondsByUser.get(e.userId) ?? 0) + e.capturedSeconds,
-    );
+  const namesByUser = new Map<string, string[]>();
+  for (const c of p.hackatimeClaims ?? []) {
+    const names = namesByUser.get(c.userId) ?? [];
+    if (!names.includes(c.name)) names.push(c.name);
+    namesByUser.set(c.userId, names);
   }
-  const hoursFor = (userId: string) => {
-    const seconds = secondsByUser.get(userId);
-    return seconds == null ? null : Math.round((seconds / 3600) * 100) / 100;
-  };
-
-  const viewerClaims = [
-    ...new Set((p.hackatimeClaims ?? []).map((c) => c.name)),
-  ];
-  // hours are always the viewer's own: collaborators read their own claims, and
-  // an owner without claims falls back to the project-level array for legacy data
-  const hackatimeProjects =
-    viewerClaims.length > 0 ? viewerClaims : p.hackatimeProjects;
+  // the owner's convenience array is legacy-only; every member reads their own
+  // claims, so collaborators never inherit the owner's linked projects
+  const hackatimeProjects = namesByUser.get(viewerUserId ?? "")?.length
+    ? (namesByUser.get(viewerUserId ?? "") ?? [])
+    : (p.members ?? []).some(
+          (m) => m.userId === viewerUserId && m.role === "OWNER",
+        )
+      ? p.hackatimeProjects
+      : [];
+  // card data carries each member's linked names so live hours can be read per
+  // member later; hours are null until attachHackatimeHours fills them in
   const members = (p.members ?? []).map((m) => ({
     id: m.id,
     userId: m.userId,
@@ -85,12 +82,9 @@ export function toProjectCardData(
     avatarUrl: m.user.slackId
       ? avatarProxyUrl(m.userId, slackAvatarUrl(m.user.slackId) ?? "")
       : null,
-    hours: hoursFor(m.userId),
+    claimNames: namesByUser.get(m.userId) ?? [],
+    hours: null as number | null,
   }));
-  const teamHours = members.some((m) => m.hours != null)
-    ? Math.round(members.reduce((sum, m) => sum + (m.hours ?? 0), 0) * 100) /
-      100
-    : null;
   return {
     id: p.id,
     title: p.title,
@@ -117,8 +111,8 @@ export function toProjectCardData(
       imageUrls: e.imageUrls,
     })),
     members,
-    viewerHours: viewerUserId != null ? hoursFor(viewerUserId) : null,
-    teamHours,
+    viewerHours: null,
+    teamHours: null,
     viewerIsOwner:
       viewerUserId != null &&
       (p.members ?? []).some(
@@ -167,50 +161,58 @@ export async function attachGithubMeta(
 
 export async function attachHackatimeHours(
   cards: ProjectCardData[],
-  userId: string,
+  viewerUserId: string,
 ): Promise<ProjectCardData[]> {
-  const names = [...new Set(cards.flatMap((c) => c.hackatimeProjects))];
-  if (names.length === 0) return cards;
-
-  const linked = await getLinkedAccount(userId);
-  if (!linked) return cards;
-
-  const read = await readTrackedTime(
-    linked.accessToken,
-    names,
-    YSWS_START_DATE,
-  );
-  if (read.kind !== "ok") return cards;
-
-  return cards.map((card) => {
-    if (card.hackatimeProjects.length === 0) return card;
-    if (card.hackatimeProjects.some((name) => !read.seconds.has(name))) {
-      return card;
-    }
-    const seconds = card.hackatimeProjects.reduce(
-      (sum, name) => sum + (read.seconds.get(name) ?? 0),
-      0,
+  const cache = new Map<string, number | null>();
+  const hoursFor = async (userId: string, names: string[]) => {
+    if (names.length === 0) return null;
+    const key = `${userId}:${names.join(",")}`;
+    if (cache.has(key)) return cache.get(key);
+    const linked = await getLinkedAccount(userId);
+    if (!linked) return null;
+    const read = await readTrackedTime(
+      linked.accessToken,
+      names,
+      YSWS_START_DATE,
     );
-    const hours = Math.round((seconds / 3600) * 100) / 100;
-    if (
-      card.submissionStatus === "SUBMITTED" ||
-      card.submissionStatus === "ACCEPTED"
-    ) {
-      return card;
-    }
-    const members = (card.members ?? []).map((m) =>
-      m.userId === userId ? { ...m, hours } : m,
-    );
-    return {
-      ...card,
-      hackatimeHours: hours,
-      viewerHours: hours,
-      members,
-      teamHours: members.some((m) => m.hours != null)
+    if (read.kind !== "ok") return null;
+    const hours =
+      Math.round(
+        (names.reduce((sum, n) => sum + (read.seconds.get(n) ?? 0), 0) / 3600) *
+          100,
+      ) / 100;
+    cache.set(key, hours);
+    return hours;
+  };
+
+  return Promise.all(
+    cards.map(async (card) => {
+      const members: NonNullable<ProjectCardData["members"]> = (
+        card.members ?? []
+      ).map((m) => ({ ...m, hours: null }));
+      await Promise.all(
+        members.map(async (m) => {
+          const hours = await hoursFor(m.userId, m.claimNames ?? []);
+          if (hours != null) m.hours = hours;
+        }),
+      );
+      const viewerHours =
+        members.find((m) => m.userId === viewerUserId)?.hours ?? null;
+      const teamHours = members.some((m) => m.hours != null)
         ? Math.round(
             members.reduce((sum, m) => sum + (m.hours ?? 0), 0) * 100,
           ) / 100
-        : null,
-    };
-  });
+        : null;
+      const settled =
+        card.submissionStatus === "SUBMITTED" ||
+        card.submissionStatus === "ACCEPTED";
+      return {
+        ...card,
+        members,
+        viewerHours,
+        teamHours,
+        ...(settled ? {} : { hackatimeHours: viewerHours }),
+      };
+    }),
+  );
 }

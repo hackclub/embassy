@@ -53,8 +53,7 @@ export default async function MeHome({
           },
         },
         hackatimeClaims: {
-          where: { userId: user.id },
-          select: { name: true },
+          select: { userId: true, name: true },
         },
         journalEntries: {
           orderBy: { entryDate: "desc" },

@@ -60,6 +60,7 @@ export type ProjectCardData = {
     slackId: string | null;
     displayName: string;
     avatarUrl: string | null;
+    claimNames: string[];
     hours: number | null;
   }[];
   viewerHours?: number | null;

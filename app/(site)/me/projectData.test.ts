@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, mock, test } from "bun:test";
 import {
   attachHackatimeHours,
   attachSlackNames,
@@ -17,13 +17,16 @@ mock.module("@/lib/slack-avatar", () => ({
   fetchSlackDisplayName: slackNames,
 }));
 
+let secondsByName = new Map<string, number>();
+
 mock.module("@/lib/hackatime", () => ({
-  getLinkedAccount: async () => ({ accessToken: "t", hackatimeUid: "h" }),
+  getLinkedAccount: async (userId: string) => ({
+    accessToken: userId,
+    hackatimeUid: userId,
+  }),
   readTrackedTime: async (_token: string, names: string[]) => ({
     kind: "ok" as const,
-    seconds: new Map(
-      names.map((n) => [n, names.includes("kyoumi") ? 10_800 : 0]),
-    ),
+    seconds: new Map(names.map((n) => [n, secondsByName.get(n) ?? 0])),
     missing: [],
     archived: [],
   }),
@@ -143,7 +146,10 @@ describe("per-member Hackatime hours", () => {
     const data = toProjectCardData(
       row({
         hackatimeProjects: ["owners-project"],
-        hackatimeClaims: [{ name: "my-project" }, { name: "my-project" }],
+        hackatimeClaims: [
+          { userId: "u2", name: "my-project" },
+          { userId: "u2", name: "my-project" },
+        ],
       }),
       "u2",
     );
@@ -152,7 +158,17 @@ describe("per-member Hackatime hours", () => {
 
   test("an owner without claims falls back to the project array", () => {
     const data = toProjectCardData(
-      row({ hackatimeProjects: ["legacy-project"] }),
+      row({
+        hackatimeProjects: ["legacy-project"],
+        members: [
+          {
+            id: "m_owner",
+            userId: "u1",
+            role: "OWNER",
+            user: { name: "P", displayName: "p", slackId: null },
+          },
+        ],
+      }),
       "u1",
     );
     expect(data.hackatimeProjects).toEqual(["legacy-project"]);
@@ -160,6 +176,10 @@ describe("per-member Hackatime hours", () => {
 });
 
 describe("team tracked hours", () => {
+  beforeEach(() => {
+    secondsByName = new Map();
+  });
+
   const memberRow = (userId: string) => ({
     id: `m_${userId}`,
     userId,
@@ -167,45 +187,48 @@ describe("team tracked hours", () => {
     user: { name: "P", displayName: "p", slackId: null },
   });
 
-  test("per-member hours are each member's own claimed seconds", () => {
-    const data = toProjectCardData(
-      row({
-        members: [memberRow("u1"), memberRow("u2")],
-        journalEntries: [entry(3600, "u1"), entry(900, "u2")],
-      }),
-      "u1",
-    );
-    expect(data.members?.[0]?.hours).toBe(1);
-    expect(data.members?.[1]?.hours).toBe(0.25);
-    expect(data.viewerHours).toBe(1);
-    expect(data.teamHours).toBe(1.25);
+  const claimsRow = (claims: { userId: string; name: string }[]) => ({
+    hackatimeClaims: claims,
+    members: [...new Set(claims.map((c) => c.userId))].map(memberRow),
   });
 
-  test("live tracked hours override the viewer's journal-derived hours", async () => {
+  test("each member's hours are read from their own linked projects", async () => {
+    secondsByName = new Map([
+      ["u1-proj", 3600],
+      ["u2-proj", 900],
+    ]);
     const data = toProjectCardData(
-      row({
-        members: [memberRow("u1"), memberRow("u2")],
-        journalEntries: [entry(0, "u1")],
-      }),
+      row(
+        claimsRow([
+          { userId: "u1", name: "u1-proj" },
+          { userId: "u2", name: "u2-proj" },
+        ]),
+      ),
       "u1",
     );
     const [card] = await attachHackatimeHours([data], "u1");
     if (!card) throw new Error("expected a card");
-    expect(card.viewerHours).toBe(3);
-    expect(card.members?.[0]?.hours).toBe(3);
-    expect(card.teamHours).toBe(3);
+    expect(card.members?.[0]?.hours).toBe(1);
+    expect(card.members?.[1]?.hours).toBe(0.25);
+    expect(card.viewerHours).toBe(1);
+    expect(card.teamHours).toBe(1.25);
   });
 
-  test("a member without entries shows zero and still counts in the total", () => {
+  test("a member with no linked project shows zero but still counts", async () => {
+    secondsByName = new Map([["u1-proj", 7200]]);
     const data = toProjectCardData(
-      row({
-        members: [memberRow("u1"), memberRow("u2"), memberRow("u3")],
-        journalEntries: [entry(3600, "u1")],
-      }),
+      row(
+        claimsRow([
+          { userId: "u1", name: "u1-proj" },
+          { userId: "u2", name: "u2-nowhere" },
+        ]),
+      ),
       "u1",
     );
-    expect(data.members?.[1]?.hours).toBeNull();
-    expect(data.teamHours).toBe(1);
+    const [card] = await attachHackatimeHours([data], "u1");
+    if (!card) throw new Error("expected a card");
+    expect(card.members?.[1]?.hours).toBe(0);
+    expect(card.teamHours).toBe(2);
   });
 });
 
