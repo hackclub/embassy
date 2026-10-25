@@ -5,23 +5,40 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
+import { isProjectOwner } from "@/lib/membership";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
-import { newRecipientToken, RECIPIENT_TOKEN_TTL_DAYS } from "@/lib/recipient-token";
+import {
+  newRecipientToken,
+  RECIPIENT_TOKEN_TTL_DAYS,
+} from "@/lib/recipient-token";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   saveJournalWithTime,
   type JournalClaimStatus,
 } from "@/lib/journal-time";
 import { httpUrlSchema } from "@/lib/http-url";
-import { normalizeProjectTrack, PROJECT_TRACKS, type ProjectTrack } from "@/lib/project-track";
-import { SubmissionAccountingError, lockSubmissionUser } from "@/lib/submission-accounting";
-import { buyItemInTx, lockUserPurchases, ShopError } from "@/lib/services/shop.service";
+import {
+  normalizeProjectTrack,
+  PROJECT_TRACKS,
+  type ProjectTrack,
+} from "@/lib/project-track";
+import {
+  SubmissionAccountingError,
+  lockSubmissionUser,
+} from "@/lib/submission-accounting";
+import {
+  buyItemInTx,
+  lockUserPurchases,
+  ShopError,
+} from "@/lib/services/shop.service";
 
-export type MeFormState = {
-  error?: string;
-  ok?: string;
-  savedId?: string;
-} | undefined;
+export type MeFormState =
+  | {
+      error?: string;
+      ok?: string;
+      savedId?: string;
+    }
+  | undefined;
 
 const SIGNIN_URL = "/api/auth/signin?callbackUrl=/me";
 
@@ -46,36 +63,38 @@ const hackatimeProjectList = z
     "Hackatime project name is too long",
   );
 
-const projectSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(2, "Enter a title (at least 2 characters)")
-    .max(80, "Title is too long (maximum 80 characters)"),
-  description: z
-    .string()
-    .trim()
-    .max(1000, "Description is too long (maximum 1000 characters)")
-    .optional(),
-  githubUrl: httpUrl.optional(),
-  demoUrl: httpUrl.optional(),
-  track: z.enum(["software", "hardware"]).default("software"),
-  hackatimeProjects: hackatimeProjectList,
-  aiDeclaration: z
-    .string()
-    .trim()
-    .max(1000, "AI declaration is too long (maximum 1000 characters)")
-    .optional(),
-  thumbnailUrl: httpUrl.optional(),
-}).superRefine((data, ctx) => {
-  if (data.track === "hardware" && !data.githubUrl?.trim()) {
-    ctx.addIssue({
-      code: "custom",
-      message: "A repository URL is required for hardware projects too.",
-      path: ["githubUrl"],
-    });
-  }
-});
+const projectSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(2, "Enter a title (at least 2 characters)")
+      .max(80, "Title is too long (maximum 80 characters)"),
+    description: z
+      .string()
+      .trim()
+      .max(1000, "Description is too long (maximum 1000 characters)")
+      .optional(),
+    githubUrl: httpUrl.optional(),
+    demoUrl: httpUrl.optional(),
+    track: z.enum(["software", "hardware"]).default("software"),
+    hackatimeProjects: hackatimeProjectList,
+    aiDeclaration: z
+      .string()
+      .trim()
+      .max(1000, "AI declaration is too long (maximum 1000 characters)")
+      .optional(),
+    thumbnailUrl: httpUrl.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.track === "hardware" && !data.githubUrl?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A repository URL is required for hardware projects too.",
+        path: ["githubUrl"],
+      });
+    }
+  });
 
 const imageUrlList = z
   .array(httpUrl)
@@ -98,15 +117,20 @@ const journalSchema = z.object({
   imageUrls: imageUrlList.optional().default([]),
 });
 
-const journalTitleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const journalTitleFmt = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
 function fallbackJournalTitle() {
   return `Devlog ${journalTitleFmt.format(new Date())}`;
 }
 
-function readHackatimeProjects(
-  formData: FormData,
-): { value: string[]; ready: boolean } {
+function readHackatimeProjects(formData: FormData): {
+  value: string[];
+  ready: boolean;
+} {
   const ready = formData.get("hackatimeProjectsReady") === "1";
   return { value: formData.getAll("hackatimeProject") as string[], ready };
 }
@@ -275,10 +299,16 @@ export async function createProjectAction(
         select: { id: true },
       });
       newId = project.id;
-      await claimHackatimeNames(tx, user.id, project.id, parsed.data.hackatimeProjects);
+      await claimHackatimeNames(
+        tx,
+        user.id,
+        project.id,
+        parsed.data.hackatimeProjects,
+      );
     });
   } catch (error) {
-    if (error instanceof SubmissionAccountingError) return { error: error.message };
+    if (error instanceof SubmissionAccountingError)
+      return { error: error.message };
     if (isUniqueViolation(error)) {
       return {
         error:
@@ -303,10 +333,15 @@ export async function updateProjectAction(
   if (!projectId) return { error: "Missing project." };
 
   const existing = await prisma.project.findFirst({
-    where: { id: projectId, userId: user.id },
+    where: {
+      id: projectId,
+      OR: [{ userId: user.id }, { members: { some: { userId: user.id } } }],
+    },
     select: { id: true },
   });
   if (!existing) return { error: "Project not found." };
+
+  const isOwner = await isProjectOwner(projectId, user.id);
 
   const parsed = await createProjectData(formData);
   if ("error" in parsed) return { error: parsed.error };
@@ -330,12 +365,14 @@ export async function updateProjectAction(
 
   try {
     await prisma.$transaction(async (tx) => {
-      await tx.project.update({
-        where: { id: existing.id },
-        data: parsed.hackatimeProjectsReady
+      // the project's hackatimeProjects array is the owner's; collaborators link
+      // their own Hackatime projects through per-member claims instead
+      const data = parsed.hackatimeProjectsReady
+        ? isOwner
           ? parsed.data
-          : omitHackatimeProjects(parsed.data),
-      });
+          : omitHackatimeProjects(parsed.data)
+        : omitHackatimeProjects(parsed.data);
+      await tx.project.update({ where: { id: existing.id }, data });
       if (parsed.hackatimeProjectsReady) {
         await releaseHackatimeNames(tx, user.id, existing.id);
         await claimHackatimeNames(
@@ -347,7 +384,8 @@ export async function updateProjectAction(
       }
     });
   } catch (error) {
-    if (error instanceof SubmissionAccountingError) return { error: error.message };
+    if (error instanceof SubmissionAccountingError)
+      return { error: error.message };
     if (isUniqueViolation(error)) {
       return {
         error:
@@ -415,17 +453,25 @@ async function createJournalData(formData: FormData) {
     projectId: formData.get("projectId"),
     title: formData.get("title"),
     content: formData.get("content"),
-    imageUrls: formData.getAll("imageUrls").filter((v) => typeof v === "string" && v.length > 0),
+    imageUrls: formData
+      .getAll("imageUrls")
+      .filter((v) => typeof v === "string" && v.length > 0),
   });
   if (!parsed.success) {
     return {
       error: parsed.error.issues[0]?.message ?? "Invalid journal entry.",
     } as const;
   }
+  const currentUser = await getCurrentUserWithRole();
+  if (!currentUser)
+    return { error: "Sign in to write a journal entry." } as const;
   const project = await prisma.project.findFirst({
     where: {
       id: parsed.data.projectId,
-      userId: (await getCurrentUserWithRole())?.id,
+      OR: [
+        { userId: currentUser.id },
+        { members: { some: { userId: currentUser.id } } },
+      ],
     },
     select: {
       id: true,
@@ -490,8 +536,12 @@ export async function createJournalAction(
   const user = await getCurrentUserWithRole();
   if (!user) redirect(SIGNIN_URL);
 
-  const journalQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.journal);
-  if (!journalQuota.allowed) return { error: "Too many attempts. Try again later." };
+  const journalQuota = await rateLimitIdentifier(
+    `user:${user.id}`,
+    RATE_LIMITS.journal,
+  );
+  if (!journalQuota.allowed)
+    return { error: "Too many attempts. Try again later." };
 
   const parsed = await createJournalData(formData);
   if ("error" in parsed) return { error: parsed.error };
@@ -500,7 +550,12 @@ export async function createJournalAction(
   try {
     entry = await saveJournalWithTime(user.id, parsed.data);
   } catch (error) {
-    return { error: error instanceof SubmissionAccountingError ? error.message : "Couldn't save your journal. Your time was not claimed; please retry." };
+    return {
+      error:
+        error instanceof SubmissionAccountingError
+          ? error.message
+          : "Couldn't save your journal. Your time was not claimed; please retry.",
+    };
   }
 
   revalidatePath("/me/journal");
@@ -518,8 +573,12 @@ export async function updateJournalAction(
   const user = await getCurrentUserWithRole();
   if (!user) redirect(SIGNIN_URL);
 
-  const journalQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.journal);
-  if (!journalQuota.allowed) return { error: "Too many attempts. Try again later." };
+  const journalQuota = await rateLimitIdentifier(
+    `user:${user.id}`,
+    RATE_LIMITS.journal,
+  );
+  if (!journalQuota.allowed)
+    return { error: "Too many attempts. Try again later." };
 
   const journalId = String(formData.get("journalId") ?? "");
   if (!journalId) return { error: "Missing journal entry." };
@@ -534,7 +593,9 @@ export async function updateJournalAction(
     projectId: formData.get("projectId"),
     title: formData.get("title"),
     content: formData.get("content"),
-    imageUrls: formData.getAll("imageUrls").filter((v) => typeof v === "string" && v.length > 0),
+    imageUrls: formData
+      .getAll("imageUrls")
+      .filter((v) => typeof v === "string" && v.length > 0),
   });
   if (!parsed.success) {
     return {
@@ -554,7 +615,10 @@ export async function updateJournalAction(
   }
 
   const project = await prisma.project.findFirst({
-    where: { id: parsed.data.projectId, userId: user.id },
+    where: {
+      id: parsed.data.projectId,
+      OR: [{ userId: user.id }, { members: { some: { userId: user.id } } }],
+    },
     select: {
       id: true,
       submissions: {
@@ -587,7 +651,8 @@ export async function updateJournalAction(
         where: { id: existing.id, userId: user.id },
         select: { id: true, projectId: true },
       });
-      if (!locked) throw new SubmissionAccountingError("Journal entry not found.");
+      if (!locked)
+        throw new SubmissionAccountingError("Journal entry not found.");
       const wasMoved = locked.projectId !== project.id;
       await tx.journalEntry.update({
         where: { id: locked.id },
@@ -643,8 +708,7 @@ export async function deleteJournalAction(
 }
 
 export type ShopFormState =
-  | { error?: string; ok?: string; trackUrl?: string }
-  | undefined;
+  { error?: string; ok?: string; trackUrl?: string } | undefined;
 
 const SHOP_ORG_SLUG = "whoami-shop";
 
@@ -689,13 +753,19 @@ export async function buyShopItemAction(
 
   const rawNote = formData.get("note");
   const note =
-    typeof rawNote === "string" ? rawNote.trim().slice(0, 500) || undefined : undefined;
+    typeof rawNote === "string"
+      ? rawNote.trim().slice(0, 500) || undefined
+      : undefined;
 
   const user = await getCurrentUserWithRole();
   if (!user) redirect("/api/auth/signin?callbackUrl=/me/shop");
 
-  const buyQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.shopBuy);
-  if (!buyQuota.allowed) return { error: "Too many attempts. Try again later." };
+  const buyQuota = await rateLimitIdentifier(
+    `user:${user.id}`,
+    RATE_LIMITS.shopBuy,
+  );
+  if (!buyQuota.allowed)
+    return { error: "Too many attempts. Try again later." };
 
   const item = await prisma.shopItem.findUnique({
     where: { id: rawItemId },

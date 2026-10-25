@@ -10,7 +10,10 @@ import logger from "@/lib/logger";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { readTrackedTime, getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
-import { submissionsOpen, SUBMISSIONS_CLOSED_MESSAGE } from "@/lib/submissions-open";
+import {
+  submissionsOpen,
+  SUBMISSIONS_CLOSED_MESSAGE,
+} from "@/lib/submissions-open";
 import { sweepUnclaimedSecondsInTx } from "@/lib/journal-time";
 import {
   assertSubmissionCanBeCreated,
@@ -18,9 +21,10 @@ import {
   SubmissionAccountingError,
 } from "@/lib/submission-accounting";
 import {
-  isAriEnabled,
-  sendSubmissionToAri,
-} from "@/lib/ari";
+  assertRosterShippingReady,
+  ProjectMembershipError,
+} from "@/lib/membership";
+import { isAriEnabled, sendSubmissionToAri } from "@/lib/ari";
 import { findDoubleDip } from "@/lib/double-dip";
 import { httpUrlSchema } from "@/lib/http-url";
 import { captureSubmissionError } from "@/lib/sentry";
@@ -91,7 +95,10 @@ export async function submitProjectAction(
   if (!submissionsOpen())
     return reportSubmitFailure(SUBMISSIONS_CLOSED_MESSAGE, { userId: user.id });
 
-  const submitQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.submit);
+  const submitQuota = await rateLimitIdentifier(
+    `user:${user.id}`,
+    RATE_LIMITS.submit,
+  );
   if (!submitQuota.allowed)
     return reportSubmitFailure("Too many attempts. Try again later.", {
       userId: user.id,
@@ -114,20 +121,29 @@ export async function submitProjectAction(
   }
 
   const shipUpdates: Prisma.ProjectUpdateInput = {};
-  if (parsed.data.description) shipUpdates.description = parsed.data.description;
+  if (parsed.data.description)
+    shipUpdates.description = parsed.data.description;
   if (parsed.data.githubUrl) shipUpdates.githubUrl = parsed.data.githubUrl;
   if (parsed.data.demoUrl) shipUpdates.demoUrl = parsed.data.demoUrl;
-  if (parsed.data.thumbnailUrl) shipUpdates.thumbnailUrl = parsed.data.thumbnailUrl;
-  if (parsed.data.aiDeclaration) shipUpdates.aiDeclaration = parsed.data.aiDeclaration;
+  if (parsed.data.thumbnailUrl)
+    shipUpdates.thumbnailUrl = parsed.data.thumbnailUrl;
+  if (parsed.data.aiDeclaration)
+    shipUpdates.aiDeclaration = parsed.data.aiDeclaration;
   if (Object.keys(shipUpdates).length > 0) {
     await prisma.project.updateMany({
-      where: { id: parsed.data.projectId, userId: user.id },
+      where: {
+        id: parsed.data.projectId,
+        members: { some: { userId: user.id } },
+      },
       data: shipUpdates,
     });
   }
 
   const project = await prisma.project.findFirst({
-    where: { id: parsed.data.projectId, userId: user.id },
+    where: {
+      id: parsed.data.projectId,
+      members: { some: { userId: user.id } },
+    },
     select: {
       id: true,
       title: true,
@@ -180,12 +196,21 @@ export async function submitProjectAction(
 
   const linked = await getLinkedAccount(user.id);
   if (!linked)
-    return reportSubmitFailure("Link your Hackatime account before submitting.", {
-      userId: user.id,
-      projectId: project.id,
-    });
-  const sourceProjects = [...new Set(project.hackatimeProjects.filter(Boolean))].sort();
-  const read = await readTrackedTime(linked.accessToken, sourceProjects, YSWS_START_DATE);
+    return reportSubmitFailure(
+      "Link your Hackatime account before submitting.",
+      {
+        userId: user.id,
+        projectId: project.id,
+      },
+    );
+  const sourceProjects = [
+    ...new Set(project.hackatimeProjects.filter(Boolean)),
+  ].sort();
+  const read = await readTrackedTime(
+    linked.accessToken,
+    sourceProjects,
+    YSWS_START_DATE,
+  );
   if (read.kind === "expired") {
     return reportSubmitFailure(
       "Your Hackatime link has expired. Re-link Hackatime, then submit again.",
@@ -236,52 +261,87 @@ export async function submitProjectAction(
 
   let submission;
   try {
-    submission = await prisma.$transaction(async (tx) => {
-      await lockSubmissionUser(tx, user.id);
-      await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
-      const current = await tx.project.findFirst({ where: { id: project.id, userId: user.id } });
-      const currentUser = await tx.user.findUnique({ where: { id: user.id } });
-      const currentProjects = [...new Set(current?.hackatimeProjects.filter(Boolean) ?? [])].sort();
-      if (
-        !current ||
-        currentProjects.length !== sourceProjects.length ||
-        currentProjects.some((n, i) => n !== sourceProjects[i]) ||
-        currentUser?.hackatimeUid !== linked.hackatimeUid
-      ) {
-        throw new SubmissionAccountingError("Your project or Hackatime link changed. Refresh and submit again.");
-      }
-      if (!current.description || !current.githubUrl || !current.demoUrl ||
+    submission = await prisma.$transaction(
+      async (tx) => {
+        await lockSubmissionUser(tx, user.id);
+        await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
+        const current = await tx.project.findFirst({
+          where: {
+            id: project.id,
+            members: { some: { userId: user.id } },
+          },
+        });
+        const currentUser = await tx.user.findUnique({
+          where: { id: user.id },
+        });
+        const currentProjects = [
+          ...new Set(current?.hackatimeProjects.filter(Boolean) ?? []),
+        ].sort();
+        if (
+          !current ||
+          currentProjects.length !== sourceProjects.length ||
+          currentProjects.some((n, i) => n !== sourceProjects[i]) ||
+          currentUser?.hackatimeUid !== linked.hackatimeUid
+        ) {
+          throw new SubmissionAccountingError(
+            "Your project or Hackatime link changed. Refresh and submit again.",
+          );
+        }
+        if (
+          !current.description ||
+          !current.githubUrl ||
+          !current.demoUrl ||
           (ariOn && isProduction && !current.thumbnailUrl) ||
-          (!currentUser?.email || !currentUser?.slackId)) {
-        throw new SubmissionAccountingError("Complete your project and profile before submitting.");
-      }
-      await assertSubmissionCanBeCreated(tx, user.id, current.id, source);
-      const membership = await tx.orgMember.findFirst({ where: { userId: user.id }, orderBy: { id: "asc" } });
-      const reread = await readTrackedTime(linked.accessToken, currentProjects, YSWS_START_DATE);
-      if (reread.kind !== "ok") {
-        throw new SubmissionAccountingError(
-          reread.kind === "expired"
-            ? "Your Hackatime link has expired. Re-link Hackatime, then submit again."
-            : "Couldn't verify your Hackatime hours right now. Try again in a moment. Nothing was submitted.",
+          !currentUser?.email ||
+          !currentUser?.slackId
+        ) {
+          throw new SubmissionAccountingError(
+            "Complete your project and profile before submitting.",
+          );
+        }
+        await assertRosterShippingReady(tx, current.id);
+        await assertSubmissionCanBeCreated(tx, user.id, current.id, source);
+        const membership = await tx.orgMember.findFirst({
+          where: { userId: user.id },
+          orderBy: { id: "asc" },
+        });
+        const reread = await readTrackedTime(
+          linked.accessToken,
+          currentProjects,
+          YSWS_START_DATE,
         );
-      }
-      const rereadTotal = [...reread.seconds.values()].reduce((sum, n) => sum + n, 0);
-      await sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal);
-      return tx.submission.create({ data: {
-        userId: user.id,
-        orgId: membership?.orgId ?? null,
-        projectId: current.id,
-        title: current.title,
-        description: current.description,
-        url: current.githubUrl ?? current.demoUrl,
-        noteForReviewer: parsed.data.noteForReviewer,
-        hackatimeHours: Math.round((rereadTotal / 3600) * 100) / 100,
-        ...source,
-      } });
-    }, { isolationLevel: "ReadCommitted" });
+        if (reread.kind !== "ok") {
+          throw new SubmissionAccountingError(
+            reread.kind === "expired"
+              ? "Your Hackatime link has expired. Re-link Hackatime, then submit again."
+              : "Couldn't verify your Hackatime hours right now. Try again in a moment. Nothing was submitted.",
+          );
+        }
+        const rereadTotal = [...reread.seconds.values()].reduce(
+          (sum, n) => sum + n,
+          0,
+        );
+        await sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal);
+        return tx.submission.create({
+          data: {
+            userId: user.id,
+            orgId: membership?.orgId ?? null,
+            projectId: current.id,
+            title: current.title,
+            description: current.description,
+            url: current.githubUrl ?? current.demoUrl,
+            noteForReviewer: parsed.data.noteForReviewer,
+            hackatimeHours: Math.round((rereadTotal / 3600) * 100) / 100,
+            ...source,
+          },
+        });
+      },
+      { isolationLevel: "ReadCommitted" },
+    );
   } catch (error) {
     const message =
-      error instanceof SubmissionAccountingError
+      error instanceof SubmissionAccountingError ||
+      error instanceof ProjectMembershipError
         ? error.message
         : "Couldn't save your submission. Try again.";
     return reportSubmitFailure(
@@ -307,7 +367,11 @@ export async function submitProjectAction(
     const sent = await sendSubmissionToAri(submission.id);
     if (!sent.ok) {
       logger.warn(
-        { submissionId: submission.id, projectId: submission.projectId, ariError: sent.error },
+        {
+          submissionId: submission.id,
+          projectId: submission.projectId,
+          ariError: sent.error,
+        },
         "submission saved but not forwarded to Ari",
       );
       captureSubmissionError("submission saved but not forwarded to Ari", {
@@ -318,7 +382,8 @@ export async function submitProjectAction(
       revalidatePath("/me");
       revalidatePath("/me/leaderboard");
       return {
-        error: "Saved, but it hasn't gone out for review yet. Nothing is lost. Try again from the message envelope at the top of this page in a moment.",
+        error:
+          "Saved, but it hasn't gone out for review yet. Nothing is lost. Try again from the message envelope at the top of this page in a moment.",
       };
     }
   }
@@ -339,9 +404,14 @@ export async function retryAriSendAction(
   const user = await getCurrentUser();
   if (!user) redirect(SIGNIN_URL);
   if (!isAriEnabled())
-    return reportSubmitFailure("Ari review is not enabled.", { userId: user.id });
+    return reportSubmitFailure("Ari review is not enabled.", {
+      userId: user.id,
+    });
 
-  const retryQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.submit);
+  const retryQuota = await rateLimitIdentifier(
+    `user:${user.id}`,
+    RATE_LIMITS.submit,
+  );
   if (!retryQuota.allowed)
     return reportSubmitFailure("Too many attempts. Try again later.", {
       userId: user.id,
@@ -373,7 +443,10 @@ export async function retryAriSendAction(
       projectId,
       code: "ari-retry",
     });
-    return { error: "Still couldn't send that one. Nothing is lost. Try again in a moment." };
+    return {
+      error:
+        "Still couldn't send that one. Nothing is lost. Try again in a moment.",
+    };
   }
   return sent.updated
     ? { ok: "Sent your updated details to Ari." }

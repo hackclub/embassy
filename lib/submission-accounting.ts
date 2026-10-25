@@ -7,7 +7,10 @@ export const ARI_ACTOR: CreditActor = { id: "ari", actorType: "SYSTEM" };
 
 export class SubmissionAccountingError extends Error {}
 
-export async function lockSubmissionUser(tx: Prisma.TransactionClient, userId: string) {
+export async function lockSubmissionUser(
+  tx: Prisma.TransactionClient,
+  userId: string,
+) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
 }
 
@@ -23,15 +26,21 @@ export async function assertSubmissionSourceAvailable(
   source: AccountingSource,
   excludeSubmissionId?: string,
 ) {
-  const names = [...new Set(source.hackatimeSourceProjects.filter(Boolean))].sort();
+  const names = [
+    ...new Set(source.hackatimeSourceProjects.filter(Boolean)),
+  ].sort();
   if (names.length === 0) {
-    throw new SubmissionAccountingError("Link at least one Hackatime project before submitting.");
+    throw new SubmissionAccountingError(
+      "Link at least one Hackatime project before submitting.",
+    );
   }
   for (const name of names) {
     const key = JSON.stringify([source.hackatimeSourceUid, name]);
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
   }
-  const notExcluded = excludeSubmissionId ? { id: { not: excludeSubmissionId } } : {};
+  const notExcluded = excludeSubmissionId
+    ? { id: { not: excludeSubmissionId } }
+    : {};
   const overlap = await tx.submission.findFirst({
     where: {
       ...notExcluded,
@@ -79,27 +88,60 @@ export async function assertSubmissionCanBeCreated(
   projectId: string,
   source: AccountingSource,
 ) {
+  // one submission per member per project; teammates ship the same project independently
   const existing = await tx.submission.findFirst({
-    where: { projectId, OR: [{ status: { not: "REJECTED" } }, { creditsAwarded: { not: null } }] },
+    where: {
+      projectId,
+      userId,
+      OR: [{ status: { not: "REJECTED" } }, { creditsAwarded: { not: null } }],
+    },
     select: { status: true },
   });
-  if (existing) throw new SubmissionAccountingError(existing.status === "ACCEPTED"
-    ? "This project was already accepted." : "This project is already under review.");
-  const pendingCount = await tx.submission.count({ where: { userId, status: "SUBMITTED" } });
+  if (existing)
+    throw new SubmissionAccountingError(
+      existing.status === "ACCEPTED"
+        ? "This project was already accepted."
+        : "This project is already under review.",
+    );
+  const pendingCount = await tx.submission.count({
+    where: { userId, status: "SUBMITTED" },
+  });
   if (pendingCount >= MAX_PENDING_SUBMISSIONS_PER_USER) {
-    throw new SubmissionAccountingError(`You already have ${pendingCount} submissions awaiting review. Wait for a decision before submitting more.`);
+    throw new SubmissionAccountingError(
+      `You already have ${pendingCount} submissions awaiting review. Wait for a decision before submitting more.`,
+    );
   }
   await assertSubmissionSourceAvailable(tx, userId, source);
 }
 
-export async function assertSubmissionCanBeAwarded(tx: Prisma.TransactionClient, submission: Submission) {
-  const { hackatimeSourceUid, hackatimeSourceProjects, hackatimeSourceStartDate } = submission;
-  if (!hackatimeSourceUid || hackatimeSourceProjects.length === 0 || !hackatimeSourceStartDate) {
-    throw new SubmissionAccountingError("This legacy submission needs its original Hackatime source verified before credits can be awarded.");
+export async function assertSubmissionCanBeAwarded(
+  tx: Prisma.TransactionClient,
+  submission: Submission,
+) {
+  const {
+    hackatimeSourceUid,
+    hackatimeSourceProjects,
+    hackatimeSourceStartDate,
+  } = submission;
+  if (
+    !hackatimeSourceUid ||
+    hackatimeSourceProjects.length === 0 ||
+    !hackatimeSourceStartDate
+  ) {
+    throw new SubmissionAccountingError(
+      "This legacy submission needs its original Hackatime source verified before credits can be awarded.",
+    );
   }
-  await assertSubmissionSourceAvailable(tx, submission.userId, {
-    hackatimeSourceUid, hackatimeSourceProjects, hackatimeSourceStartDate,
-  }, submission.id);
+  await assertSubmissionSourceAvailable(
+    tx,
+    submission.userId,
+    {
+      hackatimeSourceUid,
+      hackatimeSourceProjects,
+      hackatimeSourceStartDate,
+    },
+    submission.id,
+  );
 }
 
 export async function reverseSubmissionCredits(
@@ -107,33 +149,39 @@ export async function reverseSubmissionCredits(
   submission: Submission,
   actor: CreditActor = ARI_ACTOR,
 ) {
-  if (submission.creditsAwarded === null || submission.creditsAwarded <= 0) return;
-  await tx.creditTransaction.create({ data: {
-    userId: submission.userId,
-    amount: -submission.creditsAwarded,
-    type: "ADJUSTED",
-    submissionId: submission.id,
-    description: `Reversed credits for reverted submission: ${submission.title}`,
-  } });
+  if (submission.creditsAwarded === null || submission.creditsAwarded <= 0)
+    return;
+  await tx.creditTransaction.create({
+    data: {
+      userId: submission.userId,
+      amount: -submission.creditsAwarded,
+      type: "ADJUSTED",
+      submissionId: submission.id,
+      description: `Reversed credits for reverted submission: ${submission.title}`,
+    },
+  });
   const updated = await tx.user.update({
     where: { id: submission.userId },
     data: { creditsBalance: { decrement: submission.creditsAwarded } },
     select: { creditsBalance: true },
   });
-  await auditLog({
-    entityType: "Submission",
-    entityId: submission.id,
-    action: "CREDITS_REVERSED",
-    actor: actor.id,
-    actorType: actor.actorType,
-    beforeValue: { creditsAwarded: submission.creditsAwarded },
-    afterValue: {
-      amount: -submission.creditsAwarded,
-      balanceBefore: updated.creditsBalance + submission.creditsAwarded,
-      balanceAfter: updated.creditsBalance,
-      userId: submission.userId,
-      submissionId: submission.id,
+  await auditLog(
+    {
+      entityType: "Submission",
+      entityId: submission.id,
+      action: "CREDITS_REVERSED",
+      actor: actor.id,
+      actorType: actor.actorType,
+      beforeValue: { creditsAwarded: submission.creditsAwarded },
+      afterValue: {
+        amount: -submission.creditsAwarded,
+        balanceBefore: updated.creditsBalance + submission.creditsAwarded,
+        balanceAfter: updated.creditsBalance,
+        userId: submission.userId,
+        submissionId: submission.id,
+      },
+      description: `Reversed ${submission.creditsAwarded} credits from reverted submission "${submission.title}"`,
     },
-    description: `Reversed ${submission.creditsAwarded} credits from reverted submission "${submission.title}"`,
-  }, tx);
+    tx,
+  );
 }

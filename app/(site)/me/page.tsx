@@ -20,14 +20,20 @@ import { submissionsOpen } from "@/lib/submissions-open";
 export default async function MeHome({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string; created?: string; ship?: string; tour?: string }>;
+  searchParams: Promise<{
+    hackatime?: string;
+    created?: string;
+    ship?: string;
+    tour?: string;
+  }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
   const { hackatime, created, ship, tour } = await searchParams;
   const showShip = Boolean(ship) || hackatime === "linked";
-  const linkBanner = hackatime === "unlinked" ? undefined : hackatimeLinkBanner(hackatime);
+  const linkBanner =
+    hackatime === "unlinked" ? undefined : hackatimeLinkBanner(hackatime);
 
   const [dbUser, projects] = await Promise.all([
     prisma.user.findUnique({
@@ -35,9 +41,16 @@ export default async function MeHome({
       select: { name: true, displayName: true },
     }),
     prisma.project.findMany({
-      where: { userId: user.id },
+      where: {
+        OR: [{ userId: user.id }, { members: { some: { userId: user.id } } }],
+      },
       orderBy: { updatedAt: "desc" },
       include: {
+        members: {
+          include: {
+            user: { select: { name: true, displayName: true } },
+          },
+        },
         journalEntries: {
           orderBy: { entryDate: "desc" },
           select: {
@@ -66,9 +79,12 @@ export default async function MeHome({
     }),
   ]);
   const projectCount = projects.length;
-  const journalCount = projects.reduce((sum, p) => sum + p.journalEntries.length, 0);
+  const journalCount = projects.reduce(
+    (sum, p) => sum + p.journalEntries.length,
+    0,
+  );
 
-  const cardData = projects.map(toProjectCardData);
+  const cardData = projects.map((p) => toProjectCardData(p, user.id));
   const [withGithub, withTrackedHours] = await Promise.all([
     attachGithubMeta(cardData),
     attachHackatimeHours(cardData, user.id),
@@ -98,7 +114,9 @@ export default async function MeHome({
           className={`govuk-notification-banner govuk-notification-banner--${linkBanner.variant}`}
           role="status"
         >
-          <p className="text-base font-bold text-govuk-black">{linkBanner.title}</p>
+          <p className="text-base font-bold text-govuk-black">
+            {linkBanner.title}
+          </p>
           <p className="mt-1 text-sm text-govuk-black">{linkBanner.text}</p>
         </div>
       )}
@@ -130,26 +148,31 @@ export default async function MeHome({
       )}
 
       {!showShip && (
-      <section aria-label="Your projects" className="relative mt-2">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <h2 className="font-pixel-hackers text-3xl leading-none text-govuk-black sm:text-4xl">
-            Your projects
-          </h2>
-          <div className="me-primary-actions flex flex-wrap items-center gap-3">
-            <MessageEnvelope groups={noticeGroups} />
-            <NewProjectButton />
-          </div>
-        </div>
-        <div>
-          {projectCount > 0 && (
-            <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-              {projectCards.map((project) => (
-                <ProjectCard key={project.id} project={project} justCreated={created === project.id} submissionsOpen={submissionsOpen()} />
-              ))}
+        <section aria-label="Your projects" className="relative mt-2">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <h2 className="font-pixel-hackers text-3xl leading-none text-govuk-black sm:text-4xl">
+              Your projects
+            </h2>
+            <div className="me-primary-actions flex flex-wrap items-center gap-3">
+              <MessageEnvelope groups={noticeGroups} />
+              <NewProjectButton />
             </div>
-          )}
-        </div>
-      </section>
+          </div>
+          <div>
+            {projectCount > 0 && (
+              <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+                {projectCards.map((project) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    justCreated={created === project.id}
+                    submissionsOpen={submissionsOpen()}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
       )}
     </>
   );

@@ -11,13 +11,9 @@ import {
 import type { AriStoredFraudCheck } from "@/lib/ari-review-fields";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
+import TeamCard from "./TeamCard";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 function fraudChecks(s: { ariFraudChecks: unknown }): AriStoredFraudCheck[] {
   const raw = s.ariFraudChecks;
@@ -30,12 +26,22 @@ function fraudChecks(s: { ariFraudChecks: unknown }): AriStoredFraudCheck[] {
       typeof c.trust_score === "number" && Number.isFinite(c.trust_score)
         ? c.trust_score
         : null;
-    const text = typeof c.justification === "string" ? c.justification.trim() : "";
-    return [{ slack_id: slackId, trust_score: score, justification: text || null }];
+    const text =
+      typeof c.justification === "string" ? c.justification.trim() : "";
+    return [
+      { slack_id: slackId, trust_score: score, justification: text || null },
+    ];
   });
 }
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {  return (
+function Detail({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-govuk-border py-2 last:border-b-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="max-w-md text-right text-sm font-medium break-words">
@@ -101,6 +107,7 @@ export default async function AdminProjectDetailPage({
         orderBy: { createdAt: "desc" },
         select: {
           id: true,
+          userId: true,
           status: true,
           createdAt: true,
           reviewedAt: true,
@@ -124,6 +131,19 @@ export default async function AdminProjectDetailPage({
           unifiedError: true,
         },
       },
+      members: {
+        orderBy: { role: "asc", createdAt: "asc" },
+        include: {
+          user: {
+            select: {
+              id: true,
+              ...(canViewPII ? { name: true } : { name: false }),
+              displayName: true,
+              email: true,
+            },
+          },
+        },
+      },
     },
   });
   if (!project) redirect("/admin/projects");
@@ -140,13 +160,30 @@ export default async function AdminProjectDetailPage({
     });
     for (const row of rows) {
       const value = row.afterValue as { unexplainedDeflation?: unknown } | null;
-      if (value?.unexplainedDeflation === true) unexplainedDeflations.add(row.entityId);
+      if (value?.unexplainedDeflation === true)
+        unexplainedDeflations.add(row.entityId);
     }
   }
 
   const maker = project.user as typeof project.user & { name?: string | null };
   const legalName = maker.name ?? null;
   const latest = project.submissions[0] ?? null;
+  const memberName = new Map(
+    project.members.map((m) => [
+      m.userId,
+      m.user.displayName ?? m.user.name ?? m.user.email ?? "unnamed member",
+    ]),
+  );
+  const rosterMembers = project.members.map((m) => {
+    const user = m.user as typeof m.user & { name?: string | null };
+    return {
+      userId: m.userId,
+      displayName: m.user.displayName,
+      name: canViewPII ? (user.name ?? null) : null,
+      email: m.user.email,
+      role: m.role,
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -169,10 +206,16 @@ export default async function AdminProjectDetailPage({
               </p>
               <dl>
                 <Detail label="Code URL">
-                  <ExternalLink href={project.githubUrl} label={project.githubUrl ?? "Not set"} />
+                  <ExternalLink
+                    href={project.githubUrl}
+                    label={project.githubUrl ?? "Not set"}
+                  />
                 </Detail>
                 <Detail label="Demo URL">
-                  <ExternalLink href={project.demoUrl} label={project.demoUrl ?? "Not set"} />
+                  <ExternalLink
+                    href={project.demoUrl}
+                    label={project.demoUrl ?? "Not set"}
+                  />
                 </Detail>
                 <Detail label="Thumbnail">
                   {project.thumbnailUrl ? (
@@ -219,6 +262,11 @@ export default async function AdminProjectDetailPage({
                     <li key={s.id} className="py-3 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold">{s.status}</span>
+                        {s.userId && (
+                          <span className="text-muted-foreground">
+                            by {memberName.get(s.userId) ?? "unknown"}
+                          </span>
+                        )}
                         <span className="text-muted-foreground">
                           {s.createdAt.toLocaleString("en-GB")}
                         </span>
@@ -244,7 +292,9 @@ export default async function AdminProjectDetailPage({
                         </p>
                       )}
                       {s.ariSendError && (
-                        <p className="text-destructive text-xs">{s.ariSendError}</p>
+                        <p className="text-destructive text-xs">
+                          {s.ariSendError}
+                        </p>
                       )}
                       {s.ariFraudVerdict === "failed" && (
                         <p className="text-destructive text-xs">
@@ -304,13 +354,17 @@ export default async function AdminProjectDetailPage({
                                 : "text-muted-foreground text-xs"
                             }
                           >
-                            <strong className="font-medium">{cut.label}.</strong>{" "}
+                            <strong className="font-medium">
+                              {cut.label}.
+                            </strong>{" "}
                             {cut.detail}
                           </p>
                         );
                       })()}
                       {(() => {
-                        const eligible = eligibilityAttention(project.user.yswsEligible);
+                        const eligible = eligibilityAttention(
+                          project.user.yswsEligible,
+                        );
                         if (!eligible) return null;
                         return (
                           <p
@@ -320,19 +374,24 @@ export default async function AdminProjectDetailPage({
                                 : "text-muted-foreground text-xs"
                             }
                           >
-                            <strong className="font-medium">{eligible.label}.</strong>{" "}
+                            <strong className="font-medium">
+                              {eligible.label}.
+                            </strong>{" "}
                             {eligible.detail}
                           </p>
                         );
                       })()}
                       {!s.unifiedError && (
                         <p className="text-muted-foreground text-xs">
-                          {unifiedAttention({
-                            unifiedAirtableRecordId: s.unifiedAirtableRecordId,
-                            unifiedSentAt:
-                              s.unifiedSentAt?.toISOString() ?? null,
-                            unifiedError: null,
-                          }).detail}
+                          {
+                            unifiedAttention({
+                              unifiedAirtableRecordId:
+                                s.unifiedAirtableRecordId,
+                              unifiedSentAt:
+                                s.unifiedSentAt?.toISOString() ?? null,
+                              unifiedError: null,
+                            }).detail
+                          }
                         </p>
                       )}
                       {s.unifiedError && (
@@ -354,7 +413,9 @@ export default async function AdminProjectDetailPage({
 
           <Card>
             <CardHeader>
-              <CardTitle>Recent journals ({project.journalEntries.length})</CardTitle>
+              <CardTitle>
+                Recent journals ({project.journalEntries.length})
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {project.journalEntries.length === 0 ? (
@@ -362,7 +423,10 @@ export default async function AdminProjectDetailPage({
               ) : (
                 <ol className="divide-y" role="list">
                   {project.journalEntries.map((j) => (
-                    <li key={j.id} className="flex justify-between gap-3 py-2 text-sm">
+                    <li
+                      key={j.id}
+                      className="flex justify-between gap-3 py-2 text-sm"
+                    >
                       <span className="font-medium">{j.title}</span>
                       <span className="text-muted-foreground">
                         {j.entryDate.toLocaleDateString("en-GB")}
@@ -385,7 +449,9 @@ export default async function AdminProjectDetailPage({
             flaggedReason={project.flaggedReason}
             doubleDipYsws={project.doubleDipYsws}
             doubleDipMatchedOn={project.doubleDipMatchedOn}
-            doubleDipCheckedAt={project.doubleDipCheckedAt?.toISOString() ?? null}
+            doubleDipCheckedAt={
+              project.doubleDipCheckedAt?.toISOString() ?? null
+            }
             latestSubmission={
               latest
                 ? {
@@ -400,17 +466,23 @@ export default async function AdminProjectDetailPage({
             }
           />
 
+          <TeamCard projectId={project.id} members={rosterMembers} />
+
           <Card>
             <CardHeader>
               <CardTitle>Maker</CardTitle>
             </CardHeader>
             <CardContent>
               <dl>
-                <Detail label="Name">{maker.displayName ?? legalName ?? "Not set"}</Detail>
+                <Detail label="Name">
+                  {maker.displayName ?? legalName ?? "Not set"}
+                </Detail>
                 <Detail label="Email">{maker.email ?? "Not set"}</Detail>
                 <Detail label="Slack ID">{maker.slackId ?? "Not set"}</Detail>
                 <Detail label="HCA ID">{maker.hcaId ?? "Not set"}</Detail>
-                <Detail label="Hackatime UID">{maker.hackatimeUid ?? "Not set"}</Detail>
+                <Detail label="Hackatime UID">
+                  {maker.hackatimeUid ?? "Not set"}
+                </Detail>
                 <Detail label="Credits">{maker.creditsBalance}</Detail>
                 <Detail label="Joined">
                   {maker.createdAt.toLocaleDateString("en-GB")}

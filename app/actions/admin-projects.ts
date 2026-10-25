@@ -1,5 +1,9 @@
 "use server";
 
+// >400 lines by design: every admin write path for projects lives here so the
+// permission and audit envelope has one choke point. Add a new admin project
+// action to this file, not a sibling.
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -10,7 +14,10 @@ import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { sendSubmissionToAri } from "@/lib/ari";
 import { isUnifiedEnabled, pushFinalSubmission } from "@/lib/unified";
 import { findDoubleDip } from "@/lib/double-dip";
-import { isAdminSettableStatus, reviewReasonSchema } from "@/lib/services/admin-attention";
+import {
+  isAdminSettableStatus,
+  reviewReasonSchema,
+} from "@/lib/services/admin-attention";
 import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
 import type { AdminFormState } from "./admin";
 
@@ -152,7 +159,11 @@ export async function unflagProjectAction(
 
   let released = "";
   const pending = await prisma.submission.findFirst({
-    where: { projectId: project.id, status: "SUBMITTED", ariSubmissionId: null },
+    where: {
+      projectId: project.id,
+      status: "SUBMITTED",
+      ariSubmissionId: null,
+    },
     orderBy: { createdAt: "desc" },
     select: { id: true },
   });
@@ -210,7 +221,8 @@ export async function retryAriSendAction(
   });
 
   revalidatePath("/admin/projects");
-  if (submission.projectId) revalidatePath(`/admin/projects/${submission.projectId}`);
+  if (submission.projectId)
+    revalidatePath(`/admin/projects/${submission.projectId}`);
 
   if (!sent.ok) return { error: sent.error };
   return {
@@ -274,7 +286,8 @@ export async function pushToUnifiedAction(
   });
 
   revalidatePath("/admin/projects");
-  if (submission.projectId) revalidatePath(`/admin/projects/${submission.projectId}`);
+  if (submission.projectId)
+    revalidatePath(`/admin/projects/${submission.projectId}`);
 
   if (!result.ok) return { error: result.error };
   return {
@@ -361,7 +374,8 @@ export async function setSubmissionStatusAction(
   });
 
   revalidatePath("/admin/projects");
-  if (existing.projectId) revalidatePath(`/admin/projects/${existing.projectId}`);
+  if (existing.projectId)
+    revalidatePath(`/admin/projects/${existing.projectId}`);
   // best-effort DM; a Slack outage must not fail the committed override.
   await notifyMakerOfReview(existing.id);
   return { ok: `"${existing.title}" is now ${parsed.data.status}.` };
@@ -417,5 +431,144 @@ export async function recheckDoubleDipAction(
     ok: dip
       ? `Matches an approved ${dip.ysws ?? "other YSWS"} entry (${dip.matchedOn}).`
       : "No match in other YSWS programmes.",
+  };
+}
+
+const rosterSchema = z.object({
+  projectId: z.string().min(1),
+  userId: z.string().min(1),
+});
+
+async function rosterUser(projectId: string, userId: string) {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, title: true, userId: true },
+  });
+  if (!project) return { error: "That project no longer exists." as const };
+  const member = await prisma.projectMember.findUnique({
+    where: { projectId_userId: { projectId, userId } },
+    select: { role: true },
+  });
+  return { project, member };
+}
+
+export async function adminRemoveMemberAction(
+  _prev: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  let actor;
+  try {
+    actor = await requireAdmin();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Not allowed." };
+  }
+  const parsed = rosterSchema.safeParse({
+    projectId: formData.get("projectId"),
+    userId: formData.get("userId"),
+  });
+  if (!parsed.success) return { error: "Invalid team member." };
+
+  const { project, member } = await rosterUser(
+    parsed.data.projectId,
+    parsed.data.userId,
+  );
+  if (!project || !member)
+    return { error: "That team member no longer exists." };
+  if (member.role === "OWNER") {
+    return { error: "The owner can't be removed. Reassign the owner first." };
+  }
+
+  const inflight = await prisma.submission.findFirst({
+    where: {
+      projectId: project.id,
+      userId: parsed.data.userId,
+      OR: [{ status: { not: "REJECTED" } }, { creditsAwarded: { not: null } }],
+    },
+    select: { id: true },
+  });
+  if (inflight) {
+    return {
+      error:
+        "That person has a submission in flight. Reject or settle it before removing them from the team.",
+    };
+  }
+
+  await prisma.projectMember.delete({
+    where: {
+      projectId_userId: { projectId: project.id, userId: parsed.data.userId },
+    },
+  });
+
+  await auditLog({
+    entityType: "Project",
+    entityId: project.id,
+    action: "PROJECT_MEMBER_REMOVED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { userId: parsed.data.userId, role: member.role },
+    afterValue: {},
+    description: `Removed a member from "${project.title}" (${parsed.data.userId})`,
+  });
+
+  revalidatePath(`/admin/projects/${project.id}`);
+  return { ok: "Removed that member from the team." };
+}
+
+export async function adminReassignOwnerAction(
+  _prev: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  let actor;
+  try {
+    actor = await requireAdmin();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Not allowed." };
+  }
+  const parsed = rosterSchema.safeParse({
+    projectId: formData.get("projectId"),
+    userId: formData.get("userId"),
+  });
+  if (!parsed.success) return { error: "Invalid team member." };
+
+  const { project, member } = await rosterUser(
+    parsed.data.projectId,
+    parsed.data.userId,
+  );
+  if (!project || !member)
+    return { error: "That team member no longer exists." };
+  if (member.role === "OWNER")
+    return { error: "That person is already the owner." };
+
+  await prisma.$transaction([
+    prisma.projectMember.updateMany({
+      where: { projectId: project.id },
+      data: { role: "COLLABORATOR" },
+    }),
+    prisma.projectMember.update({
+      where: {
+        projectId_userId: { projectId: project.id, userId: parsed.data.userId },
+      },
+      data: { role: "OWNER" },
+    }),
+    prisma.project.update({
+      where: { id: project.id },
+      data: { userId: parsed.data.userId },
+    }),
+  ]);
+
+  await auditLog({
+    entityType: "Project",
+    entityId: project.id,
+    action: "PROJECT_OWNER_REASSIGNED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { ownerId: project.userId },
+    afterValue: { ownerId: parsed.data.userId },
+    description: `Reassigned ownership of "${project.title}" from ${project.userId} to ${parsed.data.userId}`,
+  });
+
+  revalidatePath(`/admin/projects/${project.id}`);
+  return {
+    ok: "Team ownership reassigned. The project now lists the new owner.",
   };
 }

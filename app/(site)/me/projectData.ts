@@ -15,6 +15,12 @@ export type ProjectRow = {
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
   track: string;
+  members?: {
+    id: string;
+    userId: string;
+    role: string;
+    user: { name: string | null; displayName: string | null };
+  }[];
   journalEntries: {
     id: string;
     title: string;
@@ -34,7 +40,10 @@ export type ProjectRow = {
   }[];
 };
 
-export function toProjectCardData(p: ProjectRow): ProjectCardData {
+export function toProjectCardData(
+  p: ProjectRow,
+  viewerUserId?: string,
+): ProjectCardData {
   const latest = p.submissions[0];
   const settled =
     latest?.status === "SUBMITTED" || latest?.status === "ACCEPTED";
@@ -63,6 +72,17 @@ export function toProjectCardData(p: ProjectRow): ProjectCardData {
       entryDate: e.entryDate.toISOString(),
       imageUrls: e.imageUrls,
     })),
+    members: (p.members ?? []).map((m) => ({
+      id: m.id,
+      userId: m.userId,
+      role: m.role,
+      displayName: m.user.displayName ?? m.user.name ?? "a member",
+    })),
+    viewerIsOwner:
+      viewerUserId != null &&
+      (p.members ?? []).some(
+        (m) => m.userId === viewerUserId && m.role === "OWNER",
+      ),
   };
 }
 
@@ -104,7 +124,10 @@ export async function attachHackatimeHours(
       0,
     );
     const hours = Math.round((seconds / 3600) * 100) / 100;
-    if (card.submissionStatus === "SUBMITTED" || card.submissionStatus === "ACCEPTED") {
+    if (
+      card.submissionStatus === "SUBMITTED" ||
+      card.submissionStatus === "ACCEPTED"
+    ) {
       return card;
     }
     return { ...card, hackatimeHours: hours };

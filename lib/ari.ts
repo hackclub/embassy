@@ -25,7 +25,9 @@ export function projectTrackShipFields(project: {
 }): TrackShipFields {
   const track = normalizeProjectTrack(project.track);
   const demoUrl = project.demoUrl?.trim();
-  return track === "hardware" ? { track } : { track, ...(demoUrl ? { demo_url: demoUrl } : {}) };
+  return track === "hardware"
+    ? { track }
+    : { track, ...(demoUrl ? { demo_url: demoUrl } : {}) };
 }
 
 function flagOn(value: string | undefined): boolean {
@@ -77,17 +79,26 @@ const ARI_EVIDENCE_WITH_JOURNALS = ["commits", "devlog"] as const;
 function isJournalRejection(error: unknown): boolean {
   if (!(error instanceof AriApiError)) return false;
   if (error.status !== 422 && error.code !== "invalid_payload") return false;
-  return typeof error.field === "string" && error.field.startsWith("journals");}
+  return typeof error.field === "string" && error.field.startsWith("journals");
+}
 
 function describeSendFailure(error: unknown): string {
   if (error instanceof AriApiError) {
-    const where = typeof error.field === "string" && error.field !== "" ? ` (${error.field})` : "";
+    const where =
+      typeof error.field === "string" && error.field !== ""
+        ? ` (${error.field})`
+        : "";
     const hint = isJournalRejection(error)
       ? " Ari rejected the journal entries; the rest of the ship is valid, so it is being sent without them."
       : "";
-    return `Ari rejected this ship: ${error.code}${where} (HTTP ${error.status}).${hint}`.slice(0, 300);
+    return `Ari rejected this ship: ${error.code}${where} (HTTP ${error.status}).${hint}`.slice(
+      0,
+      300,
+    );
   }
-  return error instanceof Error ? error.message.slice(0, 300) : "Couldn't send to Ari.";
+  return error instanceof Error
+    ? error.message.slice(0, 300)
+    : "Couldn't send to Ari.";
 }
 
 export async function sendSubmissionToAri(
@@ -99,7 +110,14 @@ export async function sendSubmissionToAri(
   const submission = await prisma.submission.findUnique({
     where: { id: submissionId },
     include: {
-      user: { select: { email: true, displayName: true, slackId: true, hackatimeUid: true } },
+      user: {
+        select: {
+          email: true,
+          displayName: true,
+          slackId: true,
+          hackatimeUid: true,
+        },
+      },
       project: {
         select: {
           title: true,
@@ -111,6 +129,7 @@ export async function sendSubmissionToAri(
           aiDeclaration: true,
           flaggedAt: true,
           flaggedReason: true,
+          _count: { select: { members: true } },
           journalEntries: {
             orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
             take: ARI_JOURNAL_QUERY_WINDOW,
@@ -133,16 +152,24 @@ export async function sendSubmissionToAri(
   if (submission.project?.flaggedAt) {
     return {
       ok: false,
-      error: "Held for admin review. This project is flagged and has not been forwarded.",
+      error:
+        "Held for admin review. This project is flagged and has not been forwarded.",
     };
   }
 
   const isUpdate = Boolean(submission.ariSubmissionId);
   const decided =
-    submission.ariPhase != null &&
-    !PENDING_PHASES.has(submission.ariPhase);
-  if (isUpdate && decided && submission.ariPhase !== "withdrawn" && submission.ariPhase !== "reverted") {
-    return { ok: false, error: "Ari has already finished reviewing this project." };
+    submission.ariPhase != null && !PENDING_PHASES.has(submission.ariPhase);
+  if (
+    isUpdate &&
+    decided &&
+    submission.ariPhase !== "withdrawn" &&
+    submission.ariPhase !== "reverted"
+  ) {
+    return {
+      ok: false,
+      error: "Ari has already finished reviewing this project.",
+    };
   }
   if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) {
     return { ok: false, error: "This submission is no longer pending." };
@@ -155,12 +182,22 @@ export async function sendSubmissionToAri(
       const live = await client.ships.status({ external_id: submission.id });
       if (live.phase === "withdrawn" || live.phase === "reverted") gone = true;
     } catch (e) {
-      if (e instanceof AriApiError && (e.code === "not_found" || e.code === "not_queued")) gone = true;
+      if (
+        e instanceof AriApiError &&
+        (e.code === "not_found" || e.code === "not_queued")
+      )
+        gone = true;
     }
     if (gone) {
       await prisma.submission.updateMany({
         where: { id: submission.id, status: "SUBMITTED" },
-        data: { ariSubmissionId: null, ariPhase: null, ariDecision: null, ariSendError: null, ariLastSyncAt: new Date() },
+        data: {
+          ariSubmissionId: null,
+          ariPhase: null,
+          ariDecision: null,
+          ariSendError: null,
+          ariLastSyncAt: new Date(),
+        },
       });
       update = false;
     }
@@ -187,13 +224,20 @@ export async function sendSubmissionToAri(
   if (!project?.githubUrl || !project?.demoUrl) {
     return fail("Add a code URL and demo URL before submitting.");
   }
-  const thumbnailUrl = resolvePublicImageUrl(project.thumbnailUrl) ??
+  const thumbnailUrl =
+    resolvePublicImageUrl(project.thumbnailUrl) ??
     (isProduction ? null : "https://avatars.githubusercontent.com/u/0?v=4");
   if (!thumbnailUrl) {
     return fail("Add a thumbnail image before submitting.");
   }
-  if (!submission.hackatimeSourceUid || submission.hackatimeSourceProjects.length === 0 || !submission.hackatimeSourceStartDate) {
-    return fail("An admin must verify this legacy submission's original Hackatime source before sending.");
+  if (
+    !submission.hackatimeSourceUid ||
+    submission.hackatimeSourceProjects.length === 0 ||
+    !submission.hackatimeSourceStartDate
+  ) {
+    return fail(
+      "An admin must verify this legacy submission's original Hackatime source before sending.",
+    );
   }
 
   const journalResult = buildAriJournals(project.journalEntries ?? [], {
@@ -208,7 +252,8 @@ export async function sendSubmissionToAri(
   const payload = {
     external_id: submission.id,
     title: submission.title,
-    description: submission.description ?? project.description ?? submission.title,
+    description:
+      submission.description ?? project.description ?? submission.title,
     maker: {
       email: user.email,
       name: user.displayName ?? user.email,
@@ -217,11 +262,22 @@ export async function sendSubmissionToAri(
     },
     repo_url: project.githubUrl,
     // AriShipInput narrows on track; hardware is the only branch with demo_url.
-    ...(projectTrackShipFields(project) as { track: "hardware"; demo_url?: string }),
+    ...(projectTrackShipFields(project) as {
+      track: "hardware";
+      demo_url?: string;
+    }),
     thumbnail_url: thumbnailUrl,
-    hackatime_projects: submission.hackatimeSourceProjects.slice(0, ARI_MAX_HACKATIME_PROJECTS),
-    evidence: journalResult.journals.length > 0 ? ARI_EVIDENCE_WITH_JOURNALS : ARI_EVIDENCE_BASE,
-    ...(journalResult.journals.length > 0 ? { journals: journalResult.journals } : {}),
+    hackatime_projects: submission.hackatimeSourceProjects.slice(
+      0,
+      ARI_MAX_HACKATIME_PROJECTS,
+    ),
+    evidence:
+      journalResult.journals.length > 0
+        ? ARI_EVIDENCE_WITH_JOURNALS
+        : ARI_EVIDENCE_BASE,
+    ...(journalResult.journals.length > 0
+      ? { journals: journalResult.journals }
+      : {}),
     shipped_at: submission.createdAt,
     meta: {
       ...(submission.noteForReviewer
@@ -232,7 +288,17 @@ export async function sendSubmissionToAri(
         : {}),
       ...(journalNote ? { journals_note: journalNote } : {}),
       ...(omittedHackatimeProjects > 0
-        ? { hackatime_projects_omitted: `${omittedHackatimeProjects} linked Hackatime projects were not sent because Ari accepts at most ${ARI_MAX_HACKATIME_PROJECTS} per project.` }
+        ? {
+            hackatime_projects_omitted: `${omittedHackatimeProjects} linked Hackatime projects were not sent because Ari accepts at most ${ARI_MAX_HACKATIME_PROJECTS} per project.`,
+          }
+        : {}),
+      ...(project && project._count && project._count.members > 1
+        ? {
+            team_project: true,
+            team_size: project._count.members,
+            team_note:
+              "This ship is part of a collaborative project. Each teammate is reviewed and paid separately for their own tracked time; the shared repo URL can appear once per teammate.",
+          }
         : {}),
     },
     ...(update ? { is_update: true, update_message: UPDATE_MESSAGE } : {}),
@@ -271,7 +337,9 @@ export async function sendSubmissionToAri(
       });
     }
 
-    const created = await client.ships.status({ external_id: submission.id }).catch(() => null);
+    const created = await client.ships
+      .status({ external_id: submission.id })
+      .catch(() => null);
     await prisma.submission.updateMany({
       where: owned,
       data: {
@@ -281,11 +349,18 @@ export async function sendSubmissionToAri(
         ariSendError: null,
       },
     });
-    return { ok: true, ariId: result.id, updated: update, duplicate: result.status === "duplicate" };
+    return {
+      ok: true,
+      ariId: result.id,
+      updated: update,
+      duplicate: result.status === "duplicate",
+    };
   } catch (e) {
     if (e instanceof AriApiError && e.code === "already_queued") {
       try {
-        const status = await client.ships.status({ external_id: submission.id });
+        const status = await client.ships.status({
+          external_id: submission.id,
+        });
         await prisma.submission.updateMany({
           where: owned,
           data: {
@@ -302,7 +377,9 @@ export async function sendSubmissionToAri(
         }
         return { ok: true, ariId: status.id };
       } catch {
-        return fail("Ari already has this project but its status couldn't be read.");
+        return fail(
+          "Ari already has this project but its status couldn't be read.",
+        );
       }
     }
     return fail(describeSendFailure(e));

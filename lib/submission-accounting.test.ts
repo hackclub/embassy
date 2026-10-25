@@ -9,13 +9,22 @@ let ledger: Row[];
 let balance: number;
 let nextId: number;
 let journalEntries: Row[];
+let claims: Row[];
 let tail = Promise.resolve();
-const user = { id: "maker", email: "maker@example.test", slackId: "U_TEST", hackatimeUid: "ht-maker" };
+const user = {
+  id: "maker",
+  email: "maker@example.test",
+  slackId: "U_TEST",
+  hackatimeUid: "ht-maker",
+};
 
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, value]) => {
     if (key === "OR") return value.some((v: Row) => matches(row, v));
-    if (key === "AND") return (Array.isArray(value) ? value : [value]).every((v: Row) => matches(row, v));
+    if (key === "AND")
+      return (Array.isArray(value) ? value : [value]).every((v: Row) =>
+        matches(row, v),
+      );
     if (key === "NOT") return !matches(row, value);
     if (value && typeof value === "object") {
       if ("not" in value) return row[key] !== value.not;
@@ -28,22 +37,42 @@ function matches(row: Row, where: Row = {}): boolean {
         const arr = Array.isArray(row[key]) ? row[key] : [];
         return (arr.length === 0) === value.isEmpty;
       }
+      if ("some" in value) {
+        const arr = Array.isArray(row[key]) ? row[key] : [];
+        return arr.some((item: Row) =>
+          item && typeof item === "object"
+            ? matches(item, value.some)
+            : item === value.some,
+        );
+      }
       if ("gt" in value) return row[key] > value.gt;
       if ("equals" in value) return row[key] === value.equals;
       if (key === "user") return matches(user, value);
-      if (key === "project") return matches(projects.find((p) => p.id === row.projectId) ?? {}, value);
+      if (key === "project")
+        return matches(
+          projects.find((p) => p.id === row.projectId) ?? {},
+          value,
+        );
     }
     return (row[key] ?? null) === value;
   });
 }
 function materialize(row: Row | undefined): Row | null {
-  return row ? { ...row, project: projects.find((p) => p.id === row.projectId) ?? null, user: { ...user } } : null;
+  return row
+    ? {
+        ...row,
+        project: projects.find((p) => p.id === row.projectId) ?? null,
+        user: { ...user },
+      }
+    : null;
 }
 function client() {
   return {
     project: {
-      findFirst: async ({ where }: Row) => projects.find((p) => matches(p, where)) ?? null,
-      findUnique: async ({ where }: Row) => projects.find((p) => matches(p, where)) ?? null,
+      findFirst: async ({ where }: Row) =>
+        projects.find((p) => matches(p, where)) ?? null,
+      findUnique: async ({ where }: Row) =>
+        projects.find((p) => matches(p, where)) ?? null,
       update: async ({ where, data }: Row) => {
         const row = projects.find((p) => matches(p, where));
         if (!row) throw new Error("missing project");
@@ -59,24 +88,64 @@ function client() {
     user: {
       findUnique: async () => ({ ...user, creditsBalance: balance }),
       update: async ({ data }: Row) => {
-        balance += data.creditsBalance?.increment ?? -(data.creditsBalance?.decrement ?? 0);
+        balance +=
+          data.creditsBalance?.increment ??
+          -(data.creditsBalance?.decrement ?? 0);
         return { ...user, creditsBalance: balance };
       },
     },
     orgMember: { findFirst: async () => null },
+    projectMember: {
+      findMany: async ({ where }: Row) =>
+        projects
+          .filter((p) => matches(p, where))
+          .flatMap((p) =>
+            ((p.members ?? []) as Row[]).map((m) => ({
+              ...m,
+              user: { id: m.userId },
+            })),
+          ),
+      count: async ({ where }: Row) =>
+        projects
+          .filter((p) => matches(p, where))
+          .reduce((sum, p) => sum + (p.members ?? []).length, 0),
+    },
+    projectHackatimeClaim: {
+      count: async ({ where }: Row) =>
+        claims.filter((c) => matches(c, where)).length,
+    },
     journalEntry: {
       aggregate: async ({ where }: Row) => {
         const rows = journalEntries.filter((j) => matches(j, where));
-        return { _sum: { capturedSeconds: rows.reduce((sum, j) => sum + (j.capturedSeconds ?? 0), 0) } };
+        return {
+          _sum: {
+            capturedSeconds: rows.reduce(
+              (sum, j) => sum + (j.capturedSeconds ?? 0),
+              0,
+            ),
+          },
+        };
       },
+      count: async ({ where }: Row) =>
+        journalEntries.filter((j) => matches(j, where)).length,
     },
     submission: {
-      findUnique: async ({ where }: Row) => materialize(submissions.find((s) => matches(s, where))),
-      findFirst: async ({ where }: Row) => materialize(submissions.find((s) => matches(s, where))),
-      findMany: async ({ where }: Row) => submissions.filter((s) => matches(s, where)).map(materialize),
-      count: async ({ where }: Row) => submissions.filter((s) => matches(s, where)).length,
+      findUnique: async ({ where }: Row) =>
+        materialize(submissions.find((s) => matches(s, where))),
+      findFirst: async ({ where }: Row) =>
+        materialize(submissions.find((s) => matches(s, where))),
+      findMany: async ({ where }: Row) =>
+        submissions.filter((s) => matches(s, where)).map(materialize),
+      count: async ({ where }: Row) =>
+        submissions.filter((s) => matches(s, where)).length,
       create: async ({ data }: Row) => {
-        const row = { id: `s${++nextId}`, status: "SUBMITTED", creditsAwarded: null, ariSubmissionId: null, ...data };
+        const row = {
+          id: `s${++nextId}`,
+          status: "SUBMITTED",
+          creditsAwarded: null,
+          ariSubmissionId: null,
+          ...data,
+        };
         submissions.push(row);
         return materialize(row)!;
       },
@@ -102,18 +171,29 @@ function client() {
         return { count: old - submissions.length };
       },
     },
-    creditTransaction: { create: async ({ data }: Row) => { ledger.push(data); return data; } },
-    ariWebhookDelivery: {
-      findUnique: async ({ where }: Row) => deliveries.has(where.deliveryId) ? where : null,
+    creditTransaction: {
       create: async ({ data }: Row) => {
-        if (deliveries.has(data.deliveryId)) throw new Error("duplicate delivery");
+        ledger.push(data);
+        return data;
+      },
+    },
+    ariWebhookDelivery: {
+      findUnique: async ({ where }: Row) =>
+        deliveries.has(where.deliveryId) ? where : null,
+      create: async ({ data }: Row) => {
+        if (deliveries.has(data.deliveryId))
+          throw new Error("duplicate delivery");
         deliveries.add(data.deliveryId);
         return data;
       },
       createMany: async ({ data }: Row) => {
         const rows = Array.isArray(data) ? data : [data];
         let count = 0;
-        for (const row of rows) if (!deliveries.has(row.deliveryId)) { deliveries.add(row.deliveryId); count++; }
+        for (const row of rows)
+          if (!deliveries.has(row.deliveryId)) {
+            deliveries.add(row.deliveryId);
+            count++;
+          }
         return { count };
       },
     },
@@ -121,27 +201,44 @@ function client() {
 }
 const db = {
   ...client(),
-  $transaction: async (fn: (tx: ReturnType<typeof client> & { $queryRaw: () => Promise<Row[]> }) => Promise<unknown>) => {
+  $transaction: async (
+    fn: (
+      tx: ReturnType<typeof client> & { $queryRaw: () => Promise<Row[]> },
+    ) => Promise<unknown>,
+  ) => {
     let release: (() => void) | undefined;
-    const tx = { ...client(), $queryRaw: async () => {
-      if (!release) {
-        const previous = tail;
-        tail = new Promise<void>((resolve) => { release = resolve; });
-        await previous;
-      }
-      return [{ id: user.id }];
-    } };
-    try { return await fn(tx); } finally { release?.(); }
+    const tx = {
+      ...client(),
+      $queryRaw: async () => {
+        if (!release) {
+          const previous = tail;
+          tail = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await previous;
+        }
+        return [{ id: user.id }];
+      },
+    };
+    try {
+      return await fn(tx);
+    } finally {
+      release?.();
+    }
   },
 };
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 mock.module("next/cache", () => ({
   revalidatePath() {},
   revalidateTag() {},
-  unstable_cache: <T,>(fn: T) => fn,
+  unstable_cache: <T>(fn: T) => fn,
   unstable_noStore() {},
 }));
-mock.module("next/navigation", () => ({ redirect() { throw new Error("unexpected redirect"); } }));
+mock.module("next/navigation", () => ({
+  redirect() {
+    throw new Error("unexpected redirect");
+  },
+}));
 const actualOrg = await import("@/lib/org");
 mock.module("@/lib/org", () => ({
   ...actualOrg,
@@ -150,9 +247,15 @@ mock.module("@/lib/org", () => ({
 }));
 mock.module("@/lib/hackatime", () => ({
   getProjectHackatimeHours: async () => 2,
-  getLinkedAccount: async () => ({ hackatimeUid: user.hackatimeUid, accessToken: "test-only" }),
+  getLinkedAccount: async () => ({
+    hackatimeUid: user.hackatimeUid,
+    accessToken: "test-only",
+  }),
   readTrackedTime: async (_token: string, names: string[]) => ({
-    kind: "ok", seconds: new Map(names.map((n) => [n, 7200])), missing: [] as string[], archived: [] as string[],
+    kind: "ok",
+    seconds: new Map(names.map((n) => [n, 7200])),
+    missing: [] as string[],
+    archived: [] as string[],
   }),
 }));
 mock.module("@/lib/ari", () => ({
@@ -162,20 +265,45 @@ mock.module("@/lib/ari", () => ({
 }));
 let audits: Row[] = [];
 mock.module("@/lib/audit", () => ({
-  auditLog: async (params: Row) => { audits.push(params); },
+  auditLog: async (params: Row) => {
+    audits.push(params);
+  },
 }));
 mock.module("@/lib/rate-limit", () => ({
-  rateLimitIdentifier: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
-  rateLimit: async () => ({ allowed: true, remaining: 99, resetTime: Date.now(), totalRequests: 0 }),
+  rateLimitIdentifier: async () => ({
+    allowed: true,
+    remaining: 99,
+    resetTime: Date.now(),
+    totalRequests: 0,
+  }),
+  rateLimit: async () => ({
+    allowed: true,
+    remaining: 99,
+    resetTime: Date.now(),
+    totalRequests: 0,
+  }),
   getRateLimitHeaders: () => ({}),
-  createRateLimitResponse: () => new Response("Rate limit exceeded", { status: 429 }),
-  RATE_LIMITS: { submit: {}, journal: {}, shopBuy: {}, adminWrite: {}, keyRotation: {} },
+  createRateLimitResponse: () =>
+    new Response("Rate limit exceeded", { status: 429 }),
+  RATE_LIMITS: {
+    submit: {},
+    journal: {},
+    shopBuy: {},
+    adminWrite: {},
+    keyRotation: {},
+  },
 }));
 let eventHandler: (event: Row, context: Row) => Promise<void>;
-mock.module("@hackclub/ari", () => ({ Ari: { webhooks: { createHandler: ({ on_event }: Row) => {
-  eventHandler = on_event;
-  return async () => new Response("ok");
-} } } }));
+mock.module("@hackclub/ari", () => ({
+  Ari: {
+    webhooks: {
+      createHandler: ({ on_event }: Row) => {
+        eventHandler = on_event;
+        return async () => new Response("ok");
+      },
+    },
+  },
+}));
 process.env.FEATURE_SUBMISSIONS = "true";
 const { submitProjectAction } = await import("@/app/actions/submissions");
 const ariMock = await import("@/lib/ari");
@@ -190,16 +318,80 @@ function submit(projectId: string) {
   form.set("projectId", projectId);
   return submitProjectAction(undefined, form);
 }
-function event(eventName: string, deliveryId: string, externalId = "s1", review: Row = {}) {
-  return eventHandler({ event: eventName, external_id: externalId, id: "ari-1", review: { note_to_maker: "Reviewed", ...review } }, { delivery_id: deliveryId });
+function event(
+  eventName: string,
+  deliveryId: string,
+  externalId = "s1",
+  review: Row = {},
+) {
+  return eventHandler(
+    {
+      event: eventName,
+      external_id: externalId,
+      id: "ari-1",
+      review: { note_to_maker: "Reviewed", ...review },
+    },
+    { delivery_id: deliveryId },
+  );
 }
 function seed(overrides: Row = {}) {
-  submissions.push({ id: "s1", userId: "maker", projectId: "p1", title: "Fixture", status: "SUBMITTED", creditsAwarded: null,
-    hackatimeHours: 2, hackatimeSourceUid: "ht-maker", hackatimeSourceProjects: ["source-1"], hackatimeSourceStartDate: "2026-09-01", ariSubmissionId: null, ...overrides });
+  submissions.push({
+    id: "s1",
+    userId: "maker",
+    projectId: "p1",
+    title: "Fixture",
+    status: "SUBMITTED",
+    creditsAwarded: null,
+    hackatimeHours: 2,
+    hackatimeSourceUid: "ht-maker",
+    hackatimeSourceProjects: ["source-1"],
+    hackatimeSourceStartDate: "2026-09-01",
+    ariSubmissionId: null,
+    ...overrides,
+  });
 }
 beforeEach(() => {
-  submissions = []; deliveries = new Set(); ledger = []; balance = 0; nextId = 0; tail = Promise.resolve(); audits = []; journalEntries = [];
-  projects = Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, userId: "maker", title: `Project ${i + 1}`, description: "Fixture", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", hackatimeProjects: [`source-${i + 1}`], thumbnailUrl: "https://example.test/image" }));
+  submissions = [];
+  deliveries = new Set();
+  ledger = [];
+  balance = 0;
+  nextId = 0;
+  tail = Promise.resolve();
+  audits = [];
+  journalEntries = [];
+  projects = Array.from({ length: 7 }, (_, i) => ({
+    id: `p${i + 1}`,
+    userId: "maker",
+    title: `Project ${i + 1}`,
+    description: "Fixture",
+    githubUrl: "https://example.test/code",
+    demoUrl: "https://example.test/demo",
+    hackatimeProjects: [`source-${i + 1}`],
+    thumbnailUrl: "https://example.test/image",
+    members: [
+      {
+        id: `pm${i + 1}`,
+        projectId: `p${i + 1}`,
+        userId: "maker",
+        role: "OWNER",
+      },
+    ],
+  }));
+  claims = projects.map((p) => ({
+    id: `c${p.id}`,
+    userId: "maker",
+    projectId: p.id,
+  }));
+  journalEntries = [
+    ...projects.map((p) => ({
+      id: `j${p.id}`,
+      userId: "maker",
+      projectId: p.id,
+      title: "Build log",
+      content: "shipping",
+      capturedSeconds: 0,
+    })),
+  ];
 });
 
 describe("submission accounting (isolated)", () => {
@@ -239,7 +431,11 @@ describe("submission accounting (isolated)", () => {
     expect(submissions[0]!.hackatimeHours).toBe(2);
   });
   test("a fully journaled total submits the same live total", async () => {
-    journalEntries.push({ userId: "maker", projectId: "p1", capturedSeconds: 7200 });
+    journalEntries.push({
+      userId: "maker",
+      projectId: "p1",
+      capturedSeconds: 7200,
+    });
     const result = await submit("p1");
     expect(result?.error).toBeUndefined();
     expect(submissions).toHaveLength(1);
@@ -253,20 +449,31 @@ describe("submission accounting (isolated)", () => {
     expect(submissions).toHaveLength(1);
   });
   test("legacy active rows with unknown original sources fail closed", async () => {
-    seed({ hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
+    seed({
+      hackatimeSourceUid: null,
+      hackatimeSourceProjects: [],
+      hackatimeSourceStartDate: null,
+    });
     expect((await submit("p2"))?.error).toBeDefined();
     expect(submissions).toHaveLength(1);
   });
   test("distinct concurrent reset deliveries reverse credits only once", async () => {
-    seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" }); balance = 20;
-    await Promise.all([event("review.reverted", "reset-a"), event("review.requeued", "reset-b")]);
+    seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" });
+    balance = 20;
+    await Promise.all([
+      event("review.reverted", "reset-a"),
+      event("review.requeued", "reset-b"),
+    ]);
     expect(balance).toBe(0);
     expect(ledger.map((l) => l.amount)).toEqual([-20]);
     expect(deliveries.size).toBe(2);
   });
   test("a repeated delivery is acknowledged without changing credits", async () => {
     seed();
-    await Promise.all([event("review.approved", "approval-a"), event("review.approved", "approval-a")]);
+    await Promise.all([
+      event("review.approved", "approval-a"),
+      event("review.approved", "approval-a"),
+    ]);
     expect(balance).toBe(20);
     expect(ledger).toHaveLength(1);
   });
@@ -304,7 +511,10 @@ describe("submission accounting (isolated)", () => {
     seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" });
     seed({ id: "s2", projectId: "p2", userId: "new-owner" });
     balance = 5;
-    await Promise.all([event("review.reverted", "reset-a"), event("review.requeued", "reset-b")]);
+    await Promise.all([
+      event("review.reverted", "reset-a"),
+      event("review.requeued", "reset-b"),
+    ]);
     expect(submissions[0]!.status).toBe("REJECTED");
     expect(submissions[0]!.creditsAwarded).toBeNull();
     expect(submissions[1]!.status).toBe("SUBMITTED");
@@ -320,14 +530,17 @@ describe("submission accounting (isolated)", () => {
     expect(balance).toBe(0);
   });
   test("approval after a completed reset earns only the new net award", async () => {
-    seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" }); balance = 20;
+    seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" });
+    balance = 20;
     await event("review.reverted", "reset-a");
     await event("review.approved", "approval-b", "s1", { approved_hours: 2 });
     expect(balance).toBe(20);
     expect(ledger.map((entry) => entry.amount)).toEqual([-20, 20]);
   });
   test("Ari approval quarantines a source already accepted on another project", async () => {
-    seed(); seed({ id: "s2", projectId: "p2", status: "ACCEPTED", creditsAwarded: 20 }); balance = 20;
+    seed();
+    seed({ id: "s2", projectId: "p2", status: "ACCEPTED", creditsAwarded: 20 });
+    balance = 20;
     await event("review.approved", "approval-a");
     expect(balance).toBe(20);
     expect(submissions[0]!.creditsAwarded).toBeNull();
@@ -382,13 +595,20 @@ describe("submission accounting (isolated)", () => {
   });
 
   test("a new approval on a settled submission is surfaced, not swallowed", async () => {
-    seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" }); balance = 20;
-    await event("review.approved", "genuine-second", "s1", { approved_hours: 9 });
+    seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" });
+    balance = 20;
+    await event("review.approved", "genuine-second", "s1", {
+      approved_hours: 9,
+    });
     const [row] = auditFor("SUBMISSION_APPROVAL_ALREADY_SETTLED");
     expect(row).toBeDefined();
     expect(row!.entityId).toBe("s1");
     expect(row!.description).toContain("Fixture");
-    expect(row!.afterValue).toMatchObject({ deliveryId: "genuine-second", creditsAwarded: 20, approvedHours: 9 });
+    expect(row!.afterValue).toMatchObject({
+      deliveryId: "genuine-second",
+      creditsAwarded: 20,
+      approvedHours: 9,
+    });
     expect(submissions[0]!.status).toBe("ACCEPTED");
     expect(submissions[0]!.creditsAwarded).toBe(20);
     expect(balance).toBe(20);
@@ -407,7 +627,10 @@ describe("submission accounting (isolated)", () => {
     expect(row).toBeDefined();
     expect(row!.description).toMatch(/Ari data problem/i);
     expect(row!.description).toMatch(/#hq-ari/);
-    expect(row!.afterValue).toMatchObject({ ariSubmissionId: "ari-1", approvedHours: null });
+    expect(row!.afterValue).toMatchObject({
+      ariSubmissionId: "ari-1",
+      approvedHours: null,
+    });
     expect(auditFor("SUBMISSION_ACCEPTED")).toHaveLength(0);
   });
 
@@ -421,7 +644,9 @@ describe("submission accounting (isolated)", () => {
 
   test("a minutes-only approval on an already-sent submission still pays", async () => {
     seed({ ariSubmissionId: "ari-1" });
-    await event("review.approved", "minutes-sent", "s1", { approved_minutes: 90 });
+    await event("review.approved", "minutes-sent", "s1", {
+      approved_minutes: 90,
+    });
     expect(auditFor("SUBMISSION_APPROVAL_WITHOUT_HOURS")).toHaveLength(0);
     expect(submissions[0]!.creditsAwarded).toBe(15);
     expect(balance).toBe(15);
@@ -468,6 +693,8 @@ describe("submission accounting (isolated)", () => {
   });
   test("rescinding is removed: the server action no longer exists", async () => {
     const actions = await import("@/app/actions/submissions");
-    expect((actions as Record<string, unknown>).rescindSubmissionAction).toBeUndefined();
+    expect(
+      (actions as Record<string, unknown>).rescindSubmissionAction,
+    ).toBeUndefined();
   });
 });
