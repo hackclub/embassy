@@ -1,6 +1,7 @@
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
+import { nodePostgresConnectionString } from "@/lib/pg-url";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -20,7 +21,7 @@ if (!connectionString) {
 const pool =
   globalForPrisma.pool ??
   new Pool({
-    connectionString,
+    connectionString: nodePostgresConnectionString(connectionString),
     max: isProduction ? 20 : 5,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,

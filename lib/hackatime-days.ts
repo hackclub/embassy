@@ -3,9 +3,13 @@ import { Pool } from "pg";
 import { fetchDayHours, getLinkedAccount } from "./hackatime";
 import { YSWS_START_DATE } from "./constants";
 import { dayKeyUTC } from "./daily-streak";
+import { nodePostgresConnectionString } from "./pg-url";
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || "postgresql://whoami:whoami@127.0.0.1:5566/whoami?schema=public",
+  connectionString: nodePostgresConnectionString(
+    process.env.DATABASE_URL ||
+      "postgresql://whoami:whoami@127.0.0.1:5566/whoami?schema=public",
+  ),
   max: 5,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
