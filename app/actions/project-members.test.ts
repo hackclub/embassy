@@ -6,7 +6,8 @@ const actor = mock(async () => ({
   role: "PARTICIPANT",
   displayName: "Alice",
 }));
-mock.module("@/lib/org", () => ({ getCurrentUserWithRole: actor }));
+const realOrg = await import("@/lib/org");
+mock.module("@/lib/org", () => ({ ...realOrg, getCurrentUserWithRole: actor }));
 
 const ownerRow = () => ({
   id: "m1",

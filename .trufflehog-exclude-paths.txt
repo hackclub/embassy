@@ -14,3 +14,8 @@
 # that are *shaped* like credentials by design. Scanning it produces a stream of
 # unverifiable matches that train reviewers to ignore scanner output.
 \.gitleaks\.toml$
+
+# lib/pg-url.test.ts builds postgres URLs with placeholder credentials on a
+# fake host to exercise connection-string parsing. Same rationale as the
+# .gitleaks.toml entry above: unverifiable matches by design.
+lib/pg-url\.test\.ts$
