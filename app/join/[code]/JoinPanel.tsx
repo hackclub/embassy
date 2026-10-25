@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { useActionState } from "react";
+import { useRouter } from "next/navigation";
 import {
   joinProjectAction,
   type MemberActionResult,
@@ -13,10 +15,16 @@ export default function JoinPanel({
   title: string;
   code: string;
 }) {
+  const router = useRouter();
   const [state, formAction, pending] = useActionState<
     MemberActionResult | undefined,
     FormData
   >((_prev, formData) => joinProjectAction(formData), undefined);
+
+  // land on the dashboard once the join goes through
+  useEffect(() => {
+    if (state?.ok) router.push("/me");
+  }, [state?.ok, router]);
 
   return (
     <>
@@ -36,14 +44,6 @@ export default function JoinPanel({
       {state?.error ? (
         <p role="alert" className="mt-3 text-sm font-bold text-govuk-red">
           {state.error}
-        </p>
-      ) : null}
-      {state?.ok ? (
-        <p
-          role="status"
-          className="mt-3 text-sm font-bold text-govuk-green-dark"
-        >
-          {state.ok}
         </p>
       ) : null}
       <p className="mt-2 text-xs text-govuk-grey-4">

@@ -1,7 +1,8 @@
 import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
 import { getRepoMeta } from "@/lib/github";
 import { getLinkedAccount, readTrackedTime } from "@/lib/hackatime";
-import { fetchSlackDisplayName } from "@/lib/slack-avatar";
+import { fetchSlackDisplayName, slackAvatarUrl } from "@/lib/slack-avatar";
+import { avatarProxyUrl } from "@/lib/avatar";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { normalizeProjectTrack } from "@/lib/project-track";
 
@@ -12,6 +13,8 @@ export type ProjectRow = {
   githubUrl: string | null;
   demoUrl: string | null;
   hackatimeProjects: string[];
+  // the viewer's own linked Hackatime names for this project, when they have any
+  hackatimeClaims?: { name: string }[];
   unclaimedSeconds: number;
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
@@ -52,13 +55,18 @@ export function toProjectCardData(
   const latest = p.submissions[0];
   const settled =
     latest?.status === "SUBMITTED" || latest?.status === "ACCEPTED";
+  const viewerClaims = [...new Set((p.hackatimeClaims ?? []).map((c) => c.name))];
+  // hours are always the viewer's own: collaborators read their own claims, and
+  // an owner without claims falls back to the project-level array for legacy data
+  const hackatimeProjects =
+    viewerClaims.length > 0 ? viewerClaims : p.hackatimeProjects;
   return {
     id: p.id,
     title: p.title,
     description: p.description,
     githubUrl: p.githubUrl,
     demoUrl: p.demoUrl,
-    hackatimeProjects: p.hackatimeProjects,
+    hackatimeProjects,
     aiDeclaration: p.aiDeclaration,
     thumbnailUrl: p.thumbnailUrl,
     track: normalizeProjectTrack(p.track),
@@ -83,6 +91,9 @@ export function toProjectCardData(
       role: m.role,
       slackId: m.user.slackId,
       displayName: "a member",
+      avatarUrl: m.user.slackId
+        ? avatarProxyUrl(m.userId, slackAvatarUrl(m.user.slackId) ?? "")
+        : null,
     })),
     viewerIsOwner:
       viewerUserId != null &&
@@ -95,24 +106,26 @@ export function toProjectCardData(
 export async function attachSlackNames(
   cards: ProjectCardData[],
 ): Promise<ProjectCardData[]> {
-  const ids = [
+  const slackIds = [
     ...new Set(
       cards.flatMap((c) => c.members ?? []).flatMap((m) => m.slackId ?? []),
     ),
   ];
-  if (ids.length === 0) return cards;
-  const names = new Map<string, string>();
+  if (slackIds.length === 0) return cards;
+  const nameBySlackId = new Map<string, string>();
   await Promise.all(
-    ids.map(async (id) => {
+    slackIds.map(async (id) => {
       const name = await fetchSlackDisplayName(id);
-      if (name) names.set(id, name);
+      if (name) nameBySlackId.set(id, name);
     }),
   );
   return cards.map((card) => ({
     ...card,
     members: (card.members ?? []).map((m) => ({
       ...m,
-      displayName: m.slackId ? (names.get(m.slackId) ?? "a member") : "a member",
+      displayName: m.slackId
+        ? (nameBySlackId.get(m.slackId) ?? "a member")
+        : "a member",
     })),
   }));
 }
