@@ -60,6 +60,7 @@ export default async function MeHome({
           orderBy: { entryDate: "desc" },
           select: {
             id: true,
+            userId: true,
             title: true,
             content: true,
             entryDate: true,

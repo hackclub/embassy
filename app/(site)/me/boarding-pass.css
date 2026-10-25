@@ -21,8 +21,7 @@
 }
 .boarding-pass:has(> .boarding-stub[data-torn="true"]) > .boarding-main,
 .boarding-pass:not(:has(> .boarding-stub)) > .boarding-main {
-  mask:
-    radial-gradient(circle 7px at 100% 14px, transparent 6.5px, #000 7px)
+  mask: radial-gradient(circle 7px at 100% 14px, transparent 6.5px, #000 7px)
     right top / 100% 28px repeat-y;
 }
 .boarding-open {
@@ -82,6 +81,74 @@
   font-weight: 700;
   line-height: 1.5;
   color: var(--ticket-text);
+}
+
+.team-time {
+  position: relative;
+  pointer-events: auto;
+  cursor: help;
+  border-bottom: 1px dotted var(--ticket-muted);
+}
+.team-time-tip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 170px;
+  padding: 10px 12px;
+  border: 1px solid var(--ticket-muted);
+  border-radius: 4px;
+  background: var(--ticket-paper);
+  box-shadow: 0 4px 14px rgba(36, 26, 14, 0.25);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.12s ease,
+    visibility 0.12s ease;
+}
+.team-time:hover .team-time-tip,
+.team-time:focus-visible .team-time-tip {
+  opacity: 1;
+  visibility: visible;
+}
+.team-time:hover .team-time-tip::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  background: var(--ticket-paper);
+  border-right: 1px solid var(--ticket-muted);
+  border-bottom: 1px solid var(--ticket-muted);
+}
+.team-time-tip-head {
+  font-family: var(--font-inconsolata), monospace;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ticket-muted);
+}
+.team-time-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8125rem;
+}
+.team-time-name {
+  color: var(--ticket-muted);
+  overflow-wrap: anywhere;
+}
+.team-time-value {
+  color: var(--ticket-text);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .boarding-submitted {
@@ -251,13 +318,18 @@
   padding: 20px 10px 16px 16px;
   border: 0;
   background:
-    radial-gradient(circle at 0 0, transparent 9px, var(--ticket-paper) 9.5px) top /
-      100% 51% no-repeat,
-    radial-gradient(circle at 0 100%, transparent 9px, var(--ticket-paper) 9.5px) bottom /
-      100% 51% no-repeat;
+    radial-gradient(circle at 0 0, transparent 9px, var(--ticket-paper) 9.5px)
+      top / 100% 51% no-repeat,
+    radial-gradient(
+        circle at 0 100%,
+        transparent 9px,
+        var(--ticket-paper) 9.5px
+      )
+      bottom / 100% 51% no-repeat;
   color: var(--ticket-text);
   transform-origin: bottom left;
-  transition: transform var(--motion-small) var(--motion-ease-out),
+  transition:
+    transform var(--motion-small) var(--motion-ease-out),
     filter var(--motion-small) var(--motion-ease-out),
     opacity var(--motion-small) var(--motion-ease-out);
 }
@@ -299,7 +371,9 @@
   bottom: 10px;
   width: 28px;
   z-index: 2;
-  cursor: url("/cursor-scissors.svg") 12 19, crosshair;
+  cursor:
+    url("/cursor-scissors.svg") 12 19,
+    crosshair;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -334,7 +408,8 @@
   transform: rotate(90deg);
 }
 .boarding-stub[data-torn="true"] .boarding-stub-paper {
-  animation: boarding-stub-detach var(--motion-large) cubic-bezier(0.4, 0, 0.8, 0.5) forwards;
+  animation: boarding-stub-detach var(--motion-large)
+    cubic-bezier(0.4, 0, 0.8, 0.5) forwards;
   pointer-events: none;
 }
 @keyframes boarding-stub-detach {

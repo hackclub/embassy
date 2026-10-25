@@ -31,6 +31,7 @@ export type ProjectRow = {
   }[];
   journalEntries: {
     id: string;
+    userId: string;
     title: string;
     content: string;
     entryDate: Date;
@@ -55,11 +56,41 @@ export function toProjectCardData(
   const latest = p.submissions[0];
   const settled =
     latest?.status === "SUBMITTED" || latest?.status === "ACCEPTED";
-  const viewerClaims = [...new Set((p.hackatimeClaims ?? []).map((c) => c.name))];
+  const secondsByUser = new Map<string, number>();
+  for (const e of p.journalEntries) {
+    if (e.capturedSeconds == null) continue;
+    secondsByUser.set(
+      e.userId,
+      (secondsByUser.get(e.userId) ?? 0) + e.capturedSeconds,
+    );
+  }
+  const hoursFor = (userId: string) => {
+    const seconds = secondsByUser.get(userId);
+    return seconds == null ? null : Math.round((seconds / 3600) * 100) / 100;
+  };
+
+  const viewerClaims = [
+    ...new Set((p.hackatimeClaims ?? []).map((c) => c.name)),
+  ];
   // hours are always the viewer's own: collaborators read their own claims, and
   // an owner without claims falls back to the project-level array for legacy data
   const hackatimeProjects =
     viewerClaims.length > 0 ? viewerClaims : p.hackatimeProjects;
+  const members = (p.members ?? []).map((m) => ({
+    id: m.id,
+    userId: m.userId,
+    role: m.role,
+    slackId: m.user.slackId,
+    displayName: "a member",
+    avatarUrl: m.user.slackId
+      ? avatarProxyUrl(m.userId, slackAvatarUrl(m.user.slackId) ?? "")
+      : null,
+    hours: hoursFor(m.userId),
+  }));
+  const teamHours = members.some((m) => m.hours != null)
+    ? Math.round(members.reduce((sum, m) => sum + (m.hours ?? 0), 0) * 100) /
+      100
+    : null;
   return {
     id: p.id,
     title: p.title,
@@ -85,16 +116,9 @@ export function toProjectCardData(
       entryDate: e.entryDate.toISOString(),
       imageUrls: e.imageUrls,
     })),
-    members: (p.members ?? []).map((m) => ({
-      id: m.id,
-      userId: m.userId,
-      role: m.role,
-      slackId: m.user.slackId,
-      displayName: "a member",
-      avatarUrl: m.user.slackId
-        ? avatarProxyUrl(m.userId, slackAvatarUrl(m.user.slackId) ?? "")
-        : null,
-    })),
+    members,
+    viewerHours: viewerUserId != null ? hoursFor(viewerUserId) : null,
+    teamHours,
     viewerIsOwner:
       viewerUserId != null &&
       (p.members ?? []).some(

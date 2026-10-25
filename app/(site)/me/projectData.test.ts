@@ -16,9 +16,10 @@ mock.module("@/lib/slack-avatar", () => ({
   fetchSlackDisplayName: slackNames,
 }));
 
-function entry(capturedSeconds: number | null) {
+function entry(capturedSeconds: number | null, userId = "u1") {
   return {
-    id: `e_${capturedSeconds}`,
+    id: `e_${capturedSeconds}_${userId}`,
+    userId,
     title: "t",
     content: "c",
     entryDate: new Date("2026-10-11T00:00:00Z"),
@@ -145,6 +146,41 @@ describe("per-member Hackatime hours", () => {
   });
 });
 
+describe("team tracked hours", () => {
+  const memberRow = (userId: string) => ({
+    id: `m_${userId}`,
+    userId,
+    role: userId === "u1" ? "OWNER" : "COLLABORATOR",
+    user: { name: "P", displayName: "p", slackId: null },
+  });
+
+  test("per-member hours are each member's own claimed seconds", () => {
+    const data = toProjectCardData(
+      row({
+        members: [memberRow("u1"), memberRow("u2")],
+        journalEntries: [entry(3600, "u1"), entry(900, "u2")],
+      }),
+      "u1",
+    );
+    expect(data.members?.[0]?.hours).toBe(1);
+    expect(data.members?.[1]?.hours).toBe(0.25);
+    expect(data.viewerHours).toBe(1);
+    expect(data.teamHours).toBe(1.25);
+  });
+
+  test("a member without entries shows zero and still counts in the total", () => {
+    const data = toProjectCardData(
+      row({
+        members: [memberRow("u1"), memberRow("u2"), memberRow("u3")],
+        journalEntries: [entry(3600, "u1")],
+      }),
+      "u1",
+    );
+    expect(data.members?.[1]?.hours).toBeNull();
+    expect(data.teamHours).toBe(1);
+  });
+});
+
 describe("team member names", () => {
   const memberRow = (
     overrides: Partial<NonNullable<ProjectRow["members"]>[number]> = {},
@@ -157,10 +193,7 @@ describe("team member names", () => {
   });
 
   test("card data never carries the HCA name", () => {
-    const data = toProjectCardData(
-      row({ members: [memberRow()] }),
-      "u1",
-    );
+    const data = toProjectCardData(row({ members: [memberRow()] }), "u1");
     const member = data.members?.[0];
     if (!member) throw new Error("expected a member");
     expect(member.displayName).toBe("a member");
@@ -177,7 +210,13 @@ describe("team member names", () => {
   test("members without a fetchable slack name stay anonymous", async () => {
     slackNames.mock.calls.length = 0;
     const data = toProjectCardData(
-      row({ members: [memberRow({ user: { name: "John Smith", displayName: "john", slackId: null } })] }),
+      row({
+        members: [
+          memberRow({
+            user: { name: "John Smith", displayName: "john", slackId: null },
+          }),
+        ],
+      }),
     );
     const [named] = await attachSlackNames([data]);
     if (!named) throw new Error("expected a card");

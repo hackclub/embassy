@@ -60,7 +60,10 @@ export type ProjectCardData = {
     slackId: string | null;
     displayName: string;
     avatarUrl: string | null;
+    hours: number | null;
   }[];
+  viewerHours?: number | null;
+  teamHours?: number | null;
   viewerIsOwner?: boolean;
   github?: RepoMeta;
 };
@@ -75,6 +78,40 @@ export function formatTrackedHours(hours: number | null): string | null {
   if (minutes === 60) return `${whole + 1}h`;
   if (whole === 0) return minutes < 1 ? null : `${minutes}m`;
   return minutes === 0 ? `${whole}h` : `${whole}h ${minutes}m`;
+}
+
+function TeamTime({
+  viewerHours,
+  members,
+}: {
+  viewerHours: number | null;
+  members: NonNullable<ProjectCardData["members"]>;
+}) {
+  const teamHours = members.reduce((sum, m) => sum + (m.hours ?? 0), 0) || null;
+  return (
+    <span
+      className="team-time"
+      tabIndex={0}
+      aria-label="Tracked hours per team member"
+    >
+      <span className="team-time-ratio">
+        {formatTrackedHours(viewerHours) ?? "0h"}
+        <span aria-hidden="true"> / </span>
+        {formatTrackedHours(teamHours) ?? "0h"}
+      </span>
+      <span className="team-time-tip" role="tooltip">
+        <span className="team-time-tip-head">Tracked time</span>
+        {members.map((m) => (
+          <span key={m.userId} className="team-time-row">
+            <span className="team-time-name">{m.displayName}</span>
+            <span className="team-time-value">
+              {formatTrackedHours(m.hours) ?? "0h"}
+            </span>
+          </span>
+        ))}
+      </span>
+    </span>
+  );
 }
 
 export function SubmitReceipt({ ok }: { ok: string }) {
@@ -280,7 +317,20 @@ export default function ProjectCard({
               )}
             </div>
           )}
-          {shippingHours && <p className="boarding-hours">{shippingHours}</p>}
+          {(shippingHours || project.viewerHours != null) && (
+            <p className="boarding-hours">
+              {project.teamHours != null &&
+              project.members &&
+              project.members.length > 1 ? (
+                <TeamTime
+                  viewerHours={project.viewerHours ?? null}
+                  members={project.members}
+                />
+              ) : (
+                shippingHours
+              )}
+            </p>
+          )}
         </div>
         <div className="boarding-links">
           <span className="boarding-label">Open build log ↗</span>
