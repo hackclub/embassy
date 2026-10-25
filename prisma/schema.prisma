@@ -36,6 +36,22 @@ enum SlackOutreachRunStatus {
   CANCELLED
 }
 
+enum SlackCampaignSegment {
+  NEVER_STARTED
+  PROJECT_NO_JOURNAL
+  JOURNALING_NO_SHIP
+  SHIPPED
+  REJECTED
+  LAPSED
+}
+
+enum SlackCampaignStatus {
+  DRAFT
+  ACTIVE
+  CANCELLED
+  COMPLETED
+}
+
 enum OrderStatus {
   PENDING
   CONFIRMED
@@ -149,6 +165,8 @@ model User {
   journalEntries JournalEntry[]
   hackatimeDays  HackatimeDay[]
   slackOutreach  SlackOutreach?
+  createdCampaigns  SlackCampaign[] @relation("SlackCampaignsCreated")
+  campaignDeliveries SlackCampaignDelivery[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -790,4 +808,44 @@ model SlackOutreachRun {
   outreaches SlackOutreach[]
 
   @@index([createdAt])
+}
+
+model SlackCampaign {
+  id                String               @id @default(cuid())
+  name              String
+  message           String
+  segment           SlackCampaignSegment
+  status            SlackCampaignStatus  @default(DRAFT)
+  cancelRequestedAt DateTime?
+  createdById       String
+  createdAt         DateTime             @default(now())
+  startedAt         DateTime?
+  finishedAt        DateTime?
+
+  createdBy  User                   @relation("SlackCampaignsCreated", fields: [createdById], references: [id])
+  deliveries SlackCampaignDelivery[]
+
+  @@index([status, createdAt])
+}
+
+model SlackCampaignDelivery {
+  id             String              @id @default(cuid())
+  campaignId     String
+  userId         String
+  status         SlackOutreachStatus @default(QUEUED)
+  attempts       Int                 @default(0)
+  errorCode      String?
+  messageTs      String?
+  channelId      String?
+  skipReason     String?
+  createdAt      DateTime            @default(now())
+  lastAttemptAt  DateTime?
+  sentAt         DateTime?
+
+  campaign SlackCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, userId])
+  @@index([campaignId, status])
+  @@index([status, createdAt])
 }

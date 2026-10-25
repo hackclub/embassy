@@ -25,6 +25,8 @@ const SECTION_LABELS: Record<string, string> = {
   "create-order": "Create passport order",
   "register-organizer": "Register organizer",
   fulfillment: "Fulfillment",
+  campaigns: "Campaigns",
+  slack: "Slack DMs",
   edit: "Edit",
   state: "Update state",
 };

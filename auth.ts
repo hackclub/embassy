@@ -10,6 +10,7 @@ import { auditLog } from "@/lib/audit";
 import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
 import { encryptIfPlaintext, encryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
+import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
 
 // Auth.js's Prisma adapter does not support Prisma 7, so implement the contract directly.
 function EmbassyPrismaAdapter(): Adapter {
@@ -586,6 +587,16 @@ const authResult = NextAuth({
           "post_signin_profile_refresh_failed",
         );
       }
+      if (user.id) {
+        try {
+          await queueConsentDmOnSignIn(user.id);
+        } catch (e) {
+          authLogger.warn(
+            { userId: user.id, err: e instanceof Error ? e.message : String(e) },
+            "consent_dm_autoqueue_failed",
+          );
+        }
+      }
     },
 
     async signOut(event) {
@@ -617,6 +628,20 @@ const authResult = NextAuth({
 export const { auth, signIn, signOut, unstable_update } = authResult;
 
 export const authProviders = providers;
+
+// auto-queue the consent DM for Slack-linked sign-ins; the cron drain sends it.
+async function queueConsentDmOnSignIn(userId: string): Promise<void> {
+  if (!isSlackOutreachEnabled()) return;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { slackId: true },
+  });
+  if (!user?.slackId?.trim()) return;
+  await prisma.slackOutreach.createMany({
+    data: [{ userId }],
+    skipDuplicates: true,
+  });
+}
 
 async function logAuthHandlerFailure(
   req: NextRequest,

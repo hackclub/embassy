@@ -1,0 +1,537 @@
+import { prisma } from "@/lib/prisma";
+import { createLogger } from "@/lib/logger";
+import type { SlackMessage } from "@/lib/slack";
+import { openDm, postDm, SlackApiError } from "@/lib/slack-api";
+import {
+  outreachAllowlist,
+  outreachAllowed,
+  outreachDenyAction,
+} from "@/lib/slack-outreach";
+import {
+  audienceBySegment,
+  daysBetween,
+  renderCampaignMessage,
+  type AudienceRow,
+  type Segment,
+} from "@/lib/slack-campaigns";
+
+const campaignLog = createLogger({ component: "slack-campaign" });
+
+const maxAttempts = 3;
+const sendSpacingMs = 1100;
+
+type ClaimedDelivery = {
+  id: string;
+  campaignId: string;
+  userId: string;
+  attempts: number;
+};
+
+type AudienceQueryRow = {
+  id: string;
+  slackId: string | null;
+  createdAt: Date;
+  projectCount: number;
+  journalCount: number;
+  shipped: boolean;
+  rejected: boolean;
+  lastActivityAt: Date;
+};
+
+const AUDIENCE_SQL = `
+  SELECT
+    u.id,
+    u."slackId",
+    u."createdAt",
+    (SELECT count(*)::int FROM "Project" p WHERE p."userId" = u.id) AS "projectCount",
+    (SELECT count(*)::int FROM "JournalEntry" j WHERE j."userId" = u.id) AS "journalCount",
+    EXISTS(SELECT 1 FROM "Submission" s WHERE s."userId" = u.id AND s.status = 'ACCEPTED') AS shipped,
+    EXISTS(SELECT 1 FROM "Submission" s WHERE s."userId" = u.id AND s.status = 'REJECTED') AS rejected,
+    COALESCE(GREATEST(
+      (SELECT max(j."createdAt") FROM "JournalEntry" j WHERE j."userId" = u.id),
+      (SELECT max(p."createdAt") FROM "Project" p WHERE p."userId" = u.id),
+      (SELECT max(s."createdAt") FROM "Submission" s WHERE s."userId" = u.id)
+    ), u."createdAt") AS "lastActivityAt"
+  FROM "User" u
+  WHERE u."slackId" IS NOT NULL
+    AND u."slackId" <> ''
+    AND u."slackDmConsent" = 'ALLOWED'
+    AND u."slackUnreachableAt" IS NULL
+`;
+
+export async function loadAudienceRows(): Promise<AudienceRow[]> {
+  const rows = await prisma.$queryRawUnsafe<AudienceQueryRow[]>(AUDIENCE_SQL);
+  return rows.map((row) => ({
+    id: row.id,
+    slackId: row.slackId,
+    createdAt: row.createdAt,
+    projectCount: row.projectCount,
+    journalCount: row.journalCount,
+    shipped: row.shipped,
+    rejected: row.rejected,
+    lastActivityAt: row.lastActivityAt,
+  }));
+}
+
+function deliverableRows(rows: AudienceRow[]): AudienceRow[] {
+  const allowlist = outreachAllowlist();
+  if (allowlist.length === 0) {
+    return process.env.NODE_ENV === "production" ? rows : [];
+  }
+  return rows.filter((row) => row.slackId && allowlist.includes(row.slackId));
+}
+
+export type SegmentSample = {
+  id: string;
+  name: string;
+  projectTitle: string | null;
+  journalCount: number;
+  daysSinceSignup: number;
+};
+
+export type AudienceView = {
+  counts: Record<Segment, number>;
+  samples: Partial<Record<Segment, SegmentSample>>;
+};
+
+const audienceCache = new Map<string, { at: number; view: AudienceView }>();
+const AUDIENCE_CACHE_TTL_MS = 30_000;
+
+export async function audienceView(options?: { fresh?: boolean }): Promise<AudienceView> {
+  const cached = audienceCache.get("default");
+  if (!options?.fresh && cached && Date.now() - cached.at < AUDIENCE_CACHE_TTL_MS) {
+    return cached.view;
+  }
+
+  const rows = await loadAudienceRows();
+  const deliverable = deliverableRows(rows);
+  const grouped = audienceBySegment(deliverable);
+
+  const sampleIds = Object.values(grouped)
+    .map((group) => group[0]?.id)
+    .filter((id): id is string => Boolean(id));
+
+  const [users, recentProjects] = await Promise.all([
+    sampleIds.length > 0
+      ? prisma.user.findMany({
+          where: { id: { in: sampleIds } },
+          select: { id: true, displayName: true, name: true, createdAt: true },
+        })
+      : [],
+    sampleIds.length > 0
+      ? prisma.project.findMany({
+          where: { userId: { in: sampleIds } },
+          orderBy: { createdAt: "desc" },
+          select: { userId: true, title: true },
+        })
+      : [],
+  ]);
+
+  const projectTitleByUser = new Map<string, string>();
+  for (const project of recentProjects) {
+    if (!projectTitleByUser.has(project.userId)) {
+      projectTitleByUser.set(project.userId, project.title);
+    }
+  }
+
+  const counts = {} as Record<Segment, number>;
+  const samples = {} as Partial<Record<Segment, SegmentSample>>;
+  for (const segment of Object.keys(grouped) as Segment[]) {
+    const group = grouped[segment];
+    counts[segment] = group.length;
+    const first = group[0];
+    if (!first) continue;
+    const user = users.find((u) => u.id === first.id);
+    const name = user
+      ? user.displayName?.trim() || user.name?.split(/\s+/)[0] || "this user"
+      : "this user";
+    samples[segment] = {
+      id: first.id,
+      name,
+      projectTitle: projectTitleByUser.get(first.id) ?? null,
+      journalCount: first.journalCount,
+      daysSinceSignup: daysBetween(first.createdAt, new Date()),
+    };
+  }
+
+  const view = { counts, samples };
+  audienceCache.set("default", { at: Date.now(), view });
+  return view;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+type SendOutcome =
+  | { ok: true; channelId: string; messageTs: string }
+  | { ok: false; failureClass: "permanent" | "config" | "transient"; code: string };
+
+export async function sendCampaignDm(input: {
+  slackId: string;
+  deliveryId: string;
+  message: string;
+}): Promise<SendOutcome> {
+  const token = process.env.SLACK_BOT_TOKEN?.trim();
+  if (!token) return { ok: false, failureClass: "config", code: "slack_disabled" };
+  try {
+    const channelId = await openDm(token, input.slackId);
+    const message: SlackMessage = {
+      text: input.message,
+      blocks: [
+        { type: "section", text: { type: "mrkdwn", text: input.message } },
+        {
+          type: "actions",
+          elements: [
+            {
+              type: "button",
+              action_id: outreachDenyAction,
+              style: "danger",
+              text: { type: "plain_text", text: "Stop update DMs" },
+              value: input.deliveryId,
+            },
+          ],
+        },
+      ],
+    };
+    const messageTs = await postDm(token, channelId, message, input.deliveryId);
+    return { ok: true, channelId, messageTs };
+  } catch (error) {
+    if (error instanceof SlackApiError) {
+      return { ok: false, failureClass: error.failureClass, code: error.code };
+    }
+    return { ok: false, failureClass: "transient", code: "network_error" };
+  }
+}
+
+type RecipientContext = {
+  slackId: string | null;
+  slackDmConsent: "ALLOWED" | "DENIED";
+  slackUnreachableAt: Date | null;
+  name: string;
+  projectTitle: string | null;
+  projectCount: number;
+  journalCount: number;
+  daysSinceSignup: number;
+};
+
+async function loadRecipientContext(userId: string): Promise<RecipientContext | null> {
+  const [user, stats] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        slackId: true,
+        slackDmConsent: true,
+        slackUnreachableAt: true,
+        displayName: true,
+        name: true,
+        createdAt: true,
+      },
+    }),
+    prisma.$queryRawUnsafe<
+      Array<{ projectTitle: string | null; projectCount: number; journalCount: number }>
+    >(
+      `
+      SELECT
+        (SELECT p.title FROM "Project" p WHERE p."userId" = $1 ORDER BY p."createdAt" DESC LIMIT 1) AS "projectTitle",
+        (SELECT count(*)::int FROM "Project" p WHERE p."userId" = $1) AS "projectCount",
+        (SELECT count(*)::int FROM "JournalEntry" j WHERE j."userId" = $1) AS "journalCount"
+      `,
+      userId,
+    ),
+  ]);
+  if (!user) return null;
+  const row = stats[0] ?? { projectTitle: null, projectCount: 0, journalCount: 0 };
+  return {
+    slackId: user.slackId,
+    slackDmConsent: user.slackDmConsent,
+    slackUnreachableAt: user.slackUnreachableAt,
+    name:
+      user.displayName?.trim() || user.name?.split(/\s+/)[0] || "friend",
+    projectTitle: row.projectTitle,
+    projectCount: row.projectCount,
+    journalCount: row.journalCount,
+    daysSinceSignup: daysBetween(user.createdAt, new Date()),
+  };
+}
+
+export async function queueCampaign(campaignId: string): Promise<{
+  error?: string;
+  queued?: number;
+}> {
+  const campaign = await prisma.slackCampaign.findUnique({
+    where: { id: campaignId },
+  });
+  if (!campaign) return { error: "Campaign not found." };
+  if (campaign.status === "COMPLETED")
+    return { error: "This campaign already went out to everyone." };
+  if (campaign.status === "CANCELLED")
+    return { error: "This campaign is cancelled. Duplicate it to send again." };
+  if (campaign.message.trim().length === 0)
+    return { error: "The campaign message is empty." };
+
+  const rows = await loadAudienceRows();
+  const deliverable = deliverableRows(rows);
+  const grouped = audienceBySegment(deliverable);
+  const segmentIds = grouped[campaign.segment].map((row) => row.id);
+
+  const created = await prisma.slackCampaignDelivery.createMany({
+    data: segmentIds.map((userId) => ({ campaignId, userId })),
+    skipDuplicates: true,
+  });
+
+  await prisma.slackCampaign.update({
+    where: { id: campaignId },
+    data: {
+      status: "ACTIVE",
+      startedAt: campaign.startedAt ?? new Date(),
+      cancelRequestedAt: null,
+    },
+  });
+
+  return { queued: created.count };
+}
+
+export async function cancelCampaign(campaignId: string): Promise<{ ok: true } | { error: string }> {
+  const campaign = await prisma.slackCampaign.findUnique({
+    where: { id: campaignId },
+    select: { id: true, status: true },
+  });
+  if (!campaign) return { error: "Campaign not found." };
+  if (campaign.status !== "ACTIVE")
+    return { error: "Only an active campaign can be stopped." };
+  await prisma.slackCampaign.update({
+    where: { id: campaignId },
+    data: { status: "CANCELLED", cancelRequestedAt: new Date() },
+  });
+  return { ok: true };
+}
+
+export async function resumeCampaign(campaignId: string): Promise<{ ok: true } | { error: string }> {
+  const campaign = await prisma.slackCampaign.findUnique({
+    where: { id: campaignId },
+    select: { id: true, status: true },
+  });
+  if (!campaign) return { error: "Campaign not found." };
+  if (campaign.status !== "CANCELLED")
+    return { error: "Only a cancelled campaign can be resumed." };
+  await prisma.slackCampaign.update({
+    where: { id: campaignId },
+    data: { status: "ACTIVE", cancelRequestedAt: null },
+  });
+  return { ok: true };
+}
+
+export type DrainCampaignResult = {
+  error?: string;
+  sent?: number;
+  claimed?: number;
+  failed?: number;
+  unreachable?: number;
+  skipped?: number;
+};
+
+export async function drainCampaignDeliveriesBatch(maxRows = 30): Promise<DrainCampaignResult> {
+  await prisma.$executeRawUnsafe(`
+    UPDATE "SlackCampaignDelivery" d
+    SET status = 'QUEUED'::"SlackOutreachStatus",
+        attempts = attempts - 1,
+        "lastAttemptAt" = NULL,
+        "errorCode" = NULL
+    WHERE d.status = 'SENDING'::"SlackOutreachStatus"
+      AND d."lastAttemptAt" < now() - interval '10 minutes'
+  `);
+
+  let claimed: ClaimedDelivery[] = [];
+  try {
+    claimed = await prisma.$queryRawUnsafe<ClaimedDelivery[]>(
+      `
+      UPDATE "SlackCampaignDelivery" d
+      SET status = 'SENDING'::"SlackOutreachStatus",
+          "lastAttemptAt" = now(),
+          attempts = attempts + 1
+      WHERE d.id IN (
+        SELECT d.id FROM "SlackCampaignDelivery" d
+        JOIN "SlackCampaign" c ON c.id = d."campaignId"
+        WHERE c.status = 'ACTIVE'
+          AND d.status IN ('QUEUED'::"SlackOutreachStatus", 'FAILED'::"SlackOutreachStatus")
+          AND d.attempts < $1
+        ORDER BY d."createdAt"
+        LIMIT $2
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING d.id, d."campaignId", d."userId", d.attempts
+      `,
+      maxAttempts,
+      maxRows,
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "unknown error";
+    return { error: `Could not claim campaign rows: ${detail.slice(0, 300)}` };
+  }
+
+  let sent = 0;
+  let failed = 0;
+  let unreachable = 0;
+  let skipped = 0;
+  const handled = new Set<string>();
+
+  for (const row of claimed) {
+    const user = await loadRecipientContext(row.userId);
+    if (!user) {
+      await prisma.slackCampaignDelivery.update({
+        where: { id: row.id },
+        data: { status: "SKIPPED", skipReason: "missing_user" },
+      });
+      handled.add(row.id);
+      skipped += 1;
+      continue;
+    }
+
+    const skipReason = !user.slackId
+      ? "missing_slack_id"
+      : user.slackDmConsent !== "ALLOWED"
+        ? "consent_withdrawn"
+        : user.slackUnreachableAt
+          ? "unreachable"
+          : !outreachAllowed(user.slackId)
+            ? "not_allowlisted"
+            : null;
+
+    if (skipReason) {
+      await prisma.slackCampaignDelivery.update({
+        where: { id: row.id },
+        data: { status: "SKIPPED", skipReason },
+      });
+      handled.add(row.id);
+      skipped += 1;
+      continue;
+    }
+
+    const campaign = await prisma.slackCampaign.findUnique({
+      where: { id: row.campaignId },
+      select: { message: true, cancelRequestedAt: true },
+    });
+    if (!campaign || campaign.cancelRequestedAt) break;
+
+    const message = renderCampaignMessage(campaign.message, {
+      name: user.name,
+      projectTitle: user.projectTitle,
+      projectCount: user.projectCount,
+      journalCount: user.journalCount,
+      daysSinceSignup: user.daysSinceSignup,
+    });
+
+    const outcome = await sendCampaignDm({
+      slackId: user.slackId!,
+      deliveryId: row.id,
+      message,
+    });
+    handled.add(row.id);
+
+    if (outcome.ok) {
+      await prisma.slackCampaignDelivery.update({
+        where: { id: row.id },
+        data: {
+          status: "SENT",
+          channelId: outcome.channelId,
+          messageTs: outcome.messageTs,
+          sentAt: new Date(),
+          errorCode: null,
+          skipReason: null,
+        },
+      });
+      sent += 1;
+    } else if (outcome.failureClass === "permanent") {
+      await prisma.slackCampaignDelivery.update({
+        where: { id: row.id },
+        data: { status: "UNREACHABLE", errorCode: outcome.code },
+      });
+      await prisma.user.update({
+        where: { id: row.userId },
+        data: {
+          slackUnreachableAt: new Date(),
+          slackUnreachableReason: outcome.code,
+        },
+      });
+      unreachable += 1;
+    } else if (outcome.failureClass === "config") {
+      await prisma.slackCampaignDelivery.update({
+        where: { id: row.id },
+        data: {
+          status: "QUEUED",
+          errorCode: outcome.code,
+          attempts: { decrement: 1 },
+        },
+      });
+      return {
+        error: `Slack rejected the request with "${outcome.code}".`,
+        sent,
+        failed,
+        unreachable,
+        skipped,
+      };
+    } else if (row.attempts < maxAttempts) {
+      await prisma.slackCampaignDelivery.update({
+        where: { id: row.id },
+        data: { status: "QUEUED", errorCode: outcome.code },
+      });
+    } else {
+      await prisma.slackCampaignDelivery.update({
+        where: { id: row.id },
+        data: { status: "FAILED", errorCode: outcome.code },
+      });
+      failed += 1;
+    }
+
+    await sleep(sendSpacingMs);
+  }
+
+  const unhandled = claimed.filter((row) => !handled.has(row.id)).map((row) => row.id);
+  if (unhandled.length > 0) {
+    await prisma.slackCampaignDelivery.updateMany({
+      where: { id: { in: unhandled } },
+      data: {
+        status: "QUEUED",
+        attempts: { decrement: 1 },
+        lastAttemptAt: null,
+        errorCode: null,
+      },
+    });
+  }
+
+  await completeFinishedCampaigns();
+
+  if (claimed.length === 0) campaignLog.debug("drained a batch with nothing to claim");
+  return { sent, claimed: claimed.length, failed, unreachable, skipped };
+}
+
+async function completeFinishedCampaigns(): Promise<void> {
+  const campaigns = await prisma.slackCampaign.findMany({
+    where: { status: "ACTIVE" },
+    select: { id: true },
+  });
+  if (campaigns.length === 0) return;
+
+  const groups = await prisma.slackCampaignDelivery.groupBy({
+    by: ["campaignId", "status"],
+    where: { campaignId: { in: campaigns.map((campaign) => campaign.id) } },
+    _count: { _all: true },
+  });
+
+  const pending = new Set<string>();
+  for (const group of groups) {
+    if (["QUEUED", "FAILED", "SENDING"].includes(group.status)) {
+      pending.add(group.campaignId);
+    }
+  }
+  const finished = campaigns
+    .filter((campaign) => !pending.has(campaign.id))
+    .map((campaign) => campaign.id);
+  if (finished.length > 0) {
+    await prisma.slackCampaign.updateMany({
+      where: { id: { in: finished }, status: "ACTIVE" },
+      data: { status: "COMPLETED", finishedAt: new Date() },
+    });
+  }
+}

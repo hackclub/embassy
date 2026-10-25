@@ -10,6 +10,7 @@ import {
   LayoutDashboardIcon,
   MessageCircleIcon,
   PackageCheckIcon,
+  MegaphoneIcon,
   PackageIcon,
   FolderKanbanIcon,
   StoreIcon,
@@ -57,6 +58,11 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/users", label: "Users & roles", icon: UsersIcon },
   { href: "/admin/raffle", label: "Streak raffle", icon: TrophyIcon },
   { href: "/admin/slack", label: "Slack DMs", icon: MessageCircleIcon },
+  {
+    href: "/admin/slack/campaigns",
+    label: "DM campaigns",
+    icon: MegaphoneIcon,
+  },
   { href: "/admin/activity", label: "Activity", icon: HistoryIcon },
   { href: "/admin/sessions", label: "Sessions", icon: KeyRoundIcon },
 ];

@@ -132,30 +132,39 @@ async function markUnreachable(userId: string, code: string): Promise<void> {
 export async function handleBlockAction(action: SlackBlockAction): Promise<void> {
 	if (!action.value) return;
 
+	const select = {
+		id: true,
+		userId: true,
+		channelId: true,
+		messageTs: true,
+		user: { select: { slackId: true } },
+	} as const;
 	const outreach = await prisma.slackOutreach.findUnique({
 		where: { id: action.value },
-		select: {
-			id: true,
-			userId: true,
-			channelId: true,
-			messageTs: true,
-			user: { select: { slackId: true } },
-		},
+		select,
 	});
-	if (!outreach || outreach.user.slackId !== action.userId) {
+	const campaignDelivery = outreach
+		? null
+		: await prisma.slackCampaignDelivery.findUnique({
+				where: { id: action.value },
+				select,
+			});
+	const stored = outreach ?? campaignDelivery;
+	if (!stored || stored.user.slackId !== action.userId) {
 		interactivityLog.warn(
 			{ actionId: action.actionId },
 			"ignoring a Slack action that does not match the outreach recipient",
 		);
 		return;
 	}
+	const storedChannel = { channelId: stored.channelId, messageTs: stored.messageTs };
 
 	if (action.actionId === outreachJoinAction) {
 		const token = process.env.SLACK_BOT_TOKEN?.trim();
 		const channelId = process.env.SLACK_UPDATES_CHANNEL_ID?.trim();
 		if (!token) return;
 		if (!channelId) {
-			await replaceMessage(action, buildJoinFailedDm("", outreach.id), outreach);
+			await replaceMessage(action, buildJoinFailedDm("", stored.id), storedChannel);
 			return;
 		}
 		try {
@@ -163,33 +172,33 @@ export async function handleBlockAction(action: SlackBlockAction): Promise<void>
 		} catch (error) {
 			if (!(error instanceof SlackApiError && error.code === "already_in_channel")) {
 				if (error instanceof SlackApiError && error.failureClass === "permanent") {
-					await markUnreachable(outreach.userId, error.code);
+					await markUnreachable(stored.userId, error.code);
 				}
 				const joinUrl = `https://slack.com/app_redirect?channel=${encodeURIComponent(channelId)}`;
-				await replaceMessage(action, buildJoinFailedDm(joinUrl, outreach.id), outreach);
+				await replaceMessage(action, buildJoinFailedDm(joinUrl, stored.id), storedChannel);
 				return;
 			}
 		}
 		await prisma.user.update({
-			where: { id: outreach.userId },
+			where: { id: stored.userId },
 			data: {
 				slackChannelJoinedAt: new Date(),
 				slackUnreachableAt: null,
 				slackUnreachableReason: null,
 			},
 		});
-		await replaceMessage(action, buildJoinedDm(outreach.id), outreach);
+		await replaceMessage(action, buildJoinedDm(stored.id), storedChannel);
 		return;
 	}
 
 	if (action.actionId === outreachDenyAction) {
-		await setSlackConsent(outreach.userId, "DENIED", "dm");
-		await replaceMessage(action, buildDeniedDm(outreach.id), outreach);
+		await setSlackConsent(stored.userId, "DENIED", "dm");
+		await replaceMessage(action, buildDeniedDm(stored.id), storedChannel);
 		return;
 	}
 
 	if (action.actionId === outreachAllowAction) {
-		await setSlackConsent(outreach.userId, "ALLOWED", "dm", { clearUnreachable: true });
-		await replaceMessage(action, buildAllowedDm(outreach.id), outreach);
+		await setSlackConsent(stored.userId, "ALLOWED", "dm", { clearUnreachable: true });
+		await replaceMessage(action, buildAllowedDm(stored.id), storedChannel);
 	}
 }

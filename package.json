@@ -12,6 +12,7 @@
     "test": "bun test --timeout 20000",
     "sync:airtable": "bun scripts/sync-airtable.ts",
     "email:queue": "bun scripts/email-queue.ts",
+    "slack:drain": "bun scripts/slack-outreach-drain.ts",
     "ari:sync": "bun scripts/sync-ari.ts",
     "hackatime:sync": "bun scripts/sync-hackatime-days.ts",
     "push:unified": "bun scripts/push-unified.ts",

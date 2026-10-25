@@ -1,0 +1,153 @@
+import { describe, expect, it } from "bun:test";
+import {
+  classifyUser,
+  renderCampaignMessage,
+  campaignMessageProblems,
+  audienceBySegment,
+  CAMPAIGN_MESSAGE_MAX_LENGTH,
+  type AudienceRow,
+} from "@/lib/slack-campaigns";
+
+function row(overrides: Partial<AudienceRow>): AudienceRow {
+  const now = new Date();
+  return {
+    id: "u1",
+    slackId: "U1",
+    createdAt: now,
+    projectCount: 0,
+    journalCount: 0,
+    shipped: false,
+    rejected: false,
+    lastActivityAt: now,
+    ...overrides,
+  };
+}
+
+function daysAgo(days: number): Date {
+  return new Date(Date.now() - days * 24 * 3600 * 1000);
+}
+
+describe("classifyUser", () => {
+  it("ships to SHIPPED before anything else", () => {
+    expect(
+      classifyUser(row({ shipped: true, rejected: true, projectCount: 3, journalCount: 9 })),
+    ).toBe("SHIPPED");
+  });
+
+  it("rejects cleared-to-reject users who never shipped", () => {
+    expect(classifyUser(row({ rejected: true, shipped: false }))).toBe("REJECTED");
+  });
+
+  it("labels long-inactive users LAPSED even with zero projects", () => {
+    const result = classifyUser(
+      row({ createdAt: daysAgo(40), lastActivityAt: daysAgo(35) }),
+    );
+    expect(result).toBe("LAPSED");
+  });
+
+  it("keeps a fresh signup with nothing as NEVER_STARTED", () => {
+    expect(classifyUser(row({ createdAt: daysAgo(2), lastActivityAt: daysAgo(2) }))).toBe("NEVER_STARTED");
+  });
+
+  it("sorts project makers without journals into PROJECT_NO_JOURNAL", () => {
+    const result = classifyUser(
+      row({ projectCount: 1, journalCount: 0, createdAt: daysAgo(5), lastActivityAt: daysAgo(3) }),
+    );
+    expect(result).toBe("PROJECT_NO_JOURNAL");
+  });
+
+  it("sorts journaling makers into JOURNALING_NO_SHIP", () => {
+    const result = classifyUser(
+      row({ projectCount: 1, journalCount: 3, createdAt: daysAgo(5), lastActivityAt: daysAgo(1) }),
+    );
+    expect(result).toBe("JOURNALING_NO_SHIP");
+  });
+
+  it("does not call an inactive-with-project user LAPSED when recent work exists", () => {
+    const result = classifyUser(
+      row({ projectCount: 1, createdAt: daysAgo(40), lastActivityAt: daysAgo(1) }),
+    );
+    expect(result).toBe("PROJECT_NO_JOURNAL");
+  });
+});
+
+describe("audienceBySegment", () => {
+  it("puts every row in exactly one bucket", () => {
+    const rows = [
+      row({ id: "a", shipped: true }),
+      row({ id: "b", rejected: true }),
+      row({ id: "c", projectCount: 1, journalCount: 2 }),
+      row({ id: "d", projectCount: 1 }),
+      row({ id: "e" }),
+      row({ id: "f", createdAt: daysAgo(45), lastActivityAt: daysAgo(40) }),
+    ];
+    const grouped = audienceBySegment(rows);
+    const total = Object.values(grouped).reduce((sum, group) => sum + group.length, 0);
+    expect(total).toBe(rows.length);
+    expect(grouped.SHIPPED.map((r) => r.id)).toEqual(["a"]);
+    expect(grouped.REJECTED.map((r) => r.id)).toEqual(["b"]);
+    expect(grouped.JOURNALING_NO_SHIP.map((r) => r.id)).toEqual(["c"]);
+    expect(grouped.PROJECT_NO_JOURNAL.map((r) => r.id)).toEqual(["d"]);
+    expect(grouped.NEVER_STARTED.map((r) => r.id)).toEqual(["e"]);
+    expect(grouped.LAPSED.map((r) => r.id)).toEqual(["f"]);
+  });
+});
+
+describe("renderCampaignMessage", () => {
+  const context = {
+    name: "Alex <b>",
+    projectTitle: "Emoji City & more",
+    projectCount: 2,
+    journalCount: 5,
+    daysSinceSignup: 12,
+  };
+
+  it("replaces every known variable", () => {
+    const rendered = renderCampaignMessage(
+      "Hey {name}, {projectTitle} is {projectCount} projects in with {journalCount} journals after {daysSinceSignup} days.",
+      context,
+    );
+    expect(rendered).toContain("Hey Alex");
+    expect(rendered).toContain("2 projects");
+    expect(rendered).toContain("5 journals");
+    expect(rendered).toContain("after 12 days");
+  });
+
+  it("escapes user-provided name and project title for mrkdwn", () => {
+    const rendered = renderCampaignMessage("{name} - {projectTitle}", context);
+    expect(rendered).toBe("Alex &lt;b&gt; - Emoji City &amp; more");
+  });
+
+  it("defaults a missing projectTitle to 'your project'", () => {
+    const rendered = renderCampaignMessage("Show us {projectTitle}!", {
+      ...context,
+      projectTitle: null,
+    });
+    expect(rendered).toBe("Show us your project!");
+  });
+
+  it("leaves unknown braces alone", () => {
+    const rendered = renderCampaignMessage("Use {secret} wisely", context);
+    expect(rendered).toBe("Use {secret} wisely");
+  });
+});
+
+describe("campaignMessageProblems", () => {
+  it("flags an empty message", () => {
+    expect(campaignMessageProblems("   ").join()).toContain("empty");
+  });
+
+  it("flags a message over the Slack section limit", () => {
+    const long = "x".repeat(CAMPAIGN_MESSAGE_MAX_LENGTH + 1);
+    expect(campaignMessageProblems(long).join()).toContain("at most");
+  });
+
+  it("flags unknown variables", () => {
+    const problems = campaignMessageProblems("Hi {name}, see {team} here");
+    expect(problems.join()).toContain("{team}");
+  });
+
+  it("accepts a clean message", () => {
+    expect(campaignMessageProblems("Hey {name}, journal about {projectTitle}!")).toEqual([]);
+  });
+});
