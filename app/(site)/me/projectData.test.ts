@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import {
+  attachHackatimeHours,
   attachSlackNames,
   toProjectCardData,
   type ProjectRow,
@@ -14,6 +15,18 @@ const slackNames = mock(async (slackId: string) => {
 
 mock.module("@/lib/slack-avatar", () => ({
   fetchSlackDisplayName: slackNames,
+}));
+
+mock.module("@/lib/hackatime", () => ({
+  getLinkedAccount: async () => ({ accessToken: "t", hackatimeUid: "h" }),
+  readTrackedTime: async (_token: string, names: string[]) => ({
+    kind: "ok" as const,
+    seconds: new Map(
+      names.map((n) => [n, names.includes("kyoumi") ? 10_800 : 0]),
+    ),
+    missing: [],
+    archived: [],
+  }),
 }));
 
 function entry(capturedSeconds: number | null, userId = "u1") {
@@ -166,6 +179,21 @@ describe("team tracked hours", () => {
     expect(data.members?.[1]?.hours).toBe(0.25);
     expect(data.viewerHours).toBe(1);
     expect(data.teamHours).toBe(1.25);
+  });
+
+  test("live tracked hours override the viewer's journal-derived hours", async () => {
+    const data = toProjectCardData(
+      row({
+        members: [memberRow("u1"), memberRow("u2")],
+        journalEntries: [entry(0, "u1")],
+      }),
+      "u1",
+    );
+    const [card] = await attachHackatimeHours([data], "u1");
+    if (!card) throw new Error("expected a card");
+    expect(card.viewerHours).toBe(3);
+    expect(card.members?.[0]?.hours).toBe(3);
+    expect(card.teamHours).toBe(3);
   });
 
   test("a member without entries shows zero and still counts in the total", () => {

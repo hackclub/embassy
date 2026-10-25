@@ -198,6 +198,19 @@ export async function attachHackatimeHours(
     ) {
       return card;
     }
-    return { ...card, hackatimeHours: hours };
+    const members = (card.members ?? []).map((m) =>
+      m.userId === userId ? { ...m, hours } : m,
+    );
+    return {
+      ...card,
+      hackatimeHours: hours,
+      viewerHours: hours,
+      members,
+      teamHours: members.some((m) => m.hours != null)
+        ? Math.round(
+            members.reduce((sum, m) => sum + (m.hours ?? 0), 0) * 100,
+          ) / 100
+        : null,
+    };
   });
 }
