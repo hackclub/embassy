@@ -1,72 +1,83 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
 type DayRow = {
+  id?: string;
   userId: string;
   hackatimeUid: string;
   day: string;
   seconds: number;
 };
 
+type UserRow = { id: string; hackatimeUid: string | null };
+
 let linked: { hackatimeUid: string; accessToken: string } | null;
 let hours: Map<string, number | null>;
 let rows: DayRow[];
-let users: Array<{ id: string; hackatimeUid: string | null }>;
-let upserts: DayRow[];
+let users: UserRow[];
 let fetchCalls: string[];
-let lastFindMany: Record<string, unknown> | null;
-let lastUserFindMany: Record<string, unknown> | null;
+let lastQuery: { text: string; params: unknown[] } | null;
 
-const db = {
-  hackatimeDay: {
-    findMany: async (args: { where?: Record<string, unknown> }) => {
-      lastFindMany = args.where ?? null;
-      const where = args.where ?? {};
-      const userId = where.userId as string | { in?: string[] } | undefined;
-      const day = where.day as { in?: string[]; gte?: string } | undefined;
-      return rows.filter((row) => {
-        if (typeof userId === "string" && row.userId !== userId) return false;
-        if (userId && typeof userId === "object" && userId.in && !userId.in.includes(row.userId)) {
-          return false;
-        }
-        if (day?.in && !day.in.includes(row.day)) return false;
-        if (day?.gte && row.day < day.gte) return false;
-        return true;
-      });
-    },
-    upsert: async (args: {
-      where: { userId_day: { userId: string; day: string } };
-      create: DayRow;
-      update: { hackatimeUid: string; seconds: number };
-    }) => {
-      const { userId, day } = args.where.userId_day;
+class FakePool {
+  async query(text: string, params: unknown[] = []) {
+    lastQuery = { text, params };
+    if (text.trimStart().startsWith("INSERT")) {
+      const [id, userId, hackatimeUid, day, seconds] = params as [
+        string,
+        string,
+        string,
+        string,
+        number,
+      ];
       const existing = rows.find((row) => row.userId === userId && row.day === day);
       if (existing) {
-        existing.seconds = args.update.seconds;
-        existing.hackatimeUid = args.update.hackatimeUid;
+        existing.hackatimeUid = hackatimeUid;
+        existing.seconds = seconds;
       } else {
-        rows.push({ ...args.create });
+        rows.push({ id, userId, hackatimeUid, day, seconds });
       }
-      upserts.push({
-        userId,
-        day,
-        seconds: args.update.seconds,
-        hackatimeUid: args.update.hackatimeUid,
-      });
-      return null;
-    },
-  },
-  user: {
-    findMany: async (args: { where?: Record<string, unknown> }) => {
-      lastUserFindMany = args.where ?? null;
-      const hackatimeUid = (args.where?.hackatimeUid as { not?: null } | undefined) ?? {};
-      return hackatimeUid.not === null
-        ? users.filter((user) => user.hackatimeUid !== null)
-        : users;
-    },
-  },
-};
+      return { rows: [] };
+    }
+    if (text.includes('FROM "User"')) {
+      const wanted = users.filter((user) => user.hackatimeUid !== null);
+      const includeUid = text.includes('"hackatimeUid"');
+      return {
+        rows: wanted.map((user) =>
+          includeUid
+            ? { id: user.id, hackatimeUid: user.hackatimeUid }
+            : { id: user.id },
+        ),
+      };
+    }
+    if (text.includes('FROM "HackatimeDay"')) {
+      if (text.includes('"userId" = $1')) {
+        const [userId, days] = params as [string, string[]];
+        return {
+          rows: rows
+            .filter((row) => row.userId === userId && days.includes(row.day))
+            .map((row) => ({ day: row.day, hackatimeUid: row.hackatimeUid })),
+        };
+      }
+      const [since, userIds] = params as [string, string[]];
+      return {
+        rows: rows
+          .filter((row) => row.day >= since && userIds.includes(row.userId))
+          .map((row) => ({
+            userId: row.userId,
+            hackatimeUid: row.hackatimeUid,
+            day: row.day,
+            seconds: row.seconds,
+          })),
+      };
+    }
+    throw new Error(`unexpected sql: ${text}`);
+  }
 
-mock.module("@/lib/prisma", () => ({ prisma: db }));
+  async end() {
+    return undefined;
+  }
+}
+
+mock.module("pg", () => ({ Pool: FakePool }));
 mock.module("@/lib/hackatime", () => ({
   getLinkedAccount: async () => linked,
   fetchDayHours: async (_token: string, day: string) => {
@@ -85,10 +96,8 @@ beforeEach(() => {
   hours = new Map();
   rows = [];
   users = [{ id: "u1", hackatimeUid: "123" }];
-  upserts = [];
   fetchCalls = [];
-  lastFindMany = null;
-  lastUserFindMany = null;
+  lastQuery = null;
 });
 
 describe("dayKeysBetween", () => {
@@ -177,7 +186,7 @@ describe("syncUserHackatimeDays", () => {
     });
     expect(result).toEqual({ fetched: 0, failed: 1, skipped: false });
     expect(fetchCalls).toEqual(["2026-10-20"]);
-    expect(upserts).toEqual([]);
+    expect(rows).toEqual([]);
   });
 });
 
@@ -211,11 +220,9 @@ describe("querySecondsByUserDay", () => {
     const byUser = await querySecondsByUserDay("2026-10-20");
     expect(byUser.get("u1")?.get("2026-10-21")).toBe(3600);
     expect(byUser.get("u2")?.get("2026-10-21")).toBe(7200);
-    expect(lastFindMany).toMatchObject({
-      day: { gte: "2026-10-20" },
-      userId: { in: ["u1", "u2"] },
-    });
-    expect(lastUserFindMany).toMatchObject({ hackatimeUid: { not: null } });
+    expect(lastQuery?.text).toContain('FROM "HackatimeDay"');
+    expect(lastQuery?.text).toContain('"day" >= $1');
+    expect(lastQuery?.text).toContain('"userId" = ANY($2)');
   });
 
   test("ignores rows written for a different Hackatime account", async () => {

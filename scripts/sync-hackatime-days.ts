@@ -1,5 +1,7 @@
 import { syncHackatimeDays } from "../lib/hackatime-days";
 import { YSWS_START_DATE } from "../lib/constants";
+import { prisma } from "../lib/prisma";
+import { redis } from "../lib/redis";
 
 const sinceArg = process.argv.find((arg) => arg.startsWith("--since="));
 const concurrencyArg = process.argv.find((arg) => arg.startsWith("--concurrency="));
@@ -16,3 +18,7 @@ console.log(
 if (result.users > 0 && result.fetched === 0 && result.failed > 0) {
   process.exitCode = 1;
 }
+
+await prisma.$disconnect();
+redis.disconnect();
+process.exit(process.exitCode || 0);
