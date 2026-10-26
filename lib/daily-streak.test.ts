@@ -28,7 +28,11 @@ describe("day keys", () => {
   });
 
   it("lists recent days newest first", () => {
-    expect(recentDayKeys(NOW, 3)).toEqual(["2026-03-15", "2026-03-14", "2026-03-13"]);
+    expect(recentDayKeys(NOW, 3)).toEqual([
+      "2026-03-15",
+      "2026-03-14",
+      "2026-03-13",
+    ]);
   });
 });
 
@@ -39,19 +43,33 @@ describe("qualifying days", () => {
     expect(qualifyingDays(days({ 0: HOUR + 1 })).size).toBe(1);
   });
 
+  it("requires a journal entry when journaled days are given", () => {
+    const dayKeys = days({ 0: HOUR, 1: HOUR });
+    const journaled = new Set(recentDayKeys(NOW, 40).slice(0, 1));
+    expect(qualifyingDays(dayKeys, HOUR, journaled).size).toBe(1);
+    expect(qualifyingDays(dayKeys, HOUR, new Set()).size).toBe(0);
+  });
+
   it("never counts a day whose total is unknown or negative", () => {
-    const bad = new Map([["2026-03-15", Number.NaN], ["2026-03-14", -50]]);
+    const bad = new Map([
+      ["2026-03-15", Number.NaN],
+      ["2026-03-14", -50],
+    ]);
     expect(qualifyingDays(bad).size).toBe(0);
   });
 });
 
 describe("current streak", () => {
   it("counts consecutive days ending today", () => {
-    expect(currentStreak(qualifyingDays(days({ 0: HOUR, 1: HOUR, 2: HOUR })), TODAY)).toBe(3);
+    expect(
+      currentStreak(qualifyingDays(days({ 0: HOUR, 1: HOUR, 2: HOUR })), TODAY),
+    ).toBe(3);
   });
 
   it("survives a day that hasn't been journalled yet", () => {
-    expect(currentStreak(qualifyingDays(days({ 1: HOUR, 2: HOUR })), TODAY)).toBe(2);
+    expect(
+      currentStreak(qualifyingDays(days({ 1: HOUR, 2: HOUR })), TODAY),
+    ).toBe(2);
   });
 
   it("breaks on a missed day", () => {
@@ -70,13 +88,26 @@ describe("current streak", () => {
 
 describe("longest streak", () => {
   it("finds the best historical run, not just the current one", () => {
-    const q = qualifyingDays(days({ 0: HOUR, 1: HOUR, 2: HOUR, 3: HOUR, 4: HOUR, 6: HOUR, 7: HOUR, 8: HOUR }));
+    const q = qualifyingDays(
+      days({
+        0: HOUR,
+        1: HOUR,
+        2: HOUR,
+        3: HOUR,
+        4: HOUR,
+        6: HOUR,
+        7: HOUR,
+        8: HOUR,
+      }),
+    );
     expect(currentStreak(q, TODAY)).toBe(5);
     expect(longestStreak(q)).toBe(5);
   });
 
   it("keeps a longer past run as the record", () => {
-    const q = qualifyingDays(days({ 0: HOUR, 5: HOUR, 6: HOUR, 7: HOUR, 8: HOUR }));
+    const q = qualifyingDays(
+      days({ 0: HOUR, 5: HOUR, 6: HOUR, 7: HOUR, 8: HOUR }),
+    );
     expect(currentStreak(q, TODAY)).toBe(1);
     expect(longestStreak(q)).toBe(4);
   });
@@ -89,7 +120,10 @@ describe("longest streak", () => {
 
 describe("summary", () => {
   it("totals only qualifying days, and only their time", () => {
-    const s = summariseStreak(days({ 0: HOUR * 2, 1: HOUR, 2: 30 * 60 }), TODAY);
+    const s = summariseStreak(
+      days({ 0: HOUR * 2, 1: HOUR, 2: 30 * 60 }),
+      TODAY,
+    );
     expect(s.current).toBe(2);
     expect(s.longest).toBe(2);
     expect(s.totalDays).toBe(2);
@@ -98,7 +132,19 @@ describe("summary", () => {
 
   it("reports an empty record rather than throwing", () => {
     expect(summariseStreak(new Map(), TODAY)).toEqual({
-      current: 0, longest: 0, totalDays: 0, totalSeconds: 0,
+      current: 0,
+      longest: 0,
+      totalDays: 0,
+      totalSeconds: 0,
     });
+  });
+
+  it("counts only journaled days towards the streak", () => {
+    const clocked = days({ 0: HOUR, 1: HOUR, 2: HOUR });
+    const journaled = new Set(recentDayKeys(NOW, 40).slice(0, 2));
+    const s = summariseStreak(clocked, TODAY, HOUR, journaled);
+    expect(s.current).toBe(2);
+    expect(s.longest).toBe(2);
+    expect(s.totalDays).toBe(2);
   });
 });

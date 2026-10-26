@@ -30,7 +30,7 @@ export type DirectDmResult = {
 export async function sendDirectDm(input: {
   slackId: string;
   message: string;
-  createdById: string;
+  createdById?: string | null;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   let userId: string | null = null;
   const user = await prisma.user.findFirst({
@@ -43,7 +43,7 @@ export async function sendDirectDm(input: {
     data: {
       slackId: input.slackId,
       message: input.message,
-      createdById: input.createdById,
+      createdById: input.createdById ?? null,
       userId,
     },
     select: { id: true },
@@ -51,7 +51,10 @@ export async function sendDirectDm(input: {
 
   const drained = await drainDirectDmsBatch(5);
   if (drained.error) {
-    directLog.warn({ err: drained.error }, "direct DM queued but first drain failed");
+    directLog.warn(
+      { err: drained.error },
+      "direct DM queued but first drain failed",
+    );
   }
 
   return { ok: true, id: created.id };
@@ -83,7 +86,9 @@ export async function recentDirectDms(limit = 8): Promise<
   });
 }
 
-export async function drainDirectDmsBatch(maxRows = 10): Promise<DirectDmResult> {
+export async function drainDirectDmsBatch(
+  maxRows = 10,
+): Promise<DirectDmResult> {
   await prisma.$executeRawUnsafe(`
     UPDATE "SlackDirectDm"
     SET status = 'QUEUED'::"SlackOutreachStatus",
@@ -139,7 +144,11 @@ export async function drainDirectDmsBatch(maxRows = 10): Promise<DirectDmResult>
       continue;
     }
 
-    const outcome = await sendDirectDmMessage({ slackId: row.slackId, message: row.message, dmId: row.id });
+    const outcome = await sendDirectDmMessage({
+      slackId: row.slackId,
+      message: row.message,
+      dmId: row.id,
+    });
     if (outcome.ok) {
       await prisma.slackDirectDm.update({
         where: { id: row.id },
@@ -159,7 +168,10 @@ export async function drainDirectDmsBatch(maxRows = 10): Promise<DirectDmResult>
       if (user) {
         await prisma.user.update({
           where: { id: user.id },
-          data: { slackUnreachableAt: new Date(), slackUnreachableReason: outcome.code },
+          data: {
+            slackUnreachableAt: new Date(),
+            slackUnreachableReason: outcome.code,
+          },
         });
       }
       unreachable += 1;
@@ -196,15 +208,22 @@ export async function sendDirectDmMessage(input: {
   dmId: string;
 }): Promise<
   | { ok: true; channelId: string; messageTs: string }
-  | { ok: false; failureClass: "permanent" | "config" | "transient"; code: string }
+  | {
+      ok: false;
+      failureClass: "permanent" | "config" | "transient";
+      code: string;
+    }
 > {
   const token = process.env.SLACK_BOT_TOKEN?.trim();
-  if (!token) return { ok: false, failureClass: "config", code: "slack_disabled" };
+  if (!token)
+    return { ok: false, failureClass: "config", code: "slack_disabled" };
   try {
     const channelId = await openDm(token, input.slackId);
     const message: SlackMessage = {
       text: input.message,
-      blocks: [{ type: "section", text: { type: "mrkdwn", text: input.message } }],
+      blocks: [
+        { type: "section", text: { type: "mrkdwn", text: input.message } },
+      ],
     };
     const messageTs = await postDm(token, channelId, message, input.dmId);
     return { ok: true, channelId, messageTs };

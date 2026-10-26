@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { fetchProjectDateRanges, readTrackedTime } from "./hackatime";
+import {
+  fetchProjectDateRanges,
+  readTrackedTime,
+  sumClaimedSeconds,
+} from "./hackatime";
 import { formatHackatimeRanges } from "./unified";
 
 const realFetch = globalThis.fetch;
@@ -21,7 +25,8 @@ function respondWith(body: unknown, status = 200): void {
 }
 
 function respondWithRaw(body: string): void {
-  globalThis.fetch = (async () => new Response(body, { status: 200 })) as unknown as typeof fetch;
+  globalThis.fetch = (async () =>
+    new Response(body, { status: 200 })) as unknown as typeof fetch;
 }
 
 const lookup = (projects: string[], startDate = "2026-06-01") =>
@@ -65,7 +70,9 @@ describe("fetchProjectDateRanges", () => {
   it("normalises a full ISO start date to the same instant", async () => {
     respondWith({ projects: [] });
     await lookup(["demo"], "2026-06-01T09:30:00Z");
-    expect(new URL(seenUrl).searchParams.get("start")).toBe("2026-06-01T09:30:00.000Z");
+    expect(new URL(seenUrl).searchParams.get("start")).toBe(
+      "2026-06-01T09:30:00.000Z",
+    );
   });
 
   it("sends the maker's own token, and asks for the named projects", async () => {
@@ -142,7 +149,11 @@ describe("fetchProjectDateRanges", () => {
   it("refuses an unparseable heartbeat rather than formatting a guess", async () => {
     respondWith({
       projects: [
-        { name: "demo", first_heartbeat: "20/07/2026", last_heartbeat: "2026-07-22T00:00:00Z" },
+        {
+          name: "demo",
+          first_heartbeat: "20/07/2026",
+          last_heartbeat: "2026-07-22T00:00:00Z",
+        },
       ],
     });
     const r = await lookup(["demo"]);
@@ -226,21 +237,30 @@ describe("readTrackedTime missing-vs-zero", () => {
     opts: { filteredStatus?: number; unfilteredStatus?: number } = {},
   ): void {
     globalThis.fetch = (async (input: string | URL | Request) => {
-      const url = String(typeof input === "string" ? input : (input as URL).toString?.() ?? input);
+      const url = String(
+        typeof input === "string"
+          ? input
+          : ((input as URL).toString?.() ?? input),
+      );
       const u = new URL(url, PROJECTS_URL);
-      const hasStart = u.searchParams.has("start") || u.searchParams.has("start_date");
+      const hasStart =
+        u.searchParams.has("start") || u.searchParams.has("start_date");
       const body = hasStart ? filtered : unfiltered;
       const status = hasStart
         ? (opts.filteredStatus ?? 200)
         : (opts.unfilteredStatus ?? 200);
-      return new Response(status === 200 ? JSON.stringify(body) : "", { status });
+      return new Response(status === 200 ? JSON.stringify(body) : "", {
+        status,
+      });
     }) as unknown as typeof fetch;
   }
 
   it("a project on the account but outside the window resolves to 0, not missing", async () => {
     respondTracked(
       { projects: [] },
-      { projects: [{ name: "GitPurge", total_seconds: 21600, archived: false }] },
+      {
+        projects: [{ name: "GitPurge", total_seconds: 21600, archived: false }],
+      },
     );
     const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
     expect(r.kind).toBe("ok");
@@ -261,14 +281,22 @@ describe("readTrackedTime missing-vs-zero", () => {
   });
 
   it("a failed verification read is unavailable, not a rename order", async () => {
-    respondTracked({ projects: [] }, { projects: [] }, { unfilteredStatus: 500 });
+    respondTracked(
+      { projects: [] },
+      { projects: [] },
+      { unfilteredStatus: 500 },
+    );
     const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
     expect(r.kind).toBe("unavailable");
   });
 
   it("trims names and accepts string totals from Hackatime", async () => {
     respondTracked(
-      { projects: [{ name: "GitPurge ", total_seconds: "21600", archived: false }] },
+      {
+        projects: [
+          { name: "GitPurge ", total_seconds: "21600", archived: false },
+        ],
+      },
       { projects: [] },
     );
     const r = await readTrackedTime("token", [" GitPurge"], "2026-10-10");
@@ -281,7 +309,9 @@ describe("readTrackedTime missing-vs-zero", () => {
   it("an archived name is reported as archived, not missing", async () => {
     respondTracked(
       { projects: [] },
-      { projects: [{ name: "GitPurge", total_seconds: 21600, archived: true }] },
+      {
+        projects: [{ name: "GitPurge", total_seconds: 21600, archived: true }],
+      },
     );
     const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
     expect(r.kind).toBe("ok");
@@ -294,7 +324,9 @@ describe("readTrackedTime missing-vs-zero", () => {
   it("an archived row in-window with an active account row reads as 0, not archived", async () => {
     respondTracked(
       { projects: [{ name: "GitPurge", total_seconds: 100, archived: true }] },
-      { projects: [{ name: "GitPurge", total_seconds: 21600, archived: false }] },
+      {
+        projects: [{ name: "GitPurge", total_seconds: 21600, archived: false }],
+      },
     );
     const r = await readTrackedTime("token", ["GitPurge"], "2026-10-10");
     expect(r.kind).toBe("ok");
@@ -336,21 +368,29 @@ describe("Hackatime ranges into the Airtable column format", () => {
   it("strips leading zeros, so 7/2/2026 and not 07/02/2026", async () => {
     respondWith({
       projects: [
-        { name: "demo", first_heartbeat: "2026-07-02T00:00:00Z", last_heartbeat: "2026-09-04T00:00:00Z" },
+        {
+          name: "demo",
+          first_heartbeat: "2026-07-02T00:00:00Z",
+          last_heartbeat: "2026-09-04T00:00:00Z",
+        },
       ],
     });
     const r = await lookup(["demo"]);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(
-      formatHackatimeRanges(["demo"], r.ranges).value,
-    ).toBe("demo 7/2/2026-9/4/2026");
+    expect(formatHackatimeRanges(["demo"], r.ranges).value).toBe(
+      "demo 7/2/2026-9/4/2026",
+    );
   });
 
   it("reads a single-day range as one date on both sides", async () => {
     respondWith({
       projects: [
-        { name: "demo", first_heartbeat: "2026-07-20T09:00:00Z", last_heartbeat: "2026-07-20T21:00:00Z" },
+        {
+          name: "demo",
+          first_heartbeat: "2026-07-20T09:00:00Z",
+          last_heartbeat: "2026-07-20T21:00:00Z",
+        },
       ],
     });
     const r = await lookup(["demo"]);
@@ -364,7 +404,11 @@ describe("Hackatime ranges into the Airtable column format", () => {
   it("carries a range across a year boundary", async () => {
     respondWith({
       projects: [
-        { name: "demo", first_heartbeat: "2025-12-30T00:00:00Z", last_heartbeat: "2026-01-02T00:00:00Z" },
+        {
+          name: "demo",
+          first_heartbeat: "2025-12-30T00:00:00Z",
+          last_heartbeat: "2026-01-02T00:00:00Z",
+        },
       ],
     });
     const r = await lookup(["demo"]);
@@ -378,7 +422,15 @@ describe("Hackatime ranges into the Airtable column format", () => {
   it("converts an explicit offset to UTC rather than guessing a zone", () => {
     const formatted = formatHackatimeRanges(
       ["demo"],
-      new Map([["demo", { first: "2026-07-20T20:00:00-05:00", last: "2026-07-21T02:00:00-05:00" }]]),
+      new Map([
+        [
+          "demo",
+          {
+            first: "2026-07-20T20:00:00-05:00",
+            last: "2026-07-21T02:00:00-05:00",
+          },
+        ],
+      ]),
     );
     expect(formatted.value).toBe("demo 7/21/2026-7/21/2026");
   });
@@ -386,9 +438,40 @@ describe("Hackatime ranges into the Airtable column format", () => {
   it("names a project it has no range for instead of writing a bare name", () => {
     const formatted = formatHackatimeRanges(
       ["demo", "other"],
-      new Map([["other", { first: "2026-07-20T00:00:00Z", last: "2026-07-21T00:00:00Z" }]]),
+      new Map([
+        [
+          "other",
+          { first: "2026-07-20T00:00:00Z", last: "2026-07-21T00:00:00Z" },
+        ],
+      ]),
     );
     expect(formatted.value).toBeNull();
     expect(formatted.missing).toEqual(["demo"]);
+  });
+});
+
+describe("sumClaimedSeconds", () => {
+  const row = (name: string, totalSeconds: unknown, archived = false) => ({
+    name,
+    total_seconds: totalSeconds,
+    archived,
+  });
+
+  it("sums only hours on claimed, unarchived projects", () => {
+    const rows = [
+      row("hub", 1200),
+      row("hub", 100),
+      row("other", 7200),
+      row("gone", 3600, true),
+    ];
+    expect(sumClaimedSeconds(rows, ["hub"])).toBe(1300);
+    expect(sumClaimedSeconds(rows, ["hub", "gone"])).toBe(1300);
+    expect(sumClaimedSeconds(rows, [])).toBe(0);
+    expect(sumClaimedSeconds(rows, ["nope"])).toBe(0);
+  });
+
+  it("matches names after trimming and ignores string totals it cannot read", () => {
+    expect(sumClaimedSeconds([row(" hub ", 300)], ["hub"])).toBe(300);
+    expect(sumClaimedSeconds([row("hub", { bogus: true })], ["hub"])).toBe(0);
   });
 });

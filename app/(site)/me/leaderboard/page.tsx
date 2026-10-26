@@ -1,16 +1,23 @@
+import { unstable_cache } from "next/cache";
 import { getCurrentUserWithRole } from "@/lib/org";
-import { getStreakLeaderboard, type StreakLeaderboardEntry } from "@/lib/services/streak-leaderboard.service";
+import {
+  getStreakLeaderboard,
+  type StreakLeaderboardEntry,
+} from "@/lib/services/streak-leaderboard.service";
 import { getLatestPublished } from "@/lib/services/raffle.service";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
+import { LEADERBOARD_TAG } from "@/lib/constants";
 import { avatarProxyUrl } from "@/lib/avatar";
 import LeaderboardAvatar from "./LeaderboardAvatar";
 import MeTabs from "../MeTabs";
 
-function Row({
-  entry,
-}: {
-  entry: StreakLeaderboardEntry;
-}) {
+const getCachedLeaderboard = unstable_cache(
+  getStreakLeaderboard,
+  ["streak-leaderboard"],
+  { tags: [LEADERBOARD_TAG], revalidate: 300 },
+);
+
+function Row({ entry }: { entry: StreakLeaderboardEntry }) {
   return (
     <li className="flex items-center gap-3 px-1 py-2">
       <span className="w-8 shrink-0 text-center font-inconsolata text-sm tabular-nums text-govuk-text-muted">
@@ -32,7 +39,7 @@ export default async function LeaderboardPage() {
   if (!user) return null;
 
   const [entries, latestWinner] = await Promise.all([
-    getStreakLeaderboard(),
+    getCachedLeaderboard(),
     getLatestPublished(),
   ]);
 
@@ -43,8 +50,9 @@ export default async function LeaderboardPage() {
           Leaderboard
         </h1>
         <p className="mt-2 text-sm text-govuk-text-muted">
-          Log at least {STREAK_DAY_SECONDS / 3600}h on Hackatime in a day to keep
-          your streak alive. Consecutive days, most recent first.
+          Log at least {STREAK_DAY_SECONDS / 3600}h across your linked Hackatime
+          projects and add a journal entry that day to keep your streak alive.
+          Consecutive days, most recent first.
         </p>
       </div>
 
@@ -74,9 +82,10 @@ export default async function LeaderboardPage() {
             Nobody has started a streak yet
           </p>
           <p className="mt-1 max-w-prose text-sm text-govuk-black">
-            A streak is {STREAK_DAY_SECONDS / 3600}h or more on Hackatime in a
-            day, counted back from the most recent one. Break a day and the
-            count starts again from zero.
+            A streak is {STREAK_DAY_SECONDS / 3600}h or more across your linked
+            Hackatime projects in a day, with a journal entry for that day,
+            counted back from the most recent one. Break a day and the count
+            starts again from zero.
           </p>
           <p className="mt-3 max-w-prose text-sm text-govuk-black">
             <a

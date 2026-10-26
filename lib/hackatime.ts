@@ -82,8 +82,7 @@ export async function logLinkRejection(params: {
       afterValue: { provider: params.provider, reason: params.reason },
       description: `${params.provider} link rejected (${params.reason})`,
     });
-  } catch {
-  }
+  } catch {}
 }
 
 export async function logLinkEvent(params: {
@@ -105,8 +104,7 @@ export async function logLinkEvent(params: {
           ? `${params.provider} account linked`
           : `${params.provider} account unlinked`,
     });
-  } catch {
-  }
+  } catch {}
 }
 
 export type HackatimeMe = {
@@ -119,7 +117,8 @@ export type HackatimeMe = {
 export function isHackatimeConfigured(): boolean {
   const id = process.env.AUTH_HACKATIME_CLIENT_ID ?? "";
   const secret = process.env.AUTH_HACKATIME_CLIENT_SECRET ?? "";
-  const placeholder = (v: string) => !v || v.trim().toLowerCase() === "placeholder";
+  const placeholder = (v: string) =>
+    !v || v.trim().toLowerCase() === "placeholder";
   return !placeholder(id) && !placeholder(secret);
 }
 
@@ -237,7 +236,12 @@ export async function fetchProjects(token: string): Promise<string[] | null> {
 }
 
 export type HackatimeRead =
-  | { kind: "ok"; seconds: Map<string, number>; missing: string[]; archived: string[] }
+  | {
+      kind: "ok";
+      seconds: Map<string, number>;
+      missing: string[];
+      archived: string[];
+    }
   | { kind: "expired" }
   | { kind: "unavailable" };
 
@@ -273,7 +277,11 @@ function rowSeconds(row: HackatimeProjectRow): number | null {
 async function fetchProjectRows(
   token: string,
   params: Record<string, string>,
-): Promise<{ status: number; ok: boolean; rows: HackatimeProjectRow[] | null }> {
+): Promise<{
+  status: number;
+  ok: boolean;
+  rows: HackatimeProjectRow[] | null;
+}> {
   const url = new URL(HACKATIME.projectsUrl);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const res = await fetchWithTimeout(url, {
@@ -282,8 +290,48 @@ async function fetchProjectRows(
   });
   if (!res.ok) return { status: res.status, ok: false, rows: null };
   const data = (await res.json()) as { projects?: unknown };
-  if (!Array.isArray(data.projects)) return { status: res.status, ok: true, rows: null };
-  return { status: res.status, ok: true, rows: data.projects as HackatimeProjectRow[] };
+  if (!Array.isArray(data.projects))
+    return { status: res.status, ok: true, rows: null };
+  return {
+    status: res.status,
+    ok: true,
+    rows: data.projects as HackatimeProjectRow[],
+  };
+}
+
+export function sumClaimedSeconds(
+  rows: HackatimeProjectRow[],
+  claimedNames: readonly string[],
+): number {
+  const wanted = new Set(
+    claimedNames.map((name) => name.trim()).filter(Boolean),
+  );
+  if (wanted.size === 0) return 0;
+  let total = 0;
+  for (const row of rows) {
+    if (typeof row.name !== "string") continue;
+    if (row.archived) continue;
+    if (!wanted.has(row.name.trim())) continue;
+    const seconds = rowSeconds(row);
+    if (seconds !== null) total += seconds;
+  }
+  return total;
+}
+
+export async function fetchClaimedDaySeconds(
+  token: string,
+  claimedNames: readonly string[],
+  date: string,
+): Promise<number | null> {
+  const wanted = claimedNames.map((name) => name.trim()).filter(Boolean);
+  if (wanted.length === 0) return 0;
+  const read = await fetchProjectRows(token, {
+    start_date: date,
+    end_date: date,
+  });
+  if (read.status === 401 || read.status === 403) return null;
+  if (!read.ok || read.rows === null) return null;
+  return sumClaimedSeconds(read.rows, claimedNames);
 }
 
 export async function readTrackedTime(
@@ -297,7 +345,8 @@ export async function readTrackedTime(
       startDate ? { start: startDate, start_date: startDate } : {},
     );
 
-    if (filtered.status === 401 || filtered.status === 403) return { kind: "expired" };
+    if (filtered.status === 401 || filtered.status === 403)
+      return { kind: "expired" };
     if (!filtered.ok || filtered.rows === null) return { kind: "unavailable" };
     const data = { projects: filtered.rows };
 
@@ -317,7 +366,11 @@ export async function readTrackedTime(
       return { kind: "ok", seconds: hrs, missing: candidates, archived: [] };
     }
 
-    let unfiltered: { status: number; ok: boolean; rows: HackatimeProjectRow[] | null };
+    let unfiltered: {
+      status: number;
+      ok: boolean;
+      rows: HackatimeProjectRow[] | null;
+    };
     try {
       unfiltered = await fetchProjectRows(token, {});
     } catch {
@@ -331,7 +384,8 @@ export async function readTrackedTime(
     const archived: string[] = [];
     for (const n of candidates) {
       if (findProjectRow(unfiltered.rows, n)) hrs.set(n, 0);
-      else if (findProjectRow(unfiltered.rows, n, { includeArchived: true })) archived.push(n);
+      else if (findProjectRow(unfiltered.rows, n, { includeArchived: true }))
+        archived.push(n);
       else missing.push(n);
     }
 
@@ -449,7 +503,9 @@ export async function fetchProjectDateRanges(
   }
 
   const listed =
-    data && typeof data === "object" ? (data as { projects?: unknown }).projects : undefined;
+    data && typeof data === "object"
+      ? (data as { projects?: unknown }).projects
+      : undefined;
   if (!Array.isArray(listed)) {
     return {
       ok: false,
@@ -476,11 +532,15 @@ export async function fetchProjectDateRanges(
     const first = entry.first_heartbeat;
     const last = entry.last_heartbeat;
     if (typeof first !== "string" || !ISO_8601_UTC.test(first)) {
-      gaps.push(`"${name}" has no usable first_heartbeat: ${heartbeatProblem(first)}`);
+      gaps.push(
+        `"${name}" has no usable first_heartbeat: ${heartbeatProblem(first)}`,
+      );
       continue;
     }
     if (typeof last !== "string" || !ISO_8601_UTC.test(last)) {
-      gaps.push(`"${name}" has no usable last_heartbeat: ${heartbeatProblem(last)}`);
+      gaps.push(
+        `"${name}" has no usable last_heartbeat: ${heartbeatProblem(last)}`,
+      );
       continue;
     }
     ranges.set(name, { first, last });
@@ -664,11 +724,9 @@ async function getSingleProjectStats(
             topLanguage: String(parsed.topLanguage ?? ""),
           };
         }
-      } catch {
-      }
+      } catch {}
     }
-  } catch {
-  }
+  } catch {}
 
   try {
     const params = new URLSearchParams({
@@ -676,8 +734,10 @@ async function getSingleProjectStats(
       filter_by_project: project,
     });
     const url =
-      HACKATIME.statsUrl.replace("{username}", encodeURIComponent(hackatimeUid)) +
-      `?${params.toString()}`;
+      HACKATIME.statsUrl.replace(
+        "{username}",
+        encodeURIComponent(hackatimeUid),
+      ) + `?${params.toString()}`;
     const res = await fetchWithTimeout(url, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
@@ -685,8 +745,10 @@ async function getSingleProjectStats(
     });
     if (!res.ok) return null;
     const json = (await res.json()) as Record<string, unknown>;
-    const summary = ((json.data as Record<string, unknown>) ??
-      json) as Record<string, unknown>;
+    const summary = ((json.data as Record<string, unknown>) ?? json) as Record<
+      string,
+      unknown
+    >;
 
     const projects = Array.isArray(summary.projects)
       ? (summary.projects as Array<Record<string, unknown>>)
@@ -704,12 +766,10 @@ async function getSingleProjectStats(
       ? (summary.languages as Array<Record<string, unknown>>)
           .filter(
             (l) =>
-              typeof l.name === "string" &&
-              typeof l.total_seconds === "number",
+              typeof l.name === "string" && typeof l.total_seconds === "number",
           )
           .sort(
-            (a, b) =>
-              (b.total_seconds as number) - (a.total_seconds as number),
+            (a, b) => (b.total_seconds as number) - (a.total_seconds as number),
           )
       : [];
     const topLanguage = (langs[0]?.name as string) ?? "";
@@ -717,8 +777,7 @@ async function getSingleProjectStats(
     const result: ProjectStat = { totalSeconds, topLanguage };
     try {
       await redis.set(cacheKey, JSON.stringify(result), "EX", 300);
-    } catch {
-    }
+    } catch {}
     return result;
   } catch {
     return null;

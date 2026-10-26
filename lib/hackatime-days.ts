@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { fetchDayHours, getLinkedAccount } from "./hackatime";
+import { fetchClaimedDaySeconds, getLinkedAccount } from "./hackatime";
 import { YSWS_START_DATE } from "./constants";
 import { dayKeyUTC } from "./daily-streak";
 import { nodePostgresConnectionString } from "./pg-url";
@@ -65,12 +65,21 @@ async function forEachWithConcurrency<T>(
   await Promise.all(workers);
 }
 
+async function claimNamesForUser(userId: string): Promise<string[]> {
+  const rows = await query<{ name: string }[]>(
+    `SELECT DISTINCT name FROM "ProjectHackatimeClaim" WHERE "userId" = $1`,
+    [userId],
+  );
+  return rows.map((row) => row.name);
+}
+
 export async function syncUserHackatimeDays(
   userId: string,
   options: { since: string; now?: Date },
 ): Promise<{ fetched: number; failed: number; skipped: boolean }> {
   const linked = await getLinkedAccount(userId);
   if (!linked) return { fetched: 0, failed: 0, skipped: true };
+  const names = await claimNamesForUser(userId);
 
   const today = dayKeyUTC(options.now ?? new Date());
   const days = dayKeysBetween(options.since, today);
@@ -90,7 +99,11 @@ export async function syncUserHackatimeDays(
 
   let fetched = 0;
   for (const day of wanted) {
-    const seconds = await fetchDayHours(linked.accessToken, day);
+    const seconds = await fetchClaimedDaySeconds(
+      linked.accessToken,
+      names,
+      day,
+    );
     if (seconds === null) return { fetched, failed: 1, skipped: false };
     await query(
       `INSERT INTO "HackatimeDay" ("id", "userId", "hackatimeUid", "day", "seconds") VALUES ($1, $2, $3, $4, $5) ON CONFLICT ("userId", "day") DO UPDATE SET "hackatimeUid" = $3, "seconds" = $5`,
@@ -115,16 +128,54 @@ export async function syncHackatimeDays(
   let failed = 0;
   let skipped = 0;
   if (users && users.length > 0) {
-    await forEachWithConcurrency(users, options.concurrency ?? 4, async (user) => {
-      const result = await syncUserHackatimeDays(user.id, { since, now });
-      fetched += result.fetched;
-      failed += result.failed;
-      if (result.skipped) skipped++;
-    });
+    await forEachWithConcurrency(
+      users,
+      options.concurrency ?? 4,
+      async (user) => {
+        const result = await syncUserHackatimeDays(user.id, { since, now });
+        fetched += result.fetched;
+        failed += result.failed;
+        if (result.skipped) skipped++;
+      },
+    );
   }
 
   await disconnect();
   return { users: users?.length ?? 0, fetched, failed, skipped };
+}
+
+export async function journaledDayKeysByUser(
+  userIds: readonly string[],
+): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  if (userIds.length === 0) return out;
+  const rows = await query<{ userId: string; entryDate: Date }[]>(
+    `SELECT "userId", "entryDate" FROM "JournalEntry" WHERE "userId" = ANY($1::text[])`,
+    [userIds],
+  );
+  for (const row of rows) {
+    if (!Number.isFinite(row.entryDate.getTime())) continue;
+    let days = out.get(row.userId);
+    if (!days) {
+      days = new Set();
+      out.set(row.userId, days);
+    }
+    days.add(dayKeyUTC(row.entryDate));
+  }
+  return out;
+}
+
+export async function hasJournalDay(
+  userId: string,
+  dayKey: string,
+): Promise<boolean> {
+  const dayStart = new Date(`${dayKey}T00:00:00.000Z`);
+  const dayEnd = new Date(dayStart.getTime() + 86400000);
+  const rows = await query<{ found: number }[]>(
+    `SELECT 1 AS found FROM "JournalEntry" WHERE "userId" = $1 AND "entryDate" >= $2 AND "entryDate" < $3 LIMIT 1`,
+    [userId, dayStart.toISOString(), dayEnd.toISOString()],
+  );
+  return rows.length > 0;
 }
 
 export async function querySecondsByUserDay(

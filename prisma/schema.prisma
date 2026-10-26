@@ -129,6 +129,8 @@ model User {
   hackatimeTokenEncrypted String?
   hackatimeGithubUsername String?
 
+  streakRemindersEnabled Boolean @default(false)
+
   creditsBalance Int @default(0)
 
   firstName           String?
@@ -169,6 +171,9 @@ model User {
   createdCampaigns  SlackCampaign[] @relation("SlackCampaignsCreated")
   campaignDeliveries SlackCampaignDelivery[]
   directDms          SlackDirectDm[]
+
+  streakCelebrations StreakCelebration[]
+  streakReminders    StreakReminder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -872,4 +877,38 @@ model SlackDirectDm {
 
   @@index([status, createdAt])
   @@index([slackId, createdAt])
+}
+
+model StreakCelebration {
+  id        String             @id @default(cuid())
+  userId    String
+  day       String
+  streak    Int
+  status    SlackOutreachStatus @default(QUEUED)
+  channelId String?
+  messageTs String?
+  errorCode String?
+  sentAt    DateTime?
+  createdAt DateTime           @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([day])
+}
+
+model StreakReminder {
+  id        String             @id @default(cuid())
+  userId    String
+  day       String
+  status    SlackOutreachStatus @default(QUEUED)
+  messageTs String?
+  errorCode String?
+  sentAt    DateTime?
+  createdAt DateTime           @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([day])
 }

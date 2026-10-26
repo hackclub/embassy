@@ -15,7 +15,11 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import PageHeader from "@/components/console/page-header";
-import { DrawRaffleButton, DiscardDrawButton, PublishDrawButton } from "./RaffleClient";
+import {
+  DrawRaffleButton,
+  DiscardDrawButton,
+  PublishDrawButton,
+} from "./RaffleClient";
 
 type EntryView = { userId: string; name: string; tickets: number };
 
@@ -71,17 +75,15 @@ export default async function RafflePage() {
     <div className="space-y-6">
       <PageHeader
         title="Streak raffle"
-        description={`One ticket per active streak day (${
-          STREAK_DAY_SECONDS / 3600
-        }h or more on Hackatime). A draw stores an unpublished draft, verify the winner's Hackatime days below, then publish to show them on the leaderboard.`}
+        description={`One ticket per active streak day (${STREAK_DAY_SECONDS / 3600}h or more across linked Hackatime projects, plus a journal entry for that day). A draw stores an unpublished draft, verify the winner's Hackatime days below, then publish to show them on the leaderboard.`}
       />
 
       <Card>
         <CardHeader>
           <CardTitle>Run raffle</CardTitle>
           <CardDescription>
-            Draws a weighted winner from everyone holding an active streak
-            right now. Blocked while a draft awaits review.
+            Draws a weighted winner from everyone holding an active streak right
+            now. Blocked while a draft awaits review.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -101,9 +103,8 @@ export default async function RafflePage() {
               {review.draw.createdBy.displayName ??
                 review.draw.createdBy.email ??
                 "an admin"}{" "}
-              · ticket {review.draw.winningTicket} of{" "}
-              {review.draw.totalTickets} · winner held{" "}
-              {review.draw.winnerTickets} tickets.
+              · ticket {review.draw.winningTicket} of {review.draw.totalTickets}{" "}
+              · winner held {review.draw.winnerTickets} tickets.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -171,7 +172,9 @@ export default async function RafflePage() {
                       <p className="font-mono text-sm">{day.day}</p>
                       <p className="font-mono text-xs text-muted-foreground">
                         {formatHours(day.seconds)}
-                        {day.seconds >= STREAK_DAY_SECONDS ? " · qualifies" : ""}
+                        {day.seconds >= STREAK_DAY_SECONDS
+                          ? " · qualifies"
+                          : ""}
                       </p>
                     </li>
                   ))}

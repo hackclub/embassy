@@ -6,8 +6,13 @@ import {
   dayKeyUTC,
   summariseStreak,
 } from "@/lib/daily-streak";
-import { querySecondsByUserDay } from "@/lib/hackatime-days";
+import {
+  querySecondsByUserDay,
+  journaledDayKeysByUser,
+} from "@/lib/hackatime-days";
 import { YSWS_START_DATE } from "@/lib/constants";
+
+const NO_JOURNALED_DAYS = new Set<string>();
 
 export type RaffleEntry = {
   userId: string;
@@ -26,6 +31,7 @@ export async function getRaffleEntries(
 ): Promise<RaffleEntry[]> {
   const byUser = await querySecondsByUserDay();
   if (byUser.size === 0) return [];
+  const journaledDays = await journaledDayKeysByUser([...byUser.keys()]);
   const todayKey = dayKeyUTC(now);
   const users = await prisma.user.findMany({
     where: { id: { in: [...byUser.keys()] } },
@@ -40,6 +46,7 @@ export async function getRaffleEntries(
         secondsByDay,
         todayKey,
         STREAK_DAY_SECONDS,
+        journaledDays.get(userId) ?? NO_JOURNALED_DAYS,
       );
       return {
         userId,
@@ -48,9 +55,7 @@ export async function getRaffleEntries(
       };
     })
     .filter((entry) => entry.tickets > 0)
-    .sort(
-      (a, b) => b.tickets - a.tickets || a.name.localeCompare(b.name),
-    );
+    .sort((a, b) => b.tickets - a.tickets || a.name.localeCompare(b.name));
 }
 
 export function drawWinner(

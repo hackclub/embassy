@@ -1,0 +1,43 @@
+import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
+
+export type StreakDayView = {
+  dateLabel: string;
+  timeLeftLabel: string;
+  doneLabel: string;
+  pct: number;
+};
+
+function formatDuration(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  if (hours === 0) return `${minutes}m`;
+  if (minutes === 0) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
+}
+
+export function streakDayView(
+  doneSeconds: number,
+  now: Date,
+  targetSeconds: number = STREAK_DAY_SECONDS,
+): StreakDayView {
+  const done = Number.isFinite(doneSeconds)
+    ? Math.max(0, Math.floor(doneSeconds))
+    : 0;
+  const nextMidnight = new Date(now);
+  nextMidnight.setUTCHours(24, 0, 0, 0);
+  const timeLeft = Math.max(
+    0,
+    Math.floor((nextMidnight.getTime() - now.getTime()) / 1000),
+  );
+  return {
+    dateLabel: now.toLocaleDateString("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }),
+    timeLeftLabel: formatDuration(timeLeft),
+    doneLabel: formatDuration(done),
+    pct: Math.min(100, Math.round((done / targetSeconds) * 100)),
+  };
+}

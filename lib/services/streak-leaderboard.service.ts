@@ -1,4 +1,3 @@
-import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import {
   STREAK_DAY_SECONDS,
@@ -6,8 +5,11 @@ import {
   summariseStreak,
   type StreakSummary,
 } from "@/lib/daily-streak";
-import { querySecondsByUserDay } from "@/lib/hackatime-days";
-import { LEADERBOARD_TAG, LEADERBOARD_TOP_N } from "@/lib/constants";
+import {
+  querySecondsByUserDay,
+  journaledDayKeysByUser,
+} from "@/lib/hackatime-days";
+import { LEADERBOARD_TOP_N } from "@/lib/constants";
 import { fetchSlackDisplayName } from "@/lib/slack-avatar";
 import { resolveAvatarSource } from "@/lib/avatar";
 
@@ -16,21 +18,23 @@ const SLACK_NAME_LOOKUP_BUDGET_MS = 1500;
 async function resolveSlackNames(
   slackIds: (string | null)[],
 ): Promise<Map<string, string>> {
-  const wanted = [...new Set(slackIds.filter((id): id is string => Boolean(id)))];
+  const wanted = [
+    ...new Set(slackIds.filter((id): id is string => Boolean(id))),
+  ];
   const found = new Map<string, string>();
   await Promise.all(
     wanted.map(async (slackId) => {
       const name = await Promise.race([
         fetchSlackDisplayName(slackId),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), SLACK_NAME_LOOKUP_BUDGET_MS)),
+        new Promise<null>((resolve) =>
+          setTimeout(() => resolve(null), SLACK_NAME_LOOKUP_BUDGET_MS),
+        ),
       ]);
       if (name) found.set(slackId, name);
     }),
   );
   return found;
 }
-
-const LEADERBOARD_REVALIDATE_SECONDS = 300;
 
 export type StreakLeaderboardEntry = StreakSummary & {
   rank: number;
@@ -39,31 +43,72 @@ export type StreakLeaderboardEntry = StreakSummary & {
   image: string | null;
 };
 
-async function computeStreakLeaderboard(
-  options: { now?: Date; take?: number; threshold?: number } = {},
-): Promise<StreakLeaderboardEntry[]> {
-  const now = options.now ?? new Date();
-  const take = options.take ?? LEADERBOARD_TOP_N;
-  const threshold = options.threshold ?? STREAK_DAY_SECONDS;
+export type StreakScoreRow = StreakSummary & { userId: string };
+
+const NO_JOURNALED_DAYS = new Set<string>();
+
+// a maker is on the board only while their streak is live: the last
+// qualifying UTC day must be today or yesterday, else a full day has
+// passed without an hour and the streak is broken.
+export function activeStreakScores(
+  byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  now: Date,
+  threshold: number = STREAK_DAY_SECONDS,
+  journaledDays?: ReadonlyMap<string, ReadonlySet<string>>,
+): StreakScoreRow[] {
   const todayKey = dayKeyUTC(now);
-
-  const byUser = await querySecondsByUserDay();
-  if (byUser.size === 0) return [];
-
-  const scored = [...byUser.entries()]
-    .map(([userId, secondsByDay]) => ({
-      userId,
-      ...summariseStreak(secondsByDay, todayKey, threshold),
-    }))
-    .filter((row) => row.totalDays > 0)
+  return [...byUser.entries()]
+    .flatMap(([userId, secondsByDay]) => {
+      const row = summariseStreak(
+        secondsByDay,
+        todayKey,
+        threshold,
+        journaledDays
+          ? (journaledDays.get(userId) ?? NO_JOURNALED_DAYS)
+          : undefined,
+      );
+      return row.current > 0 ? [{ userId, ...row }] : [];
+    })
     .sort(
       (a, b) =>
         b.current - a.current ||
         b.longest - a.longest ||
         b.totalDays - a.totalDays ||
         b.totalSeconds - a.totalSeconds,
-    )
-    .slice(0, take);
+    );
+}
+
+export function assignStreakRanks(
+  rows: StreakScoreRow[],
+): Array<StreakScoreRow & { rank: number }> {
+  let prevKey: string | null = null;
+  let rank = 0;
+  return rows.map((row, i) => {
+    const key = `${row.current}:${row.longest}:${row.totalDays}`;
+    if (key !== prevKey) rank = i + 1;
+    prevKey = key;
+    return { ...row, rank };
+  });
+}
+
+export async function getStreakLeaderboard(
+  options: { now?: Date; take?: number; threshold?: number } = {},
+): Promise<StreakLeaderboardEntry[]> {
+  const now = options.now ?? new Date();
+  const take = options.take ?? LEADERBOARD_TOP_N;
+  const threshold = options.threshold ?? STREAK_DAY_SECONDS;
+
+  const byUser = await querySecondsByUserDay();
+  if (byUser.size === 0) return [];
+
+  const journaledDays = await journaledDayKeysByUser([...byUser.keys()]);
+
+  const scored = activeStreakScores(
+    byUser,
+    now,
+    threshold,
+    journaledDays,
+  ).slice(0, take);
 
   const users = await prisma.user.findMany({
     where: { id: { in: scored.map((row) => row.userId) } },
@@ -74,24 +119,13 @@ async function computeStreakLeaderboard(
     users.filter((u) => !u.displayName).map((u) => u.slackId),
   );
 
-  let prevKey: string | null = null;
-  let rank = 0;
-  return scored.map((row, i) => {
-    const key = `${row.current}:${row.longest}:${row.totalDays}`;
-    if (key !== prevKey) rank = i + 1;
-    prevKey = key;
+  return assignStreakRanks(scored).map((row) => {
     const user = nameById.get(row.userId);
     return {
       ...row,
-      rank,
-      name: user?.displayName || slackNames.get(user?.slackId ?? "") || "Anonymous",
+      name:
+        user?.displayName || slackNames.get(user?.slackId ?? "") || "Anonymous",
       image: user ? resolveAvatarSource(user) : null,
     };
   });
 }
-
-export const getStreakLeaderboard = unstable_cache(
-  computeStreakLeaderboard,
-  ["streak-leaderboard"],
-  { tags: [LEADERBOARD_TAG], revalidate: LEADERBOARD_REVALIDATE_SECONDS },
-);

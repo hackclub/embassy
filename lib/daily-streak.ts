@@ -22,10 +22,17 @@ function shiftDayKey(dayKey: string, byDays: number): string {
 export function qualifyingDays(
   secondsByDay: ReadonlyMap<string, number>,
   threshold: number = STREAK_DAY_SECONDS,
+  journaledDays?: ReadonlySet<string>,
 ): Set<string> {
   const out = new Set<string>();
   for (const [day, seconds] of secondsByDay) {
-    if (Number.isFinite(seconds) && seconds >= threshold) out.add(day);
+    if (
+      Number.isFinite(seconds) &&
+      seconds >= threshold &&
+      (!journaledDays || journaledDays.has(day))
+    ) {
+      out.add(day);
+    }
   }
   return out;
 }
@@ -67,8 +74,9 @@ export function summariseStreak(
   secondsByDay: ReadonlyMap<string, number>,
   todayKey: string,
   threshold: number = STREAK_DAY_SECONDS,
+  journaledDays?: ReadonlySet<string>,
 ): StreakSummary {
-  const qualifying = qualifyingDays(secondsByDay, threshold);
+  const qualifying = qualifyingDays(secondsByDay, threshold, journaledDays);
   let totalSeconds = 0;
   for (const day of qualifying) totalSeconds += secondsByDay.get(day) ?? 0;
   return {
