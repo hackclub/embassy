@@ -132,7 +132,7 @@ export default async function AdminProjectDetailPage({
         },
       },
       members: {
-        orderBy: { role: "asc", createdAt: "asc" },
+        orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
         include: {
           user: {
             select: {

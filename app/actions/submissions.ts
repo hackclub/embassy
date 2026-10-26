@@ -81,7 +81,7 @@ function reportSubmitFailure(
     },
     "submission rejected",
   );
-  captureSubmissionError(message, ctx, level);
+  if (level === "error") captureSubmissionError(message, ctx, level);
   return ctx.code ? { error: message, code: ctx.code } : { error: message };
 }
 
