@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { dayKeyUTC } from "@/lib/daily-streak";
-import { fetchClaimedDaySeconds, getLinkedAccount } from "@/lib/hackatime";
+import {
+  fetchClaimedDaySecondsCached,
+  getLinkedAccount,
+} from "@/lib/hackatime";
 import { hasJournalDay } from "@/lib/hackatime-days";
 import { prisma } from "@/lib/prisma";
 
@@ -28,7 +31,7 @@ export async function GET() {
   const dayKey = dayKeyUTC(now);
   const names = claims.map((claim) => claim.name);
   const [doneSeconds, journaledToday] = await Promise.all([
-    fetchClaimedDaySeconds(linked.accessToken, names, dayKey),
+    fetchClaimedDaySecondsCached(linked.accessToken, user.id, names, dayKey),
     hasJournalDay(user.id, dayKey),
   ]);
   if (doneSeconds === null) {

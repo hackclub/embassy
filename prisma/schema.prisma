@@ -821,7 +821,8 @@ model SlackCampaign {
   id                String               @id @default(cuid())
   name              String
   message           String
-  segment           SlackCampaignSegment
+  segment           SlackCampaignSegment @default(ALL)
+  segments          SlackCampaignSegment[] @default([ALL])
   status            SlackCampaignStatus  @default(DRAFT)
   cancelRequestedAt DateTime?
   createdById       String
@@ -862,6 +863,7 @@ model SlackDirectDm {
   userId        String?
   slackId       String
   message       String
+  blocks        Json?
   status        SlackOutreachStatus @default(QUEUED)
   attempts      Int                 @default(0)
   errorCode     String?
@@ -877,6 +879,27 @@ model SlackDirectDm {
 
   @@index([status, createdAt])
   @@index([slackId, createdAt])
+}
+
+// A raw post into a Slack channel, separate from the DM flows. Admins send
+// these from the Send-a-message panel; the same cron drains them as DMs.
+model SlackChannelPost {
+  id            String              @id @default(cuid())
+  channelId     String
+  message       String
+  blocks        Json?
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
+  errorCode     String?
+  messageTs     String?
+  skipReason    String?
+  createdById   String?
+  createdAt     DateTime            @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+
+  @@index([status, createdAt])
+  @@index([channelId, createdAt])
 }
 
 model StreakCelebration {

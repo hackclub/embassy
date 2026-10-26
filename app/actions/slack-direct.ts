@@ -8,12 +8,18 @@ import {
   DIRECT_DM_MAX_LENGTH,
   sendDirectDm,
 } from "@/lib/services/slack-direct.service";
+import {
+  buildSlackBlocks,
+  blocksFallbackText,
+  validateBuilderBlocks,
+} from "@/lib/slack-blocks";
 
 const SLACK_ID_RE = /^[UW][A-Z0-9]{4,}$/;
 
 export async function sendDirectDmAction(input: {
   slackId: string;
   message: string;
+  blocks?: unknown;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const actor = await requireRole("ADMIN");
   if (!isSlackOutreachEnabled()) return { ok: false, error: "Slack outreach is off." };
@@ -26,7 +32,15 @@ export async function sendDirectDmAction(input: {
     };
   }
 
-  const message = input.message.trim();
+  let blocks = undefined as ReturnType<typeof buildSlackBlocks> | undefined;
+  let message = input.message.trim();
+  if (input.blocks !== undefined) {
+    const parsed = validateBuilderBlocks(input.blocks);
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    blocks = buildSlackBlocks(parsed.value);
+    if (!message) message = blocksFallbackText(parsed.value);
+  }
+
   if (!message) return { ok: false, error: "The message is empty." };
   if (message.length > DIRECT_DM_MAX_LENGTH) {
     return {
@@ -35,7 +49,12 @@ export async function sendDirectDmAction(input: {
     };
   }
 
-  const sent = await sendDirectDm({ slackId, message, createdById: actor.id });
+  const sent = await sendDirectDm({
+    slackId,
+    message,
+    blocks,
+    createdById: actor.id,
+  });
   if (!sent.ok) return sent;
 
   await auditLog({

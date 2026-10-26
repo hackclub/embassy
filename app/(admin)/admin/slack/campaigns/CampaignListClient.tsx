@@ -146,7 +146,7 @@ export default function CampaignListClient({
                         {new Date(row.createdAt).toLocaleDateString("en-GB")}
                       </p>
                     </TableCell>
-                    <TableCell>{row.segment}</TableCell>
+                    <TableCell>{row.audience}</TableCell>
                     <TableCell>
                       <StatusBadge
                         variant={STATUS_VARIANT[row.status] ?? "default"}

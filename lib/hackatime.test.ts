@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import {
+  fetchClaimedDaySecondsCached,
   fetchProjectDateRanges,
   readTrackedTime,
   sumClaimedSeconds,
@@ -473,5 +474,105 @@ describe("sumClaimedSeconds", () => {
   it("matches names after trimming and ignores string totals it cannot read", () => {
     expect(sumClaimedSeconds([row(" hub ", 300)], ["hub"])).toBe(300);
     expect(sumClaimedSeconds([row("hub", { bogus: true })], ["hub"])).toBe(0);
+  });
+
+  it("matches claimed names case-insensitively so a casing drift is not a silent zero", () => {
+    expect(sumClaimedSeconds([row("MyApp", 600)], ["myapp"])).toBe(600);
+    expect(sumClaimedSeconds([row("myapp", 600)], ["MyApp"])).toBe(600);
+    expect(sumClaimedSeconds([row("My App", 600)], ["my  app"])).toBe(0);
+  });
+});
+
+describe("fetchClaimedDaySecondsCached", () => {
+  function respondWithProjects(calls: { count: number }): void {
+    globalThis.fetch = (async () => {
+      calls.count++;
+      return new Response(
+        JSON.stringify({
+          projects: [{ name: "MyApp", total_seconds: 600, archived: false }],
+        }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+  }
+
+  it("serves fresh reads and re-reads once the ttl elapses", async () => {
+    const calls = { count: 0 };
+    respondWithProjects(calls);
+    const clock = 0;
+    const uid = "cached-user-a";
+
+    const first = await fetchClaimedDaySecondsCached(
+      "token",
+      uid,
+      ["myapp"],
+      "2026-10-06",
+      () => clock,
+    );
+    expect(first).toBe(600);
+    expect(calls.count).toBe(1);
+
+    const cached = await fetchClaimedDaySecondsCached(
+      "token",
+      uid,
+      ["myapp"],
+      "2026-10-06",
+      () => clock + 5_000,
+    );
+    expect(cached).toBe(600);
+    expect(calls.count).toBe(1);
+
+    const afterTtl = await fetchClaimedDaySecondsCached(
+      "token",
+      uid,
+      ["myapp"],
+      "2026-10-06",
+      () => clock + 20_000,
+    );
+    expect(afterTtl).toBe(600);
+    expect(calls.count).toBe(2);
+  });
+
+  it("falls back to the last good read when the live fetch fails", async () => {
+    let ok = true;
+    const uid = "cached-user-b";
+    globalThis.fetch = (async () => {
+      if (!ok) return new Response("", { status: 500 });
+      return new Response(
+        JSON.stringify({
+          projects: [{ name: "MyApp", total_seconds: 600, archived: false }],
+        }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+    const clock = 0;
+
+    const first = await fetchClaimedDaySecondsCached(
+      "token",
+      uid,
+      ["myapp"],
+      "2026-10-06",
+      () => clock,
+    );
+    expect(first).toBe(600);
+
+    ok = false;
+    const stale = await fetchClaimedDaySecondsCached(
+      "token",
+      uid,
+      ["myapp"],
+      "2026-10-06",
+      () => clock + 20_000,
+    );
+    expect(stale).toBe(600);
+
+    const noCache = await fetchClaimedDaySecondsCached(
+      "token",
+      uid,
+      ["nada"],
+      "2026-10-06",
+      () => clock + 40_000,
+    );
+    expect(noCache).toBeNull();
   });
 });

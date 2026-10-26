@@ -3,6 +3,7 @@
 import { drainConsentDmBatch } from "../lib/services/slack-outreach.service";
 import { drainCampaignDeliveriesBatch } from "../lib/services/slack-campaign.service";
 import { drainDirectDmsBatch } from "../lib/services/slack-direct.service";
+import { drainChannelPostsBatch } from "../lib/services/slack-channel.service";
 import { prisma } from "../lib/prisma";
 
 const consent = await drainConsentDmBatch({
@@ -11,6 +12,7 @@ const consent = await drainConsentDmBatch({
 });
 const campaigns = await drainCampaignDeliveriesBatch(30);
 const directDms = await drainDirectDmsBatch(10);
+const channelPosts = await drainChannelPostsBatch(10);
 
 console.log(
   `slack drain: consent ${consent.sent ?? 0} sent, ${consent.remaining ?? 0} left` +
@@ -18,7 +20,9 @@ console.log(
     `; campaigns ${campaigns.sent ?? 0} sent, ${campaigns.claimed ?? 0} claimed` +
     `${campaigns.error ? `, error: ${campaigns.error}` : ""}` +
     `; direct dms ${directDms.sent ?? 0} sent, ${directDms.claimed ?? 0} claimed` +
-    `${directDms.error ? `, error: ${directDms.error}` : ""}`,
+    `${directDms.error ? `, error: ${directDms.error}` : ""}` +
+    `; channel posts ${channelPosts.sent ?? 0} sent, ${channelPosts.claimed ?? 0} claimed` +
+    `${channelPosts.error ? `, error: ${channelPosts.error}` : ""}`,
 );
 
 await prisma.$disconnect();
@@ -26,7 +30,8 @@ const featureOff = (error?: string) => error !== undefined && error.startsWith("
 if (
   (consent.error && !featureOff(consent.error)) ||
   (campaigns.error && !featureOff(campaigns.error)) ||
-  (directDms.error && !featureOff(directDms.error))
+  (directDms.error && !featureOff(directDms.error)) ||
+  (channelPosts.error && !featureOff(channelPosts.error))
 ) {
   process.exit(1);
 }

@@ -6,8 +6,9 @@ import {
   outreachAllowlist,
   outreachAllowed,
 } from "@/lib/slack-outreach";
-import { audienceView, type AudienceView } from "@/lib/services/slack-campaign.service";
+import { audienceFunnel, audienceView, type AudienceFunnel, type AudienceView } from "@/lib/services/slack-campaign.service";
 import { recentDirectDms } from "@/lib/services/slack-direct.service";
+import { recentChannelPosts } from "@/lib/services/slack-channel.service";
 import {
   ALL_SEGMENT,
   SEGMENTS,
@@ -42,6 +43,8 @@ export default async function AdminSlackPage() {
   let latestRun: { status: string; createdAt: Date } | null = null;
   let campaignsActive = 0;
   let directDms: Awaited<ReturnType<typeof recentDirectDms>> = [];
+  let channelPosts: Awaited<ReturnType<typeof recentChannelPosts>> = [];
+  let funnel: AudienceFunnel | null = null;
 
   const emptyAudience: AudienceView = {
     counts: {
@@ -58,49 +61,60 @@ export default async function AdminSlackPage() {
   const audience = enabled ? await audienceView() : emptyAudience;
 
   if (enabled) {
-    [eligible, retryable, consentGroups, statusGroups, latestRun, campaignsActive, directDms] =
-      await Promise.all([
-        prisma.user.count({
+    [
+      eligible,
+      retryable,
+      consentGroups,
+      statusGroups,
+      latestRun,
+      campaignsActive,
+      directDms,
+      channelPosts,
+      funnel,
+    ] = await Promise.all([
+      prisma.user.count({
+        where: {
+          slackId: { notIn: [""] },
+          slackDmConsent: "ALLOWED",
+          slackUnreachableAt: null,
+        },
+      }),
+      prisma.slackOutreach
+        .findMany({
           where: {
-            slackId: { notIn: [""] },
-            slackDmConsent: "ALLOWED",
-            slackUnreachableAt: null,
+            OR: [
+              { status: { in: ["FAILED", "SKIPPED"] } },
+              { status: "QUEUED", attempts: { gte: 3 } },
+            ],
           },
-        }),
-        prisma.slackOutreach
-          .findMany({
-            where: {
-              OR: [
-                { status: { in: ["FAILED", "SKIPPED"] } },
-                { status: "QUEUED", attempts: { gte: 3 } },
-              ],
-            },
-            select: { user: { select: { slackId: true, slackDmConsent: true } } },
-          })
-          .then(
-            (rows) =>
-              rows.filter(
-                (row) =>
-                  row.user.slackId &&
-                  row.user.slackDmConsent === "ALLOWED" &&
-                  outreachAllowed(row.user.slackId),
-              ).length,
-          ),
-        prisma.user.groupBy({
-          by: ["slackDmConsent"],
-          _count: { _all: true },
-        }),
-        prisma.slackOutreach.groupBy({
-          by: ["status"],
-          _count: { _all: true },
-        }),
-        prisma.slackOutreachRun.findFirst({
-          orderBy: { createdAt: "desc" },
-          select: { status: true, createdAt: true },
-        }),
-        prisma.slackCampaign.count({ where: { status: "ACTIVE" } }),
-        recentDirectDms(8),
-      ]);
+          select: { user: { select: { slackId: true, slackDmConsent: true } } },
+        })
+        .then(
+          (rows) =>
+            rows.filter(
+              (row) =>
+                row.user.slackId &&
+                row.user.slackDmConsent === "ALLOWED" &&
+                outreachAllowed(row.user.slackId),
+            ).length,
+        ),
+      prisma.user.groupBy({
+        by: ["slackDmConsent"],
+        _count: { _all: true },
+      }),
+      prisma.slackOutreach.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      prisma.slackOutreachRun.findFirst({
+        orderBy: { createdAt: "desc" },
+        select: { status: true, createdAt: true },
+      }),
+      prisma.slackCampaign.count({ where: { status: "ACTIVE" } }),
+      recentDirectDms(8),
+      recentChannelPosts(8),
+      audienceFunnel(),
+    ]);
   }
 
   const consentCount = (value: "ALLOWED" | "DENIED") =>
@@ -141,6 +155,8 @@ export default async function AdminSlackPage() {
       }}
       segments={segments}
       campaignsActive={campaignsActive}
+      funnel={funnel}
+      defaultChannelId={process.env.SLACK_UPDATES_CHANNEL_ID?.trim() ?? ""}
       directDms={directDms.map((dm) => ({
         id: dm.id,
         slackId: dm.slackId,
@@ -149,6 +165,15 @@ export default async function AdminSlackPage() {
         attempts: dm.attempts,
         errorCode: dm.errorCode,
         createdAtLabel: dm.createdAt.toLocaleString("en-GB"),
+      }))}
+      channelPosts={channelPosts.map((post) => ({
+        id: post.id,
+        channelId: post.channelId,
+        message: post.message,
+        status: post.status,
+        attempts: post.attempts,
+        errorCode: post.errorCode,
+        createdAtLabel: post.createdAt.toLocaleString("en-GB"),
       }))}
       previewText={buildConsentDm("preview").text}
       latestRun={

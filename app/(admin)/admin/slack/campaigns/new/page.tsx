@@ -1,5 +1,6 @@
 import { requireAdminPage } from "@/lib/guards";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
+import { SEGMENTS } from "@/lib/slack-campaigns";
 import { audienceView } from "@/lib/services/slack-campaign.service";
 import PageHeader from "@/components/console/page-header";
 import CampaignForm, { type SegmentOption } from "./CampaignForm";
@@ -16,7 +17,7 @@ export default async function NewCampaignPage({
 
   const enabled = isSlackOutreachEnabled();
   let options: SegmentOption[] = [];
-  let initialSegment = "NEVER_STARTED";
+  let initialSegments: string[] = [];
   if (enabled) {
     const view = await audienceView();
     options = Object.entries(view.counts).map(([segment, count]) => ({
@@ -25,8 +26,8 @@ export default async function NewCampaignPage({
       sample: view.samples[segment as keyof typeof view.samples] ?? null,
     }));
     const requested = params.segment ?? "";
-    if (options.some((option) => option.segment === requested)) {
-      initialSegment = requested;
+    if (SEGMENTS.includes(requested as (typeof SEGMENTS)[number])) {
+      initialSegments = [requested];
     }
   }
 
@@ -41,7 +42,7 @@ export default async function NewCampaignPage({
       <CampaignForm
         enabled={enabled}
         options={options}
-        initialSegment={initialSegment}
+        initialSegments={initialSegments}
       />
     </div>
   );

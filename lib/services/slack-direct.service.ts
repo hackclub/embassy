@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { createLogger } from "@/lib/logger";
-import type { SlackMessage } from "@/lib/slack";
+import type { SlackBlock, SlackMessage } from "@/lib/slack";
 import { openDm, postDm, SlackApiError } from "@/lib/slack-api";
+import type { Prisma } from "@/generated/prisma/client";
 
 export const DIRECT_DM_MAX_LENGTH = 2800;
 
@@ -15,6 +16,7 @@ type ClaimedDirectDm = {
   userId: string | null;
   slackId: string;
   message: string;
+  blocks: unknown;
   attempts: number;
 };
 
@@ -30,6 +32,7 @@ export type DirectDmResult = {
 export async function sendDirectDm(input: {
   slackId: string;
   message: string;
+  blocks?: SlackBlock[];
   createdById?: string | null;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   let userId: string | null = null;
@@ -43,6 +46,10 @@ export async function sendDirectDm(input: {
     data: {
       slackId: input.slackId,
       message: input.message,
+      blocks:
+        input.blocks && input.blocks.length > 0
+          ? (input.blocks as Prisma.InputJsonValue)
+          : undefined,
       createdById: input.createdById ?? null,
       userId,
     },
@@ -115,7 +122,7 @@ export async function drainDirectDmsBatch(
         LIMIT $2
         FOR UPDATE SKIP LOCKED
       )
-      RETURNING d.id, d."userId", d."slackId", d.message, d.attempts
+      RETURNING d.id, d."userId", d."slackId", d.message, d.blocks, d.attempts
       `,
       maxAttempts,
       maxRows,
@@ -147,6 +154,7 @@ export async function drainDirectDmsBatch(
     const outcome = await sendDirectDmMessage({
       slackId: row.slackId,
       message: row.message,
+      blocks: Array.isArray(row.blocks) ? (row.blocks as SlackBlock[]) : [],
       dmId: row.id,
     });
     if (outcome.ok) {
@@ -205,6 +213,7 @@ export async function drainDirectDmsBatch(
 export async function sendDirectDmMessage(input: {
   slackId: string;
   message: string;
+  blocks?: SlackBlock[];
   dmId: string;
 }): Promise<
   | { ok: true; channelId: string; messageTs: string }
@@ -221,9 +230,15 @@ export async function sendDirectDmMessage(input: {
     const channelId = await openDm(token, input.slackId);
     const message: SlackMessage = {
       text: input.message,
-      blocks: [
-        { type: "section", text: { type: "mrkdwn", text: input.message } },
-      ],
+      blocks:
+        input.blocks && input.blocks.length > 0
+          ? input.blocks
+          : [
+              {
+                type: "section",
+                text: { type: "mrkdwn", text: input.message },
+              },
+            ],
     };
     const messageTs = await postDm(token, channelId, message, input.dmId);
     return { ok: true, channelId, messageTs };

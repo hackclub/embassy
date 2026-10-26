@@ -1,3 +1,5 @@
+// campaign queues, audience queries and the delivery drain share one claim/retry
+// state machine, so they stay together instead of duplicating it.
 import { prisma } from "@/lib/prisma";
 import { createLogger } from "@/lib/logger";
 import type { SlackMessage } from "@/lib/slack";
@@ -10,10 +12,11 @@ import {
 import {
   ALL_SEGMENT,
   audienceBySegment,
-  audienceRowsFor,
+  audienceRowsForSegments,
   daysBetween,
   renderCampaignMessage,
   type AudienceRow,
+  type CampaignAudience,
   type Segment,
 } from "@/lib/slack-campaigns";
 
@@ -73,6 +76,82 @@ export async function loadAudienceRows(): Promise<AudienceRow[]> {
     rejected: row.rejected,
     lastActivityAt: row.lastActivityAt,
   }));
+}
+
+export type AudienceFunnel = {
+  signedUp: number;
+  slackLinked: number;
+  noSlack: number;
+  optedOut: number;
+  unreachable: number;
+  notAllowlisted: number;
+  canMessage: number;
+  notQueued: number;
+};
+
+type FunnelCounts = {
+  signedUp: number;
+  slackLinked: number;
+  optedOut: number;
+  unreachable: number;
+  notQueued: number;
+};
+
+// every signed-up user lands in one bucket before canMessage.
+export async function audienceFunnel(): Promise<AudienceFunnel> {
+  const [counts] = await prisma.$queryRawUnsafe<FunnelCounts[]>(`
+    SELECT
+      count(*)::int AS "signedUp",
+      count(*) FILTER (
+        WHERE u."slackId" IS NOT NULL AND u."slackId" <> ''
+      )::int AS "slackLinked",
+      count(*) FILTER (
+        WHERE u."slackId" IS NOT NULL AND u."slackId" <> ''
+          AND u."slackDmConsent" = 'DENIED'
+      )::int AS "optedOut",
+      count(*) FILTER (
+        WHERE u."slackId" IS NOT NULL AND u."slackId" <> ''
+          AND u."slackDmConsent" = 'ALLOWED'
+          AND u."slackUnreachableAt" IS NOT NULL
+      )::int AS "unreachable",
+      count(*) FILTER (
+        WHERE u."slackId" IS NOT NULL AND u."slackId" <> ''
+          AND u."slackDmConsent" = 'ALLOWED'
+          AND u."slackUnreachableAt" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM "SlackOutreach" o WHERE o."userId" = u.id)
+      )::int AS "notQueued"
+    FROM "User" u
+  `);
+
+  const rows = counts ?? {
+    signedUp: 0,
+    slackLinked: 0,
+    optedOut: 0,
+    unreachable: 0,
+    notQueued: 0,
+  };
+  const eligible = await prisma.user.findMany({
+    where: {
+      slackId: { notIn: [""] },
+      slackDmConsent: "ALLOWED",
+      slackUnreachableAt: null,
+    },
+    select: { slackId: true },
+  });
+  const canMessage = eligible.filter(
+    (user) => user.slackId && outreachAllowed(user.slackId),
+  ).length;
+
+  return {
+    signedUp: rows.signedUp,
+    slackLinked: rows.slackLinked,
+    noSlack: rows.signedUp - rows.slackLinked,
+    optedOut: rows.optedOut,
+    unreachable: rows.unreachable,
+    notAllowlisted: eligible.length - canMessage,
+    canMessage,
+    notQueued: rows.notQueued,
+  };
 }
 
 function deliverableRows(rows: AudienceRow[]): AudienceRow[] {
@@ -289,7 +368,11 @@ export async function queueCampaign(campaignId: string): Promise<{
   const rows = await loadAudienceRows();
   const deliverable = deliverableRows(rows);
   const grouped = audienceBySegment(deliverable);
-  const segmentIds = audienceRowsFor(campaign.segment, grouped).map(
+  const selection =
+    campaign.segments && campaign.segments.length > 0
+      ? (campaign.segments as CampaignAudience[])
+      : [campaign.segment as CampaignAudience];
+  const segmentIds = audienceRowsForSegments(selection, grouped).map(
     (row) => row.id,
   );
 

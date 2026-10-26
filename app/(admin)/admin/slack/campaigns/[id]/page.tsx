@@ -2,9 +2,13 @@ import { notFound } from "next/navigation";
 import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
-import { SEGMENT_DESCRIPTIONS, SEGMENT_LABELS } from "@/lib/slack-campaigns";
+import { segmentLabels, type CampaignAudience } from "@/lib/slack-campaigns";
 import PageHeader from "@/components/console/page-header";
 import CampaignDetailClient from "./CampaignDetailClient";
+
+function describeSegments(campaign: { segment: string; segments: string[] }): string {
+  return segmentLabels(campaign.segments as CampaignAudience[]).join(" + ");
+}
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +28,7 @@ export default async function CampaignDetailPage({
       name: true,
       message: true,
       segment: true,
+      segments: true,
       status: true,
       cancelRequestedAt: true,
       createdAt: true,
@@ -66,7 +71,7 @@ export default async function CampaignDetailPage({
     <div className="space-y-6">
       <PageHeader
         title={campaign.name}
-        description={`${SEGMENT_LABELS[campaign.segment]} · ${SEGMENT_DESCRIPTIONS[campaign.segment]}`}
+        description={describeSegments(campaign)}
         backHref="/admin/slack/campaigns"
         backLabel="Campaigns"
       />
@@ -77,6 +82,7 @@ export default async function CampaignDetailPage({
           name: campaign.name,
           message: campaign.message,
           segment: campaign.segment,
+          segments: campaign.segments,
           status: campaign.status,
           cancelRequestedAt: campaign.cancelRequestedAt?.toISOString() ?? null,
           createdAt: campaign.createdAt.toISOString(),

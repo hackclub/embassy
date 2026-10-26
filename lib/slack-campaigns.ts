@@ -101,6 +101,37 @@ export const ALL_SEGMENT = "ALL";
 
 export type CampaignAudience = Segment | typeof ALL_SEGMENT;
 
+// A campaign targets one or more segments; ALL is shorthand for every segment.
+export type SegmentSelection = (Segment | typeof ALL_SEGMENT)[];
+
+export function expandSegments(selection: SegmentSelection): Segment[] {
+  if (selection.length === 0) return [];
+  if (selection.includes(ALL_SEGMENT)) return [...SEGMENTS];
+  return SEGMENTS.filter((segment) => selection.includes(segment));
+}
+
+export function segmentLabels(values: readonly (Segment | typeof ALL_SEGMENT)[]): string[] {
+  const expanded = expandSegments([...values]);
+  return expanded.map((segment) => SEGMENT_LABELS[segment] ?? segment);
+}
+
+export function audienceRowsForSegments(
+  selection: SegmentSelection,
+  grouped: Record<Segment, AudienceRow[]>,
+): AudienceRow[] {
+  const expanded = expandSegments(selection);
+  const seen = new Set<string>();
+  const rows: AudienceRow[] = [];
+  for (const segment of expanded) {
+    for (const row of grouped[segment]) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
 export const SEGMENTS: Segment[] = [
   "NEVER_STARTED",
   "PROJECT_NO_JOURNAL",

@@ -2,7 +2,15 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FlaskConicalIcon, SendIcon, WandIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  FlaskConicalIcon,
+  SendIcon,
+  UsersIcon,
+  WandIcon,
+} from "lucide-react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,10 +23,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  ALL_SEGMENT,
   CAMPAIGN_MESSAGE_MAX_LENGTH,
   CAMPAIGN_VARIABLES,
-  SEGMENT_DESCRIPTIONS,
   SEGMENT_LABELS,
+  SEGMENTS,
   campaignMessageProblems,
   renderCampaignMessage,
 } from "@/lib/slack-campaigns";
@@ -39,23 +48,40 @@ export type SegmentOption = {
 export default function CampaignForm({
   enabled,
   options,
-  initialSegment,
+  initialSegments,
 }: {
   enabled: boolean;
   options: SegmentOption[];
-  initialSegment: string;
+  initialSegments: string[];
 }) {
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
-  const [segment, setSegment] = useState(initialSegment);
+  const [selected, setSelected] = useState<string[]>(initialSegments);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const countBy = useMemo(
+    () => new Map(options.map((option) => [option.segment, option.count])),
+    [options],
+  );
+  const everyoneSelected = selected.length === SEGMENTS.length;
+  const selectedCount = everyoneSelected
+    ? (countBy.get(ALL_SEGMENT) ?? 0)
+    : selected.reduce((sum, segment) => sum + (countBy.get(segment) ?? 0), 0);
+
+  const sampleOption = useMemo(
+    () =>
+      options.find(
+        (option) => selected.includes(option.segment) && option.sample !== null,
+      ) ?? options.find((option) => option.segment === ALL_SEGMENT),
+    [options, selected],
+  );
+  const sample = sampleOption?.sample ?? null;
+
   const problems = useMemo(() => campaignMessageProblems(message), [message]);
-  const selected = options.find((option) => option.segment === segment);
-  const sample = selected?.sample ?? null;
 
   const preview = useMemo(() => {
     const context = {
@@ -67,6 +93,27 @@ export default function CampaignForm({
     };
     return renderCampaignMessage(message || "…your message…", context);
   }, [message, sample]);
+
+  function toggle(segment: string) {
+    if (selected.includes(segment)) {
+      setSelected(selected.filter((value) => value !== segment));
+    } else {
+      setSelected([...selected, segment]);
+    }
+  }
+
+  function toggleEveryone() {
+    setSelected(everyoneSelected ? [] : [...SEGMENTS]);
+  }
+
+  function selectedLabel(): string {
+    if (selected.length === 0) return "No segments";
+    if (everyoneSelected) return "Everyone";
+    const labels = selected.map((segment) => SEGMENT_LABELS[segment] ?? segment);
+    return labels.length <= 2
+      ? labels.join(" & ")
+      : `${labels.length} segments`;
+  }
 
   function insertVariable(token: string) {
     const textarea = textareaRef.current;
@@ -91,13 +138,21 @@ export default function CampaignForm({
       setError("Give the campaign a name.");
       return;
     }
+    if (selected.length === 0) {
+      setError("Pick at least one audience segment.");
+      return;
+    }
     if (problems.length > 0) {
       setError(problems.join(" "));
       return;
     }
     setBusy(true);
     try {
-      const result = await createCampaignAction({ name, message, segment });
+      const result = await createCampaignAction({
+        name,
+        message,
+        segments: selected,
+      });
       if (result.error) {
         setError(result.error);
         setBusy(false);
@@ -134,38 +189,100 @@ export default function CampaignForm({
       <div className="space-y-6 lg:col-span-3">
         <Card>
           <CardHeader>
-            <CardTitle>Audience</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <UsersIcon className="size-4" />
+              Audience
+            </CardTitle>
             <CardDescription>
-              Pick who this message reaches. Everyone is all segments combined;
-              opted out or unreachable users are excluded automatically.
+              Toggle which segments this message reaches. Everyone is all
+              segments combined; opted-out and unreachable users are excluded
+              automatically.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2">
-            {options.map((option) => (
+          <CardContent className="space-y-3">
+            <div className="relative">
               <button
-                key={option.segment}
                 type="button"
-                onClick={() => setSegment(option.segment)}
-                className={`flex w-full items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${
-                  segment === option.segment
-                    ? "border-primary bg-primary/5"
-                    : "hover:bg-muted"
-                }`}
+                onClick={() => setOpen((value) => !value)}
+                aria-expanded={open}
+                className={cn(
+                  "flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm transition-colors",
+                  open ? "border-primary bg-primary/5" : "hover:bg-muted",
+                )}
               >
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    {SEGMENT_LABELS[option.segment] ??
-                      option.segment.replaceAll("_", " ")}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {SEGMENT_DESCRIPTIONS[option.segment] ?? ""}
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="font-medium">{selectedLabel()}</span>
+                  <span className="font-hc text-lg">
+                    {selectedCount.toLocaleString()}
                   </span>
                 </span>
-                <span className="font-hc text-xl">
-                  {option.count.toLocaleString()}
-                </span>
+                <ChevronDownIcon
+                  className={cn("size-4 shrink-0", open && "rotate-180")}
+                />
               </button>
-            ))}
+              {open && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div className="absolute left-0 right-0 z-50 mt-1 rounded-lg border bg-popover p-2 shadow-md">
+                    <button
+                      type="button"
+                      onClick={toggleEveryone}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                    >
+                      <span
+                        className={cn(
+                          "flex size-4 shrink-0 items-center justify-center rounded border bg-transparent",
+                          everyoneSelected &&
+                            "border-primary bg-primary text-primary-foreground",
+                        )}
+                      >
+                        {everyoneSelected && <CheckIcon className="size-3" />}
+                      </span>
+                      <span className="font-medium">Everyone</span>
+                      <span className="ml-auto font-hc text-base">
+                        {(countBy.get(ALL_SEGMENT) ?? 0).toLocaleString()}
+                      </span>
+                    </button>
+                    <div className="my-1 border-t" />
+                    {SEGMENTS.map((segment) => {
+                      const checked = selected.includes(segment);
+                      return (
+                        <button
+                          key={segment}
+                          type="button"
+                          onClick={() => toggle(segment)}
+                          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                        >
+                          <span
+                            className={cn(
+                              "flex size-4 shrink-0 items-center justify-center rounded border bg-transparent",
+                              checked &&
+                                "border-primary bg-primary text-primary-foreground",
+                            )}
+                          >
+                            {checked && <CheckIcon className="size-3" />}
+                          </span>
+                          <span className="font-medium">
+                            {SEGMENT_LABELS[segment] ?? segment}
+                          </span>
+                          <span className="ml-auto font-hc text-base">
+                            {(countBy.get(segment) ?? 0).toLocaleString()}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {selectedCount.toLocaleString()} member
+              {selectedCount === 1 ? "" : "s"} will receive the message.
+            </p>
           </CardContent>
         </Card>
 
@@ -174,7 +291,7 @@ export default function CampaignForm({
             <CardTitle>Message</CardTitle>
             <CardDescription>
               Slack markdown works. Click a variable to drop it where the
-              cursor is.
+              cursor is, or type it directly.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -234,10 +351,7 @@ export default function CampaignForm({
               </p>
             )}
             <div className="flex gap-2">
-              <Button
-                onClick={() => save(false)}
-                disabled={busy}
-              >
+              <Button onClick={() => save(false)} disabled={busy}>
                 {busy ? "Saving…" : "Save draft"}
               </Button>
               <Button
@@ -280,11 +394,7 @@ export default function CampaignForm({
               Preview
             </CardTitle>
             <CardDescription>
-              Rendered for a real member of{" "}
-              <span className="font-medium">
-                {segment.replaceAll("_", " ")}
-              </span>
-              .
+              Rendered for a real member of the selected audience.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -303,9 +413,9 @@ export default function CampaignForm({
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                {selected?.count
+                {selectedCount > 0
                   ? "Loading a sample member…"
-                  : "Nobody is in this segment right now. Pick another audience."}
+                  : "Nobody is selected. Pick an audience."}
               </p>
             )}
             <div className="rounded-lg border bg-muted/30 p-4">

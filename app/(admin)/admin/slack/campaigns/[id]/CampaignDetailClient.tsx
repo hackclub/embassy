@@ -92,6 +92,7 @@ export default function CampaignDetailClient({
     name: string;
     message: string;
     segment: string;
+    segments: string[];
     status: string;
     createdAt: string;
     startedAt: string | null;
@@ -107,7 +108,7 @@ export default function CampaignDetailClient({
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(campaign.name);
   const [message, setMessage] = useState(campaign.message);
-  const [segment, setSegment] = useState(campaign.segment);
+  const [segments, setSegments] = useState<string[]>(campaign.segments);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -159,7 +160,7 @@ export default function CampaignDetailClient({
       const result = await updateCampaignAction(campaign.id, {
         name,
         message,
-        segment,
+        segments,
       });
       if (result.error) setError(result.error);
       else {
@@ -199,7 +200,11 @@ export default function CampaignDetailClient({
             <p className="text-sm text-muted-foreground">
               created {new Date(campaign.createdAt).toLocaleDateString("en-GB")}{" "}
               by {campaign.createdByName} · audience{" "}
-              {SEGMENT_LABELS[campaign.segment] ?? campaign.segment}
+              {campaign.segments
+                ? campaign.segments
+                    .map((value) => SEGMENT_LABELS[value] ?? value)
+                    .join(" + ")
+                : SEGMENT_LABELS[campaign.segment] ?? campaign.segment}
               {campaign.startedAt ? " · started sending" : ""}
             </p>
           </div>
@@ -319,19 +324,38 @@ export default function CampaignDetailClient({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-segment">Audience</Label>
-              <select
-                id="edit-segment"
-                value={segment}
-                onChange={(event) => setSegment(event.target.value)}
-                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-              >
-                {SEGMENTS.map((value) => (
-                  <option key={value} value={value}>
-                    {SEGMENT_LABELS[value]}
-                  </option>
-                ))}
-              </select>
+              <span className="text-sm font-medium">Audience</span>
+              <div className="flex flex-wrap gap-2">
+                {SEGMENTS.map((value) => {
+                  const checked = segments.includes(value);
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() =>
+                        setSegments(
+                          checked
+                            ? segments.filter((v) => v !== value)
+                            : [...segments, value],
+                        )
+                      }
+                      aria-pressed={checked}
+                      className={`rounded-md border px-2.5 py-1 text-sm transition-colors ${
+                        checked
+                          ? "border-primary bg-primary/10 text-primary-foreground"
+                          : "hover:bg-muted"
+                      }`}
+                    >
+                      {SEGMENT_LABELS[value]}
+                    </button>
+                  );
+                })}
+              </div>
+              {segments.length === 0 && (
+                <p className="text-xs text-destructive">
+                  Pick at least one segment.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-message">Message</Label>

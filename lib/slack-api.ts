@@ -133,7 +133,7 @@ export async function openDm(token: string, slackId: string): Promise<string> {
   return channel;
 }
 
-export async function postDm(
+export async function postMessage(
   token: string,
   channelId: string,
   message: SlackMessage,
@@ -142,7 +142,7 @@ export async function postDm(
   const posted = await callSlack(token, "chat.postMessage", {
     channel: channelId,
     text: message.text,
-    blocks: message.blocks,
+    ...(message.blocks.length > 0 ? { blocks: message.blocks } : {}),
     unfurl_links: false,
     unfurl_media: false,
     client_msg_id: clientMsgId,
@@ -152,6 +152,15 @@ export async function postDm(
     throw new SlackApiError("chat.postMessage", "no_ts", 200, null);
   }
   return ts;
+}
+
+export async function postDm(
+  token: string,
+  channelId: string,
+  message: SlackMessage,
+  clientMsgId: string,
+): Promise<string> {
+  return postMessage(token, channelId, message, clientMsgId);
 }
 
 export async function updateDm(

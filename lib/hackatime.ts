@@ -304,18 +304,86 @@ export function sumClaimedSeconds(
   claimedNames: readonly string[],
 ): number {
   const wanted = new Set(
-    claimedNames.map((name) => name.trim()).filter(Boolean),
+    claimedNames.map((name) => name.trim().toLowerCase()).filter(Boolean),
   );
   if (wanted.size === 0) return 0;
   let total = 0;
   for (const row of rows) {
     if (typeof row.name !== "string") continue;
     if (row.archived) continue;
-    if (!wanted.has(row.name.trim())) continue;
+    if (!wanted.has(row.name.trim().toLowerCase())) continue;
     const seconds = rowSeconds(row);
     if (seconds !== null) total += seconds;
   }
   return total;
+}
+
+// in-process per (user, day, claimed names): dedupes the 30s browser polls so
+// parallel tabs share one Hackatime read, and serves the last good read when
+// the live fetch is momentarily unavailable instead of a bare 0
+const CLAIMED_SECONDS_CACHE_TTL_MS = 15_000;
+
+type ClaimedSecondsCacheEntry = { value: number; fetchedAt: number };
+
+const claimedSecondsCache = new Map<string, ClaimedSecondsCacheEntry>();
+const claimedSecondsInFlight = new Map<string, Promise<number | null>>();
+
+export function claimedSecondsCacheKey(
+  userId: string,
+  date: string,
+  claimedNames: readonly string[],
+): string {
+  return [
+    userId,
+    date,
+    [...new Set(claimedNames.map((name) => name.trim().toLowerCase()))]
+      .sort()
+      .join("|"),
+  ].join(":");
+}
+
+export async function fetchClaimedDaySecondsCached(
+  token: string,
+  userId: string,
+  claimedNames: readonly string[],
+  date: string,
+  clock: () => number = Date.now,
+): Promise<number | null> {
+  const wanted = claimedNames.map((name) => name.trim()).filter(Boolean);
+  if (wanted.length === 0) return 0;
+
+  const key = claimedSecondsCacheKey(userId, date, claimedNames);
+  const cached = claimedSecondsCache.get(key);
+  const now = clock();
+  if (cached && now - cached.fetchedAt < CLAIMED_SECONDS_CACHE_TTL_MS) {
+    return cached.value;
+  }
+
+  const inFlight = claimedSecondsInFlight.get(key);
+  if (inFlight) {
+    const seconds = await inFlight;
+    return seconds !== null ? seconds : (cached?.value ?? null);
+  }
+
+  const read = fetchProjectRows(token, {
+    start_date: date,
+    end_date: date,
+  }).then((result): number | null => {
+    if (result.status === 401 || result.status === 403) return null;
+    if (!result.ok || result.rows === null) return null;
+    return sumClaimedSeconds(result.rows, claimedNames);
+  });
+  claimedSecondsInFlight.set(key, read);
+  try {
+    const seconds = await read;
+    if (seconds !== null) {
+      claimedSecondsCache.set(key, { value: seconds, fetchedAt: now });
+      return seconds;
+    }
+    return cached?.value ?? null;
+  } finally {
+    claimedSecondsInFlight.delete(key);
+  }
 }
 
 export async function fetchClaimedDaySeconds(
@@ -323,7 +391,9 @@ export async function fetchClaimedDaySeconds(
   claimedNames: readonly string[],
   date: string,
 ): Promise<number | null> {
-  const wanted = claimedNames.map((name) => name.trim()).filter(Boolean);
+  const wanted = claimedNames
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean);
   if (wanted.length === 0) return 0;
   const read = await fetchProjectRows(token, {
     start_date: date,

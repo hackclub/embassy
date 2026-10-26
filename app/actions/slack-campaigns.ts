@@ -10,8 +10,11 @@ import {
   ALL_SEGMENT,
   CAMPAIGN_MESSAGE_MAX_LENGTH,
   campaignMessageProblems,
+  expandSegments,
   SEGMENTS,
   type CampaignAudience,
+  type Segment,
+  type SegmentSelection,
 } from "@/lib/slack-campaigns";
 import {
   cancelCampaign,
@@ -30,15 +33,24 @@ export const campaignDraftSchema = z.object({
       CAMPAIGN_MESSAGE_MAX_LENGTH,
       `The message is too long; Slack allows at most ${CAMPAIGN_MESSAGE_MAX_LENGTH} characters.`,
     ),
-  segment: z
-    .string()
+  segments: z
+    .array(z.string())
+    .min(1, "Pick at least one audience segment.")
     .refine(
-      (value): value is CampaignAudience =>
-        value === ALL_SEGMENT ||
-        (SEGMENTS as readonly string[]).includes(value),
-      "Pick an audience segment.",
+      (values): values is SegmentSelection =>
+        values.every(
+          (value) =>
+            value === ALL_SEGMENT ||
+            (SEGMENTS as readonly string[]).includes(value),
+        ),
+      "One of the audience segments is not valid.",
     ),
 });
+
+function legacySegment(selection: SegmentSelection): CampaignAudience {
+  const expanded = expandSegments(selection);
+  return expanded.length === 1 ? (expanded[0] as Segment) : ALL_SEGMENT;
+}
 
 export type CampaignDraftResult = {
   error?: string;
@@ -53,9 +65,9 @@ async function messageProblems(message: string): Promise<string | null> {
 function validatedDraft(input: {
   name: string;
   message: string;
-  segment: string;
+  segments: string[];
 }):
-  | { ok: true; value: { name: string; message: string; segment: CampaignAudience } }
+  | { ok: true; value: { name: string; message: string; segments: SegmentSelection } }
   | { ok: false; error: string } {
   const parsed = campaignDraftSchema.safeParse(input);
   if (!parsed.success) {
@@ -70,7 +82,7 @@ function validatedDraft(input: {
 export async function createCampaignAction(input: {
   name: string;
   message: string;
-  segment: string;
+  segments: string[];
 }): Promise<CampaignDraftResult> {
   const actor = await requireRole("ADMIN");
   if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
@@ -84,7 +96,8 @@ export async function createCampaignAction(input: {
     data: {
       name: draft.value.name,
       message: draft.value.message,
-      segment: draft.value.segment,
+      segments: draft.value.segments,
+      segment: legacySegment(draft.value.segments),
       createdById: actor.id,
     },
     select: { id: true },
@@ -96,7 +109,7 @@ export async function createCampaignAction(input: {
     action: "SLACK_CAMPAIGN_CREATED",
     actor: actor.id,
     actorType: "ADMIN",
-    afterValue: { segment: draft.value.segment },
+    afterValue: { segments: draft.value.segments },
     description: `Created Slack campaign "${draft.value.name}"`,
   });
 
@@ -106,7 +119,7 @@ export async function createCampaignAction(input: {
 
 export async function updateCampaignAction(
   id: string,
-  input: { name: string; message: string; segment: string },
+  input: { name: string; message: string; segments: string[] },
 ): Promise<CampaignDraftResult> {
   const actor = await requireRole("ADMIN");
   if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
@@ -129,7 +142,8 @@ export async function updateCampaignAction(
     data: {
       name: draft.value.name,
       message: draft.value.message,
-      segment: draft.value.segment,
+      segments: draft.value.segments,
+      segment: legacySegment(draft.value.segments),
     },
   });
 
@@ -139,7 +153,7 @@ export async function updateCampaignAction(
     action: "SLACK_CAMPAIGN_UPDATED",
     actor: actor.id,
     actorType: "ADMIN",
-    afterValue: { segment: draft.value.segment },
+    afterValue: { segments: draft.value.segments },
     description: `Edited Slack campaign "${draft.value.name}"`,
   });
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
-import { SEGMENT_LABELS } from "@/lib/slack-campaigns";
+import { segmentLabels, type CampaignAudience } from "@/lib/slack-campaigns";
 import { Button } from "@/components/ui/button";
 import PageHeader from "@/components/console/page-header";
 import CampaignListClient from "./CampaignListClient";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export type CampaignRow = {
   id: string;
   name: string;
-  segment: string;
+  audience: string;
   status: string;
   createdAt: string;
   startedAt: string | null;
@@ -36,7 +36,7 @@ export default async function CampaignsPage() {
       select: {
         id: true,
         name: true,
-        segment: true,
+        segments: true,
         status: true,
         createdAt: true,
         startedAt: true,
@@ -59,7 +59,7 @@ export default async function CampaignsPage() {
       return {
         id: campaign.id,
         name: campaign.name,
-        segment: SEGMENT_LABELS[campaign.segment] ?? campaign.segment,
+        audience: segmentLabels(campaign.segments as CampaignAudience[]).join(" + "),
         status: campaign.status,
         createdAt: campaign.createdAt.toISOString(),
         startedAt: campaign.startedAt?.toISOString() ?? null,
@@ -84,7 +84,7 @@ export default async function CampaignsPage() {
     <div className="space-y-6">
       <PageHeader
         title="DM campaigns"
-        description="One personalized message, one audience. Sending is a server job — a 15-minute cron drains every queued campaign, and each campaign keeps a stop button."
+        description="One personalized message, one or more audiences. Sending is a server job — a 15-minute cron drains every queued campaign, and each campaign keeps a stop button."
         actions={
           enabled ? (
             <Button render={<Link href="/admin/slack/campaigns/new" />}>
