@@ -23,7 +23,7 @@
     "set-superadmin": "bun set-superadmin.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1155.0",
+    "@aws-sdk/client-s3": "^3.1156.0",
     "@base-ui/react": "^1.9.0",
     "@fontsource/inconsolata": "^5.3.0",
     "@fontsource/open-runde": "^5.3.0",
