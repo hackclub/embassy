@@ -230,15 +230,7 @@ export async function sendDirectDmMessage(input: {
     const channelId = await openDm(token, input.slackId);
     const message: SlackMessage = {
       text: input.message,
-      blocks:
-        input.blocks && input.blocks.length > 0
-          ? input.blocks
-          : [
-              {
-                type: "section",
-                text: { type: "mrkdwn", text: input.message },
-              },
-            ],
+      blocks: input.blocks ?? [],
     };
     const messageTs = await postDm(token, channelId, message, input.dmId);
     return { ok: true, channelId, messageTs };

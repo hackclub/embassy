@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import BlockComposer from "@/components/slack/BlockComposer";
 import BlockPreview from "@/components/slack/BlockPreview";
+import TextPreview from "@/components/slack/TextPreview";
 import { sendDirectDmAction } from "@/app/actions/slack-direct";
 import { sendChannelPostAction } from "@/app/actions/slack-channel";
 import type { BuilderBlock } from "@/lib/slack-blocks";
@@ -217,9 +218,11 @@ export default function SendMessageCard({
                 <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Preview
                 </p>
-                <p className="whitespace-pre-line text-sm">
-                  {text || "Your message lands here."}
-                </p>
+                <TextPreview
+                  text={text}
+                  className="text-sm"
+                  emptyLabel="Your message lands here."
+                />
               </div>
             )}
 

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createLogger } from "@/lib/logger";
 import type { SlackBlock, SlackMessage } from "@/lib/slack";
 import { buildSlackBlocks, type BuilderBlock } from "@/lib/slack-blocks";
+import { textToSlackBlocks } from "@/lib/slack-text";
 import { openDm, postDm, SlackApiError } from "@/lib/slack-api";
 import {
   outreachAllowlist,
@@ -273,10 +274,13 @@ export async function sendCampaignDm(input: {
   if (!token) return { ok: false, failureClass: "config", code: "slack_disabled" };
   try {
     const channelId = await openDm(token, input.slackId);
+    const derived = textToSlackBlocks(input.message);
     const body: SlackBlock[] =
       input.blocks && input.blocks.length > 0
         ? input.blocks
-        : [{ type: "section", text: { type: "mrkdwn", text: input.message } }];
+        : derived.length > 0
+          ? derived
+          : [{ type: "section", text: { type: "mrkdwn", text: input.message } }];
     const message: SlackMessage = {
       text: input.message,
       blocks: [

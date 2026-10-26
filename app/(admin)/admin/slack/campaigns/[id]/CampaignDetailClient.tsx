@@ -21,6 +21,7 @@ import {
 import StatusBadge from "@/components/console/status-badge";
 import type { StatusVariant } from "@/components/console/status-variant";
 import BlockPreview from "@/components/slack/BlockPreview";
+import TextPreview from "@/components/slack/TextPreview";
 import CampaignEditCard from "./CampaignEditCard";
 import RecentDeliveriesCard, { type RecentDelivery } from "./RecentDeliveriesCard";
 import {
@@ -290,9 +291,10 @@ export default function CampaignDetailClient({
                     <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                       Preview
                     </p>
-                    <p className="whitespace-pre-line text-sm leading-relaxed">
-                      {preview}
-                    </p>
+                    <TextPreview
+                      text={preview}
+                      className="text-sm leading-relaxed"
+                    />
                   </div>
                 </>
               )}

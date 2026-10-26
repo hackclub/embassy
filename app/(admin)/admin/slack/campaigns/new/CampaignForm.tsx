@@ -18,6 +18,7 @@ import CampaignMessageEditor, {
   type MessageMode,
 } from "@/components/slack/CampaignMessageEditor";
 import BlockPreview from "@/components/slack/BlockPreview";
+import TextPreview from "@/components/slack/TextPreview";
 import {
   ALL_SEGMENT,
   campaignMessageProblems,
@@ -275,9 +276,7 @@ export default function CampaignForm({
               <BlockPreview blocks={previewBlocks} />
             ) : (
               <div className="rounded-lg border bg-muted/30 p-4">
-                <p className="whitespace-pre-line text-sm leading-relaxed">
-                  {preview}
-                </p>
+                <TextPreview text={preview} className="text-sm leading-relaxed" />
               </div>
             )}
             <p className="text-xs text-muted-foreground">

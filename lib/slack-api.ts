@@ -3,6 +3,7 @@ import {
   parseBroadcastMentionsDeep,
   type SlackMessage,
 } from "@/lib/slack";
+import { textToSlackBlocks } from "@/lib/slack-text";
 
 const slackApiBase = "https://slack.com/api";
 const requestTimeoutMs = 5000;
@@ -143,11 +144,13 @@ export async function postMessage(
   message: SlackMessage,
   clientMsgId: string,
 ): Promise<string> {
+  const blocks =
+    message.blocks.length > 0 ? message.blocks : textToSlackBlocks(message.text);
   const posted = await callSlack(token, "chat.postMessage", {
     channel: channelId,
     text: parseBroadcastMentions(message.text),
-    ...(message.blocks.length > 0
-      ? { blocks: parseBroadcastMentionsDeep(message.blocks) }
+    ...(blocks.length > 0
+      ? { blocks: parseBroadcastMentionsDeep(blocks) }
       : {}),
     unfurl_links: false,
     unfurl_media: false,
