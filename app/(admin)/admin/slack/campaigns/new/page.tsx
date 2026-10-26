@@ -1,6 +1,6 @@
 import { requireAdminPage } from "@/lib/guards";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
-import { SEGMENTS } from "@/lib/slack-campaigns";
+import { ALL_SEGMENT, SEGMENTS } from "@/lib/slack-campaigns";
 import { audienceView } from "@/lib/services/slack-campaign.service";
 import PageHeader from "@/components/console/page-header";
 import CampaignForm, { type SegmentOption } from "./CampaignForm";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function NewCampaignPage({
   searchParams,
 }: {
-  searchParams: Promise<{ segment?: string }>;
+  searchParams: Promise<{ segment?: string; segments?: string }>;
 }) {
   await requireAdminPage();
   const params = await searchParams;
@@ -25,10 +25,16 @@ export default async function NewCampaignPage({
       count,
       sample: view.samples[segment as keyof typeof view.samples] ?? null,
     }));
-    const requested = params.segment ?? "";
-    if (SEGMENTS.includes(requested as (typeof SEGMENTS)[number])) {
-      initialSegments = [requested];
-    }
+    const requested = (params.segments ?? params.segment ?? "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const valid = requested.filter(
+      (value) =>
+        value === ALL_SEGMENT || SEGMENTS.includes(value as (typeof SEGMENTS)[number]),
+    );
+    if (valid.includes(ALL_SEGMENT)) initialSegments = [ALL_SEGMENT];
+    else if (valid.length > 0) initialSegments = [...new Set(valid)];
   }
 
   return (

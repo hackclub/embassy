@@ -3,6 +3,8 @@ import { requireAdminPage } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
 import { segmentLabels, type CampaignAudience } from "@/lib/slack-campaigns";
+import { audienceView } from "@/lib/services/slack-campaign.service";
+import type { BuilderBlock } from "@/lib/slack-blocks";
 import PageHeader from "@/components/console/page-header";
 import CampaignDetailClient from "./CampaignDetailClient";
 
@@ -20,6 +22,14 @@ export default async function CampaignDetailPage({
   await requireAdminPage();
   const { id } = await params;
   const enabled = isSlackOutreachEnabled();
+  let segmentOptions: Array<{ segment: string; count: number }> = [];
+  if (enabled) {
+    const view = await audienceView();
+    segmentOptions = Object.entries(view.counts).map(([segment, count]) => ({
+      segment,
+      count,
+    }));
+  }
 
   const campaign = await prisma.slackCampaign.findUnique({
     where: { id },
@@ -27,6 +37,7 @@ export default async function CampaignDetailPage({
       id: true,
       name: true,
       message: true,
+      blocks: true,
       segment: true,
       segments: true,
       status: true,
@@ -81,6 +92,9 @@ export default async function CampaignDetailPage({
           id: campaign.id,
           name: campaign.name,
           message: campaign.message,
+          blocks: Array.isArray(campaign.blocks)
+            ? (campaign.blocks as unknown as BuilderBlock[])
+            : [],
           segment: campaign.segment,
           segments: campaign.segments,
           status: campaign.status,
@@ -90,6 +104,7 @@ export default async function CampaignDetailPage({
           finishedAt: campaign.finishedAt?.toISOString() ?? null,
           createdByName,
         }}
+        segmentOptions={segmentOptions}
         deliveryCounts={{
           queued: (bucket.QUEUED ?? 0) + (bucket.SENDING ?? 0),
           sent: bucket.SENT ?? 0,

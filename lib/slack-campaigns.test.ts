@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   classifyUser,
   renderCampaignMessage,
+  renderCampaignBlocks,
   campaignMessageProblems,
   audienceBySegment,
   audienceRowsFor,
@@ -170,5 +171,46 @@ describe("campaignMessageProblems", () => {
 
   it("accepts a clean message", () => {
     expect(campaignMessageProblems("Hey {name}, journal about {projectTitle}!")).toEqual([]);
+  });
+});
+
+describe("renderCampaignBlocks", () => {
+  const context = {
+    name: "Sam",
+    projectTitle: "Emoji City",
+    projectCount: 2,
+    journalCount: 5,
+    daysSinceSignup: 12,
+  };
+
+  it("renders variables in nested block strings", () => {
+    const blocks = [
+      { type: "header", text: "Hi {name}" },
+      {
+        type: "actions",
+        elements: [{ type: "button", text: { type: "plain_text", text: "{projectCount} projects" } }],
+      },
+    ];
+
+    expect(renderCampaignBlocks(blocks, context)).toEqual([
+      { type: "header", text: "Hi Sam" },
+      {
+        type: "actions",
+        elements: [{ type: "button", text: { type: "plain_text", text: "2 projects" } }],
+      },
+    ]);
+  });
+
+  it("leaves the source blocks untouched", () => {
+    const blocks = [{ type: "section", text: "{name}" }];
+    renderCampaignBlocks(blocks, context);
+    expect(blocks).toEqual([{ type: "section", text: "{name}" }]);
+  });
+
+  it("returns non-string values unchanged", () => {
+    expect(renderCampaignBlocks({ count: 3, ok: true }, context)).toEqual({
+      count: 3,
+      ok: true,
+    });
   });
 });

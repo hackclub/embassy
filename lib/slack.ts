@@ -34,6 +34,33 @@ export function escapeMrkdwn(value: string): string {
 
 export type SlackBlock = { type: string } & Record<string, unknown>;
 
+const broadcastMentionRe = /(?<![\w<])@(here|channel|everyone)\b/g;
+
+// slack only notifies for the special <!here> form, not a literal @here
+export function parseBroadcastMentions(value: string): string {
+  return value.replace(broadcastMentionRe, "<!$1>");
+}
+
+export function parseBroadcastMentionsDeep<T>(value: T): T {
+  if (typeof value === "string") {
+    return parseBroadcastMentions(value) as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => parseBroadcastMentionsDeep(item)) as T;
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        key === "url" || key.endsWith("_url")
+          ? item
+          : parseBroadcastMentionsDeep(item),
+      ]),
+    ) as T;
+  }
+  return value;
+}
+
 export interface SlackMessage {
   text: string;
   blocks: SlackBlock[];
@@ -113,7 +140,6 @@ export interface SendReviewDmInput extends ReviewDmContent {
 }
 
 export type SlackSendResult = { ok: true } | { ok: false; error: string };
-
 
 export async function sendReviewDm(input: SendReviewDmInput): Promise<SlackSendResult> {
   const token = process.env.SLACK_BOT_TOKEN?.trim();

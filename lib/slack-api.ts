@@ -1,4 +1,8 @@
-import type { SlackMessage } from "@/lib/slack";
+import {
+  parseBroadcastMentions,
+  parseBroadcastMentionsDeep,
+  type SlackMessage,
+} from "@/lib/slack";
 
 const slackApiBase = "https://slack.com/api";
 const requestTimeoutMs = 5000;
@@ -141,8 +145,10 @@ export async function postMessage(
 ): Promise<string> {
   const posted = await callSlack(token, "chat.postMessage", {
     channel: channelId,
-    text: message.text,
-    ...(message.blocks.length > 0 ? { blocks: message.blocks } : {}),
+    text: parseBroadcastMentions(message.text),
+    ...(message.blocks.length > 0
+      ? { blocks: parseBroadcastMentionsDeep(message.blocks) }
+      : {}),
     unfurl_links: false,
     unfurl_media: false,
     client_msg_id: clientMsgId,

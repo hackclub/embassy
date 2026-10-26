@@ -7,6 +7,13 @@ import { requireRole } from "@/lib/guards";
 import { auditLog } from "@/lib/audit";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
 import {
+  buildSlackBlocks,
+  blocksFallbackText,
+  validateBuilderBlocks,
+} from "@/lib/slack-blocks";
+import type { SlackBlock } from "@/lib/slack";
+import { Prisma } from "@/generated/prisma/client";
+import {
   ALL_SEGMENT,
   CAMPAIGN_MESSAGE_MAX_LENGTH,
   campaignMessageProblems,
@@ -79,15 +86,36 @@ function validatedDraft(input: {
   return { ok: true, value: parsed.data };
 }
 
+function validatedBlocks(
+  input: unknown,
+): { ok: true; blocks?: SlackBlock[]; fallback?: string } | { ok: false; error: string } {
+  if (input === undefined || input === null) return { ok: true };
+  const parsed = validateBuilderBlocks(input);
+  if (!parsed.ok) return parsed;
+  return {
+    ok: true,
+    blocks: buildSlackBlocks(parsed.value),
+    fallback: blocksFallbackText(parsed.value),
+  };
+}
+
 export async function createCampaignAction(input: {
   name: string;
   message: string;
   segments: string[];
+  blocks?: unknown;
 }): Promise<CampaignDraftResult> {
   const actor = await requireRole("ADMIN");
   if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
 
-  const draft = validatedDraft(input);
+  const blockDraft = validatedBlocks(input.blocks);
+  if (!blockDraft.ok) return { error: blockDraft.error };
+  const message = input.message.trim() || blockDraft.fallback || "";
+  const draft = validatedDraft({
+    name: input.name,
+    message,
+    segments: input.segments,
+  });
   if (!draft.ok) return { error: draft.error };
   const problem = await messageProblems(draft.value.message);
   if (problem) return { error: problem };
@@ -96,6 +124,9 @@ export async function createCampaignAction(input: {
     data: {
       name: draft.value.name,
       message: draft.value.message,
+      blocks: blockDraft.blocks
+        ? (blockDraft.blocks as Prisma.InputJsonValue)
+        : undefined,
       segments: draft.value.segments,
       segment: legacySegment(draft.value.segments),
       createdById: actor.id,
@@ -119,7 +150,7 @@ export async function createCampaignAction(input: {
 
 export async function updateCampaignAction(
   id: string,
-  input: { name: string; message: string; segments: string[] },
+  input: { name: string; message: string; segments: string[]; blocks?: unknown },
 ): Promise<CampaignDraftResult> {
   const actor = await requireRole("ADMIN");
   if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
@@ -132,7 +163,14 @@ export async function updateCampaignAction(
   if (existing.status !== "DRAFT")
     return { error: "Only a draft campaign can be edited." };
 
-  const draft = validatedDraft(input);
+  const blockDraft = validatedBlocks(input.blocks);
+  if (!blockDraft.ok) return { error: blockDraft.error };
+  const message = input.message.trim() || blockDraft.fallback || "";
+  const draft = validatedDraft({
+    name: input.name,
+    message,
+    segments: input.segments,
+  });
   if (!draft.ok) return { error: draft.error };
   const problem = await messageProblems(draft.value.message);
   if (problem) return { error: problem };
@@ -142,6 +180,9 @@ export async function updateCampaignAction(
     data: {
       name: draft.value.name,
       message: draft.value.message,
+      blocks: blockDraft.blocks
+        ? (blockDraft.blocks as Prisma.InputJsonValue)
+        : Prisma.DbNull,
       segments: draft.value.segments,
       segment: legacySegment(draft.value.segments),
     },

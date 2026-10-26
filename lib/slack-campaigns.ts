@@ -64,6 +64,32 @@ export function campaignMessageProblems(message: string): string[] {
   return problems;
 }
 
+export function renderCampaignBlocks<T>(
+  blocks: T,
+  context: CampaignRecipientContext,
+): T {
+  return renderBlockStrings(blocks, context) as T;
+}
+
+function renderBlockStrings(
+  value: unknown,
+  context: CampaignRecipientContext,
+): unknown {
+  if (typeof value === "string") return renderCampaignMessage(value, context);
+  if (Array.isArray(value)) {
+    return value.map((item) => renderBlockStrings(item, context));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        renderBlockStrings(item, context),
+      ]),
+    );
+  }
+  return value;
+}
+
 export const SEGMENT_LABELS: Record<string, string> = {
   ALL: "Everyone",
   NEVER_STARTED: "Never started",
@@ -101,7 +127,6 @@ export const ALL_SEGMENT = "ALL";
 
 export type CampaignAudience = Segment | typeof ALL_SEGMENT;
 
-// A campaign targets one or more segments; ALL is shorthand for every segment.
 export type SegmentSelection = (Segment | typeof ALL_SEGMENT)[];
 
 export function expandSegments(selection: SegmentSelection): Segment[] {

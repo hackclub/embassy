@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import { PlayIcon, SparklesIcon } from "lucide-react";
+import { useState } from "react";
+import { PenLineIcon, SparklesIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -8,6 +11,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import SegmentPicker from "@/components/slack/SegmentPicker";
+import { ALL_SEGMENT } from "@/lib/slack-campaigns";
 
 export type SegmentView = {
   segment: string;
@@ -24,6 +29,8 @@ export type SegmentView = {
 };
 
 export default function CampaignsCard({ segments }: { segments: SegmentView[] }) {
+  const [selected, setSelected] = useState<string[]>([ALL_SEGMENT]);
+
   return (
     <Card>
       <CardHeader>
@@ -32,39 +39,38 @@ export default function CampaignsCard({ segments }: { segments: SegmentView[] })
           Personalized campaigns
         </CardTitle>
         <CardDescription>
-          Write one message with{" "}
-          <code className="rounded bg-muted px-1">{`{name}`}</code> and friends;
-          it reaches a single audience. Queued → the server sends it, a stop
-          button aborts a live run.
+          Pick the categories to target, then write one message with{" "}
+          <code className="rounded bg-muted px-1">{`{name}`}</code> and friends, or
+          compose it with blocks.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <ul className="space-y-2">
-          {segments.map((segment) => (
-            <li key={segment.segment}>
-              <Button
-                variant="ghost"
-                className="h-auto w-full justify-between px-3 py-2.5"
-                render={
-                  <Link href={`/admin/slack/campaigns/new?segment=${segment.segment}`} />
-                }
-              >
-                <span className="flex min-w-0 flex-col items-start gap-0.5">
-                  <span className="text-sm font-medium">{segment.label}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {segment.description}
-                  </span>
-                </span>
-                <span className="font-hc text-lg">
-                  {segment.count.toLocaleString()}
-                </span>
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <Button className="mt-4 w-full" render={<Link href="/admin/slack/campaigns" />}>
-          <PlayIcon className="size-4" />
-          Go to campaigns
+      <CardContent className="space-y-3">
+        <SegmentPicker
+          options={segments.map((segment) => ({
+            segment: segment.segment,
+            count: segment.count,
+          }))}
+          selected={selected}
+          onChange={setSelected}
+        />
+        <Button
+          className="w-full"
+          disabled={selected.length === 0}
+          render={
+            <Link
+              href={`/admin/slack/campaigns/new?segments=${selected.join(",")}`}
+            />
+          }
+        >
+          <PenLineIcon className="size-4" />
+          Compose campaign
+        </Button>
+        <Button
+          variant="ghost"
+          className="w-full"
+          render={<Link href="/admin/slack/campaigns" />}
+        >
+          Manage campaigns
         </Button>
       </CardContent>
     </Card>

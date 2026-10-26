@@ -2,7 +2,8 @@
 // state machine, so they stay together instead of duplicating it.
 import { prisma } from "@/lib/prisma";
 import { createLogger } from "@/lib/logger";
-import type { SlackMessage } from "@/lib/slack";
+import type { SlackBlock, SlackMessage } from "@/lib/slack";
+import { buildSlackBlocks, type BuilderBlock } from "@/lib/slack-blocks";
 import { openDm, postDm, SlackApiError } from "@/lib/slack-api";
 import {
   outreachAllowlist,
@@ -14,6 +15,7 @@ import {
   audienceBySegment,
   audienceRowsForSegments,
   daysBetween,
+  renderCampaignBlocks,
   renderCampaignMessage,
   type AudienceRow,
   type CampaignAudience,
@@ -97,7 +99,6 @@ type FunnelCounts = {
   notQueued: number;
 };
 
-// every signed-up user lands in one bucket before canMessage.
 export async function audienceFunnel(): Promise<AudienceFunnel> {
   const [counts] = await prisma.$queryRawUnsafe<FunnelCounts[]>(`
     SELECT
@@ -266,15 +267,20 @@ export async function sendCampaignDm(input: {
   slackId: string;
   deliveryId: string;
   message: string;
+  blocks?: SlackBlock[];
 }): Promise<SendOutcome> {
   const token = process.env.SLACK_BOT_TOKEN?.trim();
   if (!token) return { ok: false, failureClass: "config", code: "slack_disabled" };
   try {
     const channelId = await openDm(token, input.slackId);
+    const body: SlackBlock[] =
+      input.blocks && input.blocks.length > 0
+        ? input.blocks
+        : [{ type: "section", text: { type: "mrkdwn", text: input.message } }];
     const message: SlackMessage = {
       text: input.message,
       blocks: [
-        { type: "section", text: { type: "mrkdwn", text: input.message } },
+        ...body,
         {
           type: "actions",
           elements: [
@@ -511,22 +517,31 @@ export async function drainCampaignDeliveriesBatch(maxRows = 30): Promise<DrainC
 
     const campaign = await prisma.slackCampaign.findUnique({
       where: { id: row.campaignId },
-      select: { message: true, cancelRequestedAt: true },
+      select: { message: true, blocks: true, cancelRequestedAt: true },
     });
     if (!campaign || campaign.cancelRequestedAt) break;
 
-    const message = renderCampaignMessage(campaign.message, {
+    const context = {
       name: user.name,
       projectTitle: user.projectTitle,
       projectCount: user.projectCount,
       journalCount: user.journalCount,
       daysSinceSignup: user.daysSinceSignup,
-    });
+    };
+    const message = renderCampaignMessage(campaign.message, context);
+    const builderBlocks = Array.isArray(campaign.blocks)
+      ? (campaign.blocks as BuilderBlock[])
+      : [];
+    const blocks =
+      builderBlocks.length > 0
+        ? buildSlackBlocks(renderCampaignBlocks(builderBlocks, context))
+        : [];
 
     const outcome = await sendCampaignDm({
       slackId: user.slackId!,
       deliveryId: row.id,
       message,
+      blocks,
     });
     handled.add(row.id);
 

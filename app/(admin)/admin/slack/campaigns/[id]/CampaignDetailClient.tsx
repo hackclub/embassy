@@ -18,48 +18,38 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import StatusBadge from "@/components/console/status-badge";
 import type { StatusVariant } from "@/components/console/status-variant";
+import BlockPreview from "@/components/slack/BlockPreview";
+import CampaignEditCard from "./CampaignEditCard";
+import RecentDeliveriesCard, { type RecentDelivery } from "./RecentDeliveriesCard";
 import {
-  CAMPAIGN_MESSAGE_MAX_LENGTH,
-  CAMPAIGN_VARIABLES,
-  SEGMENTS,
+  SEGMENT_LABELS,
+  renderCampaignBlocks,
   renderCampaignMessage,
 } from "@/lib/slack-campaigns";
+import type { BuilderBlock } from "@/lib/slack-blocks";
 import {
   cancelCampaignAction,
   deleteCampaignAction,
   resumeCampaignAction,
   runCampaignBatchAction,
   sendCampaignAction,
-  updateCampaignAction,
 } from "@/app/actions/slack-campaigns";
 
-const STATUS_VARIANT: Record<string, StatusVariant> = {
+const statusVariant: Record<string, StatusVariant> = {
   DRAFT: "awaiting",
   ACTIVE: "active",
   CANCELLED: "cancelled",
   COMPLETED: "delivered",
 };
 
-const SEGMENT_LABELS: Record<string, string> = {
-  NEVER_STARTED: "Never started",
-  PROJECT_NO_JOURNAL: "Project, no journals",
-  JOURNALING_NO_SHIP: "Journaling, not shipped",
-  SHIPPED: "Shipped",
-  REJECTED: "Rejected",
-  LAPSED: "Lapsed",
+const previewContext = {
+  name: "Sam",
+  projectTitle: "your project",
+  projectCount: 1,
+  journalCount: 0,
+  daysSinceSignup: 3,
 };
 
 type DeliveryCounts = {
@@ -70,19 +60,10 @@ type DeliveryCounts = {
   skipped: number;
 };
 
-type RecentDelivery = {
-  id: string;
-  status: string;
-  errorCode: string | null;
-  skipReason: string | null;
-  createdAt: string;
-  sentAt: string | null;
-  name: string;
-};
-
 export default function CampaignDetailClient({
   enabled,
   campaign,
+  segmentOptions,
   deliveryCounts,
   recent,
 }: {
@@ -91,6 +72,7 @@ export default function CampaignDetailClient({
     id: string;
     name: string;
     message: string;
+    blocks: BuilderBlock[];
     segment: string;
     segments: string[];
     status: string;
@@ -100,15 +82,13 @@ export default function CampaignDetailClient({
     cancelRequestedAt: string | null;
     createdByName: string;
   };
+  segmentOptions: Array<{ segment: string; count: number }>;
   deliveryCounts: DeliveryCounts;
   recent: RecentDelivery[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(campaign.name);
-  const [message, setMessage] = useState(campaign.message);
-  const [segments, setSegments] = useState<string[]>(campaign.segments);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -117,15 +97,12 @@ export default function CampaignDetailClient({
   const isCancelled = campaign.status === "CANCELLED";
 
   const preview = useMemo(
-    () =>
-      renderCampaignMessage(campaign.message, {
-        name: "Sam",
-        projectTitle: "your project",
-        projectCount: 1,
-        journalCount: 0,
-        daysSinceSignup: 3,
-      }),
+    () => renderCampaignMessage(campaign.message, previewContext),
     [campaign.message],
+  );
+  const previewBlocks = useMemo(
+    () => renderCampaignBlocks(campaign.blocks, previewContext),
+    [campaign.blocks],
   );
 
   async function run(action: () => Promise<unknown>, okText: string) {
@@ -142,34 +119,6 @@ export default function CampaignDetailClient({
       router.refresh();
     } catch {
       setError("The request failed. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function saveEdit() {
-    if (busy) return;
-    if (!name.trim()) {
-      setError("Campaign needs a name.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const result = await updateCampaignAction(campaign.id, {
-        name,
-        message,
-        segments,
-      });
-      if (result.error) setError(result.error);
-      else {
-        setEditing(false);
-        setNotice("Draft saved.");
-      }
-      router.refresh();
-    } catch {
-      setError("Saving failed. Try again.");
     } finally {
       setBusy(false);
     }
@@ -194,7 +143,7 @@ export default function CampaignDetailClient({
         <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
           <div className="flex items-center gap-3">
             <StatusBadge
-              variant={STATUS_VARIANT[campaign.status] ?? "default"}
+              variant={statusVariant[campaign.status] ?? "default"}
               label={campaign.status.toLowerCase()}
             />
             <p className="text-sm text-muted-foreground">
@@ -309,89 +258,17 @@ export default function CampaignDetailClient({
       </p>
 
       {isDraft && editing ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Edit draft</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-name">Name</Label>
-              <Input
-                id="edit-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={120}
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Audience</span>
-              <div className="flex flex-wrap gap-2">
-                {SEGMENTS.map((value) => {
-                  const checked = segments.includes(value);
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() =>
-                        setSegments(
-                          checked
-                            ? segments.filter((v) => v !== value)
-                            : [...segments, value],
-                        )
-                      }
-                      aria-pressed={checked}
-                      className={`rounded-md border px-2.5 py-1 text-sm transition-colors ${
-                        checked
-                          ? "border-primary bg-primary/10 text-primary-foreground"
-                          : "hover:bg-muted"
-                      }`}
-                    >
-                      {SEGMENT_LABELS[value]}
-                    </button>
-                  );
-                })}
-              </div>
-              {segments.length === 0 && (
-                <p className="text-xs text-destructive">
-                  Pick at least one segment.
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-message">Message</Label>
-              <Textarea
-                id="edit-message"
-                value={message}
-                onChange={(event) => setMessage(event.target.value)}
-                rows={8}
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {CAMPAIGN_VARIABLES.map((variable) => (
-                  <button
-                    key={variable.token}
-                    type="button"
-                    className="rounded-md border px-2 py-1 text-xs font-mono text-muted-foreground hover:bg-muted"
-                    onClick={() => setMessage((current) => `${current} ${variable.token}`)}
-                  >
-                    {variable.token}
-                  </button>
-                ))}
-                <span
-                  className={`ml-auto text-xs ${
-                    message.length > CAMPAIGN_MESSAGE_MAX_LENGTH
-                      ? "text-destructive"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  {message.length}/{CAMPAIGN_MESSAGE_MAX_LENGTH}
-                </span>
-              </div>
-            </div>
-            <Button onClick={saveEdit} disabled={busy}>
-              {busy ? "Saving…" : "Save draft"}
-            </Button>
-          </CardContent>
-        </Card>
+        <CampaignEditCard
+          campaign={{
+            id: campaign.id,
+            name: campaign.name,
+            message: campaign.message,
+            segments: campaign.segments,
+            blocks: campaign.blocks,
+          }}
+          options={segmentOptions}
+          onSaved={() => setEditing(false)}
+        />
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
@@ -402,17 +279,26 @@ export default function CampaignDetailClient({
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <pre className="whitespace-pre-wrap rounded-lg border bg-muted/30 p-4 font-mono text-xs">
-                {campaign.message}
-              </pre>
-              <div className="rounded-lg border bg-muted/30 p-4">
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Preview
-                </p>
-                <p className="whitespace-pre-line text-sm leading-relaxed">
-                  {preview}
-                </p>
-              </div>
+              {campaign.blocks.length > 0 ? (
+                <BlockPreview blocks={previewBlocks} />
+              ) : (
+                <>
+                  <pre className="whitespace-pre-wrap rounded-lg border bg-muted/30 p-4 font-mono text-xs">
+                    {campaign.message}
+                  </pre>
+                  <div className="rounded-lg border bg-muted/30 p-4">
+                    <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Preview
+                    </p>
+                    <p className="whitespace-pre-line text-sm leading-relaxed">
+                      {preview}
+                    </p>
+                  </div>
+                </>
+              )}
+              <p className="text-xs text-muted-foreground">
+                A “Stop update DMs” button is appended automatically.
+              </p>
             </CardContent>
           </Card>
 
@@ -451,47 +337,7 @@ export default function CampaignDetailClient({
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent deliveries</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Member</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Detail</TableHead>
-                <TableHead>When</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recent.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-muted-foreground">
-                    Nobody queued yet.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                recent.map((delivery) => (
-                  <TableRow key={delivery.id}>
-                    <TableCell>{delivery.name}</TableCell>
-                    <TableCell>
-                      <span className="font-mono text-xs">{delivery.status}</span>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {delivery.skipReason || delivery.errorCode || "—"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {new Date(delivery.createdAt).toLocaleString("en-GB")}
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <RecentDeliveriesCard recent={recent} />
     </div>
   );
 }

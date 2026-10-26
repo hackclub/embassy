@@ -821,6 +821,7 @@ model SlackCampaign {
   id                String               @id @default(cuid())
   name              String
   message           String
+  blocks            Json?
   segment           SlackCampaignSegment @default(ALL)
   segments          SlackCampaignSegment[] @default([ALL])
   status            SlackCampaignStatus  @default(DRAFT)
@@ -881,8 +882,6 @@ model SlackDirectDm {
   @@index([slackId, createdAt])
 }
 
-// A raw post into a Slack channel, separate from the DM flows. Admins send
-// these from the Send-a-message panel; the same cron drains them as DMs.
 model SlackChannelPost {
   id            String              @id @default(cuid())
   channelId     String
