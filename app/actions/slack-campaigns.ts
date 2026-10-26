@@ -30,7 +30,7 @@ import {
   resumeCampaign,
 } from "@/lib/services/slack-campaign.service";
 
-export const campaignDraftSchema = z.object({
+const campaignDraftSchema = z.object({
   name: z.string().trim().min(1, "Give the campaign a name.").max(120),
   message: z
     .string()
