@@ -26,6 +26,7 @@ import {
 import {
   cancelCampaign,
   drainCampaignDeliveriesBatch,
+  drainCampaignDeliveriesBurst,
   queueCampaign,
   resumeCampaign,
 } from "@/lib/services/slack-campaign.service";
@@ -316,7 +317,7 @@ export async function runCampaignBatchAction(): Promise<RunCampaignBatchResult> 
   const actor = await requireRole("ADMIN");
   if (!isSlackOutreachEnabled()) return { error: "Slack outreach is off." };
 
-  const drained = await drainCampaignDeliveriesBatch(30);
+  const drained = await drainCampaignDeliveriesBurst({ deadlineMs: 60_000 });
   if (drained.error) return { error: drained.error };
 
   await auditLog({

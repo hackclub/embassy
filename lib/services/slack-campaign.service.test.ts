@@ -156,9 +156,8 @@ mock.module("@/lib/slack-outreach", () => ({
   nextSpacingMs: () => 0,
 }));
 
-const { queueCampaign, drainCampaignDeliveriesBatch, sendCampaignDm } = await import(
-  "@/lib/services/slack-campaign.service"
-);
+const { queueCampaign, drainCampaignDeliveriesBatch, drainCampaignDeliveriesBurst, sendCampaignDm } =
+  await import("@/lib/services/slack-campaign.service");
 
 beforeEach(() => {
   process.env.SLACK_BOT_TOKEN = "token";
@@ -387,5 +386,47 @@ describe("sendCampaignDm", () => {
     delete process.env.SLACK_BOT_TOKEN;
     const outcome = await sendCampaignDm({ slackId: "U1", deliveryId: "hd1", message: "hi" });
     expect(outcome).toEqual({ ok: false, failureClass: "config", code: "slack_disabled" });
+  });
+});
+describe("drainCampaignDeliveriesBurst", () => {
+  it("keeps claiming until a batch comes back empty", async () => {
+    const batches = [
+      { claimed: 30, sent: 28, skipped: 2 },
+      { claimed: 30, sent: 30 },
+      { claimed: 0, sent: 0 },
+    ];
+    const drain = mock(async () => batches.shift() ?? { claimed: 0, sent: 0 });
+
+    const result = await drainCampaignDeliveriesBurst({ drain });
+
+    expect(drain).toHaveBeenCalledTimes(3);
+    expect(result.sent).toBe(58);
+    expect(result.skipped).toBe(2);
+    expect(result.claimed).toBe(60);
+  });
+
+  it("stops once the deadline passes", async () => {
+    const drain = mock(async () => ({ claimed: 30, sent: 30 }));
+
+    const result = await drainCampaignDeliveriesBurst({ drain, deadlineMs: 0 });
+
+    expect(drain).toHaveBeenCalledTimes(1);
+    expect(result.sent).toBe(30);
+  });
+
+  it("returns the first error and keeps the counts from earlier batches", async () => {
+    const drain = mock(
+      async (): Promise<{ error?: string; claimed?: number; sent?: number }> => ({
+        claimed: 30,
+        sent: 30,
+      }),
+    );
+    drain.mockImplementationOnce(async () => ({ claimed: 30, sent: 30 }));
+    drain.mockImplementationOnce(async () => ({ error: "Could not claim campaign rows: boom" }));
+
+    const result = await drainCampaignDeliveriesBurst({ drain });
+
+    expect(result.error).toContain("boom");
+    expect(result.sent).toBe(30);
   });
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { drainConsentDmBatch } from "../lib/services/slack-outreach.service";
-import { drainCampaignDeliveriesBatch } from "../lib/services/slack-campaign.service";
+import { drainCampaignDeliveriesBurst } from "../lib/services/slack-campaign.service";
 import { drainDirectDmsBatch } from "../lib/services/slack-direct.service";
 import { drainChannelPostsBatch } from "../lib/services/slack-channel.service";
 import { prisma } from "../lib/prisma";
@@ -10,7 +10,7 @@ const consent = await drainConsentDmBatch({
   startedByUserId: "system",
   maxRows: 30,
 });
-const campaigns = await drainCampaignDeliveriesBatch(30);
+const campaigns = await drainCampaignDeliveriesBurst({ deadlineMs: 10 * 60_000 });
 const directDms = await drainDirectDmsBatch(10);
 const channelPosts = await drainChannelPostsBatch(10);
 

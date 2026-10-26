@@ -626,6 +626,43 @@ export async function drainCampaignDeliveriesBatch(maxRows = 30): Promise<DrainC
   return { sent, claimed: claimed.length, failed, unreachable, skipped };
 }
 
+// one invocation can only afford a batch, so keep claiming until the queue is
+// empty or the time budget runs out; the caller decides how long it may take.
+export async function drainCampaignDeliveriesBurst(
+  options: {
+    batchSize?: number;
+    deadlineMs?: number;
+    drain?: (maxRows: number) => Promise<DrainCampaignResult>;
+  } = {},
+): Promise<DrainCampaignResult> {
+  const batchSize = options.batchSize ?? 30;
+  const drain = options.drain ?? drainCampaignDeliveriesBatch;
+  const deadline = Date.now() + (options.deadlineMs ?? 60_000);
+  const total: DrainCampaignResult = {
+    sent: 0,
+    claimed: 0,
+    failed: 0,
+    unreachable: 0,
+    skipped: 0,
+  };
+
+  for (;;) {
+    const batch = await drain(batchSize);
+    if (batch.error) return { ...total, error: batch.error };
+
+    total.sent = (total.sent ?? 0) + (batch.sent ?? 0);
+    total.claimed = (total.claimed ?? 0) + (batch.claimed ?? 0);
+    total.failed = (total.failed ?? 0) + (batch.failed ?? 0);
+    total.unreachable = (total.unreachable ?? 0) + (batch.unreachable ?? 0);
+    total.skipped = (total.skipped ?? 0) + (batch.skipped ?? 0);
+
+    if ((batch.claimed ?? 0) === 0) break;
+    if (Date.now() >= deadline) break;
+  }
+
+  return total;
+}
+
 async function completeFinishedCampaigns(): Promise<void> {
   const campaigns = await prisma.slackCampaign.findMany({
     where: { status: "ACTIVE" },

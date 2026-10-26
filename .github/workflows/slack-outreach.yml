@@ -10,10 +10,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: slack-outreach-drain
+  cancel-in-progress: false
+
 jobs:
   drain:
     runs-on: ubuntu-latest
-    if: ${{ vars.FEATURE_SLACK_OUTREACH == 'true' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
