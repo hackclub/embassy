@@ -39,6 +39,8 @@ jobs:
       - name: Streak celebrations and reminders
         run: bun run hackatime:events
         env:
+          NODE_ENV: production
+          AUTH_URL: ${{ vars.AUTH_URL }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_STREAKS_CHANNEL_ID: ${{ secrets.SLACK_STREAKS_CHANNEL_ID }}

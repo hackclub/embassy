@@ -224,6 +224,29 @@ describe("runStreakEvents", () => {
     expect(fake.queuedDms).toHaveLength(1);
   });
 
+  test("refuses to queue localhost links in production", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const previousNodeEnv = env.NODE_ENV;
+    const previousAuthUrl = env.AUTH_URL;
+    env.NODE_ENV = "production";
+    env.AUTH_URL = "http://localhost:3000";
+    try {
+      users = snapshots("u1");
+      byUser = new Map([["u1", days({ 1: HOUR })]]);
+      journaled = new Map([["u1", new Set(["2026-10-22"])]]);
+
+      await expect(
+        run({ now: NOW_LATE, utcHour: 18, channelId: "C123" }),
+      ).rejects.toThrow("AUTH_URL");
+      expect(fake.queuedDms).toHaveLength(0);
+    } finally {
+      if (previousNodeEnv === undefined) delete env.NODE_ENV;
+      else env.NODE_ENV = previousNodeEnv;
+      if (previousAuthUrl === undefined) delete env.AUTH_URL;
+      else env.AUTH_URL = previousAuthUrl;
+    }
+  });
+
   test("caps the number of channel posts per run", async () => {
     users = snapshots("u1", "u2", "u3");
     byUser = new Map(["u1", "u2", "u3"].map((id) => [id, days({ 0: HOUR })]));

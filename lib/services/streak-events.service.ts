@@ -1,3 +1,4 @@
+import { getBaseUrl, isLocalBaseUrl } from "@/lib/base-url";
 import { dayKeyUTC } from "@/lib/daily-streak";
 import {
   journaledDayKeysByUser,
@@ -221,6 +222,12 @@ export async function runStreakEvents(
   let reminderSkipped = 0;
   const due = reminderDue(now, utcHour);
   if (due) {
+    const baseUrl = getBaseUrl();
+    if (process.env.NODE_ENV === "production" && isLocalBaseUrl(baseUrl)) {
+      throw new Error(
+        "AUTH_URL must point at the public site; refusing to queue reminder DMs that link to localhost.",
+      );
+    }
     for (const candidate of reminderCandidates(
       users,
       byUser,
@@ -230,7 +237,7 @@ export async function runStreakEvents(
     )) {
       const outcome = await deps.queueReminder({
         slackId: candidate.slackId,
-        message: buildReminderText(candidate.streak),
+        message: buildReminderText(candidate.streak, baseUrl),
       });
       const status = outcome.ok ? "QUEUED" : "FAILED";
       const recorded = await deps.recordReminder({

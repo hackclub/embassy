@@ -29,6 +29,7 @@ jobs:
       - name: Drain email queue
         run: bun run email:queue
         env:
+          AUTH_URL: ${{ vars.AUTH_URL }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           FEATURE_EMAIL: ${{ vars.FEATURE_EMAIL }}
           EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER || 'loops' }}
