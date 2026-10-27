@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { getCurrentUserWithRole } from "@/lib/org";
+import { getLinkedAccount } from "@/lib/hackatime";
 import {
   getStreakLeaderboard,
   type StreakLeaderboardEntry,
@@ -73,9 +74,10 @@ export default async function LeaderboardPage() {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const [entries, latestWinner] = await Promise.all([
+  const [entries, latestWinner, linked] = await Promise.all([
     getCachedLeaderboard(),
     getLatestPublished(),
+    getLinkedAccount(user.id),
   ]);
 
   return (
@@ -123,12 +125,16 @@ export default async function LeaderboardPage() {
             starts again from zero.
           </p>
           <p className="mt-3 max-w-prose text-sm text-govuk-black">
-            <a
-              href="/api/hackatime/authorize"
-              className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
-            >
-              Link Hackatime
-            </a>
+            {linked ? (
+              "Nothing counts yet. Your claimed Hackatime projects need an hour and a journal entry in the same UTC day."
+            ) : (
+              <a
+                href="/api/hackatime/authorize"
+                className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
+              >
+                Link Hackatime
+              </a>
+            )}
           </p>
         </div>
       ) : (
