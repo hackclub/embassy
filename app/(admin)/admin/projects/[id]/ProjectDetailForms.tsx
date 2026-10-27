@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FlagIcon, RefreshCwIcon, SendIcon } from "lucide-react";
 import {
   flagProjectAction,
+  markFraudReviewAction,
   pushToUnifiedAction,
   recheckDoubleDipAction,
   retryAriSendAction,
@@ -11,7 +12,12 @@ import {
   unflagProjectAction,
 } from "@/app/actions/admin-projects";
 import type { AdminFormState } from "@/app/actions/admin";
-import { ADMIN_SETTABLE_STATUSES, ariSendAttention, unifiedAttention } from "@/lib/services/admin-attention";
+import {
+  ADMIN_SETTABLE_STATUSES,
+  ariSendAttention,
+  submissionStatusLabel,
+  unifiedAttention,
+} from "@/lib/services/admin-attention";
 import FormAlerts from "@/components/console/form-alerts";
 import SelectField from "@/components/console/select-field";
 import { Button } from "@/components/ui/button";
@@ -28,6 +34,30 @@ type SubmissionSummary = {
   unifiedSentAt?: string | null;
   unifiedError?: string | null;
 };
+
+function FraudReviewForm({ submissionId }: { submissionId: string }) {
+  const [state, action, pending] = useActionState<AdminFormState, FormData>(
+    markFraudReviewAction,
+    undefined,
+  );
+
+  return (
+    <div className="space-y-2 border-b border-govuk-border pb-3">
+      <p className="text-sm text-muted-foreground">
+        Ari does not send a webhook when it moves a ship into fraud review, so
+        record it here. The maker gets the fraud review message, and Ari&apos;s
+        approval still settles the submission to ACCEPTED.
+      </p>
+      <form action={action}>
+        <input type="hidden" name="submissionId" value={submissionId} />
+        <Button type="submit" variant="outline" disabled={pending}>
+          {pending ? "Moving…" : "Move to fraud review"}
+        </Button>
+      </form>
+      <FormAlerts error={state?.error} ok={state?.ok} />
+    </div>
+  );
+}
 
 export default function ProjectDetailForms({
   projectId,
@@ -175,10 +205,13 @@ export default function ProjectDetailForms({
               <p className="text-sm text-muted-foreground">
                 Latest submission is{" "}
                 <span className="font-medium text-foreground">
-                  {latestSubmission.status}
+                  {submissionStatusLabel(latestSubmission.status)}
                 </span>
                 . Overrides do not award credits , that stays with Ari.
               </p>
+              {latestSubmission.status === "SUBMITTED" && (
+                <FraudReviewForm submissionId={latestSubmission.id} />
+              )}
               <form action={statusAction} className="space-y-2">
                 <input type="hidden" name="submissionId" value={latestSubmission.id} />
                 <div className="space-y-1.5">

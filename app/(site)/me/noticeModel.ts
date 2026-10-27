@@ -64,6 +64,7 @@ export function outcomeFor(
   if (project.submissionStatus === "REJECTED") {
     return project.ariDecision === "changes" ? "Changes requested" : "Rejected";
   }
+  if (project.submissionStatus === "FRAUD_REVIEW") return "Fraud review";
   if (project.submissionStatus === "SUBMITTED") return "In review";
   return null;
 }
@@ -106,6 +107,9 @@ export function nextStepFor(submissionStatus: SubmissionStatus | null): string {
   }
   if (submissionStatus === "REJECTED") {
     return "Edit the project, then send it again. If you think this is wrong, reply to us.";
+  }
+  if (submissionStatus === "FRAUD_REVIEW") {
+    return "We are double-checking this one. You do not need to do anything; we will message you when it clears.";
   }
   return "You do not need to do anything while this is with the reviewers.";
 }

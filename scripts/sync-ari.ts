@@ -3,6 +3,7 @@
 import { prisma } from "../lib/prisma";
 import { lockSubmissionUser } from "../lib/submission-accounting";
 import { getAriClient, isAriEnabled, sendSubmissionToAri } from "../lib/ari";
+import { awaitingReviewStatuses, isAwaitingReview } from "../lib/submission-status";
 
 const ariFeatureOn = (process.env.FEATURE_ARI ?? "").trim().toLowerCase() === "true";
 
@@ -65,7 +66,10 @@ if (neverAttempted > 0) {
 }
 
 const open = await prisma.submission.findMany({
-  where: { status: "SUBMITTED", ariSubmissionId: { not: null } },
+  where: {
+    status: { in: [...awaitingReviewStatuses] },
+    ariSubmissionId: { not: null },
+  },
   select: {
     id: true,
     title: true,
@@ -137,13 +141,13 @@ for (const s of open) {
             select: { id: true, userId: true, status: true, creditsAwarded: true },
           });
           if (!fresh) return false;
-          if (fresh.status !== "SUBMITTED" || fresh.creditsAwarded != null) return false;
+          if (!isAwaitingReview(fresh.status) || fresh.creditsAwarded != null) return false;
           await lockSubmissionUser(tx, fresh.userId);
           const locked = await tx.submission.findUnique({
             where: { id: s.id },
             select: { status: true, creditsAwarded: true },
           });
-          if (!locked || locked.status !== "SUBMITTED" || locked.creditsAwarded != null) {
+          if (!locked || !isAwaitingReview(locked.status) || locked.creditsAwarded != null) {
             return false;
           }
           await tx.submission.update({

@@ -1,3 +1,5 @@
+import { fraudReviewMessage } from "@/lib/fraud-review";
+
 const SLACK_API_BASE = "https://slack.com/api";
 
 // Slack section text tops out at 3000 characters; leave room for the header.
@@ -141,14 +143,13 @@ export interface SendReviewDmInput extends ReviewDmContent {
 
 export type SlackSendResult = { ok: true } | { ok: false; error: string };
 
-export async function sendReviewDm(input: SendReviewDmInput): Promise<SlackSendResult> {
-  const token = process.env.SLACK_BOT_TOKEN?.trim();
-  if (!isSlackEnabled() || !token) {
-    return { ok: false, error: "Slack is not configured." };
-  }
-
+async function postDm(
+  token: string,
+  slackId: string,
+  message: SlackMessage | { text: string },
+): Promise<SlackSendResult> {
   try {
-    const opened = await slackApi(token, "conversations.open", { users: input.slackId });
+    const opened = await slackApi(token, "conversations.open", { users: slackId });
     if (opened.ok !== true) {
       return { ok: false, error: `slack_open_failed:${String(opened.error ?? "unknown")}` };
     }
@@ -157,11 +158,10 @@ export async function sendReviewDm(input: SendReviewDmInput): Promise<SlackSendR
       return { ok: false, error: "slack_open_failed:no_channel" };
     }
 
-    const message = buildReviewDm(input);
     const posted = await slackApi(token, "chat.postMessage", {
       channel,
       text: message.text,
-      blocks: message.blocks,
+      ...("blocks" in message ? { blocks: message.blocks } : {}),
       unfurl_links: false,
       unfurl_media: false,
     });
@@ -175,4 +175,28 @@ export async function sendReviewDm(input: SendReviewDmInput): Promise<SlackSendR
       error: error instanceof Error ? error.message : "Slack send failed.",
     };
   }
+}
+
+function slackToken(): string | null {
+  const token = process.env.SLACK_BOT_TOKEN?.trim();
+  if (!isSlackEnabled() || !token) return null;
+  return token;
+}
+
+export async function sendReviewDm(input: SendReviewDmInput): Promise<SlackSendResult> {
+  const token = slackToken();
+  if (!token) return { ok: false, error: "Slack is not configured." };
+  return postDm(token, input.slackId, buildReviewDm(input));
+}
+
+export async function sendFraudReviewDm(input: {
+  slackId: string;
+  title: string;
+  shopUrl: string;
+}): Promise<SlackSendResult> {
+  const token = slackToken();
+  if (!token) return { ok: false, error: "Slack is not configured." };
+  return postDm(token, input.slackId, {
+    text: escapeMrkdwn(fraudReviewMessage(input.title, input.shopUrl)),
+  });
 }

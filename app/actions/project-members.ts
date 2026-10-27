@@ -8,6 +8,7 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { auditLog } from "@/lib/audit";
 import { hashInviteCode } from "@/lib/invite-code";
 import { ProjectMembershipError, requireProjectOwner } from "@/lib/membership";
+import { awaitingReviewStatuses } from "@/lib/submission-status";
 
 const signInUrl = "/api/auth/signin?callbackUrl=/me";
 
@@ -136,7 +137,11 @@ export async function leaveProjectAction(
   await prisma
     .$transaction(async (tx) => {
       const inFlight = await tx.submission.findFirst({
-        where: { projectId, userId: user.id, status: "SUBMITTED" },
+        where: {
+          projectId,
+          userId: user.id,
+          status: { in: [...awaitingReviewStatuses] },
+        },
         select: { id: true },
       });
       if (inFlight) {
@@ -205,7 +210,11 @@ export async function removeMemberAction(
   if (target.role === "OWNER") return { error: "You can't remove the owner." };
 
   const inFlight = await prisma.submission.findFirst({
-    where: { projectId, userId: targetUserId, status: "SUBMITTED" },
+    where: {
+      projectId,
+      userId: targetUserId,
+      status: { in: [...awaitingReviewStatuses] },
+    },
     select: { id: true },
   });
   if (inFlight) {

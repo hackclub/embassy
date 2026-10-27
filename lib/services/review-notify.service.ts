@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { auditLogSafe } from "@/lib/audit";
 import { createLogger } from "@/lib/logger";
 import { getBaseUrl } from "@/lib/base-url";
-import { isSlackEnabled, sendReviewDm } from "@/lib/slack";
+import { isSlackEnabled, sendFraudReviewDm, sendReviewDm } from "@/lib/slack";
 
 const notifyLog = createLogger({ component: "review-notify" });
 
@@ -91,6 +91,83 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
         err: error instanceof Error ? error.message : String(error),
       },
       "review DM to maker threw",
+    );
+  }
+}
+
+export async function notifyMakerOfFraudReview(submissionId: string): Promise<void> {
+  if (!isSlackEnabled()) return;
+
+  try {
+    const submission = await prisma.submission.findUnique({
+      where: { id: submissionId },
+      select: {
+        id: true,
+        title: true,
+        project: { select: { title: true } },
+        user: {
+          select: {
+            slackId: true,
+            slackUnreachableAt: true,
+            slackUnreachableReason: true,
+          },
+        },
+      },
+    });
+    if (!submission) return;
+
+    const title = submission.project?.title ?? submission.title;
+
+    const slackId = submission.user?.slackId?.trim();
+    if (!slackId) {
+      notifyLog.info(
+        { submissionId },
+        "maker has no linked Slack account; fraud review DM not sent",
+      );
+      return;
+    }
+    if (submission.user?.slackUnreachableAt) {
+      notifyLog.info(
+        {
+          submissionId,
+          reason: submission.user.slackUnreachableReason ?? "unknown",
+        },
+        "maker is unreachable on Slack; fraud review DM not sent",
+      );
+      return;
+    }
+
+    const result = await sendFraudReviewDm({
+      slackId,
+      title,
+      shopUrl: `${getBaseUrl()}/me/shop`,
+    });
+
+    if (result.ok) {
+      notifyLog.info({ submissionId }, "sent fraud review DM to maker");
+      return;
+    }
+
+    notifyLog.error(
+      { submissionId, err: result.error },
+      "fraud review DM to maker failed",
+    );
+    await auditLogSafe({
+      entityType: "Submission",
+      entityId: submission.id,
+      action: "SLACK_FRAUD_REVIEW_DM_FAILED",
+      actor: "system",
+      actorType: "SYSTEM",
+      afterValue: { error: result.error },
+      description: `Fraud review notification DM for submission "${title}" could not be sent: ${result.error}`,
+    });
+  } catch (error) {
+    notifyLog.error(
+      {
+        submissionId,
+        err: error instanceof Error ? error.message : String(error),
+      },
+      "fraud review DM to maker threw",
     );
   }
 }

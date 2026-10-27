@@ -99,30 +99,31 @@ enum ActorType {
 enum SubmissionStatus {
   DRAFT
   SUBMITTED
+  FRAUD_REVIEW
   REJECTED
   ACCEPTED
 }
 
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  displayName   String?
+  id              String                  @id @default(cuid())
+  name            String?
+  displayName     String?
   discoverySource String?
   discoveryDetail String?
-  email         String?   @unique
+  email           String?                 @unique
   hackatimeClaims ProjectHackatimeClaim[]
-  emailVerified DateTime?
-  image         String?
-  slackId       String?   @unique
-  hcaId         String?   @unique
-  role          Role      @default(PARTICIPANT)
+  emailVerified   DateTime?
+  image           String?
+  slackId         String?                 @unique
+  hcaId           String?                 @unique
+  role            Role                    @default(PARTICIPANT)
 
-  slackDmConsent          SlackDmConsent @default(ALLOWED)
-  slackDmConsentAt        DateTime?
-  slackDmConsentSource    String?
-  slackChannelJoinedAt    DateTime?
-  slackUnreachableAt      DateTime?
-  slackUnreachableReason  String?
+  slackDmConsent         SlackDmConsent @default(ALLOWED)
+  slackDmConsentAt       DateTime?
+  slackDmConsentSource   String?
+  slackChannelJoinedAt   DateTime?
+  slackUnreachableAt     DateTime?
+  slackUnreachableReason String?
 
   hackatimeUid            String?   @unique
   hackatimeLinkedAt       DateTime?
@@ -133,17 +134,17 @@ model User {
 
   creditsBalance Int @default(0)
 
-  firstName           String?
-  lastName            String?
-  birthdate           DateTime?
-  addressLine1        String?
-  addressLine2        String?
-  addressCity         String?
-  addressState        String?
-  addressPostal       String?
-  addressCountry      String?
-  verificationStatus  String?
-  yswsEligible        Boolean?
+  firstName          String?
+  lastName           String?
+  birthdate          DateTime?
+  addressLine1       String?
+  addressLine2       String?
+  addressCity        String?
+  addressState       String?
+  addressPostal      String?
+  addressCountry     String?
+  verificationStatus String?
+  yswsEligible       Boolean?
 
   accounts        Account[]
   sessions        Session[]
@@ -160,15 +161,15 @@ model User {
   fulfilledShopOrders ShopOrder[]         @relation("FulfilledShopOrders")
   cancelledShopOrders ShopOrder[]         @relation("CancelledShopOrders")
 
-  submissions    Submission[]
-  votes          Vote[]
-  projects       Project[]
-  flaggedProjects Project[]      @relation("ProjectFlaggedBy")
-  memberProjects   ProjectMember[]
-  journalEntries JournalEntry[]
-  hackatimeDays  HackatimeDay[]
-  slackOutreach  SlackOutreach?
-  createdCampaigns  SlackCampaign[] @relation("SlackCampaignsCreated")
+  submissions        Submission[]
+  votes              Vote[]
+  projects           Project[]
+  flaggedProjects    Project[]               @relation("ProjectFlaggedBy")
+  memberProjects     ProjectMember[]
+  journalEntries     JournalEntry[]
+  hackatimeDays      HackatimeDay[]
+  slackOutreach      SlackOutreach?
+  createdCampaigns   SlackCampaign[]         @relation("SlackCampaignsCreated")
   campaignDeliveries SlackCampaignDelivery[]
   directDms          SlackDirectDm[]
 
@@ -222,12 +223,12 @@ model VerificationToken {
 }
 
 model McpToken {
-  id           String    @id @default(cuid())
-  userId       String
-  name         String
-  tokenHash    String
-  tokenPrefix  String    @unique
-  tokenDisplay String
+  id            String    @id @default(cuid())
+  userId        String
+  name          String
+  tokenHash     String
+  tokenPrefix   String    @unique
+  tokenDisplay  String
   scopes        String[]  @default(["admin:read"])
   audience      String?
   oauthClientId String?
@@ -384,12 +385,12 @@ model PassportOrder {
 
   shopOrderId String?
 
-  recipientName  String?
-  recipientEmail String?
-  recipientToken     String?
-  recipientTokenHash String?   @unique
+  recipientName           String?
+  recipientEmail          String?
+  recipientToken          String?
+  recipientTokenHash      String?   @unique
   recipientTokenExpiresAt DateTime?
-  archivedAt         DateTime?
+  archivedAt              DateTime?
 
   org        Org                 @relation(fields: [orgId], references: [id], onDelete: Cascade)
   ysws       YSWS                @relation(fields: [yswsId], references: [id], onDelete: Cascade)
@@ -526,19 +527,19 @@ model EmailDelivery {
   errorMessage   String?
   createdAt      DateTime  @default(now())
 
+  @@unique([orderId, eventType])
   @@index([recipientEmail])
   @@index([eventType])
   @@index([createdAt])
   @@index([status, createdAt])
-  @@unique([orderId, eventType])
 }
 
 model ProjectMember {
-  id        String             @id @default(cuid())
+  id        String            @id @default(cuid())
   projectId String
   userId    String
-  role      ProjectMemberRole  @default(COLLABORATOR)
-  joinedAt  DateTime           @default(now())
+  role      ProjectMemberRole @default(COLLABORATOR)
+  joinedAt  DateTime          @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -597,18 +598,18 @@ model Submission {
 
   ariApprovedHours Float?
 
-  ariTechnicalFeatures  String?
-  ariHackatimeProjects  String?
+  ariTechnicalFeatures String?
+  ariHackatimeProjects String?
 
-  ariFraudVerdict   String?
+  ariFraudVerdict    String?
   ariFraudTrustScore Float?
-  ariFraudChecks    Json?
-  ariFraudCheckedAt DateTime?
+  ariFraudChecks     Json?
+  ariFraudCheckedAt  DateTime?
 
   unifiedAirtableRecordId String?
   unifiedError            String?
   unifiedSentAt           DateTime?
-  unifiedClaimedAt DateTime?
+  unifiedClaimedAt        DateTime?
 
   reviewer           User?               @relation("ReviewedSubmissions", fields: [reviewedById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
@@ -616,10 +617,10 @@ model Submission {
   hackatimeSourceUid       String?
   hackatimeSourceProjects  String[] @default([])
   hackatimeSourceStartDate String?
-  hackatimeHours Float?
-  journalEvidence Json?
-  creditsAwarded Int?
-  project        Project? @relation(fields: [projectId], references: [id])
+  hackatimeHours           Float?
+  journalEvidence          Json?
+  creditsAwarded           Int?
+  project                  Project? @relation(fields: [projectId], references: [id])
 
   @@index([userId])
   @@index([orgId])
@@ -645,36 +646,36 @@ model Vote {
 }
 
 model Project {
-  id               String  @id @default(cuid())
-  userId           String
-  title            String
-  description      String?
-  githubUrl        String?
-  demoUrl          String?
-  hackatimeProjects String[] @default([])
-  hackatimeClaims  ProjectHackatimeClaim[]
-  unclaimedSeconds Int      @default(0)
-  track           String   @default("software")
-  aiDeclaration    String?
-  thumbnailUrl     String?
+  id                String                  @id @default(cuid())
+  userId            String
+  title             String
+  description       String?
+  githubUrl         String?
+  demoUrl           String?
+  hackatimeProjects String[]                @default([])
+  hackatimeClaims   ProjectHackatimeClaim[]
+  unclaimedSeconds  Int                     @default(0)
+  track             String                  @default("software")
+  aiDeclaration     String?
+  thumbnailUrl      String?
 
   journalSourceUid       String?
   journalSourceProject   String?
   journalSourceStartDate String?
 
-  flaggedAt       DateTime?
-  flaggedReason   String?
-  flaggedById     String?
-  flaggedBy       User?     @relation("ProjectFlaggedBy", fields: [flaggedById], references: [id], onDelete: SetNull)
+  flaggedAt     DateTime?
+  flaggedReason String?
+  flaggedById   String?
+  flaggedBy     User?     @relation("ProjectFlaggedBy", fields: [flaggedById], references: [id], onDelete: SetNull)
 
   doubleDipYsws      String?
   doubleDipMatchedOn String?
   doubleDipCheckedAt DateTime?
 
-  inviteCode        String?   @unique
+  inviteCode          String?   @unique
   inviteCodeRotatedAt DateTime?
 
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   members        ProjectMember[]
   journalEntries JournalEntry[]
 
@@ -711,16 +712,16 @@ model RaffleDraw {
 }
 
 model JournalEntry {
-  id        String   @id @default(cuid())
-  userId    String
-  title     String
-  content   String
-  entryDate DateTime
-  projectId String?
-  imageUrls String[] @default([])
+  id              String   @id @default(cuid())
+  userId          String
+  title           String
+  content         String
+  entryDate       DateTime
+  projectId       String?
+  imageUrls       String[] @default([])
   capturedSeconds Int?
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project         Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -792,21 +793,21 @@ enum ShopOrderStatus {
 }
 
 model ShopOrder {
-  id           String          @id @default(cuid())
-  userId       String
-  itemId       String
-  quantity     Int             @default(1)
-  creditsSpent Int
-  status       ShopOrderStatus @default(PENDING)
-  note         String?
-  fulfillmentNote  String?
-  fulfilledAt      DateTime?
-  fulfilledById    String?
-  cancelledAt      DateTime?
-  cancelledById    String?
-  batchId          String?
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  id              String          @id @default(cuid())
+  userId          String
+  itemId          String
+  quantity        Int             @default(1)
+  creditsSpent    Int
+  status          ShopOrderStatus @default(PENDING)
+  note            String?
+  fulfillmentNote String?
+  fulfilledAt     DateTime?
+  fulfilledById   String?
+  cancelledAt     DateTime?
+  cancelledById   String?
+  batchId         String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
   user               User                @relation("ShopOrders", fields: [userId], references: [id], onDelete: Cascade)
   item               ShopItem            @relation(fields: [itemId], references: [id], onDelete: Restrict)
@@ -858,16 +859,16 @@ model WaitlistSignup {
 }
 
 model SlackOutreach {
-  id            String               @id @default(cuid())
-  userId        String               @unique
+  id            String              @id @default(cuid())
+  userId        String              @unique
   runId         String?
-  clientMsgId   String               @unique @default(uuid())
-  status        SlackOutreachStatus  @default(QUEUED)
-  attempts      Int                  @default(0)
+  clientMsgId   String              @unique @default(uuid())
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
   errorCode     String?
   messageTs     String?
   channelId     String?
-  createdAt     DateTime             @default(now())
+  createdAt     DateTime            @default(now())
   lastAttemptAt DateTime?
   sentAt        DateTime?
 
@@ -879,11 +880,11 @@ model SlackOutreach {
 }
 
 model SlackOutreachRun {
-  id                String                  @id @default(cuid())
+  id                String                 @id @default(cuid())
   startedByUserId   String
-  status            SlackOutreachRunStatus  @default(RUNNING)
+  status            SlackOutreachRunStatus @default(RUNNING)
   cancelRequestedAt DateTime?
-  createdAt         DateTime                @default(now())
+  createdAt         DateTime               @default(now())
   finishedAt        DateTime?
 
   outreaches SlackOutreach[]
@@ -892,38 +893,38 @@ model SlackOutreachRun {
 }
 
 model SlackCampaign {
-  id                String               @id @default(cuid())
+  id                String                 @id @default(cuid())
   name              String
   message           String
   blocks            Json?
-  segment           SlackCampaignSegment @default(ALL)
+  segment           SlackCampaignSegment   @default(ALL)
   segments          SlackCampaignSegment[] @default([ALL])
-  status            SlackCampaignStatus  @default(DRAFT)
+  status            SlackCampaignStatus    @default(DRAFT)
   cancelRequestedAt DateTime?
   createdById       String
-  createdAt         DateTime             @default(now())
+  createdAt         DateTime               @default(now())
   startedAt         DateTime?
   finishedAt        DateTime?
 
-  createdBy  User                   @relation("SlackCampaignsCreated", fields: [createdById], references: [id])
+  createdBy  User                    @relation("SlackCampaignsCreated", fields: [createdById], references: [id])
   deliveries SlackCampaignDelivery[]
 
   @@index([status, createdAt])
 }
 
 model SlackCampaignDelivery {
-  id             String              @id @default(cuid())
-  campaignId     String
-  userId         String
-  status         SlackOutreachStatus @default(QUEUED)
-  attempts       Int                 @default(0)
-  errorCode      String?
-  messageTs      String?
-  channelId      String?
-  skipReason     String?
-  createdAt      DateTime            @default(now())
-  lastAttemptAt  DateTime?
-  sentAt         DateTime?
+  id            String              @id @default(cuid())
+  campaignId    String
+  userId        String
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
+  errorCode     String?
+  messageTs     String?
+  channelId     String?
+  skipReason    String?
+  createdAt     DateTime            @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
 
   campaign SlackCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -976,7 +977,7 @@ model SlackChannelPost {
 }
 
 model StreakCelebration {
-  id        String             @id @default(cuid())
+  id        String              @id @default(cuid())
   userId    String
   day       String
   streak    Int
@@ -985,7 +986,7 @@ model StreakCelebration {
   messageTs String?
   errorCode String?
   sentAt    DateTime?
-  createdAt DateTime           @default(now())
+  createdAt DateTime            @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -994,14 +995,14 @@ model StreakCelebration {
 }
 
 model StreakReminder {
-  id        String             @id @default(cuid())
+  id        String              @id @default(cuid())
   userId    String
   day       String
   status    SlackOutreachStatus @default(QUEUED)
   messageTs String?
   errorCode String?
   sentAt    DateTime?
-  createdAt DateTime           @default(now())
+  createdAt DateTime            @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

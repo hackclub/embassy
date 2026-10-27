@@ -468,6 +468,18 @@ await check("an approval settled by the handler is delivered once and paid once"
   assert.deepEqual(pushes, ["s1"]);
 });
 
+await check("an approval settles a submission admins moved to fraud review", async () => {
+  const row = seed({ status: "FRAUD_REVIEW", ariSubmissionId: ARI_ID });
+  const response = await approved("fraud-review-approval", { approved_hours: 4 });
+
+  assert.equal(response.status, 204);
+  assert.equal(row.status, "ACCEPTED");
+  assert.equal(row.creditsAwarded, 40);
+  assert.equal(balance, 40);
+  assert.deepEqual(auditActions(), ["SUBMISSION_ACCEPTED"]);
+  assert.deepEqual(pushes, ["s1"]);
+});
+
 await check("a delivery for a submission that does not exist is acked and never recorded", async () => {
   const response = await approved("no-such-submission", { approved_hours: 4 }, "missing");
 

@@ -2,6 +2,7 @@
 
 import { prisma } from "../lib/prisma";
 import { getAriClient } from "../lib/ari";
+import { isAwaitingReview } from "../lib/submission-status";
 import { addCredits } from "../lib/services/credits.service";
 import { auditLog } from "../lib/audit";
 import { creditsForHours } from "../lib/helpers";
@@ -67,8 +68,8 @@ const settled = await prisma.$transaction(
     if (submission.creditsAwarded !== null || submission.status === "ACCEPTED") {
       return null;
     }
-    if (submission.status !== "SUBMITTED") {
-      throw new Error(`Submission is ${submission.status}, not SUBMITTED.`);
+    if (!isAwaitingReview(submission.status)) {
+      throw new Error(`Submission is ${submission.status}, not awaiting review.`);
     }
     await assertSubmissionCanBeAwarded(tx, submission);
     const creditedHours = approvedHours ?? 0;

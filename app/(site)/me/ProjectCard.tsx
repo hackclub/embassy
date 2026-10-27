@@ -26,7 +26,12 @@ import type { RepoMeta } from "@/lib/github";
 import type { ProjectTrack } from "@/lib/project-track";
 import { Badge } from "@/components/ui/badge";
 
-export type SubmissionStatus = "DRAFT" | "SUBMITTED" | "ACCEPTED" | "REJECTED";
+export type SubmissionStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "FRAUD_REVIEW"
+  | "ACCEPTED"
+  | "REJECTED";
 
 export type ProjectCardData = {
   id: string;

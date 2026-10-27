@@ -12,6 +12,7 @@ import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
+import { isAwaitingReview } from "@/lib/submission-status";
 import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 import { readBodyWithLimit, BodyTooLargeError } from "@/lib/http";
@@ -163,7 +164,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
             },
           };
         }
-        if (submission.status !== "SUBMITTED") {
+        if (!isAwaitingReview(submission.status)) {
           notApplied(true, "error", "the submission is no longer awaiting review", {
             ...delivered, submissionId: submission.id, status: submission.status,
             creditsAwarded: submission.creditsAwarded,
@@ -314,7 +315,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
       }
       case "review.changes":
       case "review.rejected": {
-        if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) {
+        if (!isAwaitingReview(submission.status) || submission.creditsAwarded !== null) {
           notApplied(false, "warn", "the decision arrived for a row no longer awaiting review", {
             ...delivered, submissionId: submission.id, decision: event.decision,
             status: submission.status, creditsAwarded: submission.creditsAwarded,

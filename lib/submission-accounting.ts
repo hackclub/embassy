@@ -2,6 +2,7 @@ import type { Prisma, Submission } from "@/generated/prisma/client";
 import { MAX_PENDING_SUBMISSIONS_PER_USER } from "@/lib/constants";
 import { auditLog } from "@/lib/audit";
 import type { CreditActor } from "@/lib/services/credits.service";
+import { awaitingReviewStatuses } from "@/lib/submission-status";
 
 export const ARI_ACTOR: CreditActor = { id: "ari", actorType: "SYSTEM" };
 
@@ -104,7 +105,7 @@ export async function assertSubmissionCanBeCreated(
         : "This project is already under review.",
     );
   const pendingCount = await tx.submission.count({
-    where: { userId, status: "SUBMITTED" },
+    where: { userId, status: { in: [...awaitingReviewStatuses] } },
   });
   if (pendingCount >= MAX_PENDING_SUBMISSIONS_PER_USER) {
     throw new SubmissionAccountingError(

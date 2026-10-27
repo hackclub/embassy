@@ -14,11 +14,16 @@ import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { sendSubmissionToAri } from "@/lib/ari";
 import { isUnifiedEnabled, pushFinalSubmission } from "@/lib/unified";
 import { findDoubleDip } from "@/lib/double-dip";
+import { getBaseUrl } from "@/lib/base-url";
+import { fraudReviewMessage } from "@/lib/fraud-review";
 import {
   isAdminSettableStatus,
   reviewReasonSchema,
 } from "@/lib/services/admin-attention";
-import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
+import {
+  notifyMakerOfFraudReview,
+  notifyMakerOfReview,
+} from "@/lib/services/review-notify.service";
 import type { AdminFormState } from "./admin";
 
 async function requireAdmin() {
@@ -379,6 +384,78 @@ export async function setSubmissionStatusAction(
   // best-effort DM; a Slack outage must not fail the committed override.
   await notifyMakerOfReview(existing.id);
   return { ok: `"${existing.title}" is now ${parsed.data.status}.` };
+}
+
+const fraudReviewSchema = z.object({ submissionId: z.string().min(1) });
+
+export async function markFraudReviewAction(
+  _prev: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  let actor;
+  try {
+    actor = await requireAdmin();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Not allowed." };
+  }
+  const parsed = fraudReviewSchema.safeParse({
+    submissionId: formData.get("submissionId"),
+  });
+  if (!parsed.success) return { error: "Invalid submission." };
+
+  const existing = await prisma.submission.findUnique({
+    where: { id: parsed.data.submissionId },
+    select: {
+      id: true,
+      status: true,
+      title: true,
+      creditsAwarded: true,
+      projectId: true,
+      project: { select: { title: true } },
+    },
+  });
+  if (!existing) return { error: "That submission no longer exists." };
+  if (existing.status === "FRAUD_REVIEW") {
+    return { error: "That submission is already in fraud review." };
+  }
+  if (existing.status !== "SUBMITTED" || existing.creditsAwarded !== null) {
+    return {
+      error: `Only a submission awaiting review can move to fraud review. This one is ${existing.status}.`,
+    };
+  }
+
+  const title = existing.project?.title ?? existing.title;
+  const message = fraudReviewMessage(title, `${getBaseUrl()}/me/shop`);
+
+  await prisma.submission.update({
+    where: { id: existing.id },
+    data: {
+      status: "FRAUD_REVIEW",
+      reviewedAt: new Date(),
+      reviewedById: actor.id,
+      reviewReason: message,
+    },
+  });
+
+  await auditLog({
+    entityType: "Submission",
+    entityId: existing.id,
+    action: "SUBMISSION_FRAUD_REVIEW",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { status: existing.status },
+    afterValue: { status: "FRAUD_REVIEW" },
+    description: `Moved submission "${title}" to fraud review: ${existing.status} → FRAUD_REVIEW`,
+  });
+
+  revalidatePath("/admin/projects");
+  if (existing.projectId)
+    revalidatePath(`/admin/projects/${existing.projectId}`);
+  revalidatePath("/me");
+  await notifyMakerOfFraudReview(existing.id);
+  return {
+    ok: `"${title}" is in fraud review. The message is on the maker's dashboard too.`,
+  };
 }
 
 export async function recheckDoubleDipAction(

@@ -6,6 +6,7 @@ import { hasPIIAccess } from "@/lib/org";
 import {
   deflationAttention,
   eligibilityAttention,
+  submissionStatusLabel,
   unifiedAttention,
 } from "@/lib/services/admin-attention";
 import type { AriStoredFraudCheck } from "@/lib/ari-review-fields";
@@ -261,7 +262,7 @@ export default async function AdminProjectDetailPage({
                   {project.submissions.map((s) => (
                     <li key={s.id} className="py-3 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">{s.status}</span>
+                        <span className="font-semibold">{submissionStatusLabel(s.status)}</span>
                         {s.userId && (
                           <span className="text-muted-foreground">
                             by {memberName.get(s.userId) ?? "unknown"}

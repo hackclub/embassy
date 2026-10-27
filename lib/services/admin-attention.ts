@@ -72,6 +72,10 @@ export function isAdminSettableStatus(
   return (ADMIN_SETTABLE_STATUSES as readonly string[]).includes(status);
 }
 
+export function submissionStatusLabel(status: string): string {
+  return status === "FRAUD_REVIEW" ? "Fraud review" : status;
+}
+
 const HOURS_EPSILON = 0.05;
 
 export function eligibilityAttention(eligible: boolean | null | undefined): Attention | null {
