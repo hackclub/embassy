@@ -4,7 +4,6 @@ import { auth } from "@/auth";
 import { isAuthBypassEnabled } from "@/lib/bypass";
 import { contentSecurityPolicy } from "@/lib/security-headers";
 import { imagePublicBase } from "@/lib/r2-public-url";
-
 const PUBLIC_PATHS = [
   "/api/auth",
   "/api/logout",
@@ -33,13 +32,16 @@ const PUBLIC_PATHS = [
   "/sitemap.xml",
 ];
 
-const STATIC_ASSET_PATTERN = /\.(png|jpe?g|gif|svg|ico|webp|avif|css|js|map|txt|xml|json|woff2?|otf|ttf|eot)$/i;
+const STATIC_ASSET_PATTERN =
+  /\.(png|jpe?g|gif|svg|ico|webp|avif|css|js|map|txt|xml|json|woff2?|otf|ttf|eot)$/i;
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
-  if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+  if (
+    PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))
+  ) {
     return true;
   }
   if (pathname.startsWith("/api/")) return false;
@@ -48,12 +50,17 @@ function isPublicPath(pathname: string): boolean {
 
 export async function proxy(request: NextRequest) {
   const inbound = request.headers.get("x-request-id");
-  const requestId = inbound && REQUEST_ID_PATTERN.test(inbound) ? inbound : crypto.randomUUID();
+  const requestId =
+    inbound && REQUEST_ID_PATTERN.test(inbound) ? inbound : crypto.randomUUID();
   const nonce = crypto.randomUUID();
-  const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", {
-    imageUrl: imagePublicBase() ?? undefined,
-    sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  });
+  const csp = contentSecurityPolicy(
+    nonce,
+    process.env.NODE_ENV === "development",
+    {
+      imageUrl: imagePublicBase() ?? undefined,
+      sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    },
+  );
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);

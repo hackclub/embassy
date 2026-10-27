@@ -58,11 +58,11 @@ function Row({
           {hoursLabel(entry.totalSeconds)} logged
         </p>
       </div>
-      <div className="shrink-0 text-right">
-        <span className="font-inconsolata text-lg font-bold tabular-nums text-govuk-black">
+      <div className="flex shrink-0 items-baseline justify-end gap-1 font-inconsolata tabular-nums">
+        <span className="text-lg font-bold text-govuk-black">
           {entry.current}
         </span>
-        <span className="ml-1 font-inconsolata text-[11px] text-govuk-text-muted">
+        <span className="w-8 text-left text-[11px] text-govuk-text-muted">
           {entry.current === 1 ? "day" : "days"}
         </span>
       </div>
@@ -148,11 +148,6 @@ export default async function LeaderboardPage() {
           ))}
         </ol>
       )}
-
-      <p className="mb-10 max-w-prose font-inconsolata text-xs text-govuk-text-muted">
-        Only live streaks are ranked. Miss a UTC day and you drop off the board
-        until you start a new one. Refreshes every five minutes.
-      </p>
     </>
   );
 }
