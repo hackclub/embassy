@@ -496,6 +496,21 @@ describe("fetchClaimedDaySecondsCached", () => {
     }) as unknown as typeof fetch;
   }
 
+  it("asks for the whole day, because a midnight end reads every project as zero", async () => {
+    respondWith({
+      projects: [{ name: "MyApp", total_seconds: 600, archived: false }],
+    });
+    await fetchClaimedDaySecondsCached(
+      "token",
+      "window-user-cached",
+      ["myapp"],
+      "2026-10-06",
+    );
+    const url = new URL(seenUrl);
+    expect(url.searchParams.get("start_date")).toBe("2026-10-06");
+    expect(url.searchParams.get("end_date")).toBe("2026-10-06T23:59:59Z");
+  });
+
   it("serves fresh reads and re-reads once the ttl elapses", async () => {
     const calls = { count: 0 };
     respondWithProjects(calls);

@@ -274,6 +274,12 @@ function rowSeconds(row: HackatimeProjectRow): number | null {
   return 0;
 }
 
+// hackatime parses both bounds as midnight, so passing the same day twice asks
+// for an empty window and every project comes back at zero seconds.
+function dayWindowParams(date: string): Record<string, string> {
+  return { start_date: date, end_date: `${date}T23:59:59Z` };
+}
+
 async function fetchProjectRows(
   token: string,
   params: Record<string, string>,
@@ -365,14 +371,13 @@ export async function fetchClaimedDaySecondsCached(
     return seconds !== null ? seconds : (cached?.value ?? null);
   }
 
-  const read = fetchProjectRows(token, {
-    start_date: date,
-    end_date: date,
-  }).then((result): number | null => {
-    if (result.status === 401 || result.status === 403) return null;
-    if (!result.ok || result.rows === null) return null;
-    return sumClaimedSeconds(result.rows, claimedNames);
-  });
+  const read = fetchProjectRows(token, dayWindowParams(date)).then(
+    (result): number | null => {
+      if (result.status === 401 || result.status === 403) return null;
+      if (!result.ok || result.rows === null) return null;
+      return sumClaimedSeconds(result.rows, claimedNames);
+    },
+  );
   claimedSecondsInFlight.set(key, read);
   try {
     const seconds = await read;
@@ -395,10 +400,7 @@ export async function fetchClaimedDaySeconds(
     .map((name) => name.trim().toLowerCase())
     .filter(Boolean);
   if (wanted.length === 0) return 0;
-  const read = await fetchProjectRows(token, {
-    start_date: date,
-    end_date: date,
-  });
+  const read = await fetchProjectRows(token, dayWindowParams(date));
   if (read.status === 401 || read.status === 403) return null;
   if (!read.ok || read.rows === null) return null;
   return sumClaimedSeconds(read.rows, claimedNames);

@@ -75,7 +75,7 @@ async function claimNamesForUser(userId: string): Promise<string[]> {
 
 export async function syncUserHackatimeDays(
   userId: string,
-  options: { since: string; now?: Date },
+  options: { since: string; now?: Date; refreshAllDays?: boolean },
 ): Promise<{ fetched: number; failed: number; skipped: boolean }> {
   const linked = await getLinkedAccount(userId);
   if (!linked) return { fetched: 0, failed: 0, skipped: true };
@@ -94,7 +94,9 @@ export async function syncUserHackatimeDays(
       .filter((row) => row.hackatimeUid === linked.hackatimeUid)
       .map((row) => row.day),
   );
-  const refresh = new Set(days.slice(-2));
+  const refresh = options.refreshAllDays
+    ? new Set(days)
+    : new Set(days.slice(-2));
   const wanted = days.filter((day) => !have.has(day) || refresh.has(day));
 
   let fetched = 0;
@@ -105,8 +107,17 @@ export async function syncUserHackatimeDays(
       day,
     );
     if (seconds === null) return { fetched, failed: 1, skipped: false };
+    // a broken hackatime window once zeroed every streak in a single run
     await query(
-      `INSERT INTO "HackatimeDay" ("id", "userId", "hackatimeUid", "day", "seconds") VALUES ($1, $2, $3, $4, $5) ON CONFLICT ("userId", "day") DO UPDATE SET "hackatimeUid" = $3, "seconds" = $5`,
+      `INSERT INTO "HackatimeDay" ("id", "userId", "hackatimeUid", "day", "seconds")
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT ("userId", "day") DO UPDATE SET
+         "hackatimeUid" = EXCLUDED."hackatimeUid",
+         "seconds" = CASE
+           WHEN EXCLUDED."hackatimeUid" = "HackatimeDay"."hackatimeUid" AND EXCLUDED."seconds" = 0
+             THEN "HackatimeDay"."seconds"
+           ELSE EXCLUDED."seconds"
+         END`,
       [randomUUID(), userId, linked.hackatimeUid, day, seconds],
     );
     fetched++;
@@ -115,7 +126,12 @@ export async function syncUserHackatimeDays(
 }
 
 export async function syncHackatimeDays(
-  options: { since?: string; now?: Date; concurrency?: number } = {},
+  options: {
+    since?: string;
+    now?: Date;
+    concurrency?: number;
+    refreshAllDays?: boolean;
+  } = {},
 ): Promise<HackatimeDaySyncResult> {
   const since = options.since ?? YSWS_START_DATE;
   const now = options.now ?? new Date();
@@ -132,7 +148,11 @@ export async function syncHackatimeDays(
       users,
       options.concurrency ?? 4,
       async (user) => {
-        const result = await syncUserHackatimeDays(user.id, { since, now });
+        const result = await syncUserHackatimeDays(user.id, {
+          since,
+          now,
+          refreshAllDays: options.refreshAllDays,
+        });
         fetched += result.fetched;
         failed += result.failed;
         if (result.skipped) skipped++;

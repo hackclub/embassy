@@ -7,8 +7,9 @@ const sinceArg = process.argv.find((arg) => arg.startsWith("--since="));
 const concurrencyArg = process.argv.find((arg) => arg.startsWith("--concurrency="));
 const since = sinceArg?.slice("--since=".length) || YSWS_START_DATE;
 const concurrency = Number(concurrencyArg?.slice("--concurrency=".length)) || 4;
+const refreshAllDays = process.argv.includes("--force");
 
-const result = await syncHackatimeDays({ since, concurrency });
+const result = await syncHackatimeDays({ since, concurrency, refreshAllDays });
 
 console.log(
   `hackatime days: ${result.users} linked users, ${result.fetched} days refreshed, ` +
