@@ -27,6 +27,7 @@ const KNOWN_PUBLIC: Record<string, string> = {
     "Slack signs every request with SLACK_SIGNING_SECRET; lib/slack-interactivity.ts verifies the HMAC and rejects timestamps older than five minutes before any work runs",
   "slack/consent":
     "verified by a signed, single-use consent token; lib/slack-consent-token.ts uses timingSafeEqual to compare the HMAC, and the route also confirms the user exists in the database before writing consent",
+  mcp: "bearer personal access token verified by lib/mcp/auth.ts (argon2 hash, revocation, expiry and role checks). It cannot use the session cookie because MCP clients are not browsers; every request re-checks the admin role and is rate-limited per token.",
 };
 
 const AVATAR_ROUTE = "avatar/[userId]/[rev]";

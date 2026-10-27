@@ -29,6 +29,7 @@
     "@fontsource/open-runde": "^5.3.0",
     "@fontsource/silkscreen": "^5.3.0",
     "@hackclub/ari": "^0.1.1",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",

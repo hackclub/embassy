@@ -1,0 +1,157 @@
+import type { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import type { ShopItem } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import { RATE_LIMITS, rateLimitIdentifier } from "@/lib/rate-limit";
+import {
+  createShopItem,
+  deleteShopItem,
+  setShopItemActive,
+  ShopAdminError,
+  updateShopItem,
+} from "@/lib/services/shop-admin.service";
+import type { ShopAdminActor } from "@/lib/services/shop-admin.service";
+import { iso, requireMcpScope, toolResult } from "./shared";
+import type { McpActor } from "./shared";
+
+const optionalItemFields = {
+  description: z.string().nullable().optional(),
+  imageUrl: z.string().nullable().optional(),
+  category: z.string().nullable().optional(),
+  stock: z.int().min(-1).nullable().optional(),
+  maxPerUser: z.int().min(-1).optional(),
+  isActive: z.boolean().optional(),
+};
+
+const createItemSchema = z.object({
+  name: z.string(),
+  price: z.int().min(0),
+  ...optionalItemFields,
+});
+
+const updateItemSchema = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  price: z.int().min(0).optional(),
+  ...optionalItemFields,
+});
+
+function serializeItem(item: ShopItem) {
+  return {
+    id: item.id,
+    name: item.name,
+    description: item.description,
+    imageUrl: item.imageUrl,
+    price: item.price,
+    category: item.category,
+    stock: item.stock,
+    maxPerUser: item.maxPerUser,
+    isActive: item.isActive,
+    createdAt: iso(item.createdAt),
+    updatedAt: iso(item.updatedAt),
+  };
+}
+
+function toShopActor(actor: McpActor): ShopAdminActor {
+  return { id: actor.userId, role: actor.role };
+}
+
+async function assertWriteAllowed(tokenId: string): Promise<void> {
+  const result = await rateLimitIdentifier(tokenId, RATE_LIMITS.mcpWrite);
+  if (!result.allowed) throw new Error("Write rate limit exceeded. Try again shortly.");
+}
+
+function rethrowExpected(err: unknown): never {
+  if (err instanceof ShopAdminError) throw new Error(err.message);
+  throw err;
+}
+
+export function registerWriteTools(server: McpServer, actor: McpActor): void {
+  requireMcpScope(actor, "admin:write");
+  const shopActor = toShopActor(actor);
+
+  server.registerTool(
+    "create_shop_item",
+    {
+      description: "Create a shop item in the credits shop.",
+      inputSchema: createItemSchema,
+    },
+    async (args) => {
+      await assertWriteAllowed(actor.tokenId);
+      try {
+        const item = await createShopItem(shopActor, {
+          ...args,
+          stock: args.stock ?? null,
+          maxPerUser: args.maxPerUser ?? -1,
+          isActive: args.isActive ?? true,
+        });
+        return toolResult({ item: serializeItem(item) });
+      } catch (err) {
+        rethrowExpected(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_shop_item",
+    {
+      description: "Update fields on an existing shop item. Only the fields provided are changed.",
+      inputSchema: updateItemSchema,
+    },
+    async ({ id, ...patch }) => {
+      await assertWriteAllowed(actor.tokenId);
+      if (Object.keys(patch).length === 0) {
+        throw new Error("Provide at least one field to update.");
+      }
+      try {
+        const item = await updateShopItem(shopActor, id, patch);
+        return toolResult({ item: serializeItem(item) });
+      } catch (err) {
+        rethrowExpected(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "set_shop_item_active",
+    {
+      description:
+        "Show or hide a shop item. Does nothing when it already has the requested state.",
+      inputSchema: z.object({ id: z.string(), isActive: z.boolean() }),
+    },
+    async ({ id, isActive }) => {
+      await assertWriteAllowed(actor.tokenId);
+      try {
+        const current = await prisma.shopItem.findUnique({
+          where: { id },
+          select: { name: true, isActive: true },
+        });
+        if (!current) throw new Error("That item no longer exists.");
+        if (current.isActive === isActive) {
+          return toolResult({ changed: false, id, name: current.name, isActive: current.isActive });
+        }
+        const toggled = await setShopItemActive(shopActor, id);
+        return toolResult({ changed: true, id, name: toggled.name, isActive: toggled.isActive });
+      } catch (err) {
+        rethrowExpected(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_shop_item",
+    {
+      description: "Delete a shop item. Superadmin only, and refused while orders reference it.",
+      inputSchema: z.object({ id: z.string() }),
+    },
+    async ({ id }) => {
+      await assertWriteAllowed(actor.tokenId);
+      try {
+        const deleted = await deleteShopItem(shopActor, id);
+        return toolResult({ deleted: true, id, name: deleted.name });
+      } catch (err) {
+        rethrowExpected(err);
+      }
+    },
+  );
+}

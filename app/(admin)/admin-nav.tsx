@@ -13,6 +13,7 @@ import {
   MegaphoneIcon,
   PackageIcon,
   FolderKanbanIcon,
+  PlugIcon,
   StoreIcon,
   TrophyIcon,
   UsersIcon,
@@ -65,6 +66,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   { href: "/admin/activity", label: "Activity", icon: HistoryIcon },
   { href: "/admin/sessions", label: "Sessions", icon: KeyRoundIcon },
+  { href: "/admin/mcp", label: "MCP", icon: PlugIcon },
 ];
 
 const QUICK_ACTIONS: NavItem[] = [

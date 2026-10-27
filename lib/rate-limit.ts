@@ -174,4 +174,6 @@ export const RATE_LIMITS = {
   shopBuy: { windowMs: 60 * 60 * 1000, maxRequests: 20, keyPrefix: "shop-buy" },
   adminWrite: { windowMs: 60 * 60 * 1000, maxRequests: 60, keyPrefix: "admin-write" },
   keyRotation: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "key-rotation" },
+  mcp: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "mcp" },
+  mcpWrite: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "mcp-write" },
 } as const;

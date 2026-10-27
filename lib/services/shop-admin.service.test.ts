@@ -1,0 +1,332 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+
+type Row = Record<string, unknown>;
+
+const ranks: Record<string, number> = {
+  PARTICIPANT: 0,
+  ORGANIZER: 1,
+  ADMIN: 2,
+  SUPERADMIN: 3,
+};
+
+mock.module("@/lib/org", () => ({
+  ROLE_RANK: ranks,
+  hasRole: (role: string, minRole: string) => (ranks[role] ?? -1) >= (ranks[minRole] ?? 0),
+}));
+
+const auditLog = mock<(params: unknown) => Promise<undefined>>(
+  async () => undefined,
+);
+mock.module("@/lib/audit", () => ({ auditLog }));
+
+let existingItem: Row | null = null;
+let updateManyCount = 1;
+let deleteError: unknown = null;
+let orderCountQueue: number[] = [0];
+let orderCountIndex = 0;
+
+function nextOrderCount(): number {
+  const index = Math.min(orderCountIndex, orderCountQueue.length - 1);
+  orderCountIndex += 1;
+  return orderCountQueue[index] ?? 0;
+}
+
+const createItem = mock(async (args: { data: Row }) => ({ id: "item-1", ...args.data }));
+const updateItem = mock(async (args: { where: { id: string }; data: Row }) => ({
+  id: args.where.id,
+  ...args.data,
+}));
+const findItem = mock(async (): Promise<Row | null> => existingItem);
+const updateManyItems = mock(async () => ({ count: updateManyCount }));
+const removeItem = mock(async () => {
+  if (deleteError) throw deleteError;
+  return { id: "item-1" };
+});
+const countOrders = mock(async () => nextOrderCount());
+
+mock.module("@/lib/prisma", () => ({
+  prisma: {
+    shopItem: {
+      create: createItem,
+      update: updateItem,
+      findUnique: findItem,
+      updateMany: updateManyItems,
+      delete: removeItem,
+    },
+    shopOrder: { count: countOrders },
+  },
+}));
+
+const service = await import("./shop-admin.service");
+
+const admin = { id: "admin-1", role: "ADMIN" as const };
+const superadmin = { id: "super-1", role: "SUPERADMIN" as const };
+const participant = { id: "user-1", role: "PARTICIPANT" as const };
+
+const storedItem: Row = {
+  id: "item-1",
+  name: "Sticker",
+  description: null,
+  imageUrl: null,
+  price: 10,
+  category: null,
+  stock: null,
+  maxPerUser: -1,
+  isActive: true,
+};
+
+function auditActions(): unknown[] {
+  return auditLog.mock.calls.map(([params]) => (params as { action?: unknown }).action);
+}
+
+beforeEach(() => {
+  auditLog.mockClear();
+  createItem.mockClear();
+  updateItem.mockClear();
+  findItem.mockClear();
+  updateManyItems.mockClear();
+  removeItem.mockClear();
+  countOrders.mockClear();
+
+  existingItem = { ...storedItem };
+  updateManyCount = 1;
+  deleteError = null;
+  orderCountQueue = [0];
+  orderCountIndex = 0;
+});
+
+describe("createShopItem", () => {
+  test("rejects a non-admin before touching the database", async () => {
+    await expect(
+      service.createShopItem(participant, {
+        name: "Sticker",
+        price: 10,
+        stock: null,
+        maxPerUser: -1,
+        isActive: true,
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+
+    expect(createItem).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  test("rejects a negative price", async () => {
+    await expect(
+      service.createShopItem(admin, {
+        name: "Sticker",
+        price: -5,
+        stock: null,
+        maxPerUser: -1,
+        isActive: true,
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+
+    expect(createItem).not.toHaveBeenCalled();
+  });
+
+  test("rejects a name that is too short", async () => {
+    await expect(
+      service.createShopItem(admin, {
+        name: "x",
+        price: 10,
+        stock: null,
+        maxPerUser: -1,
+        isActive: true,
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  test("creates with normalised nulls and defaults, then audits", async () => {
+    await service.createShopItem(admin, {
+      name: "  Sticker  ",
+      price: "10",
+      imageUrl: "",
+      stock: "",
+      maxPerUser: -1,
+      isActive: true,
+    });
+
+    expect(createItem).toHaveBeenCalledWith({
+      data: {
+        name: "Sticker",
+        description: null,
+        imageUrl: null,
+        price: 10,
+        category: null,
+        stock: null,
+        maxPerUser: -1,
+        isActive: true,
+      },
+    });
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: "ShopItem",
+        entityId: "item-1",
+        action: "SHOP_ITEM_CREATED",
+        actor: "admin-1",
+        actorType: "ADMIN",
+        afterValue: expect.objectContaining({ name: "Sticker", price: 10 }),
+      }),
+    );
+    expect(auditActions()).toEqual(["SHOP_ITEM_CREATED"]);
+  });
+});
+
+describe("updateShopItem", () => {
+  test("rejects an item that no longer exists", async () => {
+    existingItem = null;
+
+    await expect(service.updateShopItem(admin, "item-1", { price: 25 })).rejects.toMatchObject({
+      code: "not_found",
+    });
+
+    expect(updateItem).not.toHaveBeenCalled();
+  });
+
+  test("rejects a non-admin", async () => {
+    await expect(
+      service.updateShopItem(participant, "item-1", { price: 25 }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+
+    expect(updateItem).not.toHaveBeenCalled();
+  });
+
+  test("updates only the price", async () => {
+    await service.updateShopItem(admin, "item-1", { price: 25 });
+
+    const args = updateItem.mock.calls[0]?.[0] as { where: { id: string }; data: Row };
+    expect(args.where).toEqual({ id: "item-1" });
+    expect(args.data).toEqual({ price: 25 });
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: "ShopItem",
+        entityId: "item-1",
+        action: "SHOP_ITEM_UPDATED",
+        actor: "admin-1",
+        actorType: "ADMIN",
+        afterValue: expect.objectContaining({ name: "Sticker", price: 25 }),
+      }),
+    );
+    expect(auditActions()).toEqual(["SHOP_ITEM_UPDATED"]);
+  });
+
+  test("renames the item without touching the other fields", async () => {
+    await service.updateShopItem(admin, "item-1", { name: "Mug" });
+
+    const args = updateItem.mock.calls[0]?.[0] as { data: Row };
+    expect(args.data).toEqual({ name: "Mug" });
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        afterValue: expect.objectContaining({ name: "Mug", price: 10 }),
+      }),
+    );
+  });
+});
+
+describe("setShopItemActive", () => {
+  test("flips an active item to hidden and audits", async () => {
+    const result = await service.setShopItemActive(admin, "item-1");
+
+    expect(result).toEqual({ name: "Sticker", isActive: false });
+    expect(updateManyItems).toHaveBeenCalledWith({
+      where: { id: "item-1", isActive: true },
+      data: { isActive: false },
+    });
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "SHOP_ITEM_VISIBILITY_CHANGED",
+        beforeValue: { isActive: true },
+        afterValue: { isActive: false },
+      }),
+    );
+  });
+
+  test("flips a hidden item back to visible", async () => {
+    existingItem = { ...storedItem, isActive: false };
+
+    const result = await service.setShopItemActive(admin, "item-1");
+
+    expect(result).toEqual({ name: "Sticker", isActive: true });
+  });
+
+  test("raises a conflict when the row changed underneath", async () => {
+    updateManyCount = 0;
+
+    await expect(service.setShopItemActive(admin, "item-1")).rejects.toMatchObject({
+      code: "conflict",
+    });
+
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  test("rejects a missing item", async () => {
+    existingItem = null;
+
+    await expect(service.setShopItemActive(admin, "item-1")).rejects.toMatchObject({
+      code: "not_found",
+    });
+
+    expect(updateManyItems).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteShopItem", () => {
+  test("rejects a plain admin", async () => {
+    await expect(service.deleteShopItem(admin, "item-1")).rejects.toMatchObject({
+      code: "forbidden",
+    });
+
+    expect(findItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+  });
+
+  test("refuses to delete an item with orders and audits the refusal", async () => {
+    orderCountQueue = [2];
+
+    await expect(service.deleteShopItem(superadmin, "item-1")).rejects.toMatchObject({
+      code: "has_orders",
+    });
+
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "SHOP_ITEM_DELETE_REFUSED",
+        actor: "super-1",
+        afterValue: { orderCount: 2 },
+      }),
+    );
+    expect(auditActions()).toEqual(["SHOP_ITEM_DELETE_REFUSED"]);
+  });
+
+  test("lets a superadmin delete an unreferenced item", async () => {
+    const result = await service.deleteShopItem(superadmin, "item-1");
+
+    expect(result).toEqual({ name: "Sticker" });
+    expect(removeItem).toHaveBeenCalledWith({ where: { id: "item-1" } });
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "SHOP_ITEM_DELETED",
+        actor: "super-1",
+        actorType: "ADMIN",
+      }),
+    );
+  });
+
+  test("maps a foreign key violation to has_orders", async () => {
+    orderCountQueue = [0, 1];
+    deleteError = { code: "P2003" };
+
+    await expect(service.deleteShopItem(superadmin, "item-1")).rejects.toMatchObject({
+      code: "has_orders",
+    });
+
+    expect(removeItem).toHaveBeenCalled();
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "SHOP_ITEM_DELETE_REFUSED",
+        afterValue: { orderCount: 1 },
+      }),
+    );
+  });
+});
