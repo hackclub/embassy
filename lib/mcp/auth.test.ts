@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { authenticateMcpRequest, type McpAuthDeps } from "./auth";
+import { mcpResourceUrl, protectedResourceMetadataUrl } from "./oauth/config";
 
 type Row = Record<string, unknown>;
 type TokenRecord = Awaited<ReturnType<McpAuthDeps["findTokenByPrefix"]>>;
@@ -38,6 +39,7 @@ function baseRecord(overrides: Row = {}): Row {
     tokenHash: "digest",
     tokenPrefix: validToken.slice(0, 12),
     scopes: ["admin:read", "admin:write"],
+    audience: null,
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
     lastUsedAt: null,
     revokedAt: null,
@@ -46,12 +48,15 @@ function baseRecord(overrides: Row = {}): Row {
   };
 }
 
-function expectChallenge(result: unknown, status: number): Response {
+function expectChallenge(result: unknown, status: 401 | 403): Response {
   expect(result).toBeInstanceOf(Response);
   const response = result as Response;
   expect(response.status).toBe(status);
+  const challenge = `Bearer realm="embassy-mcp", resource_metadata="${protectedResourceMetadataUrl()}"`;
   expect(response.headers.get("WWW-Authenticate")).toBe(
-    'Bearer realm="embassy-mcp"',
+    status === 403
+      ? `${challenge}, error="insufficient_scope", scope="admin:read admin:write"`
+      : challenge,
   );
   return response;
 }
@@ -149,6 +154,32 @@ describe("authenticateMcpRequest", () => {
     expect(touchToken).not.toHaveBeenCalled();
   });
 
+  test("rejects a token issued for another resource", async () => {
+    record = baseRecord({ audience: "https://evil.example/api" });
+
+    const result = await authenticateMcpRequest(
+      requestWith(`Bearer ${validToken}`),
+      deps,
+    );
+
+    const response = expectChallenge(result, 401);
+    expect(await response.json()).toEqual({
+      error: "This token was issued for another resource.",
+    });
+    expect(touchToken).not.toHaveBeenCalled();
+  });
+
+  test("accepts a token issued for the MCP resource", async () => {
+    record = baseRecord({ audience: mcpResourceUrl() });
+
+    const result = await authenticateMcpRequest(
+      requestWith(`Bearer ${validToken}`),
+      deps,
+    );
+
+    expect(result).not.toBeInstanceOf(Response);
+  });
+
   test("rejects a participant token with 403", async () => {
     record = baseRecord({ user: { id: "user-1", role: "PARTICIPANT" } });
 
@@ -165,7 +196,9 @@ describe("authenticateMcpRequest", () => {
   });
 
   test("returns an actor for a valid admin token and touches lastUsedAt", async () => {
-    record = baseRecord({ scopes: ["admin:read", "admin:write", "shop:write"] });
+    record = baseRecord({
+      scopes: ["admin:read", "admin:write", "shop:write"],
+    });
 
     const result = await authenticateMcpRequest(
       requestWith(`Bearer ${validToken}`),

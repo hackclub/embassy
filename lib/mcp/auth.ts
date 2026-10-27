@@ -1,6 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { hasRole } from "@/lib/org";
 import {
+  isAllowedResource,
+  mcpScopes,
+  protectedResourceMetadataUrl,
+  scopeString,
+} from "./oauth/config";
+import {
   findTokenByPrefix,
   isMcpTokenShaped,
   normaliseScopes,
@@ -17,11 +23,21 @@ export interface McpAuthSuccess {
 }
 
 function challenge(message: string, status: 401 | 403): Response {
+  const parts = [
+    'realm="embassy-mcp"',
+    `resource_metadata="${protectedResourceMetadataUrl()}"`,
+  ];
+  if (status === 403) {
+    parts.push(
+      'error="insufficient_scope"',
+      `scope="${scopeString(mcpScopes)}"`,
+    );
+  }
   return new Response(JSON.stringify({ error: message }), {
     status,
     headers: {
       "Content-Type": "application/json",
-      "WWW-Authenticate": 'Bearer realm="embassy-mcp"',
+      "WWW-Authenticate": `Bearer ${parts.join(", ")}`,
     },
   });
 }
@@ -76,6 +92,9 @@ export async function authenticateMcpRequest(
   if (record.revokedAt) return challenge("This token has been revoked.", 401);
   if (record.expiresAt && record.expiresAt.getTime() <= Date.now()) {
     return challenge("This token has expired.", 401);
+  }
+  if (record.audience && !isAllowedResource(record.audience)) {
+    return challenge("This token was issued for another resource.", 401);
   }
   if (!hasRole(record.user.role, "ADMIN")) {
     return challenge("This token does not belong to an admin.", 403);

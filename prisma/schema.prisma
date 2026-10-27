@@ -172,9 +172,11 @@ model User {
   campaignDeliveries SlackCampaignDelivery[]
   directDms          SlackDirectDm[]
 
-  streakCelebrations StreakCelebration[]
-  streakReminders    StreakReminder[]
-  mcpTokens          McpToken[]
+  streakCelebrations    StreakCelebration[]
+  streakReminders       StreakReminder[]
+  mcpTokens             McpToken[]
+  mcpOAuthCodes         McpOAuthCode[]
+  mcpOAuthRefreshTokens McpOAuthRefreshToken[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -226,14 +228,67 @@ model McpToken {
   tokenHash    String
   tokenPrefix  String    @unique
   tokenDisplay String
-  scopes       String[]  @default(["admin:read"])
-  expiresAt    DateTime?
-  lastUsedAt   DateTime?
-  revokedAt    DateTime?
-  createdAt    DateTime  @default(now())
+  scopes        String[]  @default(["admin:read"])
+  audience      String?
+  oauthClientId String?
+  expiresAt     DateTime?
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  createdAt     DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+  @@index([oauthClientId])
+}
+
+model McpOAuthClient {
+  id           String    @id @default(cuid())
+  clientId     String    @unique
+  name         String
+  redirectUris String[]
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  codes         McpOAuthCode[]
+  refreshTokens McpOAuthRefreshToken[]
+}
+
+model McpOAuthCode {
+  id            String    @id @default(cuid())
+  codeHash      String    @unique
+  clientId      String
+  userId        String
+  redirectUri   String
+  codeChallenge String
+  scopes        String[]  @default(["admin:read"])
+  resource      String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  client McpOAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+}
+
+model McpOAuthRefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  clientId  String
+  userId    String
+  scopes    String[]  @default(["admin:read"])
+  resource  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  client McpOAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
   @@index([userId])
 }
 

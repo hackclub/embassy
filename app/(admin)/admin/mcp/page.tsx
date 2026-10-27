@@ -15,7 +15,7 @@ export default async function AdminMcpPage() {
     <div className="space-y-8">
       <PageHeader
         title="MCP"
-        description="Admin-only personal access tokens for connecting AI tools to the admin console."
+        description="Connect AI tools to the admin console with OAuth. Manual bearer tokens are available as a fallback."
       />
 
       <McpSetupPanel />

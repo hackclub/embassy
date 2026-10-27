@@ -104,13 +104,13 @@ export async function rateLimitIdentifier(
 ): Promise<RateLimitResult> {
   const key = quotaKey(config.keyPrefix, identifier);
   try {
-    return evaluate(
-      await consumeQuota(key, config.windowMs),
-      config,
-    );
+    return evaluate(await consumeQuota(key, config.windowMs), config);
   } catch (e) {
     logger.error(
-      { err: e instanceof Error ? e.message : String(e), keyPrefix: config.keyPrefix },
+      {
+        err: e instanceof Error ? e.message : String(e),
+        keyPrefix: config.keyPrefix,
+      },
       "rate_limit_degraded",
     );
     if (config.failOpen) {
@@ -136,18 +136,22 @@ export async function rateLimit(
   return rateLimitIdentifier(getClientIdentifier(req), config);
 }
 
-export function getRateLimitHeaders(result: RateLimitResult): HeadersInit {
+export function getRateLimitHeaders(
+  result: RateLimitResult,
+): Record<string, string> {
   return {
     "X-RateLimit-Limit": String(result.totalRequests + result.remaining),
     "X-RateLimit-Remaining": String(result.remaining),
     "X-RateLimit-Reset": String(Math.ceil(result.resetTime / 1000)),
-    "Retry-After": result.allowed ? "" : String(Math.ceil((result.resetTime - Date.now()) / 1000)),
+    "Retry-After": result.allowed
+      ? ""
+      : String(Math.ceil((result.resetTime - Date.now()) / 1000)),
   };
 }
 
 export function createRateLimitResponse(
   result: RateLimitResult,
-  message = "Rate limit exceeded"
+  message = "Rate limit exceeded",
 ): Response {
   const headers = getRateLimitHeaders(result);
   return new Response(JSON.stringify({ error: message }), {
@@ -163,17 +167,47 @@ export const RATE_LIMITS = {
   feedback: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "feedback" },
   waitlist: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "waitlist" },
   uploads: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "uploads" },
-  uploadUser: { windowMs: 24 * 60 * 60 * 1000, maxRequests: 20, keyPrefix: "upload-user" },
+  uploadUser: {
+    windowMs: 24 * 60 * 60 * 1000,
+    maxRequests: 20,
+    keyPrefix: "upload-user",
+  },
   images: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "images" },
   avatars: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "avatars" },
-  hackatimeProjects: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "hackatime-projects" },
-  ariWebhook: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "ari-webhook" },
-  feedbackRead: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "feedback-read" },
+  hackatimeProjects: {
+    windowMs: 60 * 1000,
+    maxRequests: 30,
+    keyPrefix: "hackatime-projects",
+  },
+  ariWebhook: {
+    windowMs: 60 * 1000,
+    maxRequests: 120,
+    keyPrefix: "ari-webhook",
+  },
+  feedbackRead: {
+    windowMs: 60 * 1000,
+    maxRequests: 30,
+    keyPrefix: "feedback-read",
+  },
   submit: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "submit" },
   journal: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "journal" },
   shopBuy: { windowMs: 60 * 60 * 1000, maxRequests: 20, keyPrefix: "shop-buy" },
-  adminWrite: { windowMs: 60 * 60 * 1000, maxRequests: 60, keyPrefix: "admin-write" },
-  keyRotation: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "key-rotation" },
+  adminWrite: {
+    windowMs: 60 * 60 * 1000,
+    maxRequests: 60,
+    keyPrefix: "admin-write",
+  },
+  keyRotation: {
+    windowMs: 60 * 60 * 1000,
+    maxRequests: 10,
+    keyPrefix: "key-rotation",
+  },
   mcp: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "mcp" },
   mcpWrite: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "mcp-write" },
+  mcpRegister: {
+    windowMs: 60 * 60 * 1000,
+    maxRequests: 20,
+    keyPrefix: "mcp-register",
+  },
+  mcpToken: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "mcp-token" },
 } as const;

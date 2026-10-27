@@ -7,7 +7,10 @@ import type { McpTokenFormState } from "./actions";
 import Field from "@/components/console/field";
 import FormAlerts from "@/components/console/form-alerts";
 import SelectField from "@/components/console/select-field";
-import { ConfirmDialog, useConfirmGate } from "@/components/console/confirm-action";
+import {
+  ConfirmDialog,
+  useConfirmGate,
+} from "@/components/console/confirm-action";
 import {
   MetaTag,
   StatusPill,
@@ -85,10 +88,11 @@ export default function McpTokenPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle>Mint a token</CardTitle>
+          <CardTitle>Manual bearer tokens</CardTitle>
           <CardDescription>
-            Tokens belong to you. Admins see only their own; superadmins see
-            every token here.
+            OAuth is the normal path. Use a manual token only for clients that
+            cannot complete OAuth. Tokens belong to you; superadmins see every
+            token here.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -219,7 +223,11 @@ function NewTokenCard({ token }: { token: NewToken }) {
             onClick={copy}
             className="sm:w-auto"
           >
-            {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+            {copied ? (
+              <CheckIcon aria-hidden="true" />
+            ) : (
+              <CopyIcon aria-hidden="true" />
+            )}
             {copied ? "Copied" : "Copy"}
           </Button>
         </div>
@@ -229,7 +237,9 @@ function NewTokenCard({ token }: { token: NewToken }) {
             <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Scopes
             </dt>
-            <dd className="mt-1 font-mono text-xs">{token.scopes.join(", ")}</dd>
+            <dd className="mt-1 font-mono text-xs">
+              {token.scopes.join(", ")}
+            </dd>
           </div>
           <div>
             <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">

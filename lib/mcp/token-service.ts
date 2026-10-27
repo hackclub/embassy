@@ -3,6 +3,7 @@ import { auditLog } from "@/lib/audit";
 import { hasRole } from "@/lib/org";
 import type { Role } from "@/generated/prisma/client";
 import { generateMcpToken, normaliseScopes } from "./tokens";
+import { revokeOAuthRefreshTokens } from "./oauth/tokens";
 import type { McpScope } from "./shared";
 
 export interface McpTokenActor {
@@ -91,7 +92,13 @@ export async function revokeMcpToken(
 
   const record = await prisma.mcpToken.findUnique({
     where: { id: tokenId },
-    select: { id: true, userId: true, name: true, revokedAt: true },
+    select: {
+      id: true,
+      userId: true,
+      name: true,
+      revokedAt: true,
+      oauthClientId: true,
+    },
   });
   if (!record) throw new Error("That token no longer exists.");
   if (record.userId !== actor.id && !hasRole(actor.role, "SUPERADMIN")) {
@@ -104,13 +111,21 @@ export async function revokeMcpToken(
     data: { revokedAt: new Date() },
   });
 
+  if (record.oauthClientId) {
+    await revokeOAuthRefreshTokens(record.userId, record.oauthClientId);
+  }
+
   await auditLog({
     entityType: "McpToken",
     entityId: tokenId,
     action: "MCP_TOKEN_REVOKED",
     actor: actor.id,
     actorType: "ADMIN",
-    beforeValue: { name: record.name, userId: record.userId },
+    beforeValue: {
+      name: record.name,
+      userId: record.userId,
+      oauthClientId: record.oauthClientId,
+    },
     description: `Revoked MCP token "${record.name}"`,
   });
 }
@@ -126,6 +141,8 @@ export async function listMcpTokens(actor: McpTokenActor) {
       name: true,
       tokenDisplay: true,
       scopes: true,
+      audience: true,
+      oauthClientId: true,
       expiresAt: true,
       lastUsedAt: true,
       revokedAt: true,

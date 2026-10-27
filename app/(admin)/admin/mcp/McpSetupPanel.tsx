@@ -146,12 +146,12 @@ function subscribeToOrigin() {
   return () => {};
 }
 
-function getEndpointPath() {
-  return `${window.location.origin}/api/mcp`;
+function getOrigin() {
+  return window.location.origin;
 }
 
-function getServerEndpointPath() {
-  return "/api/mcp";
+function getServerOrigin() {
+  return "";
 }
 
 function ToolTable({ tools }: { tools: ToolInfo[] }) {
@@ -182,25 +182,25 @@ function ToolTable({ tools }: { tools: ToolInfo[] }) {
 }
 
 export default function McpSetupPanel() {
-  const endpointPath = useSyncExternalStore(
+  const origin = useSyncExternalStore(
     subscribeToOrigin,
-    getEndpointPath,
-    getServerEndpointPath,
+    getOrigin,
+    getServerOrigin,
   );
   const { copied, copy } = useCopy();
 
-  const authorization = "Authorization: Bearer mcp_YOUR_TOKEN";
-  const claudeCommand = `claude mcp add embassy \\
-  --transport http \\
-  ${endpointPath} \\
-  --header "${authorization}"`;
+  const endpoint = origin ? `${origin}/api/mcp` : "/api/mcp";
+  const discovery = origin
+    ? `${origin}/.well-known/oauth-protected-resource/api/mcp`
+    : "/.well-known/oauth-protected-resource/api/mcp";
+  const issuer = origin || "https://your-embassy-host";
+  const claudeCommand = `claude mcp add embassy --transport http ${endpoint}`;
   const clientConfig = JSON.stringify(
     {
       mcpServers: {
         embassy: {
           type: "http",
-          url: endpointPath,
-          headers: { Authorization: "Bearer mcp_YOUR_TOKEN" },
+          url: endpoint,
         },
       },
     },
@@ -209,50 +209,68 @@ export default function McpSetupPanel() {
   );
   const agentBrief = `You are connected to the Embassy admin MCP.
 
-Endpoint: ${endpointPath}
+Endpoint: ${endpoint}
 Transport: Streamable HTTP
-Header: ${authorization}
+Auth: OAuth with admin:read and admin:write
 
-Start with whoami. Read before you write. A token with admin:write can create,
-update, hide, and delete shop items. Check list_shop_orders before deleting
-anything, and confirm destructive changes with the human first. Report every
-item id and value you change. Never put the token in a URL or commit it.`;
+Start with whoami. Read before you write. The write tools can create, update,
+hide, and delete shop items. Check list_shop_orders before deleting anything,
+and confirm destructive changes with the human first. Report every item id and
+value you change. Never ask the human to paste a bearer token into this chat.`;
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Connect an agent</CardTitle>
+          <CardTitle>Connect an agent with OAuth</CardTitle>
           <CardDescription>
-            Use Streamable HTTP, not SSE. The token is a password: keep it in an
-            environment variable or your client’s secret store.
+            Add the endpoint as a Streamable HTTP server. Your client discovers
+            the OAuth server, opens a browser, and asks you to approve access as
+            an admin. No token to paste.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-1.5">
               <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Endpoint
+                MCP endpoint
               </p>
-              <CodeBlock>{endpointPath}</CodeBlock>
+              <CodeBlock>{endpoint}</CodeBlock>
               <CopyButton
                 label="Copy endpoint"
                 copied={copied === "endpoint"}
-                onCopy={() => copy("endpoint", endpointPath)}
+                onCopy={() => copy("endpoint", endpoint)}
               />
             </div>
             <div className="space-y-1.5">
               <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Authorization header
+                Protected resource metadata
               </p>
-              <CodeBlock>{authorization}</CodeBlock>
+              <CodeBlock>{discovery}</CodeBlock>
               <CopyButton
-                label="Copy header"
-                copied={copied === "authorization"}
-                onCopy={() => copy("authorization", authorization)}
+                label="Copy discovery URL"
+                copied={copied === "discovery"}
+                onCopy={() => copy("discovery", discovery)}
               />
             </div>
           </div>
+
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+            <li>
+              Add the MCP endpoint to your client as a Streamable HTTP server.
+            </li>
+            <li>
+              The client opens a browser and sends you to Hack Club sign-in.
+            </li>
+            <li>
+              Sign in with an admin account and approve the requested
+              permissions.
+            </li>
+            <li>
+              Return to the client. It now has a short-lived access token and a
+              rotating refresh token.
+            </li>
+          </ol>
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -279,6 +297,36 @@ item id and value you change. Never put the token in a URL or commit it.`;
           </div>
 
           <div className="space-y-2">
+            <p className="text-sm font-medium">
+              If your client asks for OAuth settings manually
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">
+                  Authorization server metadata
+                </p>
+                <CodeBlock>
+                  {`${issuer}/.well-known/oauth-authorization-server`}
+                </CodeBlock>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">
+                  Authorization endpoint
+                </p>
+                <CodeBlock>{`${issuer}/oauth/authorize`}</CodeBlock>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">Token endpoint</p>
+                <CodeBlock>{`${issuer}/api/oauth/token`}</CodeBlock>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">Scopes</p>
+                <CodeBlock>admin:read admin:write</CodeBlock>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium">Agent brief</p>
               <CopyButton
@@ -296,8 +344,8 @@ item id and value you change. Never put the token in a URL or commit it.`;
         <CardHeader>
           <CardTitle>Read tools</CardTitle>
           <CardDescription>
-            Available to every token through <code>admin:read</code>. Lists
-            return <code>{"{ items, total, hasMore, limit, offset }"}</code>.
+            Every OAuth grant includes <code>admin:read</code>. Lists return{" "}
+            <code>{"{ items, total, hasMore, limit, offset }"}</code>.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -309,7 +357,7 @@ item id and value you change. Never put the token in a URL or commit it.`;
         <CardHeader>
           <CardTitle>Shop write tools</CardTitle>
           <CardDescription>
-            Only registered when the token has <code>admin:write</code>. Deletes
+            Only registered when the grant has <code>admin:write</code>. Deletes
             are superadmin-only and refuse items that already have orders.
           </CardDescription>
         </CardHeader>

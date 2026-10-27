@@ -27,7 +27,13 @@ const KNOWN_PUBLIC: Record<string, string> = {
     "Slack signs every request with SLACK_SIGNING_SECRET; lib/slack-interactivity.ts verifies the HMAC and rejects timestamps older than five minutes before any work runs",
   "slack/consent":
     "verified by a signed, single-use consent token; lib/slack-consent-token.ts uses timingSafeEqual to compare the HMAC, and the route also confirms the user exists in the database before writing consent",
-  mcp: "bearer personal access token verified by lib/mcp/auth.ts (argon2 hash, revocation, expiry and role checks). It cannot use the session cookie because MCP clients are not browsers; every request re-checks the admin role and is rate-limited per token.",
+  mcp: "OAuth access token or manual bearer token verified by lib/mcp/auth.ts (argon2 hash, audience, revocation, expiry and role checks). It cannot use the session cookie because MCP clients are not browsers; every request re-checks the admin role and is rate-limited per token.",
+  "oauth/register":
+    "dynamic client registration is public by design (RFC 7591), rate-limited, and only stores a name plus exact redirect URIs validated by lib/mcp/oauth/clients.ts; it grants no access without an admin approving the consent screen",
+  "oauth/token":
+    "the token endpoint authenticates the authorization code or rotating refresh token (SHA-256 hash lookup, PKCE, client and resource binding, admin role re-check); public clients have no secret by design",
+  "oauth/revoke":
+    "revocation only accepts a matching client_id and token hash, returns 200 for unknown tokens, and can only revoke the caller's own OAuth tokens",
 };
 
 const AVATAR_ROUTE = "avatar/[userId]/[rev]";
