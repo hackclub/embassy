@@ -24,7 +24,11 @@ export async function GET() {
     }),
   ]);
   if (!linked) {
-    return NextResponse.json({ doneSeconds: 0, journaledToday: false });
+    return NextResponse.json({
+      doneSeconds: 0,
+      journaledToday: false,
+      hasClaims: false,
+    });
   }
 
   const now = new Date();
@@ -38,5 +42,9 @@ export async function GET() {
     return NextResponse.json({ error: "Unavailable" }, { status: 503 });
   }
 
-  return NextResponse.json({ doneSeconds, journaledToday });
+  return NextResponse.json({
+    doneSeconds,
+    journaledToday,
+    hasClaims: names.length > 0,
+  });
 }

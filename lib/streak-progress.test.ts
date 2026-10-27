@@ -1,16 +1,16 @@
 import { describe, expect, it } from "bun:test";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
-import { streakDayView } from "./streak-progress";
+import { streakDayView, streakDaysLabel } from "./streak-progress";
 
-const HOUR = STREAK_DAY_SECONDS;
+const hour = STREAK_DAY_SECONDS;
 
 describe("streak day view", () => {
   it("fills a full hour and never more", () => {
-    expect(streakDayView(HOUR / 2, new Date("2026-03-15T12:00:00Z")).pct).toBe(
+    expect(streakDayView(hour / 2, new Date("2026-03-15T12:00:00Z")).pct).toBe(
       50,
     );
-    expect(streakDayView(HOUR, new Date("2026-03-15T12:00:00Z")).pct).toBe(100);
-    expect(streakDayView(HOUR * 3, new Date("2026-03-15T12:00:00Z")).pct).toBe(
+    expect(streakDayView(hour, new Date("2026-03-15T12:00:00Z")).pct).toBe(100);
+    expect(streakDayView(hour * 3, new Date("2026-03-15T12:00:00Z")).pct).toBe(
       100,
     );
   });
@@ -30,10 +30,10 @@ describe("streak day view", () => {
       streakDayView(45 * 60, new Date("2026-03-15T12:00:00Z")).doneLabel,
     ).toBe("45m");
     expect(
-      streakDayView(HOUR, new Date("2026-03-15T12:00:00Z")).doneLabel,
+      streakDayView(hour, new Date("2026-03-15T12:00:00Z")).doneLabel,
     ).toBe("1h");
     expect(
-      streakDayView(HOUR + 5 * 60, new Date("2026-03-15T12:00:00Z")).doneLabel,
+      streakDayView(hour + 5 * 60, new Date("2026-03-15T12:00:00Z")).doneLabel,
     ).toBe("1h 5m");
   });
 
@@ -56,5 +56,25 @@ describe("streak day view", () => {
     expect(streakDayView(0, new Date("2026-03-16T00:00:01Z")).dateLabel).toBe(
       "Mon 16 Mar",
     );
+  });
+
+  it("ticks the countdown down as the clock advances, without a refetch", () => {
+    const first = streakDayView(0, new Date("2026-03-15T12:00:00Z"));
+    const oneMinuteLater = streakDayView(0, new Date("2026-03-15T12:01:00Z"));
+    expect(first.timeLeftLabel).toBe("12h");
+    expect(oneMinuteLater.timeLeftLabel).toBe("11h 59m");
+  });
+});
+
+describe("streak days label", () => {
+  it("pluralises a single day", () => {
+    expect(streakDaysLabel(0)).toBe("0 days");
+    expect(streakDaysLabel(1)).toBe("1 day");
+    expect(streakDaysLabel(9)).toBe("9 days");
+  });
+
+  it("keeps bad input at zero", () => {
+    expect(streakDaysLabel(Number.NaN)).toBe("0 days");
+    expect(streakDaysLabel(-4)).toBe("0 days");
   });
 });

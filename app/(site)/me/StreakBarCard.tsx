@@ -1,51 +1,123 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BellIcon, BellOffIcon } from "lucide-react";
 import { streakDayView } from "@/lib/streak-progress";
 
 type StreakPollTick = {
   doneSeconds: number;
   journaledToday: boolean;
+  hasClaims: boolean;
 };
 
 type StreakBarInitial = StreakPollTick & {
   remindersEnabled: boolean;
   remindersAvailable: boolean;
+  nowMs: number;
 };
 
-const POLL_INTERVAL_MS = 30_000;
+const pollIntervalMs = 30_000;
+const pollTimeoutMs = 15_000;
+const retryBaseMs = 10_000;
+const retryMaxMs = 120_000;
+const staleAfterFailures = 2;
 
 export default function StreakBarCard({
   initial,
 }: {
   initial: StreakBarInitial;
 }) {
-  const [tick, setTick] = useState<StreakPollTick>(initial);
+  const [tick, setTick] = useState<StreakPollTick>({
+    doneSeconds: initial.doneSeconds,
+    journaledToday: initial.journaledToday,
+    hasClaims: initial.hasClaims,
+  });
   const [remindersEnabled, setRemindersEnabled] = useState(
     initial.remindersEnabled,
   );
   const [saving, setSaving] = useState(false);
+  const [nowMs, setNowMs] = useState(initial.nowMs);
+  const [stale, setStale] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    const refresh = async () => {
-      try {
-        const response = await fetch("/api/me/streak", { cache: "no-store" });
-        if (!response.ok) return;
-        const body = (await response.json()) as StreakPollTick;
-        if (!cancelled && Number.isFinite(body.doneSeconds)) {
-          setTick({
-            doneSeconds: body.doneSeconds,
-            journaledToday: Boolean(body.journaledToday),
-          });
-        }
-      } catch {}
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let stopped = false;
+    let inFlight = false;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let request: AbortController | null = null;
+
+    const schedule = (delayMs: number) => {
+      if (stopped) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        void refresh();
+      }, delayMs);
     };
-    const timer = setInterval(refresh, POLL_INTERVAL_MS);
+
+    const refresh = async () => {
+      if (stopped || inFlight) return;
+      inFlight = true;
+      const controller = new AbortController();
+      request = controller;
+      const timeout = setTimeout(() => controller.abort(), pollTimeoutMs);
+      try {
+        const response = await fetch("/api/me/streak", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`streak poll: ${response.status}`);
+        const body = (await response.json()) as StreakPollTick;
+        if (!Number.isFinite(body.doneSeconds)) {
+          throw new Error("streak poll: no seconds");
+        }
+        if (stopped) return;
+        failures = 0;
+        setStale(false);
+        setTick({
+          doneSeconds: body.doneSeconds,
+          journaledToday: Boolean(body.journaledToday),
+          hasClaims: Boolean(body.hasClaims),
+        });
+        schedule(pollIntervalMs);
+      } catch {
+        failures += 1;
+        if (!stopped && failures >= staleAfterFailures) setStale(true);
+        schedule(Math.min(retryBaseMs * 2 ** (failures - 1), retryMaxMs));
+      } finally {
+        clearTimeout(timeout);
+        request = null;
+        inFlight = false;
+      }
+    };
+
+    const wake = () => {
+      if (stopped) return;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      void refresh();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") wake();
+    };
+
+    void refresh();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", wake);
     return () => {
-      cancelled = true;
-      clearInterval(timer);
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      request?.abort();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", wake);
     };
   }, []);
 
@@ -68,7 +140,10 @@ export default function StreakBarCard({
     }
   };
 
-  const view = streakDayView(tick.doneSeconds, new Date());
+  const view = useMemo(
+    () => streakDayView(tick.doneSeconds, new Date(nowMs)),
+    [tick.doneSeconds, nowMs],
+  );
 
   return (
     <aside
@@ -129,9 +204,22 @@ export default function StreakBarCard({
           of 1h
         </span>
       </div>
-      {!tick.journaledToday && (
+      {!tick.hasClaims && (
+        <p className="mt-1.5 text-right font-inconsolata text-[10px] text-govuk-red">
+          add your hackatime projects to a project so your time counts
+        </p>
+      )}
+      {tick.hasClaims && !tick.journaledToday && (
         <p className="mt-1.5 text-right font-inconsolata text-[10px] text-govuk-black/45">
           journal today to keep the streak
+        </p>
+      )}
+      {stale && (
+        <p
+          role="status"
+          className="mt-1 text-right font-inconsolata text-[10px] text-govuk-red"
+        >
+          not refreshing, retrying
         </p>
       )}
     </aside>

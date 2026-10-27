@@ -6,6 +6,7 @@ import {
 } from "@/lib/services/streak-leaderboard.service";
 import { getLatestPublished } from "@/lib/services/raffle.service";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
+import { streakDaysLabel } from "@/lib/streak-progress";
 import { LEADERBOARD_TAG } from "@/lib/constants";
 import { avatarProxyUrl } from "@/lib/avatar";
 import LeaderboardAvatar from "./LeaderboardAvatar";
@@ -17,9 +18,24 @@ const getCachedLeaderboard = unstable_cache(
   { tags: [LEADERBOARD_TAG], revalidate: 300 },
 );
 
-function Row({ entry }: { entry: StreakLeaderboardEntry }) {
+function hoursLabel(seconds: number): string {
+  const hours = Math.floor((Number.isFinite(seconds) ? seconds : 0) / 3600);
+  return `${hours}h`;
+}
+
+function Row({
+  entry,
+  isYou,
+}: {
+  entry: StreakLeaderboardEntry;
+  isYou: boolean;
+}) {
   return (
-    <li className="flex items-center gap-3 px-1 py-2">
+    <li
+      className={`flex items-center gap-3 rounded-lg px-2 py-2.5 ${
+        isYou ? "bg-govuk-blue/[0.06] ring-1 ring-govuk-blue/25" : ""
+      }`}
+    >
       <span className="w-8 shrink-0 text-center font-inconsolata text-sm tabular-nums text-govuk-text-muted">
         {entry.rank}
       </span>
@@ -27,9 +43,28 @@ function Row({ entry }: { entry: StreakLeaderboardEntry }) {
         name={entry.name}
         src={entry.image ? avatarProxyUrl(entry.userId, entry.image) : null}
       />
-      <span className="min-w-0 flex-1 truncate text-sm font-bold text-govuk-black">
-        {entry.name}
-      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold text-govuk-black">
+          {entry.name}
+          {isYou && (
+            <span className="ml-2 font-inconsolata text-[10px] font-bold uppercase tracking-[0.12em] text-govuk-blue">
+              you
+            </span>
+          )}
+        </p>
+        <p className="mt-0.5 font-inconsolata text-[11px] tabular-nums text-govuk-text-muted">
+          best {streakDaysLabel(entry.longest)} ·{" "}
+          {hoursLabel(entry.totalSeconds)} logged
+        </p>
+      </div>
+      <div className="shrink-0 text-right">
+        <span className="font-inconsolata text-lg font-bold tabular-nums text-govuk-black">
+          {entry.current}
+        </span>
+        <span className="ml-1 font-inconsolata text-[11px] text-govuk-text-muted">
+          {entry.current === 1 ? "day" : "days"}
+        </span>
+      </div>
     </li>
   );
 }
@@ -79,7 +114,7 @@ export default async function LeaderboardPage() {
       {entries.length === 0 ? (
         <div className="mb-6 border-l-4 border-govuk-grey-4 bg-govuk-grey-1 px-4 py-5">
           <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black">
-            Nobody has started a streak yet
+            No live streaks right now
           </p>
           <p className="mt-1 max-w-prose text-sm text-govuk-black">
             A streak is {STREAK_DAY_SECONDS / 3600}h or more across your linked
@@ -97,12 +132,21 @@ export default async function LeaderboardPage() {
           </p>
         </div>
       ) : (
-        <ol role="list" className="mb-10 list-none">
+        <ol role="list" className="mb-3 list-none">
           {entries.map((entry) => (
-            <Row key={entry.userId} entry={entry} />
+            <Row
+              key={entry.userId}
+              entry={entry}
+              isYou={entry.userId === user.id}
+            />
           ))}
         </ol>
       )}
+
+      <p className="mb-10 max-w-prose font-inconsolata text-xs text-govuk-text-muted">
+        Only live streaks are ranked. Miss a UTC day and you drop off the board
+        until you start a new one. Refreshes every five minutes.
+      </p>
     </>
   );
 }

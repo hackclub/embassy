@@ -31,8 +31,10 @@ export default async function StreakBar({ userId }: { userId: string }) {
       initial={{
         doneSeconds,
         journaledToday,
+        hasClaims: names.length > 0,
         remindersEnabled: settings?.streakRemindersEnabled ?? false,
         remindersAvailable: Boolean(settings?.slackId),
+        nowMs: now.getTime(),
       }}
     />
   );

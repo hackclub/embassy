@@ -15,6 +15,11 @@ function formatDuration(totalSeconds: number): string {
   return `${hours}h ${minutes}m`;
 }
 
+export function streakDaysLabel(days: number): string {
+  const wholeDays = Number.isFinite(days) ? Math.max(0, Math.floor(days)) : 0;
+  return `${wholeDays} ${wholeDays === 1 ? "day" : "days"}`;
+}
+
 export function streakDayView(
   doneSeconds: number,
   now: Date,
