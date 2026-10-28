@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { callSlack } from "@/lib/slack-api";
 import { createSlackTools } from "@/lib/slack-ai-tools";
 import { createEmbassyTools } from "@/lib/slack-ai-embassy";
+import { toSlackMarkdown } from "@/lib/slack-markdown";
 
 const slackAiLog = createLogger({ component: "slack-ai" });
 
@@ -181,6 +182,8 @@ export function slackAiSystemPrompt(): string {
     "- Prefer slack_channel_stats when the question is about numbers.",
     "- If a tool returns an error, explain it briefly instead of retrying the same call.",
     "- Write the answer in Slack mrkdwn, under 2500 characters.",
+    "- Slack mrkdwn uses *single asterisks* for bold, not **double**.",
+    "- Reply in the same language the question was asked in.",
     `- Today is ${today}.`,
   ].join("\n");
 }
@@ -223,7 +226,7 @@ export interface SlackAiDeps {
 }
 
 function tidyAnswer(raw: string): string {
-  const text = raw.trim();
+  const text = toSlackMarkdown(raw.trim());
   return text.length > maxReplyChars
     ? `${text.slice(0, maxReplyChars - 1)}…`
     : text;
