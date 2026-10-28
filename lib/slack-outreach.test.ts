@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 
 const realSlackApi = await import("@/lib/slack-api");
+// bun keeps a mocked module registered after mock.restore(); ?real loads a clean copy
 const slackApiWithQuery: string = "@/lib/slack-api?real";
 const cleanSlackApi = (await import(slackApiWithQuery)) as typeof import("@/lib/slack-api");
 
