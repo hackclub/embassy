@@ -198,6 +198,7 @@ async function callHackClubAi(messages: ChatTurn[]): Promise<string> {
       messages,
       stream: false,
       temperature: 0.2,
+      max_tokens: 900,
     }),
     cache: "no-store",
     signal: AbortSignal.timeout(aiTimeoutMs),
