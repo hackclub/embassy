@@ -366,14 +366,11 @@ export default function ProjectCard({
         </div>
         <BoardingBarcode seed={project.id} />
       </div>
-      {!submitted && submissionsOpen && (
+      {!submitted && !fraudReview && submissionsOpen && (
         <TicketStub
           key={tearReset}
           title={project.title}
-          pending={cutPending || fraudReview}
-          settled={
-            fraudReview ? { tone: "unsent", label: "In fraud review" } : null
-          }
+          pending={cutPending}
           onCut={() => {
             setCutError(null);
             setCutCode(null);

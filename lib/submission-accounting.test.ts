@@ -400,6 +400,12 @@ describe("submission accounting (isolated)", () => {
     await Promise.all([submit("p1"), submit("p1")]);
     expect(submissions).toHaveLength(1);
   });
+  test("a fraud review project cannot be resubmitted", async () => {
+    seed({ status: "FRAUD_REVIEW", projectId: "p1" });
+    const result = await submit("p1");
+    expect(result?.error).toBe("This project is already under review.");
+    expect(submissions).toHaveLength(1);
+  });
   test("pending limit is checked while holding the user lock", async () => {
     await Promise.all(projects.map((p) => submit(p.id)));
     expect(submissions).toHaveLength(5);
