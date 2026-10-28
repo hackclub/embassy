@@ -897,6 +897,12 @@ model SlackChannelInvite {
   @@index([status, createdAt])
 }
 
+model SlackChannelInviteIgnore {
+  id        String   @id @default(cuid())
+  slackId   String   @unique
+  createdAt DateTime @default(now())
+}
+
 model SlackOutreachRun {
   id                String                 @id @default(cuid())
   startedByUserId   String

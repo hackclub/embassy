@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { HashIcon, UserPlusIcon } from "lucide-react";
+import { HashIcon, UserPlusIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,12 +11,18 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
+  addChannelInviteIgnoreAction,
   queueChannelInvitesAction,
+  removeChannelInviteIgnoreAction,
   runChannelInviteBatchAction,
 } from "@/app/actions/slack-channel-invites";
-import type { ChannelInviteStats } from "@/lib/services/slack-channel-invite.service";
+import type {
+  ChannelInviteStats,
+  InviteIgnore,
+} from "@/lib/services/slack-channel-invite.service";
 
 type Mode = "idle" | "queue" | "run";
 
@@ -24,17 +30,21 @@ export default function ChannelInvitesCard({
   enabled,
   channelId,
   stats,
+  ignores,
 }: {
   enabled: boolean;
   channelId: string;
   stats: ChannelInviteStats;
+  ignores: InviteIgnore[];
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("idle");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [ignoreId, setIgnoreId] = useState("");
+  const [ignoreBusy, setIgnoreBusy] = useState(false);
 
-  const busy = mode !== "idle";
+  const busy = mode !== "idle" || ignoreBusy;
   const waiting = stats.queued + stats.sending;
 
   async function queue() {
@@ -78,6 +88,48 @@ export default function ChannelInvitesCard({
       setError("The invite request failed. Try again.");
     } finally {
       setMode("idle");
+    }
+  }
+
+  async function addIgnore(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = ignoreId.trim();
+    if (!value) return;
+    setIgnoreBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await addChannelInviteIgnoreAction(value);
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setIgnoreId("");
+        setMessage(`Never inviting ${value.toUpperCase()}.`);
+        router.refresh();
+      }
+    } catch {
+      setError("Could not save that Slack user id.");
+    } finally {
+      setIgnoreBusy(false);
+    }
+  }
+
+  async function removeIgnore(slackId: string) {
+    setIgnoreBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await removeChannelInviteIgnoreAction(slackId);
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setMessage(`${slackId} can be invited again.`);
+        router.refresh();
+      }
+    } catch {
+      setError("Could not remove that Slack user id.");
+    } finally {
+      setIgnoreBusy(false);
     }
   }
 
@@ -151,6 +203,56 @@ export default function ChannelInvitesCard({
             </div>
           </>
         )}
+        <Separator />
+        {error && (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
+          </p>
+        )}
+        <div className="space-y-2">
+          <p className="font-medium">Never invite</p>
+          <form onSubmit={addIgnore} className="flex gap-2">
+            <Input
+              value={ignoreId}
+              onChange={(event) => setIgnoreId(event.target.value)}
+              placeholder="U0123ABCD"
+              className="font-mono"
+              aria-label="Slack user id to ignore"
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={busy || ignoreId.trim().length === 0}
+            >
+              Ignore
+            </Button>
+          </form>
+          {ignores.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No one ignored.</p>
+          ) : (
+            <ul className="max-h-40 space-y-1 overflow-y-auto">
+              {ignores.map((ignore) => (
+                <li
+                  key={ignore.slackId}
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span className="font-mono text-xs">{ignore.slackId}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => removeIgnore(ignore.slackId)}
+                    disabled={busy}
+                  >
+                    <XIcon className="size-4" />
+                    <span className="sr-only">
+                      Stop ignoring {ignore.slackId}
+                    </span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
         <p role="status" aria-live="polite" className="min-h-5 text-sm">
           {message}

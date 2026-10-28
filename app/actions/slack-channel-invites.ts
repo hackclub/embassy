@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/guards";
 import { auditLog } from "@/lib/audit";
 import {
+  addInviteIgnore,
   drainChannelInviteBatch,
   inviteChannelId,
   isChannelInviteEnabled,
   queueChannelInvites,
+  removeInviteIgnore,
   type DrainChannelInviteResult,
   type QueueChannelInvitesResult,
 } from "@/lib/services/slack-channel-invite.service";
@@ -68,4 +70,44 @@ export async function runChannelInviteBatchAction(): Promise<RunChannelInviteBat
 
   revalidatePath("/admin/slack");
   return result;
+}
+
+export async function addChannelInviteIgnoreAction(
+  slackId: string,
+): Promise<{ error?: string }> {
+  const actor = await requireRole("ADMIN");
+  const result = await addInviteIgnore(slackId);
+  if (result.error || !result.slackId) return result;
+
+  await auditLog({
+    entityType: "SlackChannelInviteIgnore",
+    entityId: result.slackId,
+    action: "SLACK_CHANNEL_INVITE_IGNORE_ADDED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    description: `Ignored ${result.slackId} for channel invites`,
+  });
+
+  revalidatePath("/admin/slack");
+  return {};
+}
+
+export async function removeChannelInviteIgnoreAction(
+  slackId: string,
+): Promise<{ error?: string }> {
+  const actor = await requireRole("ADMIN");
+  const result = await removeInviteIgnore(slackId);
+  if (result.error || !result.slackId) return result;
+
+  await auditLog({
+    entityType: "SlackChannelInviteIgnore",
+    entityId: result.slackId,
+    action: "SLACK_CHANNEL_INVITE_IGNORE_REMOVED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    description: `Stopped ignoring ${result.slackId} for channel invites`,
+  });
+
+  revalidatePath("/admin/slack");
+  return {};
 }

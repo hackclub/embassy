@@ -41,8 +41,16 @@ export type ChannelInviteStats = {
   failed: number;
   skipped: number;
   skippedReasons: Array<{ code: string; count: number }>;
+  ignored: number;
   signedUpWithSlack: number;
 };
+
+export type InviteIgnore = {
+  slackId: string;
+  createdAt: Date;
+};
+
+const slackUserIdPattern = /^[UW][A-Z0-9]{5,}$/;
 
 export function inviteChannelId(): string {
   return process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID?.trim() ?? "";
@@ -62,11 +70,54 @@ export async function enqueueChannelInvite(userId: string): Promise<void> {
     where: { id: userId },
     select: { slackId: true },
   });
-  if (!user?.slackId?.trim()) return;
+  const slackId = user?.slackId?.trim() ?? "";
+  if (!slackId) return;
+  if (
+    await prisma.slackChannelInviteIgnore.findUnique({ where: { slackId } })
+  ) {
+    return;
+  }
   await prisma.slackChannelInvite.createMany({
     data: [{ userId }],
     skipDuplicates: true,
   });
+}
+
+export async function listInviteIgnores(): Promise<InviteIgnore[]> {
+  return prisma.slackChannelInviteIgnore.findMany({
+    select: { slackId: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function normalizeSlackUserId(raw: string): string | null {
+  const value = raw.trim().toUpperCase();
+  return slackUserIdPattern.test(value) ? value : null;
+}
+
+export async function addInviteIgnore(
+  input: string,
+): Promise<{ error?: string; slackId?: string }> {
+  const slackId = normalizeSlackUserId(input);
+  if (!slackId) {
+    return { error: "Enter a Slack user id, like U0123ABCD." };
+  }
+  await prisma.slackChannelInviteIgnore.createMany({
+    data: [{ slackId }],
+    skipDuplicates: true,
+  });
+  return { slackId };
+}
+
+export async function removeInviteIgnore(
+  input: string,
+): Promise<{ error?: string; slackId?: string }> {
+  const slackId = normalizeSlackUserId(input);
+  if (!slackId) {
+    return { error: "Enter a Slack user id, like U0123ABCD." };
+  }
+  await prisma.slackChannelInviteIgnore.deleteMany({ where: { slackId } });
+  return { slackId };
 }
 
 export async function queueChannelInvites(): Promise<QueueChannelInvitesResult> {
@@ -78,8 +129,9 @@ export async function queueChannelInvites(): Promise<QueueChannelInvitesResult> 
   const channelId = inviteChannelId();
   const memberIds = await channelMemberIds(token, channelId);
 
+  const ignored = await ignoredSlackIds();
   const users = await prisma.user.findMany({
-    where: { slackId: { notIn: [""] } },
+    where: { slackId: { notIn: ["", ...ignored] } },
     select: { id: true, slackId: true },
   });
 
@@ -125,8 +177,22 @@ export async function queueChannelInvites(): Promise<QueueChannelInvitesResult> 
   }
 
   // a second click retries the rows that failed or had no Slack id yet
+  const ignoredUserIds =
+    ignored.size > 0
+      ? (
+          await prisma.user.findMany({
+            where: { slackId: { in: [...ignored] } },
+            select: { id: true },
+          })
+        ).map((user) => user.id)
+      : [];
   await prisma.slackChannelInvite.updateMany({
-    where: { status: { in: ["FAILED", "SKIPPED"] } },
+    where: {
+      status: { in: ["FAILED", "SKIPPED"] },
+      ...(ignoredUserIds.length > 0
+        ? { userId: { notIn: ignoredUserIds } }
+        : {}),
+    },
     data: {
       status: "QUEUED",
       attempts: 0,
@@ -186,6 +252,8 @@ export async function drainChannelInviteBatch(
     claimed.length > 0
       ? await channelMemberIds(token, channelId)
       : new Set<string>();
+  const ignored =
+    claimed.length > 0 ? await ignoredSlackIds() : new Set<string>();
 
   let sent = 0;
   let failed = 0;
@@ -202,6 +270,15 @@ export async function drainChannelInviteBatch(
       await prisma.slackChannelInvite.update({
         where: { id: row.id },
         data: { status: "SKIPPED", errorCode: "missing_slack_id" },
+      });
+      skipped += 1;
+      continue;
+    }
+
+    if (ignored.has(slackId)) {
+      await prisma.slackChannelInvite.update({
+        where: { id: row.id },
+        data: { status: "SKIPPED", errorCode: "ignored" },
       });
       skipped += 1;
       continue;
@@ -341,18 +418,21 @@ export async function drainChannelInvitesBurst(input?: {
 }
 
 export async function channelInviteStats(): Promise<ChannelInviteStats> {
-  const [groups, skippedGroups, signedUpWithSlack] = await Promise.all([
-    prisma.slackChannelInvite.groupBy({
-      by: ["status"],
-      _count: { _all: true },
-    }),
-    prisma.slackChannelInvite.groupBy({
-      by: ["errorCode"],
-      where: { status: "SKIPPED" },
-      _count: { _all: true },
-    }),
-    prisma.user.count({ where: { slackId: { notIn: [""] } } }),
-  ]);
+  const [groups, skippedGroups, ignored, signedUpWithSlack] = await Promise.all(
+    [
+      prisma.slackChannelInvite.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      prisma.slackChannelInvite.groupBy({
+        by: ["errorCode"],
+        where: { status: "SKIPPED" },
+        _count: { _all: true },
+      }),
+      prisma.slackChannelInviteIgnore.count(),
+      prisma.user.count({ where: { slackId: { notIn: [""] } } }),
+    ],
+  );
 
   const count = (status: string) =>
     groups.find((group) => group.status === status)?._count._all ?? 0;
@@ -367,6 +447,7 @@ export async function channelInviteStats(): Promise<ChannelInviteStats> {
       code: group.errorCode ?? "unknown",
       count: group._count._all,
     })),
+    ignored,
     signedUpWithSlack,
   };
 }
@@ -426,6 +507,13 @@ function configErrorMessage(code: string): string {
 
 async function remainingCount(): Promise<number> {
   return prisma.slackChannelInvite.count({ where: { status: "QUEUED" } });
+}
+
+async function ignoredSlackIds(): Promise<Set<string>> {
+  const rows = await prisma.slackChannelInviteIgnore.findMany({
+    select: { slackId: true },
+  });
+  return new Set(rows.map((row) => row.slackId));
 }
 
 async function channelMemberIds(

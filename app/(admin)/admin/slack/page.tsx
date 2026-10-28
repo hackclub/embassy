@@ -13,6 +13,7 @@ import {
   channelInviteStats,
   inviteChannelId,
   isChannelInviteEnabled,
+  listInviteIgnores,
 } from "@/lib/services/slack-channel-invite.service";
 import {
   ALL_SEGMENT,
@@ -57,6 +58,7 @@ export default async function AdminSlackPage() {
     failed: 0,
     skipped: 0,
     skippedReasons: [],
+    ignored: 0,
     signedUpWithSlack: 0,
   };
 
@@ -133,6 +135,8 @@ export default async function AdminSlackPage() {
     ]);
   }
 
+  const inviteIgnores = await listInviteIgnores();
+
   const consentCount = (value: "ALLOWED" | "DENIED") =>
     consentGroups.find((group) => group.slackDmConsent === value)?._count._all ?? 0;
 
@@ -176,6 +180,7 @@ export default async function AdminSlackPage() {
         enabled: isChannelInviteEnabled(),
         channelId: inviteChannelId(),
         stats: inviteStats,
+        ignores: inviteIgnores,
       }}
       defaultChannelId={process.env.SLACK_UPDATES_CHANNEL_ID?.trim() ?? ""}
       directDms={directDms.map((dm) => ({

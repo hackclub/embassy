@@ -26,6 +26,7 @@ let memberIds: Set<string>;
 let nextError: Error | null;
 let queuedCount: number;
 let userUpdateFails: boolean;
+let ignoredIds: string[];
 
 const createMany = mock(
   async (args: { data: Array<Record<string, unknown>> }) => ({
@@ -55,6 +56,28 @@ const findUniqueUser = mock(async (args: { where: { id: string } }) => {
 const findManyUsers = mock(async () => allUsers);
 const countUsers = mock(async () => allUsers.length);
 
+const findUniqueIgnore = mock(async (args: { where: { slackId: string } }) =>
+  ignoredIds.includes(args.where.slackId)
+    ? { slackId: args.where.slackId, createdAt: new Date() }
+    : null,
+);
+const findManyIgnore = mock(async () =>
+  ignoredIds.map((slackId) => ({ slackId })),
+);
+const createManyIgnore = mock(
+  async (args: { data: Array<{ slackId: string }> }) => {
+    for (const row of args.data) {
+      if (!ignoredIds.includes(row.slackId)) ignoredIds.push(row.slackId);
+    }
+    return { count: args.data.length };
+  },
+);
+const deleteManyIgnore = mock(async (args: { where: { slackId: string } }) => {
+  ignoredIds = ignoredIds.filter((slackId) => slackId !== args.where.slackId);
+  return { count: 1 };
+});
+const countIgnore = mock(async () => ignoredIds.length);
+
 const queryRaw = mock(async () => claimedRows);
 const executeRaw = mock(async () => 1);
 
@@ -73,6 +96,13 @@ mock.module("@/lib/prisma", () => ({
       count: countInvite,
       groupBy,
     },
+    slackChannelInviteIgnore: {
+      findUnique: findUniqueIgnore,
+      findMany: findManyIgnore,
+      createMany: createManyIgnore,
+      deleteMany: deleteManyIgnore,
+      count: countIgnore,
+    },
     $queryRaw: queryRaw,
     $executeRaw: executeRaw,
   },
@@ -90,8 +120,12 @@ mock.module("@/lib/slack-api", () => ({
   listChannelMembers,
 }));
 
-const { drainChannelInviteBatch, enqueueChannelInvite, queueChannelInvites } =
-  await import("@/lib/services/slack-channel-invite.service");
+const {
+  drainChannelInviteBatch,
+  enqueueChannelInvite,
+  normalizeSlackUserId,
+  queueChannelInvites,
+} = await import("@/lib/services/slack-channel-invite.service");
 
 beforeEach(() => {
   process.env.FEATURE_SLACK_OUTREACH = "true";
@@ -112,6 +146,7 @@ beforeEach(() => {
   nextError = null;
   queuedCount = 0;
   userUpdateFails = false;
+  ignoredIds = [];
 });
 
 afterEach(() => {
@@ -141,6 +176,12 @@ describe("enqueueChannelInvite", () => {
       skipDuplicates: true,
     });
   });
+
+  it("does not queue an ignored user", async () => {
+    ignoredIds = ["U1"];
+    await enqueueChannelInvite("u1");
+    expect(createMany).not.toHaveBeenCalled();
+  });
 });
 
 describe("queueChannelInvites", () => {
@@ -163,6 +204,17 @@ describe("queueChannelInvites", () => {
       data: expect.objectContaining({ status: "QUEUED", attempts: 0 }),
     });
     expect(result).toEqual({ queued: 2, alreadyMembers: 1, considered: 3 });
+  });
+});
+
+describe("normalizeSlackUserId", () => {
+  it("uppercases a Slack user id", () => {
+    expect(normalizeSlackUserId(" u0123abcd ")).toBe("U0123ABCD");
+  });
+
+  it("rejects values that are not user ids", () => {
+    expect(normalizeSlackUserId("hello")).toBeNull();
+    expect(normalizeSlackUserId("C0123ABCD")).toBeNull();
   });
 });
 
@@ -284,6 +336,28 @@ describe("drainChannelInviteBatch", () => {
     expect(updateInvite).toHaveBeenCalledWith({
       where: { id: "i1" },
       data: expect.objectContaining({ status: "SENT", errorCode: null }),
+    });
+    expect(result.skipped).toBe(1);
+  });
+
+  it("skips an ignored user without calling Slack", async () => {
+    ignoredIds = ["U1"];
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u1",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+
+    const result = await drainChannelInviteBatch();
+
+    expect(inviteToChannel).not.toHaveBeenCalled();
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: { status: "SKIPPED", errorCode: "ignored" },
     });
     expect(result.skipped).toBe(1);
   });
