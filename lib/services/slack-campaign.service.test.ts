@@ -130,6 +130,8 @@ mock.module("@/lib/prisma", () => ({
 }));
 
 const realSlackApi = await import("@/lib/slack-api");
+const slackApiWithQuery: string = "@/lib/slack-api?real";
+const cleanSlackApi = (await import(slackApiWithQuery)) as typeof import("@/lib/slack-api");
 const realSlackOutreach = await import("@/lib/slack-outreach");
 const { SlackApiError } = realSlackApi;
 const openDm = mock(async (_token: string, slackId: string) => {
@@ -159,8 +161,6 @@ mock.module("@/lib/slack-outreach", () => ({
 
 const { queueCampaign, drainCampaignDeliveriesBatch, drainCampaignDeliveriesBurst, sendCampaignDm } =
   await import("@/lib/services/slack-campaign.service");
-mock.module("@/lib/slack-api", () => realSlackApi);
-mock.module("@/lib/slack-outreach", () => realSlackOutreach);
 
 beforeEach(() => {
   process.env.SLACK_BOT_TOKEN = "token";
@@ -217,7 +217,11 @@ afterEach(() => {
   delete process.env.SLACK_OUTREACH_ALLOWED_SLACK_IDS;
 });
 
-afterAll(() => mock.restore());
+afterAll(() => {
+  mock.restore();
+  mock.module("@/lib/slack-api", () => ({ ...cleanSlackApi }));
+  mock.module("@/lib/slack-outreach", () => realSlackOutreach);
+});
 
 describe("queueCampaign", () => {
   it("queues only the segment's members and activates the campaign", async () => {

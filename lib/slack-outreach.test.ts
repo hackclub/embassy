@@ -1,6 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 
 const realSlackApi = await import("@/lib/slack-api");
+const slackApiWithQuery: string = "@/lib/slack-api?real";
+const cleanSlackApi = (await import(slackApiWithQuery)) as typeof import("@/lib/slack-api");
 
 type PostedMessage = {
   token: string;
@@ -53,7 +55,6 @@ const {
   outreachJoinAction,
   sendOutreachDm,
 } = await import("@/lib/slack-outreach");
-mock.module("@/lib/slack-api", () => realSlackApi);
 
 const originalFeature = process.env.FEATURE_SLACK_OUTREACH;
 const originalToken = process.env.SLACK_BOT_TOKEN;
@@ -91,8 +92,8 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  mock.module("@/lib/slack-api", () => realSlackApi);
   mock.restore();
+  mock.module("@/lib/slack-api", () => ({ ...cleanSlackApi }));
   restoreEnv("FEATURE_SLACK_OUTREACH", originalFeature);
   restoreEnv("SLACK_BOT_TOKEN", originalToken);
 });

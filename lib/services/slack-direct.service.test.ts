@@ -76,6 +76,8 @@ mock.module("@/lib/prisma", () => ({
 }));
 
 const realSlackApi = await import("@/lib/slack-api");
+const slackApiWithQuery: string = "@/lib/slack-api?real";
+const cleanSlackApi = (await import(slackApiWithQuery)) as typeof import("@/lib/slack-api");
 const { SlackApiError } = realSlackApi;
 const openDm = mock(async (_token: string, slackId: string) => {
   if (nextSendError) throw nextSendError;
@@ -94,7 +96,6 @@ mock.module("@/lib/slack-api", () => ({
 const { sendDirectDm, drainDirectDmsBatch, recentDirectDms } = await import(
   "@/lib/services/slack-direct.service"
 );
-mock.module("@/lib/slack-api", () => realSlackApi);
 
 beforeEach(() => {
   process.env.SLACK_BOT_TOKEN = "token";
@@ -114,7 +115,10 @@ afterEach(() => {
   delete process.env.SLACK_BOT_TOKEN;
 });
 
-afterAll(() => mock.restore());
+afterAll(() => {
+  mock.restore();
+  mock.module("@/lib/slack-api", () => ({ ...cleanSlackApi }));
+});
 
 describe("drainDirectDmsBatch", () => {
   function claimed(row: Partial<(typeof claimedRows)[number]>): (typeof claimedRows)[number] {
