@@ -404,12 +404,6 @@ describe("submission accounting (isolated)", () => {
     await Promise.all(projects.map((p) => submit(p.id)));
     expect(submissions).toHaveLength(5);
   });
-  test("a fraud review submission pauses new submissions", async () => {
-    seed({ status: "FRAUD_REVIEW", projectId: "p1" });
-    const result = await submit("p2");
-    expect(result?.error).toContain("fraud review");
-    expect(submissions).toHaveLength(1);
-  });
   test("distinct projects cannot reserve the same underlying time", async () => {
     projects[1]!.hackatimeProjects = ["source-1"];
     await Promise.all([submit("p1"), submit("p2")]);

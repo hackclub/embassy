@@ -2,10 +2,7 @@ import type { Prisma, Submission } from "@/generated/prisma/client";
 import { MAX_PENDING_SUBMISSIONS_PER_USER } from "@/lib/constants";
 import { auditLog } from "@/lib/audit";
 import type { CreditActor } from "@/lib/services/credits.service";
-import {
-  awaitingReviewStatuses,
-  fraudReviewHoldMessage,
-} from "@/lib/submission-status";
+import { awaitingReviewStatuses } from "@/lib/submission-status";
 
 export const ARI_ACTOR: CreditActor = { id: "ari", actorType: "SYSTEM" };
 
@@ -93,11 +90,6 @@ export async function assertSubmissionCanBeCreated(
   source: AccountingSource,
 ) {
   // one submission per member per project; teammates ship the same project independently
-  const held = await tx.submission.findFirst({
-    where: { userId, status: "FRAUD_REVIEW" },
-    select: { id: true },
-  });
-  if (held) throw new SubmissionAccountingError(fraudReviewHoldMessage);
   const existing = await tx.submission.findFirst({
     where: {
       projectId,
