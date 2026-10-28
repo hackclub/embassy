@@ -56,6 +56,7 @@ export default async function AdminSlackPage() {
     sent: 0,
     failed: 0,
     skipped: 0,
+    skippedReasons: [],
     signedUpWithSlack: 0,
   };
 

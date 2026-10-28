@@ -22,6 +22,10 @@ const permanentCodes = new Set([
   "cannot_dm_self",
   "already_in_channel",
   "message_not_found",
+  "org_user_not_in_team",
+  "invitee_cant_see_channel",
+  "cant_invite",
+  "user_is_restricted",
 ]);
 
 const transientCodes = new Set([

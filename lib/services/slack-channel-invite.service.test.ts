@@ -228,6 +228,68 @@ describe("drainChannelInviteBatch", () => {
     });
   });
 
+  it("skips a user who is not in the workspace", async () => {
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u1",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+    nextError = new SlackApiError(
+      "conversations.invite",
+      "org_user_not_in_team",
+      200,
+      null,
+    );
+
+    const result = await drainChannelInviteBatch();
+    expect(result.skipped).toBe(1);
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: { status: "SKIPPED", errorCode: "org_user_not_in_team" },
+    });
+  });
+
+  it("requeues the batch when the app cannot see the channel", async () => {
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u1",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+      {
+        id: "i2",
+        userId: "u3",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+    nextError = new SlackApiError(
+      "conversations.invite",
+      "channel_not_found",
+      200,
+      null,
+    );
+
+    const result = await drainChannelInviteBatch();
+    expect(result.error).toContain("cannot see C123");
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: expect.objectContaining({ status: "QUEUED" }),
+    });
+    expect(updateManyInvite).toHaveBeenCalledWith({
+      where: { id: { in: ["i2"] }, status: "SENDING" },
+      data: expect.objectContaining({ status: "QUEUED" }),
+    });
+    expect(result.sent).toBe(0);
+  });
+
   it("skips a user that lost their Slack id", async () => {
     claimedRows = [
       {

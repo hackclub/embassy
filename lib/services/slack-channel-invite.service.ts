@@ -40,6 +40,7 @@ export type ChannelInviteStats = {
   sent: number;
   failed: number;
   skipped: number;
+  skippedReasons: Array<{ code: string; count: number }>;
   signedUpWithSlack: number;
 };
 
@@ -236,8 +237,9 @@ export async function drainChannelInviteBatch(
             attempts: { decrement: 1 },
           },
         });
+        await releaseClaimed(claimed, row.id);
         return {
-          error: `Slack rejected the invite with "${error.code}". Fix the Slack app configuration and try again.`,
+          error: configErrorMessage(error.code),
           sent,
           claimed: claimed.length,
           failed,
@@ -323,9 +325,14 @@ export async function drainChannelInvitesBurst(input?: {
 }
 
 export async function channelInviteStats(): Promise<ChannelInviteStats> {
-  const [groups, signedUpWithSlack] = await Promise.all([
+  const [groups, skippedGroups, signedUpWithSlack] = await Promise.all([
     prisma.slackChannelInvite.groupBy({
       by: ["status"],
+      _count: { _all: true },
+    }),
+    prisma.slackChannelInvite.groupBy({
+      by: ["errorCode"],
+      where: { status: "SKIPPED" },
       _count: { _all: true },
     }),
     prisma.user.count({ where: { slackId: { notIn: [""] } } }),
@@ -340,6 +347,10 @@ export async function channelInviteStats(): Promise<ChannelInviteStats> {
     sent: count("SENT"),
     failed: count("FAILED"),
     skipped: count("SKIPPED"),
+    skippedReasons: skippedGroups.map((group) => ({
+      code: group.errorCode ?? "unknown",
+      count: group._count._all,
+    })),
     signedUpWithSlack,
   };
 }
@@ -354,6 +365,32 @@ async function markJoined(inviteId: string, userId: string): Promise<void> {
     where: { id: userId },
     data: { slackChannelJoinedAt: now },
   });
+}
+
+async function releaseClaimed(
+  rows: ClaimedInvite[],
+  keepId: string,
+): Promise<void> {
+  const ids = rows.filter((row) => row.id !== keepId).map((row) => row.id);
+  if (ids.length === 0) return;
+  await prisma.slackChannelInvite.updateMany({
+    where: { id: { in: ids }, status: "SENDING" },
+    data: {
+      status: "QUEUED",
+      attempts: { decrement: 1 },
+      lastAttemptAt: null,
+    },
+  });
+}
+
+function configErrorMessage(code: string): string {
+  if (code === "channel_not_found" || code === "not_in_channel") {
+    return `Slack cannot see ${inviteChannelId()}. Add the app to the channel; a private channel also needs groups:read and groups:write.`;
+  }
+  if (code === "missing_scope") {
+    return "The Slack app is missing a scope. Add groups:read and groups:write for a private channel, then reinstall the app.";
+  }
+  return `Slack rejected the invite with "${code}". Fix the Slack app configuration and try again.`;
 }
 
 async function remainingCount(): Promise<number> {

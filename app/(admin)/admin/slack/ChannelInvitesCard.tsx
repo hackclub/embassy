@@ -119,6 +119,15 @@ export default function ChannelInvitesCard({
               <Row label="Failed" value={stats.failed} />
               <Row label="Skipped" value={stats.skipped} />
             </div>
+            {stats.skippedReasons.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Skipped:{" "}
+                {stats.skippedReasons
+                  .slice(0, 4)
+                  .map((reason) => `${reason.code} (${reason.count})`)
+                  .join(", ")}
+              </p>
+            )}
             <Separator />
             {error && (
               <p role="alert" className="text-destructive text-sm">
