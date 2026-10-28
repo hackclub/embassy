@@ -903,6 +903,13 @@ model SlackChannelInviteIgnore {
   createdAt DateTime @default(now())
 }
 
+model SlackAiEvent {
+  id        String   @id
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 model SlackOutreachRun {
   id                String                 @id @default(cuid())
   startedByUserId   String

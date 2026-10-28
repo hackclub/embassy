@@ -25,6 +25,8 @@ const KNOWN_PUBLIC: Record<string, string> = {
     "caching proxy for Slack avatars, which are already rendered publicly on the leaderboard; `private` cache headers, 512KB cap, both path segments regex-validated. The source is resolved and pinned by lib/avatar.ts, so only public addresses are dialled. The PII question it carried is answered by the test below, not by a comment.",
   "webhooks/slack/interactivity":
     "Slack signs every request with SLACK_SIGNING_SECRET; lib/slack-interactivity.ts verifies the HMAC and rejects timestamps older than five minutes before any work runs",
+  "webhooks/slack/events":
+    "Slack signs every request with SLACK_SIGNING_SECRET; the route verifies the HMAC and timestamp before dispatch, answers url_verification, and the handler answers only Slack ids in SLACK_AI_ALLOWED_SLACK_IDS",
   "slack/consent":
     "verified by a signed, single-use consent token; lib/slack-consent-token.ts uses timingSafeEqual to compare the HMAC, and the route also confirms the user exists in the database before writing consent",
   mcp: "OAuth access token or manual bearer token verified by lib/mcp/auth.ts (argon2 hash, audience, revocation, expiry and role checks). It cannot use the session cookie because MCP clients are not browsers; every request re-checks the admin role and is rate-limited per token.",
