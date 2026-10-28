@@ -133,7 +133,6 @@ export const PII_FIELDS = [
   "stateProvince",
   "postalCode",
   "country",
-  "dateOfBirth",
   "emergencyContact",
 ] as const;
 
@@ -148,10 +147,31 @@ export const USER_PII_FIELDS = [
   "addressCountry",
 ] as const;
 
+function isCanonicalBase64(value: string): boolean {
+  if (value.length === 0 || value.length % 4 !== 0) return false;
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return false;
+  return Buffer.from(value, "base64").toString("base64") === value;
+}
+
 export function isEncryptedEnvelope(value: string | null | undefined): boolean {
   if (!value) return false;
-  if (value.startsWith(`${ENVELOPE_VERSION}:`)) return value.split(":").length === 3;
-  return value.split(":").length === 2 && !value.includes(" ");
+  // Plaintext like a name or address can itself contain a colon ("Apt:4B"), so
+  // a split alone is not proof of an envelope; every part must be canonical
+  // base64 of the sort our own encryption produces.
+  if (value.startsWith(`${ENVELOPE_VERSION}:`)) {
+    const parts = value.split(":");
+    return (
+      parts.length === 3 &&
+      isCanonicalBase64(parts[1] ?? "") &&
+      isCanonicalBase64(parts[2] ?? "")
+    );
+  }
+  const parts = value.split(":");
+  return (
+    parts.length === 2 &&
+    isCanonicalBase64(parts[0] ?? "") &&
+    isCanonicalBase64(parts[1] ?? "")
+  );
 }
 
 export async function encryptIfPlaintext(

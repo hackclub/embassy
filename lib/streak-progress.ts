@@ -20,6 +20,16 @@ export function streakDaysLabel(days: number): string {
   return `${wholeDays} ${wholeDays === 1 ? "day" : "days"}`;
 }
 
+export function journalPrompt(
+  doneSeconds: number | null,
+  journaledToday: boolean,
+): string | null {
+  if (journaledToday || doneSeconds === null) return null;
+  const done = Number.isFinite(doneSeconds) ? Math.floor(doneSeconds) : 0;
+  if (done < STREAK_DAY_SECONDS) return null;
+  return `You've logged ${formatDuration(done)} today.`;
+}
+
 export function streakDayView(
   doneSeconds: number,
   now: Date,

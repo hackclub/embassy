@@ -169,6 +169,7 @@ model User {
   journalEntries     JournalEntry[]
   hackatimeDays      HackatimeDay[]
   slackOutreach      SlackOutreach?
+  slackChannelInvite SlackChannelInvite?
   createdCampaigns   SlackCampaign[]         @relation("SlackCampaignsCreated")
   campaignDeliveries SlackCampaignDelivery[]
   directDms          SlackDirectDm[]
@@ -285,12 +286,14 @@ model McpOAuthRefreshToken {
   expiresAt DateTime
   revokedAt DateTime?
   createdAt DateTime  @default(now())
+  familyId  String
 
   client McpOAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
   user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([clientId])
   @@index([userId])
+  @@index([familyId])
 }
 
 model Org {
@@ -876,6 +879,21 @@ model SlackOutreach {
   run  SlackOutreachRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
 
   @@index([runId, status])
+  @@index([status, createdAt])
+}
+
+model SlackChannelInvite {
+  id            String              @id @default(cuid())
+  userId        String              @unique
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
+  errorCode     String?
+  createdAt     DateTime            @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([status, createdAt])
 }
 

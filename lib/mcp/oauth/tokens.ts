@@ -16,9 +16,13 @@ import { verifyPkce } from "./pkce";
 
 export const accessTokenTtlSeconds = 60 * 60;
 export const refreshTokenTtlDays = 30;
+// A family of rotated refresh tokens dies 90 days after its first issuance, so
+// an old stolen token cannot keep the chain alive forever.
+export const refreshTokenFamilyTtlDays = 90;
 
 const accessTokenTtlMs = accessTokenTtlSeconds * 1000;
 const refreshTokenTtlMs = refreshTokenTtlDays * 24 * 60 * 60 * 1000;
+const refreshTokenFamilyTtlMs = refreshTokenFamilyTtlDays * 24 * 60 * 60 * 1000;
 
 export interface TokenResponse {
   access_token: string;
@@ -101,6 +105,20 @@ async function requireClientAndResource(
   return { client, resource };
 }
 
+async function familyRefreshExpiry(
+  familyId: string,
+  fallback: Date,
+): Promise<Date> {
+  const birth = await prisma.mcpOAuthRefreshToken.aggregate({
+    where: { familyId },
+    _min: { createdAt: true },
+  });
+  const familyBirth = birth._min.createdAt ?? fallback;
+  const cap = new Date(familyBirth.getTime() + refreshTokenFamilyTtlMs);
+  const sliding = new Date(Date.now() + refreshTokenTtlMs);
+  return sliding < cap ? sliding : cap;
+}
+
 export async function exchangeAuthorizationCode(input: {
   code: string;
   clientId: string;
@@ -158,6 +176,7 @@ export async function exchangeAuthorizationCode(input: {
       scope === "admin:read" || scope === "admin:write",
   );
   const tokens = await prepareTokens();
+  const familyId = crypto.randomUUID();
 
   await prisma.$transaction(async (tx) => {
     const claimed = await tx.mcpOAuthCode.updateMany({
@@ -191,6 +210,7 @@ export async function exchangeAuthorizationCode(input: {
         scopes,
         resource,
         expiresAt: tokens.refreshExpiresAt,
+        familyId,
       },
     });
   });
@@ -234,7 +254,25 @@ export async function exchangeRefreshToken(input: {
   const record = await prisma.mcpOAuthRefreshToken.findUnique({
     where: { tokenHash: hashOpaqueToken(input.refreshToken) },
   });
-  if (!record || record.revokedAt || record.expiresAt.getTime() <= Date.now()) {
+  if (!record) {
+    throw new OAuthError(
+      "invalid_grant",
+      "The refresh token is invalid or expired.",
+    );
+  }
+  if (record.revokedAt) {
+    // A rotated token presented again means someone else holds a copy; kill
+    // every still-active token in the family so the theft cannot be replayed.
+    await prisma.mcpOAuthRefreshToken.updateMany({
+      where: { familyId: record.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    throw new OAuthError(
+      "invalid_grant",
+      "The refresh token was already used.",
+    );
+  }
+  if (record.expiresAt.getTime() <= Date.now()) {
     throw new OAuthError(
       "invalid_grant",
       "The refresh token is invalid or expired.",
@@ -274,6 +312,10 @@ export async function exchangeRefreshToken(input: {
   await assertAdmin(record.userId);
   const { client } = await requireClientAndResource(input.clientId, resource);
   const tokens = await prepareTokens();
+  const refreshExpiresAt = await familyRefreshExpiry(
+    record.familyId,
+    record.createdAt,
+  );
 
   await prisma.$transaction(async (tx) => {
     const claimed = await tx.mcpOAuthRefreshToken.updateMany({
@@ -306,7 +348,8 @@ export async function exchangeRefreshToken(input: {
         userId: record.userId,
         scopes,
         resource,
-        expiresAt: tokens.refreshExpiresAt,
+        expiresAt: refreshExpiresAt,
+        familyId: record.familyId,
       },
     });
   });

@@ -1,6 +1,6 @@
 import { requireSuperadminPage } from "@/lib/guards";
 import { redis } from "@/lib/redis";
-import { isAllowedOperator } from "./revokeSessionsAction";
+import { isAllowedOperator } from "./revokeSessions";
 import RevokeSessionsPanel from "./RevokeSessionsPanel";
 
 export const dynamic = "force-dynamic";

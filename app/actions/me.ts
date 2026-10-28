@@ -342,9 +342,22 @@ export async function updateProjectAction(
       id: projectId,
       OR: [{ userId: user.id }, { members: { some: { userId: user.id } } }],
     },
-    select: { id: true },
+    select: {
+      id: true,
+      submissions: {
+        where: { status: "ACCEPTED" },
+        select: { id: true },
+        take: 1,
+      },
+    },
   });
   if (!existing) return { error: "Project not found." };
+  if (existing.submissions.length > 0) {
+    return {
+      error:
+        "This project has been approved, so its details are locked. Contact an organizer if something needs to change.",
+    };
+  }
 
   const isOwner = await isProjectOwner(projectId, user.id);
 

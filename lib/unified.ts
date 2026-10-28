@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { fetchWithTimeout } from "@/lib/http";
+import { fetchPinnedUrl, type FetchLike } from "@/lib/avatar";
 import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
 import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
@@ -319,6 +320,7 @@ export function buildHackatimeRangeValue(
 
 export async function checkCodeUrlPublic(
   raw: string,
+  deps?: { fetchImpl?: FetchLike },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   let url: URL;
   try {
@@ -330,34 +332,34 @@ export async function checkCodeUrlPublic(
   const isGitHub = url.hostname === "github.com" || url.hostname.endsWith(".github.com");
   const target = isGitHub ? `https://api.github.com/repos${githubRepoPath(url)}` : raw;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  // SSRF guard: resolve and pin the hostname before dialling, so a githubUrl
+  // like 169.254.169.254.nip.io is refused and each redirect is re-pinned.
+  let res: Response | null;
   try {
-    const res = await fetchWithTimeout(target, {
+    res = await fetchPinnedUrl(target, {
       method: isGitHub ? "GET" : "HEAD",
-      redirect: "follow",
-      signal: controller.signal,
       headers: isGitHub
         ? { accept: "application/vnd.github+json", "user-agent": "ysws-unified-preflight" }
         : { "user-agent": "ysws-unified-preflight" },
+      timeoutMs: 5000,
+      fetchImpl: deps?.fetchImpl,
     });
-    if (res.status === 404 || res.status === 401 || res.status === 403) {
-      return {
-        ok: false,
-        error:
-          `Code URL is not publicly accessible -- ${url.hostname} answered ${res.status} to an ` +
-          `unauthenticated request, which is what a private or deleted repository looks like. ` +
-          `Unified spot-check #11 is "Code URL broken or not publicly accessible" and Ari records ` +
-          `no commits for a private repo, so the submission would reach Unified with no evidence ` +
-          `behind it. Make "${raw}" public (or move the code somewhere public) and re-run the push.`,
-      };
-    }
-    return { ok: true };
   } catch {
     return { ok: true };
-  } finally {
-    clearTimeout(timer);
   }
+  if (!res) return { ok: true };
+  if (res.status === 404 || res.status === 401 || res.status === 403) {
+    return {
+      ok: false,
+      error:
+        `Code URL is not publicly accessible -- ${url.hostname} answered ${res.status} to an ` +
+        `unauthenticated request, which is what a private or deleted repository looks like. ` +
+        `Unified spot-check #11 is "Code URL broken or not publicly accessible" and Ari records ` +
+        `no commits for a private repo, so the submission would reach Unified with no evidence ` +
+        `behind it. Make "${raw}" public (or move the code somewhere public) and re-run the push.`,
+    };
+  }
+  return { ok: true };
 }
 
 function githubRepoPath(url: URL): string {

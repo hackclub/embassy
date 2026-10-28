@@ -62,39 +62,64 @@ export async function addOrganizerAction(
   const slug = parsed.data.orgSlug;
   try {
     await prisma.$transaction(async (tx) => {
-      const org = await tx.org.upsert({
+      const existingOrg = await tx.org.findUnique({
         where: { slug },
-        create: {
-          name: parsed.data.orgName,
-          slug,
-          description: parsed.data.description ?? null,
-        },
-        update: {},
+        select: { id: true },
       });
 
-      const apiKeyData = await generateApiKeyWithHash();
+      if (existingOrg) {
+        if (actor.role !== "SUPERADMIN" && !isSuperadminEmail(actor.email)) {
+          const membership = await tx.orgMember.findUnique({
+            where: { orgId_userId: { orgId: existingOrg.id, userId: actor.id } },
+            select: { role: true },
+          });
+          if (!membership || membership.role !== "OWNER") {
+            throw new Error(
+              "You can only add organizers to an org you own (or as a superadmin).",
+            );
+          }
+        }
+      }
 
-      await tx.ySWS.upsert({
-        where: { slug: org.slug },
-        create: {
-          name: org.name,
-          slug: org.slug,
-          apiKeyHash: apiKeyData.hash,
-          apiKeyPrefix: apiKeyData.prefix,
-          apiKeyDisplay: apiKeyData.display,
-          apiKeyExpiresAt: apiKeyData.expiresAt,
-          apiKeyScopes: apiKeyData.scopes,
-          isActive: true,
-          orgId: org.id,
-        },
-        update: {},
-      });
+      const org =
+        existingOrg ??
+        (await tx.org.create({
+          data: {
+            name: parsed.data.orgName,
+            slug,
+            description: parsed.data.description ?? null,
+          },
+        }));
 
-      await tx.orgMember.upsert({
-        where: { orgId_userId: { orgId: org.id, userId: user.id } },
-        create: { orgId: org.id, userId: user.id, role: "OWNER" },
-        update: { role: "OWNER" },
-      });
+      if (existingOrg) {
+        await tx.orgMember.upsert({
+          where: { orgId_userId: { orgId: org.id, userId: user.id } },
+          create: { orgId: org.id, userId: user.id, role: "ORGANIZER" },
+          update: {},
+        });
+      } else {
+        const apiKeyData = await generateApiKeyWithHash();
+
+        await tx.ySWS.upsert({
+          where: { slug },
+          create: {
+            name: parsed.data.orgName,
+            slug,
+            apiKeyHash: apiKeyData.hash,
+            apiKeyPrefix: apiKeyData.prefix,
+            apiKeyDisplay: apiKeyData.display,
+            apiKeyExpiresAt: apiKeyData.expiresAt,
+            apiKeyScopes: apiKeyData.scopes,
+            isActive: true,
+            orgId: org.id,
+          },
+          update: {},
+        });
+
+        await tx.orgMember.create({
+          data: { orgId: org.id, userId: user.id, role: "OWNER" },
+        });
+      }
       const currentUser = await tx.user.findUnique({
         where: { id: user.id },
         select: { role: true, email: true },
@@ -111,6 +136,9 @@ export async function addOrganizerAction(
   } catch (e) {
     if (e instanceof Error && "code" in e && (e as { code: string }).code === "P2002") {
       return { error: "That slug is already taken." };
+    }
+    if (e instanceof Error && e.message.startsWith("You can only add organizers")) {
+      return { error: e.message };
     }
     return { error: "Something went wrong registering this organizer." };
   }
@@ -344,6 +372,11 @@ export async function adjustCreditsAction(
     select: { id: true, displayName: true, name: true, email: true },
   });
   if (!target) return { error: "No account found with that id." };
+
+  // Admins can spend credits themselves, so a self-grant is a conflict of interest.
+  if (target.id === actor.id && !hasRole(actor.role, "SUPERADMIN")) {
+    return { error: "You cannot adjust your own credits. Ask a superadmin." };
+  }
 
   const { amount } = parsed.data;
   if (amount === 0) return { error: "Amount cannot be zero." };

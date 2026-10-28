@@ -14,7 +14,14 @@ type DirectDm = {
 
 let rows: DirectDm[];
 let claimedRows: Array<{ id: string; userId: string | null; slackId: string; message: string; attempts: number }>;
-let usersBySlackId: Record<string, { id: string; slackUnreachableAt: Date | null } | undefined>;
+let usersBySlackId: Record<
+  string,
+  {
+    id: string;
+    slackDmConsent: "ALLOWED" | "DENIED" | null;
+    slackUnreachableAt: Date | null;
+  } | undefined
+>;
 let nextSendError: Error | null;
 let recentRows: Array<Record<string, unknown>>;
 
@@ -96,8 +103,9 @@ beforeEach(() => {
   recentRows = [];
   nextSendError = null;
   usersBySlackId = {
-    U1: { id: "u1", slackUnreachableAt: null },
-    U2: { id: "u2", slackUnreachableAt: new Date() },
+    U1: { id: "u1", slackDmConsent: "ALLOWED", slackUnreachableAt: null },
+    U2: { id: "u2", slackDmConsent: "ALLOWED", slackUnreachableAt: new Date() },
+    U3: { id: "u3", slackDmConsent: "DENIED", slackUnreachableAt: null },
   };
 });
 
@@ -112,18 +120,20 @@ describe("drainDirectDmsBatch", () => {
     return { id: row.id ?? "dm1", userId: row.userId ?? "u1", slackId: row.slackId ?? "U1", message: row.message ?? "hello", attempts: row.attempts ?? 1 };
   }
 
-  it("sends to an opted-out member, bypassing consent and the allowlist", async () => {
-    claimedRows = [claimed({})];
+  it("skips a member who opted out after the DM was queued", async () => {
+    claimedRows = [claimed({ userId: "u3", slackId: "U3" })];
     const result = await drainDirectDmsBatch();
-    expect(openDm).toHaveBeenCalledWith("token", "U1");
-    expect(postDm).toHaveBeenCalled();
+    expect(openDm).not.toHaveBeenCalled();
     expect(updateDm).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "dm1" },
-        data: expect.objectContaining({ status: "SENT" }),
+        data: expect.objectContaining({
+          status: "SKIPPED",
+          skipReason: "consent_withdrawn",
+        }),
       }),
     );
-    expect(result.sent).toBe(1);
+    expect(result.skipped).toBe(1);
   });
 
   it("still sends when no user is linked to the Slack id", async () => {
@@ -204,6 +214,16 @@ describe("sendDirectDm", () => {
       }),
     );
     expect(queryRawUnsafe).toHaveBeenCalled();
+  });
+
+  it("refuses to queue a DM for someone who opted out", async () => {
+    const result = await sendDirectDm({
+      slackId: "U3",
+      message: "heads-up",
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("opted out");
+    expect(createDm).not.toHaveBeenCalled();
   });
 });
 

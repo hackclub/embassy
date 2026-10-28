@@ -75,6 +75,7 @@ mock.module("../../lib/org", () => ({
   getCurrentUser: async () => ({ id: "actor-1" }),
   getCurrentUserWithRole: async () => ({ id: "actor-1", role }),
   hasRole: (actual: Role, required: Role) => ["PARTICIPANT", "ORGANIZER", "ADMIN", "SUPERADMIN"].indexOf(actual) >= ["PARTICIPANT", "ORGANIZER", "ADMIN", "SUPERADMIN"].indexOf(required),
+  hasPIIAccess: (actual: Role) => actual === "SUPERADMIN",
   generateApiKeyWithExpiry: async () => { throw new Error("Not used"); },
 }));
 mock.module("../../lib/ysws-context", () => ({ verifyYSWSAccess: async (...args: string[]) => { accessCalls.push(args); return access; } }));

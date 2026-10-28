@@ -191,6 +191,7 @@ export default function ProjectCard({
   const submitted =
     project.submissionStatus === "SUBMITTED" ||
     project.submissionStatus === "ACCEPTED";
+  const fraudReview = project.submissionStatus === "FRAUD_REVIEW";
 
   const outcome = outcomeFor(project);
   const outcomeVariant = outcomeVariantFor(project);
@@ -369,7 +370,10 @@ export default function ProjectCard({
         <TicketStub
           key={tearReset}
           title={project.title}
-          pending={cutPending}
+          pending={cutPending || fraudReview}
+          settled={
+            fraudReview ? { tone: "unsent", label: "In fraud review" } : null
+          }
           onCut={() => {
             setCutError(null);
             setCutCode(null);
@@ -580,7 +584,7 @@ export default function ProjectCard({
                       <button
                         type="submit"
                         className="gl-btn-primary"
-                        disabled={cutPending}
+                        disabled={cutPending || fraudReview}
                       >
                         {cutPending ? "Submitting…" : "Confirm submission"}
                       </button>

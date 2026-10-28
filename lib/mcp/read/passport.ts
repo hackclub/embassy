@@ -1,9 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { orgScopeForActor, orgScopeWhere } from "@/lib/org";
 import { OrderStatus, OrderTransition } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
-import { iso, page, pageArgs, toolResult } from "../shared";
+import { iso, page, pageArgs, toolResult, type McpActor } from "../shared";
 
 const pageFields = {
   limit: z.number().int().min(1).max(100).default(20),
@@ -46,7 +47,7 @@ function passportHeader(order: PassportHeader) {
   };
 }
 
-export function registerPassportReadTools(server: McpServer): void {
+export function registerPassportReadTools(server: McpServer, actor: McpActor): void {
   server.registerTool(
     "list_passport_orders",
     {
@@ -61,7 +62,10 @@ export function registerPassportReadTools(server: McpServer): void {
       }),
     },
     async ({ orgId, yswsId, status, currentState, archived, limit, offset }) => {
-      const where: Prisma.PassportOrderWhereInput = {};
+      const scope = await orgScopeForActor({ id: actor.userId, role: actor.role });
+      const where: Prisma.PassportOrderWhereInput = {
+        ...orgScopeWhere(scope, "orgId"),
+      };
       if (orgId) where.orgId = orgId;
       if (yswsId) where.yswsId = yswsId;
       if (status) where.status = status;
@@ -91,8 +95,9 @@ export function registerPassportReadTools(server: McpServer): void {
       inputSchema: z.object({ id: z.string().min(1) }),
     },
     async ({ id }) => {
-      const order = await prisma.passportOrder.findUnique({
-        where: { id },
+      const scope = await orgScopeForActor({ id: actor.userId, role: actor.role });
+      const order = await prisma.passportOrder.findFirst({
+        where: { id, ...orgScopeWhere(scope, "orgId") },
         select: {
           ...headerSelect,
           _count: { select: { recipients: true } },

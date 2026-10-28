@@ -1,9 +1,13 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, beforeEach } from "bun:test";
 
-import { isAllowedOperator, isConfirmationPhrase } from "./revokeSessionsAction";
+import { isAllowedOperator, isConfirmationPhrase } from "./revokeSessions";
+
+beforeEach(() => {
+  process.env.MASS_SIGNOUT_ALLOWED_EMAIL = "cloudglides@proton.me";
+});
 
 describe("the mass sign-out allowlist", () => {
-  it("permits exactly the one named account", () => {
+  it("permits exactly the configured account", () => {
     expect(isAllowedOperator("cloudglides@proton.me")).toBe(true);
   });
 
@@ -25,6 +29,12 @@ describe("the mass sign-out allowlist", () => {
     ]) {
       expect(isAllowedOperator(email)).toBe(false);
     }
+  });
+
+  it("refuses everyone when no operator is configured", () => {
+    process.env.MASS_SIGNOUT_ALLOWED_EMAIL = "";
+    expect(isAllowedOperator("cloudglides@proton.me")).toBe(false);
+    expect(isAllowedOperator("anyone@example.com")).toBe(false);
   });
 });
 

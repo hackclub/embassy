@@ -10,6 +10,11 @@ import { audienceFunnel, audienceView, type AudienceFunnel, type AudienceView } 
 import { recentDirectDms } from "@/lib/services/slack-direct.service";
 import { recentChannelPosts } from "@/lib/services/slack-channel.service";
 import {
+  channelInviteStats,
+  inviteChannelId,
+  isChannelInviteEnabled,
+} from "@/lib/services/slack-channel-invite.service";
+import {
   ALL_SEGMENT,
   SEGMENTS,
   SEGMENT_LABELS,
@@ -45,6 +50,14 @@ export default async function AdminSlackPage() {
   let directDms: Awaited<ReturnType<typeof recentDirectDms>> = [];
   let channelPosts: Awaited<ReturnType<typeof recentChannelPosts>> = [];
   let funnel: AudienceFunnel | null = null;
+  let inviteStats: Awaited<ReturnType<typeof channelInviteStats>> = {
+    queued: 0,
+    sending: 0,
+    sent: 0,
+    failed: 0,
+    skipped: 0,
+    signedUpWithSlack: 0,
+  };
 
   const emptyAudience: AudienceView = {
     counts: {
@@ -71,6 +84,7 @@ export default async function AdminSlackPage() {
       directDms,
       channelPosts,
       funnel,
+      inviteStats,
     ] = await Promise.all([
       prisma.user.count({
         where: {
@@ -114,6 +128,7 @@ export default async function AdminSlackPage() {
       recentDirectDms(8),
       recentChannelPosts(8),
       audienceFunnel(),
+      channelInviteStats(),
     ]);
   }
 
@@ -156,6 +171,11 @@ export default async function AdminSlackPage() {
       segments={segments}
       campaignsActive={campaignsActive}
       funnel={funnel}
+      channelInvites={{
+        enabled: isChannelInviteEnabled(),
+        channelId: inviteChannelId(),
+        stats: inviteStats,
+      }}
       defaultChannelId={process.env.SLACK_UPDATES_CHANNEL_ID?.trim() ?? ""}
       directDms={directDms.map((dm) => ({
         id: dm.id,

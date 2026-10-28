@@ -94,9 +94,9 @@ const nextConfig: NextConfig = {
 
 export default withSentryConfig(nextConfig, {
 
-  org: "hack-club-r9",
+  org: process.env.SENTRY_ORG ?? "",
 
-  project: "javascript-nextjs",
+  project: process.env.SENTRY_PROJECT ?? "",
 
   silent: !process.env.CI,
 

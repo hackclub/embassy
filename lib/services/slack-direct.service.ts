@@ -35,12 +35,18 @@ export async function sendDirectDm(input: {
   blocks?: SlackBlock[];
   createdById?: string | null;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  let userId: string | null = null;
   const user = await prisma.user.findFirst({
     where: { slackId: input.slackId },
-    select: { id: true },
+    select: { id: true, slackDmConsent: true },
   });
-  if (user) userId = user.id;
+  if (user?.slackDmConsent === "DENIED") {
+    return {
+      ok: false,
+      error:
+        "That person opted out of Embassy DMs. They can turn them back on from /unsubscribe.",
+    };
+  }
+  const userId = user?.id ?? null;
 
   const created = await prisma.slackDirectDm.create({
     data: {
@@ -140,12 +146,18 @@ export async function drainDirectDmsBatch(
   for (const row of claimed) {
     const user = await prisma.user.findUnique({
       where: { slackId: row.slackId },
-      select: { id: true, slackUnreachableAt: true },
+      select: { id: true, slackDmConsent: true, slackUnreachableAt: true },
     });
-    if (user?.slackUnreachableAt) {
+    const skipReason =
+      user?.slackDmConsent === "DENIED"
+        ? "consent_withdrawn"
+        : user?.slackUnreachableAt
+          ? "unreachable"
+          : null;
+    if (skipReason) {
       await prisma.slackDirectDm.update({
         where: { id: row.id },
-        data: { status: "SKIPPED", skipReason: "unreachable" },
+        data: { status: "SKIPPED", skipReason },
       });
       skipped += 1;
       continue;

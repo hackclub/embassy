@@ -29,8 +29,10 @@ import {
   runSlackOutreachBatchAction,
 } from "@/app/actions/slack-outreach";
 import type { AudienceFunnel } from "@/lib/services/slack-campaign.service";
+import type { ChannelInviteStats } from "@/lib/services/slack-channel-invite.service";
 import AudienceFunnelCard from "./AudienceFunnelCard";
 import CampaignsCard, { type SegmentView } from "./CampaignsCard";
+import ChannelInvitesCard from "./ChannelInvitesCard";
 import SendMessageCard, {
   type ChannelPostView,
   type DirectDmView,
@@ -56,6 +58,11 @@ type Props = {
   segments: SegmentView[];
   campaignsActive: number;
   funnel: AudienceFunnel | null;
+  channelInvites: {
+    enabled: boolean;
+    channelId: string;
+    stats: ChannelInviteStats;
+  };
   defaultChannelId: string;
   directDms: DirectDmView[];
   channelPosts: ChannelPostView[];
@@ -73,6 +80,7 @@ export default function SlackHubClient({
   segments,
   campaignsActive,
   funnel,
+  channelInvites,
   defaultChannelId,
   directDms,
   channelPosts,
@@ -288,6 +296,8 @@ export default function SlackHubClient({
           </div>
 
           <AudienceFunnelCard funnel={funnel} />
+
+          <ChannelInvitesCard {...channelInvites} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>

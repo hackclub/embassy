@@ -1,0 +1,275 @@
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+} from "bun:test";
+
+type InviteRow = {
+  id: string;
+  userId: string;
+  status: string;
+  attempts: number;
+  errorCode: string | null;
+};
+
+let users: Record<string, { slackId: string | null }>;
+let allUsers: Array<{ id: string; slackId: string | null }>;
+let claimedRows: InviteRow[];
+let memberIds: Set<string>;
+let nextError: Error | null;
+let queuedCount: number;
+
+const createMany = mock(
+  async (args: { data: Array<Record<string, unknown>> }) => ({
+    count: args.data.length,
+  }),
+);
+const updateInvite = mock(
+  async (args: { where: { id: string }; data: Record<string, unknown> }) =>
+    args,
+);
+const updateManyInvite = mock(async () => ({ count: 0 }));
+const countInvite = mock(async () => queuedCount);
+const groupBy = mock(async () => []);
+const updateUser = mock(async () => ({}));
+const findUniqueUser = mock(async (args: { where: { id: string } }) => {
+  const user = users[args.where.id];
+  return user ? { slackId: user.slackId } : null;
+});
+const findManyUsers = mock(async () => allUsers);
+const countUsers = mock(async () => allUsers.length);
+
+const queryRaw = mock(async () => claimedRows);
+const executeRaw = mock(async () => 1);
+
+mock.module("@/lib/prisma", () => ({
+  prisma: {
+    user: {
+      findUnique: findUniqueUser,
+      findMany: findManyUsers,
+      count: countUsers,
+      update: updateUser,
+    },
+    slackChannelInvite: {
+      createMany,
+      update: updateInvite,
+      updateMany: updateManyInvite,
+      count: countInvite,
+      groupBy,
+    },
+    $queryRaw: queryRaw,
+    $executeRaw: executeRaw,
+  },
+}));
+
+const realSlackApi = await import("@/lib/slack-api");
+const { SlackApiError } = realSlackApi;
+const inviteToChannel = mock(async () => {
+  if (nextError) throw nextError;
+});
+const listChannelMembers = mock(async () => new Set(memberIds));
+mock.module("@/lib/slack-api", () => ({
+  ...realSlackApi,
+  inviteToChannel,
+  listChannelMembers,
+}));
+
+const { drainChannelInviteBatch, enqueueChannelInvite, queueChannelInvites } =
+  await import("@/lib/services/slack-channel-invite.service");
+
+beforeEach(() => {
+  process.env.FEATURE_SLACK_OUTREACH = "true";
+  process.env.SLACK_BOT_TOKEN = "token";
+  process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID = "C123";
+  mock.clearAllMocks();
+  users = {
+    u1: { slackId: "U1" },
+    u2: { slackId: null },
+  };
+  allUsers = [
+    { id: "u1", slackId: "U1" },
+    { id: "u2", slackId: "U2" },
+    { id: "u3", slackId: "U3" },
+  ];
+  claimedRows = [];
+  memberIds = new Set();
+  nextError = null;
+  queuedCount = 0;
+});
+
+afterEach(() => {
+  delete process.env.FEATURE_SLACK_OUTREACH;
+  delete process.env.SLACK_BOT_TOKEN;
+  delete process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID;
+});
+
+afterAll(() => mock.restore());
+
+describe("enqueueChannelInvite", () => {
+  it("does nothing when the feature is off", async () => {
+    process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID = "";
+    await enqueueChannelInvite("u1");
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it("skips a user without a Slack id", async () => {
+    await enqueueChannelInvite("u2");
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it("queues one invite for a linked user", async () => {
+    await enqueueChannelInvite("u1");
+    expect(createMany).toHaveBeenCalledWith({
+      data: [{ userId: "u1" }],
+      skipDuplicates: true,
+    });
+  });
+});
+
+describe("queueChannelInvites", () => {
+  it("marks members as sent and queues everyone else", async () => {
+    memberIds = new Set(["U1"]);
+    const result = await queueChannelInvites();
+
+    expect(listChannelMembers).toHaveBeenCalledWith("token", "C123");
+    expect(createMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [expect.objectContaining({ userId: "u1", status: "SENT" })],
+      }),
+    );
+    expect(createMany).toHaveBeenCalledWith({
+      data: [{ userId: "u2" }, { userId: "u3" }],
+      skipDuplicates: true,
+    });
+    expect(updateManyInvite).toHaveBeenCalledWith({
+      where: { status: { in: ["FAILED", "SKIPPED"] } },
+      data: expect.objectContaining({ status: "QUEUED", attempts: 0 }),
+    });
+    expect(result).toEqual({ queued: 2, alreadyMembers: 1, considered: 3 });
+  });
+});
+
+describe("drainChannelInviteBatch", () => {
+  it("invites a queued user and records the join", async () => {
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u1",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+    const result = await drainChannelInviteBatch();
+
+    expect(inviteToChannel).toHaveBeenCalledWith("token", "C123", "U1");
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: expect.objectContaining({ status: "SENT" }),
+    });
+    expect(updateUser).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { slackChannelJoinedAt: expect.any(Date) },
+    });
+    expect(result.sent).toBe(1);
+  });
+
+  it("treats already_in_channel as joined", async () => {
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u1",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+    nextError = new SlackApiError(
+      "conversations.invite",
+      "already_in_channel",
+      200,
+      null,
+    );
+
+    const result = await drainChannelInviteBatch();
+    expect(result.sent).toBe(1);
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: expect.objectContaining({ status: "SENT" }),
+    });
+  });
+
+  it("skips a permanent failure", async () => {
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u1",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+    nextError = new SlackApiError(
+      "conversations.invite",
+      "user_not_found",
+      200,
+      null,
+    );
+
+    const result = await drainChannelInviteBatch();
+    expect(result.skipped).toBe(1);
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: { status: "SKIPPED", errorCode: "user_not_found" },
+    });
+  });
+
+  it("skips a user that lost their Slack id", async () => {
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u2",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+    const result = await drainChannelInviteBatch();
+
+    expect(inviteToChannel).not.toHaveBeenCalled();
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: { status: "SKIPPED", errorCode: "missing_slack_id" },
+    });
+    expect(result.skipped).toBe(1);
+  });
+
+  it("fails after the third transient error", async () => {
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u1",
+        status: "SENDING",
+        attempts: 3,
+        errorCode: null,
+      },
+    ];
+    nextError = new SlackApiError(
+      "conversations.invite",
+      "ratelimited",
+      429,
+      5,
+    );
+
+    const result = await drainChannelInviteBatch();
+    expect(result.failed).toBe(1);
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: { status: "FAILED", errorCode: "ratelimited" },
+    });
+  });
+});

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
-import { streakDayView, streakDaysLabel } from "./streak-progress";
+import {
+  journalPrompt,
+  streakDayView,
+  streakDaysLabel,
+} from "./streak-progress";
 
 const hour = STREAK_DAY_SECONDS;
 
@@ -76,5 +80,20 @@ describe("streak days label", () => {
   it("keeps bad input at zero", () => {
     expect(streakDaysLabel(Number.NaN)).toBe("0 days");
     expect(streakDaysLabel(-4)).toBe("0 days");
+  });
+});
+
+describe("journal prompt", () => {
+  it("asks for a journal entry once the hour is met", () => {
+    expect(journalPrompt(hour, false)).toBe("You've logged 1h today.");
+    expect(journalPrompt(hour + 92 * 60, false)).toBe(
+      "You've logged 2h 32m today.",
+    );
+  });
+
+  it("stays quiet below the hour, after journalling, and when hackatime failed", () => {
+    expect(journalPrompt(hour - 1, false)).toBeNull();
+    expect(journalPrompt(hour, true)).toBeNull();
+    expect(journalPrompt(null, false)).toBeNull();
   });
 });

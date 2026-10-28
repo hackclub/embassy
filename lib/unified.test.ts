@@ -578,73 +578,107 @@ describe("checkProjectUrl", () => {
   });
 
   describe("checkCodeUrlPublic", () => {
-    const realFetch = globalThis.fetch;
-    afterEach(() => {
-      globalThis.fetch = realFetch;
-    });
-    const stub = (impl: (url: string, init?: RequestInit) => Promise<unknown>) => {
-      globalThis.fetch = ((url: string, init?: RequestInit) =>
-        impl(String(url), init)) as unknown as typeof fetch;
-    };
-
     it("refuses a repository that is not publicly readable", async () => {
-      stub(async () => new Response("", { status: 404 }));
-      const r = await checkCodeUrlPublic("https://github.com/maker/private-thing");
+      const r = await checkCodeUrlPublic("https://github.com/maker/private-thing", {
+        fetchImpl: async () => new Response("", { status: 404 }),
+      });
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.error).toContain("not publicly accessible");
     });
 
     it("accepts a public repository", async () => {
-      stub(async () => new Response("{}", { status: 200 }));
-      expect((await checkCodeUrlPublic("https://github.com/maker/thing")).ok).toBe(true);
+      expect(
+        (
+          await checkCodeUrlPublic("https://github.com/maker/thing", {
+            fetchImpl: async () => new Response("{}", { status: 200 }),
+          })
+        ).ok,
+      ).toBe(true);
     });
 
     it("probes the canonical owner/repo form for any github URL shape", async () => {
       let seen = "";
-      stub(async (url) => {
-        seen = url;
-        return new Response("{}", { status: 200 });
+      await checkCodeUrlPublic("https://github.com/maker/thing/tree/main/src", {
+        fetchImpl: async (url) => {
+          seen = String(url);
+          return new Response("{}", { status: 200 });
+        },
       });
-      await checkCodeUrlPublic("https://github.com/maker/thing/tree/main/src");
       expect(seen).toBe("https://api.github.com/repos/maker/thing");
     });
 
     it("strips a .git suffix", async () => {
       let seen = "";
-      stub(async (url) => {
-        seen = url;
-        return new Response("{}", { status: 200 });
+      await checkCodeUrlPublic("https://github.com/maker/thing.git", {
+        fetchImpl: async (url) => {
+          seen = String(url);
+          return new Response("{}", { status: 200 });
+        },
       });
-      await checkCodeUrlPublic("https://github.com/maker/thing.git");
       expect(seen).toBe("https://api.github.com/repos/maker/thing");
     });
 
     it("accepts when the network itself fails, so a bad minute cannot block a push", async () => {
-      stub(async () => {
-        throw new Error("ECONNRESET");
-      });
-      expect((await checkCodeUrlPublic("https://github.com/maker/thing")).ok).toBe(true);
+      expect(
+        (
+          await checkCodeUrlPublic("https://github.com/maker/thing", {
+            fetchImpl: async () => {
+              throw new Error("ECONNRESET");
+            },
+          })
+        ).ok,
+      ).toBe(true);
     });
 
     it("accepts on 429 and 5xx, which are not evidence of privacy", async () => {
       for (const status of [429, 500, 502, 503]) {
-        stub(async () => new Response("", { status }));
-        expect((await checkCodeUrlPublic("https://github.com/maker/thing")).ok).toBe(true);
+        expect(
+          (
+            await checkCodeUrlPublic("https://github.com/maker/thing", {
+              fetchImpl: async () => new Response("", { status }),
+            })
+          ).ok,
+        ).toBe(true);
       }
     });
 
     it("accepts a non-GitHub host that answers normally", async () => {
       let seen = "";
-      stub(async (url) => {
-        seen = url;
-        return new Response("", { status: 200 });
-      });
-      expect((await checkCodeUrlPublic("https://codeberg.org/maker/thing")).ok).toBe(true);
+      expect(
+        (
+          await checkCodeUrlPublic("https://codeberg.org/maker/thing", {
+            fetchImpl: async (url) => {
+              seen = String(url);
+              return new Response("", { status: 200 });
+            },
+          })
+        ).ok,
+      ).toBe(true);
       expect(seen).toBe("https://codeberg.org/maker/thing");
     });
 
     it("refuses a non-GitHub host that 403s", async () => {
-      stub(async () => new Response("", { status: 403 }));
-      expect((await checkCodeUrlPublic("https://git.example.com/maker/thing")).ok).toBe(false);
+      expect(
+        (
+          await checkCodeUrlPublic("https://git.example.com/maker/thing", {
+            fetchImpl: async () => new Response("", { status: 403 }),
+          })
+        ).ok,
+      ).toBe(false);
+    });
+
+    it("never dials a link-local or metadata address", async () => {
+      let dialed = 0;
+      const r = await checkCodeUrlPublic(
+        "https://169.254.169.254/latest/meta-data/",
+        {
+          fetchImpl: async () => {
+            dialed += 1;
+            return new Response("iam", { status: 200 });
+          },
+        },
+      );
+      expect(r.ok).toBe(true);
+      expect(dialed).toBe(0);
     });
   });

@@ -1,6 +1,13 @@
-const CHANNEL = "C0C88T2A6MT";
-const USER = "U0A9DV4BPPH";
+const CHANNEL = process.env.SLACK_HELLO_CHANNEL_ID?.trim();
+const USER = process.env.SLACK_HELLO_USER_ID?.trim();
 const TEXT = "mrrrp meow meow";
+
+if (!CHANNEL || !USER) {
+  console.error(
+    "Set SLACK_HELLO_CHANNEL_ID and SLACK_HELLO_USER_ID before running the hello script.",
+  );
+  process.exit(1);
+}
 
 const token = process.env.SLACK_BOT_TOKEN?.trim();
 if (!token) {

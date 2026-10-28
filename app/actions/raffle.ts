@@ -40,7 +40,7 @@ export async function drawRaffleAction(): Promise<AdminFormState> {
     });
     if (existing) {
       return toState(
-        "A draft draw is already waiting for review. Publish or discard it first.",
+        "A draft draw is already waiting for review. Publish it or ask a superadmin to discard it.",
       );
     }
     const draw = await createRaffleDraw(actor.id);
@@ -100,6 +100,11 @@ export async function discardRaffleAction(
     actor = await requireAdmin();
   } catch (e) {
     return toState(e instanceof Error ? e.message : "Not allowed.");
+  }
+  // Discarding invalidates a draw, so only superadmins may reroll; otherwise
+  // an admin could keep drawing until the winner they wanted comes up.
+  if (!hasRole(actor.role, "SUPERADMIN")) {
+    return toState("Only superadmins can discard a raffle draw.");
   }
   const parsed = idSchema.safeParse({ id: formData.get("id") });
   if (!parsed.success) return toState("Invalid draw.");

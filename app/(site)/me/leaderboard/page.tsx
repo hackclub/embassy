@@ -1,13 +1,15 @@
 import { unstable_cache } from "next/cache";
 import { getCurrentUserWithRole } from "@/lib/org";
-import { getLinkedAccount } from "@/lib/hackatime";
+import { fetchClaimedDaySeconds, getLinkedAccount } from "@/lib/hackatime";
+import { hasJournalDay } from "@/lib/hackatime-days";
+import { prisma } from "@/lib/prisma";
 import {
   getStreakLeaderboard,
   type StreakLeaderboardEntry,
 } from "@/lib/services/streak-leaderboard.service";
 import { getLatestPublished } from "@/lib/services/raffle.service";
-import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
-import { streakDaysLabel } from "@/lib/streak-progress";
+import { STREAK_DAY_SECONDS, dayKeyUTC } from "@/lib/daily-streak";
+import { journalPrompt, streakDaysLabel } from "@/lib/streak-progress";
 import { LEADERBOARD_TAG } from "@/lib/constants";
 import { avatarProxyUrl } from "@/lib/avatar";
 import LeaderboardAvatar from "./LeaderboardAvatar";
@@ -80,6 +82,25 @@ export default async function LeaderboardPage() {
     getLinkedAccount(user.id),
   ]);
 
+  const todayKey = dayKeyUTC(new Date());
+  let todaySeconds: number | null = null;
+  let journaledToday = false;
+  if (linked) {
+    const claims = await prisma.projectHackatimeClaim.findMany({
+      where: { userId: user.id },
+      select: { name: true },
+    });
+    [todaySeconds, journaledToday] = await Promise.all([
+      fetchClaimedDaySeconds(
+        linked.accessToken,
+        claims.map((claim) => claim.name),
+        todayKey,
+      ),
+      hasJournalDay(user.id, todayKey),
+    ]);
+  }
+  const promptLabel = journalPrompt(todaySeconds, journaledToday);
+
   return (
     <>
       <div className="mb-6">
@@ -94,6 +115,21 @@ export default async function LeaderboardPage() {
       </div>
 
       <MeTabs tone="cream" />
+
+      {promptLabel && (
+        <div className="mb-6 border-l-4 border-govuk-blue bg-govuk-blue/[0.06] px-4 py-3">
+          <p className="max-w-prose text-sm text-govuk-black">
+            {promptLabel}{" "}
+            <a
+              href="/me/journal"
+              className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
+            >
+              Journal today
+            </a>{" "}
+            to get your streak registered.
+          </p>
+        </div>
+      )}
 
       {latestWinner && latestWinner.publishedAt && (
         <div className="mb-6">

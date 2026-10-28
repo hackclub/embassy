@@ -15,6 +15,17 @@ const MAX_BYTES = 512 * 1024;
 const TTL_SECONDS = 7 * 24 * 60 * 60;
 const CACHE_CONTROL = "private, max-age=31536000, immutable";
 
+// Raster only: SVG would run scripts on our origin once a viewer opens it
+// directly, so it is never proxied even though CSP blocks script execution.
+const RASTER_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/bmp",
+]);
+
 type CachedAvatar = { t: string; d: string; e: string };
 
 function notFound() {
@@ -89,7 +100,7 @@ export async function GET(
   }
   if (!res) return notFound();
   const type = res.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
-  if (!res.ok || !type.startsWith("image/")) {
+  if (!res.ok || !RASTER_TYPES.has(type)) {
     return new NextResponse("Not found", { status: 404 });
   }
   const declared = Number(res.headers.get("content-length") ?? "0");

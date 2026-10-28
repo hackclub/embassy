@@ -60,6 +60,7 @@ const db = {
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 mock.module("@/lib/hackatime", () => ({
   getLinkedAccount: async () => linked,
+  fetchClaimedDaySeconds: async () => 0,
   readTrackedTime: async (_token: string, names: string[]) => {
     if (readKind === "expired") return { kind: "expired" as const };
     if (readKind === "unavailable") return { kind: "unavailable" as const };

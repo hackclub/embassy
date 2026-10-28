@@ -82,6 +82,13 @@ describe("isEncryptedEnvelope", () => {
     expect(isEncryptedEnvelope("Ada")).toBe(false);
     expect(isEncryptedEnvelope("221B Baker Street")).toBe(false);
     expect(isEncryptedEnvelope("Apt: 4B")).toBe(false);
+    expect(isEncryptedEnvelope("Apt:4B")).toBe(false);
+    expect(isEncryptedEnvelope("John:Doe")).toBe(false);
+    expect(isEncryptedEnvelope("Hello, World: Part 2")).toBe(false);
+  });
+
+  it("still recognises a legacy unversioned envelope", () => {
+    expect(isEncryptedEnvelope("aXY=:Y2lwaGVy")).toBe(true);
   });
 
   it("rejects a versioned prefix with the wrong number of parts", () => {

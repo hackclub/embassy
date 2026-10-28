@@ -11,6 +11,7 @@ import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
 import { encryptIfPlaintext, encryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
+import { enqueueChannelInvite } from "@/lib/services/slack-channel-invite.service";
 
 // Auth.js's Prisma adapter does not support Prisma 7, so implement the contract directly.
 function EmbassyPrismaAdapter(): Adapter {
@@ -497,7 +498,7 @@ const authResult = NextAuth({
     },
   },
   events: {
-    async signIn({ user, account, profile }) {
+    async signIn({ user, account, profile, isNewUser }) {
       const userId = user.id ?? "unknown";
       try {
         await auditLog({
@@ -576,16 +577,27 @@ const authResult = NextAuth({
         if (yswsEligible !== null) data.yswsEligible = yswsEligible;
         const emailVerified = p.email_verified === true;
         if (emailVerified) data.emailVerified = new Date();
-        if (Object.keys(data).length === 0) return;
-        await prisma.user.update({
-          where: { id: user.id },
-          data: await encryptPIIFields(data, USER_PII_FIELDS),
-        });
+        if (Object.keys(data).length > 0) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: await encryptPIIFields(data, USER_PII_FIELDS),
+          });
+        }
       } catch (e) {
         authLogger.warn(
           { userId: user.id, err: e instanceof Error ? e.message : String(e) },
           "post_signin_profile_refresh_failed",
         );
+      }
+      if (isNewUser && user.id) {
+        try {
+          await enqueueChannelInvite(user.id);
+        } catch (e) {
+          authLogger.warn(
+            { userId: user.id, err: e instanceof Error ? e.message : String(e) },
+            "channel_invite_autoqueue_failed",
+          );
+        }
       }
       if (user.id) {
         try {

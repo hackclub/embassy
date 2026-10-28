@@ -7,9 +7,9 @@ import KonamiEgg from "./landing/KonamiEgg";
 import DraggableSwag from "./landing/DraggableSwag";
 import HeroEmailForm from "./landing/HeroEmailForm";
 
-const SLACK_CODE_URL = "https://app.slack.com/client/E09V59WQY1E/C0EA9S0A0";
-const SLACK_EMBASSY_URL =
-  "https://app.slack.com/client/E09V59WQY1E/C0BM1L56D19";
+const slackCodeUrl = process.env.NEXT_PUBLIC_SLACK_CODE_URL?.trim() ?? "";
+const slackEmbassyUrl =
+  process.env.NEXT_PUBLIC_SLACK_EMBASSY_URL?.trim() ?? "";
 
 const items: {
   src: string;
@@ -117,7 +117,8 @@ const faqs: { question: string; answer: ReactNode }[] = [
     answer: (
       <>
         Absolutely! Beginners are always welcome, have any code related
-        questions? Ask them in <a href={SLACK_CODE_URL}>#code</a>.
+        questions? Ask them in{" "}
+        {slackCodeUrl ? <a href={slackCodeUrl}>#code</a> : "#code"}.
       </>
     ),
   },
@@ -144,7 +145,13 @@ const faqs: { question: string; answer: ReactNode }[] = [
     question: "I have another question…",
     answer: (
       <>
-        Come say hi in <a href={SLACK_EMBASSY_URL}>#embassy</a> or email{" "}
+        Come say hi in{" "}
+        {slackEmbassyUrl ? (
+          <a href={slackEmbassyUrl}>#embassy</a>
+        ) : (
+          "#embassy"
+        )}{" "}
+        or email{" "}
         <a href="mailto:passports@hackclub.com">passports@hackclub.com</a>. We
         would love to hear from you.
       </>

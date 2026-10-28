@@ -54,6 +54,8 @@ export default function Footer() {
   const pathname = usePathname();
   const onMe = pathname === "/me" || pathname.startsWith("/me/");
   const onLanding = pathname === "/";
+  const pocHandle = process.env.NEXT_PUBLIC_EMBASSY_POC_HANDLE?.trim() ?? "";
+  const pocEmail = process.env.NEXT_PUBLIC_EMBASSY_POC_EMAIL?.trim() ?? "";
   return (
     <footer className={`ft${onMe ? " ft--grid" : ""}${onLanding ? " ft--landing" : ""}`}>
       <div className="ft-container">
@@ -95,10 +97,13 @@ export default function Footer() {
           </nav>
         </div>
         <div className="ft-bottom">
-          <p className="ft-credit">
-            * POC of Embassy is @barnav,{" "}
-            <a href="mailto:barnav@hackclub.com">barnav@hackclub.com</a>
-          </p>
+          {(pocHandle || pocEmail) && (
+            <p className="ft-credit">
+              * POC of Embassy is {pocHandle}
+              {pocHandle && pocEmail ? ", " : ""}
+              {pocEmail && <a href={`mailto:${pocEmail}`}>{pocEmail}</a>}
+            </p>
+          )}
           <div className="ft-bottom-theme">
             {!onLanding && <ThemeToggle />}
           </div>

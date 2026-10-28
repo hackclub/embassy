@@ -1,0 +1,383 @@
+import { prisma } from "@/lib/prisma";
+import { createLogger } from "@/lib/logger";
+import {
+  inviteToChannel,
+  listChannelMembers,
+  SlackApiError,
+} from "@/lib/slack-api";
+
+const inviteLog = createLogger({ component: "slack-channel-invite" });
+
+const maxAttempts = 3;
+const sendSpacingMs = 1100;
+const enqueueChunkSize = 500;
+
+type ClaimedInvite = {
+  id: string;
+  userId: string;
+  attempts: number;
+};
+
+export type QueueChannelInvitesResult = {
+  error?: string;
+  queued?: number;
+  alreadyMembers?: number;
+  considered?: number;
+};
+
+export type DrainChannelInviteResult = {
+  error?: string;
+  sent?: number;
+  claimed?: number;
+  failed?: number;
+  skipped?: number;
+  remaining?: number;
+};
+
+export type ChannelInviteStats = {
+  queued: number;
+  sending: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  signedUpWithSlack: number;
+};
+
+export function inviteChannelId(): string {
+  return process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID?.trim() ?? "";
+}
+
+export function isChannelInviteEnabled(): boolean {
+  return (
+    process.env.FEATURE_SLACK_OUTREACH === "true" &&
+    Boolean(process.env.SLACK_BOT_TOKEN?.trim()) &&
+    inviteChannelId().length > 0
+  );
+}
+
+export async function enqueueChannelInvite(userId: string): Promise<void> {
+  if (!isChannelInviteEnabled()) return;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { slackId: true },
+  });
+  if (!user?.slackId?.trim()) return;
+  await prisma.slackChannelInvite.createMany({
+    data: [{ userId }],
+    skipDuplicates: true,
+  });
+}
+
+export async function queueChannelInvites(): Promise<QueueChannelInvitesResult> {
+  if (!isChannelInviteEnabled()) {
+    return { error: "Slack channel invites are off." };
+  }
+
+  const token = process.env.SLACK_BOT_TOKEN?.trim() ?? "";
+  const channelId = inviteChannelId();
+  const memberIds = await channelMemberIds(token, channelId);
+
+  const users = await prisma.user.findMany({
+    where: { slackId: { notIn: [""] } },
+    select: { id: true, slackId: true },
+  });
+
+  let queued = 0;
+  let alreadyMembers = 0;
+
+  for (let start = 0; start < users.length; start += enqueueChunkSize) {
+    const chunk = users.slice(start, start + enqueueChunkSize);
+    const members = chunk.filter(
+      (user) => user.slackId !== null && memberIds.has(user.slackId),
+    );
+    const rest = chunk.filter(
+      (user) => user.slackId === null || !memberIds.has(user.slackId),
+    );
+
+    if (members.length > 0) {
+      const now = new Date();
+      await prisma.slackChannelInvite.updateMany({
+        where: {
+          userId: { in: members.map((user) => user.id) },
+          status: { not: "SENT" },
+        },
+        data: { status: "SENT", sentAt: now, errorCode: null },
+      });
+      const created = await prisma.slackChannelInvite.createMany({
+        data: members.map((user) => ({
+          userId: user.id,
+          status: "SENT" as const,
+          sentAt: now,
+        })),
+        skipDuplicates: true,
+      });
+      alreadyMembers += created.count;
+    }
+
+    if (rest.length > 0) {
+      const created = await prisma.slackChannelInvite.createMany({
+        data: rest.map((user) => ({ userId: user.id })),
+        skipDuplicates: true,
+      });
+      queued += created.count;
+    }
+  }
+
+  // a second click retries the rows that failed or had no Slack id yet
+  await prisma.slackChannelInvite.updateMany({
+    where: { status: { in: ["FAILED", "SKIPPED"] } },
+    data: {
+      status: "QUEUED",
+      attempts: 0,
+      errorCode: null,
+      lastAttemptAt: null,
+      sentAt: null,
+    },
+  });
+
+  return { queued, alreadyMembers, considered: users.length };
+}
+
+export async function drainChannelInviteBatch(
+  maxRows = 25,
+): Promise<DrainChannelInviteResult> {
+  if (!isChannelInviteEnabled()) {
+    return { error: "Slack channel invites are off." };
+  }
+
+  await prisma.$executeRaw`
+    UPDATE "SlackChannelInvite"
+    SET status = 'QUEUED'::"SlackOutreachStatus",
+        attempts = attempts - 1,
+        "lastAttemptAt" = NULL,
+        "errorCode" = NULL
+    WHERE status = 'SENDING'::"SlackOutreachStatus"
+      AND "lastAttemptAt" < now() - interval '10 minutes'
+  `;
+
+  let claimed: ClaimedInvite[];
+  try {
+    claimed = await prisma.$queryRaw<ClaimedInvite[]>`
+      UPDATE "SlackChannelInvite"
+      SET status = 'SENDING'::"SlackOutreachStatus",
+          "lastAttemptAt" = now(),
+          attempts = attempts + 1
+      WHERE id IN (
+        SELECT id FROM "SlackChannelInvite"
+        WHERE status IN ('QUEUED'::"SlackOutreachStatus", 'FAILED'::"SlackOutreachStatus")
+          AND attempts < ${maxAttempts}
+        ORDER BY "createdAt"
+        LIMIT ${maxRows}
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING id, "userId", attempts
+    `;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "unknown error";
+    return {
+      error: `Could not claim channel invites: ${detail.slice(0, 300)}`,
+    };
+  }
+
+  const token = process.env.SLACK_BOT_TOKEN?.trim() ?? "";
+  const channelId = inviteChannelId();
+  const memberIds =
+    claimed.length > 0
+      ? await channelMemberIds(token, channelId)
+      : new Set<string>();
+
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+
+  for (const row of claimed) {
+    const user = await prisma.user.findUnique({
+      where: { id: row.userId },
+      select: { slackId: true },
+    });
+    const slackId = user?.slackId?.trim() ?? "";
+
+    if (!slackId) {
+      await prisma.slackChannelInvite.update({
+        where: { id: row.id },
+        data: { status: "SKIPPED", errorCode: "missing_slack_id" },
+      });
+      skipped += 1;
+      continue;
+    }
+
+    if (memberIds.has(slackId)) {
+      await markJoined(row.id, row.userId);
+      sent += 1;
+      continue;
+    }
+
+    try {
+      await inviteToChannel(token, channelId, slackId);
+      await markJoined(row.id, row.userId);
+      sent += 1;
+    } catch (error) {
+      if (
+        error instanceof SlackApiError &&
+        error.code === "already_in_channel"
+      ) {
+        await markJoined(row.id, row.userId);
+        sent += 1;
+        await sleep(sendSpacingMs);
+        continue;
+      }
+
+      if (error instanceof SlackApiError && error.failureClass === "config") {
+        await prisma.slackChannelInvite.update({
+          where: { id: row.id },
+          data: {
+            status: "QUEUED",
+            errorCode: error.code,
+            attempts: { decrement: 1 },
+          },
+        });
+        return {
+          error: `Slack rejected the invite with "${error.code}". Fix the Slack app configuration and try again.`,
+          sent,
+          claimed: claimed.length,
+          failed,
+          skipped,
+          remaining: await remainingCount(),
+        };
+      }
+
+      const code =
+        error instanceof SlackApiError ? error.code : "network_error";
+      const permanent =
+        error instanceof SlackApiError && error.failureClass === "permanent";
+      const exhausted = row.attempts >= maxAttempts;
+
+      if (permanent) {
+        await prisma.slackChannelInvite.update({
+          where: { id: row.id },
+          data: { status: "SKIPPED", errorCode: code },
+        });
+        skipped += 1;
+      } else if (exhausted) {
+        await prisma.slackChannelInvite.update({
+          where: { id: row.id },
+          data: { status: "FAILED", errorCode: code },
+        });
+        failed += 1;
+      } else {
+        await prisma.slackChannelInvite.update({
+          where: { id: row.id },
+          data: { status: "QUEUED", errorCode: code },
+        });
+      }
+
+      inviteLog.warn({ userId: row.userId, code }, "channel invite failed");
+    }
+
+    await sleep(sendSpacingMs);
+  }
+
+  return {
+    sent,
+    claimed: claimed.length,
+    failed,
+    skipped,
+    remaining: await remainingCount(),
+  };
+}
+
+export async function drainChannelInvitesBurst(input?: {
+  deadlineMs?: number;
+  batchSize?: number;
+}): Promise<DrainChannelInviteResult> {
+  const deadline = Date.now() + (input?.deadlineMs ?? 120_000);
+  const batchSize = input?.batchSize ?? 50;
+
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+  let claimed = 0;
+
+  while (Date.now() < deadline) {
+    const result = await drainChannelInviteBatch(batchSize);
+    if (result.error) {
+      return {
+        error: result.error,
+        sent: sent + (result.sent ?? 0),
+        claimed: claimed + (result.claimed ?? 0),
+        failed: failed + (result.failed ?? 0),
+        skipped: skipped + (result.skipped ?? 0),
+        remaining: result.remaining,
+      };
+    }
+
+    sent += result.sent ?? 0;
+    failed += result.failed ?? 0;
+    skipped += result.skipped ?? 0;
+    claimed += result.claimed ?? 0;
+
+    if ((result.claimed ?? 0) === 0) break;
+  }
+
+  return { sent, claimed, failed, skipped, remaining: await remainingCount() };
+}
+
+export async function channelInviteStats(): Promise<ChannelInviteStats> {
+  const [groups, signedUpWithSlack] = await Promise.all([
+    prisma.slackChannelInvite.groupBy({
+      by: ["status"],
+      _count: { _all: true },
+    }),
+    prisma.user.count({ where: { slackId: { notIn: [""] } } }),
+  ]);
+
+  const count = (status: string) =>
+    groups.find((group) => group.status === status)?._count._all ?? 0;
+
+  return {
+    queued: count("QUEUED"),
+    sending: count("SENDING"),
+    sent: count("SENT"),
+    failed: count("FAILED"),
+    skipped: count("SKIPPED"),
+    signedUpWithSlack,
+  };
+}
+
+async function markJoined(inviteId: string, userId: string): Promise<void> {
+  const now = new Date();
+  await prisma.slackChannelInvite.update({
+    where: { id: inviteId },
+    data: { status: "SENT", sentAt: now, errorCode: null },
+  });
+  await prisma.user.update({
+    where: { id: userId },
+    data: { slackChannelJoinedAt: now },
+  });
+}
+
+async function remainingCount(): Promise<number> {
+  return prisma.slackChannelInvite.count({ where: { status: "QUEUED" } });
+}
+
+async function channelMemberIds(
+  token: string,
+  channelId: string,
+): Promise<Set<string>> {
+  try {
+    return await listChannelMembers(token, channelId);
+  } catch (error) {
+    inviteLog.warn(
+      {
+        channelId,
+        err: error instanceof Error ? error.message : String(error),
+      },
+      "channel_member_fetch_failed",
+    );
+    return new Set<string>();
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

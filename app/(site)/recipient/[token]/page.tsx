@@ -110,14 +110,21 @@ export default async function RecipientRootPage({
     href: `/recipient/${token}/${s.step}`,
   }));
 
+  // Only the names the steps render; the full order row carries the org's
+  // API key hash, the recipient token and internal ids into the page payload.
+  const orderBrief = {
+    ysws: order.ysws ? { name: order.ysws.name } : null,
+    org: { name: order.org.name },
+  };
+
   return (
-    <RecipientLayout order={order} token={token}>
+    <RecipientLayout order={orderBrief} token={token}>
       <RecipientProgressTracker steps={steps} completedSteps={completedSteps as StepKey[]} currentStep={null} />
       <div className="grid gap-6 md:grid-cols-3">
         <div className="md:col-span-2">
           <RecipientStep
             token={token}
-            order={order}
+            order={orderBrief}
             recipient={{ ...recipient, photoUrl: photoDataUrl }}
             completedSteps={completedSteps as StepKey[]}
           />

@@ -251,6 +251,7 @@ mock.module("@/lib/hackatime", () => ({
     hackatimeUid: user.hackatimeUid,
     accessToken: "test-only",
   }),
+  fetchClaimedDaySeconds: async () => 0,
   readTrackedTime: async (_token: string, names: string[]) => ({
     kind: "ok",
     seconds: new Map(names.map((n) => [n, 7200])),

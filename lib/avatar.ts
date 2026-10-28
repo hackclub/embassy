@@ -213,16 +213,23 @@ export async function fetchPinnedImage(
   {
     timeoutMs = 6000,
     maxBytes = MAX_UPSTREAM_BYTES,
-  }: { timeoutMs?: number; maxBytes?: number } = {},
+    method = "GET",
+    headers = { accept: "image/*" },
+  }: {
+    timeoutMs?: number;
+    maxBytes?: number;
+    method?: string;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<Response | null> {
   const secure = target.protocol === "https:";
   const primary = addresses[0]!;
   const signal = AbortSignal.timeout(timeoutMs);
 
   const requestOptions: https.RequestOptions = {
-    method: "GET",
+    method,
     signal,
-    headers: { accept: "image/*" },
+    headers,
     lookup: (_hostname, options, callback) => {
       if (typeof options === "object" && options !== null && options.all) {
         (callback as (error: null, rows: ResolvedAddress[]) => void)(null, addresses);
@@ -248,10 +255,10 @@ export async function fetchPinnedImage(
   });
 
   const rawStatus = upstream.statusCode ?? 502;
-  const headers = new Headers();
+  const reqHeaders = new Headers();
   for (const name of ["content-type", "content-length", "location"]) {
     const value = headerValue(upstream.headers, name);
-    if (value !== null) headers.set(name, value);
+    if (value !== null) reqHeaders.set(name, value);
   }
 
   if (rawStatus < 200 || rawStatus > 599) {
@@ -275,8 +282,10 @@ export async function fetchPinnedImage(
   return new Response(body, { status: rawStatus, headers });
 }
 
+export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
 export interface UpstreamImageOptions {
-  fetchImpl?: typeof fetch;
+  fetchImpl?: FetchLike;
   maxRedirects?: number;
   timeoutMs?: number;
   resolveHostAddresses?: ResolveHostAddresses;
@@ -310,6 +319,61 @@ export async function fetchPublicImage(
       res = await fetchPinnedImage(parsed, addresses, { timeoutMs });
     }
 
+    if (!res) return null;
+
+    const location = res.headers.get("location");
+    if (hop === maxRedirects || !REDIRECT_STATUSES.has(res.status) || !location) {
+      return res;
+    }
+    const next = resolveRedirect(location, target);
+    await res.body?.cancel();
+    if (!next) return null;
+    target = next;
+  }
+  return null;
+}
+
+export async function fetchPinnedUrl(
+  startUrl: string,
+  {
+    method = "GET",
+    headers = {},
+    maxRedirects = AVATAR_MAX_REDIRECTS,
+    timeoutMs = 6000,
+    fetchImpl,
+  }: {
+    method?: string;
+    headers?: Record<string, string>;
+    maxRedirects?: number;
+    timeoutMs?: number;
+    fetchImpl?: FetchLike;
+  } = {},
+): Promise<Response | null> {
+  let target = startUrl;
+  const signal = AbortSignal.timeout(timeoutMs);
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (!isHttpUrl(target)) return null;
+    const parsed = new URL(target);
+    if (!isPubliclyFetchableHost(parsed.hostname)) return null;
+    // fetchImpl (tests only) skips connect-level pinning; production pins every address.
+    const addresses = fetchImpl ? null : await pinPublicHost(parsed.hostname);
+
+    let res: Response | null;
+    if (fetchImpl) {
+      res = await fetchImpl(target, {
+        method,
+        redirect: "manual",
+        signal,
+        headers,
+      });
+    } else {
+      if (!addresses) return null;
+      res = await fetchPinnedImage(parsed, addresses, {
+        timeoutMs,
+        method,
+        headers,
+      });
+    }
     if (!res) return null;
 
     const location = res.headers.get("location");

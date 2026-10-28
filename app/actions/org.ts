@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { generateApiKeyWithExpiry, getCurrentUserWithRole, hasRole } from "@/lib/org";
+import {
+  generateApiKeyWithExpiry,
+  getCurrentUserWithRole,
+  hasPIIAccess,
+  hasRole,
+} from "@/lib/org";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { verifyYSWSAccess } from "@/lib/ysws-context";
 import { auditLog } from "@/lib/audit";
@@ -412,6 +417,16 @@ export async function regenerateTrackingTokenAction(
     description: `Tracking token regenerated`,
   });
 
+  // The new token is delivered to the recipient by email; echoing it back would
+  // let an organizer read the recipient's address, photo and emergency contact
+  // through /recipient/<token>, so only superadmins see it.
+  await deliverOrderEmail(orderId, "created");
+
   revalidatePath("/dashboard");
-  return { ok: `Tracking token regenerated: ${token.raw}` };
+  if (hasPIIAccess(user.role)) {
+    return { ok: `Tracking token regenerated: ${token.raw}` };
+  }
+  return {
+    ok: "Tracking token regenerated. The recipient has been emailed a fresh link.",
+  };
 }

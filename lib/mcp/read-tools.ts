@@ -53,6 +53,6 @@ export function registerReadTools(server: McpServer, actor: McpActor): void {
   registerJournalReadTools(server);
   registerSubmissionReadTools(server);
   registerCreditReadTools(server);
-  registerPassportReadTools(server);
+  registerPassportReadTools(server, actor);
   registerShopReadTools(server);
 }

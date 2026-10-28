@@ -44,6 +44,7 @@ export type ApiScope = "orders:read" | "orders:write";
 export const getYSWSContext = cache(async (): Promise<YSWSContext | null> => {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
+  if (!hasRole(user.role, "ORGANIZER") && !isBypassUser(user.id)) return null;
 
   if (hasRole(user.role, "ADMIN")) {
     const orgs = await prisma.org.findMany({

@@ -127,6 +127,20 @@ describe("safeNext", () => {
     expect(safeNext("/../../etc")).toBe("/etc");
   });
 
+  it("neutralises dot segments that the URL parser rewrites to a leading //", () => {
+    for (const raw of [
+      "/.//evil.com",
+      "/%2e//evil.com",
+      "/a/..//evil.com",
+      "/./\\\\evil.com",
+      "/a/%2e%2e//evil.com",
+    ]) {
+      const resolved = safeNext(raw);
+      expect(resolved.startsWith("//")).toBe(false);
+      expect(new URL(resolved, SITE).origin).toBe(SITE);
+    }
+  });
+
   it("no input produces an off-origin destination", () => {
     const hostile = [
       undefined, null, "", "/me", "//evil.com", "/\\evil.com", "/\\\\evil.com",

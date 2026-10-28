@@ -88,6 +88,13 @@ const db = client();
 
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 
+const realAvatar = await import("@/lib/avatar");
+mock.module("@/lib/avatar", () => ({
+  ...realAvatar,
+  // the SSRF pinning path dials through undici, bypassing the global fetch stub
+  fetchPinnedUrl: (url: string, init?: RequestInit) => globalThis.fetch(url, init),
+}));
+
 const HACKATIME_TOKEN = await encryptPII("maker-token");
 let hackatimeToken: string | null = HACKATIME_TOKEN;
 

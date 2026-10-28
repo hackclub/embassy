@@ -5,6 +5,7 @@ import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limi
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { FEEDBACK_RETENTION_DAYS } from "@/lib/constants";
 import { captureAPIError } from "@/lib/sentry";
+import { BodyTooLargeError, readBodyWithLimit } from "@/lib/http";
 
 const MAX_BODY_BYTES = 2_048;
 
@@ -27,7 +28,15 @@ export async function POST(req: NextRequest) {
     if (declared > MAX_BODY_BYTES) {
       return NextResponse.json({ error: "Payload too large" }, { status: 413 });
     }
-    const raw = await req.text();
+    let raw: string;
+    try {
+      raw = new TextDecoder().decode(await readBodyWithLimit(req, MAX_BODY_BYTES));
+    } catch (e) {
+      if (e instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+      }
+      throw e;
+    }
     if (raw.length > MAX_BODY_BYTES) {
       return NextResponse.json({ error: "Payload too large" }, { status: 413 });
     }

@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { generateApiKeyWithHash, hasPIIAccess, ROLE_LABEL } from "@/lib/org";
+import {
+  generateApiKeyWithHash,
+  getCurrentUserWithRole,
+  hasPIIAccess,
+  hasRole,
+  ROLE_LABEL,
+} from "@/lib/org";
 import { preferredName } from "@/lib/user-name";
 import { getYSWSContext } from "@/lib/ysws-context";
 import ListCard from "@/components/console/list-card";
@@ -72,6 +78,10 @@ export default async function DashboardPage({
   searchParams: Promise<{ ysws?: string; view?: string }>;
 }) {
   const params = await searchParams;
+  const user = await getCurrentUserWithRole();
+  if (!user || !hasRole(user.role, "ORGANIZER")) {
+    return null;
+  }
   const context = await getYSWSContext();
 
   if (!context || context.accessibleYSWSes.length === 0) {
