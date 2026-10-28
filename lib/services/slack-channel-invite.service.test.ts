@@ -16,12 +16,16 @@ type InviteRow = {
   errorCode: string | null;
 };
 
-let users: Record<string, { slackId: string | null }>;
+let users: Record<
+  string,
+  { slackId: string | null; slackChannelJoinedAt?: Date | null }
+>;
 let allUsers: Array<{ id: string; slackId: string | null }>;
 let claimedRows: InviteRow[];
 let memberIds: Set<string>;
 let nextError: Error | null;
 let queuedCount: number;
+let userUpdateFails: boolean;
 
 const createMany = mock(
   async (args: { data: Array<Record<string, unknown>> }) => ({
@@ -35,10 +39,18 @@ const updateInvite = mock(
 const updateManyInvite = mock(async () => ({ count: 0 }));
 const countInvite = mock(async () => queuedCount);
 const groupBy = mock(async () => []);
-const updateUser = mock(async () => ({}));
+const updateUser = mock(async () => {
+  if (userUpdateFails) throw new Error("db down");
+  return {};
+});
 const findUniqueUser = mock(async (args: { where: { id: string } }) => {
   const user = users[args.where.id];
-  return user ? { slackId: user.slackId } : null;
+  return user
+    ? {
+        slackId: user.slackId,
+        slackChannelJoinedAt: user.slackChannelJoinedAt ?? null,
+      }
+    : null;
 });
 const findManyUsers = mock(async () => allUsers);
 const countUsers = mock(async () => allUsers.length);
@@ -99,6 +111,7 @@ beforeEach(() => {
   memberIds = new Set();
   nextError = null;
   queuedCount = 0;
+  userUpdateFails = false;
 });
 
 afterEach(() => {
@@ -226,6 +239,53 @@ describe("drainChannelInviteBatch", () => {
       where: { id: "i1" },
       data: { status: "SKIPPED", errorCode: "user_not_found" },
     });
+  });
+
+  it("keeps the invite recorded when the user stamp fails", async () => {
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u1",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+    userUpdateFails = true;
+
+    const result = await drainChannelInviteBatch();
+
+    expect(result.sent).toBe(1);
+    expect(updateInvite).toHaveBeenCalledTimes(1);
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: expect.objectContaining({ status: "SENT" }),
+    });
+  });
+
+  it("does not re-invite a user who joined before", async () => {
+    users.u1 = {
+      slackId: "U1",
+      slackChannelJoinedAt: new Date("2026-10-01"),
+    };
+    claimedRows = [
+      {
+        id: "i1",
+        userId: "u1",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+
+    const result = await drainChannelInviteBatch();
+
+    expect(inviteToChannel).not.toHaveBeenCalled();
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: expect.objectContaining({ status: "SENT", errorCode: null }),
+    });
+    expect(result.skipped).toBe(1);
   });
 
   it("skips a user who is not in the workspace", async () => {

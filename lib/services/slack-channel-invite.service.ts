@@ -194,7 +194,7 @@ export async function drainChannelInviteBatch(
   for (const row of claimed) {
     const user = await prisma.user.findUnique({
       where: { id: row.userId },
-      select: { slackId: true },
+      select: { slackId: true, slackChannelJoinedAt: true },
     });
     const slackId = user?.slackId?.trim() ?? "";
 
@@ -207,28 +207,39 @@ export async function drainChannelInviteBatch(
       continue;
     }
 
+    if (user?.slackChannelJoinedAt) {
+      await prisma.slackChannelInvite.update({
+        where: { id: row.id },
+        data: {
+          status: "SENT",
+          sentAt: user.slackChannelJoinedAt,
+          errorCode: null,
+        },
+      });
+      skipped += 1;
+      continue;
+    }
+
     if (memberIds.has(slackId)) {
-      await markJoined(row.id, row.userId);
+      await tryMarkJoined(row.id, row.userId);
       sent += 1;
       continue;
     }
 
+    let joined = false;
     try {
       await inviteToChannel(token, channelId, slackId);
-      await markJoined(row.id, row.userId);
-      sent += 1;
+      joined = true;
     } catch (error) {
       if (
         error instanceof SlackApiError &&
         error.code === "already_in_channel"
       ) {
-        await markJoined(row.id, row.userId);
-        sent += 1;
-        await sleep(sendSpacingMs);
-        continue;
-      }
-
-      if (error instanceof SlackApiError && error.failureClass === "config") {
+        joined = true;
+      } else if (
+        error instanceof SlackApiError &&
+        error.failureClass === "config"
+      ) {
         await prisma.slackChannelInvite.update({
           where: { id: row.id },
           data: {
@@ -246,34 +257,39 @@ export async function drainChannelInviteBatch(
           skipped,
           remaining: await remainingCount(),
         };
-      }
-
-      const code =
-        error instanceof SlackApiError ? error.code : "network_error";
-      const permanent =
-        error instanceof SlackApiError && error.failureClass === "permanent";
-      const exhausted = row.attempts >= maxAttempts;
-
-      if (permanent) {
-        await prisma.slackChannelInvite.update({
-          where: { id: row.id },
-          data: { status: "SKIPPED", errorCode: code },
-        });
-        skipped += 1;
-      } else if (exhausted) {
-        await prisma.slackChannelInvite.update({
-          where: { id: row.id },
-          data: { status: "FAILED", errorCode: code },
-        });
-        failed += 1;
       } else {
-        await prisma.slackChannelInvite.update({
-          where: { id: row.id },
-          data: { status: "QUEUED", errorCode: code },
-        });
-      }
+        const code =
+          error instanceof SlackApiError ? error.code : "network_error";
+        const permanent =
+          error instanceof SlackApiError && error.failureClass === "permanent";
+        const exhausted = row.attempts >= maxAttempts;
 
-      inviteLog.warn({ userId: row.userId, code }, "channel invite failed");
+        if (permanent) {
+          await prisma.slackChannelInvite.update({
+            where: { id: row.id },
+            data: { status: "SKIPPED", errorCode: code },
+          });
+          skipped += 1;
+        } else if (exhausted) {
+          await prisma.slackChannelInvite.update({
+            where: { id: row.id },
+            data: { status: "FAILED", errorCode: code },
+          });
+          failed += 1;
+        } else {
+          await prisma.slackChannelInvite.update({
+            where: { id: row.id },
+            data: { status: "QUEUED", errorCode: code },
+          });
+        }
+
+        inviteLog.warn({ userId: row.userId, code }, "channel invite failed");
+      }
+    }
+
+    if (joined) {
+      await tryMarkJoined(row.id, row.userId);
+      sent += 1;
     }
 
     await sleep(sendSpacingMs);
@@ -365,6 +381,21 @@ async function markJoined(inviteId: string, userId: string): Promise<void> {
     where: { id: userId },
     data: { slackChannelJoinedAt: now },
   });
+}
+
+async function tryMarkJoined(inviteId: string, userId: string): Promise<void> {
+  try {
+    await markJoined(inviteId, userId);
+  } catch (error) {
+    inviteLog.warn(
+      {
+        inviteId,
+        userId,
+        err: error instanceof Error ? error.message : String(error),
+      },
+      "channel_invite_mark_failed",
+    );
+  }
 }
 
 async function releaseClaimed(
