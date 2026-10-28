@@ -103,6 +103,10 @@ export default async function MeHome({
   const selfName = dbUser?.displayName ?? dbUser?.name ?? null;
   const firstName = selfName ? (selfName.split(" ")[0] ?? null) : null;
 
+  const fraudHold = projectCards.some(
+    (project) => project.submissionStatus === "FRAUD_REVIEW",
+  );
+
   const noticeGroups = collectAllNotices(projectCards);
 
   return (
@@ -124,6 +128,21 @@ export default async function MeHome({
             {linkBanner.title}
           </p>
           <p className="mt-1 text-sm text-govuk-black">{linkBanner.text}</p>
+        </div>
+      )}
+
+      {fraudHold && (
+        <div
+          className="govuk-notification-banner govuk-notification-banner--warning mb-6"
+          role="status"
+        >
+          <p className="text-base font-bold text-govuk-black">
+            Submissions paused
+          </p>
+          <p className="mt-1 text-sm text-govuk-black">
+            A project on your account is in fraud review. You can submit again
+            once it clears.
+          </p>
         </div>
       )}
 
@@ -173,6 +192,7 @@ export default async function MeHome({
                     project={project}
                     justCreated={created === project.id}
                     submissionsOpen={submissionsOpen()}
+                    submissionsHeld={fraudHold}
                   />
                 ))}
               </div>

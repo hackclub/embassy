@@ -20,6 +20,7 @@ import {
   lockSubmissionUser,
   SubmissionAccountingError,
 } from "@/lib/submission-accounting";
+import { fraudReviewHoldMessage } from "@/lib/submission-status";
 import {
   assertRosterShippingReady,
   ProjectMembershipError,
@@ -103,6 +104,13 @@ export async function submitProjectAction(
     return reportSubmitFailure("Too many attempts. Try again later.", {
       userId: user.id,
     });
+
+  const fraudHold = await prisma.submission.findFirst({
+    where: { userId: user.id, status: "FRAUD_REVIEW" },
+    select: { id: true },
+  });
+  if (fraudHold)
+    return reportSubmitFailure(fraudReviewHoldMessage, { userId: user.id });
 
   const parsed = submitSchema.safeParse({
     projectId: formData.get("projectId"),

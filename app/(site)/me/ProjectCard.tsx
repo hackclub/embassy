@@ -165,10 +165,12 @@ export default function ProjectCard({
   project,
   justCreated = false,
   submissionsOpen = true,
+  submissionsHeld = false,
 }: {
   project: ProjectCardData;
   justCreated?: boolean;
   submissionsOpen?: boolean;
+  submissionsHeld?: boolean;
 }) {
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -372,7 +374,11 @@ export default function ProjectCard({
           title={project.title}
           pending={cutPending || fraudReview}
           settled={
-            fraudReview ? { tone: "unsent", label: "In fraud review" } : null
+            fraudReview
+              ? { tone: "unsent", label: "In fraud review" }
+              : submissionsHeld
+                ? { tone: "unsent", label: "Submissions paused" }
+                : null
           }
           onCut={() => {
             setCutError(null);
