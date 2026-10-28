@@ -3,6 +3,7 @@ import { createLogger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { callSlack } from "@/lib/slack-api";
 import { createSlackTools } from "@/lib/slack-ai-tools";
+import { createEmbassyTools } from "@/lib/slack-ai-embassy";
 
 const slackAiLog = createLogger({ component: "slack-ai" });
 
@@ -173,6 +174,7 @@ export function slackAiSystemPrompt(): string {
     '- slack_channel_history {"channel":"#name or ID","days":7,"limit":30} returns recent messages.',
     '- slack_channel_members {"channel":"#name or ID"} returns member ids and names.',
     '- slack_user_info {"user":"U123"} returns one profile.',
+    "- embassy_queue_stats {} returns project submissions waiting for review, plus counts by status.",
     "",
     "Rules:",
     "- Use at most four tool calls, then answer.",
@@ -198,7 +200,7 @@ async function callHackClubAi(messages: ChatTurn[]): Promise<string> {
       messages,
       stream: false,
       temperature: 0.2,
-      max_tokens: 900,
+      max_tokens: 2000,
     }),
     cache: "no-store",
     signal: AbortSignal.timeout(aiTimeoutMs),
@@ -340,6 +342,28 @@ export async function handleSlackAiEvent(
 
   const history = await loadThread(token, event);
   const tools = createSlackTools({ token });
+  const embassy = createEmbassyTools({
+    countsByStatus: async () => {
+      const rows = await prisma.submission.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      });
+      return rows.map((row) => ({
+        status: row.status,
+        count: row._count._all,
+      }));
+    },
+    oldestQueuedAt: async () => {
+      const row = await prisma.submission.findFirst({
+        where: { status: "SUBMITTED" },
+        orderBy: { createdAt: "asc" },
+        select: { createdAt: true },
+      });
+      return row?.createdAt ?? null;
+    },
+  });
+  const runTool = (tool: string, args: Record<string, unknown>) =>
+    tool.startsWith("embassy_") ? embassy.run(tool, args) : tools.run(tool, args);
 
   try {
     const answer = await answerSlackQuestion({
@@ -347,7 +371,7 @@ export async function handleSlackAiEvent(
       history,
       deps: {
         complete: deps?.complete ?? callHackClubAi,
-        runTool: deps?.runTool ?? tools.run,
+        runTool: deps?.runTool ?? runTool,
       },
     });
     await postReply(token, event, answer);
