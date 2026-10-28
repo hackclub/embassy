@@ -21,7 +21,7 @@ describe("embassy queue stats", () => {
       oldest: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000)
     });
 
-    const result = (await embassy.run("embassy_queue_stats", {})) as {
+    const result = (await embassy.run("embassy_queue_stats")) as {
       waitingForReview: number;
       oldestQueuedDays: number | null;
       byStatus: Record<string, number>;
@@ -35,7 +35,7 @@ describe("embassy queue stats", () => {
   test("reports an empty queue", async () => {
     const embassy = toolsWith({ counts: [], oldest: null });
 
-    const result = (await embassy.run("embassy_queue_stats", {})) as {
+    const result = (await embassy.run("embassy_queue_stats")) as {
       waitingForReview: number;
       oldestQueuedDays: number | null;
     };
@@ -47,7 +47,7 @@ describe("embassy queue stats", () => {
   test("rejects unknown tools", async () => {
     const embassy = toolsWith({});
 
-    expect(await embassy.run("slack_channel_stats", {})).toEqual({
+    expect(await embassy.run("slack_channel_stats")).toEqual({
       error: "unknown_tool",
       tool: "slack_channel_stats"
     });

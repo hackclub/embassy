@@ -22,10 +22,7 @@ export const embassyTools = [
 const queuedStatus = "SUBMITTED";
 
 export function createEmbassyTools(queries: EmbassyQueueQueries) {
-  async function run(
-    name: string,
-    _args: Record<string, unknown>,
-  ): Promise<unknown> {
+  async function run(name: string): Promise<unknown> {
     const tool = embassyTools.find((candidate) => candidate.name === name);
     if (!tool) return { error: "unknown_tool", tool: name };
 

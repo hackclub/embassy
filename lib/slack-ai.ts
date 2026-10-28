@@ -363,7 +363,7 @@ export async function handleSlackAiEvent(
     },
   });
   const runTool = (tool: string, args: Record<string, unknown>) =>
-    tool.startsWith("embassy_") ? embassy.run(tool, args) : tools.run(tool, args);
+    tool.startsWith("embassy_") ? embassy.run(tool) : tools.run(tool, args);
 
   try {
     const answer = await answerSlackQuestion({
