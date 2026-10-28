@@ -23,7 +23,8 @@ let users: Record<
 let allUsers: Array<{ id: string; slackId: string | null }>;
 let claimedRows: InviteRow[];
 let memberIds: Set<string>;
-let nextError: Error | null;
+let nextCode: string | null;
+let nextStatus: number;
 let queuedCount: number;
 let userUpdateFails: boolean;
 let ignoredIds: string[];
@@ -108,17 +109,46 @@ mock.module("@/lib/prisma", () => ({
   },
 }));
 
-const realSlackApi = await import("@/lib/slack-api");
-const { SlackApiError } = realSlackApi;
-const inviteToChannel = mock(async () => {
-  if (nextError) throw nextError;
-});
-const listChannelMembers = mock(async () => new Set(memberIds));
-mock.module("@/lib/slack-api", () => ({
-  ...realSlackApi,
-  inviteToChannel,
-  listChannelMembers,
-}));
+type FetchCall = { url: string; init: RequestInit };
+
+let fetchCalls: FetchCall[];
+let originalFetch: typeof fetch;
+
+function jsonResponse(payload: unknown, init: ResponseInit = {}): Response {
+  return new Response(JSON.stringify(payload), {
+    ...init,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function inviteBodies(): Array<Record<string, unknown>> {
+  return fetchCalls
+    .filter((call) => call.url.endsWith("/conversations.invite"))
+    .map((call) => JSON.parse(String(call.init.body)) as Record<string, unknown>);
+}
+
+function memberLookups(): FetchCall[] {
+  return fetchCalls.filter((call) => call.url.includes("/conversations.members"));
+}
+
+function stubFetch() {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const call = { url: String(input), init: init ?? {} };
+    fetchCalls.push(call);
+    if (call.url.includes("/conversations.members")) {
+      return jsonResponse({ ok: true, members: [...memberIds] });
+    }
+    if (nextCode) {
+      return jsonResponse({ ok: false, error: nextCode }, { status: nextStatus });
+    }
+    return jsonResponse({ ok: true });
+  }) as typeof fetch;
+}
+
+// earlier test files leave a slack-api mock registered; ?real forces a clean copy
+const slackApiWithQuery: string = "@/lib/slack-api?real";
+const realSlackApi = (await import(slackApiWithQuery)) as typeof import("@/lib/slack-api");
+mock.module("@/lib/slack-api", () => ({ ...realSlackApi }));
 
 const {
   drainChannelInviteBatch,
@@ -143,13 +173,18 @@ beforeEach(() => {
   ];
   claimedRows = [];
   memberIds = new Set();
-  nextError = null;
+  nextCode = null;
+  nextStatus = 200;
   queuedCount = 0;
   userUpdateFails = false;
   ignoredIds = [];
+  fetchCalls = [];
+  originalFetch = globalThis.fetch;
+  stubFetch();
 });
 
 afterEach(() => {
+  globalThis.fetch = originalFetch;
   delete process.env.FEATURE_SLACK_OUTREACH;
   delete process.env.SLACK_BOT_TOKEN;
   delete process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID;
@@ -189,7 +224,9 @@ describe("queueChannelInvites", () => {
     memberIds = new Set(["U1"]);
     const result = await queueChannelInvites();
 
-    expect(listChannelMembers).toHaveBeenCalledWith("token", "C123");
+    expect(
+      memberLookups().map((call) => new URL(call.url).searchParams.get("channel")),
+    ).toEqual(["C123"]);
     expect(createMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: [expect.objectContaining({ userId: "u1", status: "SENT" })],
@@ -231,7 +268,7 @@ describe("drainChannelInviteBatch", () => {
     ];
     const result = await drainChannelInviteBatch();
 
-    expect(inviteToChannel).toHaveBeenCalledWith("token", "C123", "U1");
+    expect(inviteBodies()).toContainEqual({ channel: "C123", users: "U1" });
     expect(updateInvite).toHaveBeenCalledWith({
       where: { id: "i1" },
       data: expect.objectContaining({ status: "SENT" }),
@@ -253,12 +290,7 @@ describe("drainChannelInviteBatch", () => {
         errorCode: null,
       },
     ];
-    nextError = new SlackApiError(
-      "conversations.invite",
-      "already_in_channel",
-      200,
-      null,
-    );
+    nextCode = "already_in_channel";
 
     const result = await drainChannelInviteBatch();
     expect(result.sent).toBe(1);
@@ -278,12 +310,7 @@ describe("drainChannelInviteBatch", () => {
         errorCode: null,
       },
     ];
-    nextError = new SlackApiError(
-      "conversations.invite",
-      "user_not_found",
-      200,
-      null,
-    );
+    nextCode = "user_not_found";
 
     const result = await drainChannelInviteBatch();
     expect(result.skipped).toBe(1);
@@ -332,7 +359,7 @@ describe("drainChannelInviteBatch", () => {
 
     const result = await drainChannelInviteBatch();
 
-    expect(inviteToChannel).not.toHaveBeenCalled();
+    expect(inviteBodies()).toHaveLength(0);
     expect(updateInvite).toHaveBeenCalledWith({
       where: { id: "i1" },
       data: expect.objectContaining({ status: "SENT", errorCode: null }),
@@ -354,7 +381,7 @@ describe("drainChannelInviteBatch", () => {
 
     const result = await drainChannelInviteBatch();
 
-    expect(inviteToChannel).not.toHaveBeenCalled();
+    expect(inviteBodies()).toHaveLength(0);
     expect(updateInvite).toHaveBeenCalledWith({
       where: { id: "i1" },
       data: { status: "SKIPPED", errorCode: "ignored" },
@@ -372,12 +399,7 @@ describe("drainChannelInviteBatch", () => {
         errorCode: null,
       },
     ];
-    nextError = new SlackApiError(
-      "conversations.invite",
-      "org_user_not_in_team",
-      200,
-      null,
-    );
+    nextCode = "org_user_not_in_team";
 
     const result = await drainChannelInviteBatch();
     expect(result.skipped).toBe(1);
@@ -404,12 +426,7 @@ describe("drainChannelInviteBatch", () => {
         errorCode: null,
       },
     ];
-    nextError = new SlackApiError(
-      "conversations.invite",
-      "channel_not_found",
-      200,
-      null,
-    );
+    nextCode = "channel_not_found";
 
     const result = await drainChannelInviteBatch();
     expect(result.error).toContain("cannot see C123");
@@ -436,7 +453,7 @@ describe("drainChannelInviteBatch", () => {
     ];
     const result = await drainChannelInviteBatch();
 
-    expect(inviteToChannel).not.toHaveBeenCalled();
+    expect(inviteBodies()).toHaveLength(0);
     expect(updateInvite).toHaveBeenCalledWith({
       where: { id: "i1" },
       data: { status: "SKIPPED", errorCode: "missing_slack_id" },
@@ -454,12 +471,7 @@ describe("drainChannelInviteBatch", () => {
         errorCode: null,
       },
     ];
-    nextError = new SlackApiError(
-      "conversations.invite",
-      "ratelimited",
-      429,
-      5,
-    );
+    nextCode = "ratelimited";
 
     const result = await drainChannelInviteBatch();
     expect(result.failed).toBe(1);

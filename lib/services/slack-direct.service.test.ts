@@ -94,6 +94,7 @@ mock.module("@/lib/slack-api", () => ({
 const { sendDirectDm, drainDirectDmsBatch, recentDirectDms } = await import(
   "@/lib/services/slack-direct.service"
 );
+mock.module("@/lib/slack-api", () => realSlackApi);
 
 beforeEach(() => {
   process.env.SLACK_BOT_TOKEN = "token";

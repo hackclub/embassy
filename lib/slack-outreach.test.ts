@@ -53,6 +53,7 @@ const {
   outreachJoinAction,
   sendOutreachDm,
 } = await import("@/lib/slack-outreach");
+mock.module("@/lib/slack-api", () => realSlackApi);
 
 const originalFeature = process.env.FEATURE_SLACK_OUTREACH;
 const originalToken = process.env.SLACK_BOT_TOKEN;

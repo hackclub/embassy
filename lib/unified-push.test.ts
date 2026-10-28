@@ -99,6 +99,7 @@ const HACKATIME_TOKEN = await encryptPII("maker-token");
 let hackatimeToken: string | null = HACKATIME_TOKEN;
 
 const { pushFinalSubmission } = await import("@/lib/unified");
+mock.module("@/lib/avatar", () => realAvatar);
 
 const ENV_KEYS = [
   "FEATURE_UNIFIED",

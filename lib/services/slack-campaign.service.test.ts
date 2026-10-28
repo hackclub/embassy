@@ -130,6 +130,7 @@ mock.module("@/lib/prisma", () => ({
 }));
 
 const realSlackApi = await import("@/lib/slack-api");
+const realSlackOutreach = await import("@/lib/slack-outreach");
 const { SlackApiError } = realSlackApi;
 const openDm = mock(async (_token: string, slackId: string) => {
   if (nextSendError) throw nextSendError;
@@ -158,6 +159,8 @@ mock.module("@/lib/slack-outreach", () => ({
 
 const { queueCampaign, drainCampaignDeliveriesBatch, drainCampaignDeliveriesBurst, sendCampaignDm } =
   await import("@/lib/services/slack-campaign.service");
+mock.module("@/lib/slack-api", () => realSlackApi);
+mock.module("@/lib/slack-outreach", () => realSlackOutreach);
 
 beforeEach(() => {
   process.env.SLACK_BOT_TOKEN = "token";
