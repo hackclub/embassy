@@ -79,6 +79,16 @@ describe("api auth coverage", () => {
     });
   }
 
+  test("every webhook route is reachable without a session", () => {
+    const proxySource = readFileSync(join(import.meta.dir, "..", "proxy.ts"), "utf8");
+    for (const dir of routeDirs(join(API_ROOT, "webhooks"))) {
+      expect(
+        proxySource.includes(`"/api/webhooks/${dir}"`),
+        `proxy.ts must list /api/webhooks/${dir} in PUBLIC_PATHS, or Slack and ARI calls get redirected to sign-in`,
+      ).toBe(true);
+    }
+  });
+
   test("KNOWN_PUBLIC has no stale entries", () => {
     const dirs = new Set(routeDirs(API_ROOT));
     for (const known of Object.keys(KNOWN_PUBLIC)) {
