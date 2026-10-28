@@ -7,7 +7,7 @@ import { createSlackTools } from "@/lib/slack-ai-tools";
 const slackAiLog = createLogger({ component: "slack-ai" });
 
 const aiBaseUrl = "https://ai.hackclub.com/proxy/v1/chat/completions";
-const defaultModel = "qwen/qwen3-32b";
+const defaultModel = "z-ai/glm-4.7-flash";
 const maxInputChars = 4000;
 const maxReplyChars = 3500;
 const maxHistoryTurns = 8;

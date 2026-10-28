@@ -12,7 +12,7 @@ Set these in the deployment environment:
 | ---------------------------- | --------------------------------------------------------------------- |
 | `FEATURE_SLACK_AI`           | `true` turns the bot on.                                              |
 | `HACKCLUB_AI_API_KEY`        | API key from <https://ai.hackclub.com/dashboard>.                     |
-| `HACKCLUB_AI_MODEL`          | Model id, defaults to `qwen/qwen3-32b`.                               |
+| `HACKCLUB_AI_MODEL`          | Model id, defaults to `z-ai/glm-4.7-flash`.                           |
 | `SLACK_AI_ALLOWED_SLACK_IDS` | Comma-separated Slack user ids allowed to use it. Empty means nobody. |
 | `SLACK_BOT_TOKEN`            | Bot token used for reads and replies.                                 |
 | `SLACK_SIGNING_SECRET`       | Verifies incoming Slack events.                                       |
