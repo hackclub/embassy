@@ -55,6 +55,7 @@ describe("admin page guards", () => {
     const superadminPages = PAGES.filter((p) => guardOf(p.source) === "SUPERADMIN");
     expect(superadminPages.map((p) => p.route).sort()).toEqual([
       "/admin/activity",
+      "/admin/grants",
       "/admin/roles",
       "/admin/sessions",
     ]);
