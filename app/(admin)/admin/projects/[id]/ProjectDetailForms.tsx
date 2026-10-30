@@ -8,6 +8,7 @@ import {
   pushToUnifiedAction,
   recheckDoubleDipAction,
   retryAriSendAction,
+  revertSubmissionToAriAction,
   setSubmissionStatusAction,
   unflagProjectAction,
 } from "@/app/actions/admin-projects";
@@ -22,6 +23,7 @@ import FormAlerts from "@/components/console/form-alerts";
 import SelectField from "@/components/console/select-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -102,6 +104,10 @@ export default function ProjectDetailForms({
     AdminFormState,
     FormData
   >(pushToUnifiedAction, undefined);
+  const [revertState, revertAction, reverting] = useActionState<
+    AdminFormState,
+    FormData
+  >(revertSubmissionToAriAction, undefined);
 
   const ariError = ariSendAttention(latestSubmission?.ariSendError);
   const unified = unifiedAttention({
@@ -194,6 +200,77 @@ export default function ProjectDetailForms({
           <FormAlerts error={dipState?.error} ok={dipState?.ok} />
         </CardContent>
       </Card>
+
+      {latestSubmission && latestSubmission.status === "ACCEPTED" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Send back for review</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              This project was approved. If it should have gone through more of
+              the review before being approved, send it back: it returns to
+              SUBMITTED and is re-sent to Ari for a fresh review. You can
+              reverse its credits and remove its wrong Unified/Airtable record
+              in the same step. The maker gets a DM explaining why.
+            </p>
+            <form action={revertAction} className="space-y-2">
+              <input
+                type="hidden"
+                name="submissionId"
+                value={latestSubmission.id}
+              />
+              <div className="space-y-1.5">
+                <Label htmlFor="revert-reason">Why the maker will see</Label>
+                <Textarea
+                  id="revert-reason"
+                  name="reason"
+                  required
+                  minLength={10}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="What went wrong and why is it being reviewed again? Sent verbatim in the maker's DM."
+                />
+              </div>
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox
+                  name="reverseCredits"
+                  value="1"
+                  defaultChecked
+                  className="mt-0.5"
+                />
+                <span>
+                  Reverse the awarded credits. Uncheck only if you already
+                  removed them for this approval, so they are not taken twice.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox
+                  name="removeUnified"
+                  value="1"
+                  defaultChecked
+                  className="mt-0.5"
+                />
+                <span>
+                  Remove the wrongly-created Unified/Airtable record for this
+                  approval, if one exists.
+                </span>
+              </label>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={reverting}
+              >
+                <RefreshCwIcon
+                  className={reverting ? "animate-spin" : undefined}
+                />
+                {reverting ? "Sending back…" : "Send back to Ari review"}
+              </Button>
+              <FormAlerts error={revertState?.error} ok={revertState?.ok} />
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

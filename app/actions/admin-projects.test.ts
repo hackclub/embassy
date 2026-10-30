@@ -21,10 +21,24 @@ mock.module("@/lib/double-dip", () => ({
 mock.module("@/lib/unified", () => ({
   isUnifiedEnabled: () => false,
   pushFinalSubmission: async () => ({ ok: false, error: "unavailable" }),
+  removeFromUnified,
 }));
+const sendSubmissionToAri = mock<
+  (id: string) => Promise<{ ok: boolean; error?: string; ariId?: string }>
+>(async () => ({ ok: false, error: "unavailable" }));
 mock.module("@/lib/ari", () => ({
-  sendSubmissionToAri: async () => ({ ok: false, error: "unavailable" }),
+  sendSubmissionToAri,
   withdrawSubmissionFromAri: async () => {},
+}));
+const realAccounting = await import("@/lib/submission-accounting");
+const reverseSubmissionCredits = mock(async () => undefined);
+const removeFromUnified = mock<
+  (id: string) => Promise<{ ok: boolean; removed: boolean; error?: string }>
+>(async () => ({ ok: true, removed: true }));
+mock.module("@/lib/submission-accounting", () => ({
+  ...realAccounting,
+  lockSubmissionUser: async () => {},
+  reverseSubmissionCredits,
 }));
 mock.module("next/navigation", () => ({
   redirect: () => {
@@ -58,7 +72,40 @@ const memberDelete = mock<(args?: unknown) => Promise<unknown>>(
 const submissionFindFirst = mock<
   (args?: unknown) => Promise<{ id: string } | null>
 >(async () => null);
-const transaction = mock(async (ops: unknown[]) => Promise.all(ops));
+const submissionFindUnique = mock<
+  (args?: unknown) => Promise<Record<string, unknown> | null>
+>(async () => ({
+  id: "s1",
+  title: "Team App",
+  userId: "u1",
+  status: "ACCEPTED",
+  creditsAwarded: 50,
+  projectId: "p1",
+  unifiedAirtableRecordId: "rec123",
+}));
+const submissionUpdate = mock<(args?: unknown) => Promise<unknown>>(
+  async () => ({}),
+);
+const transaction = mock(async (opsOrCb: unknown) => {
+  if (typeof opsOrCb === "function") {
+    const tx = {
+      submission: {
+        findUnique: async () => ({
+          id: "s1",
+          userId: "u1",
+          status: "ACCEPTED",
+          creditsAwarded: 50,
+          title: "Team App",
+        }),
+        update: submissionUpdate,
+      },
+      user: { update: async () => ({ creditsBalance: 0 }) },
+      creditTransaction: { create: async () => ({}) },
+    };
+    return (opsOrCb as (tx: unknown) => Promise<unknown>)(tx);
+  }
+  return Promise.all(opsOrCb as unknown[]);
+});
 
 const db = {
   project: { findUnique: project, update: projectUpdate },
@@ -68,7 +115,11 @@ const db = {
     update: memberUpdate,
     delete: memberDelete,
   },
-  submission: { findFirst: submissionFindFirst },
+  submission: {
+    findFirst: submissionFindFirst,
+    findUnique: submissionFindUnique,
+    update: submissionUpdate,
+  },
   $transaction: transaction,
 };
 mock.module("@/lib/prisma", () => ({ prisma: db }));
@@ -184,5 +235,126 @@ describe("adminReassignOwnerAction", () => {
     );
     expect(result!.error).toMatch(/already the owner/);
     expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("revertSubmissionToAriAction", () => {
+  beforeEach(() => {
+    submissionFindUnique.mockClear();
+    submissionUpdate.mockClear();
+    transaction.mockClear();
+    sendSubmissionToAri.mockClear();
+    reverseSubmissionCredits.mockClear();
+    removeFromUnified.mockClear();
+    sendSubmissionToAri.mockImplementation(async () => ({
+      ok: false,
+      error: "unavailable",
+    }));
+    removeFromUnified.mockImplementation(async () => ({
+      ok: true,
+      removed: true,
+    }));
+  });
+
+  it("reverts an approved submission to SUBMITTED and reverses credits", async () => {
+    sendSubmissionToAri.mockImplementation(async () => ({
+      ok: true,
+      ariId: "ari-9",
+    }));
+    const result = await actions.revertSubmissionToAriAction(
+      undefined,
+      form({
+        submissionId: "s1",
+        reason: "Noah: missed the second review pass.",
+        reverseCredits: "1",
+      }),
+    );
+    expect(result!.ok).toBeDefined();
+    const update = submissionUpdate.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(update.data.status).toBe("SUBMITTED");
+    expect(update.data.creditsAwarded).toBeNull();
+    expect(update.data.ariSubmissionId).toBeNull();
+    expect(reverseSubmissionCredits).toHaveBeenCalled();
+    expect(sendSubmissionToAri).toHaveBeenCalledWith("s1");
+  });
+
+  it("skips the credit reversal when the admin already handled credits", async () => {
+    sendSubmissionToAri.mockImplementation(async () => ({
+      ok: true,
+      ariId: "ari-9",
+    }));
+    const result = await actions.revertSubmissionToAriAction(
+      undefined,
+      form({ submissionId: "s1", reason: "Noah: missed the second review pass." }),
+    );
+    expect(result!.ok).toBeDefined();
+    expect(reverseSubmissionCredits).not.toHaveBeenCalled();
+  });
+
+  it("removes the Unified record when asked and one exists", async () => {
+    sendSubmissionToAri.mockImplementation(async () => ({
+      ok: true,
+      ariId: "ari-9",
+    }));
+    const result = await actions.revertSubmissionToAriAction(
+      undefined,
+      form({
+        submissionId: "s1",
+        reason: "Noah: missed the second review pass.",
+        removeUnified: "1",
+      }),
+    );
+    expect(result!.ok).toMatch(/Unified\/Airtable record was removed/);
+    expect(removeFromUnified).toHaveBeenCalledWith("s1");
+  });
+
+  it("leaves the Unified record alone when not asked to remove it", async () => {
+    sendSubmissionToAri.mockImplementation(async () => ({
+      ok: true,
+      ariId: "ari-9",
+    }));
+    const result = await actions.revertSubmissionToAriAction(
+      undefined,
+      form({ submissionId: "s1", reason: "Noah: missed the second review pass." }),
+    );
+    expect(result!.ok).toBeDefined();
+    expect(removeFromUnified).not.toHaveBeenCalled();
+  });
+
+  it("still reverts when the re-send to Ari fails", async () => {
+    const result = await actions.revertSubmissionToAriAction(
+      undefined,
+      form({ submissionId: "s1", reason: "Noah: missed the second review pass." }),
+    );
+    expect(result!.error).toMatch(/re-send to Ari failed/);
+    expect(submissionUpdate).toHaveBeenCalled();
+  });
+
+  it("refuses a submission that is not approved", async () => {
+    submissionFindUnique.mockImplementation(async () => ({
+      id: "s1",
+      title: "Team App",
+      userId: "u1",
+      status: "REJECTED",
+      creditsAwarded: null,
+      projectId: "p1",
+    }));
+    const result = await actions.revertSubmissionToAriAction(
+      undefined,
+      form({ submissionId: "s1", reason: "Noah: missed the second review pass." }),
+    );
+    expect(result!.error).toMatch(/approved/);
+    expect(submissionUpdate).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing reason", async () => {
+    const result = await actions.revertSubmissionToAriAction(
+      undefined,
+      form({ submissionId: "s1", reason: "short" }),
+    );
+    expect(result!.error).toBeDefined();
+    expect(submissionUpdate).not.toHaveBeenCalled();
   });
 });

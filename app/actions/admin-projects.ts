@@ -23,7 +23,13 @@ import {
 import {
   notifyMakerOfFraudReview,
   notifyMakerOfReview,
+  notifyMakerOfRevert,
 } from "@/lib/services/review-notify.service";
+import {
+  lockSubmissionUser,
+  reverseSubmissionCredits,
+} from "@/lib/submission-accounting";
+import { Prisma } from "@/generated/prisma/client";
 import type { AdminFormState } from "./admin";
 
 async function requireAdmin() {
@@ -527,6 +533,176 @@ async function rosterUser(projectId: string, userId: string) {
     select: { role: true },
   });
   return { project, member };
+}
+
+const revertSchema = z.object({
+  submissionId: z.string().min(1),
+  reason: reviewReasonSchema,
+  reverseCredits: z.string().optional(),
+  removeUnified: z.string().optional(),
+});
+
+export async function revertSubmissionToAriAction(
+  _prev: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  let actor;
+  try {
+    actor = await requireAdmin();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Not allowed." };
+  }
+  const parsed = revertSchema.safeParse({
+    submissionId: formData.get("submissionId"),
+    reason: formData.get("reason"),
+    reverseCredits: formData.get("reverseCredits") ?? undefined,
+    removeUnified: formData.get("removeUnified") ?? undefined,
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid submission." };
+  }
+
+  const reverseCredits = parsed.data.reverseCredits === "1";
+  const removeUnified = parsed.data.removeUnified === "1";
+
+  const existing = await prisma.submission.findUnique({
+    where: { id: parsed.data.submissionId },
+    select: {
+      id: true,
+      title: true,
+      userId: true,
+      status: true,
+      creditsAwarded: true,
+      projectId: true,
+      unifiedAirtableRecordId: true,
+    },
+  });
+  if (!existing) return { error: "That submission no longer exists." };
+  if (existing.status !== "ACCEPTED") {
+    return {
+      error: `Only an approved submission can be sent back for review. This one is ${existing.status}.`,
+    };
+  }
+
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        await lockSubmissionUser(tx, existing.userId);
+        const submission = await tx.submission.findUnique({
+          where: { id: existing.id },
+        });
+        if (!submission) throw new Error("Submission not found.");
+        if (submission.status !== "ACCEPTED") {
+          throw new Error(`This submission is ${submission.status}, not approved.`);
+        }
+        // admin may already have reversed these credits on the balance
+        if (reverseCredits) {
+          await reverseSubmissionCredits(tx, submission, {
+            id: actor.id,
+            actorType: "ADMIN",
+          });
+        }
+        await tx.submission.update({
+          where: { id: submission.id },
+          data: {
+            status: "SUBMITTED",
+            creditsAwarded: null,
+            ariPhase: null,
+            ariDecision: null,
+            ariSubmissionId: null,
+            ariApprovedHours: null,
+            ariFraudVerdict: null,
+            ariFraudTrustScore: null,
+            ariFraudCheckedAt: null,
+            ariFraudChecks: Prisma.JsonNull,
+            reviewedAt: null,
+            reviewedById: null,
+            reviewReason: parsed.data.reason,
+            ariSendError: null,
+          },
+        });
+      },
+      { isolationLevel: "ReadCommitted" },
+    );
+  } catch (e) {
+    return {
+      error:
+        e instanceof Error
+          ? e.message
+          : "Could not revert the submission. Try again.",
+    };
+  }
+
+  const sent = await sendSubmissionToAri(existing.id);
+
+  // a wrongly-created record for this approval, if any, is removed on request
+  let unifiedRemoved = false;
+  let unifiedError: string | null = null;
+  if (removeUnified && existing.unifiedAirtableRecordId) {
+    const { removeFromUnified } = await import("@/lib/unified");
+    const result = await removeFromUnified(existing.id);
+    unifiedRemoved = result.ok && result.removed;
+    unifiedError = result.ok ? null : result.error;
+  }
+
+  await auditLog({
+    entityType: "Submission",
+    entityId: existing.id,
+    action: "SUBMISSION_REVERTED_TO_REVIEW",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: {
+      status: existing.status,
+      creditsAwarded: existing.creditsAwarded,
+      unifiedAirtableRecordId: existing.unifiedAirtableRecordId,
+    },
+    afterValue: {
+      status: "SUBMITTED",
+      creditsAwarded: null,
+      reason: parsed.data.reason,
+      creditsReversed: reverseCredits,
+      unifiedRemoved,
+      unifiedRemoveError: unifiedError,
+      reSent: sent.ok,
+      ariId: sent.ok ? sent.ariId : null,
+      sendError: sent.ok ? null : sent.error,
+    },
+    description: `Reverted submission "${existing.title}" to review${
+      reverseCredits ? " and reversed its credits" : " (credits already handled)"
+    }${unifiedRemoved ? " and removed its Unified record" : ""}`,
+  });
+
+  revalidatePath("/admin/projects");
+  if (existing.projectId)
+    revalidatePath(`/admin/projects/${existing.projectId}`);
+  revalidatePath("/me");
+
+  // best-effort DM; a Slack outage must not fail the committed revert.
+  await notifyMakerOfRevert(existing.id);
+
+  const creditsNote = reverseCredits
+    ? "Its credits were reversed."
+    : "Its credits were left alone (you marked them as already handled).";
+  let unifiedNote = "";
+  if (unifiedRemoved) {
+    unifiedNote = " The wrong Unified/Airtable record was removed.";
+  } else if (existing.unifiedAirtableRecordId) {
+    unifiedNote =
+      removeUnified && unifiedError
+        ? ` Its Unified record could not be removed (${unifiedError}).`
+        : " Its Unified/Airtable record was left in place.";
+  }
+
+  if (!sent.ok) {
+    return {
+      error:
+        `Reverted "${existing.title}" to SUBMITTED. ${creditsNote}${unifiedNote} ` +
+        `The re-send to Ari failed: ${sent.error}. Retry the forward from the project card.`,
+    };
+  }
+  return {
+    ok: `"${existing.title}" is back in review and re-sent to Ari. ${creditsNote}${unifiedNote} The maker got a DM.`,
+  };
 }
 
 export async function adminRemoveMemberAction(

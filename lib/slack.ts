@@ -78,6 +78,12 @@ export interface ReviewDmContent {
   recordedHours?: number | null;
 }
 
+export interface RevertDmContent {
+  title: string;
+  reason: string | null;
+  dashboardUrl?: string | null;
+}
+
 export function buildReviewDm(input: ReviewDmContent): SlackMessage {
   const title = input.title.trim() || "Your project";
   const label = reviewStatusLabel(input.status, input.ariDecision);
@@ -199,4 +205,52 @@ export async function sendFraudReviewDm(input: {
   return postDm(token, input.slackId, {
     text: escapeMrkdwn(fraudReviewMessage(input.title, input.shopUrl)),
   });
+}
+
+export function buildRevertDm(input: RevertDmContent): SlackMessage {
+  const title = input.title.trim() || "Your project";
+  const reason = (input.reason ?? "").trim();
+  const blocks: SlackBlock[] = [
+    {
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text:
+          `*${escapeMrkdwn(title)} sent back for review*\n` +
+          "Your project was approved before it reached the full review, so we've sent it back " +
+          "for another pass. Any credits it earned were held until the new decision — no " +
+          "action needed from you.",
+      },
+    },
+  ];
+  if (reason) {
+    blocks.push({
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `*Why*\n> ${escapeMrkdwn(reason).slice(0, SECTION_TEXT_LIMIT - NOTE_RESERVED)}`,
+      },
+    });
+  }
+  if (input.dashboardUrl) {
+    blocks.push({
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `<${input.dashboardUrl}|Open your Embassy dashboard>`,
+      },
+    });
+  }
+  return {
+    text: `Your project "${title}" was sent back for another review.`,
+    blocks,
+  };
+}
+
+export async function sendRevertDm(input: {
+  slackId: string;
+} & RevertDmContent): Promise<SlackSendResult> {
+  const token = slackToken();
+  if (!token) return { ok: false, error: "Slack is not configured." };
+  return postDm(token, input.slackId, buildRevertDm(input));
 }

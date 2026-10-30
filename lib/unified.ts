@@ -821,3 +821,40 @@ export async function pushFinalSubmission(
     );
   }
 }
+
+export type UnifiedRemoveResult =
+  | { ok: true; removed: boolean; recordId?: string }
+  | { ok: false; error: string };
+
+export async function removeFromUnified(
+  submissionId: string,
+): Promise<UnifiedRemoveResult> {
+  const submission = await prisma.submission.findUnique({
+    where: { id: submissionId },
+    select: { unifiedAirtableRecordId: true },
+  });
+  if (!submission) return { ok: false, error: "Submission not found." };
+  const recordId = submission.unifiedAirtableRecordId;
+  if (!recordId) return { ok: true, removed: false };
+  if (!isUnifiedEnabled()) {
+    return { ok: false, error: "Unified handoff is not configured." };
+  }
+  try {
+    await airtableRequest("DELETE", `${opsTableId()}/${recordId}`);
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message.slice(0, 500) : "Airtable delete failed.",
+    };
+  }
+  await prisma.submission.update({
+    where: { id: submissionId },
+    data: {
+      unifiedAirtableRecordId: null,
+      unifiedSentAt: null,
+      unifiedError: null,
+      unifiedClaimedAt: null,
+    },
+  });
+  return { ok: true, removed: true, recordId };
+}

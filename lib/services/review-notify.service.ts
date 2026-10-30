@@ -2,7 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { auditLogSafe } from "@/lib/audit";
 import { createLogger } from "@/lib/logger";
 import { getBaseUrl } from "@/lib/base-url";
-import { isSlackEnabled, sendFraudReviewDm, sendReviewDm } from "@/lib/slack";
+import {
+  isSlackEnabled,
+  sendFraudReviewDm,
+  sendReviewDm,
+  sendRevertDm,
+} from "@/lib/slack";
 
 const notifyLog = createLogger({ component: "review-notify" });
 
@@ -91,6 +96,82 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
         err: error instanceof Error ? error.message : String(error),
       },
       "review DM to maker threw",
+    );
+  }
+}
+
+export async function notifyMakerOfRevert(submissionId: string): Promise<void> {
+  if (!isSlackEnabled()) return;
+
+  try {
+    const submission = await prisma.submission.findUnique({
+      where: { id: submissionId },
+      select: {
+        id: true,
+        title: true,
+        reviewReason: true,
+        user: {
+          select: {
+            slackId: true,
+            slackUnreachableAt: true,
+            slackUnreachableReason: true,
+          },
+        },
+      },
+    });
+    if (!submission) return;
+
+    const slackId = submission.user?.slackId?.trim();
+    if (!slackId) {
+      notifyLog.info(
+        { submissionId },
+        "maker has no linked Slack account; revert DM not sent",
+      );
+      return;
+    }
+    if (submission.user?.slackUnreachableAt) {
+      notifyLog.info(
+        {
+          submissionId,
+          reason: submission.user.slackUnreachableReason ?? "unknown",
+        },
+        "maker is unreachable on Slack; revert DM not sent",
+      );
+      return;
+    }
+
+    const result = await sendRevertDm({
+      slackId,
+      title: submission.title,
+      reason: submission.reviewReason,
+      dashboardUrl: `${getBaseUrl()}/me`,
+    });
+
+    if (result.ok) {
+      notifyLog.info({ submissionId }, "sent revert DM to maker");
+      return;
+    }
+
+    notifyLog.error(
+      { submissionId, err: result.error },
+      "revert DM to maker failed",
+    );
+    await auditLogSafe({
+      entityType: "Submission",
+      entityId: submission.id,
+      action: "SLACK_REVERT_DM_FAILED",
+      actor: "system",
+      actorType: "SYSTEM",
+      afterValue: { error: result.error },
+      description: `Revert notification DM for submission "${submission.title}" could not be sent: ${result.error}`,
+    });
+  } catch (error) {
+    notifyLog.error(
+      {
+        submissionId,
+        err: error instanceof Error ? error.message : String(error),
+      },
+      "revert DM to maker threw",
     );
   }
 }
