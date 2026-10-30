@@ -18,23 +18,23 @@ mock.module("@/lib/double-dip", () => ({
   ...realDoubleDip,
   findDoubleDip: async () => [],
 }));
+const sendSubmissionToAri = mock<
+  (id: string) => Promise<{ ok: boolean; error?: string; ariId?: string }>
+>(async () => ({ ok: false, error: "unavailable" }));
+const reverseSubmissionCredits = mock(async () => undefined);
+const removeFromUnified = mock<
+  (id: string) => Promise<{ ok: boolean; removed: boolean; error?: string }>
+>(async () => ({ ok: true, removed: true }));
 mock.module("@/lib/unified", () => ({
   isUnifiedEnabled: () => false,
   pushFinalSubmission: async () => ({ ok: false, error: "unavailable" }),
   removeFromUnified,
 }));
-const sendSubmissionToAri = mock<
-  (id: string) => Promise<{ ok: boolean; error?: string; ariId?: string }>
->(async () => ({ ok: false, error: "unavailable" }));
 mock.module("@/lib/ari", () => ({
   sendSubmissionToAri,
   withdrawSubmissionFromAri: async () => {},
 }));
 const realAccounting = await import("@/lib/submission-accounting");
-const reverseSubmissionCredits = mock(async () => undefined);
-const removeFromUnified = mock<
-  (id: string) => Promise<{ ok: boolean; removed: boolean; error?: string }>
->(async () => ({ ok: true, removed: true }));
 mock.module("@/lib/submission-accounting", () => ({
   ...realAccounting,
   lockSubmissionUser: async () => {},
