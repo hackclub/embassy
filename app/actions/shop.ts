@@ -58,6 +58,7 @@ export async function upsertShopItemAction(
     category: optional(formData.get("category")),
     stock: field(formData.get("stock")),
     maxPerUser: field(formData.get("maxPerUser")),
+    grantAmountDollars: optional(formData.get("grantAmountDollars")),
     isActive: formData.get("isActive") === "on",
   };
 

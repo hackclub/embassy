@@ -39,6 +39,7 @@ type ItemRow = {
   category: string | null;
   stock: number | null;
   maxPerUser: number;
+  grantAmountCents: number | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -149,6 +150,9 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
         <CardDescription>
           {item.price} credits · {item.category ?? "uncategorized"} ·{" "}
           {stockSummary} · {perUserSummary}
+          {item.grantAmountCents != null && (
+            <> · grant ${item.grantAmountCents / 100}</>
+          )}
         </CardDescription>
         <CardAction className="flex items-center gap-1">
           <form action={toggleAction}>
@@ -351,6 +355,26 @@ function ItemFields({
           className="text-xs leading-relaxed text-muted-foreground"
         >
           Leave empty or use -1 for unlimited.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-grantAmount`}>Grant amount ($)</Label>
+        <Input
+          id={`${idPrefix}-grantAmount`}
+          name="grantAmountDollars"
+          type="number"
+          min="1"
+          step="1"
+          placeholder="e.g. 50"
+          defaultValue={
+            item?.grantAmountCents != null
+              ? String(item.grantAmountCents / 100)
+              : ""
+          }
+        />
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Optional. Whole dollars funded when this item is a grant. Converted
+          to cents for the card grant CSV.
         </p>
       </div>
       <label

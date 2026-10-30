@@ -156,6 +156,7 @@ describe("createShopItem", () => {
         category: null,
         stock: null,
         maxPerUser: -1,
+        grantAmountCents: null,
         isActive: true,
       },
     });
@@ -170,6 +171,31 @@ describe("createShopItem", () => {
       }),
     );
     expect(auditActions()).toEqual(["SHOP_ITEM_CREATED"]);
+  });
+
+  test("converts a whole-dollar grant amount to cents on create", async () => {
+    await service.createShopItem(admin, {
+      name: "SSD grant",
+      price: 112,
+      stock: null,
+      maxPerUser: -1,
+      grantAmountDollars: "50",
+    });
+
+    const args = createItem.mock.calls[0]?.[0] as { data: Row };
+    expect(args.data.grantAmountCents).toBe(5000);
+  });
+
+  test("rejects a non-whole grant amount on create", async () => {
+    await expect(
+      service.createShopItem(admin, {
+        name: "SSD grant",
+        price: 112,
+        stock: null,
+        maxPerUser: -1,
+        grantAmountDollars: "50.5",
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
   });
 });
 
@@ -221,6 +247,20 @@ describe("updateShopItem", () => {
         afterValue: expect.objectContaining({ name: "Mug", price: 10 }),
       }),
     );
+  });
+
+  test("converts a whole-dollar grant amount to cents on update", async () => {
+    await service.updateShopItem(admin, "item-1", { grantAmountDollars: "20" });
+
+    const args = updateItem.mock.calls[0]?.[0] as { data: Row };
+    expect(args.data).toEqual({ grantAmountCents: 2000 });
+  });
+
+  test("clears the grant amount on update when emptied", async () => {
+    await service.updateShopItem(admin, "item-1", { grantAmountDollars: null });
+
+    const args = updateItem.mock.calls[0]?.[0] as { data: Row };
+    expect(args.data).toEqual({ grantAmountCents: null });
   });
 });
 

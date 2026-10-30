@@ -20,6 +20,7 @@ const optionalItemFields = {
   category: z.string().nullable().optional(),
   stock: z.int().min(-1).nullable().optional(),
   maxPerUser: z.int().min(-1).optional(),
+  grantAmountDollars: z.int().min(1).nullable().optional(),
   isActive: z.boolean().optional(),
 };
 
@@ -46,6 +47,7 @@ function serializeItem(item: ShopItem) {
     category: item.category,
     stock: item.stock,
     maxPerUser: item.maxPerUser,
+    grantAmountCents: item.grantAmountCents,
     isActive: item.isActive,
     createdAt: iso(item.createdAt),
     updatedAt: iso(item.updatedAt),

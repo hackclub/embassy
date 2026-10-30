@@ -784,6 +784,7 @@ model ShopItem {
   stock       Int?
   maxPerUser  Int         @default(-1)
   isActive    Boolean     @default(true)
+  grantAmountCents Int?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   shopOrders  ShopOrder[]
@@ -1039,4 +1040,14 @@ model StreakReminder {
 
   @@unique([userId, day])
   @@index([day])
+}
+
+model StreakLeaderboardPost {
+  id        String   @id @default(cuid())
+  day       String
+  channelId String
+  messageTs String?
+  sentAt    DateTime @default(now())
+
+  @@unique([day])
 }

@@ -65,8 +65,22 @@ export const shopItemFields = {
       .int("Max per user must be a whole number")
       .min(-1, "Max per user must be -1 (unlimited) or 0+"),
   ),
+  grantAmountDollars: z.preprocess(
+    (value) => (value === "" || value === null || value === undefined ? null : value),
+    z.coerce
+      .number({ error: "Enter a grant amount" })
+      .int("Grant amount must be a whole number of dollars")
+      .positive("Grant amount must be positive")
+      .max(1_000_000, "Grant amount is unreasonably large")
+      .nullable()
+      .optional(),
+  ),
   isActive: z.coerce.boolean().optional(),
 };
+
+function toGrantAmountCents(dollars: number | null): number | null {
+  return dollars === null ? null : Math.round(dollars * 100);
+}
 
 export const shopItemCreateSchema = z.object(shopItemFields);
 export const shopItemUpdateSchema = z.object(shopItemFields).partial();
@@ -113,6 +127,7 @@ function itemData(input: z.output<typeof shopItemCreateSchema>) {
     category: input.category ?? null,
     stock: input.stock ?? null,
     maxPerUser: input.maxPerUser ?? -1,
+    grantAmountCents: toGrantAmountCents(input.grantAmountDollars ?? null),
     isActive: input.isActive ?? true,
   };
 }
@@ -169,6 +184,9 @@ export async function updateShopItem(
     ...(patch.category === undefined ? {} : { category: patch.category }),
     ...(patch.stock === undefined ? {} : { stock: patch.stock }),
     ...(patch.maxPerUser === undefined ? {} : { maxPerUser: patch.maxPerUser }),
+    ...(patch.grantAmountDollars === undefined
+      ? {}
+      : { grantAmountCents: toGrantAmountCents(patch.grantAmountDollars) }),
     ...(patch.isActive === undefined ? {} : { isActive: patch.isActive }),
   };
 
