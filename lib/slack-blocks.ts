@@ -102,7 +102,7 @@ export function buildSlackBlocks(blocks: BuilderBlock[]): SlackBlock[] {
           image_url: block.imageUrl,
           alt_text: block.altText,
           ...(block.title?.trim()
-            ? { title: { type: "plain_text", text: block.title } }
+            ? { title: { type: "plain_text", text: block.title, emoji: true } }
             : {}),
         };
       case "actions":

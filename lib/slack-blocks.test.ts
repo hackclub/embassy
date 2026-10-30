@@ -48,7 +48,7 @@ describe("buildSlackBlocks", () => {
       type: "image",
       image_url: "https://example.com/a.png",
       alt_text: "A screenshot",
-      title: { type: "plain_text", text: "Preview" },
+      title: { type: "plain_text", text: "Preview", emoji: true },
     });
 
     const actions = result[5] as unknown as {

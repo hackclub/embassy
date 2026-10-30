@@ -1,3 +1,4 @@
+import SlackEmojiText from "@/components/slack/SlackEmojiText";
 import { parseTextSegments } from "@/lib/slack-text";
 
 export default function TextPreview({
@@ -24,13 +25,13 @@ export default function TextPreview({
             <ul key={index} className="list-disc space-y-1 pl-5">
               {segment.items.map((item, itemIndex) => (
                 <li key={itemIndex} className="whitespace-pre-line">
-                  {item}
+                  <SlackEmojiText text={item} />
                 </li>
               ))}
             </ul>
           ) : (
             <p key={index} className="whitespace-pre-line">
-              {segment.text}
+              <SlackEmojiText text={segment.text} />
             </p>
           ),
         )}

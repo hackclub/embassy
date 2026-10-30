@@ -113,6 +113,7 @@ export async function callSlack(
   token: string,
   method: string,
   body: Record<string, unknown>,
+  timeoutMs = requestTimeoutMs,
 ): Promise<Record<string, unknown>> {
   let response: Response;
   try {
@@ -124,7 +125,7 @@ export async function callSlack(
       },
       body: JSON.stringify(body),
       cache: "no-store",
-      signal: AbortSignal.timeout(requestTimeoutMs),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new SlackApiError(method, "network_error", noResponseStatus, null);

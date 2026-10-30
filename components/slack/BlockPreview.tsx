@@ -1,5 +1,6 @@
 "use client";
 
+import SlackEmojiText from "@/components/slack/SlackEmojiText";
 import type { BuilderBlock } from "@/lib/slack-blocks";
 
 export default function BlockPreview({ blocks }: { blocks: BuilderBlock[] }) {
@@ -27,16 +28,30 @@ export default function BlockPreview({ blocks }: { blocks: BuilderBlock[] }) {
           <div key={index}>
             {block.kind === "header" && (
               <p className="text-base font-bold">
-                {block.text || "Header text"}
+                {block.text ? (
+                  <SlackEmojiText text={block.text} />
+                ) : (
+                  "Header text"
+                )}
               </p>
             )}
             {block.kind === "section" && (
-              <p className="whitespace-pre-line">{block.text || "Section text"}</p>
+              <p className="whitespace-pre-line">
+                {block.text ? (
+                  <SlackEmojiText text={block.text} />
+                ) : (
+                  "Section text"
+                )}
+              </p>
             )}
             {block.kind === "divider" && <hr className="border-[#dddddd]" />}
             {block.kind === "context" && (
               <p className="whitespace-pre-line text-xs text-[#616061]">
-                {block.text || "Context text"}
+                {block.text ? (
+                  <SlackEmojiText text={block.text} />
+                ) : (
+                  "Context text"
+                )}
               </p>
             )}
             {block.kind === "image" && (
@@ -54,7 +69,9 @@ export default function BlockPreview({ blocks }: { blocks: BuilderBlock[] }) {
                   </div>
                 )}
                 {block.title?.trim() && (
-                  <p className="text-xs font-medium">{block.title}</p>
+                  <p className="text-xs font-medium">
+                    <SlackEmojiText text={block.title} />
+                  </p>
                 )}
               </div>
             )}
@@ -71,7 +88,11 @@ export default function BlockPreview({ blocks }: { blocks: BuilderBlock[] }) {
                           : "rounded border bg-white px-3 py-1 text-xs font-medium"
                     }
                   >
-                    {button.label || "Button"}
+                    {button.label ? (
+                      <SlackEmojiText text={button.label} />
+                    ) : (
+                      "Button"
+                    )}
                   </span>
                 ))}
               </div>

@@ -11,8 +11,8 @@ variables default to empty, which keeps the feature off:
 - `SLACK_OUTREACH_ALLOWED_SLACK_IDS` — comma-separated pilot allowlist; outside
   production an empty list sends nothing.
 
-The bot needs the `chat:write`, `im:write`, `channels:manage`, and `channels:read`
-scopes. Point the app's Interactivity request URL at
+The bot needs the `chat:write`, `im:write`, `channels:manage`, `channels:read`,
+and `emoji:read` scopes. Point the app's Interactivity request URL at
 `/api/webhooks/slack/interactivity`.
 
 ## Admin MCP

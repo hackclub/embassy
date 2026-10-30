@@ -24,7 +24,7 @@ export function contentSecurityPolicy(nonce: string, isDev: boolean, origins: Cs
     script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""};
     script-src-elem 'self' 'nonce-${nonce}';
     style-src 'self' 'unsafe-inline';
-    img-src 'self' blob: data: https://*.hackclub.com https://*.hackclub-assets.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://authjs.dev${imageOrigin ? ` ${imageOrigin}` : ""};
+    img-src 'self' blob: data: https://*.hackclub.com https://*.hackclub-assets.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://authjs.dev https://emoji.slack-edge.com${imageOrigin ? ` ${imageOrigin}` : ""};
     connect-src 'self'${sentryOrigin ? ` ${sentryOrigin}` : ""}${isDev ? " ws: wss:" : ""};
     font-src 'self';
     object-src 'none';
