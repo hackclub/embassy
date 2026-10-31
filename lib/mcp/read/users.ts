@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { hasRole } from "@/lib/org";
 import { Role } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { iso, page, pageArgs, toolResult, type McpActor } from "../shared";
@@ -68,7 +67,6 @@ export function registerUserReadTools(server: McpServer, actor: McpActor): void 
         where: { id },
         select: {
           id: true,
-          name: true,
           displayName: true,
           email: true,
           role: true,
@@ -95,10 +93,9 @@ export function registerUserReadTools(server: McpServer, actor: McpActor): void 
       });
       if (!user) throw new Error("User not found.");
 
-      const { name, createdAt, hackatimeLinkedAt, ...rest } = user;
+      const { createdAt, hackatimeLinkedAt, ...rest } = user;
       return toolResult({
         ...rest,
-        ...(hasRole(actor.role, "SUPERADMIN") ? { name } : {}),
         createdAt: iso(createdAt),
         hackatimeLinkedAt: iso(hackatimeLinkedAt),
       });

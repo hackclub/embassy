@@ -37,10 +37,13 @@ export function escapeMrkdwn(value: string): string {
 export type SlackBlock = { type: string } & Record<string, unknown>;
 
 const broadcastMentionRe = /(?<![\w<])@(here|channel|everyone)\b/g;
+const labelledBroadcastMentionRe = /<!(here|channel|everyone)\|[^>]*>/g;
 
-// slack only notifies for the special <!here> form, not a literal @here
+// slack only notifies for the bare special mention, not @here or a labelled form
 export function parseBroadcastMentions(value: string): string {
-  return value.replace(broadcastMentionRe, "<!$1>");
+  return value
+    .replace(labelledBroadcastMentionRe, "<!$1>")
+    .replace(broadcastMentionRe, "<!$1>");
 }
 
 export function parseBroadcastMentionsDeep<T>(value: T): T {

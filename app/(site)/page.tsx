@@ -159,12 +159,9 @@ const faqs: { question: string; answer: ReactNode }[] = [
   },
 ];
 
-import LandingLightTheme from "./landing/LandingLightTheme";
-
 export default function Home() {
   return (
     <div className="embassy-home">
-      <LandingLightTheme />
       <div className="embassy-grain" aria-hidden="true" />
       <div className="embassy-grid" aria-hidden="true" />
       <header className="embassy-hero" id="top">

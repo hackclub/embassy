@@ -4,6 +4,7 @@ import ProjectCard from "./ProjectCard";
 import NewProjectButton from "./NewProjectButton";
 import MakerTour from "./MakerTour";
 import MeTabs from "./MeTabs";
+import StreakBar from "./StreakBar";
 import { pickGreeting } from "@/lib/pixel/greeting";
 
 import {
@@ -107,6 +108,9 @@ export default async function MeHome({
 
   return (
     <>
+      <div className="fixed right-4 top-4 z-40">
+        <StreakBar userId={user.id} />
+      </div>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-govuk-black sm:text-5xl lg:text-6xl">
           {pickGreeting(new Date(), firstName)}

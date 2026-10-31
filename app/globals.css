@@ -3689,15 +3689,36 @@ body.menu-open .mobile-menu-btn {
   }
 }
 
+/* the landing keeps its own light palette regardless of the site theme */
+html:has(.embassy-home) {
+  color-scheme: light !important;
+  background-color: #f3f3eb;
+}
+
 .embassy-home {
   --embassy-ink: #17152f;
   --embassy-purple: #6f8f10;
   --embassy-lilac: #e9d7ff;
   --embassy-yellow: #fe5;
 
+  --govuk-black: #0b0c0c;
+  --govuk-white: #ffffff;
+  --govuk-yellow: #ffdd00;
+  --govuk-green: #006b3f;
+  --govuk-green-dark: #004e2d;
+  --govuk-red: #d4351c;
+  --govuk-red-dark: #942514;
+  --govuk-grey-1: #f3f2f1;
+  --govuk-grey-2: #cecece;
+  --govuk-grey-4: #484949;
+  --govuk-border: #cecece;
+  --govuk-focus: #006b3f;
+  --govuk-accent-ink: #0b0c0c;
+
   --font-pixelify: var(--font-pixel-hackers);
 
   --font-departure: var(--font-pixel-hackers), "PixelHackers", fantasy;
+  color-scheme: light;
   color: var(--embassy-ink);
   font-family: var(--font-departure), "Departure Mono", monospace;
   image-rendering: pixelated;
@@ -4083,13 +4104,13 @@ body.menu-open .mobile-menu-btn {
 
 .ft-madewith .ft-textlink {
   text-decoration: underline;
-  text-decoration-color: var(--govuk-green);
+  text-decoration-color: #006b3f;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
 .ft-madewith .ft-textlink:hover {
-  text-decoration-color: var(--govuk-green);
+  text-decoration-color: #006b3f;
   text-decoration-thickness: 2px;
 }
 
@@ -5327,94 +5348,6 @@ body.menu-open .mobile-menu-btn {
   .embassy-faq.is-open .embassy-faq__inner p {
     animation: none;
   }
-}
-
-.dark .embassy-home {
-  background-color: #232845;
-  color: #f4f2ff;
-}
-
-.dark .embassy-grain {
-  mix-blend-mode: screen;
-  opacity: 0.12;
-}
-.dark .embassy-grid {
-  --embassy-grid-line: rgba(244, 242, 255, 0.09);
-}
-
-.dark .embassy-hero {
-  background: transparent;
-  color: #f4f2ff;
-}
-.dark .embassy-hero:before {
-  background-image: linear-gradient(rgba(244, 242, 255, 0.09) 1px, #0000 1px),
-    linear-gradient(90deg, rgba(244, 242, 255, 0.09) 1px, #0000 1px);
-}
-.dark .embassy-hero__intro {
-  color: rgba(244, 242, 255, 0.85);
-}
-
-.dark .embassy-section,
-.dark .embassy-section--cream,
-.dark .embassy-section--ink,
-.dark .embassy-section--yellow,
-.dark .embassy-section--lavender,
-.dark .embassy-section--white,
-.dark .embassy-photos,
-.dark .embassy-section#how {
-  color: #f4f2ff;
-  background: #232845;
-}
-.dark .embassy-section h2 span,
-.dark .embassy-photos__heading span {
-  color: #4ade80;
-}
-.dark .embassy-section p,
-.dark .embassy-step p,
-.dark .embassy-faq__inner p {
-  color: rgba(244, 242, 255, 0.82);
-}
-.dark .embassy-step__number {
-  background: #f4f2ff;
-  color: #17152f;
-  box-shadow: 3px 3px rgba(0, 0, 0, 0.55);
-}
-.dark .embassy-faq__num {
-  color: #4ade80;
-}
-
-.dark .embassy-photo__frame {
-  box-shadow: 6px 6px rgba(0, 0, 0, 0.55);
-}
-
-.dark .embassy-item img {
-  filter: drop-shadow(6px 8px rgba(0, 0, 0, 0.55));
-}
-
-.dark .embassy-whatis__trigger {
-  border-color: rgba(244, 242, 255, 0.55);
-}
-.dark .embassy-whatis__trigger:hover,
-.dark .embassy-whatis:focus-within .embassy-whatis__trigger {
-  background: #f4f2ff;
-  color: #17152f;
-  border-color: #f4f2ff;
-}
-.dark .embassy-whatis__popup {
-  border-color: #f4f2ff;
-}
-
-.dark .embassy-home a:focus-visible,
-.dark .embassy-faq__trigger:focus-visible,
-.dark .embassy-book3d__coverleaf:focus-visible {
-  outline-color: #4ade80;
-}
-
-.dark .ft-madewith .ft-textlink {
-  text-decoration-color: #4ade80;
-}
-.dark .ft-madewith .ft-textlink:hover {
-  text-decoration-color: #4ade80;
 }
 
 .tour-dim {

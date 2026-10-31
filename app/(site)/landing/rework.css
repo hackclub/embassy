@@ -736,10 +736,25 @@
 .rw-faq__answer a { color: var(--navy); font-weight: 700; }
 
 .ft {
-  background: var(--rw-white);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --ring: oklch(0.22 0 0);
+  --govuk-black: #0b0c0c;
+  --govuk-focus: #006b3f;
+
+  background: #f3f3eb;
   color: var(--rw-navy);
+  color-scheme: light;
   padding-top: 96px;
   padding-bottom: 24px;
+}
+
+:root:not(.dark) .ft {
+  background-color: var(--govuk-white);
 }
 .ft-container {
   width: 100%;
@@ -749,15 +764,11 @@
 }
 
 .ft--grid {
-  background-color: var(--rw-white);
+  background-color: #f3f3eb;
   background-image:
     linear-gradient(to right, rgba(18, 19, 58, 0.07) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(18, 19, 58, 0.07) 1px, transparent 1px);
   background-size: 10px 10px;
-}
-
-.ft--landing {
-  background-color: #f3f3eb;
 }
 
 .ft-links {
@@ -901,36 +912,3 @@
   .rw-btn:hover, .rw-card:hover, .rw-process__row:hover { transform: none; }
 }
 
-.dark .ft {
-  background: #232845;
-  color: #f4f2ff;
-}
-.dark .ft--grid {
-  background-color: #232845;
-  background-image:
-    linear-gradient(to right, rgba(244, 242, 255, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(244, 242, 255, 0.08) 1px, transparent 1px);
-}
-.dark .ft-links {
-  border-top-color: rgba(244, 242, 255, 0.22);
-}
-.dark .ft-madewith,
-.dark .ft-nonprofit,
-.dark .ft-heading,
-.dark .ft-link,
-.dark .ft-textlink {
-  color: #f4f2ff;
-}
-.dark .ft-credit {
-  color: #a7a5c7;
-}
-.dark .ft-credit a {
-  color: #f4f2ff;
-}
-.dark .ft-bottom {
-  border-top-color: rgba(244, 242, 255, 0.22);
-}
-.dark .ft :is(a, button, [tabindex]):focus-visible {
-  outline-color: #ffd21f;
-  box-shadow: 0 0 0 1px #f4f2ff;
-}

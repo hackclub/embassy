@@ -80,4 +80,9 @@ describe("textToSlackBlocks", () => {
     const [block] = textToSlackBlocks("- ping @here");
     expect(JSON.stringify(block)).toContain('"type":"broadcast","range":"here"');
   });
+
+  test("turns a labelled channel mention inside an item into a broadcast element", () => {
+    const [block] = textToSlackBlocks("- ping <!channel|channel>");
+    expect(JSON.stringify(block)).toContain('"type":"broadcast","range":"channel"');
+  });
 });

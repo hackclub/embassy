@@ -461,7 +461,13 @@ export async function readTrackedTime(
       else missing.push(n);
     }
 
-    return { kind: "ok", seconds: hrs, missing, archived };
+    // Remove candidates that were found in unfiltered from the missing list
+    const foundInUnfiltered = new Set(
+      candidates.filter((n) => findProjectRow(unfiltered.rows as HackatimeProjectRow[] | undefined, n))
+    );
+    const filteredMissing = missing.filter((n) => !foundInUnfiltered.has(n));
+
+    return { kind: "ok", seconds: hrs, missing: filteredMissing, archived };
   } catch {
     return { kind: "unavailable" };
   }

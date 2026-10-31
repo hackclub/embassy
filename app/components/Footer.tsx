@@ -57,7 +57,7 @@ export default function Footer() {
   const pocHandle = process.env.NEXT_PUBLIC_EMBASSY_POC_HANDLE?.trim() ?? "";
   const pocEmail = process.env.NEXT_PUBLIC_EMBASSY_POC_EMAIL?.trim() ?? "";
   return (
-    <footer className={`ft${onMe ? " ft--grid" : ""}${onLanding ? " ft--landing" : ""}`}>
+    <footer className={`ft${onMe ? " ft--grid" : ""}`}>
       <div className="ft-container">
         <div className="ft-links">
           <div>

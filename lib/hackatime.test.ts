@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   fetchClaimedDaySecondsCached,
   fetchProjectDateRanges,
@@ -8,8 +8,14 @@ import {
 import { formatHackatimeRanges } from "./unified";
 
 const realFetch = globalThis.fetch;
+let currentFetch: typeof fetch | undefined = realFetch;
+
+beforeEach(() => {
+  currentFetch = globalThis.fetch;
+});
+
 afterEach(() => {
-  globalThis.fetch = realFetch;
+  globalThis.fetch = currentFetch ?? realFetch;
 });
 
 const ENDPOINT =

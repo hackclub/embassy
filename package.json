@@ -16,6 +16,7 @@
     "ari:sync": "bun scripts/sync-ari.ts",
     "hackatime:sync": "bun scripts/sync-hackatime-days.ts",
     "hackatime:events": "bun scripts/streak-events.ts",
+    "streak:leaderboard": "bun scripts/streak-leaderboard.ts",
     "push:unified": "bun scripts/push-unified.ts",
     "settle:approved": "bun scripts/settle-approved.ts",
     "retention": "bun scripts/run-retention.ts",

@@ -20,6 +20,12 @@ describe("parseBroadcastMentions", () => {
   it("does not rewrite an existing special mention", () => {
     expect(parseBroadcastMentions("<!here> already set")).toBe("<!here> already set");
   });
+
+  it("strips labels from special mentions so they still notify", () => {
+    expect(
+      parseBroadcastMentions("<!channel|channel> <!here|here> <!everyone|everyone>"),
+    ).toBe("<!channel> <!here> <!everyone>");
+  });
 });
 
 describe("parseBroadcastMentionsDeep", () => {
