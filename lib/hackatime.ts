@@ -289,20 +289,28 @@ async function fetchProjectRows(
   rows: HackatimeProjectRow[] | null;
 }> {
   const url = new URL(HACKATIME.projectsUrl);
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  const res = await fetchWithTimeout(url, {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
-  if (!res.ok) return { status: res.status, ok: false, rows: null };
-  const data = (await res.json()) as { projects?: unknown };
-  if (!Array.isArray(data.projects))
-    return { status: res.status, ok: true, rows: null };
-  return {
-    status: res.status,
-    ok: true,
-    rows: data.projects as HackatimeProjectRow[],
-  };
+  for (const [paramName, paramValue] of Object.entries(params)) {
+    url.searchParams.set(paramName, paramValue);
+  }
+  // status 0 means no response at all (timeout, dns, reset); callers treat
+  // every non-401/403 failure as null anyway, so don't throw at the route.
+  try {
+    const res = await fetchWithTimeout(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return { status: res.status, ok: false, rows: null };
+    const data = (await res.json()) as { projects?: unknown };
+    if (!Array.isArray(data.projects))
+      return { status: res.status, ok: true, rows: null };
+    return {
+      status: res.status,
+      ok: true,
+      rows: data.projects as HackatimeProjectRow[],
+    };
+  } catch {
+    return { status: 0, ok: false, rows: null };
+  }
 }
 
 export function sumClaimedSeconds(
@@ -371,13 +379,13 @@ export async function fetchClaimedDaySecondsCached(
     return seconds !== null ? seconds : (cached?.value ?? null);
   }
 
-  const read = fetchProjectRows(token, dayWindowParams(date)).then(
-    (result): number | null => {
+  const read = fetchProjectRows(token, dayWindowParams(date))
+    .then((result): number | null => {
       if (result.status === 401 || result.status === 403) return null;
       if (!result.ok || result.rows === null) return null;
       return sumClaimedSeconds(result.rows, claimedNames);
-    },
-  );
+    })
+    .catch((): number | null => null);
   claimedSecondsInFlight.set(key, read);
   try {
     const seconds = await read;

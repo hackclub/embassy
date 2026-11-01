@@ -554,6 +554,21 @@ describe("fetchClaimedDaySecondsCached", () => {
     expect(calls.count).toBe(2);
   });
 
+  it("returns null instead of throwing when the request never completes", async () => {
+    const uid = "cached-user-timeout";
+    globalThis.fetch = (async () => {
+      throw new DOMException("The operation was aborted.", "AbortError");
+    }) as unknown as typeof fetch;
+
+    const seconds = await fetchClaimedDaySecondsCached(
+      "token",
+      uid,
+      ["myapp"],
+      "2026-10-06",
+    );
+    expect(seconds).toBeNull();
+  });
+
   it("falls back to the last good read when the live fetch fails", async () => {
     let ok = true;
     const uid = "cached-user-b";
