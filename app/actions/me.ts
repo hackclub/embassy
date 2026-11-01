@@ -1,5 +1,6 @@
 "use server";
 
+import { createLogger } from "@/lib/logger";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -41,6 +42,8 @@ export type MeFormState =
   | undefined;
 
 const SIGNIN_URL = "/api/auth/signin?callbackUrl=/me";
+
+const logger = createLogger({ component: "actions-me" });
 
 function optionalString(value: FormDataEntryValue | null): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -320,7 +323,10 @@ export async function createProjectAction(
           "One of those Hackatime projects was just linked to another of your projects. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice.",
       };
     }
-    throw error;
+    // catch-all: return a friendly message instead of throwing, so the
+    // Prisma error never reaches Sentry with a redacted message
+    logger.warn({ err: error }, "createProjectAction database error");
+    return { error: "Couldn't create project. Try again." };
   }
 
   revalidatePath("/me");
@@ -410,7 +416,10 @@ export async function updateProjectAction(
           "One of those Hackatime projects is already linked to another of your projects. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice.",
       };
     }
-    throw error;
+    // catch-all: return a friendly message instead of throwing, so the
+    // Prisma error never reaches Sentry with a redacted message
+    logger.warn({ err: error }, "updateProjectAction database error");
+    return { error: "Couldn't update project. Try again." };
   }
 
   revalidatePath("/me");
