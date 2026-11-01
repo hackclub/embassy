@@ -25,7 +25,7 @@ export function initSentry() {
     beforeSend: redactTelemetry,
     beforeBreadcrumb: redactTelemetry,
     beforeSendTransaction: redactTelemetry,
-    beforeSendSpan: redactTelemetry,
+    beforeSendSpan: Sentry.withStaticSpan(redactTelemetry),
   });
 }
 
