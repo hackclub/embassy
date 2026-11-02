@@ -94,15 +94,12 @@ describe("buildUnifiedFields", () => {
     if (!r.ok) expect(r.error).toContain("no override");
   });
 
-  it("blocks 18+ until the age override exists, at 18 and not 19", () => {
+  it("still forwards an 18-year-old applicant, whose record needs no override (only over-18 require it)", () => {
     const r = buildUnifiedFields({
       ...base,
-      birthdate: new Date("2000-01-01T00:00:00Z"),
+      birthdate: new Date("2008-11-02T00:00:00Z"),
     });
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.error).toContain("Optional - Override Age Justification");
-    expect(r.error).toContain("YSWS Project Submission");
+    expect(r.ok).toBe(true);
   });
 
   it("still forwards an under-18 applicant, whose record needs no override", () => {

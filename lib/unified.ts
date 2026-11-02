@@ -430,7 +430,7 @@ export function buildUnifiedFields(
         `Airtable column by hand will not help, the next push refuses on the same gap.`,
     };
   }
-  if (age >= 18 && isBlank(input.ageOverrideJustification)) {
+  if (age > 18 && isBlank(input.ageOverrideJustification)) {
     return {
       ok: false,
       error:
