@@ -25,10 +25,18 @@ const reverseSubmissionCredits = mock(async () => undefined);
 const removeFromUnified = mock<
   (id: string) => Promise<{ ok: boolean; removed: boolean; error?: string }>
 >(async () => ({ ok: true, removed: true }));
+const isUnifiedEnabled = mock(() => false);
+const pushFinalSubmission = mock(
+  async (): Promise<Record<string, unknown>> => ({
+    ok: false,
+    error: "unavailable",
+  }),
+);
 mock.module("@/lib/unified", () => ({
-  isUnifiedEnabled: () => false,
-  pushFinalSubmission: async () => ({ ok: false, error: "unavailable" }),
+  isUnifiedEnabled,
+  pushFinalSubmission,
   removeFromUnified,
+  PENDING_UNIFIED_WHERE: {},
 }));
 mock.module("@/lib/ari", () => ({
   sendSubmissionToAri,
@@ -72,6 +80,9 @@ const memberDelete = mock<(args?: unknown) => Promise<unknown>>(
 const submissionFindFirst = mock<
   (args?: unknown) => Promise<{ id: string } | null>
 >(async () => null);
+const submissionFindMany = mock<
+  (args?: unknown) => Promise<Array<Record<string, unknown>>>
+>(async () => []);
 const submissionFindUnique = mock<
   (args?: unknown) => Promise<Record<string, unknown> | null>
 >(async () => ({
@@ -117,6 +128,7 @@ const db = {
   },
   submission: {
     findFirst: submissionFindFirst,
+    findMany: submissionFindMany,
     findUnique: submissionFindUnique,
     update: submissionUpdate,
   },
@@ -356,5 +368,64 @@ describe("revertSubmissionToAriAction", () => {
     );
     expect(result!.error).toBeDefined();
     expect(submissionUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("pushPendingUnifiedBatchAction", () => {
+  beforeEach(() => {
+    isUnifiedEnabled.mockImplementation(() => true);
+    pushFinalSubmission.mockClear();
+    submissionFindMany.mockClear();
+    audit.mockClear();
+  });
+
+  it("pushes the batch and reports failures without stopping", async () => {
+    submissionFindMany.mockImplementation(async () => [
+      {
+        id: "s1",
+        title: "One",
+        status: "ACCEPTED",
+        projectId: "p1",
+        unifiedAirtableRecordId: null,
+      },
+      {
+        id: "s2",
+        title: "Two",
+        status: "ACCEPTED",
+        projectId: "p2",
+        unifiedAirtableRecordId: null,
+      },
+    ]);
+    pushFinalSubmission
+      .mockImplementationOnce(async () => ({
+        ok: true,
+        recordId: "rec1",
+        updated: false,
+      }))
+      .mockImplementationOnce(async () => ({ ok: false, error: "broken" }));
+
+    const result = await actions.pushPendingUnifiedBatchAction(null);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.pushed).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.failures).toEqual([
+      { id: "s2", title: "Two", error: "broken" },
+    ]);
+    expect(result.nextCursor).toBe("s2");
+    expect(result.hasMore).toBe(false);
+    expect(pushFinalSubmission).toHaveBeenCalledTimes(2);
+    expect(audit).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses the batch when Unified is not configured", async () => {
+    isUnifiedEnabled.mockImplementation(() => false);
+
+    const result = await actions.pushPendingUnifiedBatchAction(null);
+
+    expect(result.ok).toBe(false);
+    expect(pushFinalSubmission).not.toHaveBeenCalled();
+    expect(submissionFindMany).not.toHaveBeenCalled();
   });
 });

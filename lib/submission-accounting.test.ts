@@ -228,6 +228,11 @@ const db = {
   },
 };
 mock.module("@/lib/prisma", () => ({ prisma: db }));
+const actualDoubleDip = await import("@/lib/double-dip");
+mock.module("@/lib/double-dip", () => ({
+  ...actualDoubleDip,
+  findDoubleDip: async () => [],
+}));
 mock.module("next/cache", () => ({
   revalidatePath() {},
   revalidateTag() {},

@@ -2,12 +2,14 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminPage } from "@/lib/guards";
 import { hasPIIAccess, orgScopeForActor, orgScopeWhere } from "@/lib/org";
 import { isAirtableConfigured } from "@/lib/airtable";
+import { isUnifiedEnabled, PENDING_UNIFIED_WHERE } from "@/lib/unified";
 import { loadAttentionInput } from "@/lib/services/admin-attention-panel.query";
 import { detectAttention } from "@/lib/services/admin-attention-panel";
 import AdminOverviewClient from "./AdminOverviewClient";
 import AirtableMirrorPanel from "./AirtableMirrorPanel";
 import AttentionPanel from "./AttentionPanel";
 import EmailQueuePanel from "./EmailQueuePanel";
+import UnifiedRetryPanel from "./UnifiedRetryPanel";
 
 export default async function AdminPage() {
   const user = await requireAdminPage();
@@ -22,6 +24,7 @@ export default async function AdminPage() {
     userCount,
     recentOrders,
     attentionInput,
+    pendingUnifiedCount,
   ] = await Promise.all([
     prisma.org.count(),
     prisma.passportOrder.count({ where: orgScopeWhere(scope) }),
@@ -41,6 +44,7 @@ export default async function AdminPage() {
       },
     }),
     loadAttentionInput({ superadmin: canViewPII }),
+    prisma.submission.count({ where: PENDING_UNIFIED_WHERE }),
   ]);
 
   const recentOrdersRows = recentOrders.map((o) => ({
@@ -61,6 +65,10 @@ export default async function AdminPage() {
         recentOrders={recentOrdersRows}
       />
       <AttentionPanel result={attention} />
+      <UnifiedRetryPanel
+        pending={pendingUnifiedCount}
+        configured={isUnifiedEnabled()}
+      />
       <div className="space-y-4">
         <AirtableMirrorPanel configured={isAirtableConfigured()} />
         <EmailQueuePanel />

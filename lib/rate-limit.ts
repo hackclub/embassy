@@ -197,6 +197,11 @@ export const RATE_LIMITS = {
     maxRequests: 60,
     keyPrefix: "admin-write",
   },
+  adminBulk: {
+    windowMs: 60 * 60 * 1000,
+    maxRequests: 300,
+    keyPrefix: "admin-bulk",
+  },
   keyRotation: {
     windowMs: 60 * 60 * 1000,
     maxRequests: 10,

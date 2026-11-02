@@ -14,6 +14,11 @@ let claimGate: Promise<void> | null;
 let onClaimBlocked: (() => void) | null;
 let hackatimeRanges: Row | null;
 let githubStatus: number;
+let missingRecordId: string | null;
+let missingRecordOn: "get" | "patch" | null;
+let patchFault: string | null;
+let doubleDipMatches: Row[];
+let creditTransactions: Row[];
 const realFetch = globalThis.fetch;
 
 const savedToken = process.env.PII_ENCRYPTION_KEY;
@@ -56,14 +61,27 @@ function client() {
   return {
     user: {
       findUnique: async () => ({ hackatimeUid: "ht-maker", hackatimeTokenEncrypted: hackatimeToken }),
+      update: async () => ({ creditsBalance: 0 }),
     },
     account: {
       findUnique: async () => null,
+    },
+    creditTransaction: {
+      create: async ({ data }: Row) => {
+        creditTransactions.push(data);
+        return { ...data, id: "ct-1" };
+      },
     },
     submission: {
       findUnique: async ({ where }: Row) => {
         const row = submissions.find((s) => matches(s, where));
         return row ? { ...row } : null;
+      },
+      update: async ({ where, data }: Row) => {
+        const row = submissions.find((s) => matches(s, where));
+        if (!row) throw new Error("Submission not found.");
+        Object.assign(row, data);
+        return { ...row };
       },
       updateMany: async ({ where, data }: Row) => {
         if (data.unifiedClaimedAt) {
@@ -81,12 +99,28 @@ function client() {
         return { count: rows.length };
       },
     },
+    project: {
+      updateMany: async () => ({ count: 1 }),
+    },
+    $queryRaw: async () => [{ id: "maker" }],
+    $transaction: async (fn: (tx: Row) => Promise<unknown>) => fn(db),
   };
 }
 
 const db = client();
 
+const realDoubleDip = await import("@/lib/double-dip");
+const realAudit = await import("@/lib/audit");
+
 mock.module("@/lib/prisma", () => ({ prisma: db }));
+mock.module("@/lib/double-dip", () => ({
+  ...realDoubleDip,
+  findDoubleDip: async () => doubleDipMatches,
+}));
+mock.module("@/lib/audit", () => ({
+  ...realAudit,
+  auditLog: async () => undefined,
+}));
 
 const realAvatar = await import("@/lib/avatar");
 mock.module("@/lib/avatar", () => ({
@@ -123,6 +157,11 @@ beforeEach(() => {
   };
   hackatimeToken = HACKATIME_TOKEN;
   githubStatus = 200;
+  missingRecordId = null;
+  missingRecordOn = null;
+  patchFault = null;
+  doubleDipMatches = [];
+  creditTransactions = [];
   process.env.FEATURE_UNIFIED = "true";
   process.env.UNIFIED_AIRTABLE_API_KEY = "test-only-key";
   process.env.UNIFIED_AIRTABLE_BASE_ID = "appTESTBASE";
@@ -147,8 +186,28 @@ beforeEach(() => {
       return new Response(JSON.stringify({ records: [{ id: `rec${created}` }] }), { status: 200 });
     }
     if (method === "PATCH") {
-      patched.push(body.records[0].id);
-      return new Response(JSON.stringify({ records: [{ id: body.records[0].id }] }), { status: 200 });
+      const id = body.records[0].id;
+      if (patchFault) {
+        return new Response(JSON.stringify({ error: { message: patchFault } }), { status: 422 });
+      }
+      if (missingRecordId && missingRecordOn !== "get" && id === missingRecordId) {
+        return new Response(
+          JSON.stringify({
+            error: { message: `Record ID ${id} does not exist in this table` },
+          }),
+          { status: 422 },
+        );
+      }
+      patched.push(id);
+      return new Response(JSON.stringify({ records: [{ id }] }), { status: 200 });
+    }
+    if (missingRecordId && missingRecordOn !== "patch" && host.includes(missingRecordId)) {
+      return new Response(
+        JSON.stringify({
+          error: { message: `Record ID ${missingRecordId} does not exist in this table` },
+        }),
+        { status: 422 },
+      );
     }
     return new Response(JSON.stringify({ records: [] }), { status: 200 });
   }) as unknown as typeof fetch;
@@ -292,6 +351,48 @@ test("a re-push updates the existing record instead of creating a second one", a
   expect(result).toEqual({ ok: true, recordId: "rec9", updated: true });
   expect(created).toBe(0);
   expect(patched).toEqual(["rec9"]);
+});
+
+test("a record deleted in Airtable is replaced instead of retried forever", async () => {
+  submissions.push(acceptedRow({ unifiedAirtableRecordId: "rec9", unifiedSentAt: new Date() }));
+  missingRecordId = "rec9";
+  missingRecordOn = "get";
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({
+    ok: true,
+    recordId: "rec1",
+    updated: false,
+    replacedRecordId: "rec9",
+  });
+  expect(created).toBe(1);
+  expect(patched).toEqual([]);
+  expect(row().unifiedAirtableRecordId).toBe("rec1");
+  expect(row().unifiedSentAt).toBeInstanceOf(Date);
+});
+
+test("a record deleted between the lookup and the patch is replaced too", async () => {
+  submissions.push(acceptedRow({ unifiedAirtableRecordId: "rec9", unifiedSentAt: new Date() }));
+  missingRecordId = "rec9";
+  missingRecordOn = "patch";
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({
+    ok: true,
+    recordId: "rec1",
+    updated: false,
+    replacedRecordId: "rec9",
+  });
+  expect(created).toBe(1);
+  expect(row().unifiedAirtableRecordId).toBe("rec1");
+});
+
+test("a validation failure on the stored record does not create a second one", async () => {
+  submissions.push(acceptedRow({ unifiedAirtableRecordId: "rec9", unifiedSentAt: new Date() }));
+  patchFault = 'Field "Email" cannot accept the provided value';
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  expect(created).toBe(0);
+  expect(row().unifiedAirtableRecordId).toBe("rec9");
+  expect(row().unifiedClaimedAt).toBeNull();
 });
 
 describe("the record only leaves the program once Ari approved it", () => {
@@ -454,5 +555,24 @@ describe("neither a private repository nor a duplicate may reach Unified", () =>
       expect(r.error).toContain("Optional - Override Duplicate Justification");
     }
     expect(created).toBe(0);
+  });
+
+  test("a fresh double-dip match rejects the approval and reverses its credits", async () => {
+    submissions.push(acceptedRow());
+    doubleDipMatches = [{ ysws: "Macondo", matchedOn: "code_url" }];
+
+    const r = await pushFinalSubmission("s1");
+
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("Macondo");
+    expect(created).toBe(0);
+    expect(calls).toHaveLength(0);
+    expect(row().status).toBe("REJECTED");
+    expect(row().creditsAwarded).toBeNull();
+    expect(row().reviewReason).toContain("Macondo");
+    expect(creditTransactions).toHaveLength(1);
+    expect(creditTransactions[0]?.amount).toBe(-20);
+    expect(creditTransactions[0]?.type).toBe("ADJUSTED");
   });
 });

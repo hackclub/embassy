@@ -7,6 +7,13 @@ import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
 import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
 import { splitPreferredName } from "@/lib/split-preferred-name";
 import { isPubliclyRoutableHost } from "@/lib/public-host";
+import { findDoubleDip, type DoubleDipMatch } from "@/lib/double-dip";
+import { auditLog } from "@/lib/audit";
+import {
+  ARI_ACTOR,
+  lockSubmissionUser,
+  reverseSubmissionCredits,
+} from "@/lib/submission-accounting";
 
 function opsTableId(): string {
   const id = (process.env.UNIFIED_SUBMISSIONS_TABLE_ID ?? "").trim();
@@ -551,9 +558,123 @@ async function airtableRequest(
   }
 }
 
+function isMissingAirtableRecord(error: unknown, recordId: string): boolean {
+  return (
+    error instanceof Error &&
+    error.message.startsWith("Airtable 422:") &&
+    error.message.includes(`Record ID ${recordId} does not exist in this table`)
+  );
+}
+
 export type UnifiedPushResult =
-  | { ok: true; recordId: string; updated: boolean }
+  | {
+      ok: true;
+      recordId: string;
+      updated: boolean;
+      replacedRecordId?: string;
+    }
   | { ok: false; error: string };
+
+export const PENDING_UNIFIED_WHERE = {
+  status: "ACCEPTED",
+  ariPhase: "reviewed",
+  ariDecision: "approved",
+  unifiedSentAt: null,
+  unifiedClaimedAt: null,
+} as const;
+
+async function rejectDoubleDip(
+  submissionId: string,
+  dip: DoubleDipMatch,
+): Promise<string> {
+  const ysws = dip.ysws ?? "another YSWS";
+  const matchedOn = dip.matchedOn === "demo_url" ? "demo URL" : "code URL";
+  const error =
+    `Double-dip: this project's ${matchedOn} already appears in an approved ${ysws} ` +
+    `submission, so it cannot also be claimed here. Its credits were reversed and ` +
+    `it was not pushed to Unified.`;
+
+  await prisma.$transaction(
+    async (tx) => {
+      const current = await tx.submission.findUnique({
+        where: { id: submissionId },
+        select: { userId: true, projectId: true },
+      });
+      if (!current) return;
+
+      await lockSubmissionUser(tx, current.userId);
+      const submission = await tx.submission.findUnique({
+        where: { id: submissionId },
+      });
+      if (!submission) return;
+
+      if (current.projectId) {
+        await tx.project.updateMany({
+          where: { id: current.projectId },
+          data: {
+            doubleDipYsws: dip.ysws,
+            doubleDipMatchedOn: dip.matchedOn,
+            doubleDipCheckedAt: new Date(),
+          },
+        });
+      }
+
+      if (
+        submission.status === "REJECTED" &&
+        submission.creditsAwarded === null
+      ) {
+        return;
+      }
+
+      if (submission.creditsAwarded !== null && submission.creditsAwarded > 0) {
+        await reverseSubmissionCredits(
+          tx,
+          submission,
+          ARI_ACTOR,
+          `credits for double-dip submission "${submission.title}" (already approved in ${ysws})`,
+        );
+      }
+
+      await tx.submission.update({
+        where: { id: submission.id },
+        data: {
+          status: "REJECTED",
+          creditsAwarded: null,
+          reviewedById: null,
+          reviewedAt: new Date(),
+          reviewReason: error.slice(0, 2000),
+          unifiedError: error.slice(0, 2000),
+          unifiedClaimedAt: null,
+        },
+      });
+
+      await auditLog(
+        {
+          entityType: "Submission",
+          entityId: submission.id,
+          action: "SUBMISSION_DOUBLE_DIP_REJECTED",
+          actor: ARI_ACTOR.id,
+          actorType: ARI_ACTOR.actorType,
+          beforeValue: {
+            status: submission.status,
+            creditsAwarded: submission.creditsAwarded,
+          },
+          afterValue: {
+            status: "REJECTED",
+            creditsAwarded: null,
+            ysws: dip.ysws,
+            matchedOn: dip.matchedOn,
+          },
+          description: `Rejected submission "${submission.title}" at Unified push: already approved in ${ysws}`,
+        },
+        tx,
+      );
+    },
+    { isolationLevel: "ReadCommitted" },
+  );
+
+  return error;
+}
 
 export async function pushFinalSubmission(
   submissionId: string,
@@ -604,6 +725,21 @@ export async function pushFinalSubmission(
         `, then re-run the push.`,
     );
   }
+  const [dip] = await findDoubleDip({
+    codeUrl: submission.project?.githubUrl ?? null,
+    demoUrl: submission.project?.demoUrl ?? null,
+  });
+  if (dip) {
+    try {
+      return { ok: false, error: await rejectDoubleDip(submissionId, dip) };
+    } catch (e) {
+      return fail(
+        `Double-dip: this project already appears in an approved ${dip.ysws ?? "another YSWS"} ` +
+          `submission, but the rejection could not be recorded (${e instanceof Error ? e.message : "unknown error"}). No Unified push was attempted.`,
+      );
+    }
+  }
+
   if (submission.creditsAwarded === null) {
     return fail(
       `Ari approved this submission but no credits were awarded (creditsAwarded is empty), ` +
@@ -624,17 +760,31 @@ export async function pushFinalSubmission(
     );
   }
 
-  const readAgeOverride = async (): Promise<string | null> => {
-    if (!submission.unifiedAirtableRecordId) return null;
+  let storedRecordId = submission.unifiedAirtableRecordId;
+  let staleRecordId: string | null = null;
+
+  const readAgeOverride = async (): Promise<{
+    value: string | null;
+    missingRecordId: string | null;
+  }> => {
+    if (!storedRecordId) return { value: null, missingRecordId: null };
     try {
       const rec = await airtableRequest(
         "GET",
-        `${opsTableId()}/${submission.unifiedAirtableRecordId}`,
+        `${opsTableId()}/${storedRecordId}`,
       );
       const value = rec?.fields?.["Optional - Override Age Justification"];
-      return typeof value === "string" && value.trim() ? value : null;
-    } catch {
-      return null;
+      return {
+        value: typeof value === "string" && value.trim() ? value : null,
+        missingRecordId: null,
+      };
+    } catch (e) {
+      return {
+        value: null,
+        missingRecordId: isMissingAirtableRecord(e, storedRecordId)
+          ? storedRecordId
+          : null,
+      };
     }
   };
 
@@ -664,10 +814,15 @@ export async function pushFinalSubmission(
     return fetchProjectDateRanges(token, uid, projects, startDate);
   };
 
-  const [hackatimeRanges, ageOverride] = await Promise.all([
+  const [hackatimeRanges, ageOverrideRead] = await Promise.all([
     readHackatimeRanges(),
     readAgeOverride(),
   ]);
+  const ageOverride = ageOverrideRead.value;
+  if (ageOverrideRead.missingRecordId) {
+    staleRecordId = ageOverrideRead.missingRecordId;
+    storedRecordId = null;
+  }
 
   const nameParts = splitPreferredName(
     submission.user.displayName,
@@ -707,7 +862,7 @@ export async function pushFinalSubmission(
   const built = buildUnifiedFields(input);
   if (!built.ok) {
     if (
-      !submission.unifiedAirtableRecordId &&
+      !storedRecordId &&
       built.error.includes("Optional - Override Age Justification")
     ) {
       const seeded = buildUnifiedFields({
@@ -759,18 +914,29 @@ export async function pushFinalSubmission(
   }
 
   try {
-    const current = await prisma.submission.findUnique({
-      where: { id: submissionId },
-      select: { unifiedAirtableRecordId: true },
-    });
-    let recordId = current?.unifiedAirtableRecordId ?? null;
+    const currentRecordId =
+      (
+        await prisma.submission.findUnique({
+          where: { id: submissionId },
+          select: { unifiedAirtableRecordId: true },
+        })
+      )?.unifiedAirtableRecordId ?? null;
+    let recordId =
+      staleRecordId && currentRecordId === staleRecordId ? null : currentRecordId;
     let updated = false;
     if (recordId) {
-      await airtableRequest("PATCH", opsTableId(), {
-        records: [{ id: recordId, fields: built.fields }],
-      });
-      updated = true;
-    } else {
+      try {
+        await airtableRequest("PATCH", opsTableId(), {
+          records: [{ id: recordId, fields: built.fields }],
+        });
+        updated = true;
+      } catch (e) {
+        if (!isMissingAirtableRecord(e, recordId)) throw e;
+        staleRecordId = recordId;
+        recordId = null;
+      }
+    }
+    if (!recordId) {
       const created = await airtableRequest("POST", opsTableId(), {
         records: [{ fields: built.fields }],
       });
@@ -813,7 +979,12 @@ export async function pushFinalSubmission(
         { releaseClaim: true },
       );
     }
-    return { ok: true, recordId, updated };
+    return {
+      ok: true,
+      recordId,
+      updated,
+      ...(staleRecordId ? { replacedRecordId: staleRecordId } : {}),
+    };
   } catch (e) {
     return fail(
       e instanceof Error ? e.message.slice(0, 500) : "Unified push failed.",
@@ -842,10 +1013,12 @@ export async function removeFromUnified(
   try {
     await airtableRequest("DELETE", `${opsTableId()}/${recordId}`);
   } catch (e) {
-    return {
-      ok: false,
-      error: e instanceof Error ? e.message.slice(0, 500) : "Airtable delete failed.",
-    };
+    if (!isMissingAirtableRecord(e, recordId)) {
+      return {
+        ok: false,
+        error: e instanceof Error ? e.message.slice(0, 500) : "Airtable delete failed.",
+      };
+    }
   }
   await prisma.submission.update({
     where: { id: submissionId },

@@ -10,9 +10,18 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { auditLog } from "@/lib/audit";
-import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
+import {
+  rateLimitIdentifier,
+  RATE_LIMITS,
+  type RateLimitConfig,
+} from "@/lib/rate-limit";
 import { sendSubmissionToAri } from "@/lib/ari";
-import { isUnifiedEnabled, pushFinalSubmission } from "@/lib/unified";
+import {
+  isUnifiedEnabled,
+  PENDING_UNIFIED_WHERE,
+  pushFinalSubmission,
+  type UnifiedPushResult,
+} from "@/lib/unified";
 import { findDoubleDip } from "@/lib/double-dip";
 import { getBaseUrl } from "@/lib/base-url";
 import { fraudReviewMessage } from "@/lib/fraud-review";
@@ -32,16 +41,13 @@ import {
 import { Prisma } from "@/generated/prisma/client";
 import type { AdminFormState } from "./admin";
 
-async function requireAdmin() {
+async function requireAdmin(limit: RateLimitConfig = RATE_LIMITS.adminWrite) {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin/projects");
   if (!hasRole(actor.role, "ADMIN")) {
     throw new Error("Admins and superadmins can manage projects.");
   }
-  const quota = await rateLimitIdentifier(
-    `user:${actor.id}`,
-    RATE_LIMITS.adminWrite,
-  );
+  const quota = await rateLimitIdentifier(`user:${actor.id}`, limit);
   if (!quota.allowed) throw new Error("Too many attempts. Try again later.");
   return actor;
 }
@@ -241,6 +247,45 @@ export async function retryAriSendAction(
   };
 }
 
+type PushableSubmission = {
+  id: string;
+  title: string;
+  status: string;
+  projectId: string | null;
+  unifiedAirtableRecordId: string | null;
+};
+
+async function pushUnifiedWithAudit(
+  actorId: string,
+  submission: PushableSubmission,
+): Promise<UnifiedPushResult> {
+  const result = await pushFinalSubmission(submission.id);
+
+  await auditLog({
+    entityType: "Submission",
+    entityId: submission.id,
+    action: "SUBMISSION_UNIFIED_PUSH_RETRIED",
+    actor: actorId,
+    actorType: "ADMIN",
+    beforeValue: {
+      status: submission.status,
+      unifiedAirtableRecordId: submission.unifiedAirtableRecordId,
+    },
+    afterValue: {
+      pushed: result.ok,
+      recordId: result.ok ? result.recordId : null,
+      updated: result.ok ? result.updated : null,
+      replacedRecordId: result.ok ? (result.replacedRecordId ?? null) : null,
+      error: result.ok ? null : result.error,
+    },
+    description: result.ok
+      ? `Pushed submission "${submission.title}" to Unified (record ${result.recordId}${result.updated ? ", updated existing" : ""}${result.replacedRecordId ? `, replacing missing record ${result.replacedRecordId}` : ""})`
+      : `Unified push retry for "${submission.title}" failed: ${result.error}`,
+  });
+
+  return result;
+}
+
 export async function pushToUnifiedAction(
   _prev: AdminFormState,
   formData: FormData,
@@ -273,28 +318,7 @@ export async function pushToUnifiedAction(
   });
   if (!submission) return { error: "That submission no longer exists." };
 
-  const result = await pushFinalSubmission(submission.id);
-
-  await auditLog({
-    entityType: "Submission",
-    entityId: submission.id,
-    action: "SUBMISSION_UNIFIED_PUSH_RETRIED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    beforeValue: {
-      status: submission.status,
-      unifiedAirtableRecordId: submission.unifiedAirtableRecordId,
-    },
-    afterValue: {
-      pushed: result.ok,
-      recordId: result.ok ? result.recordId : null,
-      updated: result.ok ? result.updated : null,
-      error: result.ok ? null : result.error,
-    },
-    description: result.ok
-      ? `Pushed submission "${submission.title}" to Unified (record ${result.recordId}${result.updated ? ", updated existing" : ""})`
-      : `Unified push retry for "${submission.title}" failed: ${result.error}`,
-  });
+  const result = await pushUnifiedWithAudit(actor.id, submission);
 
   revalidatePath("/admin/projects");
   if (submission.projectId)
@@ -302,7 +326,93 @@ export async function pushToUnifiedAction(
 
   if (!result.ok) return { error: result.error };
   return {
-    ok: `Pushed "${submission.title}" to Unified as record ${result.recordId}${result.updated ? " (updated the existing record)." : "."}`,
+    ok: `Pushed "${submission.title}" to Unified as record ${result.recordId}${result.updated ? " (updated the existing record)" : ""}${result.replacedRecordId ? ` (Airtable no longer had record ${result.replacedRecordId}, so a new one was created)` : ""}.`,
+  };
+}
+
+const UNIFIED_RETRY_BATCH_SIZE = 5;
+
+export type UnifiedRetryBatch =
+  | { ok: false; error: string }
+  | {
+      ok: true;
+      pushed: number;
+      failed: number;
+      failures: Array<{ id: string; title: string; error: string }>;
+      nextCursor: string | null;
+      hasMore: boolean;
+    };
+
+export async function pushPendingUnifiedBatchAction(
+  cursor: string | null,
+): Promise<UnifiedRetryBatch> {
+  let actor;
+  try {
+    actor = await requireAdmin(RATE_LIMITS.adminBulk);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Not allowed." };
+  }
+
+  if (!isUnifiedEnabled()) {
+    return {
+      ok: false,
+      error:
+        "Unified handoff is not configured (FEATURE_UNIFIED / UNIFIED_AIRTABLE_API_KEY / UNIFIED_AIRTABLE_BASE_ID).",
+    };
+  }
+
+  const rows = await prisma.submission.findMany({
+    where: {
+      ...PENDING_UNIFIED_WHERE,
+      ...(cursor ? { id: { gt: cursor } } : {}),
+    },
+    orderBy: { id: "asc" },
+    take: UNIFIED_RETRY_BATCH_SIZE,
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      projectId: true,
+      unifiedAirtableRecordId: true,
+    },
+  });
+
+  let pushed = 0;
+  const failures: Array<{ id: string; title: string; error: string }> = [];
+  const projectIds = new Set<string>();
+
+  for (const row of rows) {
+    if (row.projectId) projectIds.add(row.projectId);
+    try {
+      const result = await pushUnifiedWithAudit(actor.id, row);
+      if (result.ok) {
+        pushed += 1;
+      } else {
+        failures.push({ id: row.id, title: row.title, error: result.error });
+      }
+    } catch (e) {
+      failures.push({
+        id: row.id,
+        title: row.title,
+        error: e instanceof Error ? e.message : "The push stopped unexpectedly.",
+      });
+    }
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/projects");
+  for (const projectId of projectIds) {
+    revalidatePath(`/admin/projects/${projectId}`);
+  }
+  if (rows.length > 0) revalidatePath("/me");
+
+  return {
+    ok: true,
+    pushed,
+    failed: failures.length,
+    failures,
+    nextCursor: rows[rows.length - 1]?.id ?? null,
+    hasMore: rows.length === UNIFIED_RETRY_BATCH_SIZE,
   };
 }
 

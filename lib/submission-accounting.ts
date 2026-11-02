@@ -149,6 +149,7 @@ export async function reverseSubmissionCredits(
   tx: Prisma.TransactionClient,
   submission: Submission,
   actor: CreditActor = ARI_ACTOR,
+  note?: string,
 ) {
   if (submission.creditsAwarded === null || submission.creditsAwarded <= 0)
     return;
@@ -158,7 +159,8 @@ export async function reverseSubmissionCredits(
       amount: -submission.creditsAwarded,
       type: "ADJUSTED",
       submissionId: submission.id,
-      description: `Reversed credits for reverted submission: ${submission.title}`,
+      description:
+        note ?? `Reversed credits for reverted submission: ${submission.title}`,
     },
   });
   const updated = await tx.user.update({
@@ -181,7 +183,9 @@ export async function reverseSubmissionCredits(
         userId: submission.userId,
         submissionId: submission.id,
       },
-      description: `Reversed ${submission.creditsAwarded} credits from reverted submission "${submission.title}"`,
+      description: note
+        ? `Reversed ${submission.creditsAwarded} credits: ${note}`
+        : `Reversed ${submission.creditsAwarded} credits from reverted submission "${submission.title}"`,
     },
     tx,
   );
