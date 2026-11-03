@@ -226,7 +226,7 @@ describe("buildUnifiedFields", () => {
     );
   });
 
-  it("refuses a deflation with no reason rather than send hours we cannot justify", () => {
+  it("auto-adds default deflation reason when blank", () => {
     for (const blank of [null, "", "   \n "]) {
       const result = buildUnifiedFields({
         ...base,
@@ -234,11 +234,11 @@ describe("buildUnifiedFields", () => {
         approvedHours: 2.5,
         deflationReason: blank,
       });
-      expect(result.ok).toBe(false);
-      if (result.ok) continue;
-      expect(result.error).toContain("Optional - Override Hours Spent Justification");
-      expect(result.error).toContain("2.5");
-      expect(result.error).toContain("Ari");
+      expect(result.ok).toBe(true);
+      if (!result.ok) continue;
+      expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(
+        "Deflated from 2.5 of the 10 Hackatime hours due to AI-assisted coding at 1/3 rate",
+      );
     }
   });
 
