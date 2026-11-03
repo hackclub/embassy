@@ -243,6 +243,8 @@ function acceptedRow(overrides: Row = {}): Row {
     ariHackatimeProjects: null,
     ariApprovedHours: 2,
     ariDeflationReason: null,
+    ariHoursReasoning: null,
+    ariAdditionalJustification: null,
     reviewReason: "Approved by Ari.",
     unifiedAirtableRecordId: null,
     unifiedError: null,
@@ -312,6 +314,32 @@ test("ships the approved hour count and the large-YSWS justification template", 
   expect(justification).toContain(
     "Deflation Justification:\nDeflated from 10 hours to 2.5 hours. " +
       "Site contains only basic HTML/CSS/JS.",
+  );
+});
+
+test("sends deflation reason to the dedicated field and Ari justification notes to the hours justification", async () => {
+  submissions.push(
+    acceptedRow({
+      hackatimeHours: 10,
+      ariApprovedHours: 2.5,
+      ariDeflationReason: "Site contains only basic HTML/CSS/JS.",
+      ariHoursReasoning: "35h to 33h, no lapse used",
+      ariAdditionalJustification: "Maker used journals for 2h of the tracking window.",
+    }),
+  );
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  const fields = calls[0]!.body.records[0].fields;
+  expect(fields["Justification - Deflation Justification"]).toBe(
+    "Site contains only basic HTML/CSS/JS.",
+  );
+  const justification = fields["Optional - Override Hours Spent Justification"];
+  expect(justification).toContain("Hours Reasoning:\n35h to 33h, no lapse used");
+  expect(justification).toContain(
+    "Additional Justification:\nMaker used journals for 2h of the tracking window.",
+  );
+  expect(justification).toContain(
+    "Deflation Justification:\nDeflated from 10 hours to 2.5 hours. Site contains only basic HTML/CSS/JS.",
   );
 });
 

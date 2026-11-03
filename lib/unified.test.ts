@@ -57,6 +57,8 @@ const base: UnifiedFinalInput = {
   doubleDipYsws: null,
   doubleDipMatchedOn: null,
   yswsEligible: true,
+  hoursReasoning: null,
+  additionalJustification: null,
 };
 
 describe("buildUnifiedFields", () => {
@@ -240,6 +242,38 @@ describe("buildUnifiedFields", () => {
     }
   });
 
+  it("sends the deflation reason to the dedicated Deflation Justification field", () => {
+    const result = buildUnifiedFields({
+      ...base,
+      claimedHours: 10,
+      approvedHours: 2.5,
+      deflationReason: "Site contains only basic HTML/CSS/JS.",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fields["Justification - Deflation Justification"]).toBe(
+      "Site contains only basic HTML/CSS/JS.",
+    );
+  });
+
+  it("sends Ari hours reasoning and additional justification in the hours justification", () => {
+    const result = buildUnifiedFields({
+      ...base,
+      claimedHours: 10,
+      approvedHours: 2.5,
+      deflationReason: "Site contains only basic HTML/CSS/JS.",
+      hoursReasoning: "35h to 33h, no lapse used",
+      additionalJustification: "Maker used journals for 2h of the tracking window.",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const justification = result.fields["Optional - Override Hours Spent Justification"];
+    expect(justification).toContain("Hours Reasoning:\n35h to 33h, no lapse used");
+    expect(justification).toContain(
+      "Additional Justification:\nMaker used journals for 2h of the tracking window.",
+    );
+  });
+
   it("refuses when Ari sent no approved hour count", () => {
     for (const blank of [null, Number.NaN, -1]) {
       const result = buildUnifiedFields({ ...base, approvedHours: blank });
@@ -391,7 +425,6 @@ describe("buildUnifiedFields", () => {
       "Automation - Unified Justification",
       "Optional - Override Age Justification",
       "Optional - Override Duplicate Justification",
-      "Justification - Deflation Justification",
       "Justification - Alternate Tracking Method",
       "Justification - Additional Justification",
     ]) {

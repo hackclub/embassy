@@ -244,6 +244,8 @@ export interface UnifiedFinalInput {
   doubleDipMatchedOn: string | null;
   yswsEligible: boolean | null;
   ageOverrideJustification: string | null;
+  hoursReasoning: string | null;
+  additionalJustification: string | null;
 }
 
 const DISCOVERY_LABELS: Record<string, string> = {
@@ -349,6 +351,8 @@ export function formatOverrideHoursJustification(input: {
   claimedHours: number | null;
   approvedHours: number;
   deflationReason: string | null;
+  hoursReasoning: string | null;
+  additionalJustification: string | null;
 }): string {
   const sections: string[] = [];
   if (!isBlank(input.hackatimeRangeValue)) {
@@ -372,6 +376,12 @@ export function formatOverrideHoursJustification(input: {
     sections.push(
       `Deflation Justification:\n${lead}${input.deflationReason!.trim()}`,
     );
+  }
+  if (!isBlank(input.hoursReasoning)) {
+    sections.push(`Hours Reasoning:\n${input.hoursReasoning!.trim()}`);
+  }
+  if (!isBlank(input.additionalJustification)) {
+    sections.push(`Additional Justification:\n${input.additionalJustification!.trim()}`);
   }
   return sections.join("\n\n");
 }
@@ -580,6 +590,9 @@ export function buildUnifiedFields(
   if (!isBlank(input.technicalFeatures)) {
     fields["Justification - Specific Technical Features"] = input.technicalFeatures!.trim();
   }
+  if (!isBlank(input.deflationReason)) {
+    fields["Justification - Deflation Justification"] = input.deflationReason!.trim();
+  }
   fields["Optional - Override Hours Spent"] = Math.round(input.approvedHours! * 100) / 100;
   fields["Optional - Override Hours Spent Justification"] = formatOverrideHoursJustification({
     hackatimeRangeValue,
@@ -588,6 +601,8 @@ export function buildUnifiedFields(
     claimedHours: input.claimedHours,
     approvedHours: input.approvedHours!,
     deflationReason: input.deflationReason,
+    hoursReasoning: input.hoursReasoning,
+    additionalJustification: input.additionalJustification,
   });
   if (!isBlank(input.githubUsername)) {
     fields["GitHub Username"] = input.githubUsername;
@@ -949,6 +964,8 @@ export async function pushFinalSubmission(
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
     yswsEligible: submission.user.yswsEligible,
     ageOverrideJustification: ageOverride,
+    hoursReasoning: submission.ariHoursReasoning,
+    additionalJustification: submission.ariAdditionalJustification,
   };
   const built = buildUnifiedFields(input);
   if (!built.ok) {
