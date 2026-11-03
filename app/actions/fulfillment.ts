@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { auditLog } from "@/lib/audit";
+import { createLogger } from "@/lib/logger";
+import { notifyOrdersFulfilled } from "@/lib/services/order-notify.service";
 import {
   fulfillOrders,
   parseBulkOrderIds,
@@ -15,6 +17,8 @@ import {
 } from "@/lib/services/fulfillment.service";
 
 export type FulfillmentFormState = { error?: string; ok?: string } | undefined;
+
+const fulfillmentLog = createLogger({ component: "actions-fulfillment" });
 
 async function requireAdmin() {
   const actor = await getCurrentUserWithRole();
@@ -86,6 +90,15 @@ export async function fulfillShopOrdersAction(
         ? `Marked shop order as delivered: ${note}`
         : "Marked shop order as delivered",
     });
+  }
+
+  try {
+    await notifyOrdersFulfilled(result.fulfilled);
+  } catch (error) {
+    fulfillmentLog.error(
+      { err: error instanceof Error ? error.message : String(error) },
+      "fulfilled-order DMs could not be queued",
+    );
   }
 
   revalidateFulfillment();

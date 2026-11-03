@@ -29,7 +29,7 @@ export type DirectDmResult = {
   skipped?: number;
 };
 
-export async function sendDirectDm(input: {
+export async function queueDirectDm(input: {
   slackId: string;
   message: string;
   blocks?: SlackBlock[];
@@ -62,6 +62,18 @@ export async function sendDirectDm(input: {
     select: { id: true },
   });
 
+  return { ok: true, id: created.id };
+}
+
+export async function sendDirectDm(input: {
+  slackId: string;
+  message: string;
+  blocks?: SlackBlock[];
+  createdById?: string | null;
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const queued = await queueDirectDm(input);
+  if (!queued.ok) return queued;
+
   const drained = await drainDirectDmsBatch(5);
   if (drained.error) {
     directLog.warn(
@@ -70,7 +82,7 @@ export async function sendDirectDm(input: {
     );
   }
 
-  return { ok: true, id: created.id };
+  return queued;
 }
 
 export async function recentDirectDms(limit = 8): Promise<

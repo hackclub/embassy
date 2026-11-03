@@ -4,7 +4,11 @@ import {
   GrantExportError,
 } from "@/lib/services/grant-export.service";
 import { fulfillOrders } from "@/lib/services/fulfillment.service";
+import { notifyOrdersFulfilled } from "@/lib/services/order-notify.service";
 import { auditLog } from "@/lib/audit";
+import { createLogger } from "@/lib/logger";
+
+const grantLog = createLogger({ component: "grant-export" });
 
 function dateStamp(date: Date = new Date()): string {
   const y = date.getUTCFullYear();
@@ -40,8 +44,17 @@ export async function POST(req: Request) {
     throw err;
   }
 
+  let dmQueued = 0;
   if (markFulfilled && orderIds.length > 0) {
-    await fulfillOrders(orderIds, { actorId: actor.id });
+    const { fulfilled } = await fulfillOrders(orderIds, { actorId: actor.id });
+    try {
+      dmQueued = (await notifyOrdersFulfilled(fulfilled)).queued;
+    } catch (error) {
+      grantLog.error(
+        { err: error instanceof Error ? error.message : String(error) },
+        "fulfilled-order DMs could not be queued",
+      );
+    }
   }
 
   const stamped = dateStamp();
@@ -51,7 +64,7 @@ export async function POST(req: Request) {
     action: "GRANT_EXPORTED",
     actor: actor.id,
     actorType: "ADMIN",
-    afterValue: { count: orderIds.length, markFulfilled, stamp: stamped },
+    afterValue: { count: orderIds.length, markFulfilled, dmQueued, stamp: stamped },
     description: `Exported ${orderIds.length} card grants${
       markFulfilled ? " and marked them fulfilled" : ""
     }.`,

@@ -33,11 +33,11 @@ export function purposeForGrantItem(name: string): string {
 }
 
 export interface GrantExportRow {
-  orderId: string;
   email: string;
   amountCents: number;
   purpose: string;
   quantity: number;
+  orderIds: string[];
 }
 
 export interface GrantExportOutcome {
@@ -95,26 +95,36 @@ export async function listExportableGrants(): Promise<GrantExportRow[]> {
     orderBy: { createdAt: "asc" },
   });
 
-  return orders.flatMap((order) => {
+  const grouped = new Map<string, GrantExportRow>();
+  for (const order of orders) {
     const amountCents = order.item.grantAmountCents;
-    if (amountCents === null || amountCents === undefined) return [];
+    if (amountCents === null || amountCents === undefined) continue;
     const purpose = purposeForGrantItem(order.item.name);
     const email = order.user.email ?? "";
-    return Array.from({ length: order.quantity }, () => ({
-      orderId: order.id,
-      email,
-      amountCents,
-      purpose,
-      quantity: order.quantity,
-    }));
-  });
+    const key = `${email}\u0000${purpose}`;
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.amountCents += amountCents * order.quantity;
+      existing.quantity += order.quantity;
+      existing.orderIds.push(order.id);
+    } else {
+      grouped.set(key, {
+        email,
+        amountCents: amountCents * order.quantity,
+        purpose,
+        quantity: order.quantity,
+        orderIds: [order.id],
+      });
+    }
+  }
+  return [...grouped.values()];
 }
 
 export async function buildGrantCsv(): Promise<GrantExportOutcome> {
   const rows = await listExportableGrants();
   const issues: string[] = [];
   for (const [index, row] of rows.entries()) {
-    const where = `Row ${index + 1} (${row.orderId})`;
+    const where = `Row ${index + 1} (${row.orderIds.join(", ")})`;
     if (!EMAIL_RE.test(row.email)) {
       issues.push(`${where}: invalid email "${row.email}".`);
     }
@@ -128,5 +138,5 @@ export async function buildGrantCsv(): Promise<GrantExportOutcome> {
   if (issues.length > 0) throw new GrantExportError(issues);
 
   const csv = toCsvRows(rows).join("\r\n");
-  return { csv, rows, orderIds: rows.map((row) => row.orderId) };
+  return { csv, rows, orderIds: rows.flatMap((row) => row.orderIds) };
 }

@@ -14,11 +14,11 @@ import {
 import { StatusPill } from "@/components/console/status-pill";
 
 export type GrantRow = {
-  orderId: string;
   email: string;
   amountCents: number;
   purpose: string;
   quantity: number;
+  orderIds: string[];
 };
 
 export default function GrantExportClient({ rows }: { rows: GrantRow[] }) {
@@ -96,9 +96,9 @@ export default function GrantExportClient({ rows }: { rows: GrantRow[] }) {
           <p className="text-sm text-muted-foreground">
             {rowCount === 0
               ? "No pending grant orders. Fulfill a grant order in the shop to make it appear here."
-              : `Total ${total / 100} USD across ${rowCount} pending grant order${
+              : `Total ${total / 100} USD across ${rowCount} card grant${
                   rowCount === 1 ? "" : "s"
-                }. Download and upload the CSV to Hack Club Bank.`}
+                }. Same person and purpose are stacked into one card. Download and upload the CSV to Hack Club Bank.`}
           </p>
 
           {rowCount > 0 && (
@@ -115,7 +115,10 @@ export default function GrantExportClient({ rows }: { rows: GrantRow[] }) {
                 </thead>
                 <tbody>
                   {rows.map((row, index) => (
-                    <tr key={row.orderId} className="border-b last:border-0">
+                    <tr
+                      key={`${row.email}-${row.purpose}-${index}`}
+                      className="border-b last:border-0"
+                    >
                       <td className="py-2 pr-4 text-muted-foreground">
                         {index + 1}
                       </td>

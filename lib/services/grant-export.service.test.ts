@@ -55,7 +55,7 @@ describe("purposeForGrantItem", () => {
 });
 
 describe("buildGrantCsv", () => {
-  test("emits the HCB template header and a row per order", async () => {
+  test("emits the HCB template header and one row per email and purpose", async () => {
     findMany.mockImplementation(async () => [grantOrder()]);
     const { csv, rows, orderIds } = await service.buildGrantCsv();
     expect(rows).toHaveLength(1);
@@ -67,12 +67,53 @@ describe("buildGrantCsv", () => {
     expect(csv).toContain("true");
   });
 
-  test("emits one row per unit of quantity", async () => {
+  test("stacks quantity into a single row", async () => {
     findMany.mockImplementation(async () => [
       grantOrder({ id: "order-2", quantity: 2 }),
     ]);
     const { rows } = await service.buildGrantCsv();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.amountCents).toBe(10000);
+    expect(rows[0]?.quantity).toBe(2);
+  });
+
+  test("stacks orders with the same email and purpose into one card", async () => {
+    findMany.mockImplementation(async () =>
+      Array.from({ length: 5 }, (_, index) =>
+        grantOrder({
+          id: `watch-${index}`,
+          item: { name: "watch! ($10 grant)", grantAmountCents: 1000 },
+        }),
+      ),
+    );
+    const { rows, csv, orderIds } = await service.buildGrantCsv();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.amountCents).toBe(5000);
+    expect(rows[0]?.quantity).toBe(5);
+    expect(rows[0]?.orderIds).toHaveLength(5);
+    expect(orderIds).toHaveLength(5);
+    expect(csv).toContain("maker@example.com,5000,watch!,");
+  });
+
+  test("keeps different purposes apart for the same email", async () => {
+    findMany.mockImplementation(async () => [
+      grantOrder({ id: "watch-1", item: { name: "watch! ($10 grant)", grantAmountCents: 1000 } }),
+      grantOrder({ id: "domain-1", item: { name: "domain ($20 grant)", grantAmountCents: 2000 } }),
+    ]);
+    const { rows } = await service.buildGrantCsv();
     expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.purpose).sort()).toEqual(["domain", "watch!"]);
+    expect(rows.map((row) => row.amountCents).sort()).toEqual([1000, 2000]);
+  });
+
+  test("keeps the same purpose apart for different emails", async () => {
+    findMany.mockImplementation(async () => [
+      grantOrder({ id: "a", user: { email: "a@example.com" } }),
+      grantOrder({ id: "b", user: { email: "b@example.com" } }),
+    ]);
+    const { rows } = await service.buildGrantCsv();
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.email).sort()).toEqual(["a@example.com", "b@example.com"]);
   });
 
   test("skips orders whose item has no grant amount", async () => {
