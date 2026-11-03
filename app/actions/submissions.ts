@@ -271,6 +271,20 @@ export async function submitProjectAction(
     }
   }
 
+  // prisma error codes that map to user-facing messages
+  const prismaErrorMessages: Record<string, string> = {
+    P2002: "A submission for this project already exists.",
+    P2011: "A required field is missing. Please complete your project and profile.",
+    P2021: "The submissions table is not available yet. Try again in a moment.",
+    P2023: "This project or user could not be found. Refresh and try again.",
+    P2034: "Invalid submission status. Refresh and try again.",
+  };
+
+  function prismaErrorMessage(code: string | undefined): string | undefined {
+    if (!code || typeof code !== "string") return undefined;
+    return prismaErrorMessages[code];
+  }
+
   let submission;
   try {
     submission = await withDbRetry(async () => {
@@ -350,27 +364,13 @@ export async function submitProjectAction(
         { isolationLevel: "ReadCommitted" },
       );
     });
-// prisma error codes that map to user-facing messages
-const prismaErrorMessages: Record<string, string> = {
-  P2002: "A submission for this project already exists.",
-  P2011: "A required field is missing. Please complete your project and profile.",
-  P2021: "The submissions table is not available yet. Try again in a moment.",
-  P2023: "This project or user could not be found. Refresh and try again.",
-  P2034: "Invalid submission status. Refresh and try again.",
-};
-
-function prismaErrorMessage(code: string | undefined): string | undefined {
-  if (!code || typeof code !== "string") return undefined;
-  return prismaErrorMessages[code];
-}
-
   } catch (error) {
     const isKnown =
       error instanceof SubmissionAccountingError ||
       error instanceof ProjectMembershipError;
     const code = (error as { code?: unknown }).code;
     const op = (error as { op?: string }).op;
-    const prismaMsg = prismaErrorMessage(code);
+    const prismaMsg = prismaErrorMessage(code as string | undefined);
     const message = isKnown
       ? error.message
       : prismaMsg
