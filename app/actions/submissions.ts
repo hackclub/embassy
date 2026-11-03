@@ -258,22 +258,39 @@ export async function submitProjectAction(
   // "Couldn't save your submission" error.
   const rereadTotal = [...read.seconds.values()].reduce((sum, n) => sum + n, 0);
 
+  // Wraps each transaction step so a database failure tells us exactly which
+  // operation failed instead of hiding behind a generic message.
+  async function withOp<T>(name: string, op: () => Promise<T>): Promise<T> {
+    try {
+      return await op();
+    } catch (error) {
+      if (error instanceof Error) {
+        (error as { op?: string }).op = name;
+      }
+      throw error;
+    }
+  }
+
   let submission;
   try {
     submission = await withDbRetry(async () => {
       return await prisma.$transaction(
         async (tx) => {
-          await lockSubmissionUser(tx, user.id);
-          await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
-          const current = await tx.project.findFirst({
-            where: {
-              id: project.id,
-              members: { some: { userId: user.id } },
-            },
-          });
-          const currentUser = await tx.user.findUnique({
-            where: { id: user.id },
-          });
+          await withOp("lockUser", () => lockSubmissionUser(tx, user.id));
+          await withOp("lockProject", () =>
+            tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`,
+          );
+          const current = await withOp("findProject", () =>
+            tx.project.findFirst({
+              where: {
+                id: project.id,
+                members: { some: { userId: user.id } },
+              },
+            }),
+          );
+          const currentUser = await withOp("findUser", () =>
+            tx.user.findUnique({ where: { id: user.id } }),
+          );
           const currentProjects = [
             ...new Set(current?.hackatimeProjects.filter(Boolean) ?? []),
           ].sort();
@@ -299,26 +316,36 @@ export async function submitProjectAction(
               "Complete your project and profile before submitting.",
             );
           }
-          await assertRosterShippingReady(tx, current.id);
-          await assertSubmissionCanBeCreated(tx, user.id, current.id, source);
-          const membership = await tx.orgMember.findFirst({
-            where: { userId: user.id },
-            orderBy: { id: "asc" },
-          });
-          await sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal);
-          return tx.submission.create({
-            data: {
-              userId: user.id,
-              orgId: membership?.orgId ?? null,
-              projectId: current.id,
-              title: current.title,
-              description: current.description,
-              url: current.githubUrl ?? current.demoUrl,
-              noteForReviewer: parsed.data.noteForReviewer,
-              hackatimeHours: Math.round((rereadTotal / 3600) * 100) / 100,
-              ...source,
-            },
-          });
+          await withOp("assertRosterShippingReady", () =>
+            assertRosterShippingReady(tx, current.id),
+          );
+          await withOp("assertSubmissionCanBeCreated", () =>
+            assertSubmissionCanBeCreated(tx, user.id, current.id, source),
+          );
+          const membership = await withOp("findOrgMember", () =>
+            tx.orgMember.findFirst({
+              where: { userId: user.id },
+              orderBy: { id: "asc" },
+            }),
+          );
+          await withOp("sweepUnclaimedSeconds", () =>
+            sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal),
+          );
+          return await withOp("createSubmission", () =>
+            tx.submission.create({
+              data: {
+                userId: user.id,
+                orgId: membership?.orgId ?? null,
+                projectId: current.id,
+                title: current.title,
+                description: current.description,
+                url: current.githubUrl ?? current.demoUrl,
+                noteForReviewer: parsed.data.noteForReviewer,
+                hackatimeHours: Math.round((rereadTotal / 3600) * 100) / 100,
+                ...source,
+              },
+            }),
+          );
         },
         { isolationLevel: "ReadCommitted" },
       );
@@ -327,13 +354,16 @@ export async function submitProjectAction(
     const isKnown =
       error instanceof SubmissionAccountingError ||
       error instanceof ProjectMembershipError;
-    const message = isKnown ? error.message : "Couldn't save your submission. Try again.";
-    // Log the full error (code + stack) so database failures are diagnosable
+    const message = isKnown
+      ? error.message
+      : `Couldn't save your submission. Try again. (${(error as { op?: string }).op ?? "unknown"})`;
+    // Log the full error (code + op + stack) so database failures are diagnosable
     // instead of hidden behind a generic message.
     logger.error(
       {
         error: error instanceof Error ? error.message : String(error),
         code: (error as { code?: unknown }).code,
+        op: (error as { op?: string }).op,
         stack: error instanceof Error ? error.stack : undefined,
       },
       "submission error caught",
