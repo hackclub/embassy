@@ -85,7 +85,7 @@ export async function GET(
   let user: { image: string | null; slackId: string | null } | null;
   try {
     user = await prisma.user.findUnique({
-      where: { id: userId },
+      where: { slackId: userId },
       select: { image: true, slackId: true },
     });
   } catch {

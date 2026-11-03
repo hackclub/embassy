@@ -44,7 +44,7 @@ function Row({
       </span>
       <LeaderboardAvatar
         name={entry.name}
-        src={entry.image ? avatarProxyUrl(entry.userId, entry.image) : null}
+        src={entry.image ? avatarProxyUrl(entry.slackId ?? entry.userId, entry.image) : null}
       />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold text-govuk-black">

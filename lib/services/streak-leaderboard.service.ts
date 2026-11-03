@@ -41,6 +41,7 @@ export type StreakLeaderboardEntry = StreakSummary & {
   userId: string;
   name: string;
   image: string | null;
+  slackId: string | null;
 };
 
 export type StreakScoreRow = StreakSummary & { userId: string };
@@ -126,6 +127,7 @@ export async function getStreakLeaderboard(
       name:
         user?.displayName || slackNames.get(user?.slackId ?? "") || "Anonymous",
       image: user ? resolveAvatarSource(user) : null,
+      slackId: user?.slackId ?? null,
     };
   });
 }

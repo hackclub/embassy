@@ -10,6 +10,7 @@ function entry(
     userId: "u1",
     name: "Keyaan",
     image: null,
+    slackId: null,
     current: 1,
     longest: 1,
     totalDays: 1,

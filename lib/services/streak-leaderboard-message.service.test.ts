@@ -14,6 +14,7 @@ function entry(rank: number): StreakLeaderboardEntry {
     userId: `u${rank}`,
     name: `maker-${rank}`,
     image: null,
+    slackId: null,
     current: rank,
     longest: rank,
     totalDays: rank,
