@@ -4,7 +4,8 @@ const logger = createLogger({ component: "db-retry" });
 
 // prisma codes for "the database went away": unreachable, timed out, server
 // closed the socket, or the pool could not hand out a connection in time.
-const transientCodes = new Set(["P1001", "P1002", "P1008", "P1017", "P2024"]);
+// P2014 is deadlock: the transaction was rolled back, so retrying is safe.
+const transientCodes = new Set(["P1001", "P1002", "P1008", "P1017", "P2014", "P2024"]);
 
 const transientMessage =
   /connection terminated|connection timeout|server closed the connection|can't reach database server|could not connect|econnreset|etimedout|epipe|ehostunreach|enetunreach/i;

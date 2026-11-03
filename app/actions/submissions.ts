@@ -15,6 +15,7 @@ import {
   SUBMISSIONS_CLOSED_MESSAGE,
 } from "@/lib/submissions-open";
 import { sweepUnclaimedSecondsInTx } from "@/lib/journal-time";
+import { withDbRetry } from "@/lib/db-retry";
 import {
   assertSubmissionCanBeCreated,
   lockSubmissionUser,
@@ -250,93 +251,93 @@ export async function submitProjectAction(
     hackatimeSourceStartDate: YSWS_START_DATE,
   };
 
+  // Reuse the tracked-time read already validated above instead of making a
+  // second Hackatime HTTP call inside the database transaction. Holding a
+  // transaction open during a network request causes timeouts, connection
+  // pool exhaustion, and deadlocks — all of which surface as a generic
+  // "Couldn't save your submission" error.
+  const rereadTotal = [...read.seconds.values()].reduce((sum, n) => sum + n, 0);
+
   let submission;
   try {
-    submission = await prisma.$transaction(
-      async (tx) => {
-        await lockSubmissionUser(tx, user.id);
-        await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
-        const current = await tx.project.findFirst({
-          where: {
-            id: project.id,
-            members: { some: { userId: user.id } },
-          },
-        });
-        const currentUser = await tx.user.findUnique({
-          where: { id: user.id },
-        });
-        const currentProjects = [
-          ...new Set(current?.hackatimeProjects.filter(Boolean) ?? []),
-        ].sort();
-        if (
-          !current ||
-          currentProjects.length !== sourceProjects.length ||
-          currentProjects.some((n, i) => n !== sourceProjects[i]) ||
-          currentUser?.hackatimeUid !== linked.hackatimeUid
-        ) {
-          throw new SubmissionAccountingError(
-            "Your project or Hackatime link changed. Refresh and submit again.",
-          );
-        }
-        if (
-          !current.description ||
-          !current.githubUrl ||
-          !current.demoUrl ||
-          (ariOn && isProduction && !current.thumbnailUrl) ||
-          !currentUser?.email ||
-          !currentUser?.slackId
-        ) {
-          throw new SubmissionAccountingError(
-            "Complete your project and profile before submitting.",
-          );
-        }
-        await assertRosterShippingReady(tx, current.id);
-        await assertSubmissionCanBeCreated(tx, user.id, current.id, source);
-        const membership = await tx.orgMember.findFirst({
-          where: { userId: user.id },
-          orderBy: { id: "asc" },
-        });
-        const reread = await readTrackedTime(
-          linked.accessToken,
-          currentProjects,
-          YSWS_START_DATE,
-        );
-        if (reread.kind !== "ok") {
-          throw new SubmissionAccountingError(
-            reread.kind === "expired"
-              ? "Your Hackatime link has expired. Re-link Hackatime, then submit again."
-              : "Couldn't verify your Hackatime hours right now. Try again in a moment. Nothing was submitted.",
-          );
-        }
-        const rereadTotal = [...reread.seconds.values()].reduce(
-          (sum, n) => sum + n,
-          0,
-        );
-        await sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal);
-        return tx.submission.create({
-          data: {
-            userId: user.id,
-            orgId: membership?.orgId ?? null,
-            projectId: current.id,
-            title: current.title,
-            description: current.description,
-            url: current.githubUrl ?? current.demoUrl,
-            noteForReviewer: parsed.data.noteForReviewer,
-            hackatimeHours: Math.round((rereadTotal / 3600) * 100) / 100,
-            ...source,
-          },
-        });
-      },
-      { isolationLevel: "ReadCommitted" },
-    );
+    submission = await withDbRetry(async () => {
+      return await prisma.$transaction(
+        async (tx) => {
+          await lockSubmissionUser(tx, user.id);
+          await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`;
+          const current = await tx.project.findFirst({
+            where: {
+              id: project.id,
+              members: { some: { userId: user.id } },
+            },
+          });
+          const currentUser = await tx.user.findUnique({
+            where: { id: user.id },
+          });
+          const currentProjects = [
+            ...new Set(current?.hackatimeProjects.filter(Boolean) ?? []),
+          ].sort();
+          if (
+            !current ||
+            currentProjects.length !== sourceProjects.length ||
+            currentProjects.some((n, i) => n !== sourceProjects[i]) ||
+            currentUser?.hackatimeUid !== linked.hackatimeUid
+          ) {
+            throw new SubmissionAccountingError(
+              "Your project or Hackatime link changed. Refresh and submit again.",
+            );
+          }
+          if (
+            !current.description ||
+            !current.githubUrl ||
+            !current.demoUrl ||
+            (ariOn && isProduction && !current.thumbnailUrl) ||
+            !currentUser?.email ||
+            !currentUser?.slackId
+          ) {
+            throw new SubmissionAccountingError(
+              "Complete your project and profile before submitting.",
+            );
+          }
+          await assertRosterShippingReady(tx, current.id);
+          await assertSubmissionCanBeCreated(tx, user.id, current.id, source);
+          const membership = await tx.orgMember.findFirst({
+            where: { userId: user.id },
+            orderBy: { id: "asc" },
+          });
+          await sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal);
+          return tx.submission.create({
+            data: {
+              userId: user.id,
+              orgId: membership?.orgId ?? null,
+              projectId: current.id,
+              title: current.title,
+              description: current.description,
+              url: current.githubUrl ?? current.demoUrl,
+              noteForReviewer: parsed.data.noteForReviewer,
+              hackatimeHours: Math.round((rereadTotal / 3600) * 100) / 100,
+              ...source,
+            },
+          });
+        },
+        { isolationLevel: "ReadCommitted" },
+      );
+    });
   } catch (error) {
-    const message =
+    const isKnown =
       error instanceof SubmissionAccountingError ||
-      error instanceof ProjectMembershipError
-        ? error.message
-        : "Couldn't save your submission. Try again.";
-    // Log the error type for debugging
-    logger.error({ error: error instanceof Error ? error.message : String(error) }, "submission error caught");
+      error instanceof ProjectMembershipError;
+    const message = isKnown ? error.message : "Couldn't save your submission. Try again.";
+    // Log the full error (code + stack) so database failures are diagnosable
+    // instead of hidden behind a generic message.
+    logger.error(
+      {
+        error: error instanceof Error ? error.message : String(error),
+        code: (error as { code?: unknown }).code,
+        stack: error instanceof Error ? error.stack : undefined,
+      },
+      "submission error caught",
+    );
     return reportSubmitFailure(
       message,
       { userId: user.id, projectId: project.id },
