@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
-import { isFetchableImageUrl, fetchPublicImage, resolveAvatarSource, avatarRevision } from "@/lib/avatar";
+import {
+  isFetchableImageUrl,
+  fetchPublicImage,
+  resolveAvatarSource,
+  avatarRevision,
+  avatarCacheKey,
+} from "@/lib/avatar";
 import logger from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -12,8 +18,8 @@ const USER_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const REV = /^[a-f0-9]{10}$/;
 
 const MAX_BYTES = 512 * 1024;
-const TTL_SECONDS = 7 * 24 * 60 * 60;
-const CACHE_CONTROL = "private, max-age=31536000, immutable";
+const TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+const CACHE_CONTROL = "private, max-age=2592000"; // 30 days, without immutable so ETag re-validation works
 
 // Raster only: SVG would run scripts on our origin once a viewer opens it
 // directly, so it is never proxied even though CSP blocks script execution.
@@ -88,7 +94,7 @@ export async function GET(
   const source = user ? resolveAvatarSource(user) : null;
   if (!source || !isFetchableImageUrl(source)) return notFound();
 
-  const key = `avatar:v2:${userId}:${avatarRevision(source)}`;
+  const key = avatarCacheKey(userId, source);
   const cached = await readCache(key);
   if (cached) return respond(cached, request.headers.get("if-none-match"));
 
