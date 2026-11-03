@@ -95,15 +95,6 @@ export async function submitProjectAction(
   if (!submissionsOpen())
     return reportSubmitFailure(SUBMISSIONS_CLOSED_MESSAGE, { userId: user.id });
 
-  const submitQuota = await rateLimitIdentifier(
-    `user:${user.id}`,
-    RATE_LIMITS.submit,
-  );
-  if (!submitQuota.allowed)
-    return reportSubmitFailure("Too many attempts. Try again later.", {
-      userId: user.id,
-    });
-
   const parsed = submitSchema.safeParse({
     projectId: formData.get("projectId"),
     noteForReviewer: (formData.get("noteForReviewer") as string) || undefined,

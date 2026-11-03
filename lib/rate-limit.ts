@@ -189,7 +189,7 @@ export const RATE_LIMITS = {
     maxRequests: 30,
     keyPrefix: "feedback-read",
   },
-  submit: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "submit" },
+  submit: { windowMs: 60 * 60 * 1000, maxRequests: 10_000, keyPrefix: "submit" },
   journal: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "journal" },
   shopBuy: { windowMs: 60 * 60 * 1000, maxRequests: 20, keyPrefix: "shop-buy" },
   adminWrite: {
