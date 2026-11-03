@@ -350,27 +350,46 @@ export async function submitProjectAction(
         { isolationLevel: "ReadCommitted" },
       );
     });
+// prisma error codes that map to user-facing messages
+const prismaErrorMessages: Record<string, string> = {
+  P2002: "A submission for this project already exists.",
+  P2011: "A required field is missing. Please complete your project and profile.",
+  P2021: "The submissions table is not available yet. Try again in a moment.",
+  P2023: "This project or user could not be found. Refresh and try again.",
+  P2034: "Invalid submission status. Refresh and try again.",
+};
+
+function prismaErrorMessage(code: string | undefined): string | undefined {
+  if (!code || typeof code !== "string") return undefined;
+  return prismaErrorMessages[code];
+}
+
   } catch (error) {
     const isKnown =
       error instanceof SubmissionAccountingError ||
       error instanceof ProjectMembershipError;
+    const code = (error as { code?: unknown }).code;
+    const op = (error as { op?: string }).op;
+    const prismaMsg = prismaErrorMessage(code);
     const message = isKnown
       ? error.message
-      : `Couldn't save your submission. Try again. (${(error as { op?: string }).op ?? "unknown"})`;
+      : prismaMsg
+        ? prismaMsg
+        : `Couldn't save your submission. Try again. (${op ?? "unknown"})`;
     // Log the full error (code + op + stack) so database failures are diagnosable
     // instead of hidden behind a generic message.
     logger.error(
       {
         error: error instanceof Error ? error.message : String(error),
-        code: (error as { code?: unknown }).code,
-        op: (error as { op?: string }).op,
+        code,
+        op,
         stack: error instanceof Error ? error.stack : undefined,
       },
       "submission error caught",
     );
     return reportSubmitFailure(
       message,
-      { userId: user.id, projectId: project.id },
+      { userId: user.id, projectId: project.id, code: code as string },
       error instanceof SubmissionAccountingError ? "warning" : "error",
     );
   }
