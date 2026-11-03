@@ -171,10 +171,14 @@ describe("reviewerJustification", () => {
       }),
     );
     expect(Object.keys(stored).sort()).toEqual([
+      "ariAdditionalJustification",
       "ariDeflationReason",
       "ariHackatimeProjects",
+      "ariHoursReasoning",
       "ariTechnicalFeatures",
     ]);
     expect(stored.ariDeflationReason).toBe("Cut two README edits.");
+    expect(stored.ariHoursReasoning).toBe("35h to 33h");
+    expect(stored.ariAdditionalJustification).toBe("no Lapse used");
   });
 });

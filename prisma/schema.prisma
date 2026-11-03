@@ -604,6 +604,8 @@ model Submission {
   ariTechnicalFeatures String?
   ariHackatimeProjects String?
   ariDeflationReason  String?
+  ariHoursReasoning   String?
+  ariAdditionalJustification String?
 
   ariFraudVerdict    String?
   ariFraudTrustScore Float?

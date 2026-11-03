@@ -54,6 +54,8 @@ export function reviewerJustification(review: AriReview): {
   ariTechnicalFeatures?: string;
   ariHackatimeProjects?: string;
   ariDeflationReason?: string;
+  ariHoursReasoning?: string;
+  ariAdditionalJustification?: string;
 } {
   const justification = review.justification;
   return {
@@ -65,6 +67,12 @@ export function reviewerJustification(review: AriReview): {
       : {}),
     ...(justification?.deflation_reason?.trim()
       ? { ariDeflationReason: justification.deflation_reason }
+      : {}),
+    ...(justification?.hours_reasoning?.trim()
+      ? { ariHoursReasoning: justification.hours_reasoning }
+      : {}),
+    ...(justification?.additional_justification?.trim()
+      ? { ariAdditionalJustification: justification.additional_justification }
       : {}),
   };
 }
