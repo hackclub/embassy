@@ -241,6 +241,8 @@ function acceptedRow(overrides: Row = {}): Row {
     ariTechnicalFeatures:
       "Raytracer written from scratch in C++ with a BVH and an OpenGL preview window.",
     ariHackatimeProjects: null,
+    ariApprovedHours: 2,
+    ariDeflationReason: null,
     reviewReason: "Approved by Ari.",
     unifiedAirtableRecordId: null,
     unifiedError: null,
@@ -288,6 +290,28 @@ test("the reviewer's technical assessment and Hackatime line are the ones that s
   );
   expect(fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBe(
     "source-1 7/20/2026-7/22/2026",
+  );
+});
+
+test("ships the approved hour count and the large-YSWS justification template", async () => {
+  submissions.push(
+    acceptedRow({
+      hackatimeHours: 10,
+      ariApprovedHours: 2.5,
+      ariDeflationReason: "Site contains only basic HTML/CSS/JS.",
+    }),
+  );
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  const fields = calls[0]!.body.records[0].fields;
+  expect(fields["Optional - Override Hours Spent"]).toBe(2.5);
+  const justification = fields["Optional - Override Hours Spent Justification"];
+  expect(justification).toContain("Hackatime Project Name(s) and Date Range(s):");
+  expect(justification).toContain("Submitter Hackatime ID:\nht-maker");
+  expect(justification).toContain("Specific Technical Features:");
+  expect(justification).toContain(
+    "Deflation Justification:\nDeflated from 10 hours to 2.5 hours. " +
+      "Site contains only basic HTML/CSS/JS.",
   );
 });
 

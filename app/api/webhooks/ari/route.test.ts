@@ -145,13 +145,17 @@ describe("reviewerJustification", () => {
     for (const blank of ["", "   ", "\n\t"]) {
       expect(
         reviewerJustification(
-          review({ technical_features: blank, hackatime_projects: blank }),
+          review({
+            technical_features: blank,
+            hackatime_projects: blank,
+            deflation_reason: blank,
+          }),
         ),
       ).toEqual({});
     }
   });
 
-  it("stores neither the rest of the block nor anything the push does not read", () => {
+  it("stores the reviewer's deflation reason and nothing the push does not read", () => {
     const stored = reviewerJustification(
       review({
         hackatime_projects: "demo",
@@ -167,8 +171,10 @@ describe("reviewerJustification", () => {
       }),
     );
     expect(Object.keys(stored).sort()).toEqual([
+      "ariDeflationReason",
       "ariHackatimeProjects",
       "ariTechnicalFeatures",
     ]);
+    expect(stored.ariDeflationReason).toBe("Cut two README edits.");
   });
 });

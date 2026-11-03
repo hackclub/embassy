@@ -53,6 +53,7 @@ export function approvedHoursFrom(review: {
 export function reviewerJustification(review: AriReview): {
   ariTechnicalFeatures?: string;
   ariHackatimeProjects?: string;
+  ariDeflationReason?: string;
 } {
   const justification = review.justification;
   return {
@@ -61,6 +62,9 @@ export function reviewerJustification(review: AriReview): {
       : {}),
     ...(justification?.hackatime_projects?.trim()
       ? { ariHackatimeProjects: justification.hackatime_projects }
+      : {}),
+    ...(justification?.deflation_reason?.trim()
+      ? { ariDeflationReason: justification.deflation_reason }
       : {}),
   };
 }

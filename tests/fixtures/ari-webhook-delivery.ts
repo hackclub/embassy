@@ -21,6 +21,7 @@ type Submission = {
   ariApprovedHours: number | null;
   ariTechnicalFeatures: string | null;
   ariHackatimeProjects: string | null;
+  ariDeflationReason: string | null;
   reviewedById: string | null;
   reviewedAt: Date | null;
   reviewReason: string | null;
@@ -244,6 +245,7 @@ function seed(overrides: Row = {}): Submission {
     ariApprovedHours: null,
     ariTechnicalFeatures: null,
     ariHackatimeProjects: null,
+    ariDeflationReason: null,
     ariFraudVerdict: null,
     ariFraudTrustScore: null,
     ariFraudChecks: null,

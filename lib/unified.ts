@@ -237,6 +237,9 @@ export interface UnifiedFinalInput {
   hackatimeRanges: HackatimeRanges | null;
   reviewerHackatimeProjects: string | null;
   technicalFeatures: string | null;
+  claimedHours: number | null;
+  approvedHours: number | null;
+  deflationReason: string | null;
   doubleDipYsws: string | null;
   doubleDipMatchedOn: string | null;
   yswsEligible: boolean | null;
@@ -272,6 +275,7 @@ export type HackatimeRanges =
   | { ok: false; error: string };
 
 const RANGE_COLUMN = "Justification - Hackatime Project Name(s) + Date Range(s)";
+const hoursEpsilon = 0.05;
 
 function formatUtcDate(value: string): string | null {
   const parsed = Date.parse(value);
@@ -323,6 +327,53 @@ export function buildHackatimeRangeValue(
     };
   }
   return { ok: true, value: formatted.value };
+}
+
+function formatHours(hours: number): string {
+  return String(Math.round(hours * 100) / 100);
+}
+
+function deflationCut(
+  claimedHours: number | null,
+  approvedHours: number,
+): number | null {
+  if (claimedHours == null || !Number.isFinite(claimedHours)) return null;
+  const cut = claimedHours - approvedHours;
+  return cut >= hoursEpsilon ? cut : null;
+}
+
+export function formatOverrideHoursJustification(input: {
+  hackatimeRangeValue: string | null;
+  hackatimeUid: string | null;
+  technicalFeatures: string | null;
+  claimedHours: number | null;
+  approvedHours: number;
+  deflationReason: string | null;
+}): string {
+  const sections: string[] = [];
+  if (!isBlank(input.hackatimeRangeValue)) {
+    sections.push(
+      `Hackatime Project Name(s) and Date Range(s):\n${input.hackatimeRangeValue!.trim()}`,
+    );
+  }
+  if (!isBlank(input.hackatimeUid)) {
+    sections.push(`Submitter Hackatime ID:\n${input.hackatimeUid!.trim()}`);
+  }
+  if (!isBlank(input.technicalFeatures)) {
+    sections.push(`Specific Technical Features:\n${input.technicalFeatures!.trim()}`);
+  }
+  if (!isBlank(input.deflationReason)) {
+    const cut = deflationCut(input.claimedHours, input.approvedHours);
+    const lead =
+      cut === null
+        ? ""
+        : `Deflated from ${formatHours(input.claimedHours!)} hours to ` +
+          `${formatHours(input.approvedHours)} hours. `;
+    sections.push(
+      `Deflation Justification:\n${lead}${input.deflationReason!.trim()}`,
+    );
+  }
+  return sections.join("\n\n");
 }
 
 export async function checkCodeUrlPublic(
@@ -430,6 +481,32 @@ export function buildUnifiedFields(
         `Airtable column by hand will not help, the next push refuses on the same gap.`,
     };
   }
+  if (
+    input.approvedHours == null ||
+    !Number.isFinite(input.approvedHours) ||
+    input.approvedHours < 0
+  ) {
+    return {
+      ok: false,
+      error:
+        `Ari approved this submission without an hour count, so "Optional - Override Hours Spent" ` +
+        `would reach Unified empty. That column is what the reviewer signed off and what credits ` +
+        `were paid on. Get the approved hours recorded against the review in Ari (ask the Ari ` +
+        `team), then re-run the push.`,
+    };
+  }
+  const deflated = deflationCut(input.claimedHours, input.approvedHours) !== null;
+  if (deflated && isBlank(input.deflationReason)) {
+    return {
+      ok: false,
+      error:
+        `Ari approved ${formatHours(input.approvedHours)} of the ${formatHours(input.claimedHours!)} ` +
+        `Hackatime hours without a deflation reason, so "Optional - Override Hours Spent ` +
+        `Justification" cannot say why the hours were cut. The guide requires that field to state ` +
+        `the number deflated to and why. Get the reason recorded against the review in Ari (ask the ` +
+        `Ari team), then re-run the push.`,
+    };
+  }
   if (age > 18 && isBlank(input.ageOverrideJustification)) {
     return {
       ok: false,
@@ -484,6 +561,7 @@ export function buildUnifiedFields(
     Screenshot: [{ url: input.screenshotUrl, filename: screenshot.filename }],
   };
   const hackatimeNames = [...new Set(input.hackatimeProjects.map((n) => n.trim()).filter(Boolean))];
+  let hackatimeRangeValue: string | null = null;
   if (hackatimeNames.length > 0 || !isBlank(input.reviewerHackatimeProjects)) {
     let value: string;
     if (!isBlank(input.reviewerHackatimeProjects)) {
@@ -493,6 +571,7 @@ export function buildUnifiedFields(
       if (!range.ok) return { ok: false, error: range.error };
       value = range.value;
     }
+    hackatimeRangeValue = value;
     fields[RANGE_COLUMN] = value;
   }
   if (!isBlank(input.hackatimeUid)) {
@@ -501,6 +580,15 @@ export function buildUnifiedFields(
   if (!isBlank(input.technicalFeatures)) {
     fields["Justification - Specific Technical Features"] = input.technicalFeatures!.trim();
   }
+  fields["Optional - Override Hours Spent"] = Math.round(input.approvedHours! * 100) / 100;
+  fields["Optional - Override Hours Spent Justification"] = formatOverrideHoursJustification({
+    hackatimeRangeValue,
+    hackatimeUid: input.hackatimeUid,
+    technicalFeatures: input.technicalFeatures,
+    claimedHours: input.claimedHours,
+    approvedHours: input.approvedHours!,
+    deflationReason: input.deflationReason,
+  });
   if (!isBlank(input.githubUsername)) {
     fields["GitHub Username"] = input.githubUsername;
   }
@@ -854,6 +942,9 @@ export async function pushFinalSubmission(
     hackatimeRanges,
     reviewerHackatimeProjects: submission.ariHackatimeProjects,
     technicalFeatures: submission.ariTechnicalFeatures,
+    claimedHours: submission.hackatimeHours,
+    approvedHours: submission.ariApprovedHours ?? submission.hackatimeHours,
+    deflationReason: submission.ariDeflationReason,
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
     yswsEligible: submission.user.yswsEligible,

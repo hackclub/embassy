@@ -51,6 +51,9 @@ const base: UnifiedFinalInput = {
   technicalFeatures:
     "Raytracer written from scratch in C++ with a BVH, a physically based " +
     "material model and an OpenGL preview window.",
+  claimedHours: 4,
+  approvedHours: 4,
+  deflationReason: null,
   doubleDipYsws: null,
   doubleDipMatchedOn: null,
   yswsEligible: true,
@@ -190,6 +193,63 @@ describe("buildUnifiedFields", () => {
     );
   });
 
+  it("sends the approved hour count and a large-YSWS justification template", () => {
+    const result = buildUnifiedFields(base);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fields["Optional - Override Hours Spent"]).toBe(4);
+    const justification = result.fields["Optional - Override Hours Spent Justification"];
+    expect(justification).toContain(
+      "Hackatime Project Name(s) and Date Range(s):\ndemo 7/20/2026-7/22/2026",
+    );
+    expect(justification).toContain("Submitter Hackatime ID:\n12345");
+    expect(justification).toContain(
+      `Specific Technical Features:\n${base.technicalFeatures}`,
+    );
+  });
+
+  it("states the number the hours were cut to when the reviewer deflated", () => {
+    const result = buildUnifiedFields({
+      ...base,
+      claimedHours: 10,
+      approvedHours: 2.5,
+      deflationReason: "Site contains only basic HTML/CSS/JS.",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fields["Optional - Override Hours Spent"]).toBe(2.5);
+    expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(
+      "Deflation Justification:\nDeflated from 10 hours to 2.5 hours. " +
+        "Site contains only basic HTML/CSS/JS.",
+    );
+  });
+
+  it("refuses a deflation with no reason rather than send hours we cannot justify", () => {
+    for (const blank of [null, "", "   \n "]) {
+      const result = buildUnifiedFields({
+        ...base,
+        claimedHours: 10,
+        approvedHours: 2.5,
+        deflationReason: blank,
+      });
+      expect(result.ok).toBe(false);
+      if (result.ok) continue;
+      expect(result.error).toContain("Optional - Override Hours Spent Justification");
+      expect(result.error).toContain("2.5");
+      expect(result.error).toContain("Ari");
+    }
+  });
+
+  it("refuses when Ari sent no approved hour count", () => {
+    for (const blank of [null, Number.NaN, -1]) {
+      const result = buildUnifiedFields({ ...base, approvedHours: blank });
+      expect(result.ok).toBe(false);
+      if (result.ok) continue;
+      expect(result.error).toContain("Optional - Override Hours Spent");
+      expect(result.error).toContain("Ari");
+    }
+  });
+
   it("prefers the reviewer's own Hackatime project line over the one we build", () => {
     const r = buildUnifiedFields({
       ...base,
@@ -318,6 +378,8 @@ describe("buildUnifiedFields", () => {
         "Justification - Specific Technical Features",
         "Justification - Submitter Hackatime ID",
         "Last Name",
+        "Optional - Override Hours Spent",
+        "Optional - Override Hours Spent Justification",
         "Playable URL",
         "Screenshot",
         "State / Province",
@@ -327,8 +389,6 @@ describe("buildUnifiedFields", () => {
     for (const humanOwned of [
       "Automation - Submit to Unified YSWS",
       "Automation - Unified Justification",
-      "Optional - Override Hours Spent",
-      "Optional - Override Hours Spent Justification",
       "Optional - Override Age Justification",
       "Optional - Override Duplicate Justification",
       "Justification - Deflation Justification",

@@ -603,6 +603,7 @@ model Submission {
 
   ariTechnicalFeatures String?
   ariHackatimeProjects String?
+  ariDeflationReason  String?
 
   ariFraudVerdict    String?
   ariFraudTrustScore Float?
