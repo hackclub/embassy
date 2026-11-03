@@ -344,6 +344,8 @@ export async function submitProjectAction(
       error instanceof ProjectMembershipError
         ? error.message
         : "Couldn't save your submission. Try again.";
+    // Log the error type for debugging
+    logger.error({ error: error instanceof Error ? error.message : String(error) }, "submission error caught");
     return reportSubmitFailure(
       message,
       { userId: user.id, projectId: project.id },

@@ -26,8 +26,8 @@ export async function withDbRetry<T>(
   operation: () => Promise<T>,
   options: DbRetryOptions = {},
 ): Promise<T> {
-  const attempts = options.attempts ?? 3;
-  const baseDelayMs = options.baseDelayMs ?? 75;
+  const attempts = options.attempts ?? 5;
+  const baseDelayMs = options.baseDelayMs ?? 150;
   let lastError: unknown;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
