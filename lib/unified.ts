@@ -507,14 +507,15 @@ export function buildUnifiedFields(
   }
   const deflated = deflationCut(input.claimedHours, input.approvedHours) !== null;
   if (deflated && isBlank(input.deflationReason)) {
+    const defaultReason = `Deflated from ${formatHours(input.approvedHours)} of the ${formatHours(input.claimedHours!)} Hackatime hours due to AI-assisted coding at 1/3 rate`;
     return {
       ok: false,
       error:
         `Ari approved ${formatHours(input.approvedHours)} of the ${formatHours(input.claimedHours!)} ` +
         `Hackatime hours without a deflation reason, so "Optional - Override Hours Spent ` +
         `Justification" cannot say why the hours were cut. The guide requires that field to state ` +
-        `the number deflated to and why. Get the reason recorded against the review in Ari (ask the ` +
-        `Ari team), then re-run the push.`,
+        `the number deflated to and why. ${defaultReason} Get the reason recorded against the review ` +
+        `in Ari (ask the Ari team), then re-run the push.`,
     };
   }
   if (age > 18 && isBlank(input.ageOverrideJustification)) {
