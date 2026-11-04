@@ -40,10 +40,38 @@ export function qualifyingDays(
 export function currentStreak(
   qualifying: ReadonlySet<string>,
   todayKey: string,
+  frozenDays?: ReadonlySet<string>,
+  autoFreezeDays?: ReadonlySet<string>,
 ): number {
+  // Track which auto-freeze days have been used during this streak calculation
+  const usedAutoFreezes = new Set<string>();
   let cursor = qualifying.has(todayKey) ? todayKey : shiftDayKey(todayKey, -1);
   let streak = 0;
-  while (qualifying.has(cursor)) {
+  while (
+    qualifying.has(cursor) ||
+    (autoFreezeDays && !usedAutoFreezes.has(cursor))
+  ) {
+    if (frozenDays?.has(cursor)) {
+      // Regular frozen day - skip it
+      cursor = shiftDayKey(cursor, -1);
+      continue;
+    }
+    if (
+      autoFreezeDays &&
+      !usedAutoFreezes.has(cursor) &&
+      !frozenDays?.has(cursor)
+    ) {
+      // Auto-freeze available for this day - use it and mark as used
+      usedAutoFreezes.add(cursor);
+      streak++;
+      cursor = shiftDayKey(cursor, -1);
+      continue;
+    }
+    if (!qualifying.has(cursor)) {
+      // No qualifying data and no auto-freeze available - streak breaks
+      break;
+    }
+    // Regular qualifying day
     streak++;
     cursor = shiftDayKey(cursor, -1);
   }
@@ -75,12 +103,13 @@ export function summariseStreak(
   todayKey: string,
   threshold: number = STREAK_DAY_SECONDS,
   journaledDays?: ReadonlySet<string>,
+  frozenDays?: ReadonlySet<string>,
 ): StreakSummary {
   const qualifying = qualifyingDays(secondsByDay, threshold, journaledDays);
   let totalSeconds = 0;
   for (const day of qualifying) totalSeconds += secondsByDay.get(day) ?? 0;
   return {
-    current: currentStreak(qualifying, todayKey),
+    current: currentStreak(qualifying, todayKey, frozenDays),
     longest: longestStreak(qualifying),
     totalDays: qualifying.size,
     totalSeconds,

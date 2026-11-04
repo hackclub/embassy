@@ -15,6 +15,7 @@ function entry(
     longest: 1,
     totalDays: 1,
     totalSeconds: 3600,
+    freezeActive: false,
     ...overrides,
   };
 }

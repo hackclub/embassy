@@ -279,7 +279,7 @@ export async function fetchPinnedImage(
     body = new Uint8Array(await readBody(upstream, maxBytes)).buffer;
   }
 
-  return new Response(body, { status: rawStatus, headers });
+  return new Response(body, { status: rawStatus, headers: reqHeaders });
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;

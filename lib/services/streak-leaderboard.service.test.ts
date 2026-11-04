@@ -3,6 +3,7 @@ import { STREAK_DAY_SECONDS, recentDayKeys } from "@/lib/daily-streak";
 import {
   activeStreakScores,
   assignStreakRanks,
+  dailyActivityFrom,
 } from "./streak-leaderboard.service";
 
 const NOW = new Date("2026-03-15T12:00:00.000Z");
@@ -94,5 +95,25 @@ describe("streak ranks", () => {
     ]);
     const ranked = assignStreakRanks(activeStreakScores(byUser, NOW));
     expect(ranked.map((row) => row.rank)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("daily activity", () => {
+  it("counts makers with logged seconds per day and fills gaps", () => {
+    const byUser = new Map([
+      [
+        "a",
+        new Map([
+          ["2026-03-13", 10],
+          ["2026-03-15", 5],
+        ]),
+      ],
+      ["b", new Map([["2026-03-15", 0]])],
+    ]);
+    expect(dailyActivityFrom(byUser, "2026-03-13", NOW)).toEqual([
+      { day: "2026-03-13", makers: 1 },
+      { day: "2026-03-14", makers: 0 },
+      { day: "2026-03-15", makers: 1 },
+    ]);
   });
 });

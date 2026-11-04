@@ -8,10 +8,12 @@ import {
 import {
   querySecondsByUserDay,
   journaledDayKeysByUser,
+  dayKeysBetween,
 } from "@/lib/hackatime-days";
-import { LEADERBOARD_TOP_N } from "@/lib/constants";
+import { LEADERBOARD_TOP_N, YSWS_START_DATE } from "@/lib/constants";
 import { fetchSlackDisplayName } from "@/lib/slack-avatar";
 import { resolveAvatarSource } from "@/lib/avatar";
+import { activeFreezeSet } from "@/lib/services/streak-freeze.service";
 
 const SLACK_NAME_LOOKUP_BUDGET_MS = 1500;
 
@@ -42,6 +44,7 @@ export type StreakLeaderboardEntry = StreakSummary & {
   name: string;
   image: string | null;
   slackId: string | null;
+  freezeActive: boolean;
 };
 
 export type StreakScoreRow = StreakSummary & { userId: string };
@@ -92,35 +95,72 @@ export function assignStreakRanks(
   });
 }
 
-export async function getStreakLeaderboard(
-  options: { now?: Date; take?: number; threshold?: number } = {},
-): Promise<StreakLeaderboardEntry[]> {
-  const now = options.now ?? new Date();
-  const take = options.take ?? LEADERBOARD_TOP_N;
-  const threshold = options.threshold ?? STREAK_DAY_SECONDS;
+export type DailyActivity = { day: string; makers: number };
 
+export function dailyActivityFrom(
+  byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  since: string,
+  now: Date,
+): DailyActivity[] {
+  const counts = new Map<string, number>();
+  for (const days of byUser.values()) {
+    for (const [day, seconds] of days) {
+      if (seconds > 0) counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
+  }
+  return dayKeysBetween(since, dayKeyUTC(now)).map((day) => ({
+    day,
+    makers: counts.get(day) ?? 0,
+  }));
+}
+
+export async function getDailyActivity(
+  options: { now?: Date; since?: string } = {},
+): Promise<DailyActivity[]> {
+  const now = options.now ?? new Date();
+  const since = options.since ?? YSWS_START_DATE;
+  const byUser = await querySecondsByUserDay(since);
+  return dailyActivityFrom(byUser, since, now);
+}
+
+async function loadScoredBoard(
+  now: Date,
+  threshold: number,
+): Promise<{
+  byUser: Map<string, Map<string, number>>;
+  journaledDays: Map<string, Set<string>>;
+  ranked: Array<StreakScoreRow & { rank: number }>;
+}> {
   const byUser = await querySecondsByUserDay();
-  if (byUser.size === 0) return [];
+  if (byUser.size === 0) {
+    return { byUser, journaledDays: new Map(), ranked: [] };
+  }
 
   const journaledDays = await journaledDayKeysByUser([...byUser.keys()]);
+  const ranked = assignStreakRanks(
+    activeStreakScores(byUser, now, threshold, journaledDays),
+  );
+  return { byUser, journaledDays, ranked };
+}
 
-  const scored = activeStreakScores(
-    byUser,
-    now,
-    threshold,
-    journaledDays,
-  ).slice(0, take);
+async function resolveLeaderboardEntries(
+  rows: ReadonlyArray<StreakScoreRow & { rank: number }>,
+  now: Date,
+): Promise<StreakLeaderboardEntry[]> {
+  if (rows.length === 0) return [];
 
+  const userIds = rows.map((row) => row.userId);
   const users = await prisma.user.findMany({
-    where: { id: { in: scored.map((row) => row.userId) } },
+    where: { id: { in: userIds } },
     select: { id: true, displayName: true, slackId: true, image: true },
   });
   const nameById = new Map(users.map((u) => [u.id, u]));
+  const frozen = await activeFreezeSet(userIds, now);
   const slackNames = await resolveSlackNames(
     users.filter((u) => !u.displayName).map((u) => u.slackId),
   );
 
-  return assignStreakRanks(scored).map((row) => {
+  return rows.map((row) => {
     const user = nameById.get(row.userId);
     return {
       ...row,
@@ -128,6 +168,62 @@ export async function getStreakLeaderboard(
         user?.displayName || slackNames.get(user?.slackId ?? "") || "Anonymous",
       image: user ? resolveAvatarSource(user) : null,
       slackId: user?.slackId ?? null,
+      freezeActive: frozen.has(row.userId),
     };
   });
+}
+
+export async function getStreakLeaderboard(
+  options: { now?: Date; take?: number; threshold?: number } = {},
+): Promise<StreakLeaderboardEntry[]> {
+  const now = options.now ?? new Date();
+  const take = options.take ?? LEADERBOARD_TOP_N;
+  const threshold = options.threshold ?? STREAK_DAY_SECONDS;
+
+  const { ranked } = await loadScoredBoard(now, threshold);
+  return resolveLeaderboardEntries(ranked.slice(0, take), now);
+}
+
+export type LeaderboardStanding = StreakSummary & {
+  userId: string;
+  rank: number | null;
+};
+
+export type StreakLeaderboardSnapshot = {
+  entries: StreakLeaderboardEntry[];
+  activeMakers: number;
+  standings: LeaderboardStanding[];
+  activity: DailyActivity[];
+};
+
+export async function getStreakLeaderboardSnapshot(
+  options: { now?: Date; take?: number; threshold?: number } = {},
+): Promise<StreakLeaderboardSnapshot> {
+  const now = options.now ?? new Date();
+  const take = options.take ?? LEADERBOARD_TOP_N;
+  const threshold = options.threshold ?? STREAK_DAY_SECONDS;
+
+  const { byUser, journaledDays, ranked } = await loadScoredBoard(
+    now,
+    threshold,
+  );
+  const todayKey = dayKeyUTC(now);
+  const rankByUser = new Map(ranked.map((row) => [row.userId, row.rank]));
+  const standings = [...byUser.entries()].map(([userId, secondsByDay]) => ({
+    userId,
+    ...summariseStreak(
+      secondsByDay,
+      todayKey,
+      threshold,
+      journaledDays.get(userId) ?? NO_JOURNALED_DAYS,
+    ),
+    rank: rankByUser.get(userId) ?? null,
+  }));
+
+  return {
+    entries: await resolveLeaderboardEntries(ranked.slice(0, take), now),
+    activeMakers: ranked.length,
+    standings,
+    activity: dailyActivityFrom(byUser, YSWS_START_DATE, now),
+  };
 }

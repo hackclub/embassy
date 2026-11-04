@@ -134,6 +134,10 @@ model User {
 
   creditsBalance Int @default(0)
 
+  // Relations
+  streakFreezes    StreakFreeze[]
+  userStamps       UserStamps?
+
   firstName          String?
   lastName           String?
   birthdate          DateTime?
@@ -1027,6 +1031,30 @@ model StreakCelebration {
 
   @@unique([userId, day])
   @@index([day])
+}
+
+model StreakFreeze {
+  id        String              @id @default(cuid())
+  userId    String
+  day       String
+  type      String        @default("purchased") // "free" | "purchased"
+  isAutoApplied Boolean       @default(false)
+  stampsCost  Int           @default(0) // 0 for free, 3 for purchased
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([day])
+}
+
+model UserStamps {
+  id        String              @id @default(cuid())
+  userId    String      @unique
+  balance   Int           @default(0) // stamp balance
+  updatedAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model StreakReminder {

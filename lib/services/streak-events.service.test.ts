@@ -82,6 +82,11 @@ function makeFakeDeps(): FakeDeps {
       new Set(
         reminders.filter((row) => row.day === day).map((row) => row.userId),
       ),
+    loadFrozen: async () => ({ frozen: new Map(), stampBalances: new Map() }),
+    loadStamps: async () => new Map(),
+    recordFreeze: async () => {},
+    removeFreeze: async () => {},
+    purchaseFreeze: async () => ({ success: true }),
     postCelebration: async (channelId, message) => {
       if (postShouldFail) return { ok: false, error: "slack_ratelimited" };
       postedMessages.push({ channelId, text: message.text });

@@ -33,6 +33,31 @@ export function reminderDue(now: Date, utcHour: number): boolean {
   return now.getUTCHours() >= utcHour;
 }
 
+export type FreezeCandidate = {
+  userId: string;
+  slackId: string;
+  day: string;
+};
+
+export function freezeCandidates(
+  users: ReadonlyArray<StreakUserSnapshot>,
+  alreadyFrozen: ReadonlySet<{ userId: string; day: string }>,
+  today: string,
+): FreezeCandidate[] {
+  const out: FreezeCandidate[] = [];
+  for (const user of users) {
+    if (alreadyFrozen.has({ userId: user.id, day: today })) continue;
+    const secondsByDay = new Map(); // would be loaded from service
+    if ((secondsByDay.get(today) ?? 0) < STREAK_DAY_SECONDS) continue;
+    out.push({
+      userId: user.id,
+      slackId: user.slackId,
+      day: today,
+    });
+  }
+  return out;
+}
+
 export function celebrationCandidates(
   users: ReadonlyArray<StreakUserSnapshot>,
   byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
@@ -41,10 +66,13 @@ export function celebrationCandidates(
   alreadyCelebrated: ReadonlySet<string>,
   minStreak: number = 1,
   threshold: number = STREAK_DAY_SECONDS,
+  alreadyFrozen: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  stampBalances: ReadonlyMap<string, number> = new Map(),
 ): CelebrationCandidate[] {
   const out: CelebrationCandidate[] = [];
   for (const user of users) {
     if (alreadyCelebrated.has(user.id)) continue;
+    const userFrozenDays = alreadyFrozen.get(user.id) ?? new Set();
     const secondsByDay = byUser.get(user.id);
     if ((secondsByDay?.get(today) ?? 0) < threshold) continue;
     const userJournaled = journaled.get(user.id);
@@ -54,6 +82,7 @@ export function celebrationCandidates(
       today,
       threshold,
       userJournaled,
+      userFrozenDays,
     );
     if (summary.current < minStreak) continue;
     out.push({
@@ -73,6 +102,8 @@ export function reminderCandidates(
   today: string,
   alreadyReminded: ReadonlySet<string>,
   threshold: number = STREAK_DAY_SECONDS,
+  alreadyFrozen: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  stampBalances: ReadonlyMap<string, number> = new Map(),
 ): ReminderCandidate[] {
   const out: ReminderCandidate[] = [];
   for (const user of users) {
@@ -80,6 +111,7 @@ export function reminderCandidates(
     if (!user.consentAllowed) continue;
     if (user.unreachable) continue;
     if (alreadyReminded.has(user.id)) continue;
+    const userFrozenDays = alreadyFrozen.get(user.id) ?? new Set();
     const secondsByDay = byUser.get(user.id) ?? new Map();
     if ((secondsByDay.get(today) ?? 0) >= threshold) continue;
     const streak = summariseStreak(
@@ -87,6 +119,7 @@ export function reminderCandidates(
       today,
       threshold,
       journaled.get(user.id),
+      userFrozenDays,
     ).current;
     out.push({ userId: user.id, slackId: user.slackId, streak });
   }

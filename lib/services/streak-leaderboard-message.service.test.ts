@@ -19,6 +19,7 @@ function entry(rank: number): StreakLeaderboardEntry {
     longest: rank,
     totalDays: rank,
     totalSeconds: rank * 3600,
+    freezeActive: false,
   };
 }
 
