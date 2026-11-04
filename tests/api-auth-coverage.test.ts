@@ -2,20 +2,22 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const API_ROOT = join(import.meta.dir, "..", "app", "api");
+const apiRoot = join(import.meta.dir, "..", "app", "api");
 
-const AUTH_MARKERS = [
+const authMarkers = [
   "getCurrentUser",
   "createHandler",
   "getServerSession",
   "timingSafeEqual",
 ];
 
-const KNOWN_PUBLIC: Record<string, string> = {
+const knownPublic: Record<string, string> = {
   "auth/[...nextauth]": "Auth.js-owned signin/signout handlers",
   logout:
     "ends the caller's own session and reads nothing; POST-only with a same-origin check, and GET defers to Auth.js' CSRF-checked confirm page",
   health: "unauthenticated liveness probe",
+  "v1/queue":
+    "public aggregate counts only (total projects and how many sit in each awaiting-review state) plus the age of the oldest queued project in whole hours; no titles, ids, names, or per-user data. Rate-limited, no-store, and the fraud-review tier is exposed only as a count by explicit decision of the project owner",
   "images/[prefix]/[userId]/[file]":
     "public delivery of unguessable random keys (32-hex filename) with a strict segment whitelist",
   "uploads/mint": "retired route returning unconditional 410",
@@ -38,9 +40,9 @@ const KNOWN_PUBLIC: Record<string, string> = {
     "revocation only accepts a matching client_id and token hash, returns 200 for unknown tokens, and can only revoke the caller's own OAuth tokens",
 };
 
-const AVATAR_ROUTE = "avatar/[userId]/[rev]";
+const avatarRoute = "avatar/[userId]/[rev]";
 
-const PII_BEARING_IMAGE_FIELDS = [
+const piiBearingImageFields = [
   "photoUrl",
   "recipientPhoto",
   "passportPhoto",
@@ -63,17 +65,17 @@ function routeDirs(dir: string, base = ""): string[] {
 }
 
 describe("api auth coverage", () => {
-  const dirs = routeDirs(API_ROOT);
+  const dirs = routeDirs(apiRoot);
   expect(dirs.length).toBeGreaterThan(0);
 
   for (const dir of dirs) {
     test(`/${dir} authenticates or documents its exception`, () => {
-      const source = readFileSync(join(API_ROOT, dir, "route.ts"), "utf8");
-      const authed = AUTH_MARKERS.some((marker) => source.includes(marker));
-      const documented = dir in KNOWN_PUBLIC;
+      const source = readFileSync(join(apiRoot, dir, "route.ts"), "utf8");
+      const authed = authMarkers.some((marker) => source.includes(marker));
+      const documented = dir in knownPublic;
       expect(
         authed || documented,
-        `app/api/${dir}/route.ts has no auth marker and is not in KNOWN_PUBLIC. ` +
+        `app/api/${dir}/route.ts has no auth marker and is not in knownPublic. ` +
           `Add session/webhook auth, or document the public-by-design reason in tests/api-auth-coverage.test.ts.`,
       ).toBe(true);
     });
@@ -81,35 +83,35 @@ describe("api auth coverage", () => {
 
   test("every webhook route is reachable without a session", () => {
     const proxySource = readFileSync(join(import.meta.dir, "..", "proxy.ts"), "utf8");
-    for (const dir of routeDirs(join(API_ROOT, "webhooks"))) {
+    for (const dir of routeDirs(join(apiRoot, "webhooks"))) {
       expect(
         proxySource.includes(`"/api/webhooks/${dir}"`),
-        `proxy.ts must list /api/webhooks/${dir} in PUBLIC_PATHS, or Slack and ARI calls get redirected to sign-in`,
+        `proxy.ts must list /api/webhooks/${dir} in publicPaths, or Slack and ARI calls get redirected to sign-in`,
       ).toBe(true);
     }
   });
 
-  test("KNOWN_PUBLIC has no stale entries", () => {
-    const dirs = new Set(routeDirs(API_ROOT));
-    for (const known of Object.keys(KNOWN_PUBLIC)) {
-      expect(dirs.has(known), `KNOWN_PUBLIC lists "${known}" but the route no longer exists`).toBe(
+  test("knownPublic has no stale entries", () => {
+    const dirs = new Set(routeDirs(apiRoot));
+    for (const known of Object.keys(knownPublic)) {
+      expect(dirs.has(known), `knownPublic lists "${known}" but the route no longer exists`).toBe(
         true,
       );
     }
   });
 
-  test("KNOWN_PUBLIC carries no unresolved TODO", () => {
-    for (const [route, reason] of Object.entries(KNOWN_PUBLIC)) {
+  test("knownPublic carries no unresolved TODO", () => {
+    for (const [route, reason] of Object.entries(knownPublic)) {
       expect(
         /TODO|FIXME|XXX/.test(reason),
-        `KNOWN_PUBLIC["${route}"] carries an unresolved marker: ${reason}`,
+        `knownPublic["${route}"] carries an unresolved marker: ${reason}`,
       ).toBe(false);
     }
   });
 });
 
 describe("the avatar proxy only ever renders a Slack or OAuth profile image", () => {
-  const routeSource = readFileSync(join(API_ROOT, AVATAR_ROUTE, "route.ts"), "utf8");
+  const routeSource = readFileSync(join(apiRoot, avatarRoute, "route.ts"), "utf8");
   const avatarSource = readFileSync(
     join(import.meta.dir, "..", "lib", "avatar.ts"),
     "utf8",
@@ -139,8 +141,8 @@ describe("the avatar proxy only ever renders a Slack or OAuth profile image", ()
 
   test("User.image is written only from the OAuth profile picture", () => {
     // match value positions only, never the adapter's type annotation.
-    const writes = [...authSource.matchAll(/image:\s*([^;,}\n]+)[,}]/g)].map((m) =>
-      m[1]!.trim(),
+    const writes = [...authSource.matchAll(/image:\s*([^;,}\n]+)[,}]/g)].map((match) =>
+      match[1]!.trim(),
     );
     expect(writes.length).toBeGreaterThan(0);
     for (const write of writes) {
@@ -153,7 +155,7 @@ describe("the avatar proxy only ever renders a Slack or OAuth profile image", ()
   });
 
   test("no PII-bearing image field is reachable from the avatar path", () => {
-    for (const field of PII_BEARING_IMAGE_FIELDS) {
+    for (const field of piiBearingImageFields) {
       expect(routeSource, field).not.toContain(field);
       expect(avatarSource, field).not.toContain(field);
       expect(slackSource, field).not.toContain(field);

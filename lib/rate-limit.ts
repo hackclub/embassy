@@ -17,7 +17,7 @@ export interface RateLimitResult {
 }
 
 const localBuckets = new Map<string, { count: number; resetTime: number }>();
-const LOCAL_BUCKET_SWEEP_MS = 60_000;
+const localBucketSweepMs = 60_000;
 let lastSweep = 0;
 
 function consumeLocalQuota(
@@ -25,10 +25,10 @@ function consumeLocalQuota(
   windowMs: number,
 ): { count: number; resetTime: number } {
   const now = Date.now();
-  if (now - lastSweep >= LOCAL_BUCKET_SWEEP_MS) {
+  if (now - lastSweep >= localBucketSweepMs) {
     lastSweep = now;
-    for (const [k, b] of localBuckets) {
-      if (b.resetTime <= now) localBuckets.delete(k);
+    for (const [bucketKey, bucket] of localBuckets) {
+      if (bucket.resetTime <= now) localBuckets.delete(bucketKey);
     }
   }
   const existing = localBuckets.get(key);
@@ -41,23 +41,20 @@ function consumeLocalQuota(
   return existing;
 }
 
-export function __resetLocalQuotas(): void {
+export function resetLocalQuotasForTests(): void {
   localBuckets.clear();
   lastSweep = 0;
 }
 
-export const QUOTA_LUA = `
+export const quotaLua = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then
   redis.call('PEXPIRE', KEYS[1], ARGV[1])
 end
 local ttl = redis.call('PTTL', KEYS[1])
--- PTTL is -1 when the key exists with no expiry. That happens if the key was
--- restored from a snapshot taken between INCR and PEXPIRE, or written by other
--- tooling sharing the key prefix. Left alone the window never closes, the
--- counter grows without bound, and the ttl < 0 check in TS throws, which
--- callers treat as fail-open for every limit that is not failClosed. Re-arm the
--- window instead.
+-- a redis snapshot restored between incr and pexpire can leave the key's ttl
+-- at -1. without re-arming, the window never closes and the ttl < 0 check
+-- throws, degrading every limit.
 if ttl < 0 then
   redis.call('PEXPIRE', KEYS[1], ARGV[1])
   ttl = tonumber(ARGV[1])
@@ -74,7 +71,7 @@ async function consumeQuota(
   windowMs: number,
 ): Promise<{ count: number; resetTime: number }> {
   const [count, ttl] = (await redis.eval(
-    QUOTA_LUA,
+    quotaLua,
     1,
     key,
     String(windowMs),
@@ -105,10 +102,10 @@ export async function rateLimitIdentifier(
   const key = quotaKey(config.keyPrefix, identifier);
   try {
     return evaluate(await consumeQuota(key, config.windowMs), config);
-  } catch (e) {
+  } catch (error) {
     logger.error(
       {
-        err: e instanceof Error ? e.message : String(e),
+        err: error instanceof Error ? error.message : String(error),
         keyPrefix: config.keyPrefix,
       },
       "rate_limit_degraded",
@@ -207,6 +204,7 @@ export const RATE_LIMITS = {
     maxRequests: 10,
     keyPrefix: "key-rotation",
   },
+  queue: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "queue" },
   mcp: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "mcp" },
   mcpWrite: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "mcp-write" },
   mcpRegister: {

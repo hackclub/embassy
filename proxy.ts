@@ -4,10 +4,11 @@ import { auth } from "@/auth";
 import { isAuthBypassEnabled } from "@/lib/bypass";
 import { contentSecurityPolicy } from "@/lib/security-headers";
 import { imagePublicBase } from "@/lib/r2-public-url";
-const PUBLIC_PATHS = [
+const publicPaths = [
   "/api/auth",
   "/api/logout",
   "/api/health",
+  "/api/v1/queue",
   "/api/hackatime/callback",
   "/api/feedback",
   "/api/orders",
@@ -33,26 +34,26 @@ const PUBLIC_PATHS = [
   "/sitemap.xml",
 ];
 
-const STATIC_ASSET_PATTERN =
+const staticAssetPattern =
   /\.(png|jpe?g|gif|svg|ico|webp|avif|css|js|map|txt|xml|json|woff2?|otf|ttf|eot)$/i;
 
-const REQUEST_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
+const requestIdPattern = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
   if (
-    PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))
+    publicPaths.some((publicPath) => pathname === publicPath || pathname.startsWith(publicPath + "/"))
   ) {
     return true;
   }
   if (pathname.startsWith("/api/")) return false;
-  return STATIC_ASSET_PATTERN.test(pathname);
+  return staticAssetPattern.test(pathname);
 }
 
 export async function proxy(request: NextRequest) {
   const inbound = request.headers.get("x-request-id");
   const requestId =
-    inbound && REQUEST_ID_PATTERN.test(inbound) ? inbound : crypto.randomUUID();
+    inbound && requestIdPattern.test(inbound) ? inbound : crypto.randomUUID();
   const nonce = crypto.randomUUID();
   const csp = contentSecurityPolicy(
     nonce,
