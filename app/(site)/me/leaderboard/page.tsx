@@ -9,10 +9,16 @@ import {
 } from "@/lib/services/streak-leaderboard.service";
 import { getLatestPublished } from "@/lib/services/raffle.service";
 import { STREAK_DAY_SECONDS, dayKeyUTC } from "@/lib/daily-streak";
-import { journalPrompt, streakDaysLabel } from "@/lib/streak-progress";
+import { journalPrompt } from "@/lib/streak-progress";
 import { LEADERBOARD_TAG } from "@/lib/constants";
 import { avatarProxyUrl } from "@/lib/avatar";
 import LeaderboardAvatar from "./LeaderboardAvatar";
+import BuyFreezeButton from "./BuyFreezeButton";
+import {
+  STREAK_FREEZE_COST,
+  activeFreezeSet,
+} from "@/lib/services/streak-freeze.service";
+import { getBalance } from "@/lib/services/credits.service";
 import MeTabs from "../MeTabs";
 
 const getCachedLeaderboard = unstable_cache(
@@ -20,11 +26,6 @@ const getCachedLeaderboard = unstable_cache(
   ["streak-leaderboard"],
   { tags: [LEADERBOARD_TAG], revalidate: 300 },
 );
-
-function hoursLabel(seconds: number): string {
-  const hours = Math.floor((Number.isFinite(seconds) ? seconds : 0) / 3600);
-  return `${hours}h`;
-}
 
 function Row({
   entry,
@@ -36,7 +37,9 @@ function Row({
   return (
     <li
       className={`flex items-center gap-3 rounded-lg px-2 py-2.5 ${
-        isYou ? "bg-govuk-blue/[0.06] ring-1 ring-govuk-blue/25" : ""
+        isYou
+          ? "bg-gradient-to-br from-govuk-grey-2/45 to-govuk-grey-2/20 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_rgba(11,12,12,0.08)]"
+          : ""
       }`}
     >
       <span className="w-8 shrink-0 text-center font-inconsolata text-sm tabular-nums text-govuk-text-muted">
@@ -44,21 +47,25 @@ function Row({
       </span>
       <LeaderboardAvatar
         name={entry.name}
-        src={entry.image ? avatarProxyUrl(entry.slackId ?? entry.userId, entry.image) : null}
+        src={
+          entry.image
+            ? avatarProxyUrl(entry.slackId ?? entry.userId, entry.image)
+            : null
+        }
       />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-bold text-govuk-black">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="min-w-0 truncate font-pixel-hackers text-sm font-normal leading-tight text-govuk-black">
           {entry.name}
-          {isYou && (
-            <span className="ml-2 font-inconsolata text-[10px] font-bold uppercase tracking-[0.12em] text-govuk-blue">
-              you
-            </span>
-          )}
-        </p>
-        <p className="mt-0.5 font-inconsolata text-[11px] tabular-nums text-govuk-text-muted">
-          best {streakDaysLabel(entry.longest)} ·{" "}
-          {hoursLabel(entry.totalSeconds)} logged
-        </p>
+        </span>
+        {entry.freezeActive && (
+          <span
+            role="img"
+            aria-label="streak freeze active"
+            className="shrink-0 text-xs"
+          >
+            ❄️
+          </span>
+        )}
       </div>
       <div className="flex shrink-0 items-baseline justify-end gap-1 font-inconsolata tabular-nums">
         <span className="text-lg font-bold text-govuk-black">
@@ -76,11 +83,13 @@ export default async function LeaderboardPage() {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const [entries, latestWinner, linked] = await Promise.all([
+  const [entries, latestWinner, linked, balance] = await Promise.all([
     getCachedLeaderboard(),
     getLatestPublished(),
     getLinkedAccount(user.id),
+    getBalance(user.id),
   ]);
+  const frozen = await activeFreezeSet([user.id]);
 
   const todayKey = dayKeyUTC(new Date());
   let todaySeconds: number | null = null;
@@ -103,15 +112,17 @@ export default async function LeaderboardPage() {
 
   return (
     <>
-      <div className="mb-6">
-        <h1 className="font-hc text-3xl leading-tight text-govuk-black sm:text-4xl">
-          Leaderboard
-        </h1>
-        <p className="mt-2 text-sm text-govuk-text-muted">
-          Log at least {STREAK_DAY_SECONDS / 3600}h across your linked Hackatime
-          projects and add a journal entry that day to keep your streak alive.
-          Consecutive days, most recent first.
-        </p>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="font-hc text-3xl leading-tight text-govuk-black sm:text-4xl">
+            Leaderboard
+          </h1>
+        </div>
+        <BuyFreezeButton
+          cost={STREAK_FREEZE_COST}
+          hasFreeze={frozen.has(user.id)}
+          balance={balance}
+        />
       </div>
 
       <MeTabs tone="cream" />
