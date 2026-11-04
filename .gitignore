@@ -34,6 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# local-only compose port overrides (docker compose reads this file automatically)
+docker-compose.override.yml
+
 # prisma
 # Build output. `prisma generate` runs in postinstall, in CI, and in the
 # Dockerfile's builder stage, so a tracked copy could only ever be stale.
