@@ -41,38 +41,12 @@ export function currentStreak(
   qualifying: ReadonlySet<string>,
   todayKey: string,
   frozenDays?: ReadonlySet<string>,
-  autoFreezeDays?: ReadonlySet<string>,
 ): number {
-  // Track which auto-freeze days have been used during this streak calculation
-  const usedAutoFreezes = new Set<string>();
   let cursor = qualifying.has(todayKey) ? todayKey : shiftDayKey(todayKey, -1);
   let streak = 0;
-  while (
-    qualifying.has(cursor) ||
-    (autoFreezeDays && !usedAutoFreezes.has(cursor))
-  ) {
-    if (frozenDays?.has(cursor)) {
-      // Regular frozen day - skip it
-      cursor = shiftDayKey(cursor, -1);
-      continue;
-    }
-    if (
-      autoFreezeDays &&
-      !usedAutoFreezes.has(cursor) &&
-      !frozenDays?.has(cursor)
-    ) {
-      // Auto-freeze available for this day - use it and mark as used
-      usedAutoFreezes.add(cursor);
-      streak++;
-      cursor = shiftDayKey(cursor, -1);
-      continue;
-    }
-    if (!qualifying.has(cursor)) {
-      // No qualifying data and no auto-freeze available - streak breaks
-      break;
-    }
-    // Regular qualifying day
-    streak++;
+  while (qualifying.has(cursor) || frozenDays?.has(cursor)) {
+    // a frozen day keeps the run alive without adding to it
+    if (!frozenDays?.has(cursor)) streak++;
     cursor = shiftDayKey(cursor, -1);
   }
   return streak;

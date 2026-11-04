@@ -198,6 +198,19 @@ export async function hasJournalDay(
   return rows.length > 0;
 }
 
+export async function queryUserSecondsByDay(
+  userId: string,
+  since: string = YSWS_START_DATE,
+): Promise<Map<string, number>> {
+  const rows = await query<{ day: string; seconds: number }[]>(
+    `SELECT "day", "seconds" FROM "HackatimeDay"
+     WHERE "userId" = $1 AND "day" >= $2
+       AND "hackatimeUid" = (SELECT "hackatimeUid" FROM "User" WHERE "id" = $1)`,
+    [userId, since],
+  );
+  return new Map(rows.map((row) => [row.day, row.seconds]));
+}
+
 export async function querySecondsByUserDay(
   since: string = YSWS_START_DATE,
 ): Promise<Map<string, Map<string, number>>> {

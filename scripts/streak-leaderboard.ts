@@ -1,9 +1,15 @@
 #!/usr/bin/env bun
 
 import { postDailyLeaderboard } from "../lib/services/streak-leaderboard-message.service";
+import { applyFreeFreezes } from "../lib/services/streak-freeze.service";
 import { prisma } from "../lib/prisma";
 
+const freeFreezes = await applyFreeFreezes();
 const result = await postDailyLeaderboard();
+
+if (freeFreezes > 0) {
+  console.log(`daily leaderboard: applied ${freeFreezes} free freezes`);
+}
 
 if (result.off) {
   console.log(

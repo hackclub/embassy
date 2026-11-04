@@ -34,6 +34,23 @@ describe("active streak scores", () => {
     expect(ids(byUser)).toEqual(["live-streak"]);
   });
 
+  it("keeps a maker whose missed day is covered by a freeze", () => {
+    const byUser = new Map([["frozen", days({ 2: HOUR, 3: HOUR })]]);
+    const frozenByUser = new Map([
+      ["frozen", new Set([recentDayKeys(NOW, 2)[1]!])],
+    ]);
+    const rows = activeStreakScores(
+      byUser,
+      NOW,
+      STREAK_DAY_SECONDS,
+      undefined,
+      frozenByUser,
+    );
+    expect(rows.map((row) => [row.userId, row.current])).toEqual([
+      ["frozen", 2],
+    ]);
+  });
+
   it("keeps a maker while today is still in progress", () => {
     const byUser = new Map([["today-pending", days({ 1: HOUR, 2: HOUR })]]);
     expect(ids(byUser)).toEqual(["today-pending"]);

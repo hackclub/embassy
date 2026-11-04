@@ -17,6 +17,7 @@ import BuyFreezeButton from "./BuyFreezeButton";
 import {
   STREAK_FREEZE_COST,
   activeFreezeSet,
+  ensureFreeFreeze,
 } from "@/lib/services/streak-freeze.service";
 import { getBalance } from "@/lib/services/credits.service";
 import MeTabs from "../MeTabs";
@@ -82,6 +83,8 @@ function Row({
 export default async function LeaderboardPage() {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
+
+  await ensureFreeFreeze(user.id);
 
   const [entries, latestWinner, linked, balance] = await Promise.all([
     getCachedLeaderboard(),

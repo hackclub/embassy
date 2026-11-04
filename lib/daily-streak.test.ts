@@ -84,6 +84,13 @@ describe("current streak", () => {
   it("is zero when only today is missing and yesterday is too", () => {
     expect(currentStreak(qualifyingDays(days({ 2: HOUR })), TODAY)).toBe(0);
   });
+
+  it("keeps going through a frozen day that has no work on it", () => {
+    const q = qualifyingDays(days({ 2: HOUR, 3: HOUR }));
+    const frozen = new Set([recentDayKeys(NOW, 40)[1]!]);
+    expect(currentStreak(q, TODAY)).toBe(0);
+    expect(currentStreak(q, TODAY, frozen)).toBe(2);
+  });
 });
 
 describe("longest streak", () => {
