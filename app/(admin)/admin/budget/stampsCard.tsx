@@ -51,7 +51,7 @@ export default function StampsCard({ overview, className }: { overview: StampOve
     <Card className={`min-w-0 ${className ?? ""}`}>
       <CardHeader>
         <CardTitle className="font-departure text-base text-amber-500">stamps</CardTitle>
-        <CardDescription>Every stamp is worth {formatCents(creditsToCents(1))}: ten stamps per approved hour, paid out at $4.50/h.</CardDescription>
+        <CardDescription>Participants only; staff accounts are left out. Each stamp is worth {formatCents(creditsToCents(1))}, ten per approved hour.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {empty ? (

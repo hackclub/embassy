@@ -18,7 +18,7 @@ export default function ShopCard({ shop, className }: { shop: StampOverview["sho
       <CardHeader>
         <CardTitle className="font-departure text-base text-amber-500">shop</CardTitle>
         <CardDescription>
-          Where the stamps go. {shop.activeItems} item{shop.activeItems === 1 ? "" : "s"} on sale; removed test orders are left out.
+          Where the stamps go. {shop.activeItems} item{shop.activeItems === 1 ? "" : "s"} on sale. Orders by staff and removed test orders are left out.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

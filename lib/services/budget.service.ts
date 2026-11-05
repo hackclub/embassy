@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { fetchWithTimeout } from "@/lib/http";
 import { isUnifiedEnabled } from "@/lib/unified";
+import { participantWhere } from "./budgetStamps.service";
 import { fetchHcbOrganization, fetchHcbTransactions, hcbOrgSlug } from "@/lib/hcb";
 import {
   categorizeHcbTransaction,
@@ -184,7 +185,7 @@ export async function loadBudgetOverview() {
     prisma.budgetOrderExclusion.findMany(),
     databaseShippedHours(),
     prisma.user.aggregate({
-      where: { creditsBalance: { gt: 0 } },
+      where: { ...participantWhere(), creditsBalance: { gt: 0 } },
       _sum: { creditsBalance: true },
       _count: { _all: true },
     }),

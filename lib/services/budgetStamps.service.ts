@@ -1,28 +1,44 @@
 import { prisma } from "@/lib/prisma";
+import { superadminEmailList } from "@/lib/org";
 import { creditsToCents } from "@/lib/budget";
 import { lowStock, summarizeStamps } from "@/lib/stampStats";
 
 const topItemCount = 6;
 
+// env-listed superadmins keep PARTICIPANT in the db, so match their emails too
+export function participantWhere() {
+  const staffEmails = [...superadminEmailList()];
+  return {
+    role: "PARTICIPANT" as const,
+    ...(staffEmails.length > 0 ? { NOT: { email: { in: staffEmails, mode: "insensitive" as const } } } : {}),
+  };
+}
+
 export async function loadStampOverview(shippedHours: number) {
   const exclusions = await prisma.budgetOrderExclusion.findMany({ select: { shopOrderId: true } });
   const excludedIds = exclusions.map((row) => row.shopOrderId);
-  const countedOrders = { id: { notIn: excludedIds } };
+  const participant = participantWhere();
+  const countedOrders = { id: { notIn: excludedIds }, user: participant };
 
   const [byType, spentOnShop, earners, wallets, biggestWallet, ordersByStatus, itemTotals, items] =
     await Promise.all([
-      prisma.creditTransaction.groupBy({ by: ["type"], _sum: { amount: true }, _count: { _all: true } }),
+      prisma.creditTransaction.groupBy({
+        by: ["type"],
+        where: { user: participant },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
       prisma.creditTransaction.aggregate({
-        where: { type: "SPENT", shopOrderId: { not: null } },
+        where: { type: "SPENT", shopOrderId: { not: null }, user: participant },
         _sum: { amount: true },
       }),
-      prisma.creditTransaction.groupBy({ by: ["userId"], where: { type: "EARNED" } }),
+      prisma.creditTransaction.groupBy({ by: ["userId"], where: { type: "EARNED", user: participant } }),
       prisma.user.aggregate({
-        where: { creditsBalance: { gt: 0 } },
+        where: { ...participant, creditsBalance: { gt: 0 } },
         _sum: { creditsBalance: true },
         _count: { _all: true },
       }),
-      prisma.user.aggregate({ _max: { creditsBalance: true } }),
+      prisma.user.aggregate({ where: participant, _max: { creditsBalance: true } }),
       prisma.shopOrder.groupBy({
         by: ["status"],
         where: countedOrders,

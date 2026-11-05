@@ -83,6 +83,10 @@ const SUPERADMIN_EMAILS = (process.env.SUPERADMIN_EMAILS ?? "")
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
 
+export function superadminEmailList(): readonly string[] {
+  return SUPERADMIN_EMAILS;
+}
+
 export function isSuperadminEmail(email: string | null | undefined): boolean {
   if (!email) return false;
   return SUPERADMIN_EMAILS.includes(email.toLowerCase().trim());
