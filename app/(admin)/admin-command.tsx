@@ -3,6 +3,7 @@
 import {
   BoxesIcon,
   FlagIcon,
+  WalletIcon,
   FolderKanbanIcon,
   HistoryIcon,
   LayoutDashboardIcon,
@@ -46,6 +47,12 @@ export default function AdminCommand({ canAudit }: { canAudit: boolean }) {
                     label: "Activity",
                     href: "/admin/activity",
                     icon: HistoryIcon,
+                  },
+                  {
+                    label: "Budget",
+                    href: "/admin/budget",
+                    icon: WalletIcon,
+                    hint: "funds and expenses",
                   },
                 ]
               : []),

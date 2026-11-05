@@ -1,0 +1,11 @@
+.dither-mask {
+  background-image: radial-gradient(currentColor 0.6px, transparent 0.8px);
+  background-size: 4px 4px;
+  color: color-mix(in oklab, var(--foreground) 22%, transparent);
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+.dither-fill {
+  background-image: radial-gradient(rgb(255 255 255 / 35%) 0.7px, transparent 0.9px);
+  background-size: 3px 3px;
+}

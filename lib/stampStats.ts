@@ -1,0 +1,60 @@
+import { CREDITS_PER_HOUR } from "@/lib/constants";
+import { creditsToCents } from "@/lib/budget";
+
+export type StampLedgerInput = {
+  earned: number;
+  adjusted: number;
+  refunded: number;
+  spentOnShop: number;
+  spentElsewhere: number;
+  walletTotal: number;
+  shippedHours: number;
+};
+
+export type StampSummary = {
+  issued: number;
+  earned: number;
+  adjusted: number;
+  refunded: number;
+  spentOnShop: number;
+  spentElsewhere: number;
+  spentNet: number;
+  inWallets: number;
+  ledgerBalance: number;
+  ledgerDrift: number;
+  expectedFromHours: number;
+  issuanceDrift: number;
+  spentShare: number;
+  issuedValueCents: number;
+  walletValueCents: number;
+};
+
+export function summarizeStamps(input: StampLedgerInput): StampSummary {
+  const issued = input.earned + input.adjusted;
+  const spentNet = input.spentOnShop + input.spentElsewhere - input.refunded;
+  const ledgerBalance = issued - spentNet;
+  const expectedFromHours = Math.round(Math.max(0, input.shippedHours) * CREDITS_PER_HOUR);
+  return {
+    issued,
+    earned: input.earned,
+    adjusted: input.adjusted,
+    refunded: input.refunded,
+    spentOnShop: input.spentOnShop,
+    spentElsewhere: input.spentElsewhere,
+    spentNet,
+    inWallets: input.walletTotal,
+    ledgerBalance,
+    ledgerDrift: input.walletTotal - ledgerBalance,
+    expectedFromHours,
+    issuanceDrift: issued - expectedFromHours,
+    spentShare: issued > 0 ? spentNet / issued : 0,
+    issuedValueCents: creditsToCents(issued),
+    walletValueCents: creditsToCents(input.walletTotal),
+  };
+}
+
+export function lowStock(stock: number | null, threshold = 3): "out" | "low" | null {
+  if (stock === null || stock < 0) return null;
+  if (stock === 0) return "out";
+  return stock <= threshold ? "low" : null;
+}

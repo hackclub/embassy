@@ -19,6 +19,7 @@ import {
   TrophyIcon,
   UsersIcon,
   UsersRoundIcon,
+  WalletIcon,
 } from "lucide-react";
 import {
   SidebarGroup,
@@ -37,6 +38,8 @@ type NavItem = {
   match?: (pathname: string) => boolean;
   badge?: boolean;
 };
+
+const superadminOnly = new Set(["/admin/activity", "/admin/budget"]);
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -66,6 +69,7 @@ const NAV_ITEMS: NavItem[] = [
     label: "DM campaigns",
     icon: MegaphoneIcon,
   },
+  { href: "/admin/budget", label: "Budget", icon: WalletIcon },
   { href: "/admin/activity", label: "Activity", icon: HistoryIcon },
   { href: "/admin/sessions", label: "Sessions", icon: KeyRoundIcon },
   { href: "/admin/mcp", label: "MCP", icon: PlugIcon },
@@ -85,7 +89,7 @@ export default function AdminNav({
 }) {
   const pathname = usePathname() ?? "";
 
-  const items = canAudit ? NAV_ITEMS : NAV_ITEMS.filter((i) => i.href !== "/admin/activity");
+  const items = canAudit ? NAV_ITEMS : NAV_ITEMS.filter((item) => !superadminOnly.has(item.href));
 
   const isActive = (item: NavItem) =>
     item.match

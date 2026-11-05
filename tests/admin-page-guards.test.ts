@@ -49,12 +49,14 @@ describe("admin page guards", () => {
     const byRoute = new Map(PAGES.map((p) => [p.route, guardOf(p.source)]));
     expect(byRoute.get("/admin/roles")).toBe("SUPERADMIN");
     expect(byRoute.get("/admin/activity")).toBe("SUPERADMIN");
+    expect(byRoute.get("/admin/budget")).toBe("SUPERADMIN");
   });
 
   test("SUPERADMIN gates are deliberate and do not creep", () => {
     const superadminPages = PAGES.filter((p) => guardOf(p.source) === "SUPERADMIN");
     expect(superadminPages.map((p) => p.route).sort()).toEqual([
       "/admin/activity",
+      "/admin/budget",
       "/admin/grants",
       "/admin/roles",
       "/admin/sessions",

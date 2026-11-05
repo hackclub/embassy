@@ -19,6 +19,7 @@
     "streak:leaderboard": "bun scripts/streak-leaderboard.ts",
     "push:unified": "bun scripts/push-unified.ts",
     "settle:approved": "bun scripts/settle-approved.ts",
+    "budget:sync": "bun scripts/budgetSync.ts",
     "retention": "bun scripts/run-retention.ts",
     "seed": "bun prisma/seed.ts",
     "set-superadmin": "bun set-superadmin.ts"

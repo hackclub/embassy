@@ -1,0 +1,45 @@
+name: Budget Sync
+
+# hourly is safe: BudgetReminderPost limits the slack post to once per utc day
+on:
+  schedule:
+    - cron: "15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: budget-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Generate Prisma client
+        run: bunx prisma generate
+        env:
+          DATABASE_URL: "postgresql://placeholder:5432/placeholder"
+
+      - name: Sync budget and post reminder
+        run: bun run budget:sync
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          HCB_ORG_SLUG: ${{ vars.HCB_ORG_SLUG }}
+          FEATURE_UNIFIED: ${{ vars.FEATURE_UNIFIED }}
+          UNIFIED_AIRTABLE_API_KEY: ${{ secrets.UNIFIED_AIRTABLE_API_KEY }}
+          UNIFIED_AIRTABLE_BASE_ID: ${{ secrets.UNIFIED_AIRTABLE_BASE_ID }}
+          UNIFIED_SUBMISSIONS_TABLE_ID: ${{ secrets.UNIFIED_SUBMISSIONS_TABLE_ID }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_BUDGET_CHANNEL_ID: ${{ secrets.SLACK_BUDGET_CHANNEL_ID }}

@@ -1082,3 +1082,66 @@ model StreakLeaderboardPost {
 
   @@unique([day])
 }
+
+enum BudgetEntrySource {
+  HCB
+  MANUAL
+}
+
+enum BudgetCategory {
+  INCOME
+  FULFILLMENT
+  EXTERNAL
+  FINE
+  TRANSFER
+  OTHER
+}
+
+model BudgetEntry {
+  id               String            @id @default(cuid())
+  source           BudgetEntrySource
+  hcbTransactionId String?           @unique
+  amountCents      Int
+  memo             String
+  category         BudgetCategory    @default(OTHER)
+  categoryLocked   Boolean           @default(false)
+  occurredOn       DateTime          @db.Date
+  pending          Boolean           @default(false)
+  receiptMissing   Boolean           @default(false)
+  hcbUrl           String?
+  note             String?
+  createdById      String?
+  excludedAt       DateTime?
+  excludedById     String?
+  excludeReason    String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([occurredOn])
+  @@index([category])
+}
+
+model BudgetOrderExclusion {
+  shopOrderId  String   @id
+  reason       String?
+  excludedById String
+  createdAt    DateTime @default(now())
+}
+
+model BudgetSyncState {
+  id                  String    @id @default("default")
+  hcbSyncedAt         DateTime?
+  hcbBalanceCents     Int?
+  hcbTotalRaisedCents Int?
+  hcbError            String?
+  airtableHours       Float?
+  airtableRecords     Int?
+  airtableSyncedAt    DateTime?
+  airtableError       String?
+  updatedAt           DateTime  @updatedAt
+}
+
+model BudgetReminderPost {
+  day      String   @id
+  postedAt DateTime @default(now())
+}
