@@ -122,11 +122,11 @@ export default function StatTiles({
       <Tile
         label="payouts owed"
         value={formatCents(summary.payoutsCommittedCents)}
-        hint={
+        hint={`${formatCents(summary.payoutsPaidCents + summary.fulfillmentPendingCents)} redeemed + ${formatCents(summary.walletCents)} unspent stamps. ${
           summary.payoutHeadroomCents >= 0
-            ? `${formatCents(summary.payoutHeadroomCents)} left of ${formatCents(summary.payoutBudgetCents)}`
-            : `${formatCents(-summary.payoutHeadroomCents)} over ${formatCents(summary.payoutBudgetCents)}`
-        }
+            ? `${formatCents(summary.payoutHeadroomCents)} of ${formatCents(summary.payoutBudgetCents)} not yet promised.`
+            : `${formatCents(-summary.payoutHeadroomCents)} over ${formatCents(summary.payoutBudgetCents)}.`
+        }`}
         tone={summary.payoutHeadroomCents < 0 ? "rose" : "sky"}
         meter={summary.payoutUsedRatio}
       />

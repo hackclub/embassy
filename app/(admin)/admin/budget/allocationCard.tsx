@@ -125,7 +125,7 @@ export default function AllocationCard({
           segments={[
             { label: "paid", cents: summary.payoutsPaidCents, fill: "bg-sky-500" },
             { label: "waiting in fulfillment", cents: summary.fulfillmentPendingCents, fill: "bg-sky-300" },
-            { label: "credits in wallets", cents: summary.walletCents, fill: "bg-cyan-700" },
+            { label: "unspent stamps", cents: summary.walletCents, fill: "bg-cyan-700" },
           ]}
           note="of the payout budget is paid or owed"
         />

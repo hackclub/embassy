@@ -44,7 +44,7 @@ export default function StampsCard({ overview, className }: { overview: StampOve
   const flow = [
     { label: "spent in the shop", value: Math.max(0, stamps.spentOnShop - stamps.refunded), fill: "bg-sky-500" },
     { label: "spent elsewhere", value: stamps.spentElsewhere, fill: "bg-violet-500" },
-    { label: "still in wallets", value: stamps.inWallets, fill: "bg-amber-500" },
+    { label: "unspent in wallets", value: stamps.inWallets, fill: "bg-amber-500" },
   ].filter((part) => part.value > 0);
 
   return (
@@ -68,7 +68,12 @@ export default function StampsCard({ overview, className }: { overview: StampOve
           <div className="grid grid-cols-3 gap-4">
             <BigStat label="given out" value={stamps.issued} hint={formatCents(stamps.issuedValueCents)} tone="text-emerald-500" />
             <BigStat label="spent" value={stamps.spentNet} hint={`${formatPercent(stamps.spentShare)} of issued`} tone="text-sky-500" />
-            <BigStat label="left" value={stamps.inWallets} hint={formatCents(stamps.walletValueCents)} tone="text-amber-500" />
+            <BigStat
+              label="unspent"
+              value={stamps.inWallets}
+              hint={`${formatCents(stamps.walletValueCents)}, in payouts owed`}
+              tone="text-amber-500"
+            />
           </div>
 
           <div>
