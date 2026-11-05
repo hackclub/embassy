@@ -1,15 +1,12 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import HeroBook from "./landing/HeroBook";
 import StampButton from "./landing/StampButton";
 import LandingFaq from "./landing/LandingFaq";
 import KonamiEgg from "./landing/KonamiEgg";
 import DraggableSwag from "./landing/DraggableSwag";
 import HeroEmailForm from "./landing/HeroEmailForm";
 
-const slackCodeUrl = process.env.NEXT_PUBLIC_SLACK_CODE_URL?.trim() ?? "";
-const slackEmbassyUrl =
-  process.env.NEXT_PUBLIC_SLACK_EMBASSY_URL?.trim() ?? "";
+const slackEmbassyUrl = process.env.NEXT_PUBLIC_SLACK_EMBASSY_URL?.trim() ?? "";
 
 const items: {
   src: string;
@@ -105,55 +102,98 @@ const items: {
 
 const faqs: { question: string; answer: ReactNode }[] = [
   {
-    question: "What do I have to build?",
-    answer: "Anything that's related to identity. Be creative with your ideas!",
+    question: "How many stamps do I get per hour?",
+    answer: "10 stamps per hour.",
   },
   {
-    question: "How much time do I need?",
-    answer: "You need to work on your project for at least 7 hours.",
+    question: "How are hours counted?",
+    answer:
+      'Decimal hours are converted to minutes, so 4.4h = 4h 24m. Reviewers may round tracked time, e.g. "4h counted (4.3h tracked)".',
   },
   {
-    question: "Can beginners participate?",
+    question: "How often should I journal?",
+    answer: "There's no limit, but aim for an entry every 2-3 hours.",
+  },
+  {
+    question: "What kind of project can I ship?",
+    answer:
+      "Software or hardware, any theme. It should be more than a basic project: add unique features and show effort, and include a proper README and schema. Special events can have a required theme, like the Halloween challenge.",
+  },
+  {
+    question: "Can I journal a hardware project instead of lapping it?",
+    answer: "No. Hardware can only be lapsed.",
+  },
+  {
+    question: "When does Embassy end?",
+    answer: "Embassy ends on November 31st",
+  },
+  {
+    question: "Can I move my project over from other ysws?",
+    answer:
+      "Yes. Make a new project in Embassy, write the journals again, and don't submit it in that ysws. If you already submitted, ask that ysws team and get it rejected, unless it's already approved.",
+  },
+  {
+    question: "How long do reviews take?",
+    answer:
+      "Fast enough. T1 reviews are done within hours, and fraud reviews are done once 10 projects are in the queue.",
+  },
+  {
+    question: "Why was my project rejected by the Fraud Squad with no reason?",
+    answer:
+      "Reasons aren't shared. If you think it was a mistake, follow the appeal instructions in your feedback.",
+  },
+  {
+    question: "Do I need an HCB account to receive grants?",
+    answer:
+      "Yes. Create one with the same email as your Hack Club account. You'll get a virtual Visa card with the funds loaded.",
+  },
+  {
+    question: "When does fulfillment happen?",
+    answer:
+      "Fulfillment starts once HCB receives funds. After that, grants take about 1-2 days.",
+  },
+  {
+    question: "Where can I see the HCB org?",
     answer: (
       <>
-        Absolutely! Beginners are always welcome, have any code related
-        questions? Ask them in{" "}
-        {slackCodeUrl ? <a href={slackCodeUrl}>#code</a> : "#code"}.
+        It&apos;s public:{" "}
+        <a href="https://hcb.hackclub.com/ysws-embassy">
+          hcb.hackclub.com/ysws-embassy
+        </a>
       </>
     ),
   },
   {
-    question: "How do I submit?",
-    answer: "Create a project in the Embassy platform and ship.",
+    question: "Where can I see my orders?",
+    answer: 'There\'s now a "My orders" dashboard. It lists your orders.',
   },
   {
-    question: "What do I get?",
+    question: "What's the difference between the Passport and the ID?",
     answer:
-      "Approved projects can earn a real Hack Club Passport and/or ID, mailed to you. It also works with Attend at Hack Club events.",
+      "Both have NFC. The Passport can be stamped at in-person events. The ID is made of PETG, so it lasts much longer.",
   },
   {
-    question: "Is this free?",
+    question: "What's printed on them?",
     answer:
-      "Yes. Embassy is a Hack Club program, and there is no cost to participate or receive an approved reward.",
+      "Your name, date of birth, and possibly something fun. Details aren't finalized.",
   },
   {
-    question: "When will my reward arrive?",
+    question: "How long does shipping take?",
     answer:
-      "After review, we prepare and mail your reward. It may take a little while, so be patient.",
+      "About 2-3 weeks from HQ, shipped in bulk after prototyping and quality tests. This includes the EU.",
   },
   {
-    question: "I have another question…",
+    question: "Is there a bundle discount?",
+    answer: "No, pricing is too tight right now.",
+  },
+  {
+    question: "Still stuck?",
     answer: (
       <>
-        Come say hi in{" "}
-        {slackEmbassyUrl ? (
-          <a href={slackEmbassyUrl}>#embassy</a>
-        ) : (
-          "#embassy"
-        )}{" "}
+        Ask in the channel{" "}
+        {slackEmbassyUrl ? <a href={slackEmbassyUrl}>#embassy</a> : "#embassy"}{" "}
         or email{" "}
-        <a href="mailto:passports@hackclub.com">passports@hackclub.com</a>. We
-        would love to hear from you.
+        <a href="mailto:passports@hackclub.com">passports@hackclub.com</a>.
       </>
     ),
   },
@@ -231,8 +271,7 @@ export default function Home() {
           />
         </div>
         <p className="embassy-hero__credit">
-          built with{" "}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          built with {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/heidi-love.png" alt="" loading="lazy" />
           by barnav, cloud, dsg and riitam!
         </p>
@@ -311,15 +350,10 @@ export default function Home() {
         </section>
 
         <section className="embassy-section embassy-section--lavender" id="faq">
-          <div className="embassy-section__body embassy-two-col">
-            <div>
-              <h2>
-                questions<span>?</span>
-              </h2>
-              <div className="embassy-faqbook">
-                <HeroBook />
-              </div>
-            </div>
+          <div className="embassy-section__body">
+            <h2>
+              questions<span>?</span>
+            </h2>
             <LandingFaq items={faqs} />
           </div>
         </section>

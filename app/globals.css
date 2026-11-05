@@ -19,9 +19,27 @@
   --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   --motion-ease-spring: linear(
-    0, 0.1154, 0.348, 0.5863, 0.7787, 0.911, 0.9891,
-    1.0268, 1.0385, 1.0361, 1.0277, 1.0184, 1.0105, 1.0049,
-    1.0014, 0.9997, 0.999, 0.999, 0.9993, 0.9997, 1
+    0,
+    0.1154,
+    0.348,
+    0.5863,
+    0.7787,
+    0.911,
+    0.9891,
+    1.0268,
+    1.0385,
+    1.0361,
+    1.0277,
+    1.0184,
+    1.0105,
+    1.0049,
+    1.0014,
+    0.9997,
+    0.999,
+    0.999,
+    0.9993,
+    0.9997,
+    1
   );
 
   --govuk-black: #0b0c0c;
@@ -59,8 +77,7 @@
   );
 
   --console-shadow:
-    0 1px 2px 0 oklch(0 0 0 / 0.05),
-    0 4px 12px -2px oklch(0 0 0 / 0.08);
+    0 1px 2px 0 oklch(0 0 0 / 0.05), 0 4px 12px -2px oklch(0 0 0 / 0.08);
 
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -98,7 +115,6 @@
 }
 
 @theme inline {
-
   --transition-duration-micro: var(--motion-micro);
   --transition-duration-small: var(--motion-small);
   --transition-duration-medium: var(--motion-medium);
@@ -912,7 +928,6 @@ details[open] .faq-answer {
 }
 
 .journal-markdown {
-
   overflow-wrap: anywhere;
 }
 .journal-markdown h1,
@@ -1712,7 +1727,8 @@ details[open] .faq-answer {
   color: #006b3f;
 }
 .gl-modal--journal :is(.jrnl-submit, .jrnl-tools button),
-.gl-modal--ticket :is(.gl-btn-primary, .gl-btn-ghost, .gl-btn-quiet, .gl-btn-danger) {
+.gl-modal--ticket
+  :is(.gl-btn-primary, .gl-btn-ghost, .gl-btn-quiet, .gl-btn-danger) {
   font-size: 1rem;
   line-height: 1.5;
 }
@@ -2321,8 +2337,20 @@ body.menu-open .mobile-menu-btn {
 .pix-dither {
   background-color: var(--color-pix-ink);
   background-image:
-    linear-gradient(45deg, rgba(0, 0, 0, 0.55) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.55) 75%),
-    linear-gradient(45deg, rgba(0, 0, 0, 0.55) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.55) 75%);
+    linear-gradient(
+      45deg,
+      rgba(0, 0, 0, 0.55) 25%,
+      transparent 25%,
+      transparent 75%,
+      rgba(0, 0, 0, 0.55) 75%
+    ),
+    linear-gradient(
+      45deg,
+      rgba(0, 0, 0, 0.55) 25%,
+      transparent 25%,
+      transparent 75%,
+      rgba(0, 0, 0, 0.55) 75%
+    );
   background-size:
     4px 4px,
     4px 4px;
@@ -2364,8 +2392,7 @@ body.menu-open .mobile-menu-btn {
   --govuk-alert-wash: rgb(227 63 84 / 14%);
 
   --console-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 6%),
-    0 8px 24px -8px oklch(0 0 0 / 80%);
+    inset 0 1px 0 0 rgb(255 255 255 / 6%), 0 8px 24px -8px oklch(0 0 0 / 80%);
 
   --background: #0b0c0c;
   --foreground: #f3f2f1;
@@ -2404,7 +2431,6 @@ body.menu-open .mobile-menu-btn {
   --sidebar-accent-foreground: #f3f2f1;
   --sidebar-border: rgb(255 255 255 / 24%);
   --sidebar-ring: #a6a6a6;
-
 }
 
 .dark
@@ -2437,7 +2463,6 @@ body.menu-open .mobile-menu-btn {
 }
 
 @layer base {
-
   * {
     @apply border-border;
   }
@@ -2457,31 +2482,51 @@ body.menu-open .mobile-menu-btn {
 }
 
 .landing-float {
-  animation: landing-float-x 18s ease-in-out infinite,
+  animation:
+    landing-float-x 18s ease-in-out infinite,
     landing-float-y 23s ease-in-out infinite,
     landing-float-roll 15s ease-in-out infinite;
   will-change: transform;
 }
 @keyframes landing-float-x {
   0%,
-  100% { translate: -10px 0; }
-  50% { translate: 10px 0; }
+  100% {
+    translate: -10px 0;
+  }
+  50% {
+    translate: 10px 0;
+  }
 }
 @keyframes landing-float-y {
   0%,
-  100% { translate: 0 -14px; }
-  33% { translate: 0 4px; }
-  66% { translate: 0 -6px; }
+  100% {
+    translate: 0 -14px;
+  }
+  33% {
+    translate: 0 4px;
+  }
+  66% {
+    translate: 0 -6px;
+  }
 }
 @keyframes landing-float-roll {
   0%,
-  100% { rotate: -1.5deg; }
-  25% { rotate: 0.5deg; }
-  75% { rotate: 1.5deg; }
+  100% {
+    rotate: -1.5deg;
+  }
+  25% {
+    rotate: 0.5deg;
+  }
+  75% {
+    rotate: 1.5deg;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-float { animation: none; translate: 0 0; }
+  .landing-float {
+    animation: none;
+    translate: 0 0;
+  }
 }
 
 .landing-grid {
@@ -2662,11 +2707,21 @@ body.menu-open .mobile-menu-btn {
   max-height: 480px;
   transform: none;
 }
-.photo-collage--mobile .photo-collage__piece--1 { z-index: 1; }
-.photo-collage--mobile .photo-collage__piece--2 { z-index: 2; }
-.photo-collage--mobile .photo-collage__piece--5 { z-index: 3; }
-.photo-collage--mobile .photo-collage__piece--6 { z-index: 4; }
-.photo-collage--mobile .photo-collage__piece--7 { z-index: 5; }
+.photo-collage--mobile .photo-collage__piece--1 {
+  z-index: 1;
+}
+.photo-collage--mobile .photo-collage__piece--2 {
+  z-index: 2;
+}
+.photo-collage--mobile .photo-collage__piece--5 {
+  z-index: 3;
+}
+.photo-collage--mobile .photo-collage__piece--6 {
+  z-index: 4;
+}
+.photo-collage--mobile .photo-collage__piece--7 {
+  z-index: 5;
+}
 
 .photo-collage__card {
   padding: 10px 12px;
@@ -2767,8 +2822,12 @@ body.menu-open .mobile-menu-btn {
   overflow: hidden;
   word-break: break-word;
 }
-.ship-message__body p { margin: 0 0 0.25em; }
-.ship-message__body p:last-child { margin-bottom: 0; }
+.ship-message__body p {
+  margin: 0 0 0.25em;
+}
+.ship-message__body p:last-child {
+  margin-bottom: 0;
+}
 .ship-message__body code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   background: #1e1f22;
@@ -2801,14 +2860,59 @@ body.menu-open .mobile-menu-btn {
   display: block;
 }
 
-.photo-collage--desktop .photo-collage__piece--1 { width: 320px; left: 4%; top: -50px; transform: translate3d(0, var(--py, 0px), 0) rotate(-3deg); z-index: 3; }
-.photo-collage--desktop .photo-collage__piece--2 { width: 270px; right: 6%; top: -30px; transform: translate3d(0, var(--py, 0px), 0) rotate(2.5deg); z-index: 4; }
-.photo-collage--desktop .photo-collage__piece--3 { width: 300px; left: 8%; top: 300px; transform: translate3d(0, var(--py, 0px), 0) rotate(2deg); z-index: 2; }
-.photo-collage--desktop .photo-collage__piece--4 { width: 300px; min-height: 140px; left: 28%; top: 0px; transform: translate3d(0, var(--py, 0px), 0) rotate(-1.5deg); z-index: 5; }
-.photo-collage--desktop .photo-collage__piece--5 { width: 300px; left: 40%; top: 300px; transform: translate3d(0, var(--py, 0px), 0) rotate(1deg); z-index: 1; }
-.photo-collage--desktop .photo-collage__piece--6 { width: 330px; right: 12%; top: 220px; transform: translate3d(0, var(--py, 0px), 0) rotate(-2deg); z-index: 2; }
-.photo-collage--desktop .photo-collage__piece--7 { width: 340px; left: 52%; top: -45px; transform: translate3d(0, var(--py, 0px), 0) rotate(1.8deg); z-index: 6; }
-.photo-collage--mobile .photo-collage__card { display: none; }
+.photo-collage--desktop .photo-collage__piece--1 {
+  width: 320px;
+  left: 4%;
+  top: -50px;
+  transform: translate3d(0, var(--py, 0px), 0) rotate(-3deg);
+  z-index: 3;
+}
+.photo-collage--desktop .photo-collage__piece--2 {
+  width: 270px;
+  right: 6%;
+  top: -30px;
+  transform: translate3d(0, var(--py, 0px), 0) rotate(2.5deg);
+  z-index: 4;
+}
+.photo-collage--desktop .photo-collage__piece--3 {
+  width: 300px;
+  left: 8%;
+  top: 300px;
+  transform: translate3d(0, var(--py, 0px), 0) rotate(2deg);
+  z-index: 2;
+}
+.photo-collage--desktop .photo-collage__piece--4 {
+  width: 300px;
+  min-height: 140px;
+  left: 28%;
+  top: 0px;
+  transform: translate3d(0, var(--py, 0px), 0) rotate(-1.5deg);
+  z-index: 5;
+}
+.photo-collage--desktop .photo-collage__piece--5 {
+  width: 300px;
+  left: 40%;
+  top: 300px;
+  transform: translate3d(0, var(--py, 0px), 0) rotate(1deg);
+  z-index: 1;
+}
+.photo-collage--desktop .photo-collage__piece--6 {
+  width: 330px;
+  right: 12%;
+  top: 220px;
+  transform: translate3d(0, var(--py, 0px), 0) rotate(-2deg);
+  z-index: 2;
+}
+.photo-collage--desktop .photo-collage__piece--7 {
+  width: 340px;
+  left: 52%;
+  top: -45px;
+  transform: translate3d(0, var(--py, 0px), 0) rotate(1.8deg);
+  z-index: 6;
+}
+.photo-collage--mobile .photo-collage__card {
+  display: none;
+}
 
 .photo-caption {
   position: fixed;
@@ -2820,7 +2924,9 @@ body.menu-open .mobile-menu-btn {
   max-width: 240px;
   opacity: 0;
   transform: translateY(4px);
-  transition: opacity var(--motion-small) var(--motion-ease-standard), transform var(--motion-small) var(--motion-ease-standard);
+  transition:
+    opacity var(--motion-small) var(--motion-ease-standard),
+    transform var(--motion-small) var(--motion-ease-standard);
 }
 .photo-caption.is-visible {
   opacity: 1;
@@ -2990,7 +3096,6 @@ body.menu-open .mobile-menu-btn {
   overflow: hidden;
 }
 @media (min-width: 900px) {
-
   .gl-ship-preview {
     height: auto;
   }
@@ -3172,7 +3277,6 @@ body.menu-open .mobile-menu-btn {
 }
 
 .boarding-pass--preview {
-
   transform: rotate(90deg);
   transform-origin: center;
 
@@ -3637,7 +3741,9 @@ body.menu-open .mobile-menu-btn {
   padding: 10px 20px;
   cursor: pointer;
   box-shadow: 3px 3px 0 rgba(0, 107, 63, 0.9);
-  transition: transform var(--motion-micro) var(--motion-ease-standard), box-shadow var(--motion-micro) var(--motion-ease-standard);
+  transition:
+    transform var(--motion-micro) var(--motion-ease-standard),
+    box-shadow var(--motion-micro) var(--motion-ease-standard);
 }
 .jrnl-submit:hover:not(:disabled) {
   transform: translate(-1px, -1px);
@@ -3742,11 +3848,8 @@ html:has(.embassy-home) {
   pointer-events: none;
   --embassy-grid-cell: 10px;
   --embassy-grid-line: #17152f12;
-  background-image: linear-gradient(
-      to right,
-      var(--embassy-grid-line) 1px,
-      transparent 1px
-    ),
+  background-image:
+    linear-gradient(to right, var(--embassy-grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--embassy-grid-line) 1px, transparent 1px);
   background-size: var(--embassy-grid-cell) var(--embassy-grid-cell);
   position: fixed;
@@ -3762,10 +3865,14 @@ html:has(.embassy-home) {
 
 @keyframes embassy-grid-drift {
   from {
-    background-position: 0 0, 0 0;
+    background-position:
+      0 0,
+      0 0;
   }
   to {
-    background-position: 32px 32px, 32px 32px;
+    background-position:
+      32px 32px,
+      32px 32px;
   }
 }
 
@@ -3798,7 +3905,8 @@ html:has(.embassy-home) {
 .embassy-hero:before {
   content: "";
   opacity: 0.12;
-  background-image: linear-gradient(#17152f1f 1px, #0000 1px),
+  background-image:
+    linear-gradient(#17152f1f 1px, #0000 1px),
     linear-gradient(90deg, #17152f1f 1px, #0000 1px);
   background-size: 34px 34px;
   position: absolute;
@@ -3829,7 +3937,11 @@ html:has(.embassy-home) {
   color: #fffdf4;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
   writing-mode: vertical-rl;
-  background-image: radial-gradient(circle, rgba(255, 253, 244, 0.7) 1.1px, transparent 1.3px);
+  background-image: radial-gradient(
+    circle,
+    rgba(255, 253, 244, 0.7) 1.1px,
+    transparent 1.3px
+  );
   background-size: 9px 9px;
   background-position: center;
   padding: 0 2px;
@@ -4174,7 +4286,6 @@ html:has(.embassy-home) {
 }
 
 .embassy-book3d__page {
-
   aspect-ratio: 88 / 125;
   position: relative;
 }
@@ -4382,7 +4493,6 @@ html:has(.embassy-home) {
 .embassy-book3d__page--left,
 .embassy-book3d__sheet--left,
 .embassy-book3d__coverface--back {
-
   background-image:
     linear-gradient(rgba(255, 253, 244, 0.4), rgba(255, 253, 244, 0.4)),
     url("/passport-page-1.png");
@@ -4391,11 +4501,23 @@ html:has(.embassy-home) {
 }
 
 .embassy-book3d__page--left
-  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot),
+  :is(
+    .embassy-book3d__visahead,
+    .embassy-book3d__visarules,
+    .embassy-book3d__visafoot
+  ),
 .embassy-book3d__sheet--left
-  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot),
+  :is(
+    .embassy-book3d__visahead,
+    .embassy-book3d__visarules,
+    .embassy-book3d__visafoot
+  ),
 .embassy-book3d__coverface--back
-  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot) {
+  :is(
+    .embassy-book3d__visahead,
+    .embassy-book3d__visarules,
+    .embassy-book3d__visafoot
+  ) {
   display: none;
 }
 
@@ -4409,9 +4531,17 @@ html:has(.embassy-home) {
 }
 
 .embassy-book3d__page--right
-  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot),
+  :is(
+    .embassy-book3d__visahead,
+    .embassy-book3d__visarules,
+    .embassy-book3d__visafoot
+  ),
 .embassy-book3d__sheet--right
-  :is(.embassy-book3d__visahead, .embassy-book3d__visarules, .embassy-book3d__visafoot) {
+  :is(
+    .embassy-book3d__visahead,
+    .embassy-book3d__visarules,
+    .embassy-book3d__visafoot
+  ) {
   display: none;
 }
 
@@ -4467,8 +4597,12 @@ html:has(.embassy-home) {
   background-image:
     repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px),
     repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px);
-  background-size: 2px 100%, 2px 100%;
-  background-position: left top, right top;
+  background-size:
+    2px 100%,
+    2px 100%;
+  background-position:
+    left top,
+    right top;
   background-repeat: no-repeat;
   mix-blend-mode: multiply;
   pointer-events: none;
@@ -4485,8 +4619,12 @@ html:has(.embassy-home) {
   background-image:
     repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px),
     repeating-linear-gradient(to bottom, #17152f59 0 4px, transparent 4px 8px);
-  background-size: 2px 100%, 2px 100%;
-  background-position: left top, right top;
+  background-size:
+    2px 100%,
+    2px 100%;
+  background-position:
+    left top,
+    right top;
   background-repeat: no-repeat;
   mix-blend-mode: multiply;
   pointer-events: none;
@@ -4576,7 +4714,9 @@ html:has(.embassy-home) {
 
   padding: 12px 12px 30px;
   filter: grayscale(1) sepia(0.12);
-  transition: filter 0.9s ease, transform 0.25s;
+  transition:
+    filter 0.9s ease,
+    transform 0.25s;
   box-sizing: border-box;
   border-radius: 0;
   flex-direction: column;
@@ -4630,22 +4770,9 @@ html:has(.embassy-home) {
   position: relative;
 }
 
-.embassy-faqbook {
-  display: grid;
-  justify-items: start;
-  margin-top: clamp(64px, 8vw, 120px);
-}
-
 .embassy-section__body {
   max-width: 1080px;
   margin: auto;
-}
-
-.embassy-two-col {
-  grid-template-columns: 0.85fr 1fr;
-  align-items: start;
-  gap: clamp(40px, 10vw, 150px);
-  display: grid;
 }
 
 .embassy-section h2 {
@@ -4747,8 +4874,15 @@ html:has(.embassy-home) {
 }
 
 .embassy-faqs {
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(32px, 6vw, 96px);
+  margin-top: clamp(28px, 5vw, 56px);
+}
+
+.embassy-faqs__col {
   display: flex;
+  flex-direction: column;
 }
 
 .embassy-section#faq h2 {
@@ -4929,7 +5063,10 @@ html:has(.embassy-home) {
   padding: 12px 12px 10px;
   font-size: 0.95rem;
   line-height: 1.5;
-  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+  transition:
+    opacity 0.15s,
+    transform 0.15s,
+    visibility 0.15s;
   position: absolute;
   bottom: calc(100% + 10px);
   left: 0;
@@ -5002,8 +5139,7 @@ html:has(.embassy-home) {
   .embassy-hero__folio {
     display: none;
   }
-  .embassy-hero__content,
-  .embassy-two-col {
+  .embassy-hero__content {
     grid-template-columns: 1fr;
   }
   .embassy-hero__content {
@@ -5052,13 +5188,12 @@ html:has(.embassy-home) {
     width: 350px;
     max-width: 82vw;
   }
-  .embassy-faqbook {
-    justify-items: center;
-    margin-top: 80px;
-  }
   .embassy-steps {
     grid-template-columns: 1fr;
     margin-top: 42px;
+  }
+  .embassy-faqs {
+    grid-template-columns: 1fr;
   }
 
   .embassy-items {
@@ -5136,7 +5271,9 @@ html:has(.embassy-home) {
   padding: 2px 10px;
   opacity: 0;
   transform: rotate(-12deg) scale(2.2);
-  transition: opacity 0.15s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  transition:
+    opacity 0.15s ease,
+    transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -5252,7 +5389,9 @@ html:has(.embassy-home) {
   display: grid;
   grid-template-rows: 0fr;
   visibility: hidden;
-  transition: grid-template-rows 0.24s ease, visibility 0.24s;
+  transition:
+    grid-template-rows 0.24s ease,
+    visibility 0.24s;
 }
 .embassy-faq.is-open .embassy-faq__panel {
   grid-template-rows: 1fr;
@@ -5384,12 +5523,22 @@ body[data-tour-ship-demo="yes"] .boarding-scissors {
   animation: tour-cut-hint 1.2s ease-in-out infinite;
 }
 @keyframes tour-seam-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
 }
 @keyframes tour-cut-hint {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(10px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(10px);
+  }
 }
 .tour-popover.driver-popover {
   background: #ffffff;
