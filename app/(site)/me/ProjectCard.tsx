@@ -9,8 +9,7 @@ import TicketDialog from "./TicketDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
 import { useBodyScrollLock } from "./useBodyScrollLock";
-import { displayLogTitle, logDateLabel, previewLog } from "./logFormat";
-import JournalPastImages from "./JournalPastImages";
+import PastJournalEntry from "./PastJournalEntry";
 import { deleteProjectAction } from "@/app/actions/me";
 import {
   submitProjectAction,
@@ -639,38 +638,9 @@ export default function ProjectCard({
                       </div>
                       {project.journalEntries.length > 0 ? (
                         <ul role="list">
-                          {project.journalEntries.map((entry) => {
-                            const { title } = displayLogTitle(entry.title);
-                            const iso =
-                              entry.entryDate.length <= 10
-                                ? `${entry.entryDate}T12:00:00Z`
-                                : entry.entryDate;
-                            const { text, truncated } = previewLog(
-                              entry.content,
-                              24,
-                            );
-                            return (
-                              <li
-                                key={entry.id}
-                                className="border-b border-govuk-grey-4 px-4 py-3 last:border-0"
-                              >
-                                <p className="jrnl-meta-label">
-                                  {logDateLabel(iso)}
-                                </p>
-                                <p className="mt-1 break-words font-inconsolata text-base font-bold text-govuk-black">
-                                  {title}
-                                </p>
-                                <p className="mt-1 break-words font-inconsolata text-[0.9375rem] leading-[1.75] text-govuk-black">
-                                  {text}
-                                  {truncated && "…"}
-                                </p>
-                                <JournalPastImages
-                                  content={entry.content}
-                                  imageUrls={entry.imageUrls}
-                                />
-                              </li>
-                            );
-                          })}
+                          {project.journalEntries.map((entry) => (
+                            <PastJournalEntry key={entry.id} entry={entry} />
+                          ))}
                         </ul>
                       ) : (
                         <p className="jrnl-empty">No journal entries yet.</p>
