@@ -31,7 +31,8 @@ export type StampSummary = {
 };
 
 export function summarizeStamps(input: StampLedgerInput): StampSummary {
-  const issued = input.earned;
+  // adjustments are mostly clawbacks of bad awards, so they net out of what was given
+  const issued = Math.max(0, input.earned + input.adjusted);
   const rawSpent = input.spentOnShop + input.spentElsewhere - input.refunded;
   const spentOnShop = Math.max(0, input.spentOnShop - input.spentOnRemovedOrders);
   const spentNet = Math.max(0, rawSpent - input.spentOnRemovedOrders);

@@ -13,12 +13,29 @@ const base = {
 };
 
 describe("summarizeStamps", () => {
-  it("counts only review-earned stamps as given out", () => {
-    const summary = summarizeStamps({ ...base, adjusted: 9000, walletTotal: 10000 });
-    expect(summary.issued).toBe(1000);
-    expect(summary.adjusted).toBe(9000);
-    expect(summary.issuedValueCents).toBe(45000);
+  it("nets clawbacks out of stamps given out", () => {
+    const summary = summarizeStamps({
+      ...base,
+      earned: 1356,
+      adjusted: -296,
+      walletTotal: 1060,
+      shippedHours: 108.13,
+    });
+    expect(summary.issued).toBe(1060);
+    expect(summary.earned).toBe(1356);
+    expect(summary.issuedValueCents).toBe(47700);
+    expect(summary.issuanceDrift).toBe(-21);
     expect(summary.ledgerDrift).toBe(0);
+  });
+
+  it("counts grants as given out", () => {
+    const summary = summarizeStamps({ ...base, adjusted: 50, walletTotal: 1050 });
+    expect(summary.issued).toBe(1050);
+    expect(summary.issuanceDrift).toBe(50);
+  });
+
+  it("never reports a negative amount given out", () => {
+    expect(summarizeStamps({ ...base, adjusted: -1500, walletTotal: -500 }).issued).toBe(0);
   });
 
   it("drops stamps spent on removed orders from spending but not from the ledger check", () => {
@@ -31,7 +48,7 @@ describe("summarizeStamps", () => {
     });
     expect(summary.spentOnShop).toBe(300);
     expect(summary.spentNet).toBe(300);
-    expect(summary.spentShare).toBe(0.3);
+    expect(summary.spentShare).toBe(300 / 10999);
     expect(summary.ledgerDrift).toBe(0);
   });
 

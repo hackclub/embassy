@@ -10,6 +10,7 @@ import { useToast } from "@/components/console/toaster";
 import { formatCents } from "@/lib/budget";
 import { setOrderExcludedAction } from "@/app/actions/budget";
 import RemoveDialog from "./removeDialog";
+import TablePager, { pageSlice } from "./tablePager";
 
 type OrderRow = {
   id: string;
@@ -27,12 +28,11 @@ type OrderRow = {
 };
 
 type View = "counted" | "overpaid" | "removed";
-const pageSize = 25;
 
 export default function OrdersTable({ orders }: { orders: OrderRow[] }) {
   const { toast } = useToast();
   const [view, setView] = useState<View>("counted");
-  const [limit, setLimit] = useState(pageSize);
+  const [page, setPage] = useState(0);
   const [removing, setRemoving] = useState<OrderRow | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -43,6 +43,7 @@ export default function OrdersTable({ orders }: { orders: OrderRow[] }) {
       ),
     [orders, view],
   );
+  const shown = pageSlice(visible, page);
   const counted = orders.filter((order) => !order.excluded);
   const fulfilledCents = counted.filter((order) => order.status === "FULFILLED").reduce((sum, order) => sum + order.valueCents, 0);
   const pendingCents = counted.filter((order) => order.status === "PENDING").reduce((sum, order) => sum + order.valueCents, 0);
@@ -77,7 +78,7 @@ export default function OrdersTable({ orders }: { orders: OrderRow[] }) {
             </div>
           </div>
         </div>
-        <Tabs value={view} onValueChange={(value) => { setView(value as View); setLimit(pageSize); }}>
+        <Tabs value={view} onValueChange={(value) => { setView(value as View); setPage(0); }}>
           <TabsList>
             <TabsTrigger value="counted">Counted · {counted.length}</TabsTrigger>
             {counted.some((order) => order.overpaid) && (
@@ -109,7 +110,7 @@ export default function OrdersTable({ orders }: { orders: OrderRow[] }) {
                 </TableCell>
               </TableRow>
             )}
-            {visible.slice(0, limit).map((order) => (
+            {shown.rows.map((order) => (
               <TableRow key={order.id} className={order.excluded ? "opacity-60" : undefined}>
                 <TableCell className="pl-4 font-departure text-xs whitespace-nowrap text-muted-foreground">
                   {order.occurredOn.slice(0, 10)}
@@ -147,13 +148,7 @@ export default function OrdersTable({ orders }: { orders: OrderRow[] }) {
             ))}
           </TableBody>
         </Table>
-        {visible.length > limit && (
-          <div className="flex justify-center pt-4">
-            <Button variant="outline" size="sm" onClick={() => setLimit((current) => current + pageSize)}>
-              Show more
-            </Button>
-          </div>
-        )}
+        <TablePager page={shown.page} pageCount={shown.pageCount} total={visible.length} onPage={setPage} />
       </CardContent>
       <RemoveDialog
         target={removing && { title: removing.itemName, detail: `${removing.who} · ${formatCents(removing.valueCents)}` }}

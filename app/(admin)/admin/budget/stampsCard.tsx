@@ -100,7 +100,7 @@ export default function StampsCard({ overview, className }: { overview: StampOve
           <div className="grid gap-x-8 text-sm sm:grid-cols-2">
             <div>
               <Stat label="Earned from reviews" value={numberFormat.format(stamps.earned)} />
-              <Stat label="Admin adjustments, not counted" value={`${stamps.adjusted > 0 ? "+" : ""}${numberFormat.format(stamps.adjusted)}`} />
+              <Stat label="Admin adjustments and clawbacks" value={`${stamps.adjusted > 0 ? "+" : ""}${numberFormat.format(stamps.adjusted)}`} />
               <Stat label="Refunded from cancelled orders" value={numberFormat.format(stamps.refunded)} />
               <Stat label="Ledger transactions" value={numberFormat.format(people.transactions)} />
             </div>

@@ -26,6 +26,7 @@ import {
 } from "@/app/actions/budget";
 import { categoryMeta } from "./categoryMeta";
 import RemoveDialog from "./removeDialog";
+import TablePager, { pageSlice } from "./tablePager";
 
 export type EntryRow = {
   id: string;
@@ -45,7 +46,6 @@ export type EntryRow = {
 type View = "all" | "out" | "in" | "attention" | "removed";
 
 const categoryItems = budgetCategories.map((category) => ({ value: category, label: categoryMeta[category].label }));
-const pageSize = 40;
 
 function matchesView(entry: EntryRow, view: View): boolean {
   if (view === "removed") return entry.excluded;
@@ -60,7 +60,7 @@ export default function EntriesTable({ entries }: { entries: EntryRow[] }) {
   const { toast } = useToast();
   const [view, setView] = useState<View>("all");
   const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(pageSize);
+  const [page, setPage] = useState(0);
   const [removing, setRemoving] = useState<EntryRow | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -72,6 +72,8 @@ export default function EntriesTable({ entries }: { entries: EntryRow[] }) {
         (!needle || entry.memo.toLowerCase().includes(needle) || (entry.note ?? "").toLowerCase().includes(needle)),
     );
   }, [entries, view, query]);
+
+  const shown = pageSlice(visible, page);
 
   const run = (action: () => Promise<BudgetActionState>, after?: () => void) =>
     startTransition(async () => {
@@ -96,7 +98,7 @@ export default function EntriesTable({ entries }: { entries: EntryRow[] }) {
           </CardDescription>
         </div>
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <Tabs value={view} onValueChange={(value) => { setView(value as View); setLimit(pageSize); }}>
+          <Tabs value={view} onValueChange={(value) => { setView(value as View); setPage(0); }}>
             <TabsList>
               <TabsTrigger value="all">All</TabsTrigger>
               <TabsTrigger value="out">Out</TabsTrigger>
@@ -107,7 +109,7 @@ export default function EntriesTable({ entries }: { entries: EntryRow[] }) {
           </Tabs>
           <div className="relative md:w-64">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search memo" className="pl-8" aria-label="Search entries" />
+            <Input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search memo" className="pl-8" aria-label="Search entries" />
           </div>
         </div>
       </CardHeader>
@@ -130,7 +132,7 @@ export default function EntriesTable({ entries }: { entries: EntryRow[] }) {
                 </TableCell>
               </TableRow>
             )}
-            {visible.slice(0, limit).map((entry) => (
+            {shown.rows.map((entry) => (
               <TableRow key={entry.id} className={entry.excluded ? "opacity-50" : undefined}>
                 <TableCell className="pl-4 font-departure text-xs whitespace-nowrap text-muted-foreground">{entry.occurredOn}</TableCell>
                 <TableCell className="max-w-md">
@@ -215,13 +217,7 @@ export default function EntriesTable({ entries }: { entries: EntryRow[] }) {
             ))}
           </TableBody>
         </Table>
-        {visible.length > limit && (
-          <div className="flex justify-center pt-4">
-            <Button variant="outline" size="sm" onClick={() => setLimit((current) => current + pageSize)}>
-              Show {Math.min(pageSize, visible.length - limit)} more
-            </Button>
-          </div>
-        )}
+        <TablePager page={shown.page} pageCount={shown.pageCount} total={visible.length} onPage={setPage} />
       </CardContent>
       <RemoveDialog
         target={removing && { title: removing.memo, detail: formatCents(removing.amountCents, { sign: true }) }}
