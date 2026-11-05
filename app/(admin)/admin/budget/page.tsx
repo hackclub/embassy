@@ -49,9 +49,12 @@ export default async function AdminBudgetPage() {
   );
 
   const live = entries.filter((entry) => !entry.excluded);
+  const overpaid = overview.orderRows.filter((order) => order.overpaid && !order.excluded);
   const attention = {
     missingReceipts: live.filter((entry) => entry.receiptMissing && entry.amountCents < 0).length,
     uncategorized: live.filter((entry) => entry.category === "OTHER").length,
+    overpaidOrders: overpaid.length,
+    overpaidCents: overpaid.reduce((sum, order) => sum + order.valueCents, 0),
   };
 
   const hcbConnected = hcbOrgSlug() !== null;

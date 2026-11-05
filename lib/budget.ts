@@ -45,6 +45,11 @@ export function orderValueCents(order: {
   return creditsToCents(order.creditsSpent);
 }
 
+export function isOverpaidOrder(order: { creditsSpent: number; quantity: number; listPrice: number }): boolean {
+  const expected = order.listPrice * Math.max(1, order.quantity);
+  return order.creditsSpent > Math.max(expected * 2, expected + 50);
+}
+
 export type BudgetEntryInput = {
   amountCents: number;
   category: BudgetCategoryName;

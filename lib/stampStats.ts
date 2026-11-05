@@ -7,6 +7,7 @@ export type StampLedgerInput = {
   refunded: number;
   spentOnShop: number;
   spentElsewhere: number;
+  spentOnRemovedOrders: number;
   walletTotal: number;
   shippedHours: number;
 };
@@ -30,16 +31,18 @@ export type StampSummary = {
 };
 
 export function summarizeStamps(input: StampLedgerInput): StampSummary {
-  const issued = input.earned + input.adjusted;
-  const spentNet = input.spentOnShop + input.spentElsewhere - input.refunded;
-  const ledgerBalance = issued - spentNet;
+  const issued = input.earned;
+  const rawSpent = input.spentOnShop + input.spentElsewhere - input.refunded;
+  const spentOnShop = Math.max(0, input.spentOnShop - input.spentOnRemovedOrders);
+  const spentNet = Math.max(0, rawSpent - input.spentOnRemovedOrders);
+  const ledgerBalance = input.earned + input.adjusted - rawSpent;
   const expectedFromHours = Math.round(Math.max(0, input.shippedHours) * CREDITS_PER_HOUR);
   return {
     issued,
     earned: input.earned,
     adjusted: input.adjusted,
     refunded: input.refunded,
-    spentOnShop: input.spentOnShop,
+    spentOnShop,
     spentElsewhere: input.spentElsewhere,
     spentNet,
     inWallets: input.walletTotal,

@@ -20,7 +20,7 @@ export async function loadStampOverview(shippedHours: number) {
   const participant = participantWhere();
   const countedOrders = { id: { notIn: excludedIds }, user: participant };
 
-  const [byType, spentOnShop, earners, wallets, biggestWallet, ordersByStatus, itemTotals, items] =
+  const [byType, spentOnShop, removedOrderFlow, earners, wallets, biggestWallet, ordersByStatus, itemTotals, items] =
     await Promise.all([
       prisma.creditTransaction.groupBy({
         by: ["type"],
@@ -30,6 +30,11 @@ export async function loadStampOverview(shippedHours: number) {
       }),
       prisma.creditTransaction.aggregate({
         where: { type: "SPENT", shopOrderId: { not: null }, user: participant },
+        _sum: { amount: true },
+      }),
+      prisma.creditTransaction.groupBy({
+        by: ["type"],
+        where: { shopOrderId: { in: excludedIds }, type: { in: ["SPENT", "REFUNDED"] }, user: participant },
         _sum: { amount: true },
       }),
       prisma.creditTransaction.groupBy({ by: ["userId"], where: { type: "EARNED", user: participant } }),
@@ -69,6 +74,7 @@ export async function loadStampOverview(shippedHours: number) {
     refunded: typeSum("REFUNDED"),
     spentOnShop: shopSpent,
     spentElsewhere: spentTotal - shopSpent,
+    spentOnRemovedOrders: -removedOrderFlow.reduce((sum, row) => sum + (row._sum.amount ?? 0), 0),
     walletTotal,
     shippedHours,
   });

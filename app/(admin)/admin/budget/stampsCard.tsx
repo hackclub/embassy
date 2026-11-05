@@ -39,10 +39,10 @@ function Check({ passed, okText, badText }: { passed: boolean; okText: string; b
 
 export default function StampsCard({ overview, className }: { overview: StampOverview; className?: string }) {
   const { stamps, people } = overview;
-  const scale = Math.max(1, stamps.issued);
+  const scale = Math.max(1, stamps.issued, stamps.spentNet + stamps.inWallets);
   const empty = stamps.issued === 0 && stamps.inWallets === 0 && people.transactions === 0;
   const flow = [
-    { label: "spent in the shop", value: stamps.spentOnShop - stamps.refunded, fill: "bg-sky-500" },
+    { label: "spent in the shop", value: Math.max(0, stamps.spentOnShop - stamps.refunded), fill: "bg-sky-500" },
     { label: "spent elsewhere", value: stamps.spentElsewhere, fill: "bg-violet-500" },
     { label: "still in wallets", value: stamps.inWallets, fill: "bg-amber-500" },
   ].filter((part) => part.value > 0);
@@ -95,7 +95,7 @@ export default function StampsCard({ overview, className }: { overview: StampOve
           <div className="grid gap-x-8 text-sm sm:grid-cols-2">
             <div>
               <Stat label="Earned from reviews" value={numberFormat.format(stamps.earned)} />
-              <Stat label="Manual adjustments" value={`${stamps.adjusted > 0 ? "+" : ""}${numberFormat.format(stamps.adjusted)}`} />
+              <Stat label="Admin adjustments, not counted" value={`${stamps.adjusted > 0 ? "+" : ""}${numberFormat.format(stamps.adjusted)}`} />
               <Stat label="Refunded from cancelled orders" value={numberFormat.format(stamps.refunded)} />
               <Stat label="Ledger transactions" value={numberFormat.format(people.transactions)} />
             </div>

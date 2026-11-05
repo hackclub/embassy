@@ -3,6 +3,7 @@ import {
   categorizeHcbTransaction,
   formatCents,
   formatPercent,
+  isOverpaidOrder,
   orderValueCents,
   parseDollarsToCents,
   savingsPerHourCents,
@@ -44,6 +45,18 @@ describe("orderValueCents", () => {
 
   it("falls back to credits when the grant amount is zero", () => {
     expect(orderValueCents({ creditsSpent: 20, quantity: 1, grantAmountCents: 0 })).toBe(900);
+  });
+});
+
+describe("isOverpaidOrder", () => {
+  it("flags an order paid far above list price", () => {
+    expect(isOverpaidOrder({ creditsSpent: 9999, quantity: 1, listPrice: 70 })).toBe(true);
+  });
+
+  it("tolerates price changes since the order was placed", () => {
+    expect(isOverpaidOrder({ creditsSpent: 70, quantity: 1, listPrice: 44 })).toBe(false);
+    expect(isOverpaidOrder({ creditsSpent: 46, quantity: 2, listPrice: 23 })).toBe(false);
+    expect(isOverpaidOrder({ creditsSpent: 12, quantity: 1, listPrice: 5 })).toBe(false);
   });
 });
 

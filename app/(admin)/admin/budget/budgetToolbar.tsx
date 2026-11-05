@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { ArrowUpRightIcon, BellRingIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/console/toaster";
+import { formatCents } from "@/lib/budget";
 import { sendBudgetReminderAction, syncBudgetAction } from "@/app/actions/budget";
 import AddEntryDialog from "./addEntryDialog";
 
@@ -31,7 +32,7 @@ export default function BudgetToolbar({
   airtableSyncedAt: string | null;
   airtableError: string | null;
   slackReady: boolean;
-  attention: { missingReceipts: number; uncategorized: number };
+  attention: { missingReceipts: number; uncategorized: number; overpaidOrders: number; overpaidCents: number };
 }) {
   const { toast } = useToast();
   const [syncing, startSync] = useTransition();
@@ -60,6 +61,8 @@ export default function BudgetToolbar({
   const problems = [
     hcbError && `HCB sync failed: ${hcbError}`,
     airtableError && `Airtable sync failed: ${airtableError}`,
+    attention.overpaidOrders > 0 &&
+      `${attention.overpaidOrders} shop order${attention.overpaidOrders === 1 ? " was" : "s were"} paid far above the item price (${formatCents(attention.overpaidCents)} counted as payouts). If ${attention.overpaidOrders === 1 ? "it was a test, remove it" : "they were tests, remove them"} under fulfillment below.`,
     attention.missingReceipts > 0 &&
       `${attention.missingReceipts} HCB spend${attention.missingReceipts === 1 ? " is" : "s are"} missing a receipt.`,
     attention.uncategorized > 0 &&

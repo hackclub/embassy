@@ -7,16 +7,32 @@ const base = {
   refunded: 0,
   spentOnShop: 0,
   spentElsewhere: 0,
+  spentOnRemovedOrders: 0,
   walletTotal: 1000,
   shippedHours: 100,
 };
 
 describe("summarizeStamps", () => {
-  it("adds adjustments to what was given out and values stamps at $0.45", () => {
-    const summary = summarizeStamps({ ...base, adjusted: -50, walletTotal: 950 });
-    expect(summary.issued).toBe(950);
-    expect(summary.issuedValueCents).toBe(42750);
-    expect(summary.walletValueCents).toBe(42750);
+  it("counts only review-earned stamps as given out", () => {
+    const summary = summarizeStamps({ ...base, adjusted: 9000, walletTotal: 10000 });
+    expect(summary.issued).toBe(1000);
+    expect(summary.adjusted).toBe(9000);
+    expect(summary.issuedValueCents).toBe(45000);
+    expect(summary.ledgerDrift).toBe(0);
+  });
+
+  it("drops stamps spent on removed orders from spending but not from the ledger check", () => {
+    const summary = summarizeStamps({
+      ...base,
+      adjusted: 9999,
+      spentOnShop: 10299,
+      spentOnRemovedOrders: 9999,
+      walletTotal: 700,
+    });
+    expect(summary.spentOnShop).toBe(300);
+    expect(summary.spentNet).toBe(300);
+    expect(summary.spentShare).toBe(0.3);
+    expect(summary.ledgerDrift).toBe(0);
   });
 
   it("nets refunds out of spending", () => {

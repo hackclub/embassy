@@ -5,6 +5,7 @@ import { participantWhere } from "./budgetStamps.service";
 import { fetchHcbOrganization, fetchHcbTransactions, hcbOrgSlug } from "@/lib/hcb";
 import {
   categorizeHcbTransaction,
+  isOverpaidOrder,
   orderValueCents,
   summarizeBudget,
   type BudgetCategoryName,
@@ -178,7 +179,7 @@ export async function loadBudgetOverview() {
         creditsSpent: true,
         createdAt: true,
         fulfilledAt: true,
-        item: { select: { name: true, grantAmountCents: true } },
+        item: { select: { name: true, price: true, grantAmountCents: true } },
         user: { select: { displayName: true, name: true, email: true } },
       },
     }),
@@ -203,6 +204,9 @@ export async function loadBudgetOverview() {
       quantity: order.quantity,
       grantAmountCents: order.item.grantAmountCents,
     }),
+    stampsSpent: order.creditsSpent,
+    listPrice: order.item.price * Math.max(1, order.quantity),
+    overpaid: isOverpaidOrder({ creditsSpent: order.creditsSpent, quantity: order.quantity, listPrice: order.item.price }),
     occurredOn: (order.fulfilledAt ?? order.createdAt).toISOString(),
     excluded: excludedOrders.has(order.id),
     excludeReason: excludedOrders.get(order.id)?.reason ?? null,

@@ -18,12 +18,15 @@ type OrderRow = {
   who: string;
   quantity: number;
   valueCents: number;
+  stampsSpent: number;
+  listPrice: number;
+  overpaid: boolean;
   occurredOn: string;
   excluded: boolean;
   excludeReason: string | null;
 };
 
-type View = "counted" | "removed";
+type View = "counted" | "overpaid" | "removed";
 const pageSize = 25;
 
 export default function OrdersTable({ orders }: { orders: OrderRow[] }) {
@@ -34,7 +37,10 @@ export default function OrdersTable({ orders }: { orders: OrderRow[] }) {
   const [pending, startTransition] = useTransition();
 
   const visible = useMemo(
-    () => orders.filter((order) => (view === "removed" ? order.excluded : !order.excluded)),
+    () =>
+      orders.filter((order) =>
+        view === "removed" ? order.excluded : !order.excluded && (view === "counted" || order.overpaid),
+      ),
     [orders, view],
   );
   const counted = orders.filter((order) => !order.excluded);
@@ -74,6 +80,11 @@ export default function OrdersTable({ orders }: { orders: OrderRow[] }) {
         <Tabs value={view} onValueChange={(value) => { setView(value as View); setLimit(pageSize); }}>
           <TabsList>
             <TabsTrigger value="counted">Counted · {counted.length}</TabsTrigger>
+            {counted.some((order) => order.overpaid) && (
+              <TabsTrigger value="overpaid">
+                Paid above price · {counted.filter((order) => order.overpaid).length}
+              </TabsTrigger>
+            )}
             <TabsTrigger value="removed">Removed · {orders.length - counted.length}</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -106,6 +117,12 @@ export default function OrdersTable({ orders }: { orders: OrderRow[] }) {
                 <TableCell>
                   {order.itemName}
                   {order.quantity > 1 && <span className="text-muted-foreground"> ×{order.quantity}</span>}
+                  {order.overpaid && !order.excluded && (
+                    <p className="text-xs text-amber-600 dark:text-amber-500">
+                      Paid {order.stampsSpent.toLocaleString("en-US")} stamps for an item listed at {order.listPrice.toLocaleString("en-US")}.
+                      Probably a test order.
+                    </p>
+                  )}
                   {order.excluded && <p className="text-xs text-muted-foreground">removed: {order.excludeReason}</p>}
                 </TableCell>
                 <TableCell className="max-w-48 truncate text-muted-foreground">{order.who}</TableCell>
