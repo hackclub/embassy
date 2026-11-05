@@ -96,4 +96,11 @@ describe("journal prompt", () => {
     expect(journalPrompt(hour, true)).toBeNull();
     expect(journalPrompt(null, false)).toBeNull();
   });
+
+  it("labels the time remaining to the goal", () => {
+    const now = new Date("2026-03-15T12:00:00Z");
+    expect(streakDayView(20 * 60, now).remainingLabel).toBe("40m");
+    expect(streakDayView(0, now).remainingLabel).toBe("1h");
+    expect(streakDayView(hour * 2, now).remainingLabel).toBe("0m");
+  });
 });

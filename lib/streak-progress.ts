@@ -4,6 +4,7 @@ export type StreakDayView = {
   dateLabel: string;
   timeLeftLabel: string;
   doneLabel: string;
+  remainingLabel: string;
   pct: number;
 };
 
@@ -53,6 +54,7 @@ export function streakDayView(
     }),
     timeLeftLabel: formatDuration(timeLeft),
     doneLabel: formatDuration(done),
+    remainingLabel: formatDuration(Math.max(0, targetSeconds - done)),
     pct: Math.min(100, Math.round((done / targetSeconds) * 100)),
   };
 }

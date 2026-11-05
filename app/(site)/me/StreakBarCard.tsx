@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { BellIcon, BellOffIcon } from "lucide-react";
 import { streakDayView } from "@/lib/streak-progress";
+import "./streakCard.css";
 
 type StreakPollTick = {
   doneSeconds: number;
@@ -15,6 +17,8 @@ type StreakBarInitial = StreakPollTick & {
   remindersAvailable: boolean;
   nowMs: number;
 };
+
+const noopSubscribe = () => () => {};
 
 const pollIntervalMs = 30_000;
 const pollTimeoutMs = 15_000;
@@ -36,9 +40,9 @@ export default function StreakBarCard({
     initial.remindersEnabled,
   );
   const [saving, setSaving] = useState(false);
+  const [nudgeNote, setNudgeNote] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(initial.nowMs);
   const [stale, setStale] = useState(false);
-
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -122,6 +126,10 @@ export default function StreakBarCard({
   }, []);
 
   const toggleReminders = async () => {
+    if (!initial.remindersAvailable) {
+      setNudgeNote("link a slack account to get nudges");
+      return;
+    }
     const next = !remindersEnabled;
     setSaving(true);
     try {
@@ -133,6 +141,11 @@ export default function StreakBarCard({
       const body = (await response.json()) as { enabled?: boolean };
       if (response.ok && typeof body.enabled === "boolean") {
         setRemindersEnabled(body.enabled);
+        setNudgeNote(
+          body.enabled
+            ? "reminders on, our slack bot will nudge you if you haven't hit your hour"
+            : "reminders off",
+        );
       }
     } catch {
     } finally {
@@ -145,83 +158,84 @@ export default function StreakBarCard({
     [tick.doneSeconds, nowMs],
   );
 
-  return (
-    <aside
-      aria-label="Daily streak progress"
-      className="w-64 rounded-xl border border-govuk-grey-2/80 bg-govuk-grey-1/95 px-4 py-3 shadow-sm backdrop-blur-sm sm:w-72"
-    >
-      <div className="mb-2 flex items-center justify-between gap-3 font-inconsolata text-xs text-govuk-black/70">
-        <span>{view.dateLabel}</span>
-        <div className="flex items-center gap-2">
-          <span>
-            {view.timeLeftLabel}{" "}
-            <span className="text-govuk-black/45">left today</span>
+  const goalMet = view.pct >= 100;
+  const mounted = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+  const reminderLabel = remindersEnabled
+    ? "Turn off slack reminders"
+    : "Remind me on slack to finish my streak";
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <div className="streak-card-anchor">
+      <aside aria-label="Daily streak progress" className="streak-card">
+        <div className="streak-card__row">
+          <span>Daily streak · {view.dateLabel}</span>
+          <span className="streak-card__right">
+            {view.timeLeftLabel} left
+            <button
+              type="button"
+              aria-label={reminderLabel}
+              title={reminderLabel}
+              data-on={remindersEnabled}
+              disabled={saving}
+              onClick={() => void toggleReminders()}
+              className="streak-card__bell"
+            >
+              {remindersEnabled ? (
+                <BellIcon strokeWidth={2.5} className="h-3.5 w-3.5" />
+              ) : (
+                <BellOffIcon strokeWidth={2.5} className="h-3.5 w-3.5" />
+              )}
+            </button>
           </span>
-          <button
-            type="button"
-            aria-label={
-              remindersEnabled
-                ? "Turn off slack reminders"
-                : "Turn on slack reminders"
-            }
-            title={
-              initial.remindersAvailable
-                ? undefined
-                : "link a slack account to get nudges"
-            }
-            disabled={saving || !initial.remindersAvailable}
-            onClick={() => void toggleReminders()}
-            className="p-1 text-govuk-black/45 transition-colors hover:text-govuk-black/70 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {remindersEnabled ? (
-              <BellIcon
-                strokeWidth={2.5}
-                className="h-3.5 w-3.5 text-govuk-blue"
-              />
-            ) : (
-              <BellOffIcon strokeWidth={2.5} className="h-3.5 w-3.5" />
-            )}
-          </button>
         </div>
-      </div>
-      <div
-        role="progressbar"
-        aria-valuenow={view.pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="h-2 overflow-hidden rounded-full bg-govuk-black/10"
-      >
         <div
-          className="h-full rounded-full bg-govuk-blue"
-          style={{ width: `${view.pct}%` }}
-        />
-      </div>
-      <div className="mt-2 flex items-baseline justify-end gap-1.5">
-        <span className="font-inconsolata text-sm font-bold tabular-nums text-govuk-black">
-          {view.doneLabel}
-        </span>
-        <span className="font-inconsolata text-xs text-govuk-black/45">
-          of 1h
-        </span>
-      </div>
-      {!tick.hasClaims && (
-        <p className="mt-1.5 text-right font-inconsolata text-[10px] text-govuk-red">
-          add your hackatime projects to a project so your time counts
-        </p>
-      )}
-      {tick.hasClaims && !tick.journaledToday && (
-        <p className="mt-1.5 text-right font-inconsolata text-[10px] text-govuk-black/45">
-          journal today to keep the streak
-        </p>
-      )}
-      {stale && (
-        <p
-          role="status"
-          className="mt-1 text-right font-inconsolata text-[10px] text-govuk-red"
+          role="progressbar"
+          aria-label="Time logged today"
+          aria-valuenow={view.pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuetext={`${view.doneLabel} of 1h`}
+          className="streak-card__track"
         >
-          not refreshing, retrying
-        </p>
-      )}
-    </aside>
+          <div
+            className="streak-card__fill"
+            data-edge={view.pct > 0 && view.pct < 100}
+            style={{ width: `${view.pct}%` }}
+          />
+        </div>
+        <div className="streak-card__row">
+          <span>
+            <strong className="streak-card__done">{view.doneLabel}</strong> of 1
+            hour
+          </span>
+          <span>{goalMet ? "Goal met" : `${view.remainingLabel} to go`}</span>
+        </div>
+        {!tick.hasClaims && (
+          <p className="streak-card__note" data-tone="alert">
+            add your hackatime projects to a project so your time counts
+          </p>
+        )}
+        {tick.hasClaims && !tick.journaledToday && (
+          <p className="streak-card__note">journal today to keep the streak</p>
+        )}
+        {nudgeNote && (
+          <p role="status" className="streak-card__note">
+            {nudgeNote}
+          </p>
+        )}
+        {stale && (
+          <p role="status" className="streak-card__note" data-tone="alert">
+            not refreshing, retrying
+          </p>
+        )}
+      </aside>
+    </div>,
+    document.body,
   );
 }
