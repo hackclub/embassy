@@ -3,55 +3,84 @@ import { prisma } from "@/lib/prisma";
 import { hasPIIAccess } from "@/lib/org";
 import { preferredName } from "@/lib/user-name";
 import PageHeader from "@/components/console/page-header";
+import type { Prisma } from "@/generated/prisma/client";
 import AdminProjectsClient from "./AdminProjectsClient";
+
+const pageSize = 200;
 
 export default async function AdminProjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ flagged?: string; status?: string; q?: string }>;
+  searchParams: Promise<{
+    flagged?: string;
+    status?: string;
+    q?: string;
+    page?: string;
+  }>;
 }) {
   const user = await requireAdminPage();
   const canViewPII = hasPIIAccess(user.role);
 
-  const { flagged } = await searchParams;
+  const { flagged, q: rawQuery, page } = await searchParams;
 
   const onlyFlagged = flagged === "1";
+  const query = rawQuery?.trim() ?? "";
+  const pageNumber = Math.max(1, Number.parseInt(page ?? "", 10) || 1);
 
-  const projects = await prisma.project.findMany({
-    where: onlyFlagged ? { flaggedAt: { not: null } } : undefined,
-    orderBy: { updatedAt: "desc" },
-    take: 200,
-    include: {
-      user: {
-        select: {
-          id: true,
-          ...(canViewPII ? { name: true } : { name: false }),
-          displayName: true,
-          email: true,
-          slackId: true,
-          flaggedProjects: { select: { id: true }, take: 1 },
+  const where: Prisma.ProjectWhereInput = {
+    ...(onlyFlagged ? { flaggedAt: { not: null } } : {}),
+    ...(query
+      ? {
+          OR: [
+            { title: { contains: query, mode: "insensitive" } },
+            { hackatimeProjects: { has: query } },
+            { user: { email: { contains: query, mode: "insensitive" } } },
+            { user: { displayName: { contains: query, mode: "insensitive" } } },
+            { user: { slackId: query } },
+          ],
+        }
+      : {}),
+  };
+
+  const [projects, totalCount] = await Promise.all([
+    prisma.project.findMany({
+      where,
+      orderBy: { updatedAt: "desc" },
+      skip: (pageNumber - 1) * pageSize,
+      take: pageSize,
+      include: {
+        user: {
+          select: {
+            id: true,
+            ...(canViewPII ? { name: true } : { name: false }),
+            displayName: true,
+            email: true,
+            slackId: true,
+            flaggedProjects: { select: { id: true }, take: 1 },
+          },
         },
-      },
-      submissions: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: {
-          id: true,
-          status: true,
-          createdAt: true,
-          ariPhase: true,
-          ariDecision: true,
-          ariSubmissionId: true,
-          ariSendError: true,
-          creditsAwarded: true,
-          hackatimeHours: true,
-          ariFraudVerdict: true,
-          ariFraudTrustScore: true,
+        submissions: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            ariPhase: true,
+            ariDecision: true,
+            ariSubmissionId: true,
+            ariSendError: true,
+            creditsAwarded: true,
+            hackatimeHours: true,
+            ariFraudVerdict: true,
+            ariFraudTrustScore: true,
+          },
         },
+        _count: { select: { journalEntries: true, submissions: true } },
       },
-      _count: { select: { journalEntries: true, submissions: true } },
-    },
-  });
+    }),
+    prisma.project.count({ where }),
+  ]);
 
   const rows = projects.map((p) => {
     const submission = p.submissions[0] ?? null;
@@ -123,9 +152,16 @@ export default async function AdminProjectsPage({
     <>
       <PageHeader
         title="Projects"
-        description={`${rows.length} project${rows.length === 1 ? "" : "s"}${onlyFlagged ? " (flagged only)" : ""} · ${flaggedCount} flagged overall.`}
+        description={`${totalCount} project${totalCount === 1 ? "" : "s"}${onlyFlagged ? " (flagged only)" : ""}${query ? ` matching "${query}"` : ""} · ${flaggedCount} flagged overall.`}
       />
-      <AdminProjectsClient projects={rows} initialFlaggedOnly={onlyFlagged} />
+      <AdminProjectsClient
+        projects={rows}
+        initialFlaggedOnly={onlyFlagged}
+        initialQuery={query}
+        pageNumber={pageNumber}
+        pageSize={pageSize}
+        totalCount={totalCount}
+      />
     </>
   );
 }

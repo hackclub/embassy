@@ -1,7 +1,10 @@
 "use client";
 
+// over 400 lines: the per-row admin controls share types and actions with the list; split when next touched.
+
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FlagIcon, RefreshCwIcon } from "lucide-react";
 import {
   flagProjectAction,
@@ -21,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import ProjectsPager, { projectsHref } from "./ProjectsPager";
 
 export type AdminProjectRow = {
   id: string;
@@ -246,11 +250,20 @@ function FraudReviewButton({ submissionId }: { submissionId: string }) {
 export default function AdminProjectsClient({
   projects,
   initialFlaggedOnly,
+  initialQuery,
+  pageNumber,
+  pageSize,
+  totalCount,
 }: {
   projects: AdminProjectRow[];
   initialFlaggedOnly: boolean;
+  initialQuery: string;
+  pageNumber: number;
+  pageSize: number;
+  totalCount: number;
 }) {
-  const [search, setSearch] = useState("");
+  const router = useRouter();
+  const [search, setSearch] = useState(initialQuery);
   const [flaggedOnly, setFlaggedOnly] = useState(initialFlaggedOnly);
   const [flaggedUserOnly, setFlaggedUserOnly] = useState(false);
   const [status, setStatus] = useState("");
@@ -275,23 +288,33 @@ export default function AdminProjectsClient({
     <Card>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search title, maker or Hackatime project…"
-            aria-label="Search projects"
+          <form
             className="min-w-56 flex-1"
-          />
+            onSubmit={(event) => {
+              event.preventDefault();
+              router.push(projectsHref({ flaggedOnly, query: search.trim(), pageNumber: 1 }));
+            }}
+          >
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search title, maker or Hackatime project (enter searches all)…"
+              aria-label="Search projects"
+            />
+          </form>
           <label className="flex items-center gap-2 text-sm font-medium">
             <input
               type="checkbox"
               checked={flaggedOnly}
-              onChange={(e) => {
-                setFlaggedOnly(e.target.checked);
-                const url = e.target.checked
-                  ? "/admin/projects?flagged=1"
-                  : "/admin/projects";
-                window.history.replaceState(null, "", url);
+              onChange={(event) => {
+                setFlaggedOnly(event.target.checked);
+                router.replace(
+                  projectsHref({
+                    flaggedOnly: event.target.checked,
+                    query: initialQuery,
+                    pageNumber: 1,
+                  }),
+                );
               }}
               className="size-4 accent-govuk-black"
             />
@@ -323,8 +346,18 @@ export default function AdminProjectsClient({
         </div>
 
         <p className="text-sm text-muted-foreground">
-          {filtered.length} of {projects.length} shown
+          {filtered.length} of {totalCount} shown
+          {totalCount > projects.length &&
+            ` · ${(pageNumber - 1) * pageSize + 1}–${(pageNumber - 1) * pageSize + projects.length} loaded`}
         </p>
+
+        <ProjectsPager
+          flaggedOnly={flaggedOnly}
+          query={initialQuery}
+          pageNumber={pageNumber}
+          pageSize={pageSize}
+          totalCount={totalCount}
+        />
 
         <ul className="grid gap-3" role="list">
           {filtered.map((p) => (
@@ -411,6 +444,14 @@ export default function AdminProjectsClient({
             No projects match these filters.
           </p>
         )}
+
+        <ProjectsPager
+          flaggedOnly={flaggedOnly}
+          query={initialQuery}
+          pageNumber={pageNumber}
+          pageSize={pageSize}
+          totalCount={totalCount}
+        />
       </CardContent>
     </Card>
   );
