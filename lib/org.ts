@@ -6,6 +6,7 @@ import { auditLog } from "./audit";
 import { isAuthBypassEnabled, bypassRole, isBypassUser, BYPASS_USER } from "./bypass";
 import { setSentryUserContext, captureAPIError } from "./sentry";
 import logger from "./logger";
+import { isSuperadminEmail } from "./superadmins";
 import { hash, verify } from "@node-rs/argon2";
 
 export type { Role, OrgRole };
@@ -78,19 +79,7 @@ export function hasRole(role: Role, minRole: Role): boolean {
   return ROLE_RANK[role] >= ROLE_RANK[minRole];
 }
 
-const SUPERADMIN_EMAILS = (process.env.SUPERADMIN_EMAILS ?? "")
-  .split(",")
-  .map((s) => s.trim().toLowerCase())
-  .filter(Boolean);
-
-export function superadminEmailList(): readonly string[] {
-  return SUPERADMIN_EMAILS;
-}
-
-export function isSuperadminEmail(email: string | null | undefined): boolean {
-  if (!email) return false;
-  return SUPERADMIN_EMAILS.includes(email.toLowerCase().trim());
-}
+export { isSuperadminEmail, superadminEmailList } from "./superadmins";
 
 function isLocalDeployment(): boolean {
   const configured = (process.env.AUTH_URL ?? "").trim();
@@ -156,7 +145,7 @@ async function getCurrentUserWithRoleImpl(): Promise<
   setSentryUserContext({ id: user.id, role });
 
   const email = user.email?.toLowerCase().trim();
-  if (email && SUPERADMIN_EMAILS.includes(email) && role === "PARTICIPANT") {
+  if (isSuperadminEmail(email) && role === "PARTICIPANT") {
     if (!superadminEscalationAudited.has(user.id)) {
       superadminEscalationAudited.add(user.id);
       logger.warn(

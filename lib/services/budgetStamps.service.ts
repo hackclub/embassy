@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { superadminEmailList } from "@/lib/org";
+import { superadminEmailList } from "@/lib/superadmins";
 import { creditsToCents } from "@/lib/budget";
 import { lowStock, summarizeStamps } from "@/lib/stampStats";
 

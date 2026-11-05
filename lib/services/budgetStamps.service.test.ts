@@ -1,8 +1,11 @@
 import { describe, expect, it, mock } from "bun:test";
 
 let staffEmails: string[] = [];
-const realOrg = await import("@/lib/org");
-mock.module("@/lib/org", () => ({ ...realOrg, superadminEmailList: () => staffEmails }));
+const realSuperadmins = await import("@/lib/superadmins");
+mock.module("@/lib/superadmins", () => ({
+  ...realSuperadmins,
+  superadminEmailList: () => staffEmails,
+}));
 
 const { participantWhere } = await import("./budgetStamps.service");
 

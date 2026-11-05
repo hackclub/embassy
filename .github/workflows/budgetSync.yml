@@ -37,6 +37,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           AUTH_URL: ${{ secrets.AUTH_URL }}
           HCB_ORG_SLUG: ${{ vars.HCB_ORG_SLUG }}
+          SUPERADMIN_EMAILS: ${{ secrets.SUPERADMIN_EMAILS }}
           FEATURE_UNIFIED: ${{ vars.FEATURE_UNIFIED }}
           UNIFIED_AIRTABLE_API_KEY: ${{ secrets.UNIFIED_AIRTABLE_API_KEY }}
           UNIFIED_AIRTABLE_BASE_ID: ${{ secrets.UNIFIED_AIRTABLE_BASE_ID }}
