@@ -150,7 +150,7 @@ const faqs: { question: string; answer: ReactNode }[] = [
   {
     question: "When does fulfillment happen?",
     answer:
-      "Fulfillment starts once HCB receives funds. After that, grants take about 1-2 days.",
+      "Fulfillment starts once HCB receives funds. After that, grants take about a week or so.",
   },
   {
     question: "Where can I see the HCB org?",
