@@ -8,7 +8,7 @@ import "driver.js/dist/driver.css";
 import home from "../content/home.json";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
-import { THEME_INIT_SCRIPT } from "@/components/theme/ThemeToggle";
+import ThemeInitScript from "@/components/theme/themeInitScript";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
@@ -149,7 +149,7 @@ export default async function RootLayout({
       className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, departureMono.variable, "font-sans", geist.variable)}
     >
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <ThemeInitScript nonce={nonce} />
       </head>
       <body className="min-h-full flex flex-col bg-govuk-white text-govuk-text">
         {children}
