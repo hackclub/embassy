@@ -94,3 +94,23 @@ export async function assertRosterShippingReady(
     `${names} ${noun} no tracked-time link on this project yet. Have the team link their Hackatime before submitting.`,
   );
 }
+
+// the project array is the owner's list; collaborators ship from their own claims
+export async function shipperHackatimeProjects(
+  db: Prisma.TransactionClient,
+  project: { id: string; hackatimeProjects: string[] },
+  userId: string,
+): Promise<string[]> {
+  const claims = await db.projectHackatimeClaim.findMany({
+    where: { projectId: project.id, userId },
+    select: { name: true },
+  });
+  let names = claims.map((claim) => claim.name);
+  if (names.length === 0) {
+    const ownerRow = await db.projectMember.count({
+      where: { projectId: project.id, userId, role: "OWNER" },
+    });
+    if (ownerRow > 0) names = project.hackatimeProjects;
+  }
+  return [...new Set(names.filter(Boolean))].sort();
+}

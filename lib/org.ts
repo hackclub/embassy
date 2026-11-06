@@ -136,9 +136,9 @@ async function getCurrentUserWithRoleImpl(): Promise<
 
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { role: true },
+    select: { role: true, bannedAt: true },
   });
-  if (!dbUser) return null;
+  if (!dbUser || dbUser.bannedAt) return null;
 
   let role = dbUser.role;
 

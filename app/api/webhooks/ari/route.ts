@@ -30,7 +30,7 @@ const APPROVED_WITHOUT_NOTE = "Shipped! Your project's been approved. Nice one."
 const CHANGES_WITHOUT_NOTE =
   "The reviewer asked for changes but didn't write down what. Fix whatever you want and send the project again, or ask us and we'll pass it on.";
 const REJECTED_WITHOUT_NOTE =
-  "Not approved: the reviewer didn't leave a note. You can change whatever you want and send it again, or ask us about it.";
+  "Not approved: the reviewer didn't leave a note, and this decision is final. Ask us if you think this is wrong.";
 
 const ariWebhookLog = createLogger({ component: "ari-webhook" });
 

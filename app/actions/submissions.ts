@@ -24,6 +24,7 @@ import {
 import {
   assertRosterShippingReady,
   ProjectMembershipError,
+  shipperHackatimeProjects,
 } from "@/lib/membership";
 import { isAriEnabled, sendSubmissionToAri } from "@/lib/ari";
 import { findDoubleDip } from "@/lib/double-dip";
@@ -152,6 +153,8 @@ export async function submitProjectAction(
       projectId: parsed.data.projectId,
     });
 
+  const shipperProjects = await shipperHackatimeProjects(prisma, project, user.id);
+
   const ariOn = isAriEnabled();
   const isProduction = process.env.NODE_ENV === "production";
 
@@ -159,7 +162,7 @@ export async function submitProjectAction(
     project.description ? null : "a description",
     project.githubUrl ? null : "a code (GitHub) URL",
     project.demoUrl ? null : "a demo URL",
-    project.hackatimeProjects.length > 0 ? null : "the Hackatime project link",
+    shipperProjects.length > 0 ? null : "your Hackatime project link",
     ariOn && isProduction && !project.thumbnailUrl ? "a thumbnail image" : null,
   ].filter(Boolean);
   if (missing.length > 0) {
@@ -195,9 +198,7 @@ export async function submitProjectAction(
         projectId: project.id,
       },
     );
-  const sourceProjects = [
-    ...new Set(project.hackatimeProjects.filter(Boolean)),
-  ].sort();
+  const sourceProjects = shipperProjects;
   const read = await readTrackedTime(
     linked.accessToken,
     sourceProjects,
@@ -305,9 +306,11 @@ export async function submitProjectAction(
           const currentUser = await withOp("findUser", () =>
             tx.user.findUnique({ where: { id: user.id } }),
           );
-          const currentProjects = [
-            ...new Set(current?.hackatimeProjects.filter(Boolean) ?? []),
-          ].sort();
+          const currentProjects = current
+            ? await withOp("findShipperProjects", () =>
+                shipperHackatimeProjects(tx, current, user.id),
+              )
+            : [];
           if (
             !current ||
             currentProjects.length !== sourceProjects.length ||

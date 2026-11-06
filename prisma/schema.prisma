@@ -134,6 +134,10 @@ model User {
 
   creditsBalance Int @default(0)
 
+  bannedAt     DateTime?
+  bannedReason String?
+  bannedById   String?
+
   // Relations
   streakFreezes    StreakFreeze[]
   userStamps       UserStamps?

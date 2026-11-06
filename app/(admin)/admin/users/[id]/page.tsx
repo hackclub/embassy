@@ -14,7 +14,9 @@ import {
 import Link from "next/link";
 import AdjustCreditsForm from "./AdjustCreditsForm";
 import RoleEditorForm from "./RoleEditorForm";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import BanUserForm from "./BanUserForm";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { avatarProxyUrl, resolveAvatarSource } from "@/lib/avatar";
 import {
   Card,
   CardContent,
@@ -61,6 +63,9 @@ export default async function AdminUserDetailPage({
       role: true,
       slackId: true,
       hcaId: true,
+      image: true,
+      bannedAt: true,
+      bannedReason: true,
       createdAt: true,
       orgs: { include: { org: { select: { name: true, slug: true, id: true } } } },
       organizerYSWSes: {
@@ -124,6 +129,15 @@ export default async function AdminUserDetailPage({
     .join("")
     .toUpperCase();
 
+  const avatarSource = resolveAvatarSource({
+    image: targetUser.image,
+    slackId: targetUser.slackId,
+  });
+  const avatarUrl =
+    avatarSource && targetUser.slackId
+      ? avatarProxyUrl(targetUser.slackId, avatarSource)
+      : null;
+
   const [balance, transactions] = await Promise.all([
     getBalance(id),
     getTransactionHistory(id, 10),
@@ -144,6 +158,7 @@ export default async function AdminUserDetailPage({
     <>
       <div className="mb-6 flex items-center gap-4">
         <Avatar className="size-12">
+          {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
           <AvatarFallback className="bg-govuk-grey-1 text-govuk-black">
             {initials}
           </AvatarFallback>
@@ -182,6 +197,19 @@ export default async function AdminUserDetailPage({
                     />
                   </dd>
                 </div>
+                {targetUser.bannedAt ? (
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Ban
+                    </dt>
+                    <dd className="mt-1 text-sm">
+                      <span className="font-medium text-destructive">
+                        Banned {dateLabel(targetUser.bannedAt)}
+                      </span>
+                      {targetUser.bannedReason ? `: ${targetUser.bannedReason}` : null}
+                    </dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     Global role
@@ -540,6 +568,24 @@ export default async function AdminUserDetailPage({
               <AdjustCreditsForm userId={id} balance={balance} />
             </CardContent>
           </Card>
+          {hasRole(user.role, "SUPERADMIN") && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{targetUser.bannedAt ? "Ban" : "Ban user"}</CardTitle>
+                <CardDescription>
+                  Superadmin only. Every change is written to the audit log.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <BanUserForm
+                  userId={targetUser.id}
+                  isBanned={targetUser.bannedAt !== null}
+                  bannedReason={targetUser.bannedReason}
+                  isSelf={targetUser.id === user.id}
+                />
+              </CardContent>
+            </Card>
+          )}
           {hasRole(user.role, "SUPERADMIN") && targetUser.email && (
             <Card>
               <CardHeader>

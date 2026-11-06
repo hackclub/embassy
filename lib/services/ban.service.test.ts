@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it, mock } from "bun:test";
+
+type Row = Record<string, unknown>;
+
+const targetRow = mock<() => Promise<Row | null>>(async () => null);
+const calls: string[] = [];
+const record = (name: string, result: unknown = {}) =>
+  mock(async (args?: unknown) => {
+    calls.push(`${name}:${JSON.stringify(args ?? null)}`);
+    return result;
+  });
+
+const transaction = {
+  user: { findUnique: targetRow, update: record("user.update") },
+  shopOrder: {
+    findMany: record("shopOrder.findMany", [
+      { id: "s1", itemId: "i1", quantity: 2 },
+    ]),
+    update: record("shopOrder.update"),
+  },
+  shopItem: { updateMany: record("shopItem.updateMany") },
+  passportOrder: { updateMany: record("passportOrder.updateMany", { count: 1 }) },
+  project: { updateMany: record("project.updateMany", { count: 3 }) },
+  mcpToken: { updateMany: record("mcpToken.updateMany") },
+  mcpOAuthRefreshToken: { updateMany: record("mcpOAuthRefreshToken.updateMany") },
+  session: { deleteMany: record("session.deleteMany") },
+  submission: { findMany: record("submission.findMany", []) },
+};
+
+mock.module("@/lib/prisma", () => ({
+  prisma: {
+    $transaction: (callback: (value: typeof transaction) => unknown) => callback(transaction)
+  }
+}));
+mock.module("@/lib/audit", () => ({ auditLog: record("audit") }));
+mock.module("@/lib/submission-accounting", () => ({
+  lockSubmissionUser: record("lock"),
+}));
+const adjust = record("adjustCredits", 0);
+mock.module("@/lib/services/credits.service", () => ({ adjustCredits: adjust }));
+
+const { banUser, BanError } = await import("./ban.service");
+
+const baseTarget = {
+  id: "u2",
+  email: "maker@example.com",
+  role: "PARTICIPANT",
+  bannedAt: null,
+  creditsBalance: 40,
+};
+
+beforeEach(() => {
+  calls.length = 0;
+  targetRow.mockImplementation(async () => ({ ...baseTarget }));
+});
+
+describe("banUser", () => {
+  it("refuses to ban yourself", async () => {
+    await expect(
+      banUser({ actor: { id: "u2" }, targetId: "u2", reason: "fraud" }),
+    ).rejects.toBeInstanceOf(BanError);
+  });
+
+  it("requires a reason", async () => {
+    await expect(
+      banUser({ actor: { id: "u1" }, targetId: "u2", reason: "  " }),
+    ).rejects.toBeInstanceOf(BanError);
+  });
+
+  it("refuses superadmins and already banned users", async () => {
+    targetRow.mockImplementation(async () => ({ ...baseTarget, role: "SUPERADMIN" }));
+    await expect(
+      banUser({ actor: { id: "u1" }, targetId: "u2", reason: "fraud" }),
+    ).rejects.toBeInstanceOf(BanError);
+
+    targetRow.mockImplementation(async () => ({ ...baseTarget, bannedAt: new Date() }));
+    await expect(
+      banUser({ actor: { id: "u1" }, targetId: "u2", reason: "fraud" }),
+    ).rejects.toBeInstanceOf(BanError);
+  });
+
+  it("revokes everything and reports counts", async () => {
+    const summary = await banUser({
+      actor: { id: "u1" },
+      targetId: "u2",
+      reason: "fraud",
+    });
+    expect(summary).toMatchObject({
+      creditsRevoked: 40,
+      shopOrdersCancelled: 1,
+      passportOrdersCancelled: 1,
+      projectsFlagged: 3,
+    });
+    expect(adjust).toHaveBeenCalledTimes(1);
+    expect(calls.some((call) => call.startsWith("shopItem.updateMany"))).toBe(true);
+    expect(calls.some((call) => call.startsWith("mcpToken.updateMany"))).toBe(true);
+    expect(calls.some((call) => call.startsWith("session.deleteMany"))).toBe(true);
+    expect(calls.some((call) => call.startsWith("audit"))).toBe(true);
+  });
+});

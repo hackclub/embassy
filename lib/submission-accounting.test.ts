@@ -111,6 +111,14 @@ function client() {
           .reduce((sum, p) => sum + (p.members ?? []).length, 0),
     },
     projectHackatimeClaim: {
+      findMany: async ({ where }: Row) =>
+        claims
+          .filter((c) => matches(c, where))
+          .flatMap((c) =>
+            (projects.find((p) => p.id === c.projectId)?.hackatimeProjects ?? []).map(
+              (name: string) => ({ name }),
+            ),
+          ),
       count: async ({ where }: Row) =>
         claims.filter((c) => matches(c, where)).length,
     },

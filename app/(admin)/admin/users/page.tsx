@@ -34,7 +34,7 @@ export default async function AdminUsersPage() {
       role: u.role,
       slackId: u.slackId,
       hcaId: u.hcaId,
-      avatarUrl: source ? avatarProxyUrl(u.id, source) : null,
+      avatarUrl: source && u.slackId ? avatarProxyUrl(u.slackId, source) : null,
       createdAt: u.createdAt.toISOString(),
       _count: u._count,
     };

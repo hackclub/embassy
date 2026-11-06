@@ -51,6 +51,12 @@ export async function addCredits(
   tx: TxClient = prisma
 ): Promise<number> {
   if (input.amount <= 0) throw new Error("amount must be +ve");
+  const holder = await tx.user.findUnique({
+    where: { id: input.userId },
+    select: { bannedAt: true, creditsBalance: true },
+  });
+  // ari webhooks and settlement still land after a ban; skip so they do not retry forever
+  if (holder?.bannedAt) return holder.creditsBalance;
   await tx.creditTransaction.create({
     data: {
       userId: input.userId,

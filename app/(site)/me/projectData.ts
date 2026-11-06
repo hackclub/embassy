@@ -80,7 +80,7 @@ export function toProjectCardData(
     slackId: m.user.slackId,
     displayName: "a member",
     avatarUrl: m.user.slackId
-      ? avatarProxyUrl(m.userId, slackAvatarUrl(m.user.slackId) ?? "")
+      ? avatarProxyUrl(m.user.slackId, slackAvatarUrl(m.user.slackId) ?? "")
       : null,
     claimNames: namesByUser.get(m.userId) ?? [],
     hours: null as number | null,

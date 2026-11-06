@@ -89,6 +89,19 @@ export async function assertSubmissionCanBeCreated(
   projectId: string,
   source: AccountingSource,
 ) {
+  const finalRejection = await tx.submission.findFirst({
+    where: {
+      projectId,
+      status: "REJECTED",
+      ariDecision: "rejected",
+      creditsAwarded: null,
+    },
+    select: { id: true },
+  });
+  if (finalRejection)
+    throw new SubmissionAccountingError(
+      "Ari rejected this project, so it cannot be sent again. Only projects with changes requested can be reshipped.",
+    );
   // one submission per member per project; teammates ship the same project independently
   const existing = await tx.submission.findFirst({
     where: {

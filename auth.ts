@@ -455,6 +455,28 @@ const authResult = NextAuth({
   // debug surfaces provider errors; production keeps them out of responses.
   debug: process.env.NODE_ENV !== "production",
   callbacks: {
+    async signIn({ user }) {
+      // fail open on lookup errors, like the jwt callback
+      try {
+        const identifiers = [
+          ...(user.id ? [{ id: user.id }] : []),
+          ...(user.email ? [{ email: user.email }] : []),
+        ];
+        const row = identifiers.length
+          ? await prisma.user.findFirst({
+              where: { OR: identifiers, bannedAt: { not: null } },
+              select: { id: true },
+            })
+          : null;
+        if (row) return false;
+      } catch (error) {
+        authLogger.error(
+          { err: error instanceof Error ? error.message : String(error) },
+          "ban_lookup_failed",
+        );
+      }
+      return true;
+    },
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
@@ -468,8 +490,12 @@ const authResult = NextAuth({
         try {
           const row = await prisma.user.findUnique({
             where: { id: token.id as string },
-            select: { discoverySource: true },
+            select: { discoverySource: true, bannedAt: true },
           });
+          if (row?.bannedAt) {
+            authLogger.warn({ userId: token.id }, "rejected_banned_user");
+            return null;
+          }
           token.discoverySource = row?.discoverySource ?? null;
         } catch (e) {
           authLogger.error(
