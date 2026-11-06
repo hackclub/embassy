@@ -8,4 +8,4 @@ Embassy is about building things and collecting memories along the way. make coo
 
 <br>
 
-Embassy is built by [@cloudglides](https://github.com/cloudglides) and [@JosTheDude](https://github.com/JosTheDude), with support from [Hack Club](https://hackclub.com), a global nonprofit connecting high schoolers through coding clubs.
+Embassy is built by [@cloudglides](https://github.com/cloudglides), [@JosTheDude](https://github.com/JosTheDude), [@DragonSenseiGuy](https://github.com/DragonSenseiGuy) and [@nxrmqlly](https://github.com/nxrmqlly), with support from [Hack Club](https://hackclub.com), a global nonprofit connecting high schoolers through coding clubs.
