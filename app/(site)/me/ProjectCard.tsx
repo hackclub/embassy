@@ -18,7 +18,6 @@ import {
 import { SubmitError } from "./SubmitError";
 import CollaboratorsPanel from "./CollaboratorsPanel";
 import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
-import { isFinalRejection } from "@/lib/submission-status";
 import { onProjectEditRequest } from "./editIntent";
 import { onProjectJournalRequest } from "./journalIntent";
 
@@ -190,8 +189,7 @@ export default function ProjectCard({
 
   const submitted =
     project.submissionStatus === "SUBMITTED" ||
-    project.submissionStatus === "ACCEPTED" ||
-    isFinalRejection(project.submissionStatus ?? "", project.ariDecision);
+    project.submissionStatus === "ACCEPTED";
   const fraudReview = project.submissionStatus === "FRAUD_REVIEW";
 
   const outcome = outcomeFor(project);

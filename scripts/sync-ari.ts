@@ -159,7 +159,7 @@ for (const s of open) {
               reviewReason:
                 status.decision === "changes"
                   ? "The reviewer asked for changes. Fix whatever you want and send the project again, or ask us and we'll pass it on."
-                  : "Not approved: Ari rejected this project, so it cannot be sent again. Ask us if you think this is wrong.",
+                  : "Not approved. You can change whatever you want and send it again, or ask us about it.",
               ariDecision: status.decision,
               ariPhase: status.phase,
               ariLastSyncAt: new Date(),

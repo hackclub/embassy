@@ -1,5 +1,4 @@
 import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
-import { isFinalRejection } from "@/lib/submission-status";
 
 export type Notice =
   | {
@@ -96,23 +95,13 @@ export function outcomeClassFor(
 
 export type NoticeAction = "edit" | "none" | "retry";
 
-export function actionFor(
-  submissionStatus: SubmissionStatus | null,
-  ariDecision: string | null = null,
-): NoticeAction {
-  if (isFinalRejection(submissionStatus ?? "", ariDecision)) return "none";
+export function actionFor(submissionStatus: SubmissionStatus | null): NoticeAction {
   if (submissionStatus === "REJECTED") return "edit";
   if (submissionStatus === "ACCEPTED") return "none";
   return "none";
 }
 
-export function nextStepFor(
-  submissionStatus: SubmissionStatus | null,
-  ariDecision: string | null = null,
-): string {
-  if (isFinalRejection(submissionStatus ?? "", ariDecision)) {
-    return "This decision is final, so the project cannot be sent again. If you think this is wrong, reply to us.";
-  }
+export function nextStepFor(submissionStatus: SubmissionStatus | null): string {
   if (submissionStatus === "ACCEPTED") {
     return "Your hours are credited, so you can spend them in the shop. You do not need to do anything.";
   }
@@ -128,7 +117,7 @@ export function nextStepFor(
 export function collectNotices(project: NoticeProject): Notice[] {
   const notices: Notice[] = [];
   const outcome = outcomeFor(project);
-  const action = actionFor(project.submissionStatus, project.ariDecision);
+  const action = actionFor(project.submissionStatus);
 
   if (project.unifiedError && project.submissionStatus === "ACCEPTED") {
     notices.push({
@@ -157,7 +146,7 @@ export function collectNotices(project: NoticeProject): Notice[] {
         : "The reviewers replied to this project.",
       detail: note,
       action,
-      nextStep: nextStepFor(project.submissionStatus, project.ariDecision),
+      nextStep: nextStepFor(project.submissionStatus),
       retry: false,
     });
   }

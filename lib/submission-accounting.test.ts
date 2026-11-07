@@ -419,6 +419,12 @@ describe("submission accounting (isolated)", () => {
     expect(result?.error).toBe("This project is already under review.");
     expect(submissions).toHaveLength(1);
   });
+  test("a project ari rejected can be resubmitted", async () => {
+    seed({ status: "REJECTED", projectId: "p1", ariDecision: "rejected" });
+    const result = await submit("p1");
+    expect(result?.error).toBeUndefined();
+    expect(submissions).toHaveLength(2);
+  });
   test("pending limit is checked while holding the user lock", async () => {
     await Promise.all(projects.map((p) => submit(p.id)));
     expect(submissions).toHaveLength(5);

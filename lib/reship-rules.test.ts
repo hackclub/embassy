@@ -1,21 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { isFinalRejection } from "@/lib/submission-status";
 import { shipperHackatimeProjects } from "@/lib/membership";
 import type { Prisma } from "@/generated/prisma/client";
 import { actionFor } from "../app/(site)/me/noticeModel";
 
 describe("reship rules", () => {
-  it("only a final ari rejection blocks reshipping", () => {
-    expect(isFinalRejection("REJECTED", "rejected")).toBe(true);
-    expect(isFinalRejection("REJECTED", "changes")).toBe(false);
-    expect(isFinalRejection("REJECTED", null)).toBe(false);
-    expect(isFinalRejection("SUBMITTED", "rejected")).toBe(false);
-  });
-
-  it("offers the edit action for changes requested but not for rejected", () => {
-    expect(actionFor("REJECTED", "changes")).toBe("edit");
-    expect(actionFor("REJECTED", null)).toBe("edit");
-    expect(actionFor("REJECTED", "rejected")).toBe("none");
+  it("offers the edit action for any rejection, including a final ari rejection", () => {
+    expect(actionFor("REJECTED")).toBe("edit");
+    expect(actionFor("ACCEPTED")).toBe("none");
   });
 });
 
