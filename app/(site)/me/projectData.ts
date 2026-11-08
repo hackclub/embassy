@@ -29,15 +29,6 @@ export type ProjectRow = {
       slackId: string | null;
     };
   }[];
-  journalEntries: {
-    id: string;
-    userId: string;
-    title: string;
-    content: string;
-    entryDate: Date;
-    capturedSeconds: number | null;
-    imageUrls: string[];
-  }[];
   submissions: {
     status: SubmissionStatus;
     reviewReason: string | null;
@@ -102,14 +93,6 @@ export function toProjectCardData(
     creditsAwarded: latest?.creditsAwarded ?? null,
     ariDecision: latest?.ariDecision ?? null,
     unifiedError: latest?.unifiedError ?? null,
-    journalClosed: p.submissions.some((s) => s.status === "ACCEPTED"),
-    journalEntries: p.journalEntries.map((e) => ({
-      id: e.id,
-      title: e.title,
-      content: e.content,
-      entryDate: e.entryDate.toISOString(),
-      imageUrls: e.imageUrls,
-    })),
     members,
     viewerHours: null,
     teamHours: null,

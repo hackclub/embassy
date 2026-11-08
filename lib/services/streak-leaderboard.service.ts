@@ -7,7 +7,6 @@ import {
 } from "@/lib/daily-streak";
 import {
   querySecondsByUserDay,
-  journaledDayKeysByUser,
   dayKeysBetween,
 } from "@/lib/hackatime-days";
 import { LEADERBOARD_TOP_N, YSWS_START_DATE } from "@/lib/constants";
@@ -52,8 +51,6 @@ export type StreakLeaderboardEntry = StreakSummary & {
 
 export type StreakScoreRow = StreakSummary & { userId: string };
 
-const NO_JOURNALED_DAYS = new Set<string>();
-
 // a maker is on the board only while their streak is live: the last
 // qualifying UTC day must be today or yesterday, else a full day has
 // passed without an hour and the streak is broken.
@@ -61,7 +58,6 @@ export function activeStreakScores(
   byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
   now: Date,
   threshold: number = STREAK_DAY_SECONDS,
-  journaledDays?: ReadonlyMap<string, ReadonlySet<string>>,
   frozenByUser?: ReadonlyMap<string, ReadonlySet<string>>,
 ): StreakScoreRow[] {
   const todayKey = dayKeyUTC(now);
@@ -71,9 +67,6 @@ export function activeStreakScores(
         secondsByDay,
         todayKey,
         threshold,
-        journaledDays
-          ? (journaledDays.get(userId) ?? NO_JOURNALED_DAYS)
-          : undefined,
         frozenByUser?.get(userId),
       );
       return row.current > 0 ? [{ userId, ...row }] : [];
@@ -133,7 +126,6 @@ async function loadScoredBoard(
   threshold: number,
 ): Promise<{
   byUser: Map<string, Map<string, number>>;
-  journaledDays: Map<string, Set<string>>;
   frozenByUser: Map<string, Set<string>>;
   ranked: Array<StreakScoreRow & { rank: number }>;
 }> {
@@ -141,21 +133,17 @@ async function loadScoredBoard(
   if (byUser.size === 0) {
     return {
       byUser,
-      journaledDays: new Map(),
       frozenByUser: new Map(),
       ranked: [],
     };
   }
 
   const userIds = [...byUser.keys()];
-  const [journaledDays, frozenByUser] = await Promise.all([
-    journaledDayKeysByUser(userIds),
-    freezeDaysByUser(userIds),
-  ]);
+  const frozenByUser = await freezeDaysByUser(userIds);
   const ranked = assignStreakRanks(
-    activeStreakScores(byUser, now, threshold, journaledDays, frozenByUser),
+    activeStreakScores(byUser, now, threshold, frozenByUser),
   );
-  return { byUser, journaledDays, frozenByUser, ranked };
+  return { byUser, frozenByUser, ranked };
 }
 
 async function resolveLeaderboardEntries(
@@ -218,7 +206,7 @@ export async function getStreakLeaderboardSnapshot(
   const take = options.take ?? LEADERBOARD_TOP_N;
   const threshold = options.threshold ?? STREAK_DAY_SECONDS;
 
-  const { byUser, journaledDays, frozenByUser, ranked } = await loadScoredBoard(
+  const { byUser, frozenByUser, ranked } = await loadScoredBoard(
     now,
     threshold,
   );
@@ -230,7 +218,6 @@ export async function getStreakLeaderboardSnapshot(
       secondsByDay,
       todayKey,
       threshold,
-      journaledDays.get(userId) ?? NO_JOURNALED_DAYS,
       frozenByUser.get(userId),
     ),
     rank: rankByUser.get(userId) ?? null,

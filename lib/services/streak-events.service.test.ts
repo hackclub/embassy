@@ -8,7 +8,6 @@ import type {
 import { runStreakEvents } from "./streak-events.service";
 
 const HOUR = STREAK_DAY_SECONDS;
-const DAY = "2026-10-23";
 const NOW = new Date("2026-10-23T12:00:00.000Z");
 const NOW_LATE = new Date("2026-10-23T19:00:00.000Z");
 
@@ -51,7 +50,6 @@ type FakeDeps = StreakEventsDeps & {
 
 let users: StreakUserSnapshot[];
 let byUser: Map<string, Map<string, number>>;
-let journaled: Map<string, Set<string>>;
 let postShouldFail = false;
 let fake: FakeDeps;
 
@@ -67,7 +65,6 @@ function makeFakeDeps(): FakeDeps {
     reminderRows: reminders,
     loadUsers: async () => users,
     loadSeconds: async () => byUser,
-    loadJournaled: async () => journaled,
     loadCelebrated: async (day) =>
       new Set(
         rows
@@ -138,7 +135,6 @@ beforeEach(() => {
   process.env.SLACK_BOT_TOKEN = "test-token";
   users = [];
   byUser = new Map();
-  journaled = new Map();
   postShouldFail = false;
   fake = makeFakeDeps();
 });
@@ -149,10 +145,6 @@ describe("runStreakEvents", () => {
     byUser = new Map([
       ["u1", days({ 0: HOUR, 1: HOUR, 2: HOUR })],
       ["u2", days({ 1: HOUR, 2: HOUR })],
-    ]);
-    journaled = new Map([
-      ["u1", new Set(["2026-10-21", "2026-10-22", "2026-10-23"])],
-      ["u2", new Set(["2026-10-22"])],
     ]);
 
     const first = await run({ now: NOW, utcHour: 18, channelId: "C123" });
@@ -171,7 +163,6 @@ describe("runStreakEvents", () => {
   test("retries a failed celebration on a later run", async () => {
     users = snapshots("u1");
     byUser = new Map([["u1", days({ 0: HOUR })]]);
-    journaled = new Map([["u1", new Set([DAY])]]);
 
     postShouldFail = true;
     const first = await run({ now: NOW, utcHour: 18, channelId: "C123" });
@@ -195,11 +186,6 @@ describe("runStreakEvents", () => {
       ["u1", days({ 0: HOUR, 1: HOUR, 2: HOUR })],
       ["u2", days({ 1: HOUR, 2: HOUR })],
       ["u3", days({ 1: HOUR, 2: HOUR })],
-    ]);
-    journaled = new Map([
-      ["u1", new Set(["2026-10-21", "2026-10-22", "2026-10-23"])],
-      ["u2", new Set(["2026-10-21", "2026-10-22"])],
-      ["u3", new Set(["2026-10-21", "2026-10-22"])],
     ]);
 
     const early = await run({ now: NOW, utcHour: 18, channelId: "C123" });
@@ -238,7 +224,6 @@ describe("runStreakEvents", () => {
     try {
       users = snapshots("u1");
       byUser = new Map([["u1", days({ 1: HOUR })]]);
-      journaled = new Map([["u1", new Set(["2026-10-22"])]]);
 
       await expect(
         run({ now: NOW_LATE, utcHour: 18, channelId: "C123" }),
@@ -255,7 +240,6 @@ describe("runStreakEvents", () => {
   test("caps the number of channel posts per run", async () => {
     users = snapshots("u1", "u2", "u3");
     byUser = new Map(["u1", "u2", "u3"].map((id) => [id, days({ 0: HOUR })]));
-    journaled = new Map(["u1", "u2", "u3"].map((id) => [id, new Set([DAY])]));
 
     const result = await run({
       now: NOW,

@@ -5,7 +5,6 @@ import {
   fetchClaimedDaySecondsCached,
   getLinkedAccount,
 } from "@/lib/hackatime";
-import { hasJournalDay } from "@/lib/hackatime-days";
 import { prisma } from "@/lib/prisma";
 import { createLogger } from "@/lib/logger";
 
@@ -30,7 +29,6 @@ export async function GET() {
     if (!linked) {
       return NextResponse.json({
         doneSeconds: 0,
-        journaledToday: false,
         hasClaims: false,
       });
     }
@@ -38,17 +36,18 @@ export async function GET() {
     const now = new Date();
     const dayKey = dayKeyUTC(now);
     const names = claims.map((claim) => claim.name);
-    const [doneSeconds, journaledToday] = await Promise.all([
-      fetchClaimedDaySecondsCached(linked.accessToken, user.id, names, dayKey),
-      hasJournalDay(user.id, dayKey),
-    ]);
+    const doneSeconds = await fetchClaimedDaySecondsCached(
+      linked.accessToken,
+      user.id,
+      names,
+      dayKey,
+    );
     if (doneSeconds === null) {
       return NextResponse.json({ error: "Unavailable" }, { status: 503 });
     }
 
     return NextResponse.json({
       doneSeconds,
-      journaledToday,
       hasClaims: names.length > 0,
     });
   } catch (error) {

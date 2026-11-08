@@ -40,7 +40,6 @@ type AudienceQueryRow = {
   slackId: string | null;
   createdAt: Date;
   projectCount: number;
-  journalCount: number;
   shipped: boolean;
   rejected: boolean;
   lastActivityAt: Date;
@@ -52,11 +51,9 @@ const AUDIENCE_SQL = `
     u."slackId",
     u."createdAt",
     (SELECT count(*)::int FROM "Project" p WHERE p."userId" = u.id) AS "projectCount",
-    (SELECT count(*)::int FROM "JournalEntry" j WHERE j."userId" = u.id) AS "journalCount",
     EXISTS(SELECT 1 FROM "Submission" s WHERE s."userId" = u.id AND s.status = 'ACCEPTED') AS shipped,
     EXISTS(SELECT 1 FROM "Submission" s WHERE s."userId" = u.id AND s.status = 'REJECTED') AS rejected,
     COALESCE(GREATEST(
-      (SELECT max(j."createdAt") FROM "JournalEntry" j WHERE j."userId" = u.id),
       (SELECT max(p."createdAt") FROM "Project" p WHERE p."userId" = u.id),
       (SELECT max(s."createdAt") FROM "Submission" s WHERE s."userId" = u.id)
     ), u."createdAt") AS "lastActivityAt"
@@ -74,7 +71,6 @@ export async function loadAudienceRows(): Promise<AudienceRow[]> {
     slackId: row.slackId,
     createdAt: row.createdAt,
     projectCount: row.projectCount,
-    journalCount: row.journalCount,
     shipped: row.shipped,
     rejected: row.rejected,
     lastActivityAt: row.lastActivityAt,
@@ -168,7 +164,6 @@ export type SegmentSample = {
   id: string;
   name: string;
   projectTitle: string | null;
-  journalCount: number;
   daysSinceSignup: number;
 };
 
@@ -232,7 +227,6 @@ export async function audienceView(options?: { fresh?: boolean }): Promise<Audie
       id: first.id,
       name,
       projectTitle: projectTitleByUser.get(first.id) ?? null,
-      journalCount: first.journalCount,
       daysSinceSignup: daysBetween(first.createdAt, new Date()),
     };
   }
@@ -246,7 +240,6 @@ export async function audienceView(options?: { fresh?: boolean }): Promise<Audie
         ? user.displayName?.trim() || user.name?.split(/\s+/)[0] || "this user"
         : "this user",
       projectTitle: projectTitleByUser.get(everyone.id) ?? null,
-      journalCount: everyone.journalCount,
       daysSinceSignup: daysBetween(everyone.createdAt, new Date()),
     };
   }
@@ -316,7 +309,6 @@ type RecipientContext = {
   name: string;
   projectTitle: string | null;
   projectCount: number;
-  journalCount: number;
   daysSinceSignup: number;
 };
 
@@ -334,19 +326,18 @@ async function loadRecipientContext(userId: string): Promise<RecipientContext | 
       },
     }),
     prisma.$queryRawUnsafe<
-      Array<{ projectTitle: string | null; projectCount: number; journalCount: number }>
+      Array<{ projectTitle: string | null; projectCount: number }>
     >(
       `
       SELECT
         (SELECT p.title FROM "Project" p WHERE p."userId" = $1 ORDER BY p."createdAt" DESC LIMIT 1) AS "projectTitle",
-        (SELECT count(*)::int FROM "Project" p WHERE p."userId" = $1) AS "projectCount",
-        (SELECT count(*)::int FROM "JournalEntry" j WHERE j."userId" = $1) AS "journalCount"
+        (SELECT count(*)::int FROM "Project" p WHERE p."userId" = $1) AS "projectCount"
       `,
       userId,
     ),
   ]);
   if (!user) return null;
-  const row = stats[0] ?? { projectTitle: null, projectCount: 0, journalCount: 0 };
+  const row = stats[0] ?? { projectTitle: null, projectCount: 0 };
   return {
     slackId: user.slackId,
     slackDmConsent: user.slackDmConsent,
@@ -355,7 +346,6 @@ async function loadRecipientContext(userId: string): Promise<RecipientContext | 
       user.displayName?.trim() || user.name?.split(/\s+/)[0] || "friend",
     projectTitle: row.projectTitle,
     projectCount: row.projectCount,
-    journalCount: row.journalCount,
     daysSinceSignup: daysBetween(user.createdAt, new Date()),
   };
 }
@@ -529,7 +519,6 @@ export async function drainCampaignDeliveriesBatch(maxRows = 30): Promise<DrainC
       name: user.name,
       projectTitle: user.projectTitle,
       projectCount: user.projectCount,
-      journalCount: user.journalCount,
       daysSinceSignup: user.daysSinceSignup,
     };
     const message = renderCampaignMessage(campaign.message, context);

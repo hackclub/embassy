@@ -8,7 +8,6 @@ import "./streakCard.css";
 
 type StreakPollTick = {
   doneSeconds: number;
-  journaledToday: boolean;
   hasClaims: boolean;
 };
 
@@ -33,7 +32,6 @@ export default function StreakBarCard({
 }) {
   const [tick, setTick] = useState<StreakPollTick>({
     doneSeconds: initial.doneSeconds,
-    journaledToday: initial.journaledToday,
     hasClaims: initial.hasClaims,
   });
   const [remindersEnabled, setRemindersEnabled] = useState(
@@ -85,7 +83,6 @@ export default function StreakBarCard({
         setStale(false);
         setTick({
           doneSeconds: body.doneSeconds,
-          journaledToday: Boolean(body.journaledToday),
           hasClaims: Boolean(body.hasClaims),
         });
         schedule(pollIntervalMs);
@@ -220,9 +217,6 @@ export default function StreakBarCard({
           <p className="streak-card__note" data-tone="alert">
             add your hackatime projects to a project so your time counts
           </p>
-        )}
-        {tick.hasClaims && !tick.journaledToday && (
-          <p className="streak-card__note">journal today to keep the streak</p>
         )}
         {nudgeNote && (
           <p role="status" className="streak-card__note">

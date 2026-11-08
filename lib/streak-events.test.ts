@@ -40,34 +40,22 @@ describe("reminderDue", () => {
 });
 
 describe("celebrationCandidates", () => {
-  test("celebrates a fully qualified, journaled day with the right streak", () => {
+  test("celebrates a fully qualified day with the right streak", () => {
     const byUser = new Map([["u1", days({ 0: HOUR, 1: HOUR, 2: HOUR })]]);
-    const journaled = new Map([
-      ["u1", new Set(["2026-10-21", "2026-10-22", "2026-10-23"])],
-    ]);
     expect(
-      celebrationCandidates(snapshots("u1"), byUser, journaled, DAY, new Set()),
+      celebrationCandidates(snapshots("u1"), byUser, DAY, new Set()),
     ).toEqual([{ userId: "u1", slackId: "U1", streak: 3, longest: 3 }]);
-  });
-
-  test("waits for the journal entry before celebrating", () => {
-    const byUser = new Map([["u1", days({ 0: HOUR })]]);
-    expect(
-      celebrationCandidates(snapshots("u1"), byUser, new Map(), DAY, new Set()),
-    ).toEqual([]);
   });
 
   test("skips short days, already celebrated users and low streaks", () => {
     const short = new Map([["u1", days({ 0: HOUR / 2 })]]);
-    const journaled = new Map([["u1", new Set([DAY])]]);
     expect(
-      celebrationCandidates(snapshots("u1"), short, journaled, DAY, new Set()),
+      celebrationCandidates(snapshots("u1"), short, DAY, new Set()),
     ).toEqual([]);
     expect(
       celebrationCandidates(
         snapshots("u1"),
         short,
-        journaled,
         DAY,
         new Set(["u1"]),
       ),
@@ -77,14 +65,13 @@ describe("celebrationCandidates", () => {
       celebrationCandidates(
         snapshots("u1"),
         full,
-        journaled,
         DAY,
         new Set(),
         2,
       ),
     ).toEqual([]);
     expect(
-      celebrationCandidates(snapshots("u1"), full, journaled, DAY, new Set(), 1)
+      celebrationCandidates(snapshots("u1"), full, DAY, new Set(), 1)
         .length,
     ).toBe(1);
   });
@@ -93,9 +80,8 @@ describe("celebrationCandidates", () => {
 describe("reminderCandidates", () => {
   test("nudges enabled users who consented and have not qualified", () => {
     const byUser = new Map([["u1", days({ 1: HOUR, 2: HOUR })]]);
-    const journaled = new Map([["u1", new Set(["2026-10-21", "2026-10-22"])]]);
     expect(
-      reminderCandidates(snapshots("u1"), byUser, journaled, DAY, new Set()),
+      reminderCandidates(snapshots("u1"), byUser, DAY, new Set()),
     ).toEqual([{ userId: "u1", slackId: "U1", streak: 2 }]);
   });
 
@@ -109,13 +95,12 @@ describe("reminderCandidates", () => {
       user.id === "waiting" ? { ...user, remindersEnabled: false } : user,
     );
     expect(
-      reminderCandidates(optedOut, byUser, new Map(), DAY, new Set()),
+      reminderCandidates(optedOut, byUser, DAY, new Set()),
     ).toEqual([]);
     expect(
       reminderCandidates(
         everyone.map((user) => ({ ...user, consentAllowed: false })),
         byUser,
-        new Map(),
         DAY,
         new Set(),
       ),
@@ -124,7 +109,6 @@ describe("reminderCandidates", () => {
       reminderCandidates(
         everyone.map((user) => ({ ...user, unreachable: true })),
         byUser,
-        new Map(),
         DAY,
         new Set(),
       ),
@@ -133,13 +117,12 @@ describe("reminderCandidates", () => {
       reminderCandidates(
         everyone,
         byUser,
-        new Map(),
         DAY,
         new Set(["waiting"]),
       ),
     ).toEqual([]);
     expect(
-      reminderCandidates(everyone, byUser, new Map(), DAY, new Set()),
+      reminderCandidates(everyone, byUser, DAY, new Set()),
     ).toEqual([{ userId: "waiting", slackId: "WAITING", streak: 0 }]);
   });
 });
@@ -171,7 +154,7 @@ describe("message builders", () => {
 
   test("reminders name the day at stake and link the dashboard", () => {
     expect(buildReminderText(4, "https://embassy.example")).toBe(
-      "⏰ keep your 4-day streak alive: log 1h across your claimed Hackatime projects and add a journal entry before midnight UTC. https://embassy.example/me",
+      "⏰ keep your 4-day streak alive: log 1h across your claimed Hackatime projects before midnight UTC. https://embassy.example/me",
     );
     expect(buildReminderText(0, "https://embassy.example")).toContain(
       "start day one of your streak today",

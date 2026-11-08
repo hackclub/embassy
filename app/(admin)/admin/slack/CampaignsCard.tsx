@@ -23,7 +23,6 @@ export type SegmentView = {
     id: string;
     name: string;
     projectTitle: string | null;
-    journalCount: number;
     daysSinceSignup: number;
   } | null;
 };

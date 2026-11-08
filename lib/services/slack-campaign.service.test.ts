@@ -172,7 +172,7 @@ beforeEach(() => {
       id: "c1",
       name: "Nudge",
       message: "Hey {name}, keep shipping!",
-      segment: "JOURNALING_NO_SHIP",
+      segment: "PROJECT_NO_JOURNAL",
       status: "DRAFT",
       cancelRequestedAt: null,
       startedAt: null,
@@ -184,7 +184,7 @@ beforeEach(() => {
   nextSendError = null;
   cancelOnSecondCampaignLookup = false;
   cancelLookupCount = 0;
-  statRow = { projectTitle: "Rocket", projectCount: 1, journalCount: 2 };
+  statRow = { projectTitle: "Rocket", projectCount: 1 };
   usersById = {
     u1: {
       slackId: "U1",
@@ -227,8 +227,8 @@ afterAll(() => {
 describe("queueCampaign", () => {
   it("queues only the segment's members and activates the campaign", async () => {
     audienceRows = [
-      { id: "u1", slackId: "U1", createdAt: new Date(), projectCount: 1, journalCount: 2, shipped: false, rejected: false, lastActivityAt: new Date() },
-      { id: "u3", slackId: "U3", createdAt: new Date(), projectCount: 1, journalCount: 0, shipped: false, rejected: false, lastActivityAt: new Date() },
+      { id: "u1", slackId: "U1", createdAt: new Date(), projectCount: 1, shipped: false, rejected: false, lastActivityAt: new Date() },
+      { id: "u3", slackId: "U3", createdAt: new Date(), projectCount: 0, shipped: false, rejected: false, lastActivityAt: new Date() },
     ];
     const result = await queueCampaign("c1");
     expect(result.error).toBeUndefined();
@@ -253,8 +253,8 @@ describe("queueCampaign", () => {
   it("queues every segment member for the ALL audience", async () => {
     campaigns[0]!.segment = "ALL";
     audienceRows = [
-      { id: "u1", slackId: "U1", createdAt: new Date(), projectCount: 1, journalCount: 2, shipped: false, rejected: false, lastActivityAt: new Date() },
-      { id: "u3", slackId: "U3", createdAt: new Date(), projectCount: 1, journalCount: 0, shipped: false, rejected: false, lastActivityAt: new Date() },
+      { id: "u1", slackId: "U1", createdAt: new Date(), projectCount: 1, shipped: false, rejected: false, lastActivityAt: new Date() },
+      { id: "u3", slackId: "U3", createdAt: new Date(), projectCount: 1, shipped: false, rejected: false, lastActivityAt: new Date() },
     ];
     const result = await queueCampaign("c1");
     expect(result.error).toBeUndefined();

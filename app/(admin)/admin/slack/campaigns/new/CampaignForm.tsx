@@ -35,7 +35,6 @@ export type SegmentOption = {
     id: string;
     name: string;
     projectTitle: string | null;
-    journalCount: number;
     daysSinceSignup: number;
   } | null;
 };
@@ -72,7 +71,6 @@ export default function CampaignForm({
       name: sample?.name ?? "Sam",
       projectTitle: sample?.projectTitle ?? "your project",
       projectCount: sample ? 1 : 2,
-      journalCount: sample?.journalCount ?? 0,
       daysSinceSignup: sample?.daysSinceSignup ?? 3,
     }),
     [sample],
@@ -190,7 +188,7 @@ export default function CampaignForm({
                 id="campaign-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="e.g. Day 3 nudge — journal your project"
+                placeholder="e.g. Day 3 nudge — ship your project"
                 maxLength={120}
               />
             </div>
@@ -223,7 +221,7 @@ export default function CampaignForm({
                   onClick={() =>
                     setMessage(
                       "Hey {name}, we'd love to see more of your project on here. " +
-                        "Journal about {projectTitle} today and keep the streak going!",
+                        "Put an hour into {projectTitle} today and keep the streak going!",
                     )
                   }
                 >
@@ -257,9 +255,6 @@ export default function CampaignForm({
                 Sample member: <strong>{sample.name}</strong>
                 {sample.projectTitle
                   ? ` · most recent project "${sample.projectTitle}"`
-                  : ""}
-                {sample.journalCount > 0
-                  ? ` · ${sample.journalCount} journal${sample.journalCount === 1 ? "" : "s"}`
                   : ""}
                 {sample.daysSinceSignup > 0
                   ? ` · ${sample.daysSinceSignup} days in`

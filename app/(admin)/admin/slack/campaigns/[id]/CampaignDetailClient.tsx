@@ -49,7 +49,6 @@ const previewContext = {
   name: "Sam",
   projectTitle: "your project",
   projectCount: 1,
-  journalCount: 0,
   daysSinceSignup: 3,
 };
 

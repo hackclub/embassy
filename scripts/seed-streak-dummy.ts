@@ -33,7 +33,6 @@ async function main() {
       const day = dayKeyUTC(new Date(now.getTime() - i * 24 * 60 * 60 * 1000));
       const seconds = STREAK_DAY_SECONDS; // 1 hour = 3600 seconds
 
-      // 1. Add HackatimeDay entry
       const existingHd = await prisma.hackatimeDay.findFirst({
         where: { userId, day },
       });
@@ -51,27 +50,6 @@ async function main() {
         console.log(`  Added hackatime ${day} - ${seconds}s`);
       } else {
         console.log(`  hackatime ${day} already exists`);
-      }
-
-      // 2. Add JournalEntry for the same day (so it qualifies for streaks)
-      const existingJe = await prisma.journalEntry.findFirst({
-        where: { userId, entryDate: new Date(day + "T00:00:00.000Z") },
-      });
-
-      if (!existingJe) {
-        await prisma.journalEntry.create({
-          data: {
-            userId,
-            title: "Dummy streak entry",
-            content: "Dummy content for streak testing",
-            entryDate: new Date(day + "T00:00:00.000Z"),
-            capturedSeconds: seconds,
-            projectId: null,
-          },
-        });
-        console.log(`  Added journal ${day}`);
-      } else {
-        console.log(`  journal ${day} already exists`);
       }
     }
   }

@@ -75,7 +75,7 @@ export default async function RafflePage() {
     <div className="space-y-6">
       <PageHeader
         title="Streak raffle"
-        description={`One ticket per active streak day (${STREAK_DAY_SECONDS / 3600}h or more across linked Hackatime projects, plus a journal entry for that day). A draw stores an unpublished draft, verify the winner's Hackatime days below, then publish to show them on the leaderboard.`}
+        description={`One ticket per active streak day (${STREAK_DAY_SECONDS / 3600}h or more across linked Hackatime projects). A draw stores an unpublished draft, verify the winner's Hackatime days below, then publish to show them on the leaderboard.`}
       />
 
       <Card>

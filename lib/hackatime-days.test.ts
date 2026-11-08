@@ -15,7 +15,6 @@ let hours: Map<string, number | null>;
 let rows: DayRow[];
 let users: UserRow[];
 let claims: { userId: string; name: string }[];
-let journalEntries: { userId: string; entryDate: Date }[];
 let fetchCalls: string[];
 let lastClaimNames: string[] | null;
 let lastQuery: { text: string; params: unknown[] } | null;
@@ -81,27 +80,6 @@ class FakePool {
       ];
       return { rows: names.map((name) => ({ name })) };
     }
-    if (text.includes('FROM "JournalEntry"')) {
-      if (text.includes("ANY")) {
-        const [userIds] = params as [string[]];
-        return {
-          rows: journalEntries
-            .filter((entry) => userIds.includes(entry.userId))
-            .map((entry) => ({ userId: entry.userId, entryDate: entry.entryDate })),
-        };
-      }
-      const [userId, start, end] = params as [string, string, string];
-      return {
-        rows: journalEntries
-          .filter(
-            (entry) =>
-              entry.userId === userId &&
-              entry.entryDate.toISOString() >= start &&
-              entry.entryDate.toISOString() < end,
-          )
-          .map(() => ({ found: 1 })),
-      };
-    }
     throw new Error(`unexpected sql: ${text}`);
   }
 
@@ -123,8 +101,6 @@ mock.module("@/lib/hackatime", () => ({
 
 const {
   dayKeysBetween,
-  hasJournalDay,
-  journaledDayKeysByUser,
   querySecondsByUserDay,
   syncHackatimeDays,
   syncUserHackatimeDays,
@@ -138,7 +114,6 @@ beforeEach(() => {
   rows = [];
   users = [{ id: "u1", hackatimeUid: "123" }];
   claims = [{ userId: "u1", name: "hub" }];
-  journalEntries = [];
   fetchCalls = [];
   lastClaimNames = null;
   lastQuery = null;
@@ -314,38 +289,5 @@ describe("querySecondsByUserDay", () => {
     const byUser = await querySecondsByUserDay("2026-10-20");
     expect(byUser.has("u1")).toBe(true);
     expect(byUser.has("u2")).toBe(false);
-  });
-});
-
-describe("journaledDayKeysByUser", () => {
-  test("maps entry dates to UTC day keys per user", async () => {
-    journalEntries = [
-      { userId: "u1", entryDate: new Date("2026-10-20T23:59:00.000Z") },
-      { userId: "u1", entryDate: new Date("2026-10-21T00:01:00.000Z") },
-      { userId: "u2", entryDate: new Date("2026-10-21T12:00:00.000Z") },
-    ];
-    const byUser = await journaledDayKeysByUser(["u1", "u2"]);
-    expect(byUser.get("u1")).toEqual(new Set(["2026-10-20", "2026-10-21"]));
-    expect(byUser.get("u2")).toEqual(new Set(["2026-10-21"]));
-    expect(lastQuery?.text).toContain('FROM "JournalEntry"');
-  });
-
-  test("rules out a user with no journal entries once a map is requested", async () => {
-    journalEntries = [{ userId: "u1", entryDate: new Date("2026-10-21T00:00:00.000Z") }];
-    const byUser = await journaledDayKeysByUser(["u1", "u2"]);
-    expect(byUser.get("u1")?.size).toBe(1);
-    expect(byUser.has("u2")).toBe(false);
-  });
-});
-
-describe("hasJournalDay", () => {
-  test("answers true only for a journal entry inside the day window", async () => {
-    journalEntries = [
-      { userId: "u1", entryDate: new Date("2026-10-20T23:59:59.000Z") },
-      { userId: "u1", entryDate: new Date("2026-10-21T00:00:00.000Z") },
-    ];
-    expect(await hasJournalDay("u1", "2026-10-20")).toBe(true);
-    expect(await hasJournalDay("u1", "2026-10-21")).toBe(true);
-    expect(await hasJournalDay("u1", "2026-10-22")).toBe(false);
   });
 });

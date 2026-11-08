@@ -32,18 +32,6 @@ mock.module("@/lib/hackatime", () => ({
   }),
 }));
 
-function entry(capturedSeconds: number | null, userId = "u1") {
-  return {
-    id: `e_${capturedSeconds}_${userId}`,
-    userId,
-    title: "t",
-    content: "c",
-    entryDate: new Date("2026-10-11T00:00:00Z"),
-    capturedSeconds,
-    imageUrls: [],
-  };
-}
-
 function row(overrides: Partial<ProjectRow> = {}): ProjectRow {
   return {
     id: "p1",
@@ -56,7 +44,6 @@ function row(overrides: Partial<ProjectRow> = {}): ProjectRow {
     thumbnailUrl: null,
     track: "software",
     unclaimedSeconds: 0,
-    journalEntries: [],
     submissions: [],
     ...overrides,
   };
@@ -65,15 +52,13 @@ function row(overrides: Partial<ProjectRow> = {}): ProjectRow {
 describe("card hours before the Hackatime sync", () => {
   test("unsubmitted projects wait for the live read", () => {
     const data = toProjectCardData(
-      row({ journalEntries: [entry(3600), entry(1800), entry(null)] }),
+      row(),
     );
     expect(data.hackatimeHours).toBeNull();
   });
 
-  test("journal claims never stand in for live tracked time", () => {
-    const data = toProjectCardData(
-      row({ journalEntries: [entry(3600)], unclaimedSeconds: 1800 }),
-    );
+  test("unclaimed seconds never stand in for live tracked time", () => {
+    const data = toProjectCardData(row({ unclaimedSeconds: 1800 }));
     expect(data.hackatimeHours).toBeNull();
   });
 
@@ -85,7 +70,6 @@ describe("card hours before the Hackatime sync", () => {
   test("a submitted project keeps the value recorded at submit time", () => {
     const data = toProjectCardData(
       row({
-        journalEntries: [entry(7200)],
         submissions: [
           {
             status: "SUBMITTED",

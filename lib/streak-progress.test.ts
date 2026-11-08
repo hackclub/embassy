@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 import {
-  journalPrompt,
   streakDayView,
   streakDaysLabel,
 } from "./streak-progress";
@@ -83,20 +82,7 @@ describe("streak days label", () => {
   });
 });
 
-describe("journal prompt", () => {
-  it("asks for a journal entry once the hour is met", () => {
-    expect(journalPrompt(hour, false)).toBe("You've logged 1h today.");
-    expect(journalPrompt(hour + 92 * 60, false)).toBe(
-      "You've logged 2h 32m today.",
-    );
-  });
-
-  it("stays quiet below the hour, after journalling, and when hackatime failed", () => {
-    expect(journalPrompt(hour - 1, false)).toBeNull();
-    expect(journalPrompt(hour, true)).toBeNull();
-    expect(journalPrompt(null, false)).toBeNull();
-  });
-
+describe("streak remaining label", () => {
   it("labels the time remaining to the goal", () => {
     const now = new Date("2026-03-15T12:00:00Z");
     expect(streakDayView(20 * 60, now).remainingLabel).toBe("40m");

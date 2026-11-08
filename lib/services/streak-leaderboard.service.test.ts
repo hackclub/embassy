@@ -43,7 +43,6 @@ describe("active streak scores", () => {
       byUser,
       NOW,
       STREAK_DAY_SECONDS,
-      undefined,
       frozenByUser,
     );
     expect(rows.map((row) => [row.userId, row.current])).toEqual([
@@ -54,24 +53,6 @@ describe("active streak scores", () => {
   it("keeps a maker while today is still in progress", () => {
     const byUser = new Map([["today-pending", days({ 1: HOUR, 2: HOUR })]]);
     expect(ids(byUser)).toEqual(["today-pending"]);
-  });
-
-  it("drops a maker whose days were not journaled", () => {
-    const byUser = new Map([
-      ["journaled", days({ 0: HOUR, 1: HOUR })],
-      ["no-journal", days({ 0: HOUR, 1: HOUR })],
-    ]);
-    const journaled = new Map<string, Set<string>>([
-      ["journaled", new Set(recentDayKeys(NOW, 40).slice(0, 2))],
-    ]);
-    const ranked = activeStreakScores(
-      byUser,
-      NOW,
-      STREAK_DAY_SECONDS,
-      journaled,
-    );
-    expect(ranked.map((row) => row.userId)).toEqual(["journaled"]);
-    expect(ranked[0]?.current).toBe(2);
   });
 
   it("sorts by current, longest, totalDays, then totalSeconds", () => {

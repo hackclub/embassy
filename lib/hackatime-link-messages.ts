@@ -10,7 +10,7 @@ export type HackatimeBanner = {
 export const HACKATIME_LINK_BANNERS: Record<string, HackatimeBanner> = {
   linked: {
     title: "Hackatime linked",
-    text: "Your Hackatime account is connected. Link it to a project, then write build log entries to claim the time you worked on it.",
+    text: "Your Hackatime account is connected. Link it to a project so the time you work on it counts.",
     variant: "success",
   },
   denied: {

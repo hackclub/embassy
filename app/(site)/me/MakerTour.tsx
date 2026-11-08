@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { driver, type Driver } from "driver.js";
 import { buildTourSteps, TOUR_DONE_FLAG } from "./tourSteps";
-import { requestProjectJournal } from "./journalIntent";
 import { onShipDemoTorn } from "./shipDemoIntent";
 
 type Bars =
@@ -30,35 +29,29 @@ export function spotlightBars(
 
 const PAD = 8;
 
-function actionSatisfied(index: number, projectCount: number, journalCount: number): boolean {
-  if (index === 0) return projectCount > 0;
-  if (index === 1) return journalCount > 0;
-  return true;
+function actionSatisfied(index: number, projectCount: number): boolean {
+  return index !== 0 || projectCount > 0;
 }
 
 export default function MakerTour({
   projectCount,
-  journalCount,
-  firstProjectId,
   autoStart,
   forceStart = false,
 }: {
   projectCount: number;
-  journalCount: number;
-  firstProjectId: string | null;
   autoStart: boolean;
   forceStart?: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
   const driverRef = useRef<Driver | null>(null);
-  const countsRef = useRef({ projectCount, journalCount, firstProjectId });
+  const countsRef = useRef({ projectCount });
   const advancedRef = useRef<string | null>(null);
   const [bars, setBars] = useState<Bars>({ kind: "hidden" });
 
   useEffect(() => {
-    countsRef.current = { projectCount, journalCount, firstProjectId };
-  }, [projectCount, journalCount, firstProjectId]);
+    countsRef.current = { projectCount };
+  }, [projectCount]);
 
   const finish = useCallback(() => {
     try {
@@ -117,8 +110,7 @@ export default function MakerTour({
 
   const start = useCallback(() => {
     if (driverRef.current || typeof window === "undefined") return;
-    const { projectCount: projects, journalCount: journals } = countsRef.current;
-    const firstOpen = projects > 0 ? (journals > 0 ? 2 : 1) : 0;
+    const firstOpen = countsRef.current.projectCount > 0 ? 1 : 0;
     const tour = driver({
       showProgress: true,
       animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -139,7 +131,7 @@ export default function MakerTour({
         if (typeof document !== "undefined") {
           const tour = driverRef.current;
           const index = tour?.getActiveIndex() ?? -1;
-          if (index === 2) {
+          if (index === 1) {
             document.body.dataset.tourShipDemo = "yes";
           } else {
             delete document.body.dataset.tourShipDemo;
@@ -149,9 +141,7 @@ export default function MakerTour({
       },
       onNextClick: () => {
         const index = tour.getActiveIndex() ?? -1;
-        const { projectCount: projects, journalCount: journals, firstProjectId: first } =
-          countsRef.current;
-        if (actionSatisfied(index, projects, journals)) {
+        if (actionSatisfied(index, countsRef.current.projectCount)) {
           tour.moveNext();
           return;
         }
@@ -159,8 +149,6 @@ export default function MakerTour({
           const next = new URLSearchParams(params.toString());
           next.set("ship", "1");
           router.push(`/me?${next.toString()}`);
-        } else if (index === 1 && first) {
-          requestProjectJournal(first);
         }
       },
       onCloseClick: () => finish(),
@@ -185,12 +173,12 @@ export default function MakerTour({
     const tour = driverRef.current;
     if (!tour || !tour.isActive()) return;
     const index = tour.getActiveIndex() ?? -1;
-    const key = `${index}:${projectCount}:${journalCount}`;
-    if (index >= 0 && index <= 1 && actionSatisfied(index, projectCount, journalCount) && advancedRef.current !== key) {
+    const key = `${index}:${projectCount}`;
+    if (index === 0 && actionSatisfied(index, projectCount) && advancedRef.current !== key) {
       advancedRef.current = key;
       tour.moveNext();
     }
-  }, [projectCount, journalCount]);
+  }, [projectCount]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(paintBars);
@@ -200,7 +188,7 @@ export default function MakerTour({
     observer.observe(document.body, { childList: true, subtree: true, attributes: true });
     const stopShipDemo = onShipDemoTorn(() => {
       const tour = driverRef.current;
-      if (tour?.isActive() && (tour.getActiveIndex() ?? -1) === 2) tour.moveNext();
+      if (tour?.isActive() && (tour.getActiveIndex() ?? -1) === 1) tour.moveNext();
     });
     return () => {
       cancelAnimationFrame(frame);

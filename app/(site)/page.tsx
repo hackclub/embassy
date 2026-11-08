@@ -111,17 +111,9 @@ const faqs: { question: string; answer: ReactNode }[] = [
       'Decimal hours are converted to minutes, so 4.4h = 4h 24m. Reviewers may round tracked time, e.g. "4h counted (4.3h tracked)".',
   },
   {
-    question: "How often should I journal?",
-    answer: "There's no limit, but aim for an entry every 2-3 hours.",
-  },
-  {
     question: "What kind of project can I ship?",
     answer:
       "Software or hardware, any theme. It should be more than a basic project: add unique features and show effort, and include a proper README and schema. Special events can have a required theme, like the Halloween challenge.",
-  },
-  {
-    question: "Can I journal a hardware project instead of lapping it?",
-    answer: "No. Hardware can only be lapsed.",
   },
   {
     question: "When does Embassy end?",
@@ -130,7 +122,7 @@ const faqs: { question: string; answer: ReactNode }[] = [
   {
     question: "Can I move my project over from other ysws?",
     answer:
-      "Yes. Make a new project in Embassy, write the journals again, and don't submit it in that ysws. If you already submitted, ask that ysws team and get it rejected, unless it's already approved.",
+      "Yes. Make a new project in Embassy and don't submit it in that ysws. If you already submitted, ask that ysws team and get it rejected, unless it's already approved.",
   },
   {
     question: "How long do reviews take?",

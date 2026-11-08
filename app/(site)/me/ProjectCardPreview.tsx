@@ -85,7 +85,7 @@ export default function ProjectCardPreview({ draft }: { draft: ProjectDraft }) {
           )}
         </div>
         <div className="boarding-links">
-          <span className="boarding-label">Open build log</span>
+          <span className="boarding-label">Edit</span>
           {draft.demoUrl && <span>Demo</span>}
         </div>
         <Barcode seed={`${title}${draft.githubUrl ?? ""}`} />

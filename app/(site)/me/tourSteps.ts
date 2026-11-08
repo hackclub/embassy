@@ -2,14 +2,13 @@ export const TOUR_DONE_FLAG = "embassy-tour-done";
 
 export const TOUR_SELECTORS = {
   newProject: '[data-tour="new-project"]',
-  openJournal: '[data-tour="open-journal"]',
   ticketStub: '[data-tour="ticket-stub"]',
 };
 
 export type TourStep = {
   element?: string;
   popover: { title: string; description: string };
-  requireAction?: "project" | "journal";
+  requireAction?: "project";
   waitForElement?: number;
 };
 
@@ -22,15 +21,6 @@ export function buildTourSteps(): TourStep[] {
         description: "Describe what you are building and link the exact Hackatime project name, so your hours can be verified. Create it to move on.",
       },
       requireAction: "project",
-      waitForElement: 5000,
-    },
-    {
-      element: TOUR_SELECTORS.openJournal,
-      popover: {
-        title: "Write your first build log",
-        description: "Each entry captures the tracked time since your last one and adds it to your devlog. Write one to move on.",
-      },
-      requireAction: "journal",
       waitForElement: 5000,
     },
     {
@@ -50,7 +40,7 @@ export function buildTourSteps(): TourStep[] {
     {
       popover: {
         title: "You are set",
-        description: "That is the whole loop: project, build log, ship. The tour is over.",
+        description: "That is the whole loop: build a project, then ship it. The tour is over.",
       },
     },
   ];

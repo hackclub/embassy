@@ -56,18 +56,6 @@ export default async function MeHome({
         hackatimeClaims: {
           select: { userId: true, name: true },
         },
-        journalEntries: {
-          orderBy: { entryDate: "desc" },
-          select: {
-            id: true,
-            userId: true,
-            title: true,
-            content: true,
-            entryDate: true,
-            capturedSeconds: true,
-            imageUrls: true,
-          },
-        },
         submissions: {
           orderBy: { createdAt: "desc" },
           take: 1,
@@ -85,10 +73,6 @@ export default async function MeHome({
     }),
   ]);
   const projectCount = projects.length;
-  const journalCount = projects.reduce(
-    (sum, p) => sum + p.journalEntries.length,
-    0,
-  );
 
   const cardData = projects.map((p) => toProjectCardData(p, user.id));
   const [withGithub, withTrackedHours] = await Promise.all([
@@ -148,9 +132,7 @@ export default async function MeHome({
       {process.env.NEXT_PUBLIC_MAKER_TOUR === "true" && (
         <MakerTour
           projectCount={projectCount}
-          journalCount={journalCount}
-          firstProjectId={projects[0]?.id ?? null}
-          autoStart={projectCount === 0 || journalCount === 0}
+          autoStart={projectCount === 0}
           forceStart={tour === "1"}
         />
       )}

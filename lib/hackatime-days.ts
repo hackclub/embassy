@@ -164,40 +164,6 @@ export async function syncHackatimeDays(
   return { users: users?.length ?? 0, fetched, failed, skipped };
 }
 
-export async function journaledDayKeysByUser(
-  userIds: readonly string[],
-): Promise<Map<string, Set<string>>> {
-  const out = new Map<string, Set<string>>();
-  if (userIds.length === 0) return out;
-  const rows = await query<{ userId: string; entryDate: Date }[]>(
-    `SELECT "userId", "entryDate" FROM "JournalEntry" WHERE "userId" = ANY($1::text[])`,
-    [userIds],
-  );
-  for (const row of rows) {
-    if (!Number.isFinite(row.entryDate.getTime())) continue;
-    let days = out.get(row.userId);
-    if (!days) {
-      days = new Set();
-      out.set(row.userId, days);
-    }
-    days.add(dayKeyUTC(row.entryDate));
-  }
-  return out;
-}
-
-export async function hasJournalDay(
-  userId: string,
-  dayKey: string,
-): Promise<boolean> {
-  const dayStart = new Date(`${dayKey}T00:00:00.000Z`);
-  const dayEnd = new Date(dayStart.getTime() + 86400000);
-  const rows = await query<{ found: number }[]>(
-    `SELECT 1 AS found FROM "JournalEntry" WHERE "userId" = $1 AND "entryDate" >= $2 AND "entryDate" < $3 LIMIT 1`,
-    [userId, dayStart.toISOString(), dayEnd.toISOString()],
-  );
-  return rows.length > 0;
-}
-
 export async function queryUserSecondsByDay(
   userId: string,
   since: string = YSWS_START_DATE,

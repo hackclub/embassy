@@ -37,17 +37,10 @@ describe("day keys", () => {
 });
 
 describe("qualifying days", () => {
-  it("needs a full hour of journalled time", () => {
+  it("needs a full hour of tracked time", () => {
     expect(qualifyingDays(days({ 0: HOUR - 1 })).size).toBe(0);
     expect(qualifyingDays(days({ 0: HOUR })).size).toBe(1);
     expect(qualifyingDays(days({ 0: HOUR + 1 })).size).toBe(1);
-  });
-
-  it("requires a journal entry when journaled days are given", () => {
-    const dayKeys = days({ 0: HOUR, 1: HOUR });
-    const journaled = new Set(recentDayKeys(NOW, 40).slice(0, 1));
-    expect(qualifyingDays(dayKeys, HOUR, journaled).size).toBe(1);
-    expect(qualifyingDays(dayKeys, HOUR, new Set()).size).toBe(0);
   });
 
   it("never counts a day whose total is unknown or negative", () => {
@@ -66,7 +59,7 @@ describe("current streak", () => {
     ).toBe(3);
   });
 
-  it("survives a day that hasn't been journalled yet", () => {
+  it("survives today before it qualifies", () => {
     expect(
       currentStreak(qualifyingDays(days({ 1: HOUR, 2: HOUR })), TODAY),
     ).toBe(2);
@@ -144,14 +137,5 @@ describe("summary", () => {
       totalDays: 0,
       totalSeconds: 0,
     });
-  });
-
-  it("counts only journaled days towards the streak", () => {
-    const clocked = days({ 0: HOUR, 1: HOUR, 2: HOUR });
-    const journaled = new Set(recentDayKeys(NOW, 40).slice(0, 2));
-    const s = summariseStreak(clocked, TODAY, HOUR, journaled);
-    expect(s.current).toBe(2);
-    expect(s.longest).toBe(2);
-    expect(s.totalDays).toBe(2);
   });
 });

@@ -67,7 +67,6 @@ export default async function AdminSlackPage() {
       ALL: 0,
       NEVER_STARTED: 0,
       PROJECT_NO_JOURNAL: 0,
-      JOURNALING_NO_SHIP: 0,
       SHIPPED: 0,
       REJECTED: 0,
       LAPSED: 0,

@@ -7,7 +7,6 @@ import {
   recentDayKeys,
 } from "@/lib/daily-streak";
 import {
-  journaledDayKeysByUser,
   querySecondsByUserDay,
   queryUserSecondsByDay,
 } from "@/lib/hackatime-days";
@@ -97,15 +96,8 @@ export async function ensureFreeFreeze(
     });
     if (existing) return false;
 
-    const [secondsByDay, journaled] = await Promise.all([
-      queryUserSecondsByDay(userId),
-      journaledDayKeysByUser([userId]),
-    ]);
-    const qualifying = qualifyingDays(
-      secondsByDay,
-      STREAK_DAY_SECONDS,
-      journaled.get(userId) ?? new Set<string>(),
-    );
+    const secondsByDay = await queryUserSecondsByDay(userId);
+    const qualifying = qualifyingDays(secondsByDay, STREAK_DAY_SECONDS);
     if (!deservesFreeFreeze(qualifying, missedDay)) return false;
 
     await prisma.streakFreeze.create({
@@ -136,8 +128,7 @@ export async function applyFreeFreezes(
     if (byUser.size === 0) return 0;
 
     const userIds = [...byUser.keys()];
-    const [journaled, frozen, usedFree] = await Promise.all([
-      journaledDayKeysByUser(userIds),
+    const [frozen, usedFree] = await Promise.all([
       prisma.streakFreeze.findMany({
         where: { userId: { in: userIds }, day: missedDay },
         select: { userId: true },
@@ -153,7 +144,6 @@ export async function applyFreeFreezes(
       const qualifying = qualifyingDays(
         byUser.get(userId) ?? new Map<string, number>(),
         STREAK_DAY_SECONDS,
-        journaled.get(userId) ?? new Set<string>(),
       );
       return deservesFreeFreeze(qualifying, missedDay);
     });

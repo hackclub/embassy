@@ -17,7 +17,6 @@ function row(overrides: Partial<AudienceRow>): AudienceRow {
     slackId: "U1",
     createdAt: now,
     projectCount: 0,
-    journalCount: 0,
     shipped: false,
     rejected: false,
     lastActivityAt: now,
@@ -32,7 +31,7 @@ function daysAgo(days: number): Date {
 describe("classifyUser", () => {
   it("ships to SHIPPED before anything else", () => {
     expect(
-      classifyUser(row({ shipped: true, rejected: true, projectCount: 3, journalCount: 9 })),
+      classifyUser(row({ shipped: true, rejected: true, projectCount: 3 })),
     ).toBe("SHIPPED");
   });
 
@@ -51,18 +50,11 @@ describe("classifyUser", () => {
     expect(classifyUser(row({ createdAt: daysAgo(2), lastActivityAt: daysAgo(2) }))).toBe("NEVER_STARTED");
   });
 
-  it("sorts project makers without journals into PROJECT_NO_JOURNAL", () => {
+  it("sorts unshipped project makers into PROJECT_NO_JOURNAL", () => {
     const result = classifyUser(
-      row({ projectCount: 1, journalCount: 0, createdAt: daysAgo(5), lastActivityAt: daysAgo(3) }),
+      row({ projectCount: 1, createdAt: daysAgo(5), lastActivityAt: daysAgo(3) }),
     );
     expect(result).toBe("PROJECT_NO_JOURNAL");
-  });
-
-  it("sorts journaling makers into JOURNALING_NO_SHIP", () => {
-    const result = classifyUser(
-      row({ projectCount: 1, journalCount: 3, createdAt: daysAgo(5), lastActivityAt: daysAgo(1) }),
-    );
-    expect(result).toBe("JOURNALING_NO_SHIP");
   });
 
   it("does not call an inactive-with-project user LAPSED when recent work exists", () => {
@@ -78,7 +70,7 @@ describe("audienceBySegment", () => {
     const rows = [
       row({ id: "a", shipped: true }),
       row({ id: "b", rejected: true }),
-      row({ id: "c", projectCount: 1, journalCount: 2 }),
+      row({ id: "c", projectCount: 1 }),
       row({ id: "d", projectCount: 1 }),
       row({ id: "e" }),
       row({ id: "f", createdAt: daysAgo(45), lastActivityAt: daysAgo(40) }),
@@ -88,8 +80,7 @@ describe("audienceBySegment", () => {
     expect(total).toBe(rows.length);
     expect(grouped.SHIPPED.map((r) => r.id)).toEqual(["a"]);
     expect(grouped.REJECTED.map((r) => r.id)).toEqual(["b"]);
-    expect(grouped.JOURNALING_NO_SHIP.map((r) => r.id)).toEqual(["c"]);
-    expect(grouped.PROJECT_NO_JOURNAL.map((r) => r.id)).toEqual(["d"]);
+    expect(grouped.PROJECT_NO_JOURNAL.map((r) => r.id)).toEqual(["c", "d"]);
     expect(grouped.NEVER_STARTED.map((r) => r.id)).toEqual(["e"]);
     expect(grouped.LAPSED.map((r) => r.id)).toEqual(["f"]);
   });
@@ -120,18 +111,16 @@ describe("renderCampaignMessage", () => {
     name: "Alex <b>",
     projectTitle: "Emoji City & more",
     projectCount: 2,
-    journalCount: 5,
     daysSinceSignup: 12,
   };
 
   it("replaces every known variable", () => {
     const rendered = renderCampaignMessage(
-      "Hey {name}, {projectTitle} is {projectCount} projects in with {journalCount} journals after {daysSinceSignup} days.",
+      "Hey {name}, {projectTitle} is {projectCount} projects in after {daysSinceSignup} days.",
       context,
     );
     expect(rendered).toContain("Hey Alex");
     expect(rendered).toContain("2 projects");
-    expect(rendered).toContain("5 journals");
     expect(rendered).toContain("after 12 days");
   });
 
@@ -170,7 +159,7 @@ describe("campaignMessageProblems", () => {
   });
 
   it("accepts a clean message", () => {
-    expect(campaignMessageProblems("Hey {name}, journal about {projectTitle}!")).toEqual([]);
+    expect(campaignMessageProblems("Hey {name}, ship {projectTitle}!")).toEqual([]);
   });
 });
 
@@ -179,7 +168,6 @@ describe("renderCampaignBlocks", () => {
     name: "Sam",
     projectTitle: "Emoji City",
     projectCount: 2,
-    journalCount: 5,
     daysSinceSignup: 12,
   };
 

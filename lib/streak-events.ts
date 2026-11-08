@@ -61,7 +61,6 @@ export function freezeCandidates(
 export function celebrationCandidates(
   users: ReadonlyArray<StreakUserSnapshot>,
   byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
-  journaled: ReadonlyMap<string, ReadonlySet<string>>,
   today: string,
   alreadyCelebrated: ReadonlySet<string>,
   minStreak: number = 1,
@@ -75,13 +74,10 @@ export function celebrationCandidates(
     const userFrozenDays = alreadyFrozen.get(user.id) ?? new Set();
     const secondsByDay = byUser.get(user.id);
     if ((secondsByDay?.get(today) ?? 0) < threshold) continue;
-    const userJournaled = journaled.get(user.id);
-    if (!userJournaled?.has(today)) continue;
     const summary = summariseStreak(
       secondsByDay ?? new Map(),
       today,
       threshold,
-      userJournaled,
       userFrozenDays,
     );
     if (summary.current < minStreak) continue;
@@ -98,7 +94,6 @@ export function celebrationCandidates(
 export function reminderCandidates(
   users: ReadonlyArray<StreakUserSnapshot>,
   byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
-  journaled: ReadonlyMap<string, ReadonlySet<string>>,
   today: string,
   alreadyReminded: ReadonlySet<string>,
   threshold: number = STREAK_DAY_SECONDS,
@@ -118,7 +113,6 @@ export function reminderCandidates(
       secondsByDay,
       today,
       threshold,
-      journaled.get(user.id),
       userFrozenDays,
     ).current;
     out.push({ userId: user.id, slackId: user.slackId, streak });
@@ -164,5 +158,5 @@ export function buildReminderText(
     streak > 0
       ? `keep your ${streak}-day streak alive`
       : "start day one of your streak today";
-  return `⏰ ${ask}: log 1h across your claimed Hackatime projects and add a journal entry before midnight UTC. ${baseUrl}/me`;
+  return `⏰ ${ask}: log 1h across your claimed Hackatime projects before midnight UTC. ${baseUrl}/me`;
 }

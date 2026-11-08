@@ -1,9 +1,6 @@
 import { getBaseUrl, isLocalBaseUrl } from "@/lib/base-url";
 import { STREAK_DAY_SECONDS, dayKeyUTC } from "@/lib/daily-streak";
-import {
-  journaledDayKeysByUser,
-  querySecondsByUserDay,
-} from "@/lib/hackatime-days";
+import { querySecondsByUserDay } from "@/lib/hackatime-days";
 import { callSlack } from "@/lib/slack-api";
 import { sendDirectDm } from "@/lib/services/slack-direct.service";
 import { prisma } from "@/lib/prisma";
@@ -23,7 +20,6 @@ export type { CelebrationCandidate, ReminderCandidate } from "../streak-events";
 export type StreakEventsDeps = {
   loadUsers: (userIds: string[]) => Promise<StreakUserSnapshot[]>;
   loadSeconds: () => Promise<Map<string, Map<string, number>>>;
-  loadJournaled: (userIds: string[]) => Promise<Map<string, Set<string>>>;
   loadCelebrated: (day: string) => Promise<Set<string>>;
   loadReminded: (day: string) => Promise<Set<string>>;
   loadFrozen: (userIds: string[]) => Promise<{
@@ -125,7 +121,6 @@ export async function runStreakEvents(
       }));
     },
     loadSeconds: () => querySecondsByUserDay(),
-    loadJournaled: (userIds) => journaledDayKeysByUser(userIds),
     loadCelebrated: async (day) =>
       new Set(
         (
@@ -270,7 +265,6 @@ export async function runStreakEvents(
   const today = dayKeyUTC(now);
   const byUser = await deps.loadSeconds();
   const users = await deps.loadUsers([...byUser.keys()]);
-  const journaled = await deps.loadJournaled(users.map((user) => user.id));
   const [
     alreadyCelebrated,
     alreadyReminded,
@@ -288,7 +282,6 @@ export async function runStreakEvents(
     const candidates = celebrationCandidates(
       users,
       byUser,
-      journaled,
       today,
       alreadyCelebrated,
       minStreak,
@@ -338,7 +331,6 @@ export async function runStreakEvents(
     for (const candidate of reminderCandidates(
       users,
       byUser,
-      journaled,
       today,
       alreadyReminded,
       STREAK_DAY_SECONDS,

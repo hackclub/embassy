@@ -4,12 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import ProjectForm from "./ProjectForm";
 import TicketStub from "./TicketStub";
-import LogComposer from "./LogComposer";
 import TicketDialog from "./TicketDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
 import { useBodyScrollLock } from "./useBodyScrollLock";
-import PastJournalEntry from "./PastJournalEntry";
 import { deleteProjectAction } from "@/app/actions/me";
 import {
   submitProjectAction,
@@ -19,7 +17,6 @@ import { SubmitError } from "./SubmitError";
 import CollaboratorsPanel from "./CollaboratorsPanel";
 import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 import { onProjectEditRequest } from "./editIntent";
-import { onProjectJournalRequest } from "./journalIntent";
 
 import type { RepoMeta } from "@/lib/github";
 import type { ProjectTrack } from "@/lib/project-track";
@@ -49,14 +46,6 @@ export type ProjectCardData = {
   creditsAwarded: number | null;
   ariDecision: string | null;
   unifiedError: string | null;
-  journalClosed: boolean;
-  journalEntries: {
-    id: string;
-    title: string;
-    content: string;
-    entryDate: string;
-    imageUrls: string[];
-  }[];
   members?: {
     id: string;
     userId: string;
@@ -73,7 +62,7 @@ export type ProjectCardData = {
   github?: RepoMeta;
 };
 
-type Dialog = "journal" | "edit" | "submit" | "team" | null;
+type Dialog = "edit" | "submit" | "team" | null;
 
 export function formatTrackedHours(hours: number | null): string | null {
   if (hours === null || !Number.isFinite(hours)) return null;
@@ -178,13 +167,6 @@ export default function ProjectCard({
       }),
     [project.id],
   );
-  useEffect(
-    () =>
-      onProjectJournalRequest((intent) => {
-        if (intent.projectId === project.id) setDialog("journal");
-      }),
-    [project.id],
-  );
   useBodyScrollLock(dialog !== null);
 
   const submitted =
@@ -216,10 +198,6 @@ export default function ProjectCard({
   function closeDialog() {
     if (dialog === "submit") setTearReset((n) => n + 1);
     setDialog(null);
-  }
-
-  function openJournal() {
-    setDialog("journal");
   }
 
   async function cutAndSubmit(): Promise<SubmitFormState> {
@@ -266,14 +244,15 @@ export default function ProjectCard({
       data-just-created={justCreated || undefined}
     >
       <div className="boarding-main">
-        <button
-          type="button"
-          onClick={openJournal}
-          data-tour="open-journal"
-          className="boarding-open"
-          aria-haspopup="dialog"
-          aria-label={`Open build log for ${project.title}`}
-        />
+        {!submitted && (
+          <button
+            type="button"
+            onClick={() => setDialog("edit")}
+            className="boarding-open"
+            aria-haspopup="dialog"
+            aria-label={`Edit ${project.title}`}
+          />
+        )}
         <div className="boarding-content">
           <p className="sr-only" role="status">
             {spoken}
@@ -339,7 +318,6 @@ export default function ProjectCard({
           )}
         </div>
         <div className="boarding-links">
-          <span className="boarding-label">Open build log ↗</span>
           {!submitted && (
             <button type="button" onClick={() => setDialog("edit")}>
               Edit
@@ -385,12 +363,9 @@ export default function ProjectCard({
             role="presentation"
           >
             <TicketDialog
-              variant={dialog === "journal" ? "paper" : "project"}
-              className={
-                dialog === "journal" ? "gl-modal--buildlog" : undefined
-              }
+              variant="project"
               title={
-                dialog === "journal" ? undefined : dialog === "edit" ? (
+                dialog === "edit" ? (
                   "Edit project"
                 ) : dialog === "team" ? (
                   "Team"
@@ -409,26 +384,10 @@ export default function ProjectCard({
                   ? "Edit project"
                   : dialog === "team"
                     ? `Team for ${project.title}`
-                    : dialog === "submit"
-                      ? `Submit ${project.title}`
-                      : `${project.title} build log`
+                    : `Submit ${project.title}`
               }
               onClose={closeDialog}
             >
-              {dialog === "journal" && (
-                <div className="gl-head">
-                  <h2 className="gl-title gl-title--sheet">Build logs</h2>
-                  <button
-                    type="button"
-                    onClick={closeDialog}
-                    className="gl-close"
-                    aria-label="Close"
-                  >
-                    ×
-                  </button>
-                </div>
-              )}
-
               {dialog === "submit" ? (
                 cutOk ? (
                   <div className="gl-form">
@@ -621,48 +580,7 @@ export default function ProjectCard({
                     viewerIsOwner={Boolean(project.viewerIsOwner)}
                   />
                 </div>
-              ) : (
-                <div>
-                  <div className="jrnl-split">
-                    <section
-                      className="jrnl-sheet"
-                      aria-label="Previous journals"
-                    >
-                      <div className="jrnl-meta">
-                        <span className="jrnl-meta-label">
-                          {project.journalEntries.length}{" "}
-                          {project.journalEntries.length === 1
-                            ? "entry"
-                            : "entries"}
-                        </span>
-                      </div>
-                      {project.journalEntries.length > 0 ? (
-                        <ul role="list">
-                          {project.journalEntries.map((entry) => (
-                            <PastJournalEntry key={entry.id} entry={entry} />
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="jrnl-empty">No journal entries yet.</p>
-                      )}
-                    </section>
-                    <section className="jrnl-sheet" aria-label="Journal writer">
-                      {project.journalClosed ? (
-                        <p className="jrnl-empty">
-                          This project was approved, so its build log is closed.
-                          The entries above are the final record.
-                        </p>
-                      ) : (
-                        <LogComposer
-                          projectId={project.id}
-                          tall
-                          onSuccess={() => setDialog(null)}
-                        />
-                      )}
-                    </section>
-                  </div>
-                </div>
-              )}
+              ) : null}
 
               {dialog === "edit" && (
                 <div
@@ -684,7 +602,7 @@ export default function ProjectCard({
                     action={async (formData) => {
                       if (
                         !window.confirm(
-                          `Delete "${project.title}"? This also deletes its ${project.journalEntries.length} journal ${project.journalEntries.length === 1 ? "entry" : "entries"}.`,
+                          `Delete "${project.title}"?`,
                         )
                       ) {
                         return;
