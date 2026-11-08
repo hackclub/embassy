@@ -118,6 +118,7 @@ function makeClient() {
       },
     },
     user: {
+      findUnique: async () => ({ bannedAt: null, creditsBalance: balance }),
       update: async ({ data }: Row) => {
         const move = data.creditsBalance as Row;
         balance += move?.increment ?? -(move?.decrement ?? 0);
