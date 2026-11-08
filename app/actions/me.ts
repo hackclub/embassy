@@ -273,12 +273,24 @@ async function createProjectData(formData: FormData) {
   } as const;
 }
 
+async function findCreatedProject(userId: string, createKey: string | undefined) {
+  if (!createKey) return null;
+  return prisma.project.findUnique({
+    where: { userId_createKey: { userId, createKey } },
+    select: { id: true },
+  });
+}
+
 export async function createProjectAction(
   _prev: MeFormState,
   formData: FormData,
 ): Promise<MeFormState> {
   const user = await getCurrentUserWithRole();
   if (!user) redirect(SIGNIN_URL);
+
+  const createKey = z.uuid().safeParse(formData.get("createKey")).data;
+  const alreadyCreated = await findCreatedProject(user.id, createKey);
+  if (alreadyCreated) return { ok: "Project added.", savedId: alreadyCreated.id };
 
   const parsed = await createProjectData(formData);
   if ("error" in parsed) return { error: parsed.error };
@@ -298,7 +310,7 @@ export async function createProjectAction(
   try {
     await prisma.$transaction(async (tx) => {
       const project = await tx.project.create({
-        data: { userId: user.id, ...parsed.data },
+        data: { userId: user.id, createKey, ...parsed.data },
         select: { id: true },
       });
       newId = project.id;
@@ -318,6 +330,9 @@ export async function createProjectAction(
     if (error instanceof SubmissionAccountingError)
       return { error: error.message };
     if (isUniqueViolation(error)) {
+      // a concurrent submit of the same form won the insert
+      const winner = await findCreatedProject(user.id, createKey);
+      if (winner) return { ok: "Project added.", savedId: winner.id };
       return {
         error:
           "One of those Hackatime projects was just linked to another of your projects. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice.",

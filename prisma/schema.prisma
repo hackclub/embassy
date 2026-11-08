@@ -689,6 +689,9 @@ model Project {
   inviteCode          String?   @unique
   inviteCodeRotatedAt DateTime?
 
+  // one per create form, so repeated submits return the same project
+  createKey String?
+
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   members        ProjectMember[]
   journalEntries JournalEntry[]
@@ -698,6 +701,7 @@ model Project {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([userId, createKey])
   @@index([userId])
   @@index([flaggedAt])
   @@index([hackatimeProjects], type: Gin)
