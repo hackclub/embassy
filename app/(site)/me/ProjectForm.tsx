@@ -43,6 +43,13 @@ export default function ProjectForm({
     projectId ? updateProjectAction : createProjectAction,
     undefined,
   );
+  // after a create the panel stays up until navigation lands, so keep the button locked
+  const busy = pending || (!projectId && Boolean(state?.ok));
+  const createKey = useRef<string>(null);
+  const submit = (formData: FormData) => {
+    if (!projectId) formData.set("createKey", (createKey.current ??= crypto.randomUUID()));
+    formAction(formData);
+  };
 
   const [title, setTitle] = useState(defaultValues?.title ?? "");
   const [description, setDescription] = useState(defaultValues?.description ?? "");
@@ -174,7 +181,7 @@ const options = hackatimeReadable
   return (
     <form
       ref={formRef}
-      action={formAction}
+      action={submit}
       className={modern ? "gl-form" : "text-left space-y-4"}
       noValidate
     >
@@ -424,19 +431,19 @@ const options = hackatimeReadable
         <button
           type="submit"
           className="gl-btn-primary self-start"
-          disabled={pending}
+          disabled={busy}
         >
-          <PendingLabel pending={pending}>
+          <PendingLabel pending={busy}>
             {projectId ? "Save changes" : "Create project"}
           </PendingLabel>
         </button>
       ) : (
         <Button
           type="submit"
-          disabled={pending}
+          disabled={busy}
           className="self-start bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
         >
-          <PendingLabel pending={pending}>
+          <PendingLabel pending={busy}>
             {projectId ? "Save changes" : "Create project"}
           </PendingLabel>
         </Button>
