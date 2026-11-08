@@ -100,7 +100,7 @@ export default async function ShopPage({
   const [items, balance, orderRows, ownedByItem, addressRow] = await Promise.all([
     prisma.shopItem.findMany({
       where: { isActive: true },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ isPinned: "desc" }, { createdAt: "asc" }],
     }),
     getBalance(user.id),
     prisma.passportOrder.findMany({
@@ -184,6 +184,7 @@ export default async function ShopPage({
               price: item.price,
               stock: item.stock,
               maxPerUser: item.maxPerUser,
+              isPinned: item.isPinned,
               owned: ownedMap.get(item.id) ?? 0,
               inStock: item.stock === null || item.stock < 0 || item.stock > 0,
               requiresPassport: item.category === "passport",

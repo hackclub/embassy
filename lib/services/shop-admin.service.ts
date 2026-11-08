@@ -241,6 +241,41 @@ export async function setShopItemActive(actor: ShopAdminActor, itemId: string) {
   return { name: item.name, isActive: nextIsActive };
 }
 
+export async function setShopItemPinned(actor: ShopAdminActor, itemId: string) {
+  assertAdmin(actor);
+  const item = await prisma.shopItem.findUnique({
+    where: { id: itemId },
+    select: { isPinned: true, name: true },
+  });
+  if (!item)
+    throw new ShopAdminError("not_found", "That item no longer exists.");
+
+  const nextIsPinned = !item.isPinned;
+  const won = await prisma.shopItem.updateMany({
+    where: { id: itemId, isPinned: item.isPinned },
+    data: { isPinned: nextIsPinned },
+  });
+  if (won.count === 0) {
+    throw new ShopAdminError(
+      "conflict",
+      `"${item.name}" was changed by someone else while you were looking. Check whether it should be pinned before trying again.`,
+    );
+  }
+
+  await auditLog({
+    entityType: "ShopItem",
+    entityId: itemId,
+    action: "SHOP_ITEM_PIN_CHANGED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { isPinned: item.isPinned },
+    afterValue: { isPinned: nextIsPinned },
+    description: `${item.isPinned ? "Unpinned" : "Pinned"} shop item`,
+  });
+
+  return { name: item.name, isPinned: nextIsPinned };
+}
+
 function ordersBlockDeleteMessage(name: string, orderCount: number): string {
   return `"${name}" has ${orderCount} order${orderCount === 1 ? "" : "s"}, so it can't be deleted. Hide it instead, or cancel the orders first.`;
 }

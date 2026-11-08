@@ -80,6 +80,7 @@ Write tools require `admin:write` and role `ADMIN`:
 | `create_shop_item` | Name, description, image, price, category, stock, per-user limit, visibility |
 | `update_shop_item` | Partial update of the same fields |
 | `set_shop_item_active` | Hide or show an item |
+| `set_shop_item_pinned` | Pin an item to the top of the shop or unpin it |
 | `delete_shop_item` | Superadmin only; refuses when any order references the item |
 
 `payout` is not a stored concept. The tools expose it as the reviewer fields

@@ -41,6 +41,7 @@ export function registerShopReadTools(server: McpServer): void {
             stock: true,
             maxPerUser: true,
             isActive: true,
+            isPinned: true,
             createdAt: true,
             updatedAt: true,
             _count: { select: { shopOrders: true } },

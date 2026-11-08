@@ -22,6 +22,7 @@ export interface ShopItem {
   price: number;
   stock: number | null;
   maxPerUser: number;
+  isPinned: boolean;
   owned: number;
   inStock: boolean;
   requiresPassport: boolean;
@@ -218,15 +219,25 @@ export default function ShopItemCard({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         className="flex w-full cursor-pointer select-none flex-col items-center gap-3 bg-transparent text-center focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-govuk-focus focus-visible:shadow-none"
-        aria-label={`${item.name}, ${item.price} ${stamps(item.price)}.${
-          spoken ? ` ${spoken}` : ""
-        }`}
+        aria-label={`${item.isPinned ? "Pinned: " : ""}${item.name}, ${item.price} ${stamps(
+          item.price,
+        )}.${spoken ? ` ${spoken}` : ""}`}
       >
         <StickerImage name={item.name} imageUrl={item.imageUrl} dim={blocked} selfHosted={selfHosted} />
         <span className="text-base leading-snug font-bold text-govuk-black">
           {item.name}
         </span>
-        <PriceBadge price={item.price} />
+        <span className="flex items-center gap-2">
+          <PriceBadge price={item.price} />
+          {item.isPinned && (
+            <Badge
+              variant="outline"
+              className="rounded-none border-govuk-blue px-2 py-0.5 text-[11px] font-bold tracking-widest text-govuk-blue uppercase"
+            >
+              Pinned
+            </Badge>
+          )}
+        </span>
         <span className="flex min-h-9 items-start justify-center text-sm text-govuk-text-muted">
           {blocker.visible ?? ""}
         </span>

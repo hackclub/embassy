@@ -7,6 +7,7 @@ import {
   createShopItem,
   deleteShopItem,
   setShopItemActive,
+  setShopItemPinned,
   ShopAdminError,
   updateShopItem,
 } from "@/lib/services/shop-admin.service";
@@ -49,6 +50,7 @@ function serializeItem(item: ShopItem) {
     maxPerUser: item.maxPerUser,
     grantAmountCents: item.grantAmountCents,
     isActive: item.isActive,
+    isPinned: item.isPinned,
     createdAt: iso(item.createdAt),
     updatedAt: iso(item.updatedAt),
   };
@@ -134,6 +136,32 @@ export function registerWriteTools(server: McpServer, actor: McpActor): void {
         }
         const toggled = await setShopItemActive(shopActor, id);
         return toolResult({ changed: true, id, name: toggled.name, isActive: toggled.isActive });
+      } catch (err) {
+        rethrowExpected(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "set_shop_item_pinned",
+    {
+      description:
+        "Pin an item to the top of the shop or unpin it. Does nothing when it already has the requested state.",
+      inputSchema: z.object({ id: z.string(), isPinned: z.boolean() }),
+    },
+    async ({ id, isPinned }) => {
+      await assertWriteAllowed(actor.tokenId);
+      try {
+        const current = await prisma.shopItem.findUnique({
+          where: { id },
+          select: { name: true, isPinned: true },
+        });
+        if (!current) throw new Error("That item no longer exists.");
+        if (current.isPinned === isPinned) {
+          return toolResult({ changed: false, id, name: current.name, isPinned: current.isPinned });
+        }
+        const toggled = await setShopItemPinned(shopActor, id);
+        return toolResult({ changed: true, id, name: toggled.name, isPinned: toggled.isPinned });
       } catch (err) {
         rethrowExpected(err);
       }
