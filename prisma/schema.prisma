@@ -795,6 +795,7 @@ model ShopItem {
   stock       Int?
   maxPerUser  Int         @default(-1)
   isActive    Boolean     @default(true)
+  isPinned    Boolean     @default(false)
   grantAmountCents Int?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt

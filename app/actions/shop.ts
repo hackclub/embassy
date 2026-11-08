@@ -7,6 +7,7 @@ import {
   createShopItem,
   deleteShopItem,
   setShopItemActive,
+  setShopItemPinned,
   ShopAdminError,
   updateShopItem,
 } from "@/lib/services/shop-admin.service";
@@ -97,6 +98,28 @@ export async function toggleShopItemActiveAction(
     return {
       error: errorMessage(err, "Couldn't change visibility. Try again."),
     };
+  }
+}
+
+export async function toggleShopItemPinnedAction(
+  _prev: ShopAdminFormState,
+  formData: FormData,
+): Promise<ShopAdminFormState> {
+  const actor = await requireAdmin();
+  if (!actor) return { error: "You need admin access." };
+
+  const itemId = optional(formData.get("itemId"));
+  if (!itemId) return { error: "Couldn't work out which item to pin." };
+
+  try {
+    const result = await setShopItemPinned(actor, itemId);
+    revalidatePath("/admin/shop");
+    revalidatePath("/me/shop");
+    return {
+      ok: `"${result.name}" is now ${result.isPinned ? "pinned to the top of" : "unpinned from"} the shop.`,
+    };
+  } catch (err) {
+    return { error: errorMessage(err, "Couldn't change the pin. Try again.") };
   }
 }
 

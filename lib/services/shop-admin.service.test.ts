@@ -73,6 +73,7 @@ const storedItem: Row = {
   stock: null,
   maxPerUser: -1,
   isActive: true,
+  isPinned: false,
 };
 
 function auditActions(): unknown[] {
@@ -308,6 +309,56 @@ describe("setShopItemActive", () => {
     });
 
     expect(updateManyItems).not.toHaveBeenCalled();
+  });
+});
+
+describe("setShopItemPinned", () => {
+  test("rejects a non-admin before touching the database", async () => {
+    await expect(service.setShopItemPinned(participant, "item-1")).rejects.toMatchObject({
+      code: "forbidden",
+    });
+
+    expect(findItem).not.toHaveBeenCalled();
+    expect(updateManyItems).not.toHaveBeenCalled();
+  });
+
+  test("pins an unpinned item without touching visibility and audits", async () => {
+    const result = await service.setShopItemPinned(admin, "item-1");
+
+    expect(result).toEqual({ name: "Sticker", isPinned: true });
+    expect(updateManyItems).toHaveBeenCalledWith({
+      where: { id: "item-1", isPinned: false },
+      data: { isPinned: true },
+    });
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "SHOP_ITEM_PIN_CHANGED",
+        beforeValue: { isPinned: false },
+        afterValue: { isPinned: true },
+      }),
+    );
+  });
+
+  test("unpins a pinned item", async () => {
+    existingItem = { ...storedItem, isPinned: true };
+
+    const result = await service.setShopItemPinned(admin, "item-1");
+
+    expect(result).toEqual({ name: "Sticker", isPinned: false });
+    expect(updateManyItems).toHaveBeenCalledWith({
+      where: { id: "item-1", isPinned: true },
+      data: { isPinned: false },
+    });
+  });
+
+  test("raises a conflict when the row changed underneath", async () => {
+    updateManyCount = 0;
+
+    await expect(service.setShopItemPinned(admin, "item-1")).rejects.toMatchObject({
+      code: "conflict",
+    });
+
+    expect(auditLog).not.toHaveBeenCalled();
   });
 });
 
