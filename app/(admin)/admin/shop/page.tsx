@@ -7,7 +7,7 @@ export default async function AdminShopPage() {
   const user = await requireAdminPage();
 
   const [items, pendingOrders] = await Promise.all([
-    prisma.shopItem.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.shopItem.findMany({ orderBy: [{ isPinned: "desc" }, { createdAt: "asc" }] }),
     prisma.shopOrder.count({ where: { status: "PENDING" } }),
   ]);
 

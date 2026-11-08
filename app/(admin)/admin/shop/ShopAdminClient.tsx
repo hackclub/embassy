@@ -2,10 +2,11 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { PackageCheckIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { PackageCheckIcon, PinIcon, PinOffIcon, PlusIcon, TrashIcon } from "lucide-react";
 import {
   upsertShopItemAction,
   toggleShopItemActiveAction,
+  toggleShopItemPinnedAction,
   deleteShopItemAction,
 } from "@/app/actions/shop";
 import type { ShopAdminFormState } from "@/app/actions/shop";
@@ -37,6 +38,7 @@ export type ItemRow = {
   maxPerUser: number;
   grantAmountCents: number | null;
   isActive: boolean;
+  isPinned: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -120,6 +122,10 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
     ShopAdminFormState,
     FormData
   >(toggleShopItemActiveAction, undefined);
+  const [pinState, pinAction, pinning] = useActionState<
+    ShopAdminFormState,
+    FormData
+  >(toggleShopItemPinnedAction, undefined);
   const deleteFormRef = useRef<HTMLFormElement>(null);
   const [deleteState, deleteAction, deleting] = useActionState<
     ShopAdminFormState,
@@ -142,6 +148,7 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
           <StatusPill tone={item.isActive ? "success" : "neutral"}>
             {item.isActive ? "Active" : "Hidden"}
           </StatusPill>
+          {item.isPinned && <StatusPill tone="info">Pinned</StatusPill>}
         </CardTitle>
         <CardDescription>
           {item.price} credits · {item.category ?? "uncategorized"} ·{" "}
@@ -151,6 +158,23 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
           )}
         </CardDescription>
         <CardAction className="flex items-center gap-1">
+          <form action={pinAction}>
+            <input type="hidden" name="itemId" value={item.id} />
+            <Button type="submit" size="sm" variant="ghost" disabled={pinning}>
+              {item.isPinned ? (
+                <PinOffIcon aria-hidden="true" />
+              ) : (
+                <PinIcon aria-hidden="true" />
+              )}
+              {pinning
+                ? item.isPinned
+                  ? "Unpinning…"
+                  : "Pinning…"
+                : item.isPinned
+                  ? "Unpin"
+                  : "Pin"}
+            </Button>
+          </form>
           <form action={toggleAction}>
             <input type="hidden" name="itemId" value={item.id} />
             <Button type="submit" size="sm" variant="ghost" disabled={toggling}>
@@ -178,6 +202,7 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
         </CardAction>
       </CardHeader>
       <CardContent>
+        <Feedback state={pinState} className="mb-3" />
         <Feedback state={toggleState} className="mb-3" />
         <form action={action}>
           <input type="hidden" name="itemId" value={item.id} />
