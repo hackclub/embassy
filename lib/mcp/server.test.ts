@@ -48,6 +48,7 @@ describe("MCP tool scopes", () => {
       "create_shop_item",
       "update_shop_item",
       "set_shop_item_active",
+      "set_shop_item_pinned",
       "delete_shop_item",
     ]);
   });

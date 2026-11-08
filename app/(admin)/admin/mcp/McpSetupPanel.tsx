@@ -94,6 +94,10 @@ const writeTools: ToolInfo[] = [
     description: "Show or hide an item in the shop.",
   },
   {
+    name: "set_shop_item_pinned",
+    description: "Pin an item to the top of the shop or unpin it.",
+  },
+  {
     name: "delete_shop_item",
     description: "Permanently delete an item with no orders. Superadmin only.",
   },
