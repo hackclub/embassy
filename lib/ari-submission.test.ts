@@ -6,6 +6,7 @@ let afterStatus: (() => void) | undefined;
 let withdrawError: { code: string } | null = null;
 let withdrawn: string[] = [];
 let statusQueue: Array<{ phase: string } | { code: string } | { error: true }> = [];
+let teammateRows: Array<Record<string, unknown>> = [];
 class AriApiError extends Error { code?: string }
 const row = {
   id: "s1", userId: "maker", title: "Fixture", description: "Fixture", noteForReviewer: null,
@@ -21,6 +22,7 @@ const row = {
 type Input = { where: { id: string; ariSubmissionId?: null; status?: string }; data: Partial<typeof row> };
 const db = {
   submission: {
+    findMany: async () => structuredClone(teammateRows),
     findUnique: async () => structuredClone(row),
     update: async ({ data }: Input) => Object.assign(row, data),
     updateMany: async ({ where, data }: Input) => {
@@ -62,6 +64,49 @@ beforeEach(() => {
   row.project.unclaimedSeconds = 0;
   payload = undefined; afterSend = undefined; afterStatus = undefined; statusQueue = [];
   withdrawn = []; withdrawError = null;
+  teammateRows = [];
+  Object.assign(row, { hackatimeWaived: false, hackatimeSourceUid: "original-uid", hackatimeSourceStartDate: "2026-09-01" });
+  Object.assign(row.project, { track: "software" });
+});
+test("a team ship lists every teammate as a collaborator with their own hackatime", async () => {
+  teammateRows = [{
+    hackatimeSourceUid: "ht-mate",
+    hackatimeSourceProjects: ["mate-project"],
+    user: { email: "mate@example.test", displayName: "Mate", name: null, slackId: "U_MATE" },
+  }];
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect(payload?.collaborators).toEqual([{
+    email: "mate@example.test",
+    name: "Mate",
+    slack_id: "U_MATE",
+    hackatime_id: "ht-mate",
+    hackatime_projects: ["mate-project"],
+  }]);
+  expect(payload?.hackatime_projects).toEqual(["original-project"]);
+});
+test("a teammate with no email stops the team ship instead of dropping them", async () => {
+  teammateRows = [{
+    hackatimeSourceUid: null,
+    hackatimeSourceProjects: [],
+    user: { email: null, displayName: "Mate", name: null, slackId: "U_MATE" },
+  }];
+  const result = await sendSubmissionToAri("s1");
+  expect(result.ok).toBe(false);
+  expect(payload).toBeUndefined();
+});
+test("hardware shipped without hackatime goes to Ari as hardware with no hackatime fields", async () => {
+  Object.assign(row, { hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
+  Object.assign(row.project, { track: "hardware" });
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect(payload?.track).toBe("hardware");
+  expect(payload).not.toHaveProperty("hackatime_projects");
+  expect(payload?.maker).not.toHaveProperty("hackatime_id");
+  expect((payload?.meta as Record<string, unknown>)?.hours_note).toBeDefined();
+});
+test("an unverified legacy row without the hardware waiver is still refused", async () => {
+  Object.assign(row, { hackatimeSourceUid: null });
+  expect((await sendSubmissionToAri("s1")).ok).toBe(false);
+  expect(payload).toBeUndefined();
 });
 test("Ari receives every linked Hackatime source, not the edited project link", async () => {
   row.hackatimeSourceProjects = ["original-project", "second-source"];

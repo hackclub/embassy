@@ -48,6 +48,7 @@ type UpdateInput = {
 };
 const db = {
   submission: {
+    findMany: async () => [],
     findUnique: async () => structuredClone(row),
     updateMany: async ({ where, data }: UpdateInput) => {
       if (where.status && where.status !== row.status) return { count: 0 };

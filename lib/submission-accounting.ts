@@ -59,6 +59,7 @@ export async function assertSubmissionSourceAvailable(
     where: {
       ...notExcluded,
       OR: [{ userId }, { user: { hackatimeUid: source.hackatimeSourceUid } }],
+      hackatimeWaived: false,
       AND: [
         {
           OR: [
@@ -87,9 +88,8 @@ export async function assertSubmissionCanBeCreated(
   tx: Prisma.TransactionClient,
   userId: string,
   projectId: string,
-  source: AccountingSource,
+  source: AccountingSource | null,
 ) {
-  // one submission per member per project; teammates ship the same project independently
   const existing = await tx.submission.findFirst({
     where: {
       projectId,
@@ -112,13 +112,15 @@ export async function assertSubmissionCanBeCreated(
       `You already have ${pendingCount} submissions awaiting review. Wait for a decision before submitting more.`,
     );
   }
-  await assertSubmissionSourceAvailable(tx, userId, source);
+  // null only for hardware shipped without hackatime; the reviewer sets its hours
+  if (source) await assertSubmissionSourceAvailable(tx, userId, source);
 }
 
 export async function assertSubmissionCanBeAwarded(
   tx: Prisma.TransactionClient,
   submission: Submission,
 ) {
+  if (submission.hackatimeWaived) return;
   const {
     hackatimeSourceUid,
     hackatimeSourceProjects,
@@ -189,4 +191,13 @@ export async function reverseSubmissionCredits(
     },
     tx,
   );
+}
+
+export const minimumShipSeconds = 2 * 3600;
+
+export function shortOfMinimumShipTime(trackedSeconds: number): string | null {
+  if (trackedSeconds >= minimumShipSeconds) return null;
+  const trackedMinutes = Math.max(0, Math.floor(trackedSeconds / 60));
+  const tracked = `${Math.floor(trackedMinutes / 60)}h ${trackedMinutes % 60}m`;
+  return `You need at least 2 hours tracked on Hackatime to submit. You have ${tracked} so far.`;
 }

@@ -1,4 +1,12 @@
-import { Ari, type AriWebhookEvent } from "@hackclub/ari";
+import {
+  Ari,
+  type AriCollaborator,
+  type AriKnownWebhookEvent,
+  type AriReview,
+  type AriWebhookEvent,
+} from "@hackclub/ari";
+import { findCollaborator, teammateReview, type TeammateIdentity } from "@/lib/ari-team";
+import type { Prisma, Submission } from "@/generated/prisma/client";
 import {
   approvedHoursFrom,
   fraudRecord,
@@ -80,7 +88,15 @@ function resetPhase(event: "review.reverted" | "review.requeued"): {
   return { phase: "review", detail: "requeued" };
 }
 
-async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<AuditPayload | null> {
+function reviewFor(
+  review: AriReview,
+  collaborators: AriCollaborator[] | undefined,
+  teammate: TeammateIdentity | null,
+): AriReview {
+  return teammate ? teammateReview(review, findCollaborator(collaborators, teammate)) : review;
+}
+
+async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<AuditPayload[]> {
   if (event.event === "unknown") {
     ariWebhookLog.warn(
       { deliveryId, eventName: event.event_name },
@@ -105,7 +121,13 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         event: event.event, ariId: event.id, deliveryId, externalId: event.external_id,
       });
     }
-    await lockSubmissionUser(tx, owner.userId);
+    const teammates = await tx.submission.findMany({
+      where: { teamLeadSubmissionId: event.external_id },
+      select: { id: true, userId: true, user: { select: { email: true, slackId: true } } },
+      orderBy: { userId: "asc" },
+    });
+    const lockOrder = [...new Set([owner.userId, ...teammates.map((row) => row.userId)])].sort();
+    for (const userId of lockOrder) await lockSubmissionUser(tx, userId);
     const submission = await tx.submission.findUnique({ where: { id: event.external_id } });
     if (!submission) {
       notApplied(false, "error", "the submission row disappeared between the two reads", {
@@ -119,18 +141,48 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
       });
     }
 
-    const sync = { ariSubmissionId: event.id, ariLastSyncAt: new Date() };
+    const audits = [await applyEvent(tx, event, submission, deliveryId, null)];
+    for (const teammate of teammates) {
+      const row = await tx.submission.findUnique({ where: { id: teammate.id } });
+      if (!row) continue;
+      try {
+        audits.push(await applyEvent(tx, event, row, deliveryId, teammate.user));
+      } catch (error) {
+        if (!(error instanceof DeliveryNotApplied)) throw error;
+        ariWebhookLog.warn(
+          { ...error.context, teammateSubmissionId: row.id },
+          "a teammate's submission could not take the team decision; the rest of the team was applied",
+        );
+        if (error.audit) audits.push(error.audit);
+      }
+    }
+    return audits.filter((audit): audit is AuditPayload => audit !== null);
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+async function applyEvent(
+  tx: Prisma.TransactionClient,
+  event: AriKnownWebhookEvent,
+  submission: Submission,
+  deliveryId: string,
+  teammate: TeammateIdentity | null,
+): Promise<AuditPayload | null> {
+    const sync = teammate
+      ? { ariLastSyncAt: new Date() }
+      : { ariSubmissionId: event.id, ariLastSyncAt: new Date() };
     const delivered = {
       event: event.event, ariId: event.id, deliveryId, externalId: event.external_id,
+      ...(teammate ? { teammateSubmissionId: submission.id } : {}),
     };
     switch (event.event) {
       case "review.approved": {
+        const review = reviewFor(event.review, event.collaborators, teammate);
         const read = {
           ...delivered, status: submission.status, creditsAwarded: submission.creditsAwarded,
           ariSubmissionId: submission.ariSubmissionId,
         };
         if (submission.creditsAwarded !== null || submission.status === "ACCEPTED") {
-          const approvedHours = approvedHoursFrom(event.review as AriReviewWithSeconds);
+          const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds);
           ariWebhookLog.warn(
             { ...delivered, submissionId: submission.id, status: submission.status,
               creditsAwarded: submission.creditsAwarded, approvedHours: approvedHours ?? null },
@@ -140,7 +192,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
             where: { id: submission.id },
             data: {
               ariLastSyncAt: new Date(),
-              ...reviewerJustification(event.review),
+              ...reviewerJustification(review),
             },
           });
           return {
@@ -159,7 +211,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
               creditsAwarded: submission.creditsAwarded,
               approvedHours: approvedHours ?? null,
               technicalFeaturesCaptured: Boolean(
-                event.review.justification?.technical_features?.trim(),
+                review.justification?.technical_features?.trim(),
               ),
             },
           };
@@ -196,7 +248,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
             where: { id: submission.id },
             data: {
               ariLastSyncAt: new Date(),
-              ...reviewerJustification(event.review),
+              ...reviewerJustification(review),
               status: "REJECTED", reviewedById: null, reviewedAt: new Date(),
               reviewReason: quarantineReason,
             },
@@ -215,9 +267,9 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         }
 
         const recordedHours = submission.hackatimeHours ?? 0;
-        const approvedHours = approvedHoursFrom(event.review as AriReviewWithSeconds);
+        const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds);
 
-        if (approvedHours == null && submission.ariSubmissionId) {
+        if (approvedHours == null && (submission.ariSubmissionId || teammate)) {
           ariWebhookLog.warn(
             { ...delivered, submissionId: submission.id, ariSubmissionId: submission.ariSubmissionId },
             "ari approval carried no hours figure for a submission already through ari",
@@ -226,7 +278,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
             where: { id: submission.id },
             data: {
               ariLastSyncAt: new Date(),
-              ...reviewerJustification(event.review),
+              ...reviewerJustification(review),
             },
           });
           return {
@@ -256,15 +308,17 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           );
         }
 
-        const note = event.review.note_to_maker || APPROVED_WITHOUT_NOTE;
+        const note = review.note_to_maker || APPROVED_WITHOUT_NOTE;
         const ceilingSuffix = overCreditCeiling
           ? ` ${round(creditedHours)}h was above our ${MAX_REVIEWABLE_HOURS}h ceiling for a single ` +
             `award, so no credits were paid automatically. An admin will sort this out with you.`
           : "";
         const deflated =
-          approvedHours != null && Math.abs(approvedHours - recordedHours) >= 0.05;
+          approvedHours != null &&
+          !submission.hackatimeWaived &&
+          Math.abs(approvedHours - recordedHours) >= 0.05;
         const unexplainedDeflation =
-          deflated && !(event.review.justification?.deflation_reason ?? "").trim();
+          deflated && !(review.justification?.deflation_reason ?? "").trim();
         const reviewReason = deflated
           ? `${note.slice(0, 1800)}\n\nHours: ${round(approvedHours)} counted (${round(recordedHours)} tracked).${
               unexplainedDeflation
@@ -274,7 +328,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
           : `${note.slice(0, 2000)}${ceilingSuffix}`;
 
         await tx.submission.update({ where: { id: submission.id }, data: {
-          ...sync, ...reviewerJustification(event.review),
+          ...sync, ...reviewerJustification(review),
           status: "ACCEPTED", creditsAwarded: credits,
           reviewedById: null, reviewedAt: new Date(),
           reviewReason,
@@ -297,7 +351,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
             ...delivered,
             creditsAwarded: credits,
             technicalFeaturesCaptured: Boolean(
-              event.review.justification?.technical_features?.trim(),
+              review.justification?.technical_features?.trim(),
             ),
             ...(overCreditCeiling
               ? { overCreditCeiling: true, creditedHours, ceiling: MAX_REVIEWABLE_HOURS }
@@ -306,7 +360,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
               ? {
                   recordedHours,
                   approvedHours,
-                  deflationReason: event.review.justification?.deflation_reason ?? null,
+                  deflationReason: review.justification?.deflation_reason ?? null,
                   unexplainedDeflation,
                 }
               : {}),
@@ -315,6 +369,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
       }
       case "review.changes":
       case "review.rejected": {
+        const review = reviewFor(event.review, event.collaborators, teammate);
         if (!isAwaitingReview(submission.status) || submission.creditsAwarded !== null) {
           notApplied(false, "warn", "the decision arrived for a row no longer awaiting review", {
             ...delivered, submissionId: submission.id, decision: event.decision,
@@ -323,9 +378,9 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         }
         const decision = event.event === "review.changes" ? "changes" : "rejected";
         await tx.submission.update({ where: { id: submission.id }, data: {
-          ...sync, ...reviewerJustification(event.review),
+          ...sync, ...reviewerJustification(review),
           status: "REJECTED", reviewedById: null, reviewedAt: new Date(),
-          reviewReason: (event.review.note_to_maker
+          reviewReason: (review.note_to_maker
             || (decision === "changes" ? CHANGES_WITHOUT_NOTE : REJECTED_WITHOUT_NOTE)
           ).slice(0, 2000),
           ariPhase: "reviewed", ariDecision: decision,
@@ -405,13 +460,12 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
         await tx.submission.update({ where: { id: submission.id }, data: { ariLastSyncAt: new Date() } });
         return null;
     }
-  }, { isolationLevel: "ReadCommitted" });
 }
 
 async function deliver(event: AriWebhookEvent, deliveryId: string): Promise<Response> {
-  let audit: AuditPayload | null;
+  let audits: AuditPayload[];
   try {
-    audit = await handleEvent(event, deliveryId);
+    audits = await handleEvent(event, deliveryId);
   } catch (error) {
     if (!(error instanceof DeliveryNotApplied)) throw error;
     if (error.level !== "silent") {
@@ -436,14 +490,14 @@ async function deliver(event: AriWebhookEvent, deliveryId: string): Promise<Resp
     );
   }
 
-  if (audit) {
+  if (audits.length > 0) revalidatePath("/me");
+  for (const audit of audits) {
     await auditLog({
       entityType: "Submission", entityId: audit.id, action: audit.action,
       actor: "ari", actorType: "SYSTEM",
       afterValue: audit.afterValue,
       description: audit.description,
     });
-    revalidatePath("/me");
     if (audit.action === "SUBMISSION_ACCEPTED" || audit.action === "SUBMISSION_REJECTED") {
       await notifyMakerOfReview(audit.id);
     }

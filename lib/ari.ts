@@ -1,9 +1,11 @@
+// one file because every ship, update and team send has to agree on the same ari contract
 import { Ari, AriApiError } from "@hackclub/ari";
 import { prisma } from "@/lib/prisma";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
 import { buildAriJournals, skippedSummary } from "@/lib/ari-journals";
 import { normalizeProjectTrack, type ProjectTrack } from "./project-track";
+import { ariCollaboratorsFor } from "./team-submission";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
 
@@ -126,6 +128,7 @@ export async function sendSubmissionToAri(
           demoUrl: true,
           hackatimeProjects: true,
           thumbnailUrl: true,
+          track: true,
           aiDeclaration: true,
           flaggedAt: true,
           flaggedReason: true,
@@ -148,6 +151,9 @@ export async function sendSubmissionToAri(
     },
   });
   if (!submission) return { ok: false, error: "Submission not found." };
+  if (submission.teamLeadSubmissionId) {
+    return sendSubmissionToAri(submission.teamLeadSubmissionId);
+  }
 
   if (submission.project?.flaggedAt) {
     return {
@@ -231,14 +237,21 @@ export async function sendSubmissionToAri(
     return fail("Add a thumbnail image before submitting.");
   }
   if (
-    !submission.hackatimeSourceUid ||
-    submission.hackatimeSourceProjects.length === 0 ||
-    !submission.hackatimeSourceStartDate
+    !submission.hackatimeWaived &&
+    (!submission.hackatimeSourceUid ||
+      submission.hackatimeSourceProjects.length === 0 ||
+      !submission.hackatimeSourceStartDate)
   ) {
     return fail(
       "An admin must verify this legacy submission's original Hackatime source before sending.",
     );
   }
+
+  const team = await ariCollaboratorsFor(
+    submission.id,
+    ARI_MAX_HACKATIME_PROJECTS,
+  );
+  if (!team.ok) return fail(team.error);
 
   const journalResult = buildAriJournals(project.journalEntries ?? [], {
     projectId: submission.projectId ?? "",
@@ -258,8 +271,13 @@ export async function sendSubmissionToAri(
       email: user.email,
       name: user.displayName ?? user.email,
       slack_id: user.slackId,
-      hackatime_id: submission.hackatimeSourceUid,
+      ...(submission.hackatimeSourceUid
+        ? { hackatime_id: submission.hackatimeSourceUid }
+        : {}),
     },
+    ...(team.collaborators.length > 0
+      ? { collaborators: team.collaborators }
+      : {}),
     repo_url: project.githubUrl,
     // AriShipInput narrows on track; hardware is the only branch with demo_url.
     ...(projectTrackShipFields(project) as {
@@ -267,10 +285,14 @@ export async function sendSubmissionToAri(
       demo_url?: string;
     }),
     thumbnail_url: thumbnailUrl,
-    hackatime_projects: submission.hackatimeSourceProjects.slice(
-      0,
-      ARI_MAX_HACKATIME_PROJECTS,
-    ),
+    ...(submission.hackatimeSourceProjects.length > 0
+      ? {
+          hackatime_projects: submission.hackatimeSourceProjects.slice(
+            0,
+            ARI_MAX_HACKATIME_PROJECTS,
+          ),
+        }
+      : {}),
     evidence:
       journalResult.journals.length > 0
         ? ARI_EVIDENCE_WITH_JOURNALS
@@ -292,12 +314,20 @@ export async function sendSubmissionToAri(
             hackatime_projects_omitted: `${omittedHackatimeProjects} linked Hackatime projects were not sent because Ari accepts at most ${ARI_MAX_HACKATIME_PROJECTS} per project.`,
           }
         : {}),
+      ...(submission.hackatimeWaived
+        ? {
+            hours_note:
+              "Hardware shipped without Hackatime. Set the approved hours from the build evidence.",
+          }
+        : {}),
       ...(project && project._count && project._count.members > 1
         ? {
             team_project: true,
             team_size: project._count.members,
             team_note:
-              "This ship is part of a collaborative project. Each teammate is reviewed and paid separately for their own tracked time; the shared repo URL can appear once per teammate.",
+              team.collaborators.length > 0
+                ? "The whole team ships together. Teammates are listed as collaborators; approve hours for each person from their own work."
+                : "This ship is part of a collaborative project; the teammates are not on this ship.",
           }
         : {}),
     },

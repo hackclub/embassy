@@ -3,13 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { Prisma } from "@/generated/prisma/client";
+import type { Prisma, Submission } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/org";
 import logger from "@/lib/logger";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
-import { readTrackedTime, getLinkedAccount } from "@/lib/hackatime";
-import { YSWS_START_DATE } from "@/lib/constants";
 import {
   submissionsOpen,
   SUBMISSIONS_CLOSED_MESSAGE,
@@ -24,17 +22,17 @@ import {
 import {
   assertRosterShippingReady,
   ProjectMembershipError,
-  shipperHackatimeProjects,
 } from "@/lib/membership";
+import { projectTrackIsHardware } from "@/lib/project-track";
+import {
+  assertShipperReady,
+  prepareShippers,
+  teammateAlreadyCovered,
+} from "@/lib/team-submission";
 import { isAriEnabled, sendSubmissionToAri } from "@/lib/ari";
 import { findDoubleDip } from "@/lib/double-dip";
 import { httpUrlSchema } from "@/lib/http-url";
 import { captureSubmissionError } from "@/lib/sentry";
-import {
-  HACKATIME_MISSING_CODE,
-  archivedHackatimeError,
-  missingHackatimeError,
-} from "@/lib/submission-errors";
 
 const submitSchema = z.object({
   projectId: z.string().min(1, "Choose a project to submit."),
@@ -145,6 +143,7 @@ export async function submitProjectAction(
       demoUrl: true,
       hackatimeProjects: true,
       thumbnailUrl: true,
+      track: true,
     },
   });
   if (!project)
@@ -153,16 +152,14 @@ export async function submitProjectAction(
       projectId: parsed.data.projectId,
     });
 
-  const shipperProjects = await shipperHackatimeProjects(prisma, project, user.id);
-
   const ariOn = isAriEnabled();
   const isProduction = process.env.NODE_ENV === "production";
+  const hardware = projectTrackIsHardware(project.track);
 
   const missing = [
     project.description ? null : "a description",
     project.githubUrl ? null : "a code (GitHub) URL",
     project.demoUrl ? null : "a demo URL",
-    shipperProjects.length > 0 ? null : "your Hackatime project link",
     ariOn && isProduction && !project.thumbnailUrl ? "a thumbnail image" : null,
   ].filter(Boolean);
   if (missing.length > 0) {
@@ -172,66 +169,16 @@ export async function submitProjectAction(
     });
   }
 
-  if (ariOn) {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { email: true, slackId: true },
+  const prepared = await prepareShippers(project, user.id);
+  if ("error" in prepared) {
+    return reportSubmitFailure(prepared.error, {
+      userId: user.id,
+      projectId: project.id,
+      code: prepared.code,
     });
-    const identityMissing = [
-      dbUser?.email ? null : "your email",
-      dbUser?.slackId ? null : "your linked Slack account",
-    ].filter(Boolean);
-    if (identityMissing.length > 0) {
-      return reportSubmitFailure(
-        `Add ${identityMissing.join(" and ")} to your profile before submitting.`,
-        { userId: user.id, projectId: project.id },
-      );
-    }
   }
+  const { shippers } = prepared;
 
-  const linked = await getLinkedAccount(user.id);
-  if (!linked)
-    return reportSubmitFailure(
-      "Link your Hackatime account before submitting.",
-      {
-        userId: user.id,
-        projectId: project.id,
-      },
-    );
-  const sourceProjects = shipperProjects;
-  const read = await readTrackedTime(
-    linked.accessToken,
-    sourceProjects,
-    YSWS_START_DATE,
-  );
-  if (read.kind === "expired") {
-    return reportSubmitFailure(
-      "Your Hackatime link has expired. Re-link Hackatime, then submit again.",
-      { userId: user.id, projectId: project.id, code: "hackatime-expired" },
-    );
-  }
-  if (read.kind === "unavailable") {
-    return reportSubmitFailure(
-      "Couldn't reach Hackatime to verify your hours. Try again later.",
-      { userId: user.id, projectId: project.id, code: "hackatime-unavailable" },
-    );
-  }
-  if (read.archived.length > 0) {
-    const built = archivedHackatimeError(read.archived);
-    return reportSubmitFailure(built.error, {
-      userId: user.id,
-      projectId: project.id,
-      code: built.code,
-    });
-  }
-  if (read.missing.length > 0) {
-    const built = missingHackatimeError(read.missing);
-    return reportSubmitFailure(built.error, {
-      userId: user.id,
-      projectId: project.id,
-      code: HACKATIME_MISSING_CODE,
-    });
-  }
   const doubleDip = await findDoubleDip({
     codeUrl: project.githubUrl,
     demoUrl: project.demoUrl,
@@ -245,19 +192,6 @@ export async function submitProjectAction(
       doubleDipCheckedAt: new Date(),
     },
   });
-
-  const source = {
-    hackatimeSourceUid: linked.hackatimeUid,
-    hackatimeSourceProjects: sourceProjects,
-    hackatimeSourceStartDate: YSWS_START_DATE,
-  };
-
-  // Reuse the tracked-time read already validated above instead of making a
-  // second Hackatime HTTP call inside the database transaction. Holding a
-  // transaction open during a network request causes timeouts, connection
-  // pool exhaustion, and deadlocks — all of which surface as a generic
-  // "Couldn't save your submission" error.
-  const rereadTotal = [...read.seconds.values()].reduce((sum, n) => sum + n, 0);
 
   // Wraps each transaction step so a database failure tells us exactly which
   // operation failed instead of hiding behind a generic message.
@@ -286,12 +220,18 @@ export async function submitProjectAction(
     return prismaErrorMessages[code];
   }
 
+  const lockOrder = [...shippers].sort((first, second) =>
+    first.userId.localeCompare(second.userId),
+  );
+
   let submission;
   try {
     submission = await withDbRetry(async () => {
       return await prisma.$transaction(
         async (tx) => {
-          await withOp("lockUser", () => lockSubmissionUser(tx, user.id));
+          for (const shipper of lockOrder) {
+            await withOp("lockUser", () => lockSubmissionUser(tx, shipper.userId));
+          }
           await withOp("lockProject", () =>
             tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${project.id} FOR UPDATE`,
           );
@@ -303,20 +243,7 @@ export async function submitProjectAction(
               },
             }),
           );
-          const currentUser = await withOp("findUser", () =>
-            tx.user.findUnique({ where: { id: user.id } }),
-          );
-          const currentProjects = current
-            ? await withOp("findShipperProjects", () =>
-                shipperHackatimeProjects(tx, current, user.id),
-              )
-            : [];
-          if (
-            !current ||
-            currentProjects.length !== sourceProjects.length ||
-            currentProjects.some((n, i) => n !== sourceProjects[i]) ||
-            currentUser?.hackatimeUid !== linked.hackatimeUid
-          ) {
+          if (!current) {
             throw new SubmissionAccountingError(
               "Your project or Hackatime link changed. Refresh and submit again.",
             );
@@ -325,44 +252,72 @@ export async function submitProjectAction(
             !current.description ||
             !current.githubUrl ||
             !current.demoUrl ||
-            (ariOn && isProduction && !current.thumbnailUrl) ||
-            !currentUser?.email ||
-            !currentUser?.slackId
+            (ariOn && isProduction && !current.thumbnailUrl)
           ) {
             throw new SubmissionAccountingError(
               "Complete your project and profile before submitting.",
             );
           }
-          await withOp("assertRosterShippingReady", () =>
-            assertRosterShippingReady(tx, current.id),
-          );
-          await withOp("assertSubmissionCanBeCreated", () =>
-            assertSubmissionCanBeCreated(tx, user.id, current.id, source),
-          );
-          const membership = await withOp("findOrgMember", () =>
-            tx.orgMember.findFirst({
-              where: { userId: user.id },
-              orderBy: { id: "asc" },
-            }),
-          );
-          await withOp("sweepUnclaimedSeconds", () =>
-            sweepUnclaimedSecondsInTx(tx, user.id, current.id, rereadTotal),
-          );
-          return await withOp("createSubmission", () =>
-            tx.submission.create({
-              data: {
-                userId: user.id,
-                orgId: membership?.orgId ?? null,
-                projectId: current.id,
-                title: current.title,
-                description: current.description,
-                url: current.githubUrl ?? current.demoUrl,
-                noteForReviewer: parsed.data.noteForReviewer,
-                hackatimeHours: Math.round((rereadTotal / 3600) * 100) / 100,
-                ...source,
-              },
-            }),
-          );
+          if (!hardware) {
+            await withOp("assertRosterShippingReady", () =>
+              assertRosterShippingReady(tx, current.id),
+            );
+          }
+          const created: Submission[] = [];
+          for (const shipper of shippers) {
+            if (
+              !shipper.isSubmitter &&
+              (await withOp("findTeammateCovered", () =>
+                teammateAlreadyCovered(tx, current.id, shipper.userId),
+              ))
+            ) {
+              continue;
+            }
+            await withOp("assertShipperReady", () =>
+              assertShipperReady(tx, current, shipper, (source) =>
+                assertSubmissionCanBeCreated(tx, shipper.userId, current.id, source),
+              ),
+            );
+            const membership = await withOp("findOrgMember", () =>
+              tx.orgMember.findFirst({
+                where: { userId: shipper.userId },
+                orderBy: { id: "asc" },
+              }),
+            );
+            if (shipper.source) {
+              await withOp("sweepUnclaimedSeconds", () =>
+                sweepUnclaimedSecondsInTx(
+                  tx,
+                  shipper.userId,
+                  current.id,
+                  shipper.trackedSeconds,
+                ),
+              );
+            }
+            const row = await withOp("createSubmission", () =>
+              tx.submission.create({
+                data: {
+                  userId: shipper.userId,
+                  orgId: membership?.orgId ?? null,
+                  projectId: current.id,
+                  title: current.title,
+                  description: current.description,
+                  url: current.githubUrl ?? current.demoUrl,
+                  noteForReviewer: shipper.isSubmitter
+                    ? parsed.data.noteForReviewer
+                    : undefined,
+                  hackatimeHours: shipper.source
+                    ? Math.round((shipper.trackedSeconds / 3600) * 100) / 100
+                    : null,
+                  ...(shipper.source ?? {}),
+                  hackatimeWaived: !shipper.source,
+                  teamLeadSubmissionId: created[0]?.id ?? null,
+                },
+              }),
+            );
+            created.push(row);
+          }
+          return created[0]!;
         },
         { isolationLevel: "ReadCommitted" },
       );

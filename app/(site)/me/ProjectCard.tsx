@@ -491,12 +491,28 @@ export default function ProjectCard({
                         />
                       </div>
                     )}
+                    {(project.members?.length ?? 0) > 1 && (
+                      <p className="gl-hint">
+                        This submits the whole team. Every teammate is sent
+                        for review together, and each is paid for their own
+                        hours.
+                      </p>
+                    )}
                     {project.hackatimeProjects.length === 0 && (
                       <div className="gl-field">
-                        <p className="gl-label">Hackatime project link</p>
+                        <p className="gl-label">
+                          Hackatime project link
+                          {project.track === "hardware" && (
+                            <span className="font-normal opacity-60">
+                              {" "}
+                              (optional)
+                            </span>
+                          )}
+                        </p>
                         <p className="gl-empty">
-                          No Hackatime project is linked yet. Pick the exact
-                          Hackatime name so your hours can be verified.
+                          {project.track === "hardware"
+                            ? "Hardware can ship without Hackatime; the reviewer sets your hours from your build. Link it if you tracked time."
+                            : "No Hackatime project is linked yet. Pick the exact Hackatime name so your hours can be verified."}
                         </p>
                         <button
                           type="button"

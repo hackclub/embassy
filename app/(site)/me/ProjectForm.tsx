@@ -226,6 +226,9 @@ const options = hackatimeReadable
       <div className={modern ? "gl-field" : undefined}>
         <span className={labelCls} id={`project-hackatime-${projectId ?? "new"}`}>
           Hackatime projects
+          {track === "hardware" && (
+            <span className="font-normal opacity-60"> (optional for hardware)</span>
+          )}
         </span>
         <input
           type="hidden"

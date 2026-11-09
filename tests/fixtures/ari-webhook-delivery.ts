@@ -110,6 +110,8 @@ function makeClient() {
         const row = submissions.find((s) => matches(s, where));
         return row ? project(row, select) : null;
       },
+      findMany: async ({ where }: Row) =>
+        submissions.filter((row) => matches(row, where)).map((row) => structuredClone(row)),
       update: async ({ where, data }: Row) => {
         const row = submissions.find((s) => matches(s, where));
         if (!row) throw new Error("no such submission");
@@ -239,6 +241,8 @@ function seed(overrides: Row = {}): Submission {
     hackatimeSourceUid: MAKER.hackatimeUid,
     hackatimeSourceProjects: ["source-1"],
     hackatimeSourceStartDate: "2026-09-01",
+    hackatimeWaived: false,
+    teamLeadSubmissionId: null,
     ariSubmissionId: null,
     ariPhase: null,
     ariDecision: null,
@@ -282,7 +286,12 @@ function review(extra: Row = {}): Row {
   };
 }
 
-function approved(deliveryId: string, extra: Row = {}, externalId = "s1"): Promise<Response> {
+function approved(
+  deliveryId: string,
+  extra: Row = {},
+  externalId = "s1",
+  collaborators: Row[] = [],
+): Promise<Response> {
   return post(deliveryId, {
     event: "review.approved",
     decision: "approved",
@@ -293,7 +302,7 @@ function approved(deliveryId: string, extra: Row = {}, externalId = "s1"): Promi
       title: "Fixture", description: null, track: "other", thumbnail_url: null,
       authors: [], repo_url: "https://example.test/code", demo_url: null, hackatime_projects: [],
     },
-    collaborators: [],
+    collaborators,
     review: review(extra),
   });
 }
@@ -714,6 +723,102 @@ await check("no diagnostic carries the reviewer's note or the maker's email", as
   const logged = JSON.stringify(logs) + consoleLines.join("");
   assert.ok(!logged.includes("Kind words"), "the reviewer's note reached a log line");
   assert.ok(!logged.includes("maker@example.test"), "a maker email reached a log line");
+});
+
+function seedTeammate(overrides: Row = {}): Submission {
+  return seed({
+    id: "s2",
+    userId: "mate",
+    hackatimeHours: 3,
+    hackatimeSourceUid: "ht-mate",
+    hackatimeSourceProjects: ["mate-1"],
+    teamLeadSubmissionId: "s1",
+    user: { email: "mate@example.test", slackId: "U2" },
+    ...overrides,
+  });
+}
+
+function submissionActions(): string[] {
+  return auditActions().filter((action) => action.startsWith("SUBMISSION_"));
+}
+
+const mateEntry = { email: "mate@example.test", name: "Mate", slack_id: "U2", hackatime_id: "ht-mate" };
+
+await check("a team approval pays each teammate their own approved hours", async () => {
+  seed();
+  seedTeammate();
+  const response = await approved("team-approve", { approved_hours: 2 }, "s1", [
+    { ...mateEntry, approved_hours: 3 },
+  ]);
+
+  assert.equal(response.status, 204);
+  const [lead, mate] = submissions;
+  assert.equal(lead!.status, "ACCEPTED");
+  assert.equal(mate!.status, "ACCEPTED");
+  assert.equal(lead!.ariApprovedHours, 2);
+  assert.equal(mate!.ariApprovedHours, 3);
+  assert.equal(mate!.ariSubmissionId, null, "a teammate row took the lead's ari identity");
+  assert.deepEqual(
+    ledger.map((row) => [row.userId, row.amount]),
+    [[MAKER.id, lead!.creditsAwarded], ["mate", mate!.creditsAwarded]],
+  );
+  assert.deepEqual(submissionActions(), ["SUBMISSION_ACCEPTED", "SUBMISSION_ACCEPTED"]);
+});
+
+await check("a teammate ari sent no hours for is held, not paid the maker's hours", async () => {
+  seed();
+  seedTeammate();
+  await approved("team-no-hours", { approved_hours: 2 }, "s1", []);
+
+  const [lead, mate] = submissions;
+  assert.equal(lead!.status, "ACCEPTED");
+  assert.equal(mate!.status, "SUBMITTED");
+  assert.equal(mate!.creditsAwarded, null);
+  assert.deepEqual(ledger.map((row) => row.userId), [MAKER.id]);
+  assert.deepEqual(submissionActions(), ["SUBMISSION_ACCEPTED", "SUBMISSION_APPROVAL_WITHOUT_HOURS"]);
+});
+
+await check("changes requested on a team ship reopen every teammate", async () => {
+  seed();
+  seedTeammate();
+  const response = await post("team-changes", {
+    event: "review.changes",
+    decision: "changes",
+    id: ARI_ID,
+    external_id: "s1",
+    maker: { email: MAKER.email, name: "Maker", slack_id: MAKER.slackId, hackatime_id: MAKER.hackatimeUid },
+    ship: {
+      title: "Fixture", description: null, track: "other", thumbnail_url: null,
+      authors: [], repo_url: "https://example.test/code", demo_url: null, hackatime_projects: [],
+    },
+    collaborators: [{ ...mateEntry, note_to_maker: "Add a wiring diagram" }],
+    review: review({ note_to_maker: "Add a demo video" }),
+  });
+
+  assert.equal(response.status, 204);
+  const [lead, mate] = submissions;
+  assert.equal(lead!.status, "REJECTED");
+  assert.equal(mate!.status, "REJECTED");
+  assert.equal(mate!.ariDecision, "changes");
+  assert.equal(lead!.reviewReason, "Add a demo video");
+  assert.equal(mate!.reviewReason, "Add a wiring diagram");
+});
+
+await check("hardware shipped without hackatime is paid the reviewer's hours with no deflation note", async () => {
+  seed({
+    hackatimeWaived: true,
+    hackatimeHours: null,
+    hackatimeSourceUid: null,
+    hackatimeSourceProjects: [],
+    hackatimeSourceStartDate: null,
+  });
+  await approved("hardware-waived", { approved_hours: 6, note_to_maker: "Lovely board" });
+
+  const [lead] = submissions;
+  assert.equal(lead!.status, "ACCEPTED");
+  assert.equal(lead!.ariApprovedHours, 6);
+  assert.equal(lead!.reviewReason, "Lovely board");
+  assert.equal(ledger.length, 1);
 });
 
 if (failures.length) {

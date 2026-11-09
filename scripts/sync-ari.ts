@@ -33,6 +33,7 @@ const unsent = await prisma.submission.findMany({
   where: {
     status: "SUBMITTED",
     ariSubmissionId: null,
+    teamLeadSubmissionId: null,
     project: { flaggedAt: null },
   },
   select: { id: true, ariSendError: true },
@@ -88,24 +89,33 @@ let awaitingApproval = 0;
 let healed = 0;
 let checkFailures = 0;
 
+function openTeammatesOf(leadId: string) {
+  return {
+    teamLeadSubmissionId: leadId,
+    status: { in: [...awaitingReviewStatuses] },
+    creditsAwarded: null,
+  };
+}
+
 async function reopenForResend(
   id: string,
   title: string,
   phase: string,
   reason: string,
 ): Promise<void> {
-  await prisma.submission.update({
-    where: { id },
-    data: {
-      status: "REJECTED",
-      reviewedById: null,
-      reviewedAt: new Date(),
-      reviewReason: reason,
-      ariPhase: phase,
-      ariSendError: null,
-      ariLastSyncAt: new Date(),
-    },
-  });
+  const data = {
+    status: "REJECTED" as const,
+    reviewedById: null,
+    reviewedAt: new Date(),
+    reviewReason: reason,
+    ariPhase: phase,
+    ariSendError: null,
+    ariLastSyncAt: new Date(),
+  };
+  await prisma.$transaction([
+    prisma.submission.update({ where: { id }, data }),
+    prisma.submission.updateMany({ where: openTeammatesOf(id), data }),
+  ]);
   healed++;
   console.log(`ari sync: ${id} "${title}" ${phase} in Ari, reopened for resend`);
 }
@@ -150,21 +160,20 @@ for (const s of open) {
           if (!locked || !isAwaitingReview(locked.status) || locked.creditsAwarded != null) {
             return false;
           }
-          await tx.submission.update({
-            where: { id: s.id },
-            data: {
-              status: "REJECTED",
-              reviewedById: null,
-              reviewedAt: new Date(),
-              reviewReason:
-                status.decision === "changes"
-                  ? "The reviewer asked for changes. Fix whatever you want and send the project again, or ask us and we'll pass it on."
-                  : "Not approved. You can change whatever you want and send it again, or ask us about it.",
-              ariDecision: status.decision,
-              ariPhase: status.phase,
-              ariLastSyncAt: new Date(),
-            },
-          });
+          const decision = {
+            status: "REJECTED" as const,
+            reviewedById: null,
+            reviewedAt: new Date(),
+            reviewReason:
+              status.decision === "changes"
+                ? "The reviewer asked for changes. Fix whatever you want and send the project again, or ask us and we'll pass it on."
+                : "Not approved. You can change whatever you want and send it again, or ask us about it.",
+            ariDecision: status.decision,
+            ariPhase: status.phase,
+            ariLastSyncAt: new Date(),
+          };
+          await tx.submission.update({ where: { id: s.id }, data: decision });
+          await tx.submission.updateMany({ where: openTeammatesOf(s.id), data: decision });
           return true;
         });
         if (stillOpen) decided++;

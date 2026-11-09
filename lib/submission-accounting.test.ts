@@ -17,6 +17,17 @@ const user = {
   slackId: "U_TEST",
   hackatimeUid: "ht-maker",
 };
+const people: Record<string, Row> = {
+  maker: user,
+  mate: {
+    id: "mate",
+    email: "mate@example.test",
+    slackId: "U_MATE",
+    hackatimeUid: "ht-mate",
+  },
+};
+let linkedUserIds: Set<string>;
+let secondsPerHackatimeProject: number;
 
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, value]) => {
@@ -86,7 +97,10 @@ function client() {
       },
     },
     user: {
-      findUnique: async () => ({ ...user, creditsBalance: balance }),
+      findUnique: async ({ where }: Row) => ({
+        ...(people[where?.id] ?? user),
+        creditsBalance: balance,
+      }),
       update: async ({ data }: Row) => {
         balance +=
           data.creditsBalance?.increment ??
@@ -98,11 +112,11 @@ function client() {
     projectMember: {
       findMany: async ({ where }: Row) =>
         projects
-          .filter((p) => matches(p, where))
-          .flatMap((p) =>
-            ((p.members ?? []) as Row[]).map((m) => ({
-              ...m,
-              user: { id: m.userId },
+          .filter((project) => project.id === where.projectId)
+          .flatMap((project) =>
+            ((project.members ?? []) as Row[]).map((member) => ({
+              ...member,
+              user: { name: null, displayName: null, ...people[member.userId] },
             })),
           ),
       count: async ({ where }: Row) =>
@@ -260,14 +274,14 @@ mock.module("@/lib/org", () => ({
 }));
 mock.module("@/lib/hackatime", () => ({
   getProjectHackatimeHours: async () => 2,
-  getLinkedAccount: async () => ({
-    hackatimeUid: user.hackatimeUid,
-    accessToken: "test-only",
-  }),
+  getLinkedAccount: async (userId: string) =>
+    linkedUserIds.has(userId)
+      ? { hackatimeUid: people[userId]!.hackatimeUid, accessToken: "test-only" }
+      : null,
   fetchClaimedDaySeconds: async () => 0,
   readTrackedTime: async (_token: string, names: string[]) => ({
     kind: "ok",
-    seconds: new Map(names.map((n) => [n, 7200])),
+    seconds: new Map(names.map((name) => [name, secondsPerHackatimeProject])),
     missing: [] as string[],
     archived: [] as string[],
   }),
@@ -360,6 +374,7 @@ function seed(overrides: Row = {}) {
     hackatimeSourceUid: "ht-maker",
     hackatimeSourceProjects: ["source-1"],
     hackatimeSourceStartDate: "2026-09-01",
+    hackatimeWaived: false,
     ariSubmissionId: null,
     ...overrides,
   });
@@ -372,6 +387,8 @@ beforeEach(() => {
   nextId = 0;
   tail = Promise.resolve();
   audits = [];
+  linkedUserIds = new Set(["maker", "mate"]);
+  secondsPerHackatimeProject = 7200;
   journalEntries = [];
   projects = Array.from({ length: 7 }, (_, i) => ({
     id: `p${i + 1}`,
@@ -424,6 +441,71 @@ describe("submission accounting (isolated)", () => {
     const result = await submit("p1");
     expect(result?.error).toBeUndefined();
     expect(submissions).toHaveLength(2);
+  });
+  test("a team submit creates a row for every member, led by the submitter", async () => {
+    projects[0]!.members.push({ id: "pm-mate", projectId: "p1", userId: "mate", role: "MEMBER" });
+    claims.push({ id: "c-mate", userId: "mate", projectId: "p1" });
+    const result = await submit("p1");
+    expect(result?.error).toBeUndefined();
+    expect(submissions.map((row) => [row.userId, row.teamLeadSubmissionId])).toEqual([
+      ["maker", null],
+      ["mate", submissions[0]!.id],
+    ]);
+    expect(submissions[1]!.hackatimeSourceUid).toBe("ht-mate");
+  });
+  test("a teammate who is not ready blocks the whole team and is named", async () => {
+    projects[0]!.members.push({ id: "pm-mate", projectId: "p1", userId: "mate", role: "MEMBER" });
+    claims.push({ id: "c-mate", userId: "mate", projectId: "p1" });
+    linkedUserIds.delete("mate");
+    const result = await submit("p1");
+    expect(result?.error).toContain("Your teammate");
+    expect(result?.error).toContain("Link your Hackatime account");
+    expect(submissions).toHaveLength(0);
+  });
+  test("a teammate already under review for the project is left out, not blocking", async () => {
+    projects[0]!.members.push({ id: "pm-mate", projectId: "p1", userId: "mate", role: "MEMBER" });
+    claims.push({ id: "c-mate", userId: "mate", projectId: "p1" });
+    seed({ id: "mate-open", userId: "mate", hackatimeSourceUid: "ht-mate" });
+    const result = await submit("p1");
+    expect(result?.error).toBeUndefined();
+    expect(submissions.filter((row) => row.userId === "mate")).toHaveLength(1);
+  });
+  test("under two hours tracked cannot be submitted", async () => {
+    secondsPerHackatimeProject = 7199;
+    const result = await submit("p1");
+    expect(result?.error).toContain("at least 2 hours");
+    expect(result?.error).toContain("1h 59m");
+    expect(submissions).toHaveLength(0);
+  });
+  test("exactly two hours tracked can be submitted", async () => {
+    secondsPerHackatimeProject = 7200;
+    expect((await submit("p1"))?.error).toBeUndefined();
+    expect(submissions).toHaveLength(1);
+  });
+  test("software still needs hackatime", async () => {
+    linkedUserIds.delete("maker");
+    expect((await submit("p1"))?.error).toContain("Link your Hackatime account");
+    expect(submissions).toHaveLength(0);
+  });
+  test("hardware ships without hackatime and the reviewer sets the hours", async () => {
+    projects[0]!.track = "hardware";
+    projects[0]!.hackatimeProjects = [];
+    claims = claims.filter((claim) => claim.projectId !== "p1");
+    const result = await submit("p1");
+    expect(result?.error).toBeUndefined();
+    expect(submissions[0]).toMatchObject({ hackatimeWaived: true, hackatimeHours: null });
+    expect(submissions[0]!.hackatimeSourceUid).toBeUndefined();
+  });
+  test("a waived hardware row does not read as an unverified legacy source", async () => {
+    seed({
+      id: "hardware",
+      projectId: "p7",
+      hackatimeWaived: true,
+      hackatimeSourceUid: null,
+      hackatimeSourceProjects: [],
+      hackatimeSourceStartDate: null,
+    });
+    expect((await submit("p2"))?.error).toBeUndefined();
   });
   test("pending limit is checked while holding the user lock", async () => {
     await Promise.all(projects.map((p) => submit(p.id)));

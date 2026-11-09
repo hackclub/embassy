@@ -635,10 +635,16 @@ model Submission {
   journalEvidence          Json?
   creditsAwarded           Int?
   project                  Project? @relation(fields: [projectId], references: [id])
+  hackatimeWaived          Boolean  @default(false)
+
+  teamLeadSubmissionId String?
+  teamLead             Submission?  @relation("TeamSubmissions", fields: [teamLeadSubmissionId], references: [id], onDelete: SetNull)
+  teammates            Submission[] @relation("TeamSubmissions")
 
   @@index([userId])
   @@index([orgId])
   @@index([projectId])
+  @@index([teamLeadSubmissionId])
   @@index([ariFraudVerdict])
   @@index([hackatimeSourceUid])
   @@index([hackatimeSourceProjects], type: Gin)
