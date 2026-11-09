@@ -38,6 +38,7 @@ import {
   lockSubmissionUser,
   reverseSubmissionCredits,
 } from "@/lib/submission-accounting";
+import { decideJournalReview } from "@/lib/services/journalReview.service";
 import { Prisma } from "@/generated/prisma/client";
 import type { AdminFormState } from "./admin";
 
@@ -187,7 +188,9 @@ export async function unflagProjectAction(
   if (pending) {
     const sent = await sendSubmissionToAri(pending.id);
     released = sent.ok
-      ? " Forwarded to Ari."
+      ? sent.journalReview
+        ? " It is back in the journal review queue."
+        : " Forwarded to Ari."
       : ` Couldn't forward it yet (${sent.error}). Retry from the project card.`;
   }
 
@@ -233,7 +236,9 @@ export async function retryAriSendAction(
       error: sent.ok ? null : sent.error,
     },
     description: sent.ok
-      ? `Re-sent submission "${submission.title}" to Ari`
+      ? sent.journalReview
+        ? `Submission "${submission.title}" is reviewed on Embassy, so nothing was sent to Ari`
+        : `Re-sent submission "${submission.title}" to Ari`
       : `Retry of the Ari forward for "${submission.title}" failed: ${sent.error}`,
   });
 
@@ -242,6 +247,11 @@ export async function retryAriSendAction(
     revalidatePath(`/admin/projects/${submission.projectId}`);
 
   if (!sent.ok) return { error: sent.error };
+  if (sent.journalReview) {
+    return {
+      ok: `"${submission.title}" shipped on a journal alone, so it is reviewed in the journal review queue, not Ari.`,
+    };
+  }
   return {
     ok: `Re-sent "${submission.title}" to Ari${sent.duplicate ? " (Ari already had this ship)" : ""}. It awards no credits. That is the webhook's job.`,
   };
@@ -934,4 +944,48 @@ export async function adminReassignOwnerAction(
   return {
     ok: "Team ownership reassigned. The project now lists the new owner.",
   };
+}
+
+const teammateHoursPrefix = "teammateHours.";
+
+export async function decideJournalReviewAction(
+  _prev: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  let actor;
+  try {
+    actor = await requireAdmin();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Not allowed." };
+  }
+  const parsed = idSchema.safeParse({ id: formData.get("submissionId") });
+  if (!parsed.success) return { error: "Invalid submission." };
+
+  const text = (name: string) => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value : undefined;
+  };
+  const teammateHours: Record<string, string> = {};
+  for (const [name, value] of formData.entries()) {
+    if (name.startsWith(teammateHoursPrefix) && typeof value === "string") {
+      teammateHours[name.slice(teammateHoursPrefix.length)] = value;
+    }
+  }
+
+  const result = await decideJournalReview(actor.id, parsed.data.id, {
+    kind: text("decision") ?? "",
+    approvedHours: text("approvedHours"),
+    hoursReasoning: text("hoursReasoning"),
+    technicalFeatures: text("technicalFeatures"),
+    deflationReason: text("deflationReason"),
+    noteToMaker: text("noteToMaker"),
+    teammateHours,
+  });
+
+  revalidatePath("/admin/journals");
+  revalidatePath(`/admin/journals/${parsed.data.id}`);
+  revalidatePath("/admin/projects");
+  revalidatePath("/admin");
+  revalidatePath("/me");
+  return result.ok ? { ok: result.message } : { error: result.error };
 }

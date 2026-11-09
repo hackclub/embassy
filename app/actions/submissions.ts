@@ -502,6 +502,7 @@ export async function retryAriSendAction(
         "Still couldn't send that one. Nothing is lost. Try again in a moment.",
     };
   }
+  if (sent.journalReview) return { ok: "Your project is with our reviewers." };
   return sent.updated
     ? { ok: "Sent your updated details to Ari." }
     : { ok: "Sent to Ari. Review is underway." };

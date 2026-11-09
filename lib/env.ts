@@ -144,6 +144,7 @@ const envSchema = z.object({
   ARI_PROGRAM_ID: z.string().optional(),
   ARI_SIGNING_SECRET: externalCredential("ARI_SIGNING_SECRET").optional(),
   ARI_WEBHOOK_SECRET: externalCredential("ARI_WEBHOOK_SECRET").optional(),
+  FEATURE_JOURNAL_REVIEW: z.string().default("false"),
 
   FEATURE_UNIFIED: z.string().default("false"),
   UNIFIED_AIRTABLE_API_KEY: externalCredential("UNIFIED_AIRTABLE_API_KEY").optional(),

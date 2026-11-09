@@ -15,6 +15,7 @@ import {
   type ProjectTrack,
 } from "./project-track";
 import { ariCollaboratorsFor } from "./team-submission";
+import { isJournalReviewEnabled, journalReviewScope } from "./journalReview";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
 
@@ -74,9 +75,10 @@ export function getAriClient(): Ari | null {
 export type AriSendResult =
   | {
       ok: true;
-      ariId: string;
+      ariId: string | null;
       updated?: boolean;
       duplicate?: boolean;
+      journalReview?: boolean;
     }
   | { ok: false; error: string };
 
@@ -163,6 +165,16 @@ export async function sendSubmissionToAri(
   if (!submission) return { ok: false, error: "Submission not found." };
   if (submission.teamLeadSubmissionId) {
     return sendSubmissionToAri(submission.teamLeadSubmissionId);
+  }
+
+  // a ship with no hackatime is reviewed on embassy, so it never reaches ari
+  if (
+    isJournalReviewEnabled() &&
+    (await prisma.submission.count({
+      where: { id: submission.id, ...journalReviewScope },
+    })) > 0
+  ) {
+    return { ok: true, ariId: null, journalReview: true };
   }
 
   if (submission.project?.flaggedAt) {

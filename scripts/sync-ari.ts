@@ -47,7 +47,9 @@ let neverAttempted = 0;
 for (const s of unsent) {
   try {
     const result = await sendSubmissionToAri(s.id);
-    if (result.ok) {
+    if (result.ok && result.journalReview) {
+      continue;
+    } else if (result.ok) {
       resent++;
       if (s.ariSendError === null || s.ariSendError === undefined) neverAttempted++;
       console.log(`ari sync: resent ${s.id} as ${result.ariId}`);
