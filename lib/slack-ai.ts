@@ -30,16 +30,6 @@ export interface SlackAiEvent {
   threadTs?: string;
 }
 
-export function slackAiAllowedSlackIds(): Set<string> {
-  const raw = process.env.SLACK_AI_ALLOWED_SLACK_IDS ?? "";
-  return new Set(
-    raw
-      .split(",")
-      .map((id) => id.trim().toUpperCase())
-      .filter((id) => id.length > 0),
-  );
-}
-
 export function slackAiModel(): string {
   return process.env.HACKCLUB_AI_MODEL?.trim() || defaultModel;
 }
@@ -49,8 +39,7 @@ export function isSlackAiEnabled(): boolean {
     process.env.FEATURE_SLACK_AI?.trim().toLowerCase() === "true" &&
     Boolean(process.env.HACKCLUB_AI_API_KEY?.trim()) &&
     Boolean(process.env.SLACK_BOT_TOKEN?.trim()) &&
-    Boolean(process.env.SLACK_SIGNING_SECRET?.trim()) &&
-    slackAiAllowedSlackIds().size > 0
+    Boolean(process.env.SLACK_SIGNING_SECRET?.trim())
   );
 }
 
@@ -164,8 +153,8 @@ export function parseAssistantAction(raw: string): AssistantAction | null {
 export function slackAiSystemPrompt(): string {
   const today = new Date().toISOString().slice(0, 10);
   return [
-    "You are the private Slack analyst for Embassy, Hack Club's YSWS program.",
-    "Answer only from tool results. Never invent counts, names, channels or messages.",
+    "You are the Slack assistant for Embassy, Hack Club's YSWS program, available to everyone in the workspace.",
+    "Chat normally for general questions. For live Slack or Embassy data, answer only from tool results. Never invent counts, names, channels or messages.",
     'Reply with exactly one JSON object: {"tool":"<name>","args":{...}} to fetch data,',
     'or {"answer":"<text>"} when you are done. No prose outside the JSON.',
     "",
@@ -178,6 +167,7 @@ export function slackAiSystemPrompt(): string {
     "- embassy_queue_stats {} returns project submissions waiting for review, plus counts by status.",
     "",
     "Rules:",
+    "- Tools require Embassy superadmin access. If access is refused, explain that restriction and continue without tools.",
     "- Use at most four tool calls, then answer.",
     "- Prefer slack_channel_stats when the question is about numbers.",
     "- If a tool returns an error, explain it briefly instead of retrying the same call.",
@@ -323,12 +313,6 @@ export async function handleSlackAiEvent(
   const token = process.env.SLACK_BOT_TOKEN?.trim();
   if (!token) return;
 
-  const allowed = slackAiAllowedSlackIds();
-  if (!allowed.has(event.userId.toUpperCase())) {
-    await postReply(token, event, "This assistant is private.");
-    return;
-  }
-
   try {
     const claimed = await prisma.slackAiEvent.createMany({
       data: [{ id: event.eventId }],
@@ -365,8 +349,17 @@ export async function handleSlackAiEvent(
       return row?.createdAt ?? null;
     },
   });
-  const runTool = (tool: string, args: Record<string, unknown>) =>
-    tool.startsWith("embassy_") ? embassy.run(tool) : tools.run(tool, args);
+  const runTool = async (tool: string, args: Record<string, unknown>) => {
+    const user = await prisma.user.findUnique({
+      where: { slackId: event.userId },
+      select: { role: true },
+    });
+    if (user?.role !== "SUPERADMIN") {
+      throw new Error("Tool access requires an Embassy superadmin.");
+    }
+    if (deps?.runTool) return deps.runTool(tool, args);
+    return tool.startsWith("embassy_") ? embassy.run(tool) : tools.run(tool, args);
+  };
 
   try {
     const answer = await answerSlackQuestion({
@@ -374,7 +367,7 @@ export async function handleSlackAiEvent(
       history,
       deps: {
         complete: deps?.complete ?? callHackClubAi,
-        runTool: deps?.runTool ?? runTool,
+        runTool,
       },
     });
     await postReply(token, event, answer);
