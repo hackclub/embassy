@@ -60,6 +60,12 @@ export function isBlank(value: unknown): boolean {
   return false;
 }
 
+export function repoReadmeUrl(codeUrl: string | null): string | null {
+  const trimmed = (codeUrl ?? "").trim();
+  if (isBlank(trimmed)) return null;
+  return `${trimmed.replace(/#.*$/, "").replace(/\/+$/, "").replace(/\.git$/i, "")}#readme`;
+}
+
 export function checkProjectUrl(
   raw: string | null,
   field: string,
@@ -875,6 +881,10 @@ export async function pushFinalSubmission(
   const journalUrl = hardware
     ? (submission.journalUrl ?? submission.project?.journalUrl ?? null)
     : null;
+  // hardware has nothing to play, so its readme stands in for the demo
+  const demoUrl = submission.project?.demoUrl ?? null;
+  const playableUrl =
+    hardware && isBlank(demoUrl) ? repoReadmeUrl(submission.project?.githubUrl ?? null) : demoUrl;
   const hasHackatimeSource =
     Boolean(submission.hackatimeSourceUid) &&
     submission.hackatimeSourceProjects.filter(Boolean).length > 0 &&
@@ -979,7 +989,7 @@ export async function pushFinalSubmission(
     addressPostal: maker.addressPostal,
     addressCountry: maker.addressCountry,
     codeUrl: submission.project?.githubUrl ?? null,
-    playableUrl: submission.project?.demoUrl ?? null,
+    playableUrl,
     journalUrl,
     screenshotUrl: resolvePublicImageUrl(submission.project?.thumbnailUrl ?? null) ?? null,
     description: submission.description ?? submission.project?.description ?? null,

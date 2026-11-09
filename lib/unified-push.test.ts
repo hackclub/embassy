@@ -681,6 +681,46 @@ test("a hardware ship with only a journal reaches Unified with the journal as it
   expect(justification).not.toContain("Deflation Justification");
 });
 
+test("a hardware ship with no demo links its readme as the playable url", async () => {
+  const hardware = acceptedRow();
+  hardware.project = {
+    ...hardware.project,
+    track: "hardware",
+    demoUrl: null,
+    githubUrl: "https://github.com/hackclub/demo.git/",
+    journalUrl: "https://github.com/hackclub/demo/blob/main/journal.md",
+  };
+  submissions.push(hardware);
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  expect(calls[0]!.body.records[0].fields["Playable URL"]).toBe(
+    "https://github.com/hackclub/demo#readme",
+  );
+});
+
+test("a hardware ship with a demo keeps it as the playable url", async () => {
+  const hardware = acceptedRow();
+  hardware.project = {
+    ...hardware.project,
+    track: "hardware",
+    journalUrl: "https://github.com/hackclub/demo/blob/main/journal.md",
+  };
+  submissions.push(hardware);
+  await pushFinalSubmission("s1");
+  expect(calls[0]!.body.records[0].fields["Playable URL"]).toBe("https://demo.example.test/");
+});
+
+test("a software ship with no demo is still refused for a missing playable url", async () => {
+  const software = acceptedRow();
+  software.project = { ...software.project, demoUrl: null };
+  submissions.push(software);
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("Playable URL");
+  expect(created).toBe(0);
+});
+
 test("a hardware ship with neither hackatime nor a journal is refused before Airtable", async () => {
   const hardware = acceptedRow(journalOnlyHardware);
   hardware.project = { ...hardware.project, track: "hardware" };
