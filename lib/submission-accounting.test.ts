@@ -333,6 +333,15 @@ mock.module("@hackclub/ari", () => ({
   },
 }));
 process.env.FEATURE_SUBMISSIONS = "true";
+const realJournalFetch = await import("@/lib/journal-fetch");
+let journalFetch: Awaited<ReturnType<typeof realJournalFetch.fetchJournal>> = {
+  ok: true,
+  markdown: "Day 1: soldered the charger, 2h.",
+};
+mock.module("@/lib/journal-fetch", () => ({
+  ...realJournalFetch,
+  fetchJournal: async () => journalFetch,
+}));
 const { submitProjectAction } = await import("@/app/actions/submissions");
 const ariMock = await import("@/lib/ari");
 mock.module("@/lib/ari", () => ({ ...ariMock, isAriEnabled: () => true }));
@@ -341,6 +350,12 @@ process.env.ARI_WEBHOOK_SECRET = "isolated-test-only";
 await POST(new Request("https://example.test/unused", { method: "POST" }));
 mock.module("@/lib/ari", () => ariMock);
 
+function submitHardware(projectId: string, journalHours: string) {
+  const form = new FormData();
+  form.set("projectId", projectId);
+  form.set("journalHours", journalHours);
+  return submitProjectAction(undefined, form);
+}
 function submit(projectId: string) {
   const form = new FormData();
   form.set("projectId", projectId);
@@ -381,6 +396,7 @@ function seed(overrides: Row = {}) {
 }
 beforeEach(() => {
   submissions = [];
+  journalFetch = { ok: true, markdown: "Day 1: soldered the charger, 2h." };
   deliveries = new Set();
   ledger = [];
   balance = 0;
@@ -397,6 +413,7 @@ beforeEach(() => {
     description: "Fixture",
     githubUrl: "https://example.test/code",
     demoUrl: "https://example.test/demo",
+    journalUrl: null as string | null,
     hackatimeProjects: [`source-${i + 1}`],
     thumbnailUrl: "https://example.test/image",
     members: [
@@ -487,14 +504,58 @@ describe("submission accounting (isolated)", () => {
     expect((await submit("p1"))?.error).toContain("Link your Hackatime account");
     expect(submissions).toHaveLength(0);
   });
+  test("hardware cannot ship without a journal.md", async () => {
+    projects[0]!.track = "hardware";
+    expect((await submit("p1"))?.error).toContain("journal URL");
+    expect(submissions).toHaveLength(0);
+  });
+  test("hardware refuses a journal link that is not a markdown file on github", async () => {
+    projects[0]!.track = "hardware";
+    const formData = new FormData();
+    formData.set("projectId", "p1");
+    formData.set("journalUrl", "https://example.test/notes");
+    expect((await submitProjectAction(undefined, formData))?.error).toContain("journal.md");
+    expect(submissions).toHaveLength(0);
+  });
   test("hardware ships without hackatime and the reviewer sets the hours", async () => {
     projects[0]!.track = "hardware";
+    projects[0]!.journalUrl = "https://github.com/you/lamp/blob/main/journal.md";
     projects[0]!.hackatimeProjects = [];
     claims = claims.filter((claim) => claim.projectId !== "p1");
-    const result = await submit("p1");
+    const result = await submitHardware("p1", "6.5");
     expect(result?.error).toBeUndefined();
-    expect(submissions[0]).toMatchObject({ hackatimeWaived: true, hackatimeHours: null });
+    expect(submissions[0]).toMatchObject({
+      hackatimeWaived: true,
+      hackatimeHours: null,
+      journalHours: 6.5,
+      journalUrl: "https://github.com/you/lamp/blob/main/journal.md",
+      journalMarkdown: "Day 1: soldered the charger, 2h.",
+    });
+    expect(submissions[0]!.journalFetchedAt).toBeInstanceOf(Date);
     expect(submissions[0]!.hackatimeSourceUid).toBeUndefined();
+  });
+  test("hardware without hackatime has to say how many hours its journal covers", async () => {
+    projects[0]!.track = "hardware";
+    projects[0]!.journalUrl = "https://github.com/you/lamp/blob/main/journal.md";
+    projects[0]!.hackatimeProjects = [];
+    claims = claims.filter((claim) => claim.projectId !== "p1");
+    expect((await submit("p1"))?.error).toContain("how many hours");
+    expect((await submitHardware("p1", "lots"))?.error).toContain("number");
+    expect((await submitHardware("p1", "0"))?.error).toContain("how many hours");
+    expect(submissions).toHaveLength(0);
+  });
+  test("hardware with an empty journal.md is refused", async () => {
+    projects[0]!.track = "hardware";
+    projects[0]!.journalUrl = "https://github.com/you/lamp/blob/main/journal.md";
+    journalFetch = { ok: false, error: "Your journal.md is empty." };
+    expect((await submitHardware("p1", "4"))?.error).toContain("empty");
+    expect(submissions).toHaveLength(0);
+  });
+  test("hardware with hackatime may leave journal hours blank", async () => {
+    projects[0]!.track = "hardware";
+    projects[0]!.journalUrl = "https://github.com/you/lamp/blob/main/journal.md";
+    expect((await submit("p1"))?.error).toBeUndefined();
+    expect(submissions[0]).toMatchObject({ journalHours: null, journalMarkdown: "Day 1: soldered the charger, 2h." });
   });
   test("a waived hardware row does not read as an unverified legacy source", async () => {
     seed({

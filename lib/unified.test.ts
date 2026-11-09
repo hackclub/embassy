@@ -34,6 +34,7 @@ const base: UnifiedFinalInput = {
   addressCountry: "US",
   codeUrl: "https://github.com/hackclub/demo",
   playableUrl: "https://demo.example.test",
+  journalUrl: null,
   screenshotUrl: `${IMAGE_BASE}/thumbnails/heidi/0123456789abcdef0123456789abcdef.webp`,
   description: "A demo project.",
   githubUsername: "heidi",
@@ -208,6 +209,57 @@ describe("buildUnifiedFields", () => {
     expect(justification).toContain(
       `Specific Technical Features:\n${base.technicalFeatures}`,
     );
+    expect(justification).not.toContain("Alternate Tracking Method");
+  });
+
+  it("puts a hardware journal into the hours justification", () => {
+    const journalUrl = "https://github.com/you/lamp/blob/main/journal.md";
+    const result = buildUnifiedFields({ ...base, journalUrl });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(
+      `Alternate Tracking Method:\nHackatime covers the tracked time above. Build time outside Hackatime is logged by the maker in a build journal kept in the project repository (${journalUrl}). The reviewer read the journal manually and added that time to the approved hours in Ari.`,
+    );
+  });
+
+  it("sends a journal-only hardware ship with no hackatime", () => {
+    const journalUrl = "https://github.com/you/lamp/blob/main/journal.md";
+    const result = buildUnifiedFields({
+      ...base,
+      journalUrl,
+      journalHours: 4,
+      hackatimeUid: null,
+      hackatimeProjects: [],
+      hackatimeRanges: null,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBeUndefined();
+    const justification = result.fields["Optional - Override Hours Spent Justification"];
+    expect(justification).toContain(
+      `Alternate Tracking Method:\nNo Hackatime. The maker reported 4 hours of build time on Embassy at submission, taken from a build journal kept in the project repository (${journalUrl}); Embassy saved the journal as it was at that time. The reviewer read the journal manually and set the approved hours in Ari from it.`,
+    );
+    expect(justification).not.toContain("Submitter Hackatime ID");
+  });
+
+  it("explains a cut to self-reported journal hours without blaming hackatime", () => {
+    const result = buildUnifiedFields({
+      ...base,
+      journalUrl: "https://github.com/you/lamp/blob/main/journal.md",
+      journalHours: 6,
+      claimedHours: 6,
+      approvedHours: 4,
+      hackatimeUid: null,
+      hackatimeProjects: [],
+      hackatimeRanges: null,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const justification = result.fields["Optional - Override Hours Spent Justification"];
+    expect(justification).toContain(
+      "Deflation Justification:\nDeflated from 6 hours to 4 hours. The reviewer approved fewer hours than the maker reported after reading the build journal against the repository.",
+    );
+    expect(justification).not.toContain("AI-assisted");
   });
 
   it("states the number the hours were cut to when the reviewer deflated", () => {

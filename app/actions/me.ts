@@ -14,6 +14,7 @@ import {
 } from "@/lib/recipient-token";
 import type { Prisma } from "@/generated/prisma/client";
 import { httpUrlSchema } from "@/lib/http-url";
+import { isGithubJournalUrl, journalUrlHint } from "@/lib/journal-url";
 import {
   normalizeProjectTrack,
   PROJECT_TRACKS,
@@ -76,6 +77,7 @@ const projectSchema = z
       .optional(),
     githubUrl: httpUrl.optional(),
     demoUrl: httpUrl.optional(),
+    journalUrl: httpUrl.optional(),
     track: z.enum(["software", "hardware"]).default("software"),
     hackatimeProjects: hackatimeProjectList,
     aiDeclaration: z
@@ -92,6 +94,9 @@ const projectSchema = z
         message: "A repository URL is required for hardware projects too.",
         path: ["githubUrl"],
       });
+    }
+    if (data.journalUrl && !isGithubJournalUrl(data.journalUrl)) {
+      ctx.addIssue({ code: "custom", message: journalUrlHint, path: ["journalUrl"] });
     }
   });
 
@@ -213,6 +218,7 @@ async function createProjectData(formData: FormData) {
     description: optionalString(formData.get("description")),
     githubUrl: optionalString(formData.get("githubUrl")),
     demoUrl: optionalString(formData.get("demoUrl")),
+    journalUrl: optionalString(formData.get("journalUrl")),
     track: normalizeProjectTrack(formData.get("track")),
     hackatimeProjects: hackatime.value,
     aiDeclaration: optionalString(formData.get("aiDeclaration")),
@@ -229,6 +235,7 @@ async function createProjectData(formData: FormData) {
       description: parsed.data.description ?? null,
       githubUrl: parsed.data.githubUrl ?? null,
       demoUrl: parsed.data.demoUrl ?? null,
+      journalUrl: parsed.data.journalUrl ?? null,
       hackatimeProjects: parsed.data.hackatimeProjects,
       aiDeclaration: parsed.data.aiDeclaration ?? null,
       thumbnailUrl: parsed.data.thumbnailUrl ?? null,

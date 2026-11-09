@@ -12,6 +12,7 @@ export type ProjectRow = {
   description: string | null;
   githubUrl: string | null;
   demoUrl: string | null;
+  journalUrl: string | null;
   hackatimeProjects: string[];
   // every member's linked Hackatime names for this project
   hackatimeClaims?: { userId: string; name: string }[];
@@ -82,6 +83,7 @@ export function toProjectCardData(
     description: p.description,
     githubUrl: p.githubUrl,
     demoUrl: p.demoUrl,
+    journalUrl: p.journalUrl,
     hackatimeProjects,
     aiDeclaration: p.aiDeclaration,
     thumbnailUrl: p.thumbnailUrl,

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { saveProjectDraft, type ProjectDraft } from "./projectDraft";
 import { normalizeProjectTrack, type ProjectTrack } from "@/lib/project-track";
 import PendingLabel from "./PendingLabel";
+import { journalUrlHint } from "@/lib/journal-url";
 import {
   createProjectAction,
   updateProjectAction,
@@ -22,6 +23,7 @@ interface ProjectFormProps {
     description?: string;
     githubUrl?: string;
     demoUrl?: string;
+    journalUrl?: string;
     track?: string;
     hackatimeProjects?: string[];
     aiDeclaration?: string;
@@ -55,6 +57,7 @@ export default function ProjectForm({
   const [description, setDescription] = useState(defaultValues?.description ?? "");
   const [githubUrl, setGithubUrl] = useState(defaultValues?.githubUrl ?? "");
   const [demoUrl, setDemoUrl] = useState(defaultValues?.demoUrl ?? "");
+  const [journalUrl, setJournalUrl] = useState(defaultValues?.journalUrl ?? "");
   const [track, setTrack] = useState<ProjectTrack>(
     normalizeProjectTrack(defaultValues?.track),
   );
@@ -373,6 +376,30 @@ const options = hackatimeReadable
         </div>
       )}
 
+      {track === "hardware" && mode === "edit" && (
+        <div className={modern ? "gl-field" : undefined}>
+          <label
+            htmlFor={`project-journal-${projectId ?? "new"}`}
+            className={labelCls}
+          >
+            Journal URL{" "}
+            <span className="font-normal text-govuk-grey-4">
+              (the journal.md in your GitHub repo)
+            </span>
+          </label>
+          <input
+            id={`project-journal-${projectId ?? "new"}`}
+            name="journalUrl"
+            type="url"
+            placeholder="https://github.com/you/your-project/blob/main/journal.md"
+            value={journalUrl}
+            onChange={(event) => setJournalUrl(event.target.value)}
+            className={textCls}
+          />
+          <p className={hintCls}>{journalUrlHint}</p>
+        </div>
+      )}
+
       {mode === "edit" && (
         <div className={modern ? "gl-field" : undefined}>
           <ImageUpload
@@ -410,6 +437,9 @@ const options = hackatimeReadable
 
       {mode === "create" && demoUrl && (
         <input type="hidden" name="demoUrl" value={demoUrl} />
+      )}
+      {mode === "create" && journalUrl && (
+        <input type="hidden" name="journalUrl" value={journalUrl} />
       )}
       {mode === "create" && thumbnail[0] && (
         <input type="hidden" name="thumbnailUrl" value={thumbnail[0]} />

@@ -628,3 +628,66 @@ describe("neither a private repository nor a duplicate may reach Unified", () =>
     expect(creditTransactions[0]?.type).toBe("ADJUSTED");
   });
 });
+test("an approved hardware ship carries its journal into the hours justification", async () => {
+  const journalUrl = "https://github.com/hackclub/demo/blob/main/journal.md";
+  const hardware = acceptedRow();
+  hardware.project = { ...hardware.project, track: "hardware", journalUrl };
+  submissions.push(hardware);
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  const fields = calls[0]!.body.records[0].fields;
+  expect(fields["Optional - Override Hours Spent Justification"]).toContain(
+    `Alternate Tracking Method:\nHackatime covers the tracked time above. Build time outside Hackatime is logged by the maker in a build journal kept in the project repository (${journalUrl}). The reviewer read the journal manually and added that time to the approved hours in Ari.`,
+  );
+});
+
+test("a software ship never puts a journal into the hours justification", async () => {
+  const software = acceptedRow();
+  software.project = {
+    ...software.project,
+    journalUrl: "https://github.com/hackclub/demo/blob/main/journal.md",
+  };
+  submissions.push(software);
+  await pushFinalSubmission("s1");
+  const fields = calls[0]!.body.records[0].fields;
+  expect(fields["Optional - Override Hours Spent Justification"]).not.toContain("Alternate Tracking Method");
+});
+
+const journalOnlyHardware = {
+  hackatimeHours: null,
+  hackatimeWaived: true,
+  hackatimeSourceUid: null,
+  hackatimeSourceProjects: [],
+  hackatimeSourceStartDate: null,
+};
+
+test("a hardware ship with only a journal reaches Unified with the journal as its tracking", async () => {
+  const journalUrl = "https://github.com/hackclub/demo/blob/main/journal.md";
+  const hardware = acceptedRow({
+    ...journalOnlyHardware,
+    journalHours: 2,
+    journalUrl,
+    journalMarkdown: "Day 1: soldered the charger, 2h.",
+    journalFetchedAt: new Date("2026-11-09T12:00:00Z"),
+  });
+  hardware.project = { ...hardware.project, track: "hardware", journalUrl: "https://github.com/hackclub/demo/blob/main/edited-later.md" };
+  submissions.push(hardware);
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  const justification = calls[0]!.body.records[0].fields["Optional - Override Hours Spent Justification"];
+  expect(justification).toContain(
+    `No Hackatime. The maker reported 2 hours of build time on Embassy at submission, taken from a build journal kept in the project repository (${journalUrl}); Embassy saved the journal as it was at that time. The reviewer read the journal manually and set the approved hours in Ari from it.`,
+  );
+  expect(justification).not.toContain("Deflation Justification");
+});
+
+test("a hardware ship with neither hackatime nor a journal is refused before Airtable", async () => {
+  const hardware = acceptedRow(journalOnlyHardware);
+  hardware.project = { ...hardware.project, track: "hardware" };
+  submissions.push(hardware);
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (result.ok) return;
+  expect(result.error).toContain("no build journal");
+  expect(created).toBe(0);
+});

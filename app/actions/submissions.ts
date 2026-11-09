@@ -24,6 +24,8 @@ import {
   ProjectMembershipError,
 } from "@/lib/membership";
 import { projectTrackIsHardware } from "@/lib/project-track";
+import { fetchJournal } from "@/lib/journal-fetch";
+import { isGithubJournalUrl, journalUrlHint } from "@/lib/journal-url";
 import {
   assertShipperReady,
   prepareShippers,
@@ -33,6 +35,8 @@ import { isAriEnabled, sendSubmissionToAri } from "@/lib/ari";
 import { findDoubleDip } from "@/lib/double-dip";
 import { httpUrlSchema } from "@/lib/http-url";
 import { captureSubmissionError } from "@/lib/sentry";
+
+const journalMaxHours = 500;
 
 const submitSchema = z.object({
   projectId: z.string().min(1, "Choose a project to submit."),
@@ -49,6 +53,12 @@ const submitSchema = z.object({
     .optional(),
   githubUrl: httpUrlSchema.optional(),
   demoUrl: httpUrlSchema.optional(),
+  journalUrl: httpUrlSchema.optional(),
+  journalHours: z.coerce
+    .number({ message: "Enter your hours as a number, like 6 or 2.5." })
+    .positive("Enter how many hours your journal covers.")
+    .max(journalMaxHours, `That is more than ${journalMaxHours} hours. Check the number.`)
+    .optional(),
   thumbnailUrl: httpUrlSchema.optional(),
   aiDeclaration: z
     .string()
@@ -101,6 +111,8 @@ export async function submitProjectAction(
     description: (formData.get("description") as string) || undefined,
     githubUrl: (formData.get("githubUrl") as string) || undefined,
     demoUrl: (formData.get("demoUrl") as string) || undefined,
+    journalUrl: (formData.get("journalUrl") as string) || undefined,
+    journalHours: (formData.get("journalHours") as string)?.trim() || undefined,
     thumbnailUrl: (formData.get("thumbnailUrl") as string) || undefined,
     aiDeclaration: (formData.get("aiDeclaration") as string) || undefined,
   });
@@ -116,6 +128,12 @@ export async function submitProjectAction(
     shipUpdates.description = parsed.data.description;
   if (parsed.data.githubUrl) shipUpdates.githubUrl = parsed.data.githubUrl;
   if (parsed.data.demoUrl) shipUpdates.demoUrl = parsed.data.demoUrl;
+  if (parsed.data.journalUrl) {
+    if (!isGithubJournalUrl(parsed.data.journalUrl)) {
+      return reportSubmitFailure(journalUrlHint, { userId: user.id });
+    }
+    shipUpdates.journalUrl = parsed.data.journalUrl;
+  }
   if (parsed.data.thumbnailUrl)
     shipUpdates.thumbnailUrl = parsed.data.thumbnailUrl;
   if (parsed.data.aiDeclaration)
@@ -141,6 +159,7 @@ export async function submitProjectAction(
       description: true,
       githubUrl: true,
       demoUrl: true,
+      journalUrl: true,
       hackatimeProjects: true,
       thumbnailUrl: true,
       track: true,
@@ -159,7 +178,13 @@ export async function submitProjectAction(
   const missing = [
     project.description ? null : "a description",
     project.githubUrl ? null : "a code (GitHub) URL",
-    project.demoUrl ? null : "a demo URL",
+    hardware
+      ? isGithubJournalUrl(project.journalUrl)
+        ? null
+        : "a journal URL (the journal.md in your GitHub repo)"
+      : project.demoUrl
+        ? null
+        : "a demo URL",
     ariOn && isProduction && !project.thumbnailUrl ? "a thumbnail image" : null,
   ].filter(Boolean);
   if (missing.length > 0) {
@@ -178,6 +203,33 @@ export async function submitProjectAction(
     });
   }
   const { shippers } = prepared;
+
+  let journalSnapshot: {
+    journalHours: number | null;
+    journalUrl: string;
+    journalMarkdown: string;
+    journalFetchedAt: Date;
+  } | null = null;
+  if (hardware && project.journalUrl) {
+    const submitterTracked = shippers.some((shipper) => shipper.isSubmitter && shipper.source);
+    const journalHours = parsed.data.journalHours;
+    if (journalHours === undefined && !submitterTracked) {
+      return reportSubmitFailure(
+        "Add how many hours you spent, from your journal, before submitting.",
+        { userId: user.id, projectId: project.id },
+      );
+    }
+    const journal = await fetchJournal(project.journalUrl);
+    if (!journal.ok) {
+      return reportSubmitFailure(journal.error, { userId: user.id, projectId: project.id });
+    }
+    journalSnapshot = {
+      journalHours: journalHours === undefined ? null : Math.round(journalHours * 100) / 100,
+      journalUrl: project.journalUrl,
+      journalMarkdown: journal.markdown,
+      journalFetchedAt: new Date(),
+    };
+  }
 
   const doubleDip = await findDoubleDip({
     codeUrl: project.githubUrl,
@@ -251,7 +303,7 @@ export async function submitProjectAction(
           if (
             !current.description ||
             !current.githubUrl ||
-            !current.demoUrl ||
+            (hardware ? !isGithubJournalUrl(current.journalUrl) : !current.demoUrl) ||
             (ariOn && isProduction && !current.thumbnailUrl)
           ) {
             throw new SubmissionAccountingError(
@@ -311,6 +363,7 @@ export async function submitProjectAction(
                     : null,
                   ...(shipper.source ?? {}),
                   hackatimeWaived: !shipper.source,
+                  ...(shipper.isSubmitter && journalSnapshot ? journalSnapshot : {}),
                   teamLeadSubmissionId: created[0]?.id ?? null,
                 },
               }),

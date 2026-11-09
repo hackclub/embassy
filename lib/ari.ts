@@ -3,8 +3,12 @@ import { Ari, AriApiError } from "@hackclub/ari";
 import { prisma } from "@/lib/prisma";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
-import { buildAriJournals, skippedSummary } from "@/lib/ari-journals";
-import { normalizeProjectTrack, type ProjectTrack } from "./project-track";
+import { buildAriJournals, journalSnapshotEntry, skippedSummary } from "@/lib/ari-journals";
+import {
+  normalizeProjectTrack,
+  projectTrackIsHardware,
+  type ProjectTrack,
+} from "./project-track";
 import { ariCollaboratorsFor } from "./team-submission";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
@@ -126,6 +130,7 @@ export async function sendSubmissionToAri(
           description: true,
           githubUrl: true,
           demoUrl: true,
+          journalUrl: true,
           hackatimeProjects: true,
           thumbnailUrl: true,
           track: true,
@@ -227,8 +232,16 @@ export async function sendSubmissionToAri(
   if (!user.email || !user.slackId) {
     return fail("Link your Slack account and email before submitting.");
   }
-  if (!project?.githubUrl || !project?.demoUrl) {
-    return fail("Add a code URL and demo URL before submitting.");
+  if (!project?.githubUrl) return fail("Add a code URL before submitting.");
+  if (projectTrackIsHardware(project.track)) {
+    // hardware shipped before journals were required still carries hackatime
+    if (submission.hackatimeWaived && !journalSnapshotEntry(submission)) {
+      return fail(
+        "Add your journal.md and the hours it covers before submitting, so the reviewer has time to approve.",
+      );
+    }
+  } else if (!project.demoUrl) {
+    return fail("Add a demo URL before submitting.");
   }
   const thumbnailUrl =
     resolvePublicImageUrl(project.thumbnailUrl) ??
@@ -258,6 +271,10 @@ export async function sendSubmissionToAri(
     userId: submission.userId,
   });
   const journalNote = skippedSummary(journalResult);
+  const snapshotEntry = journalSnapshotEntry(submission);
+  const journals = snapshotEntry
+    ? [...journalResult.journals, snapshotEntry]
+    : journalResult.journals;
 
   const omittedHackatimeProjects =
     submission.hackatimeSourceProjects.length - ARI_MAX_HACKATIME_PROJECTS;
@@ -266,7 +283,7 @@ export async function sendSubmissionToAri(
   // subtracts program time, so this minute never pays out
   const needsPlaceholderTime =
     submission.hackatimeSourceProjects.length === 0 &&
-    journalResult.journals.length === 0 &&
+    journals.length === 0 &&
     !team.collaborators.some(
       (collaborator) => (collaborator.hackatime_projects?.length ?? 0) > 0,
     );
@@ -310,11 +327,11 @@ export async function sendSubmissionToAri(
         }
       : {}),
     evidence:
-      journalResult.journals.length > 0
+      journals.length > 0
         ? ARI_EVIDENCE_WITH_JOURNALS
         : ARI_EVIDENCE_BASE,
-    ...(journalResult.journals.length > 0
-      ? { journals: journalResult.journals }
+    ...(journals.length > 0
+      ? { journals }
       : {}),
     shipped_at: submission.createdAt,
     meta: {
@@ -325,6 +342,9 @@ export async function sendSubmissionToAri(
         ? { ai_declaration: project.aiDeclaration.slice(0, 500) }
         : {}),
       ...(journalNote ? { journals_note: journalNote } : {}),
+      ...(projectTrackIsHardware(project.track) && project.journalUrl
+        ? { journal_url: project.journalUrl }
+        : {}),
       ...(omittedHackatimeProjects > 0
         ? {
             hackatime_projects_omitted: `${omittedHackatimeProjects} linked Hackatime projects were not sent because Ari accepts at most ${ARI_MAX_HACKATIME_PROJECTS} per project.`,
@@ -333,7 +353,7 @@ export async function sendSubmissionToAri(
       ...(submission.hackatimeWaived
         ? {
             hours_note:
-              "Hardware shipped without Hackatime. Set the approved hours from the build evidence.",
+              "Hardware shipped without Hackatime. The journal entry carries the hours the maker reported on Embassy; approve or deflate them against the journal and the repo.",
           }
         : {}),
       ...(project && project._count && project._count.members > 1

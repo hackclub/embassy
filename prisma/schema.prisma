@@ -589,6 +589,12 @@ model Submission {
   aiUsed           Boolean?
   noteForReviewer  String?
 
+  // snapshot at ship time so later journal edits cannot change what was reviewed
+  journalHours     Float?
+  journalUrl       String?
+  journalMarkdown  String?
+  journalFetchedAt DateTime?
+
   projectId String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -672,6 +678,7 @@ model Project {
   description       String?
   githubUrl         String?
   demoUrl           String?
+  journalUrl        String?
   hackatimeProjects String[]                @default([])
   hackatimeClaims   ProjectHackatimeClaim[]
   unclaimedSeconds  Int                     @default(0)

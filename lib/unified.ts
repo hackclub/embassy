@@ -9,6 +9,7 @@ import { splitPreferredName } from "@/lib/split-preferred-name";
 import { isPubliclyRoutableHost } from "@/lib/public-host";
 import { findDoubleDip, type DoubleDipMatch } from "@/lib/double-dip";
 import { auditLog } from "@/lib/audit";
+import { projectTrackIsHardware } from "@/lib/project-track";
 import {
   ARI_ACTOR,
   lockSubmissionUser,
@@ -227,6 +228,8 @@ export interface UnifiedFinalInput {
   addressCountry: string | null;
   codeUrl: string | null;
   playableUrl: string | null;
+  journalUrl: string | null;
+  journalHours?: number | null;
   screenshotUrl: string | null;
   description: string | null;
   githubUsername: string | null;
@@ -353,6 +356,8 @@ export function formatOverrideHoursJustification(input: {
   deflationReason: string | null;
   hoursReasoning: string | null;
   additionalJustification: string | null;
+  journalUrl?: string | null;
+  journalHours?: number | null;
 }): string {
   const sections: string[] = [];
   if (!isBlank(input.hackatimeRangeValue)) {
@@ -376,6 +381,22 @@ export function formatOverrideHoursJustification(input: {
     sections.push(
       `Deflation Justification:\n${lead}${input.deflationReason!.trim()}`,
     );
+  }
+  if (!isBlank(input.journalUrl)) {
+    const journal = `a build journal kept in the project repository (${input.journalUrl!.trim()})`;
+    const reported =
+      input.journalHours != null && input.journalHours > 0
+        ? `The maker reported ${formatHours(input.journalHours)} hours of build time ` +
+          `${isBlank(input.hackatimeRangeValue) ? "" : "outside Hackatime "}on Embassy at ` +
+          `submission, taken from ${journal}; Embassy saved the journal as it was at that time.`
+        : `Build time ${isBlank(input.hackatimeRangeValue) ? "" : "outside Hackatime "}is ` +
+          `logged by the maker in ${journal}.`;
+    const method = isBlank(input.hackatimeRangeValue)
+      ? `No Hackatime. ${reported} The reviewer read the journal manually and set the ` +
+        `approved hours in Ari from it.`
+      : `Hackatime covers the tracked time above. ${reported} The reviewer read the ` +
+        `journal manually and added that time to the approved hours in Ari.`;
+    sections.push(`Alternate Tracking Method:\n${method}`);
   }
   if (!isBlank(input.hoursReasoning)) {
     sections.push(`Hours Reasoning:\n${input.hoursReasoning!.trim()}`);
@@ -506,7 +527,11 @@ export function buildUnifiedFields(
     };
   }
   const deflated = deflationCut(input.claimedHours, input.approvedHours) !== null;
-  if (deflated && isBlank(input.deflationReason)) {
+  if (deflated && isBlank(input.deflationReason) && (input.journalHours ?? 0) > 0) {
+    input.deflationReason =
+      `The reviewer approved fewer hours than the maker reported after reading the build ` +
+      `journal against the repository.`;
+  } else if (deflated && isBlank(input.deflationReason)) {
     input.deflationReason = `Deflated from ${formatHours(input.approvedHours)} of the ${formatHours(input.claimedHours!)} Hackatime hours due to AI-assisted coding at 1/3 rate`;
   }
   if (age > 18 && isBlank(input.ageOverrideJustification)) {
@@ -594,6 +619,8 @@ export function buildUnifiedFields(
     approvedHours: input.approvedHours!,
     deflationReason: input.deflationReason,
     hoursReasoning: input.hoursReasoning,
+    journalUrl: input.journalUrl,
+    journalHours: input.journalHours,
     additionalJustification: input.additionalJustification,
   });
   if (!isBlank(input.githubUsername)) {
@@ -798,6 +825,8 @@ export async function pushFinalSubmission(
           description: true,
           githubUrl: true,
           demoUrl: true,
+          journalUrl: true,
+          track: true,
           thumbnailUrl: true,
           doubleDipYsws: true,
           doubleDipMatchedOn: true,
@@ -842,11 +871,23 @@ export async function pushFinalSubmission(
         `SUBMITTED and settle it: bun run settle:approved ${submissionId}, then re-run the push.`,
     );
   }
-  if (
-    !submission.hackatimeSourceUid ||
-    submission.hackatimeSourceProjects.filter(Boolean).length === 0 ||
-    !submission.hackatimeSourceStartDate
-  ) {
+  const hardware = projectTrackIsHardware(submission.project?.track);
+  const journalUrl = hardware
+    ? (submission.journalUrl ?? submission.project?.journalUrl ?? null)
+    : null;
+  const hasHackatimeSource =
+    Boolean(submission.hackatimeSourceUid) &&
+    submission.hackatimeSourceProjects.filter(Boolean).length > 0 &&
+    Boolean(submission.hackatimeSourceStartDate);
+  if (!hasHackatimeSource && hardware && submission.hackatimeWaived && !journalUrl) {
+    return fail(
+      "This hardware submission shipped without Hackatime and has no build journal, so " +
+        "nothing shows how the approved hours were reached. Add the journal.md link from the " +
+        "maker's GitHub repo to the project, then re-run the push. " +
+        `Record id: ${submissionId}.`,
+    );
+  }
+  if (!hasHackatimeSource && !(hardware && submission.hackatimeWaived && journalUrl)) {
     return fail(
       "This submission needs its original Hackatime source verified before it goes to " +
         "Unified. Set the Hackatime source UID, at least one Hackatime source project and the " +
@@ -939,6 +980,7 @@ export async function pushFinalSubmission(
     addressCountry: maker.addressCountry,
     codeUrl: submission.project?.githubUrl ?? null,
     playableUrl: submission.project?.demoUrl ?? null,
+    journalUrl,
     screenshotUrl: resolvePublicImageUrl(submission.project?.thumbnailUrl ?? null) ?? null,
     description: submission.description ?? submission.project?.description ?? null,
     githubUsername: submission.user.hackatimeGithubUsername,
@@ -949,7 +991,11 @@ export async function pushFinalSubmission(
     hackatimeRanges,
     reviewerHackatimeProjects: submission.ariHackatimeProjects,
     technicalFeatures: submission.ariTechnicalFeatures,
-    claimedHours: submission.hackatimeHours,
+    claimedHours:
+      submission.journalHours != null
+        ? (submission.hackatimeHours ?? 0) + submission.journalHours
+        : submission.hackatimeHours,
+    journalHours: submission.journalHours,
     approvedHours: submission.ariApprovedHours ?? submission.hackatimeHours,
     deflationReason: submission.ariDeflationReason,
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,

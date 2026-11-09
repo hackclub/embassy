@@ -8,13 +8,20 @@ let withdrawn: string[] = [];
 let statusQueue: Array<{ phase: string } | { code: string } | { error: true }> = [];
 let teammateRows: Array<Record<string, unknown>> = [];
 class AriApiError extends Error { code?: string }
+const journalSnapshot = {
+  journalHours: 6.5,
+  journalUrl: "https://github.com/you/lamp/blob/main/journal.md",
+  journalMarkdown: "Day 1: soldered the charger, 2h.",
+  journalFetchedAt: new Date("2026-11-09T12:00:00Z"),
+};
 const row = {
   id: "s1", userId: "maker", title: "Fixture", description: "Fixture", noteForReviewer: null,
-  hackatimeHours: 2, status: "SUBMITTED", creditsAwarded: null as number | null,
+  hackatimeHours: 2, status: "SUBMITTED",
+  journalHours: null as number | null, journalUrl: null as string | null, journalMarkdown: null as string | null, journalFetchedAt: null as Date | null, creditsAwarded: null as number | null,
   hackatimeSourceUid: "original-uid", hackatimeSourceProjects: ["original-project"], hackatimeSourceStartDate: "2026-09-01",
   ariSubmissionId: null as string | null, ariPhase: null as string | null, ariDecision: null as string | null, ariSendError: null as string | null,
   user: { email: "maker@example.test", name: "Maker", slackId: "U_TEST", hackatimeUid: "new-uid" },
-  project: { title: "Renamed", description: "Changed", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", thumbnailUrl: "https://example.test/image" as string | null, hackatimeProjects: ["renamed-project"], aiDeclaration: null,
+  project: { title: "Renamed", description: "Changed", githubUrl: "https://example.test/code", demoUrl: "https://example.test/demo", journalUrl: "https://github.com/you/lamp/blob/main/journal.md" as string | null, thumbnailUrl: "https://example.test/image" as string | null, hackatimeProjects: ["renamed-project"], aiDeclaration: null,
     journalEntries: [] as Array<Record<string, unknown>>,
     unclaimedSeconds: 0 as number,
   },
@@ -62,10 +69,11 @@ beforeEach(() => {
   row.ariSendError = null; row.hackatimeHours = 2;
   row.project.journalEntries = [];
   row.project.unclaimedSeconds = 0;
+  Object.assign(row.project, { track: "software", demoUrl: "https://example.test/demo", journalUrl: "https://github.com/you/lamp/blob/main/journal.md" });
   payload = undefined; afterSend = undefined; afterStatus = undefined; statusQueue = [];
   withdrawn = []; withdrawError = null;
   teammateRows = [];
-  Object.assign(row, { hackatimeWaived: false, hackatimeSourceUid: "original-uid", hackatimeSourceStartDate: "2026-09-01" });
+  Object.assign(row, { hackatimeWaived: false, hackatimeSourceUid: "original-uid", hackatimeSourceStartDate: "2026-09-01", journalHours: null, journalUrl: null, journalMarkdown: null, journalFetchedAt: null });
   Object.assign(row.project, { track: "software" });
 });
 test("a team ship lists every teammate as a collaborator with their own hackatime", async () => {
@@ -94,18 +102,50 @@ test("a teammate with no email stops the team ship instead of dropping them", as
   expect(result.ok).toBe(false);
   expect(payload).toBeUndefined();
 });
-test("hardware shipped without hackatime goes to Ari as hardware with no hackatime fields", async () => {
-  Object.assign(row, { hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
+test("hardware shipped without hackatime goes to Ari with its journal hours as the time source", async () => {
+  Object.assign(row, { ...journalSnapshot, hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
   Object.assign(row.project, { track: "hardware" });
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   expect(payload?.track).toBe("hardware");
   expect(payload).not.toHaveProperty("hackatime_projects");
   expect(payload?.maker).not.toHaveProperty("hackatime_id");
   expect((payload?.meta as Record<string, unknown>)?.hours_note).toBeDefined();
-  expect((payload?.maker as Record<string, unknown>)?.program_minutes).toBe(1);
+  expect(payload?.maker).not.toHaveProperty("program_minutes");
+  const journals = payload?.journals as Array<Record<string, unknown>>;
+  expect(journals).toHaveLength(1);
+  expect(journals[0]?.minutes).toBe(390);
+  expect(journals[0]?.markdown).toBe("Day 1: soldered the charger, 2h.");
+  expect(journals[0]?.text).toContain("Maker reported 6.5h of build time on Embassy");
+  expect(payload?.evidence).toContain("devlog");
 });
-test("a hardware team with no hackatime puts the placeholder minute on a collaborator", async () => {
-  Object.assign(row, { hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
+test("a waived hardware ship with a journal but no hours is refused", async () => {
+  Object.assign(row, { hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null, journalHours: null });
+  Object.assign(row.project, { track: "hardware" });
+  expect((await sendSubmissionToAri("s1")).ok).toBe(false);
+  expect(payload).toBeUndefined();
+});
+test("hardware ships with a journal and no demo url", async () => {
+  Object.assign(row.project, { track: "hardware", demoUrl: null });
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect(payload).not.toHaveProperty("demo_url");
+  expect((payload?.meta as Record<string, unknown>)?.journal_url).toBe("https://github.com/you/lamp/blob/main/journal.md");
+});
+test("hardware shipped without hackatime or a journal is refused", async () => {
+  Object.assign(row, { journalHours: null, journalMarkdown: null, hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
+  Object.assign(row.project, { track: "hardware", journalUrl: null });
+  expect((await sendSubmissionToAri("s1")).ok).toBe(false);
+  expect(payload).toBeUndefined();
+});
+test("hardware already in the queue with hackatime still ships without a journal", async () => {
+  Object.assign(row.project, { track: "hardware", journalUrl: null });
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+});
+test("software without a demo url is refused", async () => {
+  Object.assign(row.project, { demoUrl: null });
+  expect((await sendSubmissionToAri("s1")).ok).toBe(false);
+});
+test("a hardware team with no hackatime ships on journal hours with no placeholder minute", async () => {
+  Object.assign(row, { ...journalSnapshot, hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
   Object.assign(row.project, { track: "hardware" });
   teammateRows = [{
     hackatimeSourceUid: null,
@@ -113,8 +153,9 @@ test("a hardware team with no hackatime puts the placeholder minute on a collabo
     user: { email: "mate@example.test", displayName: "Mate", name: null, slackId: "U_MATE" },
   }];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
-  expect((payload?.collaborators as Array<Record<string, unknown>>)[0]?.program_minutes).toBe(1);
+  expect((payload?.collaborators as Array<Record<string, unknown>>)[0]).not.toHaveProperty("program_minutes");
   expect(payload?.maker).not.toHaveProperty("program_minutes");
+  expect((payload?.journals as Array<Record<string, unknown>>)[0]?.minutes).toBe(390);
 });
 test("a ship with hackatime projects gets no placeholder program time", async () => {
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);

@@ -20,6 +20,7 @@ import { onProjectEditRequest } from "./editIntent";
 
 import type { RepoMeta } from "@/lib/github";
 import type { ProjectTrack } from "@/lib/project-track";
+import HardwareShipFields from "./HardwareShipFields";
 import { Badge } from "@/components/ui/badge";
 
 export type SubmissionStatus =
@@ -35,6 +36,7 @@ export type ProjectCardData = {
   description: string | null;
   githubUrl: string | null;
   demoUrl: string | null;
+  journalUrl: string | null;
   hackatimeProjects: string[];
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
@@ -190,6 +192,8 @@ export default function ProjectCard({
   const [shipDescription, setShipDescription] = useState("");
   const [shipGithub, setShipGithub] = useState("");
   const [shipDemo, setShipDemo] = useState("");
+  const [shipJournalUrl, setShipJournalUrl] = useState("");
+  const [shipJournalHours, setShipJournalHours] = useState("");
   const [shipAi, setShipAi] = useState("");
   const [shipThumb, setShipThumb] = useState<string[]>([]);
   const [tearReset, setTearReset] = useState(0);
@@ -216,6 +220,10 @@ export default function ProjectCard({
       if (github) formData.set("githubUrl", github);
       const demo = shipDemo.trim();
       if (demo) formData.set("demoUrl", demo);
+      const journalUrl = shipJournalUrl.trim();
+      if (journalUrl) formData.set("journalUrl", journalUrl);
+      const journalHours = shipJournalHours.trim();
+      if (journalHours) formData.set("journalHours", journalHours);
       const ai = shipAi.trim();
       if (ai) formData.set("aiDeclaration", ai);
       const thumb = shipThumb[0];
@@ -439,7 +447,18 @@ export default function ProjectCard({
                         />
                       </div>
                     )}
-                    {!project.demoUrl && (
+                    {project.track === "hardware" && (
+                      <HardwareShipFields
+                        projectId={project.id}
+                        askJournalUrl={!project.journalUrl}
+                        hoursRequired={project.hackatimeProjects.length === 0}
+                        journalUrl={shipJournalUrl}
+                        onJournalUrlChange={setShipJournalUrl}
+                        journalHours={shipJournalHours}
+                        onJournalHoursChange={setShipJournalHours}
+                      />
+                    )}
+                    {project.track !== "hardware" && !project.demoUrl && (
                       <div className="gl-field">
                         <label
                           htmlFor={`ship-demo-${project.id}`}
@@ -580,6 +599,7 @@ export default function ProjectCard({
                       description: project.description ?? undefined,
                       githubUrl: project.githubUrl ?? undefined,
                       demoUrl: project.demoUrl ?? undefined,
+                      journalUrl: project.journalUrl ?? undefined,
                       hackatimeProjects: project.hackatimeProjects,
                       aiDeclaration: project.aiDeclaration ?? undefined,
                       thumbnailUrl: project.thumbnailUrl,

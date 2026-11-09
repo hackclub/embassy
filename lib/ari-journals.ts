@@ -144,3 +144,28 @@ export function skippedSummary(
     .map((reason) => `${reason}=${result.skipped[reason]}`);
   return `sent ${result.considered - total} of ${result.considered} journal entries; omitted ${parts.join(", ")}`;
 }
+
+export type JournalSnapshot = {
+  journalHours: number | null;
+  journalUrl: string | null;
+  journalMarkdown: string | null;
+  journalFetchedAt: Date | null;
+};
+
+// the one place a journal carries minutes: hours the maker typed on embassy at ship time
+export function journalSnapshotEntry(snapshot: JournalSnapshot): AriJournalInput | null {
+  const { journalHours, journalUrl, journalMarkdown, journalFetchedAt } = snapshot;
+  if (!journalHours || journalHours <= 0 || !journalMarkdown?.trim() || !journalFetchedAt) {
+    return null;
+  }
+  const source = journalUrl ? ` (${journalUrl})` : "";
+  return {
+    at: journalFetchedAt,
+    minutes: Math.round(journalHours * 60),
+    text: clipText(
+      `Maker reported ${journalHours}h of build time on Embassy, from their journal.md${source}. ` +
+        `The journal as it was at submission follows.\n\n${journalMarkdown.trim()}`,
+    ),
+    markdown: clipText(journalMarkdown.trim()),
+  };
+}
