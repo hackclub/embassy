@@ -5,7 +5,6 @@ import {
   parseAssistantAction,
   parseSlackAiEvent,
   parseSlackChallenge,
-  slackAiAllowedSlackIds,
   slackAiSystemPrompt,
   type ChatTurn,
 } from "@/lib/slack-ai";
@@ -247,21 +246,32 @@ describe("slack AI configuration", () => {
     savedEnv.clear();
   });
 
-  it("is enabled only when every setting is present", () => {
+  it("does not require a chat allowlist", () => {
     expect(isSlackAiEnabled()).toBe(true);
-    expect(slackAiAllowedSlackIds()).toEqual(new Set(["U1", "U2"]));
 
     process.env.SLACK_AI_ALLOWED_SLACK_IDS = "";
-    expect(isSlackAiEnabled()).toBe(false);
+    expect(isSlackAiEnabled()).toBe(true);
 
-    process.env.SLACK_AI_ALLOWED_SLACK_IDS = "U1";
-    process.env.FEATURE_SLACK_AI = "false";
-    expect(isSlackAiEnabled()).toBe(false);
+    delete process.env.SLACK_AI_ALLOWED_SLACK_IDS;
+    expect(isSlackAiEnabled()).toBe(true);
   });
 
-  it("names the private-analyst role and today's date in the prompt", () => {
+  it("still requires the feature flag and integration credentials", () => {
+    process.env.FEATURE_SLACK_AI = "false";
+    expect(isSlackAiEnabled()).toBe(false);
+    process.env.FEATURE_SLACK_AI = "true";
+
+    for (const key of ["HACKCLUB_AI_API_KEY", "SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET"]) {
+      const value = process.env[key];
+      process.env[key] = "";
+      expect(isSlackAiEnabled()).toBe(false);
+      process.env[key] = value;
+    }
+  });
+
+  it("names the public assistant role and today's date in the prompt", () => {
     const prompt = slackAiSystemPrompt();
-    expect(prompt).toContain("private Slack analyst");
+    expect(prompt).toContain("available to everyone in the workspace");
     expect(prompt).toContain(new Date().toISOString().slice(0, 10));
     expect(prompt).toContain("slack_channel_stats");
   });
