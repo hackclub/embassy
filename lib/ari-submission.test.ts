@@ -102,6 +102,23 @@ test("hardware shipped without hackatime goes to Ari as hardware with no hackati
   expect(payload).not.toHaveProperty("hackatime_projects");
   expect(payload?.maker).not.toHaveProperty("hackatime_id");
   expect((payload?.meta as Record<string, unknown>)?.hours_note).toBeDefined();
+  expect((payload?.maker as Record<string, unknown>)?.program_minutes).toBe(1);
+});
+test("a hardware team with no hackatime puts the placeholder minute on a collaborator", async () => {
+  Object.assign(row, { hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
+  Object.assign(row.project, { track: "hardware" });
+  teammateRows = [{
+    hackatimeSourceUid: null,
+    hackatimeSourceProjects: [],
+    user: { email: "mate@example.test", displayName: "Mate", name: null, slackId: "U_MATE" },
+  }];
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect((payload?.collaborators as Array<Record<string, unknown>>)[0]?.program_minutes).toBe(1);
+  expect(payload?.maker).not.toHaveProperty("program_minutes");
+});
+test("a ship with hackatime projects gets no placeholder program time", async () => {
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect(payload?.maker).not.toHaveProperty("program_minutes");
 });
 test("an unverified legacy row without the hardware waiver is still refused", async () => {
   Object.assign(row, { hackatimeSourceUid: null });

@@ -262,6 +262,21 @@ export async function sendSubmissionToAri(
   const omittedHackatimeProjects =
     submission.hackatimeSourceProjects.length - ARI_MAX_HACKATIME_PROJECTS;
 
+  // ari refuses a ship with no time source and treats 0 as none; the award
+  // subtracts program time, so this minute never pays out
+  const needsPlaceholderTime =
+    submission.hackatimeSourceProjects.length === 0 &&
+    journalResult.journals.length === 0 &&
+    !team.collaborators.some(
+      (collaborator) => (collaborator.hackatime_projects?.length ?? 0) > 0,
+    );
+  const placeholderTime = { program_minutes: 1 };
+  const collaborators = team.collaborators.map((collaborator, index) =>
+    needsPlaceholderTime && index === 0
+      ? { ...collaborator, ...placeholderTime }
+      : collaborator,
+  );
+
   const payload = {
     external_id: submission.id,
     title: submission.title,
@@ -274,10 +289,11 @@ export async function sendSubmissionToAri(
       ...(submission.hackatimeSourceUid
         ? { hackatime_id: submission.hackatimeSourceUid }
         : {}),
+      ...(needsPlaceholderTime && collaborators.length === 0
+        ? placeholderTime
+        : {}),
     },
-    ...(team.collaborators.length > 0
-      ? { collaborators: team.collaborators }
-      : {}),
+    ...(collaborators.length > 0 ? { collaborators } : {}),
     repo_url: project.githubUrl,
     // AriShipInput narrows on track; hardware is the only branch with demo_url.
     ...(projectTrackShipFields(project) as {
