@@ -155,6 +155,7 @@ const {
   enqueueChannelInvite,
   normalizeSlackUserId,
   queueChannelInvites,
+  sendChannelInviteNow,
 } = await import("@/lib/services/slack-channel-invite.service");
 
 beforeEach(() => {
@@ -479,5 +480,43 @@ describe("drainChannelInviteBatch", () => {
       where: { id: "i1" },
       data: { status: "FAILED", errorCode: "ratelimited" },
     });
+  });
+});
+
+describe("sendChannelInviteNow", () => {
+  it("claims only the new user's row and invites them right away", async () => {
+    claimedRows = [
+      { id: "i1", userId: "u1", status: "SENDING", attempts: 1, errorCode: null },
+    ];
+    const startedAt = Date.now();
+    const result = await sendChannelInviteNow("u1");
+
+    const claimValues = (queryRaw.mock.calls[0] as unknown[]).slice(1);
+    expect(claimValues).toEqual([3, "u1", "u1", 1]);
+    expect(memberLookups()).toHaveLength(0);
+    expect(inviteBodies()).toEqual([{ channel: "C123", users: "U1" }]);
+    expect(result.sent).toBe(1);
+    expect(Date.now() - startedAt).toBeLessThan(1000);
+  });
+
+  it("leaves a failed invite queued for the manual drain", async () => {
+    claimedRows = [
+      { id: "i1", userId: "u1", status: "SENDING", attempts: 1, errorCode: null },
+    ];
+    nextCode = "ratelimited";
+    nextStatus = 429;
+
+    await sendChannelInviteNow("u1");
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: expect.objectContaining({ status: "QUEUED" }),
+    });
+  });
+
+  it("does nothing when channel invites are off", async () => {
+    delete process.env.FEATURE_SLACK_OUTREACH;
+    const result = await sendChannelInviteNow("u1");
+    expect(result.error).toBeDefined();
+    expect(inviteBodies()).toHaveLength(0);
   });
 });

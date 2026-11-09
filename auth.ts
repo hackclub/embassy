@@ -11,7 +11,10 @@ import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
 import { encryptIfPlaintext, encryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
-import { enqueueChannelInvite } from "@/lib/services/slack-channel-invite.service";
+import {
+  enqueueChannelInvite,
+  sendChannelInviteNow,
+} from "@/lib/services/slack-channel-invite.service";
 
 // Auth.js's Prisma adapter does not support Prisma 7, so implement the contract directly.
 function EmbassyPrismaAdapter(): Adapter {
@@ -618,6 +621,13 @@ const authResult = NextAuth({
       if (isNewUser && user.id) {
         try {
           await enqueueChannelInvite(user.id);
+          const invite = await sendChannelInviteNow(user.id);
+          if (invite.error) {
+            authLogger.warn(
+              { userId: user.id, err: invite.error },
+              "channel_invite_send_failed",
+            );
+          }
         } catch (e) {
           authLogger.warn(
             { userId: user.id, err: e instanceof Error ? e.message : String(e) },

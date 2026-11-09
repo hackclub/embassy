@@ -207,6 +207,7 @@ export async function queueChannelInvites(): Promise<QueueChannelInvitesResult> 
 
 export async function drainChannelInviteBatch(
   maxRows = 25,
+  onlyUserId: string | null = null,
 ): Promise<DrainChannelInviteResult> {
   if (!isChannelInviteEnabled()) {
     return { error: "Slack channel invites are off." };
@@ -233,6 +234,7 @@ export async function drainChannelInviteBatch(
         SELECT id FROM "SlackChannelInvite"
         WHERE status IN ('QUEUED'::"SlackOutreachStatus", 'FAILED'::"SlackOutreachStatus")
           AND attempts < ${maxAttempts}
+          AND (${onlyUserId}::text IS NULL OR "userId" = ${onlyUserId})
         ORDER BY "createdAt"
         LIMIT ${maxRows}
         FOR UPDATE SKIP LOCKED
@@ -248,8 +250,9 @@ export async function drainChannelInviteBatch(
 
   const token = process.env.SLACK_BOT_TOKEN?.trim() ?? "";
   const channelId = inviteChannelId();
+  // a single signup invite skips listing the whole channel; already_in_channel covers it
   const memberIds =
-    claimed.length > 0
+    claimed.length > 0 && !onlyUserId
       ? await channelMemberIds(token, channelId)
       : new Set<string>();
   const ignored =
@@ -369,7 +372,7 @@ export async function drainChannelInviteBatch(
       sent += 1;
     }
 
-    await sleep(sendSpacingMs);
+    if (!onlyUserId) await sleep(sendSpacingMs);
   }
 
   return {
@@ -379,6 +382,12 @@ export async function drainChannelInviteBatch(
     skipped,
     remaining: await remainingCount(),
   };
+}
+
+export async function sendChannelInviteNow(
+  userId: string,
+): Promise<DrainChannelInviteResult> {
+  return drainChannelInviteBatch(1, userId);
 }
 
 export async function drainChannelInvitesBurst(input?: {
