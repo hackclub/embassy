@@ -270,8 +270,8 @@ async function applyEvent(
 
         const recordedHours = submission.hackatimeHours ?? 0;
         const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
-            payableProgramHours: submission.journalHours,
-          });
+          payableProgramHours: submission.journalHours,
+        });
 
         if (approvedHours == null && (submission.ariSubmissionId || teammate)) {
           ariWebhookLog.warn(

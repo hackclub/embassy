@@ -48,8 +48,8 @@ export function approvedHoursFrom(review: {
     programHours = programSeconds / 3600;
   }
   // journal hours ride in the program bucket because ari caps one journal entry at a day
-  const payable = Math.max(0, options.payableProgramHours ?? 0);
-  hours -= Math.max(0, programHours - payable);
+  const payableHours = Math.max(0, options.payableProgramHours ?? 0);
+  hours -= Math.max(0, programHours - payableHours);
 
   return hours;
 }
