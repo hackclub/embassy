@@ -152,7 +152,11 @@ export type JournalSnapshot = {
   journalFetchedAt: Date | null;
 };
 
-// the one place a journal carries minutes: hours the maker typed on embassy at ship time
+export function journalProgramMinutes(snapshot: JournalSnapshot): number {
+  return journalSnapshotEntry(snapshot) ? Math.round(snapshot.journalHours! * 60) : 0;
+}
+
+// minutes stay 0 here: ari caps a journal entry at a day, so the hours go as program time
 export function journalSnapshotEntry(snapshot: JournalSnapshot): AriJournalInput | null {
   const { journalHours, journalUrl, journalMarkdown, journalFetchedAt } = snapshot;
   if (!journalHours || journalHours <= 0 || !journalMarkdown?.trim() || !journalFetchedAt) {
@@ -161,9 +165,10 @@ export function journalSnapshotEntry(snapshot: JournalSnapshot): AriJournalInput
   const source = journalUrl ? ` (${journalUrl})` : "";
   return {
     at: journalFetchedAt,
-    minutes: Math.round(journalHours * 60),
+    minutes: 0,
     text: clipText(
-      `Maker reported ${journalHours}h of build time on Embassy, from their journal.md${source}. ` +
+      `Maker reported ${journalHours}h of build time on Embassy, from their journal.md${source}, ` +
+        `sent as program time. ` +
         `The journal as it was at submission follows.\n\n${journalMarkdown.trim()}`,
     ),
     markdown: clipText(journalMarkdown.trim()),

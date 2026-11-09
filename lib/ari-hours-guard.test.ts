@@ -101,3 +101,37 @@ describe("approvedHoursFrom", () => {
     ).toBeCloseTo(4, 4);
   });
 });
+describe("journal hours in the program bucket", () => {
+  test("the placeholder minute is still taken off when no journal hours were reported", () => {
+    expect(
+      approvedHoursFrom({ approved_minutes: 121, minutes_breakdown: { program: 1 } as never }),
+    ).toBe(2);
+  });
+
+  test("journal hours sent as program time are paid", () => {
+    expect(
+      approvedHoursFrom(
+        { approved_minutes: 390, minutes_breakdown: { program: 390 } as never },
+        { payableProgramHours: 6.5 },
+      ),
+    ).toBe(6.5);
+  });
+
+  test("a reviewer cut to the journal hours pays only what was approved", () => {
+    expect(
+      approvedHoursFrom(
+        { approved_minutes: 300, minutes_breakdown: { program: 300 } as never },
+        { payableProgramHours: 6.5 },
+      ),
+    ).toBe(5);
+  });
+
+  test("program time beyond the reported journal hours is still taken off", () => {
+    expect(
+      approvedHoursFrom(
+        { approved_minutes: 420, minutes_breakdown: { program: 420 } as never },
+        { payableProgramHours: 6.5 },
+      ),
+    ).toBe(6.5);
+  });
+});

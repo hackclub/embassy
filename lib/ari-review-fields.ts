@@ -26,7 +26,7 @@ export function approvedHoursFrom(review: {
     lapse?: number | null;
     program?: number | null;
   } | null;
-}): number | undefined {
+}, options: { payableProgramHours?: number | null } = {}): number | undefined {
   let hours: number | undefined;
   if (review.approved_seconds != null) {
     hours = review.approved_seconds / 3600;
@@ -41,11 +41,15 @@ export function approvedHoursFrom(review: {
   // Subtract program-added hours (debug time, etc.) that should not count toward the award
   const programMinutes = review.minutes_breakdown?.program;
   const programSeconds = review.seconds_breakdown?.program;
+  let programHours = 0;
   if (typeof programMinutes === "number" && programMinutes > 0) {
-    hours -= programMinutes / 60;
+    programHours = programMinutes / 60;
   } else if (typeof programSeconds === "number" && programSeconds > 0) {
-    hours -= programSeconds / 3600;
+    programHours = programSeconds / 3600;
   }
+  // journal hours ride in the program bucket because ari caps one journal entry at a day
+  const payable = Math.max(0, options.payableProgramHours ?? 0);
+  hours -= Math.max(0, programHours - payable);
 
   return hours;
 }

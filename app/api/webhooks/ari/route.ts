@@ -182,7 +182,9 @@ async function applyEvent(
           ariSubmissionId: submission.ariSubmissionId,
         };
         if (submission.creditsAwarded !== null || submission.status === "ACCEPTED") {
-          const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds);
+          const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
+            payableProgramHours: submission.journalHours,
+          });
           ariWebhookLog.warn(
             { ...delivered, submissionId: submission.id, status: submission.status,
               creditsAwarded: submission.creditsAwarded, approvedHours: approvedHours ?? null },
@@ -267,7 +269,9 @@ async function applyEvent(
         }
 
         const recordedHours = submission.hackatimeHours ?? 0;
-        const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds);
+        const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
+            payableProgramHours: submission.journalHours,
+          });
 
         if (approvedHours == null && (submission.ariSubmissionId || teammate)) {
           ariWebhookLog.warn(

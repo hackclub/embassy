@@ -3,7 +3,12 @@ import { Ari, AriApiError } from "@hackclub/ari";
 import { prisma } from "@/lib/prisma";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
-import { buildAriJournals, journalSnapshotEntry, skippedSummary } from "@/lib/ari-journals";
+import {
+  buildAriJournals,
+  journalProgramMinutes,
+  journalSnapshotEntry,
+  skippedSummary,
+} from "@/lib/ari-journals";
 import {
   normalizeProjectTrack,
   projectTrackIsHardware,
@@ -281,7 +286,9 @@ export async function sendSubmissionToAri(
 
   // ari refuses a ship with no time source and treats 0 as none; the award
   // subtracts program time, so this minute never pays out
+  const journalMinutes = journalProgramMinutes(submission);
   const needsPlaceholderTime =
+    journalMinutes === 0 &&
     submission.hackatimeSourceProjects.length === 0 &&
     journals.length === 0 &&
     !team.collaborators.some(
@@ -306,6 +313,7 @@ export async function sendSubmissionToAri(
       ...(submission.hackatimeSourceUid
         ? { hackatime_id: submission.hackatimeSourceUid }
         : {}),
+      ...(journalMinutes > 0 ? { program_minutes: journalMinutes } : {}),
       ...(needsPlaceholderTime && collaborators.length === 0
         ? placeholderTime
         : {}),
@@ -353,7 +361,7 @@ export async function sendSubmissionToAri(
       ...(submission.hackatimeWaived
         ? {
             hours_note:
-              "Hardware shipped without Hackatime. The journal entry carries the hours the maker reported on Embassy; approve or deflate them against the journal and the repo.",
+              "Hardware shipped without Hackatime. The maker's program time is the hours they reported on Embassy from their journal; approve or deflate it against the journal entry and the repo.",
           }
         : {}),
       ...(project && project._count && project._count.members > 1

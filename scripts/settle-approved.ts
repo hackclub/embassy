@@ -37,9 +37,13 @@ if (live.phase !== "reviewed" || decision !== "approved") {
   process.exit(1);
 }
 
-const approvedHours = approvedHoursFrom(
-  live as unknown as AriReviewWithSeconds,
-);
+const journalRow = await prisma.submission.findUnique({
+  where: { id: submissionId },
+  select: { journalHours: true },
+});
+const approvedHours = approvedHoursFrom(live as unknown as AriReviewWithSeconds, {
+  payableProgramHours: journalRow?.journalHours,
+});
 if (approvedHours == null) {
   console.error(
     "Refusing: Ari approved but sent no hours figure (no approved_hours/approved_minutes). " +

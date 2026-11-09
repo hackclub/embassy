@@ -110,13 +110,22 @@ test("hardware shipped without hackatime goes to Ari with its journal hours as t
   expect(payload).not.toHaveProperty("hackatime_projects");
   expect(payload?.maker).not.toHaveProperty("hackatime_id");
   expect((payload?.meta as Record<string, unknown>)?.hours_note).toBeDefined();
-  expect(payload?.maker).not.toHaveProperty("program_minutes");
+  expect((payload?.maker as Record<string, unknown>)?.program_minutes).toBe(390);
   const journals = payload?.journals as Array<Record<string, unknown>>;
   expect(journals).toHaveLength(1);
-  expect(journals[0]?.minutes).toBe(390);
+  expect(journals[0]?.minutes).toBe(0);
   expect(journals[0]?.markdown).toBe("Day 1: soldered the charger, 2h.");
   expect(journals[0]?.text).toContain("Maker reported 6.5h of build time on Embassy");
   expect(payload?.evidence).toContain("devlog");
+});
+test("journal hours over a day still fit, because they go as program time", async () => {
+  Object.assign(row, { ...journalSnapshot, journalHours: 40, hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
+  Object.assign(row.project, { track: "hardware" });
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect((payload?.maker as Record<string, unknown>)?.program_minutes).toBe(2400);
+  for (const journal of payload?.journals as Array<Record<string, unknown>>) {
+    expect(journal.minutes as number).toBeLessThanOrEqual(1440);
+  }
 });
 test("a waived hardware ship with a journal but no hours is refused", async () => {
   Object.assign(row, { hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null, journalHours: null });
@@ -144,7 +153,7 @@ test("software without a demo url is refused", async () => {
   Object.assign(row.project, { demoUrl: null });
   expect((await sendSubmissionToAri("s1")).ok).toBe(false);
 });
-test("a hardware team with no hackatime ships on journal hours with no placeholder minute", async () => {
+test("a hardware team with no hackatime ships its journal hours on the maker, not a placeholder", async () => {
   Object.assign(row, { ...journalSnapshot, hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
   Object.assign(row.project, { track: "hardware" });
   teammateRows = [{
@@ -154,8 +163,8 @@ test("a hardware team with no hackatime ships on journal hours with no placehold
   }];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
   expect((payload?.collaborators as Array<Record<string, unknown>>)[0]).not.toHaveProperty("program_minutes");
-  expect(payload?.maker).not.toHaveProperty("program_minutes");
-  expect((payload?.journals as Array<Record<string, unknown>>)[0]?.minutes).toBe(390);
+  expect((payload?.maker as Record<string, unknown>)?.program_minutes).toBe(390);
+  expect((payload?.journals as Array<Record<string, unknown>>)[0]?.minutes).toBe(0);
 });
 test("a ship with hackatime projects gets no placeholder program time", async () => {
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
