@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { approvedHoursFrom } from "./ari-review-fields";
+import { journalProgramMinutes } from "./ari-journals";
 
 describe("approvedHoursFrom", () => {
   test("prefers exact seconds, which is the field Ari says to read", () => {
@@ -133,5 +134,29 @@ describe("journal hours in the program bucket", () => {
         { payableProgramHours: 6.5 },
       ),
     ).toBe(6.5);
+  });
+});
+
+describe("journalProgramMinutes", () => {
+  const snapshot = {
+    journalHours: 6.5,
+    journalUrl: "https://github.com/you/lamp/blob/main/journal.md",
+    journalMarkdown: "Day 1: wired the charger, 2h.",
+    journalFetchedAt: new Date("2026-11-09T12:00:00Z"),
+  };
+
+  test("matches the program minutes sent to ari", () => {
+    expect(journalProgramMinutes(snapshot)).toBe(390);
+  });
+
+  test("is zero when no journal was saved, so the placeholder minute is never paid", () => {
+    expect(journalProgramMinutes({ ...snapshot, journalMarkdown: null })).toBe(0);
+    expect(journalProgramMinutes({ ...snapshot, journalHours: null })).toBe(0);
+    expect(
+      approvedHoursFrom(
+        { approved_minutes: 121, minutes_breakdown: { program: 1 } as never },
+        { payableProgramHours: journalProgramMinutes({ ...snapshot, journalMarkdown: null }) / 60 },
+      ),
+    ).toBe(2);
   });
 });

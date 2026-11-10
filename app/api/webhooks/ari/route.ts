@@ -6,6 +6,7 @@ import {
   type AriWebhookEvent,
 } from "@hackclub/ari";
 import { findCollaborator, teammateReview, type TeammateIdentity } from "@/lib/ari-team";
+import { journalProgramMinutes } from "@/lib/ari-journals";
 import type { Prisma, Submission } from "@/generated/prisma/client";
 import {
   approvedHoursFrom,
@@ -183,7 +184,7 @@ async function applyEvent(
         };
         if (submission.creditsAwarded !== null || submission.status === "ACCEPTED") {
           const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
-            payableProgramHours: submission.journalHours,
+            payableProgramHours: journalProgramMinutes(submission) / 60,
           });
           ariWebhookLog.warn(
             { ...delivered, submissionId: submission.id, status: submission.status,
@@ -270,7 +271,7 @@ async function applyEvent(
 
         const recordedHours = submission.hackatimeHours ?? 0;
         const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
-          payableProgramHours: submission.journalHours,
+          payableProgramHours: journalProgramMinutes(submission) / 60,
         });
 
         if (approvedHours == null && (submission.ariSubmissionId || teammate)) {

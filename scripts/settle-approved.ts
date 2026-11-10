@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import { prisma } from "../lib/prisma";
+import { journalProgramMinutes } from "../lib/ari-journals";
 import { getAriClient } from "../lib/ari";
 import { isAwaitingReview } from "../lib/submission-status";
 import { addCredits } from "../lib/services/credits.service";
@@ -39,10 +40,10 @@ if (live.phase !== "reviewed" || decision !== "approved") {
 
 const journalRow = await prisma.submission.findUnique({
   where: { id: submissionId },
-  select: { journalHours: true },
+  select: { journalHours: true, journalUrl: true, journalMarkdown: true, journalFetchedAt: true },
 });
 const approvedHours = approvedHoursFrom(live as unknown as AriReviewWithSeconds, {
-  payableProgramHours: journalRow?.journalHours,
+  payableProgramHours: journalRow ? journalProgramMinutes(journalRow) / 60 : 0,
 });
 if (approvedHours == null) {
   console.error(
