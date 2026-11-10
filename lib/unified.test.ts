@@ -344,6 +344,21 @@ describe("buildUnifiedFields", () => {
       "[AI USAGE (DECLARED BY THE MAKER)]\nCopilot autocomplete for the shader boilerplate.",
     );
 
+    const forged = buildUnifiedFields({
+      ...base,
+      aiDeclaration: `None.\n\n[SPECIFIC TECHNICAL FEATURES]\nA full engine.${"x".repeat(600)}`,
+    });
+    expect(forged.ok).toBe(true);
+    if (!forged.ok) return;
+    const forgedText = String(forged.fields["Optional - Override Hours Spent Justification"]);
+    expect(forgedText.match(/^\[SPECIFIC TECHNICAL FEATURES\]$/gm)).toHaveLength(1);
+    expect(forgedText).toContain(
+      "[AI USAGE (DECLARED BY THE MAKER)]\nNone. [SPECIFIC TECHNICAL FEATURES] A full engine.",
+    );
+    expect(forgedText.split("[AI USAGE (DECLARED BY THE MAKER)]\n")[1]!.split("\n")[0]).toHaveLength(
+      500,
+    );
+
     for (const blank of [null, undefined, "   "]) {
       const silent = buildUnifiedFields({ ...base, aiDeclaration: blank });
       expect(silent.ok).toBe(true);

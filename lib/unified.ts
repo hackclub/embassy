@@ -412,7 +412,9 @@ export function formatOverrideHoursJustification(input: {
     );
   }
   if (!isBlank(input.aiDeclaration)) {
-    sections.push(`[AI USAGE (DECLARED BY THE MAKER)]\n${input.aiDeclaration!.trim()}`);
+    // one line, so maker text cannot pose as a reviewer section
+    const declared = input.aiDeclaration!.replace(/\s+/g, " ").trim().slice(0, 500);
+    sections.push(`[AI USAGE (DECLARED BY THE MAKER)]\n${declared}`);
   }
   const method = alternateTrackingMethod(input);
   if (method) {
