@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import {
+import { formatHackatimeRanges } from "./unified";
+
+// other suites mock @/lib/hackatime for the whole run, so load a private copy
+const unmockedPath = "./hackatime.ts?unmocked";
+const {
   fetchClaimedDaySecondsCached,
   fetchProjectDateRanges,
   readTrackedTime,
   sumClaimedSeconds,
-} from "./hackatime";
-import { formatHackatimeRanges } from "./unified";
+} = (await import(unmockedPath)) as typeof import("./hackatime");
 
 const realFetch = globalThis.fetch;
 let currentFetch: typeof fetch | undefined = realFetch;
