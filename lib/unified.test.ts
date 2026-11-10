@@ -211,6 +211,57 @@ describe("buildUnifiedFields", () => {
     );
     expect(justification).not.toContain("[ALTERNATE TRACKING METHOD]");
     expect(result.fields["Justification - Alternate Tracking Method"]).toBeUndefined();
+    expect(justification).toContain("[HOURS]\nHackatime tracked 4 hours; 4 hours approved.");
+  });
+
+  it("states tracked, reported and approved hours for every time source", () => {
+    const hoursLine = (overrides: Partial<UnifiedFinalInput>) => {
+      const result = buildUnifiedFields({ ...base, ...overrides });
+      if (!result.ok) throw new Error(result.error);
+      const text = String(result.fields["Optional - Override Hours Spent Justification"]);
+      return text.split("[HOURS]\n")[1]!.split("\n")[0];
+    };
+    const journalUrl = "https://github.com/you/lamp/blob/main/journal.md";
+    expect(hoursLine({ claimedHours: 10, approvedHours: 2.5, deflationReason: "Basic site." })).toBe(
+      "Hackatime tracked 10 hours; 2.5 hours approved.",
+    );
+    expect(hoursLine({ journalUrl, journalHours: 6, claimedHours: 10, approvedHours: 9 })).toBe(
+      "Hackatime tracked 4 hours and the maker reported 6 hours in their build journal, " +
+        "10 hours in total; 9 hours approved.",
+    );
+    expect(
+      hoursLine({
+        journalUrl,
+        journalHours: 38,
+        claimedHours: 38,
+        approvedHours: 31,
+        hackatimeUid: null,
+        hackatimeProjects: [],
+        hackatimeRanges: null,
+      }),
+    ).toBe("The maker reported 38 hours in their build journal; 31 hours approved.");
+    expect(hoursLine({ claimedHours: null })).toBe("4 hours approved.");
+  });
+
+  it("names the embassy panel when the journal was reviewed there", () => {
+    const journalUrl = "https://github.com/you/lamp/blob/main/journal.md";
+    const result = buildUnifiedFields({
+      ...base,
+      journalUrl,
+      journalHours: 4,
+      hackatimeUid: null,
+      hackatimeProjects: [],
+      hackatimeRanges: null,
+      reviewedOnEmbassy: true,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const method = String(result.fields["Justification - Alternate Tracking Method"]);
+    expect(method).toEndWith(
+      "The reviewer read the journal manually and set the approved hours in Embassy's review panel from it.",
+    );
+    expect(method).not.toContain("Ari");
+    expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(method);
   });
 
   it("puts a hardware journal into the hours justification", () => {

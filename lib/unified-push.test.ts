@@ -694,6 +694,37 @@ test("a hardware ship with only a journal reaches Unified with the journal as it
   expect(justification).not.toContain("[DEFLATION JUSTIFICATION]");
 });
 
+test("a journal reviewed in the embassy panel says so instead of naming ari", async () => {
+  const journalUrl = "https://github.com/hackclub/demo/blob/main/journal.md";
+  const hardware = acceptedRow({
+    ...journalOnlyHardware,
+    ariSubmissionId: null,
+    reviewedById: "admin",
+    journalHours: 38,
+    ariApprovedHours: 31,
+    ariDeflationReason: "Entries overstate the wiring time.",
+    journalUrl,
+    journalMarkdown: "Day 1: soldered the charger.",
+    journalFetchedAt: new Date("2026-11-09T12:00:00Z"),
+  });
+  hardware.project = { ...hardware.project, track: "hardware", journalUrl };
+  submissions.push(hardware);
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  const fields = calls[0]!.body.records[0].fields;
+  const method = fields["Justification - Alternate Tracking Method"];
+  expect(method).toContain("set the approved hours in Embassy's review panel from it.");
+  expect(method).not.toContain("Ari");
+  const justification = fields["Optional - Override Hours Spent Justification"];
+  expect(justification).toContain(`[ALTERNATE TRACKING METHOD]\n${method}`);
+  expect(justification).toContain(
+    "[HOURS]\nThe maker reported 38 hours in their build journal; 31 hours approved.",
+  );
+  expect(justification).toContain(
+    "[DEFLATION JUSTIFICATION]\nDeflated from 38 hours to 31 hours. Entries overstate the wiring time.",
+  );
+});
+
 test("a hardware ship with no demo links its readme as the playable url", async () => {
   const hardware = acceptedRow();
   hardware.project = {

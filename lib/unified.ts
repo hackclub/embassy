@@ -237,6 +237,7 @@ export interface UnifiedFinalInput {
   journalUrl: string | null;
   journalHours?: number | null;
   aiDeclaration?: string | null;
+  reviewedOnEmbassy?: boolean;
   screenshotUrl: string | null;
   description: string | null;
   githubUsername: string | null;
@@ -358,8 +359,10 @@ function alternateTrackingMethod(input: {
   hackatimeRangeValue: string | null;
   journalUrl?: string | null;
   journalHours?: number | null;
+  reviewedOnEmbassy?: boolean;
 }): string | null {
   if (isBlank(input.journalUrl)) return null;
+  const where = input.reviewedOnEmbassy ? "in Embassy's review panel" : "in Ari";
   const journal = `a build journal kept in the project repository (${input.journalUrl!.trim()})`;
   const reported =
     input.journalHours != null && input.journalHours > 0
@@ -370,9 +373,31 @@ function alternateTrackingMethod(input: {
         `logged by the maker in ${journal}.`;
   return isBlank(input.hackatimeRangeValue)
     ? `No Hackatime. ${reported} The reviewer read the journal manually and set the ` +
-      `approved hours in Ari from it.`
+      `approved hours ${where} from it.`
     : `Hackatime covers the tracked time above. ${reported} The reviewer read the ` +
-      `journal manually and added that time to the approved hours in Ari.`;
+      `journal manually and added that time to the approved hours ${where}.`;
+}
+
+function hoursSummary(input: {
+  hackatimeRangeValue: string | null;
+  claimedHours: number | null;
+  approvedHours: number;
+  journalHours?: number | null;
+}): string {
+  const approved = `${formatHours(input.approvedHours)} hours approved.`;
+  if (input.claimedHours == null || !Number.isFinite(input.claimedHours)) return approved;
+  const journal = Math.max(0, input.journalHours ?? 0);
+  const journalHours = `${formatHours(journal)} hours in their build journal`;
+  if (isBlank(input.hackatimeRangeValue)) {
+    return journal > 0 ? `The maker reported ${journalHours}; ${approved}` : approved;
+  }
+  if (journal > 0) {
+    return (
+      `Hackatime tracked ${formatHours(input.claimedHours - journal)} hours and the maker ` +
+      `reported ${journalHours}, ${formatHours(input.claimedHours)} hours in total; ${approved}`
+    );
+  }
+  return `Hackatime tracked ${formatHours(input.claimedHours)} hours; ${approved}`;
 }
 
 export function formatOverrideHoursJustification(input: {
@@ -387,6 +412,7 @@ export function formatOverrideHoursJustification(input: {
   journalUrl?: string | null;
   journalHours?: number | null;
   aiDeclaration?: string | null;
+  reviewedOnEmbassy?: boolean;
 }): string {
   const sections: string[] = [];
   if (!isBlank(input.hackatimeRangeValue)) {
@@ -397,6 +423,7 @@ export function formatOverrideHoursJustification(input: {
   if (!isBlank(input.hackatimeUid)) {
     sections.push(`[SUBMITTER HACKATIME ID]\n${input.hackatimeUid!.trim()}`);
   }
+  sections.push(`[HOURS]\n${hoursSummary(input)}`);
   if (!isBlank(input.technicalFeatures)) {
     sections.push(`[SPECIFIC TECHNICAL FEATURES]\n${input.technicalFeatures!.trim()}`);
   }
@@ -641,6 +668,7 @@ export function buildUnifiedFields(
     hackatimeRangeValue,
     journalUrl: input.journalUrl,
     journalHours: input.journalHours,
+    reviewedOnEmbassy: input.reviewedOnEmbassy,
   });
   if (trackingMethod) {
     fields["Justification - Alternate Tracking Method"] = trackingMethod;
@@ -657,6 +685,7 @@ export function buildUnifiedFields(
     journalUrl: input.journalUrl,
     journalHours: input.journalHours,
     aiDeclaration: input.aiDeclaration,
+    reviewedOnEmbassy: input.reviewedOnEmbassy,
     additionalJustification: input.additionalJustification,
   });
   if (!isBlank(input.githubUsername)) {
@@ -1038,6 +1067,8 @@ export async function pushFinalSubmission(
         : submission.hackatimeHours,
     journalHours: submission.journalHours,
     aiDeclaration: submission.project?.aiDeclaration ?? null,
+    // ari never records an embassy reviewer, so one being set means the admin panel decided
+    reviewedOnEmbassy: submission.reviewedById != null,
     approvedHours: submission.ariApprovedHours ?? submission.hackatimeHours,
     deflationReason: submission.ariDeflationReason,
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,
