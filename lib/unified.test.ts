@@ -203,13 +203,14 @@ describe("buildUnifiedFields", () => {
     expect(result.fields["Optional - Override Hours Spent"]).toBe(4);
     const justification = result.fields["Optional - Override Hours Spent Justification"];
     expect(justification).toContain(
-      "Hackatime Project Name(s) and Date Range(s):\ndemo 7/20/2026-7/22/2026",
+      "[HACKATIME PROJECT NAME(S) AND DATE RANGE(S)]\ndemo 7/20/2026-7/22/2026",
     );
-    expect(justification).toContain("Submitter Hackatime ID:\n12345");
+    expect(justification).toContain("[SUBMITTER HACKATIME ID]\n12345");
     expect(justification).toContain(
-      `Specific Technical Features:\n${base.technicalFeatures}`,
+      `[SPECIFIC TECHNICAL FEATURES]\n${base.technicalFeatures}`,
     );
-    expect(justification).not.toContain("Alternate Tracking Method");
+    expect(justification).not.toContain("[ALTERNATE TRACKING METHOD]");
+    expect(result.fields["Justification - Alternate Tracking Method"]).toBeUndefined();
   });
 
   it("puts a hardware journal into the hours justification", () => {
@@ -218,7 +219,7 @@ describe("buildUnifiedFields", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(
-      `Alternate Tracking Method:\nHackatime covers the tracked time above. Build time outside Hackatime is logged by the maker in a build journal kept in the project repository (${journalUrl}). The reviewer read the journal manually and added that time to the approved hours in Ari.`,
+      `[ALTERNATE TRACKING METHOD]\nHackatime covers the tracked time above. Build time outside Hackatime is logged by the maker in a build journal kept in the project repository (${journalUrl}). The reviewer read the journal manually and added that time to the approved hours in Ari.`,
     );
   });
 
@@ -237,9 +238,12 @@ describe("buildUnifiedFields", () => {
     expect(result.fields["Justification - Hackatime Project Name(s) + Date Range(s)"]).toBeUndefined();
     const justification = result.fields["Optional - Override Hours Spent Justification"];
     expect(justification).toContain(
-      `Alternate Tracking Method:\nNo Hackatime. The maker reported 4 hours of build time on Embassy at submission, taken from a build journal kept in the project repository (${journalUrl}); Embassy saved the journal as it was at that time. The reviewer read the journal manually and set the approved hours in Ari from it.`,
+      `[ALTERNATE TRACKING METHOD]\nNo Hackatime. The maker reported 4 hours of build time on Embassy at submission, taken from a build journal kept in the project repository (${journalUrl}); Embassy saved the journal as it was at that time. The reviewer read the journal manually and set the approved hours in Ari from it.`,
     );
-    expect(justification).not.toContain("Submitter Hackatime ID");
+    expect(justification).not.toContain("[SUBMITTER HACKATIME ID]");
+    expect(result.fields["Justification - Alternate Tracking Method"]).toBe(
+      `No Hackatime. The maker reported 4 hours of build time on Embassy at submission, taken from a build journal kept in the project repository (${journalUrl}); Embassy saved the journal as it was at that time. The reviewer read the journal manually and set the approved hours in Ari from it.`,
+    );
   });
 
   it("explains a cut to self-reported journal hours without blaming hackatime", () => {
@@ -257,7 +261,7 @@ describe("buildUnifiedFields", () => {
     if (!result.ok) return;
     const justification = result.fields["Optional - Override Hours Spent Justification"];
     expect(justification).toContain(
-      "Deflation Justification:\nDeflated from 6 hours to 4 hours. The reviewer approved fewer hours than the maker reported after reading the build journal against the repository.",
+      "[DEFLATION JUSTIFICATION]\nDeflated from 6 hours to 4 hours. The reviewer approved fewer hours than the maker reported after reading the build journal against the repository.",
     );
     expect(justification).not.toContain("AI-assisted");
   });
@@ -273,7 +277,7 @@ describe("buildUnifiedFields", () => {
     if (!result.ok) return;
     expect(result.fields["Optional - Override Hours Spent"]).toBe(2.5);
     expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(
-      "Deflation Justification:\nDeflated from 10 hours to 2.5 hours. " +
+      "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours. " +
         "Site contains only basic HTML/CSS/JS.",
     );
   });
@@ -289,7 +293,10 @@ describe("buildUnifiedFields", () => {
       expect(result.ok).toBe(true);
       if (!result.ok) continue;
       expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(
-        "Deflated from 2.5 of the 10 Hackatime hours due to AI-assisted coding at 1/3 rate",
+        "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours. Ari automatically " +
+          "credited the AI-assisted coding time in the 10 Hackatime hours at the 1/3 rate from " +
+          "the YSWS guidelines, leaving 2.5 hours. The reviewer recorded no separate deflation " +
+          "reason, so this is the automatic justification.",
       );
     }
   });
@@ -320,10 +327,31 @@ describe("buildUnifiedFields", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const justification = result.fields["Optional - Override Hours Spent Justification"];
-    expect(justification).toContain("Hours Reasoning:\n35h to 33h, no lapse used");
+    expect(justification).toContain("[HOURS REASONING]\n35h to 33h, no lapse used");
     expect(justification).toContain(
-      "Additional Justification:\nMaker used journals for 2h of the tracking window.",
+      "[ADDITIONAL JUSTIFICATION]\nMaker used journals for 2h of the tracking window.",
     );
+  });
+
+  it("sends the maker's AI declaration in the hours justification", () => {
+    const declared = buildUnifiedFields({
+      ...base,
+      aiDeclaration: "  Copilot autocomplete for the shader boilerplate.  ",
+    });
+    expect(declared.ok).toBe(true);
+    if (!declared.ok) return;
+    expect(declared.fields["Optional - Override Hours Spent Justification"]).toContain(
+      "[AI USAGE (DECLARED BY THE MAKER)]\nCopilot autocomplete for the shader boilerplate.",
+    );
+
+    for (const blank of [null, undefined, "   "]) {
+      const silent = buildUnifiedFields({ ...base, aiDeclaration: blank });
+      expect(silent.ok).toBe(true);
+      if (!silent.ok) return;
+      expect(silent.fields["Optional - Override Hours Spent Justification"]).not.toContain(
+        "[AI USAGE",
+      );
+    }
   });
 
   it("refuses when Ari sent no approved hour count", () => {

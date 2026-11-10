@@ -236,6 +236,7 @@ export interface UnifiedFinalInput {
   playableUrl: string | null;
   journalUrl: string | null;
   journalHours?: number | null;
+  aiDeclaration?: string | null;
   screenshotUrl: string | null;
   description: string | null;
   githubUsername: string | null;
@@ -353,6 +354,27 @@ function deflationCut(
   return cut >= hoursEpsilon ? cut : null;
 }
 
+function alternateTrackingMethod(input: {
+  hackatimeRangeValue: string | null;
+  journalUrl?: string | null;
+  journalHours?: number | null;
+}): string | null {
+  if (isBlank(input.journalUrl)) return null;
+  const journal = `a build journal kept in the project repository (${input.journalUrl!.trim()})`;
+  const reported =
+    input.journalHours != null && input.journalHours > 0
+      ? `The maker reported ${formatHours(input.journalHours)} hours of build time ` +
+        `${isBlank(input.hackatimeRangeValue) ? "" : "outside Hackatime "}on Embassy at ` +
+        `submission, taken from ${journal}; Embassy saved the journal as it was at that time.`
+      : `Build time ${isBlank(input.hackatimeRangeValue) ? "" : "outside Hackatime "}is ` +
+        `logged by the maker in ${journal}.`;
+  return isBlank(input.hackatimeRangeValue)
+    ? `No Hackatime. ${reported} The reviewer read the journal manually and set the ` +
+      `approved hours in Ari from it.`
+    : `Hackatime covers the tracked time above. ${reported} The reviewer read the ` +
+      `journal manually and added that time to the approved hours in Ari.`;
+}
+
 export function formatOverrideHoursJustification(input: {
   hackatimeRangeValue: string | null;
   hackatimeUid: string | null;
@@ -364,18 +386,19 @@ export function formatOverrideHoursJustification(input: {
   additionalJustification: string | null;
   journalUrl?: string | null;
   journalHours?: number | null;
+  aiDeclaration?: string | null;
 }): string {
   const sections: string[] = [];
   if (!isBlank(input.hackatimeRangeValue)) {
     sections.push(
-      `Hackatime Project Name(s) and Date Range(s):\n${input.hackatimeRangeValue!.trim()}`,
+      `[HACKATIME PROJECT NAME(S) AND DATE RANGE(S)]\n${input.hackatimeRangeValue!.trim()}`,
     );
   }
   if (!isBlank(input.hackatimeUid)) {
-    sections.push(`Submitter Hackatime ID:\n${input.hackatimeUid!.trim()}`);
+    sections.push(`[SUBMITTER HACKATIME ID]\n${input.hackatimeUid!.trim()}`);
   }
   if (!isBlank(input.technicalFeatures)) {
-    sections.push(`Specific Technical Features:\n${input.technicalFeatures!.trim()}`);
+    sections.push(`[SPECIFIC TECHNICAL FEATURES]\n${input.technicalFeatures!.trim()}`);
   }
   if (!isBlank(input.deflationReason)) {
     const cut = deflationCut(input.claimedHours, input.approvedHours);
@@ -385,30 +408,21 @@ export function formatOverrideHoursJustification(input: {
         : `Deflated from ${formatHours(input.claimedHours!)} hours to ` +
           `${formatHours(input.approvedHours)} hours. `;
     sections.push(
-      `Deflation Justification:\n${lead}${input.deflationReason!.trim()}`,
+      `[DEFLATION JUSTIFICATION]\n${lead}${input.deflationReason!.trim()}`,
     );
   }
-  if (!isBlank(input.journalUrl)) {
-    const journal = `a build journal kept in the project repository (${input.journalUrl!.trim()})`;
-    const reported =
-      input.journalHours != null && input.journalHours > 0
-        ? `The maker reported ${formatHours(input.journalHours)} hours of build time ` +
-          `${isBlank(input.hackatimeRangeValue) ? "" : "outside Hackatime "}on Embassy at ` +
-          `submission, taken from ${journal}; Embassy saved the journal as it was at that time.`
-        : `Build time ${isBlank(input.hackatimeRangeValue) ? "" : "outside Hackatime "}is ` +
-          `logged by the maker in ${journal}.`;
-    const method = isBlank(input.hackatimeRangeValue)
-      ? `No Hackatime. ${reported} The reviewer read the journal manually and set the ` +
-        `approved hours in Ari from it.`
-      : `Hackatime covers the tracked time above. ${reported} The reviewer read the ` +
-        `journal manually and added that time to the approved hours in Ari.`;
-    sections.push(`Alternate Tracking Method:\n${method}`);
+  if (!isBlank(input.aiDeclaration)) {
+    sections.push(`[AI USAGE (DECLARED BY THE MAKER)]\n${input.aiDeclaration!.trim()}`);
+  }
+  const method = alternateTrackingMethod(input);
+  if (method) {
+    sections.push(`[ALTERNATE TRACKING METHOD]\n${method}`);
   }
   if (!isBlank(input.hoursReasoning)) {
-    sections.push(`Hours Reasoning:\n${input.hoursReasoning!.trim()}`);
+    sections.push(`[HOURS REASONING]\n${input.hoursReasoning!.trim()}`);
   }
   if (!isBlank(input.additionalJustification)) {
-    sections.push(`Additional Justification:\n${input.additionalJustification!.trim()}`);
+    sections.push(`[ADDITIONAL JUSTIFICATION]\n${input.additionalJustification!.trim()}`);
   }
   return sections.join("\n\n");
 }
@@ -538,7 +552,12 @@ export function buildUnifiedFields(
       `The reviewer approved fewer hours than the maker reported after reading the build ` +
       `journal against the repository.`;
   } else if (deflated && isBlank(input.deflationReason)) {
-    input.deflationReason = `Deflated from ${formatHours(input.approvedHours)} of the ${formatHours(input.claimedHours!)} Hackatime hours due to AI-assisted coding at 1/3 rate`;
+    // ari sends no reason when it deducts ai coding time on its own
+    input.deflationReason =
+      `Ari automatically credited the AI-assisted coding time in the ` +
+      `${formatHours(input.claimedHours!)} Hackatime hours at the 1/3 rate from the YSWS ` +
+      `guidelines, leaving ${formatHours(input.approvedHours)} hours. The reviewer recorded no ` +
+      `separate deflation reason, so this is the automatic justification.`;
   }
   if (age > 18 && isBlank(input.ageOverrideJustification)) {
     return {
@@ -616,6 +635,14 @@ export function buildUnifiedFields(
   if (!isBlank(input.deflationReason)) {
     fields["Justification - Deflation Justification"] = input.deflationReason!.trim();
   }
+  const trackingMethod = alternateTrackingMethod({
+    hackatimeRangeValue,
+    journalUrl: input.journalUrl,
+    journalHours: input.journalHours,
+  });
+  if (trackingMethod) {
+    fields["Justification - Alternate Tracking Method"] = trackingMethod;
+  }
   fields["Optional - Override Hours Spent"] = Math.round(input.approvedHours! * 100) / 100;
   fields["Optional - Override Hours Spent Justification"] = formatOverrideHoursJustification({
     hackatimeRangeValue,
@@ -627,6 +654,7 @@ export function buildUnifiedFields(
     hoursReasoning: input.hoursReasoning,
     journalUrl: input.journalUrl,
     journalHours: input.journalHours,
+    aiDeclaration: input.aiDeclaration,
     additionalJustification: input.additionalJustification,
   });
   if (!isBlank(input.githubUsername)) {
@@ -834,6 +862,7 @@ export async function pushFinalSubmission(
           journalUrl: true,
           track: true,
           thumbnailUrl: true,
+          aiDeclaration: true,
           doubleDipYsws: true,
           doubleDipMatchedOn: true,
         },
@@ -1006,6 +1035,7 @@ export async function pushFinalSubmission(
         ? (submission.hackatimeHours ?? 0) + submission.journalHours
         : submission.hackatimeHours,
     journalHours: submission.journalHours,
+    aiDeclaration: submission.project?.aiDeclaration ?? null,
     approvedHours: submission.ariApprovedHours ?? submission.hackatimeHours,
     deflationReason: submission.ariDeflationReason,
     doubleDipYsws: submission.project?.doubleDipYsws ?? null,

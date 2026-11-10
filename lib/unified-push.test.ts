@@ -308,13 +308,26 @@ test("ships the approved hour count and the large-YSWS justification template", 
   const fields = calls[0]!.body.records[0].fields;
   expect(fields["Optional - Override Hours Spent"]).toBe(2.5);
   const justification = fields["Optional - Override Hours Spent Justification"];
-  expect(justification).toContain("Hackatime Project Name(s) and Date Range(s):");
-  expect(justification).toContain("Submitter Hackatime ID:\nht-maker");
-  expect(justification).toContain("Specific Technical Features:");
+  expect(justification).toContain("[HACKATIME PROJECT NAME(S) AND DATE RANGE(S)]");
+  expect(justification).toContain("[SUBMITTER HACKATIME ID]\nht-maker");
+  expect(justification).toContain("[SPECIFIC TECHNICAL FEATURES]");
   expect(justification).toContain(
-    "Deflation Justification:\nDeflated from 10 hours to 2.5 hours. " +
+    "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours. " +
       "Site contains only basic HTML/CSS/JS.",
   );
+});
+
+test("ships the project's AI declaration in the hours justification", async () => {
+  const fixture = acceptedRow();
+  submissions.push({
+    ...fixture,
+    project: { ...fixture.project, aiDeclaration: "Claude wrote the CMake files." },
+  });
+  const result = await pushFinalSubmission("s1");
+  expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
+  expect(
+    calls[0]!.body.records[0].fields["Optional - Override Hours Spent Justification"],
+  ).toContain("[AI USAGE (DECLARED BY THE MAKER)]\nClaude wrote the CMake files.");
 });
 
 test("sends deflation reason to the dedicated field and Ari justification notes to the hours justification", async () => {
@@ -334,12 +347,12 @@ test("sends deflation reason to the dedicated field and Ari justification notes 
     "Site contains only basic HTML/CSS/JS.",
   );
   const justification = fields["Optional - Override Hours Spent Justification"];
-  expect(justification).toContain("Hours Reasoning:\n35h to 33h, no lapse used");
+  expect(justification).toContain("[HOURS REASONING]\n35h to 33h, no lapse used");
   expect(justification).toContain(
-    "Additional Justification:\nMaker used journals for 2h of the tracking window.",
+    "[ADDITIONAL JUSTIFICATION]\nMaker used journals for 2h of the tracking window.",
   );
   expect(justification).toContain(
-    "Deflation Justification:\nDeflated from 10 hours to 2.5 hours. Site contains only basic HTML/CSS/JS.",
+    "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours. Site contains only basic HTML/CSS/JS.",
   );
 });
 
@@ -637,7 +650,7 @@ test("an approved hardware ship carries its journal into the hours justification
   expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
   const fields = calls[0]!.body.records[0].fields;
   expect(fields["Optional - Override Hours Spent Justification"]).toContain(
-    `Alternate Tracking Method:\nHackatime covers the tracked time above. Build time outside Hackatime is logged by the maker in a build journal kept in the project repository (${journalUrl}). The reviewer read the journal manually and added that time to the approved hours in Ari.`,
+    `[ALTERNATE TRACKING METHOD]\nHackatime covers the tracked time above. Build time outside Hackatime is logged by the maker in a build journal kept in the project repository (${journalUrl}). The reviewer read the journal manually and added that time to the approved hours in Ari.`,
   );
 });
 
@@ -650,7 +663,7 @@ test("a software ship never puts a journal into the hours justification", async 
   submissions.push(software);
   await pushFinalSubmission("s1");
   const fields = calls[0]!.body.records[0].fields;
-  expect(fields["Optional - Override Hours Spent Justification"]).not.toContain("Alternate Tracking Method");
+  expect(fields["Optional - Override Hours Spent Justification"]).not.toContain("[ALTERNATE TRACKING METHOD]");
 });
 
 const journalOnlyHardware = {
@@ -678,7 +691,7 @@ test("a hardware ship with only a journal reaches Unified with the journal as it
   expect(justification).toContain(
     `No Hackatime. The maker reported 2 hours of build time on Embassy at submission, taken from a build journal kept in the project repository (${journalUrl}); Embassy saved the journal as it was at that time. The reviewer read the journal manually and set the approved hours in Ari from it.`,
   );
-  expect(justification).not.toContain("Deflation Justification");
+  expect(justification).not.toContain("[DEFLATION JUSTIFICATION]");
 });
 
 test("a hardware ship with no demo links its readme as the playable url", async () => {
