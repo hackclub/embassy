@@ -38,9 +38,12 @@ mock.module("@/lib/unified", () => ({
   removeFromUnified,
   PENDING_UNIFIED_WHERE: {},
 }));
+const withdrawSubmissionFromAri = mock<(id: string) => Promise<void>>(
+  async () => undefined,
+);
 mock.module("@/lib/ari", () => ({
   sendSubmissionToAri,
-  withdrawSubmissionFromAri: async () => {},
+  withdrawSubmissionFromAri,
 }));
 const realAccounting = await import("@/lib/submission-accounting");
 mock.module("@/lib/submission-accounting", () => ({
@@ -97,6 +100,9 @@ const submissionFindUnique = mock<
 const submissionUpdate = mock<(args?: unknown) => Promise<unknown>>(
   async () => ({}),
 );
+const submissionUpdateMany = mock<(args?: unknown) => Promise<unknown>>(
+  async () => ({}),
+);
 const transaction = mock(async (opsOrCb: unknown) => {
   if (typeof opsOrCb === "function") {
     const tx = {
@@ -131,6 +137,7 @@ const db = {
     findMany: submissionFindMany,
     findUnique: submissionFindUnique,
     update: submissionUpdate,
+    updateMany: submissionUpdateMany,
   },
   $transaction: transaction,
 };
@@ -344,6 +351,52 @@ describe("revertSubmissionToAriAction", () => {
     expect(submissionUpdate).toHaveBeenCalled();
   });
 
+  it("sends the approved teammates on the same ship back with it", async () => {
+    sendSubmissionToAri.mockImplementation(async () => ({
+      ok: true,
+      ariId: "ari-9",
+    }));
+    submissionFindMany.mockImplementationOnce(async () => [
+      {
+        id: "s2",
+        title: "Team App",
+        userId: "u2",
+        status: "ACCEPTED",
+        creditsAwarded: 20,
+        projectId: "p1",
+        unifiedAirtableRecordId: null,
+        teamLeadSubmissionId: "s1",
+      },
+      {
+        id: "s3",
+        title: "Team App",
+        userId: "u3",
+        status: "REJECTED",
+        creditsAwarded: null,
+        projectId: "p1",
+        unifiedAirtableRecordId: null,
+        teamLeadSubmissionId: "s1",
+      },
+    ]);
+    audit.mockClear();
+    const result = await actions.revertSubmissionToAriAction(
+      undefined,
+      form({
+        submissionId: "s1",
+        reason: "Noah: missed the second review pass.",
+        reverseCredits: "1",
+      }),
+    );
+    expect(result!.ok).toMatch(/1 teammate submission on the same ship/);
+    expect(submissionUpdate).toHaveBeenCalledTimes(2);
+    expect(reverseSubmissionCredits).toHaveBeenCalledTimes(2);
+    expect(sendSubmissionToAri).toHaveBeenCalledTimes(1);
+    expect(audit.mock.calls.map((call) => (call[0] as { entityId: string }).entityId)).toEqual([
+      "s1",
+      "s2",
+    ]);
+  });
+
   it("refuses a submission that is not approved", async () => {
     submissionFindUnique.mockImplementation(async () => ({
       id: "s1",
@@ -368,6 +421,156 @@ describe("revertSubmissionToAriAction", () => {
     );
     expect(result!.error).toBeDefined();
     expect(submissionUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("setSubmissionStatusAction", () => {
+  const teammate = {
+    id: "s2",
+    title: "Team App",
+    userId: "u2",
+    status: "SUBMITTED",
+    creditsAwarded: null,
+    projectId: "p1",
+    unifiedAirtableRecordId: null,
+    teamLeadSubmissionId: "s1",
+  };
+
+  beforeEach(() => {
+    submissionUpdate.mockClear();
+    audit.mockClear();
+    submissionFindUnique.mockImplementation(async () => ({
+      id: "s1",
+      title: "Team App",
+      userId: "u1",
+      status: "SUBMITTED",
+      creditsAwarded: null,
+      projectId: "p1",
+      unifiedAirtableRecordId: null,
+      teamLeadSubmissionId: null,
+    }));
+  });
+
+  const reject = (submissionId: string) =>
+    actions.setSubmissionStatusAction(
+      undefined,
+      form({
+        submissionId,
+        status: "REJECTED",
+        reason: "The demo link is dead, fix it and reship.",
+      }),
+    );
+
+  it("rejects every teammate on the same ship", async () => {
+    submissionFindMany.mockImplementationOnce(async () => [teammate]);
+    const result = await reject("s1");
+    expect(result!.ok).toMatch(/1 teammate submission on the same ship/);
+    const updated = submissionUpdate.mock.calls.map(
+      (call) => (call[0] as { where: { id: string } }).where.id,
+    );
+    expect(updated).toEqual(["s1", "s2"]);
+  });
+
+  it("reaches a teammate stranded behind a lead that already moved", async () => {
+    submissionFindUnique.mockImplementation(async () => ({
+      id: "s1",
+      title: "Team App",
+      userId: "u1",
+      status: "REJECTED",
+      creditsAwarded: null,
+      projectId: "p1",
+      unifiedAirtableRecordId: null,
+      teamLeadSubmissionId: null,
+    }));
+    submissionFindMany.mockImplementationOnce(async () => [teammate]);
+    const result = await reject("s1");
+    expect(result!.ok).toBeDefined();
+    expect(submissionUpdate).toHaveBeenCalledTimes(1);
+    expect(
+      (submissionUpdate.mock.calls[0]?.[0] as { where: { id: string } }).where.id,
+    ).toBe("s2");
+  });
+
+  it("leaves a teammate who was already paid alone", async () => {
+    submissionFindMany.mockImplementationOnce(async () => [
+      { ...teammate, status: "ACCEPTED", creditsAwarded: 20 },
+    ]);
+    const result = await reject("s1");
+    expect(result!.ok).toBeDefined();
+    expect(submissionUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("sendProjectAsTeamAction", () => {
+  const separateShips = [
+    {
+      id: "s2",
+      userId: "u2",
+      teamLeadSubmissionId: null,
+      ariSubmissionId: "ari-2",
+      ariPhase: "review",
+    },
+    {
+      id: "s1",
+      userId: "u1",
+      teamLeadSubmissionId: null,
+      ariSubmissionId: "ari-1",
+      ariPhase: "review",
+    },
+  ];
+
+  beforeEach(() => {
+    submissionUpdate.mockClear();
+    submissionUpdateMany.mockClear();
+    sendSubmissionToAri.mockClear();
+    withdrawSubmissionFromAri.mockClear();
+    audit.mockClear();
+    sendSubmissionToAri.mockImplementation(async () => ({
+      ok: true,
+      ariId: "ari-9",
+    }));
+  });
+
+  it("joins separate ships behind the owner and sends the lead once", async () => {
+    submissionFindMany.mockImplementationOnce(async () => separateShips);
+    const result = await actions.sendProjectAsTeamAction(
+      undefined,
+      form({ projectId: "p1" }),
+    );
+    expect(result!.ok).toMatch(/one team of 2/);
+    const linked = submissionUpdateMany.mock.calls[1]?.[0] as {
+      where: { id: { in: string[] } };
+      data: Record<string, unknown>;
+    };
+    expect(linked.where.id.in).toEqual(["s2"]);
+    expect(linked.data.teamLeadSubmissionId).toBe("s1");
+    expect(linked.data.ariSubmissionId).toBeNull();
+    expect(withdrawSubmissionFromAri.mock.calls.map((call) => call[0])).toEqual(["s2"]);
+    expect(sendSubmissionToAri.mock.calls.map((call) => call[0])).toEqual(["s1"]);
+  });
+
+  it("refuses when fewer than two submissions are awaiting review", async () => {
+    submissionFindMany.mockImplementationOnce(async () => [separateShips[0]!]);
+    const result = await actions.sendProjectAsTeamAction(
+      undefined,
+      form({ projectId: "p1" }),
+    );
+    expect(result!.error).toMatch(/at least two members/);
+    expect(submissionUpdateMany).not.toHaveBeenCalled();
+    expect(sendSubmissionToAri).not.toHaveBeenCalled();
+  });
+
+  it("reports an earlier review that Ari would not release", async () => {
+    submissionFindMany.mockImplementationOnce(async () => separateShips);
+    withdrawSubmissionFromAri.mockImplementationOnce(async () => {
+      throw new Error("ari down");
+    });
+    const result = await actions.sendProjectAsTeamAction(
+      undefined,
+      form({ projectId: "p1" }),
+    );
+    expect(result!.error).toMatch(/could not be withdrawn/);
+    expect(sendSubmissionToAri).toHaveBeenCalledTimes(1);
   });
 });
 

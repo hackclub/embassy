@@ -168,13 +168,29 @@ export default async function AdminProjectDetailPage({
 
   const maker = project.user as typeof project.user & { name?: string | null };
   const legalName = maker.name ?? null;
-  const latest = project.submissions[0] ?? null;
   const memberName = new Map(
     project.members.map((m) => [
       m.userId,
       m.user.displayName ?? m.user.name ?? m.user.email ?? "unnamed member",
     ]),
   );
+  // submissions are newest first, so the first one seen per member is their latest
+  const seenMembers = new Set<string>();
+  const memberSubmissions = project.submissions.flatMap((submission) => {
+    if (seenMembers.has(submission.userId)) return [];
+    seenMembers.add(submission.userId);
+    return [
+      {
+        id: submission.id,
+        status: submission.status,
+        ariSendError: submission.ariSendError,
+        unifiedAirtableRecordId: submission.unifiedAirtableRecordId,
+        unifiedSentAt: submission.unifiedSentAt?.toISOString() ?? null,
+        unifiedError: submission.unifiedError,
+        memberName: memberName.get(submission.userId) ?? "former member",
+      },
+    ];
+  });
   const rosterMembers = project.members.map((m) => {
     const user = m.user as typeof m.user & { name?: string | null };
     return {
@@ -453,18 +469,7 @@ export default async function AdminProjectDetailPage({
             doubleDipCheckedAt={
               project.doubleDipCheckedAt?.toISOString() ?? null
             }
-            latestSubmission={
-              latest
-                ? {
-                    id: latest.id,
-                    status: latest.status,
-                    ariSendError: latest.ariSendError,
-                    unifiedAirtableRecordId: latest.unifiedAirtableRecordId,
-                    unifiedSentAt: latest.unifiedSentAt?.toISOString() ?? null,
-                    unifiedError: latest.unifiedError,
-                  }
-                : null
-            }
+            memberSubmissions={memberSubmissions}
           />
 
           <TeamCard projectId={project.id} members={rosterMembers} />

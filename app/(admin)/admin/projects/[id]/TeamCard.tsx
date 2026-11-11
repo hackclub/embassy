@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import {
   adminReassignOwnerAction,
   adminRemoveMemberAction,
@@ -66,6 +67,13 @@ export default function TeamCard({
                 <span className="text-xs font-medium text-muted-foreground">
                   {m.role === "OWNER" ? "Owner" : "Collaborator"}
                 </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={<Link href={`/admin/users/${m.userId}`} />}
+                >
+                  Open
+                </Button>
                 {m.role !== "OWNER" && owner && (
                   <form action={removeAction}>
                     <input type="hidden" name="projectId" value={projectId} />
