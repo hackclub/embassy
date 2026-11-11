@@ -73,6 +73,8 @@ function client() {
       },
     },
     submission: {
+      findMany: async ({ where }: Row) =>
+        submissions.filter((s) => matches(s, where)).map((s) => ({ ...s })),
       findUnique: async ({ where }: Row) => {
         const row = submissions.find((s) => matches(s, where));
         return row ? { ...row } : null;
@@ -774,4 +776,74 @@ test("a hardware ship with neither hackatime nor a journal is refused before Air
   if (result.ok) return;
   expect(result.error).toContain("no build journal");
   expect(created).toBe(0);
+});
+
+describe("team projects", () => {
+  const teammateRow = () =>
+    acceptedRow({
+      id: "s2",
+      userId: "mate",
+      teamLeadSubmissionId: "s1",
+      ariApprovedHours: 3,
+      hackatimeSourceUid: "ht-mate",
+      unifiedAirtableRecordId: "recMATE",
+      unifiedSentAt: new Date("2026-10-01T00:00:00Z"),
+      user: { ...user, displayName: "Mate Example" },
+    });
+
+  test("a teammate's own record does not count as a double-dip and is justified as a team project", async () => {
+    submissions.push(acceptedRow(), teammateRow());
+    doubleDipMatches = [
+      {
+        ysws: "Embassy",
+        matchedOn: "code_url",
+        approvedAt: Date.parse("2026-10-05T00:00:00Z") / 1000,
+      },
+    ];
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(true);
+    expect(row().status).toBe("ACCEPTED");
+    expect(creditTransactions).toHaveLength(0);
+    const fields = calls.find((call) => call.method === "POST")?.body.records[0].fields;
+    const duplicate = fields["Optional - Override Duplicate Justification"];
+    expect(duplicate).toContain("Team project: 2 makers");
+    expect(duplicate).toContain("approves only the 2 hours");
+    expect(duplicate).toContain("Mate Example (3 hours approved, Hackatime ID ht-mate, record recMATE)");
+    expect(fields["Optional - Override Hours Spent"]).toBe(2);
+    expect(fields["Optional - Override Hours Spent Justification"]).toContain("[TEAM PROJECT]");
+  });
+
+  test("a match approved before the teammate's record was sent is still a double-dip", async () => {
+    submissions.push(acceptedRow(), teammateRow());
+    doubleDipMatches = [
+      {
+        ysws: "Macondo",
+        matchedOn: "code_url",
+        approvedAt: Date.parse("2026-09-01T00:00:00Z") / 1000,
+      },
+    ];
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(false);
+    expect(row().status).toBe("REJECTED");
+    expect(created).toBe(0);
+  });
+
+  test("a teammate's record lists their own Hackatime projects, not the lead's reviewer list", async () => {
+    submissions.push(
+      acceptedRow({ ariHackatimeProjects: "lead-project 9/1/2026-9/3/2026" }),
+      { ...teammateRow(), unifiedAirtableRecordId: null, unifiedSentAt: null, ariHackatimeProjects: "lead-project 9/1/2026-9/3/2026" },
+    );
+
+    const result = await pushFinalSubmission("s2");
+
+    expect(result.ok).toBe(true);
+    const fields = calls.find((call) => call.method === "POST")?.body.records[0].fields;
+    const ranges = fields["Justification - Hackatime Project Name(s) + Date Range(s)"];
+    expect(ranges).toContain("source-1");
+    expect(ranges).not.toContain("lead-project");
+  });
 });

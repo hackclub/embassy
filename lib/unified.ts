@@ -257,7 +257,15 @@ export interface UnifiedFinalInput {
   ageOverrideJustification: string | null;
   hoursReasoning: string | null;
   additionalJustification: string | null;
+  teammates?: UnifiedTeammate[];
 }
+
+export type UnifiedTeammate = {
+  name: string;
+  approvedHours: number | null;
+  hackatimeUid: string | null;
+  recordId: string | null;
+};
 
 const DISCOVERY_LABELS: Record<string, string> = {
   slack: "Hack Club Slack",
@@ -400,6 +408,56 @@ function hoursSummary(input: {
   return `Hackatime tracked ${formatHours(input.claimedHours)} hours; ${approved}`;
 }
 
+function teammateList(teammates: UnifiedTeammate[]): string {
+  return teammates
+    .map((teammate) => {
+      const details = [
+        teammate.approvedHours != null
+          ? `${formatHours(teammate.approvedHours)} hours approved`
+          : null,
+        !isBlank(teammate.hackatimeUid) ? `Hackatime ID ${teammate.hackatimeUid}` : null,
+        !isBlank(teammate.recordId) ? `record ${teammate.recordId}` : null,
+      ].filter(Boolean);
+      return details.length > 0 ? `${teammate.name} (${details.join(", ")})` : teammate.name;
+    })
+    .join("; ");
+}
+
+export function formatTeamNote(input: {
+  makerName: string;
+  hackatimeUid: string | null;
+  teammates: UnifiedTeammate[];
+}): string {
+  const own = !isBlank(input.hackatimeUid)
+    ? `tracked on their own Hackatime account (ID ${input.hackatimeUid!.trim()})`
+    : `approved for their own work`;
+  return (
+    `Team project built by ${input.teammates.length + 1} makers. This record is for ` +
+    `${input.makerName} only: the hours above are theirs, ${own}, and no teammate's time is ` +
+    `included. The team shipped once and was reviewed once, so the technical features and ` +
+    `reviewer notes in this justification describe the shared project. Teammate records: ` +
+    `${teammateList(input.teammates)}.`
+  );
+}
+
+export function formatDuplicateJustification(input: {
+  makerName: string;
+  approvedHours: number;
+  hackatimeUid: string | null;
+  teammates: UnifiedTeammate[];
+}): string {
+  const own = !isBlank(input.hackatimeUid)
+    ? ` they tracked on Hackatime ID ${input.hackatimeUid!.trim()}`
+    : ` approved for their own work`;
+  return (
+    `Team project: ${input.teammates.length + 1} makers built this together, so each maker ` +
+    `has their own record with the same Code URL. This record is for ${input.makerName} and ` +
+    `approves only the ${formatHours(input.approvedHours)} hours${own}. Teammate records: ` +
+    `${teammateList(input.teammates)}. Each record covers a different person's hours, so no ` +
+    `work is counted twice.`
+  );
+}
+
 export function formatOverrideHoursJustification(input: {
   hackatimeRangeValue: string | null;
   hackatimeUid: string | null;
@@ -413,6 +471,7 @@ export function formatOverrideHoursJustification(input: {
   journalHours?: number | null;
   aiDeclaration?: string | null;
   reviewedOnEmbassy?: boolean;
+  teamNote?: string | null;
 }): string {
   const sections: string[] = [];
   if (!isBlank(input.hackatimeRangeValue)) {
@@ -424,6 +483,9 @@ export function formatOverrideHoursJustification(input: {
     sections.push(`[SUBMITTER HACKATIME ID]\n${input.hackatimeUid!.trim()}`);
   }
   sections.push(`[HOURS]\n${hoursSummary(input)}`);
+  if (!isBlank(input.teamNote)) {
+    sections.push(`[TEAM PROJECT]\n${input.teamNote!.trim()}`);
+  }
   if (!isBlank(input.technicalFeatures)) {
     sections.push(`[SPECIFIC TECHNICAL FEATURES]\n${input.technicalFeatures!.trim()}`);
   }
@@ -673,6 +735,16 @@ export function buildUnifiedFields(
   if (trackingMethod) {
     fields["Justification - Alternate Tracking Method"] = trackingMethod;
   }
+  const teammates = input.teammates ?? [];
+  const makerName = `${input.firstName ?? ""} ${input.lastName ?? ""}`.trim();
+  if (teammates.length > 0) {
+    fields["Optional - Override Duplicate Justification"] = formatDuplicateJustification({
+      makerName,
+      approvedHours: input.approvedHours!,
+      hackatimeUid: input.hackatimeUid,
+      teammates,
+    });
+  }
   fields["Optional - Override Hours Spent"] = Math.round(input.approvedHours! * 100) / 100;
   fields["Optional - Override Hours Spent Justification"] = formatOverrideHoursJustification({
     hackatimeRangeValue,
@@ -687,6 +759,10 @@ export function buildUnifiedFields(
     aiDeclaration: input.aiDeclaration,
     reviewedOnEmbassy: input.reviewedOnEmbassy,
     additionalJustification: input.additionalJustification,
+    teamNote:
+      teammates.length > 0
+        ? formatTeamNote({ makerName, hackatimeUid: input.hackatimeUid, teammates })
+        : null,
   });
   if (!isBlank(input.githubUsername)) {
     fields["GitHub Username"] = input.githubUsername;
@@ -915,11 +991,39 @@ export async function pushFinalSubmission(
         `, then re-run the push.`,
     );
   }
+  const teamRows = submission.projectId
+    ? await prisma.submission.findMany({
+        where: {
+          projectId: submission.projectId,
+          userId: { not: submission.userId },
+          status: "ACCEPTED",
+        },
+        orderBy: { userId: "asc" },
+        select: {
+          ariApprovedHours: true,
+          hackatimeHours: true,
+          hackatimeSourceUid: true,
+          unifiedAirtableRecordId: true,
+          unifiedSentAt: true,
+          user: { select: { displayName: true, name: true } },
+        },
+      })
+    : [];
+  // a teammate's record shares this code url and reaches the public feed once
+  // approved; a match approved after we sent theirs is the team's own entry
+  const isTeamRecord = (match: DoubleDipMatch): boolean =>
+    teamRows.some((teammate) => {
+      if (!teammate.unifiedSentAt) return false;
+      if (match.approvedAt == null) return true;
+      const approvedMs = match.approvedAt < 1e12 ? match.approvedAt * 1000 : match.approvedAt;
+      return approvedMs >= teammate.unifiedSentAt.getTime();
+    });
+  const teamRecordSent = teamRows.some((teammate) => teammate.unifiedSentAt);
   const [dip] = await findDoubleDip({
     codeUrl: submission.project?.githubUrl ?? null,
     demoUrl: submission.project?.demoUrl ?? null,
   });
-  if (dip) {
+  if (dip && !isTeamRecord(dip)) {
     try {
       return { ok: false, error: await rejectDoubleDip(submissionId, dip) };
     } catch (e) {
@@ -994,8 +1098,14 @@ export async function pushFinalSubmission(
     }
   };
 
+  // the reviewer's project list is written for the lead; a teammate's record
+  // lists the projects on their own hackatime account
+  const reviewerHackatimeProjects = submission.teamLeadSubmissionId
+    ? null
+    : submission.ariHackatimeProjects;
+
   const readHackatimeRanges = async (): Promise<HackatimeRanges | null> => {
-    if (!isBlank(submission.ariHackatimeProjects)) return null;
+    if (!isBlank(reviewerHackatimeProjects)) return null;
     const uid = submission.hackatimeSourceUid;
     const startDate = submission.hackatimeSourceStartDate;
     const projects = submission.hackatimeSourceProjects.filter(Boolean);
@@ -1059,7 +1169,7 @@ export async function pushFinalSubmission(
     hackatimeUid: submission.hackatimeSourceUid,
     hackatimeProjects: submission.hackatimeSourceProjects,
     hackatimeRanges,
-    reviewerHackatimeProjects: submission.ariHackatimeProjects,
+    reviewerHackatimeProjects,
     technicalFeatures: submission.ariTechnicalFeatures,
     claimedHours:
       submission.journalHours != null
@@ -1071,12 +1181,19 @@ export async function pushFinalSubmission(
     reviewedOnEmbassy: submission.reviewedById != null,
     approvedHours: submission.ariApprovedHours ?? submission.hackatimeHours,
     deflationReason: submission.ariDeflationReason,
-    doubleDipYsws: submission.project?.doubleDipYsws ?? null,
+    doubleDipYsws: teamRecordSent ? null : (submission.project?.doubleDipYsws ?? null),
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
     yswsEligible: submission.user.yswsEligible,
     ageOverrideJustification: ageOverride,
     hoursReasoning: submission.ariHoursReasoning,
     additionalJustification: submission.ariAdditionalJustification,
+    teammates: teamRows.map((teammate) => ({
+      name:
+        teammate.user.displayName?.trim() || teammate.user.name?.trim() || "an unnamed teammate",
+      approvedHours: teammate.ariApprovedHours ?? teammate.hackatimeHours,
+      hackatimeUid: teammate.hackatimeSourceUid,
+      recordId: teammate.unifiedAirtableRecordId,
+    })),
   };
   const built = buildUnifiedFields(input);
   if (!built.ok) {
