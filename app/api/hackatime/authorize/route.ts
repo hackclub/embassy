@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (!isHackatimeConfigured()) {
-    return NextResponse.redirect(new URL("/me?hackatime=unconfigured", getBaseUrl()));
+    return NextResponse.redirect(new URL("/me/projects?hackatime=unconfigured", getBaseUrl()));
   }
 
   const rl = await rateLimit(request, RATE_LIMITS.auth);

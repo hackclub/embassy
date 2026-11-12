@@ -13,7 +13,7 @@ import {
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
 function redirectTo(status: string): NextResponse {
-  const res = NextResponse.redirect(new URL(`/me?hackatime=${status}`, getBaseUrl()));
+  const res = NextResponse.redirect(new URL(`/me/projects?hackatime=${status}`, getBaseUrl()));
   res.cookies.delete(stateCookieName());
   return res;
 }

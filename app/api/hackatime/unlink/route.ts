@@ -22,5 +22,5 @@ export async function POST(request: Request) {
   }
 
   await unlinkUser(user.id);
-  return NextResponse.redirect(new URL("/me?hackatime=unlinked", getBaseUrl()));
+  return NextResponse.redirect(new URL("/me/projects?hackatime=unlinked", getBaseUrl()));
 }

@@ -22,7 +22,7 @@ export default function ShipProjectPanel() {
     next.delete("ship");
     next.delete("hackatime");
     const qs = next.toString();
-    return `/me${qs ? `?${qs}` : ""}`;
+    return `/me/projects${qs ? `?${qs}` : ""}`;
   }
 
   const close = () => router.replace(stripParams(), { scroll: false });
@@ -30,7 +30,7 @@ export default function ShipProjectPanel() {
   const handleSuccess = (state?: MeFormState) => {
     clearProjectDraft();
     const id = state?.savedId;
-    router.replace(id ? `/me?created=${encodeURIComponent(id)}` : "/me", { scroll: false });
+    router.replace(id ? `/me/projects?created=${encodeURIComponent(id)}` : "/me/projects", { scroll: false });
   };
 
   return (

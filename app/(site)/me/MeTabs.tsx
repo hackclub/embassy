@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const TABS = [
   { href: "/me", label: "Home" },
+  { href: "/me/projects", label: "Projects" },
   { href: "/me/shop", label: "Shop" },
   { href: "/me/orders", label: "Orders" },
   { href: "/me/leaderboard", label: "Leaderboard" },

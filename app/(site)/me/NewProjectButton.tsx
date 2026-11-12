@@ -14,7 +14,7 @@ export default function NewProjectButton({
   const open = () => {
     const next = new URLSearchParams(params.toString());
     next.set("ship", "1");
-    router.push(`/me?${next.toString()}`);
+    router.push(`/me/projects?${next.toString()}`);
   };
 
   if (variant === "tile") {

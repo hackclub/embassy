@@ -148,7 +148,7 @@ export default function MakerTour({
         if (index === 0) {
           const next = new URLSearchParams(params.toString());
           next.set("ship", "1");
-          router.push(`/me?${next.toString()}`);
+          router.push(`/me/projects?${next.toString()}`);
         }
       },
       onCloseClick: () => finish(),

@@ -23,7 +23,7 @@ export default function JoinPanel({
 
   // land on the dashboard once the join goes through
   useEffect(() => {
-    if (state?.ok) router.push("/me");
+    if (state?.ok) router.push("/me/projects");
   }, [state?.ok, router]);
 
   return (

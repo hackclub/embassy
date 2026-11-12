@@ -495,7 +495,7 @@ async function deliver(event: AriWebhookEvent, deliveryId: string): Promise<Resp
     );
   }
 
-  if (audits.length > 0) revalidatePath("/me");
+  if (audits.length > 0) revalidatePath("/me/projects");
   for (const audit of audits) {
     await auditLog({
       entityType: "Submission", entityId: audit.id, action: audit.action,

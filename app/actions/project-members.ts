@@ -56,7 +56,7 @@ export async function generateInviteAction(
     actorType: "RECIPIENT",
     description: "Project owner rotated the collaborator invite code",
   });
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   return { code, link: `/join/${code}` };
 }
 
@@ -104,7 +104,7 @@ export async function joinProjectAction(
       );
       return project.id;
     });
-    revalidatePath("/me");
+    revalidatePath("/me/projects");
     return { ok: `You joined “${project.title}”.`, projectId };
   } catch (error) {
     return {
@@ -177,7 +177,7 @@ export async function leaveProjectAction(
         "You have a submission under review. Wait for the decision before leaving.",
     };
 
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   return { ok: "You left the project." };
 }
 
@@ -234,6 +234,6 @@ export async function removeMemberAction(
     afterValue: { memberUserId: targetUserId },
     description: "Project owner removed a collaborator",
   });
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   return { ok: "Member removed." };
 }

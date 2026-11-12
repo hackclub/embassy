@@ -415,7 +415,7 @@ export async function pushPendingUnifiedBatchAction(
   for (const projectId of projectIds) {
     revalidatePath(`/admin/projects/${projectId}`);
   }
-  if (rows.length > 0) revalidatePath("/me");
+  if (rows.length > 0) revalidatePath("/me/projects");
 
   return {
     ok: true,
@@ -640,7 +640,7 @@ export async function markFraudReviewAction(
   revalidatePath("/admin/projects");
   if (existing.projectId)
     revalidatePath(`/admin/projects/${existing.projectId}`);
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   for (const row of rows) await notifyMakerOfFraudReview(row.id);
   return {
     ok: `"${title}"${teammateCount(mates.length)} is in fraud review. The message is on the maker's dashboard too.`,
@@ -883,7 +883,7 @@ export async function revertSubmissionToAriAction(
   revalidatePath("/admin/projects");
   if (existing.projectId)
     revalidatePath(`/admin/projects/${existing.projectId}`);
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
 
   // best-effort DM; a Slack outage must not fail the committed revert.
   for (const row of reverted) await notifyMakerOfRevert(row.id);
@@ -1019,7 +1019,7 @@ export async function sendProjectAsTeamAction(
 
   revalidatePath("/admin/projects");
   revalidatePath(`/admin/projects/${project.id}`);
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
 
   const withdrawNote =
     withdrawFailures.length > 0
@@ -1206,6 +1206,6 @@ export async function decideJournalReviewAction(
   revalidatePath(`/admin/journals/${parsed.data.id}`);
   revalidatePath("/admin/projects");
   revalidatePath("/admin");
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   return result.ok ? { ok: result.message } : { error: result.error };
 }

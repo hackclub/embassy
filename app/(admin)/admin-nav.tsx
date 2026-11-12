@@ -6,6 +6,7 @@ import {
   BoxesIcon,
   FlagIcon,
   HistoryIcon,
+  HomeIcon,
   NotebookPenIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
@@ -53,6 +54,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/batches", label: "Batches", icon: BoxesIcon },
   { href: "/admin/projects", label: "Projects", icon: FolderKanbanIcon },
   { href: "/admin/journals", label: "Journal reviews", icon: NotebookPenIcon },
+  { href: "/admin/home", label: "Home page", icon: HomeIcon },
   { href: "/admin/shop", label: "Shop", icon: StoreIcon },
   {
     href: "/admin/shop/fulfillment",

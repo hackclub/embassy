@@ -316,7 +316,7 @@ export async function createProjectAction(
     return { error: "Couldn't create project. Try again." };
   }
 
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   return { ok: "Project added.", savedId: newId };
 }
 
@@ -409,7 +409,7 @@ export async function updateProjectAction(
     return { error: "Couldn't update project. Try again." };
   }
 
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   return { ok: "Project updated." };
 }
 
@@ -458,7 +458,7 @@ export async function deleteProjectAction(
     return { ok: "Project deleted." } as const;
   });
 
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   return result;
 }
 
@@ -630,7 +630,7 @@ export async function buyShopItemAction(
     });
 
     revalidatePath("/me/shop");
-    revalidatePath("/me");
+    revalidatePath("/me/projects");
 
     const total = item.price * quantity;
     return result.passport

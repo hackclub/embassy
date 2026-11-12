@@ -413,7 +413,7 @@ export async function submitProjectAction(
         })
       : null;
     if (held?.flaggedAt) {
-      revalidatePath("/me");
+      revalidatePath("/me/projects");
       return {
         ok: "Submitted and queued. An admin is reviewing this project, so it hasn't been forwarded for review yet.",
       };
@@ -433,7 +433,7 @@ export async function submitProjectAction(
         projectId: submission.projectId ?? undefined,
         code: "ari-forward",
       });
-      revalidatePath("/me");
+      revalidatePath("/me/projects");
       revalidatePath("/me/leaderboard");
       return {
         error:
@@ -442,7 +442,7 @@ export async function submitProjectAction(
     }
   }
 
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   revalidatePath("/me/leaderboard");
   return {
     ok: ariOn
@@ -486,7 +486,7 @@ export async function retryAriSendAction(
     });
 
   const sent = await sendSubmissionToAri(submission.id);
-  revalidatePath("/me");
+  revalidatePath("/me/projects");
   if (!sent.ok) {
     logger.warn(
       { submissionId: submission.id, projectId, ariError: sent.error },

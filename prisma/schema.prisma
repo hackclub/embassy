@@ -705,6 +705,8 @@ model Project {
   // one per create form, so repeated submits return the same project
   createKey String?
 
+  pinnedAt DateTime?
+
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   members        ProjectMember[]
   journalEntries JournalEntry[]
@@ -717,7 +719,29 @@ model Project {
   @@unique([userId, createKey])
   @@index([userId])
   @@index([flaggedAt])
+  @@index([pinnedAt])
   @@index([hackatimeProjects], type: Gin)
+}
+
+enum HomeBannerTone {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+model HomeBanner {
+  id        String         @id @default(cuid())
+  title     String
+  body      String?
+  tone      HomeBannerTone @default(INFO)
+  linkUrl   String?
+  linkLabel String?
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([isActive])
 }
 
 model RaffleDraw {

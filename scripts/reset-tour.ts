@@ -30,5 +30,5 @@ await prisma.journalEntry.deleteMany({ where: { userId: user.id } });
 await prisma.submission.deleteMany({ where: { userId: user.id } });
 await prisma.project.deleteMany({ where: { userId: user.id } });
 console.log(`Deleted ${projects} projects, ${journals} journal entries, ${submissions} submissions for ${email}.`);
-console.log("Then open http://localhost:3000/me?tour=1 to replay the tour from zero.");
+console.log("Then open http://localhost:3000/me/projects?tour=1 to replay the tour from zero.");
 await prisma.$disconnect();

@@ -13,6 +13,7 @@ import type { AriStoredFraudCheck } from "@/lib/ari-review-fields";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
 import TeamCard from "./TeamCard";
+import PinProjectButton from "../../home/PinProjectButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -209,6 +210,12 @@ export default async function AdminProjectDetailPage({
         description={`Project for ${maker.displayName ?? legalName ?? maker.email ?? "unknown maker"}`}
         backHref="/admin/projects"
         backLabel="All projects"
+        actions={
+          <PinProjectButton
+            projectId={project.id}
+            isPinned={project.pinnedAt !== null}
+          />
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
