@@ -3243,7 +3243,11 @@ html:has(.embassy-home) {
   min-height: 100svh;
   color: var(--embassy-ink);
   background-color: transparent;
-  background-image: url("/assemble.png");
+  background-image: url("/assemble.webp");
+  background-image: image-set(
+    url("/assemble.avif") type("image/avif"),
+    url("/assemble.webp") type("image/webp")
+  );
   background-size: cover;
   background-position: center;
   padding: 8px 5vw 40px;
@@ -3844,7 +3848,13 @@ html:has(.embassy-home) {
 .embassy-book3d__coverface--back {
   background-image:
     linear-gradient(rgba(255, 253, 244, 0.4), rgba(255, 253, 244, 0.4)),
-    url("/passport-page-1.png");
+    url("/passport-page-1.webp");
+  background-image:
+    linear-gradient(rgba(255, 253, 244, 0.4), rgba(255, 253, 244, 0.4)),
+    image-set(
+      url("/passport-page-1.avif") type("image/avif"),
+      url("/passport-page-1.webp") type("image/webp")
+    );
   background-size: cover;
   background-position: center;
 }
@@ -3874,7 +3884,13 @@ html:has(.embassy-home) {
 .embassy-book3d__sheet--right {
   background-image:
     linear-gradient(rgba(255, 253, 244, 0.4), rgba(255, 253, 244, 0.4)),
-    url("/passport-page-2.png");
+    url("/passport-page-2.webp");
+  background-image:
+    linear-gradient(rgba(255, 253, 244, 0.4), rgba(255, 253, 244, 0.4)),
+    image-set(
+      url("/passport-page-2.avif") type("image/avif"),
+      url("/passport-page-2.webp") type("image/webp")
+    );
   background-size: cover;
   background-position: center;
 }

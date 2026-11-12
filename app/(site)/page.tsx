@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { preload } from "react-dom";
 import StampButton from "./landing/StampButton";
 import LandingFaq from "./landing/LandingFaq";
 import KonamiEgg from "./landing/KonamiEgg";
@@ -192,6 +193,12 @@ const faqs: { question: string; answer: ReactNode }[] = [
 ];
 
 export default function Home() {
+  preload("/assemble.avif", {
+    as: "image",
+    type: "image/avif",
+    fetchPriority: "high",
+  });
+
   return (
     <div className="embassy-home">
       <div className="embassy-grain" aria-hidden="true" />
