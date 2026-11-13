@@ -1083,7 +1083,7 @@ model StreakFreeze {
   id        String              @id @default(cuid())
   userId    String
   day       String
-  type      String        @default("purchased") // "free" | "purchased"
+  type      String        @default("purchased") // "free" | "purchased" | "granted"
   isAutoApplied Boolean       @default(false)
   stampsCost  Int           @default(0) // 0 for free, 3 for purchased
   createdAt DateTime      @default(now())

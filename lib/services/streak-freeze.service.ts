@@ -166,6 +166,29 @@ export async function applyFreeFreezes(
   }
 }
 
+export type GrantFreezeResult =
+  | { ok: true; day: string }
+  | { ok: false; reason: "alreadyFrozen" | "unavailable" };
+
+export async function grantStreakFreeze(
+  userId: string,
+  now: Date = new Date(),
+): Promise<GrantFreezeResult> {
+  const day = dayKeyUTC(now);
+  try {
+    await prisma.streakFreeze.create({
+      data: { userId, day, type: "granted", stampsCost: 0 },
+    });
+    return { ok: true, day };
+  } catch (error) {
+    const code =
+      error instanceof Error ? (error as { code?: string }).code : undefined;
+    if (code === "P2002") return { ok: false, reason: "alreadyFrozen" };
+    if (code === "P2021") return { ok: false, reason: "unavailable" };
+    throw error;
+  }
+}
+
 export async function buyStreakFreeze(
   userId: string,
   now: Date = new Date(),

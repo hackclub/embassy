@@ -5,6 +5,11 @@ import { callSlack } from "@/lib/slack-api";
 import { createSlackTools } from "@/lib/slack-ai-tools";
 import { createEmbassyTools } from "@/lib/slack-ai-embassy";
 import { toSlackMarkdown } from "@/lib/slack-markdown";
+import {
+  isFreezeRequest,
+  mentionedSlackIds,
+  runFreezeRequest,
+} from "@/lib/slackFreezeCommand";
 
 const slackAiLog = createLogger({ component: "slack-ai" });
 
@@ -28,6 +33,7 @@ export interface SlackAiEvent {
   text: string;
   ts: string;
   threadTs?: string;
+  mentionedSlackIds?: string[];
 }
 
 export function slackAiModel(): string {
@@ -102,6 +108,11 @@ export function parseSlackAiEvent(body: unknown): SlackAiEvent | null {
 
   const eventTs = event.data.ts;
   const threadTs = event.data.thread_ts;
+  const mentioned = mentionedSlackIds({
+    text: event.data.text,
+    authorizations: envelope.data.authorizations,
+    isAppMention: event.data.type === "app_mention",
+  });
   return {
     eventId: envelope.data.event_id,
     userId: event.data.user,
@@ -109,6 +120,7 @@ export function parseSlackAiEvent(body: unknown): SlackAiEvent | null {
     text,
     ts: eventTs,
     ...(threadTs && threadTs !== eventTs ? { threadTs } : {}),
+    ...(mentioned.length ? { mentionedSlackIds: mentioned } : {}),
   };
 }
 
@@ -327,7 +339,6 @@ export async function handleSlackAiEvent(
     return;
   }
 
-  const history = await loadThread(token, event);
   const tools = createSlackTools({ token });
   const embassy = createEmbassyTools({
     countsByStatus: async () => {
@@ -362,14 +373,16 @@ export async function handleSlackAiEvent(
   };
 
   try {
-    const answer = await answerSlackQuestion({
-      question: event.text,
-      history,
-      deps: {
-        complete: deps?.complete ?? callHackClubAi,
-        runTool,
-      },
-    });
+    const answer = isFreezeRequest(event)
+      ? await runFreezeRequest(event)
+      : await answerSlackQuestion({
+          question: event.text,
+          history: await loadThread(token, event),
+          deps: {
+            complete: deps?.complete ?? callHackClubAi,
+            runTool,
+          },
+        });
     await postReply(token, event, answer);
   } catch (error) {
     slackAiLog.error(
