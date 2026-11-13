@@ -2,6 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  unstable_isUnrecognizedActionError,
+  unstable_rethrow,
+} from "next/navigation";
 import ProjectForm from "./ProjectForm";
 import TicketStub from "./TicketStub";
 import TicketDialog from "./TicketDialog";
@@ -234,10 +238,16 @@ export default function ProjectCard({
         setCutCode(result.code ?? null);
       } else if (result?.ok) setCutOk(result.ok);
       return result;
-    } catch {
-      setCutError("Couldn't submit. Check your connection and try again.");
+    } catch (error) {
+      // a redirect (expired session) arrives as a rejection and must reach next's router
+      unstable_rethrow(error);
+      // tabs opened before a deploy call action ids the new server no longer knows
+      const message = unstable_isUnrecognizedActionError(error)
+        ? "This page is out of date. Refresh the page, then submit again."
+        : "Couldn't reach the server. Check your connection and try again.";
+      setCutError(message);
       setCutCode(null);
-      return { error: "Couldn't submit. Try again." };
+      return { error: message };
     } finally {
       setCutPending(false);
     }

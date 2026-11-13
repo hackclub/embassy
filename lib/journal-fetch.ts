@@ -38,7 +38,13 @@ export async function readJournalResponse(response: Response | null): Promise<Jo
   if (!response.ok) {
     return { ok: false, error: "GitHub didn't return your journal. Try again in a moment." };
   }
-  const markdown = await response.text();
+  // the fetch timeout also aborts a slow body, which rejects here rather than in fetch
+  let markdown: string;
+  try {
+    markdown = await response.text();
+  } catch {
+    return { ok: false, error: "We couldn't reach GitHub to read your journal. Try again." };
+  }
   if (markdown.length > journalMaxBytes) {
     return { ok: false, error: "Your journal.md is too large to read. Keep it under 1 MB." };
   }
