@@ -102,6 +102,33 @@ export async function submitProjectAction(
   const user = await getCurrentUser();
   if (!user) redirect(SIGNIN_URL);
 
+  // an uncaught throw reaches the dialog only as a rejected action with no message
+  try {
+    return await submitProject(user, formData);
+  } catch (error) {
+    const projectId = String(formData.get("projectId") ?? "") || undefined;
+    logger.error(
+      {
+        userId: user.id,
+        projectId,
+        error: error instanceof Error ? error.message : String(error),
+        code: (error as { code?: unknown } | null)?.code,
+        stack: error instanceof Error ? error.stack : undefined,
+      },
+      "submission failed unexpectedly",
+    );
+    return reportSubmitFailure(
+      "Something went wrong on our side while checking your project, so it wasn't submitted. Try again in a minute, and tell us in Slack if it keeps happening.",
+      { userId: user.id, projectId, code: "submit-unexpected" },
+      "error",
+    );
+  }
+}
+
+async function submitProject(
+  user: { id: string },
+  formData: FormData,
+): Promise<SubmitFormState> {
   if (!submissionsOpen())
     return reportSubmitFailure(SUBMISSIONS_CLOSED_MESSAGE, { userId: user.id });
 
@@ -406,25 +433,32 @@ export async function submitProjectAction(
   }
 
   if (ariOn) {
-    const held = submission.projectId
-      ? await prisma.project.findUnique({
-          where: { id: submission.projectId },
-          select: { flaggedAt: true },
-        })
-      : null;
-    if (held?.flaggedAt) {
-      revalidatePath("/me/projects");
-      return {
-        ok: "Submitted and queued. An admin is reviewing this project, so it hasn't been forwarded for review yet.",
-      };
+    // the submission is committed by now, so a throw must not read as "not submitted"
+    let forwardError: string | null = null;
+    try {
+      const held = submission.projectId
+        ? await prisma.project.findUnique({
+            where: { id: submission.projectId },
+            select: { flaggedAt: true },
+          })
+        : null;
+      if (held?.flaggedAt) {
+        revalidatePath("/me/projects");
+        return {
+          ok: "Submitted and queued. An admin is reviewing this project, so it hasn't been forwarded for review yet.",
+        };
+      }
+      const sent = await sendSubmissionToAri(submission.id);
+      if (!sent.ok) forwardError = sent.error;
+    } catch (error) {
+      forwardError = error instanceof Error ? error.message : String(error);
     }
-    const sent = await sendSubmissionToAri(submission.id);
-    if (!sent.ok) {
+    if (forwardError) {
       logger.warn(
         {
           submissionId: submission.id,
           projectId: submission.projectId,
-          ariError: sent.error,
+          ariError: forwardError,
         },
         "submission saved but not forwarded to Ari",
       );
