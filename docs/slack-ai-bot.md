@@ -45,6 +45,16 @@ Everyone can ask general questions. Superadmins can also look up:
 Each question allows at most four tool calls. Stats are computed from up to 200
 recent messages in the requested window, so very busy channels are approximate.
 
+## Granting streak freezes
+
+A superadmin can mention the bot with one person and ask for a freeze, for
+example `@Diplomat give @alice streak freeze`. The bot answers this directly,
+without the model, and grants a free freeze for the current UTC day to the
+mentioned person's Embassy account (looked up by `User.slackId`). It refuses
+when the sender is not a `SUPERADMIN`, when zero or several people are
+mentioned, when the person has no Embassy account yet, or when they already
+have a freeze for today.
+
 ## Access control
 
 Chat has no Slack-ID allowlist. The old `SLACK_AI_ALLOWED_SLACK_IDS` variable is
