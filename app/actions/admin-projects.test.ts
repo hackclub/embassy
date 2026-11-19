@@ -501,6 +501,73 @@ describe("setSubmissionStatusAction", () => {
   });
 });
 
+describe("allowResubmitAction", () => {
+  const pending = {
+    id: "s2",
+    title: "Team App",
+    userId: "u2",
+    status: "SUBMITTED",
+    creditsAwarded: null,
+    projectId: "p1",
+    unifiedAirtableRecordId: null,
+    teamLeadSubmissionId: "s1",
+  };
+
+  beforeEach(() => {
+    submissionUpdate.mockClear();
+    withdrawSubmissionFromAri.mockClear();
+    submissionFindUnique.mockImplementation(async () => ({ ...pending }));
+  });
+
+  const reopen = () =>
+    actions.allowResubmitAction(
+      undefined,
+      form({ submissionId: "s2", reason: "Add a working demo link, then ship again." }),
+    );
+
+  it("closes the ship as changes requested and withdraws the lead's Ari review", async () => {
+    submissionFindMany.mockImplementationOnce(async () => [
+      { ...pending, id: "s1", userId: "u1", teamLeadSubmissionId: null },
+      { ...pending, id: "s3", userId: "u3", status: "ACCEPTED", creditsAwarded: 20 },
+    ]);
+    const result = await reopen();
+    expect(result!.ok).toMatch(/1 teammate submission on the same ship/);
+    const updates = submissionUpdate.mock.calls.map(
+      (call) => call[0] as { where: { id: string }; data: Record<string, unknown> },
+    );
+    expect(updates.map((update) => update.where.id)).toEqual(["s2", "s1"]);
+    expect(updates[0]!.data).toMatchObject({ status: "REJECTED", ariDecision: "changes" });
+    expect(withdrawSubmissionFromAri).toHaveBeenCalledWith("s1");
+  });
+
+  it("refuses a submission that already awarded credits", async () => {
+    submissionFindUnique.mockImplementation(async () => ({
+      ...pending,
+      status: "ACCEPTED",
+      creditsAwarded: 50,
+    }));
+    const result = await reopen();
+    expect(result!.error).toMatch(/ACCEPTED/);
+    expect(submissionUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the maker can already ship again", async () => {
+    submissionFindUnique.mockImplementation(async () => ({ ...pending, status: "REJECTED" }));
+    const result = await reopen();
+    expect(result!.error).toMatch(/already submit/);
+    expect(submissionUpdate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the reopen when the Ari withdrawal fails", async () => {
+    withdrawSubmissionFromAri.mockImplementationOnce(async () => {
+      throw new Error("ari down");
+    });
+    const result = await reopen();
+    expect(result!.error).toMatch(/could not be withdrawn \(ari down\)/);
+    expect(submissionUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("sendProjectAsTeamAction", () => {
   const separateShips = [
     {

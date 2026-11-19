@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { RefreshCwIcon, SendIcon } from "lucide-react";
+import { RefreshCwIcon, RotateCcwIcon, SendIcon } from "lucide-react";
 import {
+  allowResubmitAction,
   markFraudReviewAction,
   pushToUnifiedAction,
   retryAriSendAction,
@@ -13,6 +14,7 @@ import type { AdminFormState } from "@/app/actions/admin";
 import {
   ADMIN_SETTABLE_STATUSES,
   ariSendAttention,
+  resubmittableStatuses,
   submissionStatusLabel,
   unifiedAttention,
 } from "@/lib/services/admin-attention";
@@ -54,6 +56,42 @@ function FraudReviewForm({ submissionId }: { submissionId: string }) {
       </form>
       <FormAlerts error={state?.error} ok={state?.ok} />
     </div>
+  );
+}
+
+function AllowResubmitForm({ submissionId }: { submissionId: string }) {
+  const [state, action, pending] = useActionState<AdminFormState, FormData>(
+    allowResubmitAction,
+    undefined,
+  );
+
+  return (
+    <form action={action} className="space-y-2 border-b border-govuk-border pb-3">
+      <p className="text-sm text-muted-foreground">
+        Lets the maker fix something and submit this project again. The
+        submission closes as changes requested, its Ari review is withdrawn,
+        and the maker gets a DM with your reason. Teammates on the same ship
+        are reopened with it.
+      </p>
+      <input type="hidden" name="submissionId" value={submissionId} />
+      <div className="space-y-1.5">
+        <Label htmlFor="resubmit-reason">What the maker should change</Label>
+        <Textarea
+          id="resubmit-reason"
+          name="reason"
+          required
+          minLength={10}
+          maxLength={500}
+          rows={3}
+          placeholder="What needs fixing before they submit again? Sent verbatim in the maker's DM."
+        />
+      </div>
+      <Button type="submit" variant="outline" disabled={pending}>
+        <RotateCcwIcon className={pending ? "animate-spin" : undefined} />
+        {pending ? "Reopening…" : "Let the maker resubmit"}
+      </Button>
+      <FormAlerts error={state?.error} ok={state?.ok} />
+    </form>
   );
 }
 
@@ -177,6 +215,9 @@ export default function SubmissionForms({
               </p>
               {latestSubmission.status === "SUBMITTED" && (
                 <FraudReviewForm submissionId={latestSubmission.id} />
+              )}
+              {resubmittableStatuses.has(latestSubmission.status) && (
+                <AllowResubmitForm submissionId={latestSubmission.id} />
               )}
               <form action={statusAction} className="space-y-2">
                 <input type="hidden" name="submissionId" value={latestSubmission.id} />
