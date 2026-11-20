@@ -238,6 +238,7 @@ export async function loadBudgetOverview() {
     orderRows,
     summary,
     database,
+    walletCredits: wallets._sum.creditsBalance ?? 0,
     walletHolders: wallets._count._all,
   };
 }

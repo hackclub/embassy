@@ -9,6 +9,7 @@ const authMarkers = [
   "createHandler",
   "getServerSession",
   "timingSafeEqual",
+  "authenticateMcpRequest",
 ];
 
 const knownPublic: Record<string, string> = {
