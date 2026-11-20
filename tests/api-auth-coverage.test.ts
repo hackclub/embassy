@@ -92,6 +92,14 @@ describe("api auth coverage", () => {
     }
   });
 
+  test("the thesis budget feed is reachable without a session", () => {
+    const proxySource = readFileSync(join(import.meta.dir, "..", "proxy.ts"), "utf8");
+    expect(
+      proxySource.includes('"/api/v1/budget"'),
+      "proxy.ts must list /api/v1/budget in publicPaths, or Thesis's server-to-server call is redirected to sign-in before the route can check the bearer token",
+    ).toBe(true);
+  });
+
   test("knownPublic has no stale entries", () => {
     const dirs = new Set(routeDirs(apiRoot));
     for (const known of Object.keys(knownPublic)) {

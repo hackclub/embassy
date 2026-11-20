@@ -9,6 +9,7 @@ const publicPaths = [
   "/api/logout",
   "/api/health",
   "/api/v1/queue",
+  "/api/v1/budget",
   "/api/hackatime/callback",
   "/api/feedback",
   "/api/orders",
