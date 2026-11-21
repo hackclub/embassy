@@ -10,6 +10,8 @@ export default function ImageUpload({
   max = 4,
   label = "Images",
   hint,
+  description,
+  descriptionClass,
   fieldClass,
   labelClass = "font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black",
 }: {
@@ -19,6 +21,8 @@ export default function ImageUpload({
   max?: number;
   label?: string;
   hint?: string;
+  description?: string;
+  descriptionClass?: string;
   fieldClass?: string;
   labelClass?: string;
 }) {
@@ -50,11 +54,21 @@ export default function ImageUpload({
   return (
     <div>
       <label htmlFor={inputId} className={labelClass}>
-        {label}{" "}
-        <span className="font-normal normal-case tracking-normal opacity-50">
-          ({value.length}/{max}{hint ? ` · ${hint}` : ""})
-        </span>
+        {label}
+        {!description && (
+          <>
+            {" "}
+            <span className="font-normal normal-case tracking-normal opacity-50">
+              ({value.length}/{max}{hint ? ` · ${hint}` : ""})
+            </span>
+          </>
+        )}
       </label>
+      {description && (
+        <p id={`${inputId}-hint`} className={descriptionClass}>
+          {description}
+        </p>
+      )}
 
       {value.length > 0 && (
         <ul className="mb-3 flex flex-wrap gap-2" role="list">
@@ -87,6 +101,7 @@ export default function ImageUpload({
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
             disabled={uploading}
+            aria-describedby={description ? `${inputId}-hint` : undefined}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void uploadFile(file);

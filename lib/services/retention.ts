@@ -36,6 +36,7 @@ function retentionWindows() {
     auditCutoff: monthsAgo(months("RETENTION_AUDIT_MONTHS", 12)),
     emailCutoff: monthsAgo(months("RETENTION_EMAIL_MONTHS", 12)),
     shipCutoff: monthsAgo(months("RETENTION_RECIPIENT_PII_MONTHS", 6)),
+    pageViewCutoff: monthsAgo(months("RETENTION_ANALYTICS_MONTHS", 13)),
   };
 }
 
@@ -43,27 +44,40 @@ export interface RetentionResult {
   auditPurged: number;
   emailPurged: number;
   recipientPiiScrubbed: number;
+  pageViewsPurged: number;
 }
 
 export interface RetentionPlan {
   auditCutoff: Date;
   emailCutoff: Date;
   shipCutoff: Date;
+  pageViewCutoff: Date;
   auditEligible: number;
   emailEligible: number;
   scrubEligibleOrders: number;
+  pageViewsEligible: number;
 }
 
 export async function previewRetentionPurge(): Promise<RetentionPlan> {
-  const { auditCutoff, emailCutoff, shipCutoff } = retentionWindows();
-  const [auditEligible, emailEligible, scrubEligibleOrders] = await Promise.all([
+  const { auditCutoff, emailCutoff, shipCutoff, pageViewCutoff } = retentionWindows();
+  const [auditEligible, emailEligible, scrubEligibleOrders, pageViewsEligible] = await Promise.all([
     prisma.auditLog.count({ where: { createdAt: { lt: auditCutoff } } }),
     prisma.emailDelivery.count({ where: { createdAt: { lt: emailCutoff } } }),
     prisma.passportOrder.count({
       where: { currentState: { in: SCRUB_STATES }, updatedAt: { lt: shipCutoff } },
     }),
+    prisma.pageView.count({ where: { createdAt: { lt: pageViewCutoff } } }),
   ]);
-  return { auditCutoff, emailCutoff, shipCutoff, auditEligible, emailEligible, scrubEligibleOrders };
+  return {
+    auditCutoff,
+    emailCutoff,
+    shipCutoff,
+    pageViewCutoff,
+    auditEligible,
+    emailEligible,
+    scrubEligibleOrders,
+    pageViewsEligible,
+  };
 }
 
 async function purgeInBatches(
@@ -82,7 +96,7 @@ async function purgeInBatches(
 }
 
 export async function runRetentionPurge(): Promise<RetentionResult> {
-  const { auditCutoff, emailCutoff, shipCutoff } = retentionWindows();
+  const { auditCutoff, emailCutoff, shipCutoff, pageViewCutoff } = retentionWindows();
 
   const [scrubbed] = await prisma.$queryRaw<{ count: number }[]>`
     WITH eligible AS MATERIALIZED (
@@ -143,10 +157,14 @@ export async function runRetentionPurge(): Promise<RetentionResult> {
   const emailPurged = await purgeInBatches("emailDelivery", (limit) =>
     prisma.emailDelivery.deleteMany({ where: { createdAt: { lt: emailCutoff } }, limit }),
   );
+  const pageViewsPurged = await purgeInBatches("pageView", (limit) =>
+    prisma.pageView.deleteMany({ where: { createdAt: { lt: pageViewCutoff } }, limit }),
+  );
 
   return {
     auditPurged,
     emailPurged,
     recipientPiiScrubbed: scrubbed?.count ?? 0,
+    pageViewsPurged,
   };
 }

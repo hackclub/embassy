@@ -23,10 +23,12 @@ try {
     console.log(
       `retention: cutoffs: auditLog before ${plan.auditCutoff.toISOString()}, ` +
         `emailDelivery before ${plan.emailCutoff.toISOString()}, ` +
-        `recipient PII before ${plan.shipCutoff.toISOString()}`,
+        `recipient PII before ${plan.shipCutoff.toISOString()}, ` +
+        `page views before ${plan.pageViewCutoff.toISOString()}`,
     );
     console.log(`retention: would delete ${plan.auditEligible} audit rows`);
     console.log(`retention: would delete ${plan.emailEligible} email rows`);
+    console.log(`retention: would delete ${plan.pageViewsEligible} page view rows`);
     console.log(
       `retention: would scrub recipient PII on up to ${plan.scrubEligibleOrders} terminal orders ` +
         `(upper bound: the scrub also covers recipient/shipment rows for orders past the cutoff)`,
@@ -34,7 +36,8 @@ try {
   } else {
     const r = await runRetentionPurge();
     console.log(
-      `retention: ${r.auditPurged} audit rows purged, ${r.emailPurged} email rows purged, ${r.recipientPiiScrubbed} shipped orders scrubbed`,
+      `retention: ${r.auditPurged} audit rows purged, ${r.emailPurged} email rows purged, ` +
+        `${r.recipientPiiScrubbed} shipped orders scrubbed, ${r.pageViewsPurged} page views purged`,
     );
   }
 } finally {

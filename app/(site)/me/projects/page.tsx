@@ -12,7 +12,8 @@ import {
   attachSlackNames,
 } from "../projectData";
 import MessageEnvelope from "../MessageEnvelope";
-import ShipProjectPanel from "../ShipProjectPanel";
+import NewProjectCard from "../NewProjectCard";
+import ProjectGrid from "../ProjectGrid";
 import { collectAllNotices } from "../noticeModel";
 import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
 import { submissionsOpen } from "@/lib/submissions-open";
@@ -23,15 +24,13 @@ export default async function ProjectsPage({
   searchParams: Promise<{
     hackatime?: string;
     created?: string;
-    ship?: string;
     tour?: string;
   }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime, created, ship, tour } = await searchParams;
-  const showShip = Boolean(ship) || hackatime === "linked";
+  const { hackatime, created, tour } = await searchParams;
   const linkBanner =
     hackatime === "unlinked" ? undefined : hackatimeLinkBanner(hackatime);
 
@@ -111,8 +110,6 @@ export default async function ProjectsPage({
         </div>
       )}
 
-      {showShip && <ShipProjectPanel />}
-
       {process.env.NEXT_PUBLIC_MAKER_TOUR === "true" && (
         <MakerTour
           projectCount={projectCount}
@@ -121,33 +118,30 @@ export default async function ProjectsPage({
         />
       )}
 
-      {!showShip && (
-        <section aria-label="Your projects" className="relative mt-2">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <h2 className="font-pixel-hackers text-3xl leading-none text-govuk-black sm:text-4xl">
-              Your projects
-            </h2>
-            <div className="me-primary-actions flex flex-wrap items-center gap-3">
-              <MessageEnvelope groups={noticeGroups} />
-              <NewProjectButton />
-            </div>
+      <section aria-label="Your projects" className="relative mt-2">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <h2 className="font-pixel-hackers text-3xl leading-none text-govuk-black sm:text-4xl">
+            Your projects
+          </h2>
+          <div className="me-primary-actions flex flex-wrap items-center gap-3">
+            <MessageEnvelope groups={noticeGroups} />
+            <NewProjectButton />
           </div>
-          <div>
-            {projectCount > 0 && (
-              <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-                {projectCards.map((project) => (
-                  <ProjectCard
-                    key={project.id}
-                    project={project}
-                    justCreated={created === project.id}
-                    submissionsOpen={submissionsOpen()}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
+        </div>
+        <div>
+          <ProjectGrid>
+            <NewProjectCard />
+            {projectCards.map((project) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                justCreated={created === project.id}
+                submissionsOpen={submissionsOpen()}
+              />
+            ))}
+          </ProjectGrid>
+        </div>
+      </section>
     </>
   );
 }

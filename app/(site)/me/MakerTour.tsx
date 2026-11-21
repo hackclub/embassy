@@ -75,13 +75,8 @@ export default function MakerTour({
     if (typeof document !== "undefined" && !document.querySelector(".game-popup-backdrop")) {
       const index = tour.getActiveIndex() ?? -1;
       let selector = buildTourSteps()[index]?.element ?? null;
-      if (
-        index === 0 &&
-        selector &&
-        !document.querySelector(selector) &&
-        document.querySelector(".ship-panel")
-      ) {
-        selector = ".ship-panel";
+      if (index === 0 && document.querySelector(".boarding-pass--new")) {
+        selector = ".boarding-pass--new";
       }
       if (!selector) {
         next = { kind: "full" };

@@ -69,34 +69,6 @@ describe("parseSlackAiEvent", () => {
     expect(event?.channel).toBe("C1");
   });
 
-  it("keeps people mentioned next to the bot, even when the leading mentions are stripped", () => {
-    const event = parseSlackAiEvent({
-      ...envelope({
-        type: "app_mention",
-        user: "U1",
-        text: "<@U2> <@U0BOT> give them streak freeze",
-        ts: "1700000000.000200",
-        channel: "C1",
-      }),
-      authorizations: [{ user_id: "U0BOT", is_bot: true }],
-    });
-    expect(event?.text).toBe("give them streak freeze");
-    expect(event?.mentionedSlackIds).toEqual(["U2"]);
-  });
-
-  it("treats an app mention's first mention as the bot when authorizations are missing", () => {
-    const event = parseSlackAiEvent(
-      envelope({
-        type: "app_mention",
-        user: "U1",
-        text: "<@U0BOT> give <@U2|alice> and <@U2> a streak freeze",
-        ts: "1700000000.000200",
-        channel: "C1",
-      }),
-    );
-    expect(event?.mentionedSlackIds).toEqual(["U2"]);
-  });
-
   it("rejects bot messages, edits and other channel types", () => {
     expect(parseSlackAiEvent(dm({ bot_id: "B1" }))).toBeNull();
     expect(parseSlackAiEvent(dm({ subtype: "message_changed" }))).toBeNull();

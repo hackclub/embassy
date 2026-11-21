@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BoxesIcon,
+  ChartColumnIcon,
   FlagIcon,
   HistoryIcon,
   HomeIcon,
@@ -51,6 +52,7 @@ const NAV_ITEMS: NavItem[] = [
     match: (p) => p === "/admin",
   },
   { href: "/admin/orders", label: "Passport orders", icon: PackageIcon },
+  { href: "/admin/analytics", label: "Analytics", icon: ChartColumnIcon },
   { href: "/admin/batches", label: "Batches", icon: BoxesIcon },
   { href: "/admin/projects", label: "Projects", icon: FolderKanbanIcon },
   { href: "/admin/journals", label: "Journal reviews", icon: NotebookPenIcon },

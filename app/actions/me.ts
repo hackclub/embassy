@@ -3,6 +3,7 @@
 import { createLogger } from "@/lib/logger";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
@@ -29,6 +30,7 @@ import {
   lockUserPurchases,
   ShopError,
 } from "@/lib/services/shop.service";
+import { normalizeVisitorId, visitCookie } from "@/lib/visits";
 
 export type MeFormState =
   | {
@@ -530,6 +532,7 @@ export async function buyShopItemAction(
   }
 
   const isPassport = item.category === PASSPORT_CATEGORY;
+  const shopVisitorId = normalizeVisitorId((await cookies()).get(visitCookie)?.value);
 
   if (isPassport && quantity !== 1) {
     return { error: "You can only buy one passport at a time." };
@@ -614,6 +617,7 @@ export async function buyShopItemAction(
         note
           ? `Bought ${quantity} × ${item.name}. Note: ${note}`
           : `Bought ${quantity} × ${item.name}`,
+        shopVisitorId,
       );
 
       if (passport) {

@@ -526,3 +526,46 @@
     opacity: 0;
   }
 }
+
+.boarding-pass--new {
+  user-select: auto;
+}
+.boarding-pass--new .boarding-content {
+  pointer-events: auto;
+}
+.boarding-pass--new .boarding-seam {
+  cursor: default;
+}
+.boarding-pass--new .boarding-stub-paper {
+  color: var(--ticket-muted);
+}
+.boarding-title-input {
+  display: block;
+  width: 100%;
+  padding: 0 0 4px;
+  border: 0;
+  border-bottom: 2px dashed var(--ticket-muted);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ticket-text);
+}
+.boarding-title-input::placeholder {
+  color: var(--ticket-muted);
+  opacity: 0.7;
+}
+.boarding-title-input:focus {
+  outline: none;
+  border-bottom: 2px solid var(--ticket-text);
+}
+.boarding-new-error {
+  margin-top: 8px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--ticket-alert);
+}
+.boarding-links button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}

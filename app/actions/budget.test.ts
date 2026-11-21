@@ -22,7 +22,9 @@ mock.module("@/lib/prisma", () => ({
   },
 }));
 const syncHcb = mock(async () => ({ ok: true, created: 0, updated: 0, total: 0 }));
+const realBudget = await import("@/lib/services/budget.service");
 mock.module("@/lib/services/budget.service", () => ({
+  ...realBudget,
   syncHcb,
   syncAirtableHours: async () => ({ ok: false, error: "off" }),
 }));

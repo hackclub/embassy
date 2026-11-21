@@ -28,7 +28,6 @@ import { getBaseUrl } from "@/lib/base-url";
 import { fraudReviewMessage } from "@/lib/fraud-review";
 import {
   isAdminSettableStatus,
-  resubmittableStatuses,
   reviewReasonSchema,
 } from "@/lib/services/admin-attention";
 import {
@@ -645,116 +644,6 @@ export async function markFraudReviewAction(
   for (const row of rows) await notifyMakerOfFraudReview(row.id);
   return {
     ok: `"${title}"${teammateCount(mates.length)} is in fraud review. The message is on the maker's dashboard too.`,
-  };
-}
-
-const resubmitSchema = z.object({
-  submissionId: z.string().min(1),
-  reason: reviewReasonSchema,
-});
-
-// the maker can only ship again once no row of theirs on the project is open,
-// so this closes the ship as "changes requested" and pulls it out of ari
-export async function allowResubmitAction(
-  _prev: AdminFormState,
-  formData: FormData,
-): Promise<AdminFormState> {
-  let actor;
-  try {
-    actor = await requireAdmin();
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "Not allowed." };
-  }
-  const parsed = resubmitSchema.safeParse({
-    submissionId: formData.get("submissionId"),
-    reason: formData.get("reason"),
-  });
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid submission." };
-  }
-
-  const existing = await prisma.submission.findUnique({
-    where: { id: parsed.data.submissionId },
-    select: teamShipSelect,
-  });
-  if (!existing) return { error: "That submission no longer exists." };
-  if (existing.status === "REJECTED" && existing.creditsAwarded === null) {
-    return { error: "The maker can already submit this project again." };
-  }
-  if (
-    !resubmittableStatuses.has(existing.status) ||
-    existing.creditsAwarded !== null
-  ) {
-    return {
-      error: `Only a submission that has not been decided can be reopened. This one is ${existing.status}. Send an approved one back for review first.`,
-    };
-  }
-
-  const mates = (await teamShipMates(existing)).filter(
-    (mate) =>
-      resubmittableStatuses.has(mate.status) && mate.creditsAwarded === null,
-  );
-  const rows = [existing, ...mates];
-
-  const reviewedAt = new Date();
-  await prisma.$transaction(
-    rows.map((row) =>
-      prisma.submission.update({
-        where: { id: row.id },
-        data: {
-          status: "REJECTED",
-          ariDecision: "changes",
-          reviewedAt,
-          reviewedById: actor.id,
-          reviewReason: parsed.data.reason,
-          ariSendError: null,
-        },
-      }),
-    ),
-  );
-
-  // a team's ari review is keyed on the lead, which may not be the picked row
-  let withdrawError: string | null = null;
-  try {
-    await withdrawSubmissionFromAri(existing.teamLeadSubmissionId ?? existing.id);
-  } catch (error) {
-    withdrawError = error instanceof Error ? error.message : "unknown error";
-  }
-
-  for (const row of rows) {
-    await auditLog({
-      entityType: "Submission",
-      entityId: row.id,
-      action: "SUBMISSION_REOPENED_FOR_RESUBMIT",
-      actor: actor.id,
-      actorType: "ADMIN",
-      beforeValue: { status: row.status },
-      afterValue: {
-        status: "REJECTED",
-        ariDecision: "changes",
-        reason: parsed.data.reason,
-        withdrawError,
-        ...(row.id === existing.id ? {} : { teamShipOf: existing.id }),
-      },
-      description: `Reopened submission "${row.title}" so the maker can submit again: ${parsed.data.reason}`,
-    });
-  }
-
-  revalidatePath("/admin/projects");
-  if (existing.projectId)
-    revalidatePath(`/admin/projects/${existing.projectId}`);
-  revalidatePath("/me/projects");
-  // best-effort DM; a Slack outage must not fail the committed change.
-  for (const row of rows) await notifyMakerOfReview(row.id);
-
-  const team = teammateCount(rows.length - 1);
-  if (withdrawError) {
-    return {
-      error: `"${existing.title}"${team} can be submitted again, but its Ari review could not be withdrawn (${withdrawError}). Withdraw it in Ari by hand.`,
-    };
-  }
-  return {
-    ok: `"${existing.title}"${team} can be submitted again. The maker got a DM with your reason.`,
   };
 }
 

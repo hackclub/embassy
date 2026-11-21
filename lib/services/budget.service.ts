@@ -153,7 +153,7 @@ export async function syncAirtableHours(): Promise<AirtableHoursResult> {
   }
 }
 
-async function databaseShippedHours(): Promise<{ hours: number; submissions: number }> {
+export async function databaseShippedHours(): Promise<{ hours: number; submissions: number }> {
   const shipped = await prisma.submission.findMany({
     where: { unifiedSentAt: { not: null } },
     select: { ariApprovedHours: true, hackatimeHours: true },

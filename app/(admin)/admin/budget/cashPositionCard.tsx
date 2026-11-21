@@ -77,7 +77,7 @@ export default function CashPositionCard({
           <p className="mb-2 text-xs text-muted-foreground">Actual per shipped hour</p>
           <div className="grid grid-cols-3 gap-2">
             <PerHour label="income in" actualCents={perHour(summary.receivedIncomeCents)} planCents={budgetRates.incomePerHourCents} higherIsGood />
-            <PerHour label="payouts" actualCents={perHour(summary.payoutsCommittedCents)} planCents={budgetRates.payoutPerHourCents} />
+            <PerHour label="payouts paid" actualCents={perHour(summary.payoutsPaidCents)} planCents={budgetRates.payoutPerHourCents} />
             <PerHour label="external" actualCents={perHour(summary.externalSpentCents)} planCents={budgetRates.externalPerHourCents} />
           </div>
         </div>

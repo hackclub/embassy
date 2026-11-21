@@ -30,6 +30,7 @@ export async function buyItemInTx(
   itemId: string,
   quantity = 1,
   description?: string,
+  visitorId?: string | null,
 ): Promise<BuyItemResult> {
   if (!Number.isInteger(quantity) || quantity <= 0) {
     throw new ShopError(
@@ -93,6 +94,7 @@ export async function buyItemInTx(
       creditsSpent: total,
       status: "PENDING",
       note: description ?? null,
+      visitorId: visitorId ?? null,
     },
   });
 

@@ -24,28 +24,32 @@ export default function HardwareShipFields({
   return (
     <>
       {askJournalUrl && (
-        <div className="gl-field">
-          <label htmlFor={`ship-journal-${projectId}`} className="gl-label">
+        <div className="submit-field">
+          <label htmlFor={`ship-journal-${projectId}`} className="submit-label">
             Journal URL
           </label>
+          <p id={`ship-journal-hint-${projectId}`} className="submit-hint">
+            {journalUrlHint}
+          </p>
           <input
             id={`ship-journal-${projectId}`}
             type="url"
             value={journalUrl}
             onChange={(event) => onJournalUrlChange(event.target.value)}
-            placeholder="https://github.com/you/your-project/blob/main/journal.md"
-            className="gl-input"
+            aria-describedby={`ship-journal-hint-${projectId}`}
+            className="submit-input"
           />
-          <p className="gl-hint">{journalUrlHint}</p>
         </div>
       )}
-      <div className="gl-field">
-        <label htmlFor={`ship-journal-hours-${projectId}`} className="gl-label">
+      <div className="submit-field">
+        <label htmlFor={`ship-journal-hours-${projectId}`} className="submit-label">
           Hours from your journal
-          {!hoursRequired && (
-            <span className="font-normal opacity-60"> (only time Hackatime didn&apos;t track)</span>
-          )}
         </label>
+        <p id={`ship-journal-hours-hint-${projectId}`} className="submit-hint">
+          {hoursRequired
+            ? "Add up the time logged in your journal.md, for example 6.5. Your reviewer checks it against the journal."
+            : "Only the time Hackatime did not track, for example 6.5. Your reviewer checks it against your journal.md."}
+        </p>
         <input
           id={`ship-journal-hours-${projectId}`}
           type="number"
@@ -54,13 +58,9 @@ export default function HardwareShipFields({
           step={0.25}
           value={journalHours}
           onChange={(event) => onJournalHoursChange(event.target.value)}
-          placeholder="e.g. 6.5"
-          className="gl-input"
+          aria-describedby={`ship-journal-hours-hint-${projectId}`}
+          className="submit-input submit-input--short"
         />
-        <p className="gl-hint">
-          Add up the time logged in your journal.md. We read the journal when you submit, and your
-          reviewer checks these hours against it.
-        </p>
       </div>
     </>
   );

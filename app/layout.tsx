@@ -9,6 +9,7 @@ import home from "../content/home.json";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import ThemeInitScript from "@/components/theme/themeInitScript";
+import VisitBeacon from "@/components/analytics/visitBeacon";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
@@ -153,6 +154,7 @@ export default async function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-govuk-white text-govuk-text">
         {children}
+        <VisitBeacon />
       </body>
     </html>
   );

@@ -2,29 +2,25 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  unstable_isUnrecognizedActionError,
-  unstable_rethrow,
-} from "next/navigation";
 import ProjectForm from "./ProjectForm";
 import TicketStub from "./TicketStub";
 import TicketDialog from "./TicketDialog";
-import AutoGrowTextarea from "./AutoGrowTextarea";
-import ImageUpload from "./ImageUpload";
+import SubmitProjectForm, {
+  emptyShipFields,
+  type ShipFields,
+} from "./SubmitProjectForm";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 import { deleteProjectAction } from "@/app/actions/me";
 import {
   submitProjectAction,
   type SubmitFormState,
 } from "@/app/actions/submissions";
-import { SubmitError } from "./SubmitError";
 import CollaboratorsPanel from "./CollaboratorsPanel";
 import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
 import { onProjectEditRequest } from "./editIntent";
 
 import type { RepoMeta } from "@/lib/github";
 import type { ProjectTrack } from "@/lib/project-track";
-import HardwareShipFields from "./HardwareShipFields";
 import { Badge } from "@/components/ui/badge";
 
 export type SubmissionStatus =
@@ -192,14 +188,7 @@ export default function ProjectCard({
   const [cutError, setCutError] = useState<string | null>(null);
   const [cutCode, setCutCode] = useState<string | null>(null);
   const [cutOk, setCutOk] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [shipDescription, setShipDescription] = useState("");
-  const [shipGithub, setShipGithub] = useState("");
-  const [shipDemo, setShipDemo] = useState("");
-  const [shipJournalUrl, setShipJournalUrl] = useState("");
-  const [shipJournalHours, setShipJournalHours] = useState("");
-  const [shipAi, setShipAi] = useState("");
-  const [shipThumb, setShipThumb] = useState<string[]>([]);
+  const [shipFields, setShipFields] = useState<ShipFields>(emptyShipFields);
   const [tearReset, setTearReset] = useState(0);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -216,38 +205,31 @@ export default function ProjectCard({
     try {
       const formData = new FormData();
       formData.set("projectId", project.id);
-      const trimmed = note.trim();
-      if (trimmed) formData.set("noteForReviewer", trimmed);
-      const desc = shipDescription.trim();
-      if (desc) formData.set("description", desc);
-      const github = shipGithub.trim();
-      if (github) formData.set("githubUrl", github);
-      const demo = shipDemo.trim();
-      if (demo) formData.set("demoUrl", demo);
-      const journalUrl = shipJournalUrl.trim();
-      if (journalUrl) formData.set("journalUrl", journalUrl);
-      const journalHours = shipJournalHours.trim();
-      if (journalHours) formData.set("journalHours", journalHours);
-      const ai = shipAi.trim();
-      if (ai) formData.set("aiDeclaration", ai);
-      const thumb = shipThumb[0];
-      if (thumb) formData.set("thumbnailUrl", thumb);
+      const textFields = {
+        noteForReviewer: shipFields.note,
+        description: shipFields.description,
+        githubUrl: shipFields.githubUrl,
+        demoUrl: shipFields.demoUrl,
+        journalUrl: shipFields.journalUrl,
+        journalHours: shipFields.journalHours,
+        aiDeclaration: shipFields.aiDeclaration,
+      };
+      for (const [name, value] of Object.entries(textFields)) {
+        const trimmed = value.trim();
+        if (trimmed) formData.set(name, trimmed);
+      }
+      const thumbnail = shipFields.thumbnails[0];
+      if (thumbnail) formData.set("thumbnailUrl", thumbnail);
       const result = await submitProjectAction(undefined, formData);
       if (result?.error) {
         setCutError(result.error);
         setCutCode(result.code ?? null);
       } else if (result?.ok) setCutOk(result.ok);
       return result;
-    } catch (error) {
-      // a redirect (expired session) arrives as a rejection and must reach next's router
-      unstable_rethrow(error);
-      // tabs opened before a deploy call action ids the new server no longer knows
-      const message = unstable_isUnrecognizedActionError(error)
-        ? "This page is out of date. Refresh the page, then submit again."
-        : "Couldn't reach the server. Check your connection and try again.";
-      setCutError(message);
+    } catch {
+      setCutError("Couldn't submit. Check your connection and try again.");
       setCutCode(null);
-      return { error: message };
+      return { error: "Couldn't submit. Try again." };
     } finally {
       setCutPending(false);
     }
@@ -389,14 +371,12 @@ export default function ProjectCard({
                   "Team"
                 ) : (
                   <>
-                    Submit{" "}
-                    <span className="gl-title-subject">{project.title}</span> with{" "}
-                    <span className="gl-title-subject">
-                      {shippingHours ?? "0h"}
-                    </span>
+                    <span className="submit-caption">{project.title}</span>
+                    Submit for review
                   </>
                 )
               }
+              className={dialog === "submit" ? "gl-modal--submit" : undefined}
               label={
                 dialog === "edit"
                   ? "Edit project"
@@ -421,183 +401,25 @@ export default function ProjectCard({
                     </div>
                   </div>
                 ) : (
-                  <div className="gl-form">
-                    {!project.description && (
-                      <div className="gl-field">
-                        <label
-                          htmlFor={`ship-description-${project.id}`}
-                          className="gl-label"
-                        >
-                          Description
-                        </label>
-                        <AutoGrowTextarea
-                          id={`ship-description-${project.id}`}
-                          rows={2}
-                          value={shipDescription}
-                          onChange={(e) => setShipDescription(e.target.value)}
-                          placeholder="What does it do?"
-                        />
-                      </div>
-                    )}
-                    {!project.githubUrl && (
-                      <div className="gl-field">
-                        <label
-                          htmlFor={`ship-github-${project.id}`}
-                          className="gl-label"
-                        >
-                          Code URL
-                        </label>
-                        <input
-                          id={`ship-github-${project.id}`}
-                          type="url"
-                          value={shipGithub}
-                          onChange={(e) => setShipGithub(e.target.value)}
-                          placeholder="https://github.com/you/your-project"
-                          className="gl-input"
-                        />
-                      </div>
-                    )}
-                    {project.track === "hardware" && (
-                      <HardwareShipFields
-                        projectId={project.id}
-                        askJournalUrl={!project.journalUrl}
-                        hoursRequired={project.hackatimeProjects.length === 0}
-                        journalUrl={shipJournalUrl}
-                        onJournalUrlChange={setShipJournalUrl}
-                        journalHours={shipJournalHours}
-                        onJournalHoursChange={setShipJournalHours}
-                      />
-                    )}
-                    {project.track !== "hardware" && !project.demoUrl && (
-                      <div className="gl-field">
-                        <label
-                          htmlFor={`ship-demo-${project.id}`}
-                          className="gl-label"
-                        >
-                          Demo URL
-                        </label>
-                        <input
-                          id={`ship-demo-${project.id}`}
-                          type="url"
-                          value={shipDemo}
-                          onChange={(e) => setShipDemo(e.target.value)}
-                          placeholder="https://your-project.demo.dev"
-                          className="gl-input"
-                        />
-                      </div>
-                    )}
-                    {!project.thumbnailUrl && (
-                      <div className="gl-field">
-                        <ImageUpload
-                          prefix="thumbnails"
-                          label="Thumbnail"
-                          hint="required to submit for review"
-                          max={1}
-                          value={shipThumb}
-                          onChange={setShipThumb}
-                          fieldClass="gl-input"
-                          labelClass="gl-label"
-                        />
-                      </div>
-                    )}
-                    {!project.aiDeclaration && (
-                      <div className="gl-field">
-                        <label
-                          htmlFor={`ship-ai-${project.id}`}
-                          className="gl-label"
-                        >
-                          AI declaration{" "}
-                          <span className="font-normal opacity-60">
-                            (optional)
-                          </span>
-                        </label>
-                        <AutoGrowTextarea
-                          id={`ship-ai-${project.id}`}
-                          rows={2}
-                          value={shipAi}
-                          onChange={(e) => setShipAi(e.target.value)}
-                          placeholder="If you used AI to help build this, say how here (e.g. which tools, for what)."
-                        />
-                      </div>
-                    )}
-                    {(project.members?.length ?? 0) > 1 && (
-                      <p className="gl-hint">
-                        This submits the whole team. Every teammate is sent
-                        for review together, and each is paid for their own
-                        hours.
-                      </p>
-                    )}
-                    {project.hackatimeProjects.length === 0 && (
-                      <div className="gl-field">
-                        <p className="gl-label">
-                          Hackatime project link
-                          {project.track === "hardware" && (
-                            <span className="font-normal opacity-60">
-                              {" "}
-                              (optional)
-                            </span>
-                          )}
-                        </p>
-                        <p className="gl-empty">
-                          {project.track === "hardware"
-                            ? "Hardware can ship without Hackatime; the reviewer sets your hours from your build. Link it if you tracked time."
-                            : "No Hackatime project is linked yet. Pick the exact Hackatime name so your hours can be verified."}
-                        </p>
-                        <button
-                          type="button"
-                          className="gl-btn-quiet"
-                          onClick={() => setDialog("edit")}
-                        >
-                          Edit project to link Hackatime
-                        </button>
-                      </div>
-                    )}
-                    <div className="gl-field">
-                      <label
-                        htmlFor={`submit-note-${project.id}`}
-                        className="gl-label"
-                      >
-                        Note to reviewer{" "}
-                        <span className="font-normal opacity-60">
-                          (optional)
-                        </span>
-                      </label>
-                      <AutoGrowTextarea
-                        id={`submit-note-${project.id}`}
-                        rows={3}
-                        value={note}
-                        maxLength={2000}
-                        onChange={(e) => setNote(e.target.value)}
-                        placeholder="Anything your reviewer should know. Where to look, what's demoable."
-                      />
-                    </div>
-                    <form
-                      action={async () => {
-                        const result = await cutAndSubmit();
-                        if (result?.error) {
-                          setCutError(result.error);
-                          setCutCode(result.code ?? null);
-                        } else setNote("");
-                      }}
-                      className="gl-footer"
-                    >
-                      <button
-                        type="submit"
-                        className="gl-btn-primary"
-                        disabled={cutPending || fraudReview}
-                      >
-                        {cutPending ? "Submitting…" : "Confirm submission"}
-                      </button>
-                    </form>
-                    {cutError ? (
-                      <SubmitError
-                        error={cutError}
-                        code={cutCode ?? undefined}
-                        onFixHackatime={() => setDialog("edit")}
-                        onEditProject={() => setDialog("edit")}
-                      />
-                    ) : null}
-                  </div>
+                  <SubmitProjectForm
+                    project={project}
+                    trackedHours={shippingHours ?? "0h"}
+                    fields={shipFields}
+                    onFieldsChange={(patch) =>
+                      setShipFields((current) => ({ ...current, ...patch }))
+                    }
+                    pending={cutPending}
+                    disabled={fraudReview}
+                    error={cutError}
+                    errorCode={cutCode}
+                    onSubmit={async () => {
+                      const result = await cutAndSubmit();
+                      if (!result?.error) {
+                        setShipFields((current) => ({ ...current, note: "" }));
+                      }
+                    }}
+                    onEditProject={() => setDialog("edit")}
+                  />
                 )
               ) : dialog === "edit" ? (
                 <div className={modern ? "mt-5" : undefined}>

@@ -863,6 +863,7 @@ model ShopOrder {
   cancelledAt     DateTime?
   cancelledById   String?
   batchId         String?
+  visitorId       String?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -877,6 +878,7 @@ model ShopOrder {
   @@index([itemId])
   @@index([status])
   @@index([batchId])
+  @@index([visitorId])
 }
 
 model OrderBatch {
@@ -1083,7 +1085,7 @@ model StreakFreeze {
   id        String              @id @default(cuid())
   userId    String
   day       String
-  type      String        @default("purchased") // "free" | "purchased" | "granted"
+  type      String        @default("purchased") // "free" | "purchased"
   isAutoApplied Boolean       @default(false)
   stampsCost  Int           @default(0) // 0 for free, 3 for purchased
   createdAt DateTime      @default(now())
@@ -1190,4 +1192,16 @@ model BudgetSyncState {
 model BudgetReminderPost {
   day      String   @id
   postedAt DateTime @default(now())
+}
+
+model PageView {
+  id        String   @id @default(cuid())
+  visitorId String
+  userId    String?
+  path      String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([visitorId])
+  @@index([path])
 }

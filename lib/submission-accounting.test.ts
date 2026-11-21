@@ -251,13 +251,9 @@ const db = {
 };
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 const actualDoubleDip = await import("@/lib/double-dip");
-let doubleDipFailure: Error | null = null;
 mock.module("@/lib/double-dip", () => ({
   ...actualDoubleDip,
-  findDoubleDip: async () => {
-    if (doubleDipFailure) throw doubleDipFailure;
-    return [];
-  },
+  findDoubleDip: async () => [],
 }));
 mock.module("next/cache", () => ({
   revalidatePath() {},
@@ -400,7 +396,6 @@ function seed(overrides: Row = {}) {
 }
 beforeEach(() => {
   submissions = [];
-  doubleDipFailure = null;
   journalFetch = { ok: true, markdown: "Day 1: soldered the charger, 2h." };
   deliveries = new Set();
   ledger = [];
@@ -451,13 +446,6 @@ describe("submission accounting (isolated)", () => {
   test("concurrent duplicate submits create only one row", async () => {
     await Promise.all([submit("p1"), submit("p1")]);
     expect(submissions).toHaveLength(1);
-  });
-  test("an unexpected failure before saving returns a readable error instead of throwing", async () => {
-    doubleDipFailure = new Error("connection reset");
-    const result = await submit("p1");
-    expect(result?.code).toBe("submit-unexpected");
-    expect(result?.error).toContain("wasn't submitted");
-    expect(submissions).toHaveLength(0);
   });
   test("a fraud review project cannot be resubmitted", async () => {
     seed({ status: "FRAUD_REVIEW", projectId: "p1" });

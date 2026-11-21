@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 export default function NewProjectButton({
@@ -8,13 +8,12 @@ export default function NewProjectButton({
 }: {
   variant?: "pill" | "tile";
 }) {
-  const router = useRouter();
   const params = useSearchParams();
 
   const open = () => {
     const next = new URLSearchParams(params.toString());
     next.set("ship", "1");
-    router.push(`/me/projects?${next.toString()}`);
+    window.history.pushState(null, "", `/me/projects?${next.toString()}`);
   };
 
   if (variant === "tile") {
@@ -22,7 +21,6 @@ export default function NewProjectButton({
       <button
         type="button"
         onClick={open}
-        aria-haspopup="dialog"
         data-tour="new-project"
         className="flex min-h-[210px] flex-col items-center justify-center gap-2.5 border border-govuk-grey-2 bg-white p-4 text-center hover:bg-govuk-grey-1"
       >

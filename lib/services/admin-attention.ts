@@ -66,13 +66,6 @@ export const ADMIN_SETTABLE_STATUSES = ["DRAFT", "SUBMITTED", "REJECTED"] as con
 
 export type AdminSettableStatus = (typeof ADMIN_SETTABLE_STATUSES)[number];
 
-// statuses still open on the maker's side, which block them from shipping again
-export const resubmittableStatuses: ReadonlySet<string> = new Set([
-  "DRAFT",
-  "SUBMITTED",
-  "FRAUD_REVIEW",
-]);
-
 export function isAdminSettableStatus(
   status: string,
 ): status is AdminSettableStatus {

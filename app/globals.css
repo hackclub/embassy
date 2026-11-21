@@ -4874,8 +4874,8 @@ html:has(.embassy-home) {
   position: relative;
   z-index: 10001;
 }
-.driver-active .ship-panel,
-.driver-active .ship-panel *,
+.driver-active .boarding-pass--new,
+.driver-active .boarding-pass--new *,
 .driver-active .game-popup-backdrop,
 .driver-active .game-popup-backdrop * {
   pointer-events: auto;

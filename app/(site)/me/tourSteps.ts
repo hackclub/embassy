@@ -18,7 +18,7 @@ export function buildTourSteps(): TourStep[] {
       element: TOUR_SELECTORS.newProject,
       popover: {
         title: "Make your first project",
-        description: "Describe what you are building and link the exact Hackatime project name, so your hours can be verified. Create it to move on.",
+        description: "Give what you are building a name. Create it to move on.",
       },
       requireAction: "project",
       waitForElement: 5000,

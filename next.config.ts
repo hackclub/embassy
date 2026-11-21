@@ -56,6 +56,9 @@ function isLoopbackDeployment(): boolean {
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  outputFileTracingIncludes: {
+    "/guides/**": ["./content/guides/**"],
+  },
   poweredByHeader: false,
   experimental: {
     serverActions: {

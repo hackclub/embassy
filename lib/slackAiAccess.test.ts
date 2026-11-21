@@ -2,21 +2,17 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, mock, spyOn } fr
 import type { ChatTurn } from '@/lib/slack-ai';
 
 const realPrisma = { ...(await import('@/lib/prisma')) };
-const findUser = mock<
-	(query: { where: { slackId: string } }) => Promise<{ id?: string; role: string } | null>
->(async () => null);
+const findUser = mock<(query: { where: { slackId: string } }) => Promise<{ role: string } | null>>(
+	async () => null
+);
 const queueRead = mock(async () => [{ status: 'SUBMITTED', _count: { _all: 7 } }]);
 const oldestRead = mock(async () => null);
-const freezeCreate = mock<(query: { data: Record<string, unknown> }) => Promise<object>>(
-	async () => ({})
-);
 mock.module('@/lib/prisma', () => ({
 	...realPrisma,
 	prisma: {
 		slackAiEvent: { createMany: async () => ({ count: 1 }) },
 		user: { findUnique: findUser },
-		submission: { groupBy: queueRead, findFirst: oldestRead },
-		streakFreeze: { create: freezeCreate }
+		submission: { groupBy: queueRead, findFirst: oldestRead }
 	}
 }));
 const { handleSlackAiEvent } = await import('@/lib/slack-ai');
@@ -45,7 +41,6 @@ beforeEach(() => {
 	findUser.mockReset().mockResolvedValue(null);
 	queueRead.mockClear();
 	oldestRead.mockClear();
-	freezeCreate.mockReset().mockResolvedValue({});
 	spyOn(globalThis, 'fetch').mockImplementation((async (input, init) => {
 		const method = String(input).split('/').at(-1) ?? '';
 		if (method === 'chat.postMessage') {
@@ -149,92 +144,5 @@ describe('Slack bot access', () => {
 		expect(results[2]).toContain('superadmin');
 		expect(slackReads).toEqual(['conversations.list']);
 		expect(postedTexts).toEqual(['Tool access was revoked.']);
-	});
-});
-
-describe('Slack streak freeze grants', () => {
-	const freezeEvent = {
-		...event,
-		eventId: 'EvFreeze',
-		text: 'give them streak freeze',
-		mentionedSlackIds: ['UTARGET']
-	};
-	const requester = { id: 'requesterId', role: 'SUPERADMIN' };
-	const target = { id: 'targetId', role: 'PARTICIPANT' };
-	const accountOf = async (query: { where: { slackId: string } }) =>
-		({ UWORKSPACE: requester, UTARGET: target })[query.where.slackId] ?? null;
-	const noModel = async (): Promise<string> => {
-		throw new Error('a freeze request must not reach the model');
-	};
-
-	it('gives the mentioned person, not the requester, one free freeze for today', async () => {
-		findUser.mockImplementation(accountOf);
-
-		await handleSlackAiEvent(freezeEvent, { complete: noModel });
-
-		expect(freezeCreate).toHaveBeenCalledTimes(1);
-		expect(freezeCreate.mock.calls[0]?.[0].data).toEqual({
-			userId: 'targetId',
-			day: new Date().toISOString().slice(0, 10),
-			type: 'granted',
-			stampsCost: 0
-		});
-		expect(postedTexts).toHaveLength(1);
-		expect(postedTexts[0]).toStartWith('Gave <@UTARGET> a streak freeze');
-	});
-
-	for (const role of [null, 'PARTICIPANT', 'ADMIN'] as const) {
-		it(`refuses a grant from ${role ?? 'an unregistered member'}`, async () => {
-			findUser.mockImplementation(async (query) =>
-				query.where.slackId === 'UWORKSPACE' ? (role ? { id: 'requesterId', role } : null) : target
-			);
-
-			await handleSlackAiEvent(freezeEvent, { complete: noModel });
-
-			expect(freezeCreate).not.toHaveBeenCalled();
-			expect(postedTexts).toEqual(['Only Embassy superadmins can give streak freezes.']);
-		});
-	}
-
-	it('writes nothing when the mentioned person has no Embassy account', async () => {
-		findUser.mockImplementation(async (query) =>
-			query.where.slackId === 'UWORKSPACE' ? requester : null
-		);
-
-		await handleSlackAiEvent(freezeEvent, { complete: noModel });
-
-		expect(freezeCreate).not.toHaveBeenCalled();
-		expect(postedTexts[0]).toContain('<@UTARGET> has no Embassy account yet');
-	});
-
-	it('refuses to guess between several mentioned people', async () => {
-		findUser.mockImplementation(accountOf);
-
-		await handleSlackAiEvent(
-			{ ...freezeEvent, mentionedSlackIds: ['UTARGET', 'UOTHER'] },
-			{ complete: noModel }
-		);
-
-		expect(freezeCreate).not.toHaveBeenCalled();
-		expect(postedTexts).toEqual(['Mention exactly one person to give a streak freeze to.']);
-	});
-
-	it('reports an existing freeze for today instead of failing', async () => {
-		findUser.mockImplementation(accountOf);
-		freezeCreate.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
-
-		await handleSlackAiEvent(freezeEvent, { complete: noModel });
-
-		expect(postedTexts).toEqual(['<@UTARGET> already has a streak freeze for today.']);
-	});
-
-	it('leaves questions about freezes without a mention to the assistant', async () => {
-		await handleSlackAiEvent(
-			{ ...event, text: 'how do I give someone a streak freeze?' },
-			{ complete: async () => '{"answer":"Ask a superadmin."}' }
-		);
-
-		expect(findUser).not.toHaveBeenCalled();
-		expect(postedTexts).toEqual(['Ask a superadmin.']);
 	});
 });

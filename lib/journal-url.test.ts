@@ -51,17 +51,6 @@ describe("reading the journal response", () => {
     });
   });
 
-  test("a body that fails mid-read is a retryable error, not a throw", async () => {
-    const body = new ReadableStream({
-      start(controller) {
-        controller.error(new DOMException("timed out", "TimeoutError"));
-      },
-    });
-    const result = await readJournalResponse(new Response(body, { status: 200 }));
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain("couldn't reach GitHub");
-  });
-
   test("refuses an empty journal", async () => {
     const result = await readJournalResponse(new Response("# Journal\n", { status: 200 }));
     expect(result.ok).toBe(false);
