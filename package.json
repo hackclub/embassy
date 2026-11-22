@@ -80,6 +80,7 @@
     "mysql2": "^3.24.4",
     "deepmerge-ts": "^8.0.2",
     "brace-expansion": "^5.0.12",
-    "fast-uri": "^3.1.8"
+    "fast-uri": "^3.1.8",
+    "effect": "^3.22.1"
   }
 }
