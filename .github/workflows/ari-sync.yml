@@ -11,9 +11,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ari-sync
+  cancel-in-progress: true
+
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # Mirrors the email-queue.yml:17 guard: the schedule stays inert until the
     # repo sets the variable, deliberately. 8de683b disabled it by commenting
     # out `schedule:`, and da695dc, a landing-page commit, put it back with no

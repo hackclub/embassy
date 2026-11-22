@@ -32,7 +32,7 @@ if (missing.length > 0 || !isAriEnabled()) {
 }
 
 const client = getAriClient()!;
-const BATCH = 100;
+const batch = 100;
 
 const unsent = await prisma.submission.findMany({
   where: {
@@ -43,28 +43,33 @@ const unsent = await prisma.submission.findMany({
   },
   select: { id: true, ariSendError: true },
   orderBy: { createdAt: "asc" },
-  take: BATCH,
+  take: batch,
 });
 
 let resent = 0;
 let resendFailures = 0;
 let neverAttempted = 0;
-for (const s of unsent) {
+for (const submission of unsent) {
   try {
-    const result = await sendSubmissionToAri(s.id);
+    const result = await sendSubmissionToAri(submission.id);
     if (result.ok && result.journalReview) {
       continue;
     } else if (result.ok) {
       resent++;
-      if (s.ariSendError === null || s.ariSendError === undefined) neverAttempted++;
-      console.log(`ari sync: resent ${s.id} as ${result.ariId}`);
+      if (submission.ariSendError === null || submission.ariSendError === undefined) {
+        neverAttempted++;
+      }
+      console.log(`ari sync: resent ${submission.id} as ${result.ariId}`);
     } else {
       resendFailures++;
-      console.error(`ari sync: ${s.id} still unsent: ${result.error}`);
+      console.error(`ari sync: ${submission.id} still unsent: ${result.error}`);
     }
-  } catch (e) {
+  } catch (error) {
     resendFailures++;
-    console.error(`ari sync: resend ${s.id} failed:`, e instanceof Error ? e.message : e);
+    console.error(
+      `ari sync: resend ${submission.id} failed:`,
+      error instanceof Error ? error.message : error,
+    );
   }
 }
 if (neverAttempted > 0) {
@@ -88,12 +93,13 @@ const open = await prisma.submission.findMany({
     creditsAwarded: true,
   },
   orderBy: [{ ariLastSyncAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
-  take: BATCH,
+  take: batch,
 });
 
 let updated = 0;
 let decided = 0;
 let fraudMarked = 0;
+let checked = 0;
 let awaitingApproval = 0;
 let healed = 0;
 let checkFailures = 0;
@@ -107,7 +113,7 @@ function openTeammatesOf(leadId: string) {
 }
 
 async function reopenForResend(
-  id: string,
+  submissionId: string,
   title: string,
   phase: string,
   reason: string,
@@ -122,32 +128,37 @@ async function reopenForResend(
     ariLastSyncAt: new Date(),
   };
   await prisma.$transaction([
-    prisma.submission.update({ where: { id }, data }),
-    prisma.submission.updateMany({ where: openTeammatesOf(id), data }),
+    prisma.submission.update({ where: { id: submissionId }, data }),
+    prisma.submission.updateMany({ where: openTeammatesOf(submissionId), data }),
   ]);
   healed++;
-  console.log(`ari sync: ${id} "${title}" ${phase} in Ari, reopened for resend`);
+  console.log(`ari sync: ${submissionId} "${title}" ${phase} in Ari, reopened for resend`);
 }
-for (const s of open) {
+for (const submission of open) {
+  checked++;
+  if (checked % 10 === 1) console.log(`ari sync: checking ${checked}/${open.length}`);
   try {
-    const status = await client.ships.status({ external_id: s.id });
+    const status = await client.ships.status({ external_id: submission.id });
 
-    if (shouldMarkFraudReview(status.phase, s.status, s.creditsAwarded)) {
-      const marked = await markFraudReviewFromAri(s.id);
+    if (shouldMarkFraudReview(status.phase, submission.status, submission.creditsAwarded)) {
+      const marked = await markFraudReviewFromAri(submission.id);
       if (marked.length > 0) {
         fraudMarked += marked.length;
-        for (const id of marked) await notifyMakerOfFraudReview(id);
+        for (const submissionId of marked) await notifyMakerOfFraudReview(submissionId);
         console.log(
-          `ari sync: ${s.id} "${s.title}" held in Ari fraud review, marked ${marked.length}`,
+          `ari sync: ${submission.id} "${submission.title}" held in Ari fraud review, marked ${marked.length}`,
         );
       }
       continue;
     }
 
-    if ((status.phase === "withdrawn" || status.phase === "reverted") && s.creditsAwarded == null) {
+    if (
+      (status.phase === "withdrawn" || status.phase === "reverted") &&
+      submission.creditsAwarded == null
+    ) {
       await reopenForResend(
-        s.id,
-        s.title,
+        submission.id,
+        submission.title,
         status.phase,
         status.phase === "withdrawn"
           ? "Withdrawn before review. Send it again when ready."
@@ -156,26 +167,26 @@ for (const s of open) {
       continue;
     }
 
-    const changed = status.phase !== s.ariPhase;
+    const changed = status.phase !== submission.ariPhase;
 
     const data: Record<string, unknown> = {
       ariPhase: status.phase,
       ariLastSyncAt: new Date(),
     };
 
-    if (status.decision && status.decision !== s.ariDecision) {
+    if (status.decision && status.decision !== submission.ariDecision) {
       data.ariDecision = status.decision;
       if (status.decision === "rejected" || status.decision === "changes") {
-        const stillOpen = await prisma.$transaction(async (tx) => {
-          const fresh = await tx.submission.findUnique({
-            where: { id: s.id },
+        const stillOpen = await prisma.$transaction(async (transaction) => {
+          const fresh = await transaction.submission.findUnique({
+            where: { id: submission.id },
             select: { id: true, userId: true, status: true, creditsAwarded: true },
           });
           if (!fresh) return false;
           if (!isAwaitingReview(fresh.status) || fresh.creditsAwarded != null) return false;
-          await lockSubmissionUser(tx, fresh.userId);
-          const locked = await tx.submission.findUnique({
-            where: { id: s.id },
+          await lockSubmissionUser(transaction, fresh.userId);
+          const locked = await transaction.submission.findUnique({
+            where: { id: submission.id },
             select: { status: true, creditsAwarded: true },
           });
           if (!locked || !isAwaitingReview(locked.status) || locked.creditsAwarded != null) {
@@ -193,44 +204,53 @@ for (const s of open) {
             ariPhase: status.phase,
             ariLastSyncAt: new Date(),
           };
-          await tx.submission.update({ where: { id: s.id }, data: decision });
-          await tx.submission.updateMany({ where: openTeammatesOf(s.id), data: decision });
+          await transaction.submission.update({ where: { id: submission.id }, data: decision });
+          await transaction.submission.updateMany({
+            where: openTeammatesOf(submission.id),
+            data: decision,
+          });
           return true;
         });
         if (stillOpen) decided++;
         else {
           console.log(
-            `ari sync: ${s.id} no longer pending. Webhook already handled it, leaving it alone`,
+            `ari sync: ${submission.id} no longer pending. Webhook already handled it, leaving it alone`,
           );
           continue;
         }
         if (changed) {
           updated++;
-          console.log(`ari sync: ${s.id} ${s.ariPhase} -> ${status.phase}`);
+          console.log(`ari sync: ${submission.id} ${submission.ariPhase} -> ${status.phase}`);
         }
-        console.log(`ari sync: ${s.id} "${s.title}" rejected by Ari (no webhook arrived)`);
+        console.log(
+          `ari sync: ${submission.id} "${submission.title}" rejected by Ari (no webhook arrived)`,
+        );
         continue;
       }
       awaitingApproval++;
     }
 
-    await prisma.submission.update({ where: { id: s.id }, data });
+    await prisma.submission.update({ where: { id: submission.id }, data });
     if (changed) {
       updated++;
-      console.log(`ari sync: ${s.id} ${s.ariPhase} -> ${status.phase}`);
+      console.log(`ari sync: ${submission.id} ${submission.ariPhase} -> ${status.phase}`);
     }
-  } catch (e) {
-    const code = e instanceof Error && "code" in e ? (e as { code?: unknown }).code : null;
-    if ((code === "not_found" || code === "not_queued") && s.creditsAwarded == null) {
+  } catch (error) {
+    const code =
+      error instanceof Error && "code" in error ? (error as { code?: unknown }).code : null;
+    if ((code === "not_found" || code === "not_queued") && submission.creditsAwarded == null) {
       await reopenForResend(
-        s.id,
-        s.title,
+        submission.id,
+        submission.title,
         "withdrawn",
         "Removed before review. Send it again when ready.",
       );
       continue;
     }
-    console.error(`ari sync: ${s.id} failed:`, e instanceof Error ? e.message : e);
+    console.error(
+      `ari sync: ${submission.id} failed:`,
+      error instanceof Error ? error.message : error,
+    );
     checkFailures++;
   }
 }
