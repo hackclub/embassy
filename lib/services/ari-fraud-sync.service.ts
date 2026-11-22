@@ -16,7 +16,10 @@ export function shouldMarkFraudReview(
   return phase === "fraud_review" && isMarkableSubmission(status, creditsAwarded);
 }
 
-export async function markFraudReviewFromAri(submissionId: string): Promise<string[]> {
+export async function markFraudReviewFromAri(
+  submissionId: string,
+  baseUrl = getBaseUrl(),
+): Promise<string[]> {
   const existing = await prisma.submission.findUnique({
     where: { id: submissionId },
     select: {
@@ -38,21 +41,21 @@ export async function markFraudReviewFromAri(submissionId: string): Promise<stri
     status: "FRAUD_REVIEW" as const,
     reviewedById: null,
     reviewedAt: new Date(),
-    reviewReason: fraudReviewMessage(title, `${getBaseUrl()}/me/shop`),
+    reviewReason: fraudReviewMessage(title, `${baseUrl}/me/shop`),
     ariPhase: "fraud_review",
     ariLastSyncAt: new Date(),
   };
 
-  const updatedIds = await prisma.$transaction(async (tx) => {
-    const fresh = await tx.submission.findUnique({
+  const updatedIds = await prisma.$transaction(async (transaction) => {
+    const fresh = await transaction.submission.findUnique({
       where: { id: submissionId },
       select: { userId: true, status: true, creditsAwarded: true },
     });
     if (!fresh || !isMarkableSubmission(fresh.status, fresh.creditsAwarded)) {
       return null;
     }
-    await lockSubmissionUser(tx, fresh.userId);
-    const locked = await tx.submission.findUnique({
+    await lockSubmissionUser(transaction, fresh.userId);
+    const locked = await transaction.submission.findUnique({
       where: { id: submissionId },
       select: { status: true, creditsAwarded: true },
     });
@@ -61,7 +64,7 @@ export async function markFraudReviewFromAri(submissionId: string): Promise<stri
     }
 
     const leadId = existing.teamLeadSubmissionId ?? existing.id;
-    const mates = await tx.submission.findMany({
+    const mates = await transaction.submission.findMany({
       where: {
         id: { not: submissionId },
         OR: [{ id: leadId }, { teamLeadSubmissionId: leadId }],
@@ -72,9 +75,9 @@ export async function markFraudReviewFromAri(submissionId: string): Promise<stri
       orderBy: { userId: "asc" },
     });
 
-    await tx.submission.update({ where: { id: submissionId }, data });
+    await transaction.submission.update({ where: { id: submissionId }, data });
     for (const mate of mates) {
-      await tx.submission.update({ where: { id: mate.id }, data });
+      await transaction.submission.update({ where: { id: mate.id }, data });
     }
 
     const rows = [
@@ -102,7 +105,7 @@ export async function markFraudReviewFromAri(submissionId: string): Promise<stri
           },
           description: `Ari moved submission "${row.title}" to fraud review: ${row.beforeStatus} → FRAUD_REVIEW`,
         },
-        tx,
+        transaction,
       );
     }
     return rows.map((row) => row.id);

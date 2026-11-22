@@ -7,7 +7,10 @@ let freshQueue: (Row | null)[] = [];
 let mates: Row[] = [];
 
 const findUnique = mock(async (): Promise<Row | null> => existing);
-const auditLog = mock(async (params: Row, tx?: unknown) => ({ params, tx }));
+const auditLog = mock(async (params: Row, transactionClient?: unknown) => ({
+  params,
+  transactionClient,
+}));
 const lockUser = mock(async () => undefined);
 const txFindUnique = mock(async (): Promise<Row | null> => freshQueue.shift() ?? null);
 const txFindMany = mock(
@@ -22,17 +25,19 @@ const txFindMany = mock(
     ),
 );
 const txUpdate = mock(async (args: { where: { id: string }; data: Row }) => args.where.id);
-const transaction = mock(async (fn: (tx: unknown) => Promise<unknown>) => fn(tx));
+const runTransaction = mock(
+  async (operation: (transactionClient: unknown) => Promise<unknown>) =>
+    operation(transactionClient),
+);
 
-const tx = {
+const transactionClient = {
   submission: { findUnique: txFindUnique, findMany: txFindMany, update: txUpdate },
 };
 
 mock.module("@/lib/prisma", () => ({
-  prisma: { submission: { findUnique }, $transaction: transaction },
+  prisma: { submission: { findUnique }, $transaction: runTransaction },
 }));
 mock.module("@/lib/audit", () => ({ auditLog }));
-mock.module("@/lib/base-url", () => ({ getBaseUrl: () => "https://embassy.test" }));
 mock.module("@/lib/submission-accounting", () => ({ lockSubmissionUser: lockUser }));
 
 const { markFraudReviewFromAri, shouldMarkFraudReview } =
@@ -85,7 +90,7 @@ beforeEach(() => {
   txFindUnique.mockClear();
   txFindMany.mockClear();
   txUpdate.mockClear();
-  transaction.mockClear();
+  runTransaction.mockClear();
 });
 
 describe("shouldMarkFraudReview", () => {
@@ -100,7 +105,7 @@ describe("shouldMarkFraudReview", () => {
 
 describe("markFraudReviewFromAri", () => {
   test("marks the lead and open teammates, auditing each with the ari actor", async () => {
-    const updated = await markFraudReviewFromAri("lead-1");
+    const updated = await markFraudReviewFromAri("lead-1", "https://embassy.test");
 
     expect(updated).toEqual(["lead-1", "mate-1"]);
     expect(lockUser).toHaveBeenCalledTimes(1);
@@ -134,29 +139,29 @@ describe("markFraudReviewFromAri", () => {
 
   test("does nothing when the submission is already in fraud review", async () => {
     setUp({ existing: { status: "FRAUD_REVIEW" } });
-    expect(await markFraudReviewFromAri("lead-1")).toEqual([]);
-    expect(transaction).not.toHaveBeenCalled();
+    expect(await markFraudReviewFromAri("lead-1", "https://embassy.test")).toEqual([]);
+    expect(runTransaction).not.toHaveBeenCalled();
     expect(auditLog).not.toHaveBeenCalled();
   });
 
   test("does nothing when credits were already awarded", async () => {
     setUp({ existing: { creditsAwarded: 10 } });
-    expect(await markFraudReviewFromAri("lead-1")).toEqual([]);
-    expect(transaction).not.toHaveBeenCalled();
+    expect(await markFraudReviewFromAri("lead-1", "https://embassy.test")).toEqual([]);
+    expect(runTransaction).not.toHaveBeenCalled();
   });
 
   test("skips teammates that are no longer awaiting review", async () => {
     setUp({
       mates: [{ id: "mate-1", status: "FRAUD_REVIEW", title: "Mate", project: null }],
     });
-    expect(await markFraudReviewFromAri("lead-1")).toEqual(["lead-1"]);
+    expect(await markFraudReviewFromAri("lead-1", "https://embassy.test")).toEqual(["lead-1"]);
     expect(txUpdate).toHaveBeenCalledTimes(1);
     expect(auditLog).toHaveBeenCalledTimes(1);
   });
 
   test("leaves the row alone when a concurrent change moved it out of the awaiting set", async () => {
     setUp({ locked: { status: "ACCEPTED" } });
-    expect(await markFraudReviewFromAri("lead-1")).toEqual([]);
+    expect(await markFraudReviewFromAri("lead-1", "https://embassy.test")).toEqual([]);
     expect(txUpdate).not.toHaveBeenCalled();
     expect(auditLog).not.toHaveBeenCalled();
   });
