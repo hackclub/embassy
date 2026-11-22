@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import { prisma } from "../lib/prisma";
+import { redis } from "../lib/redis";
 import { lockSubmissionUser } from "../lib/submission-accounting";
 import { getAriClient, isAriEnabled, sendSubmissionToAri } from "../lib/ari";
 import { awaitingReviewStatuses, isAwaitingReview } from "../lib/submission-status";
@@ -273,3 +274,4 @@ if (failures > 0) {
   process.exitCode = 1;
 }
 await prisma.$disconnect();
+redis.disconnect();
