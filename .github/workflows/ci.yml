@@ -37,8 +37,8 @@ jobs:
       - name: Unit tests
        
         run: |
-          bun test --timeout 20000 lib/ari-submission.test.ts
-          bun test --timeout 20000 lib/submission-accounting.test.ts
-          bun test --timeout 20000 lib/journal-time.test.ts
-          bun test --timeout 20000 lib/hackatime-days.test.ts
-          bun test --timeout 20000 --path-ignore-patterns '**/ari-submission.test.ts' --path-ignore-patterns '**/submission-accounting.test.ts' --path-ignore-patterns '**/journal-time.test.ts' --path-ignore-patterns '**/hackatime-days.test.ts'
+          bun test --isolate --timeout 20000 lib/ari-submission.test.ts
+          bun test --isolate --timeout 20000 lib/submission-accounting.test.ts
+          bun test --isolate --timeout 20000 lib/journal-time.test.ts
+          bun test --isolate --timeout 20000 lib/hackatime-days.test.ts
+          bun test --isolate --timeout 20000 --path-ignore-patterns '**/ari-submission.test.ts' --path-ignore-patterns '**/submission-accounting.test.ts' --path-ignore-patterns '**/journal-time.test.ts' --path-ignore-patterns '**/hackatime-days.test.ts'

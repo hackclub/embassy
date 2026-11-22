@@ -9,7 +9,9 @@ mock.module("@/lib/prisma", () => ({
 }));
 mock.module("@/lib/slack", () => ({
   isSlackEnabled: () => true,
+  sendFraudReviewDm: mock(async () => ({ ok: true as const })),
   sendReviewDm,
+  sendRevertDm: mock(async () => ({ ok: true as const })),
 }));
 mock.module("@/lib/audit", () => ({ auditLogSafe }));
 

@@ -9,7 +9,7 @@
     "postinstall": "prisma generate",
     "lint": "eslint",
     "lint:commits": "bun scripts/check-commits.mjs",
-    "test": "bun test --timeout 20000",
+    "test": "bun test --isolate --timeout 20000",
     "sync:airtable": "bun scripts/sync-airtable.ts",
     "email:queue": "bun scripts/email-queue.ts",
     "slack:drain": "bun scripts/slack-outreach-drain.ts",
