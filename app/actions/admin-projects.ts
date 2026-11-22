@@ -24,14 +24,11 @@ import {
   type UnifiedPushResult,
 } from "@/lib/unified";
 import { findDoubleDip } from "@/lib/double-dip";
-import { getBaseUrl } from "@/lib/base-url";
-import { fraudReviewMessage } from "@/lib/fraud-review";
 import {
   isAdminSettableStatus,
   reviewReasonSchema,
 } from "@/lib/services/admin-attention";
 import {
-  notifyMakerOfFraudReview,
   notifyMakerOfReview,
   notifyMakerOfRevert,
 } from "@/lib/services/review-notify.service";
@@ -556,94 +553,6 @@ export async function setSubmissionStatusAction(
   for (const row of rows) await notifyMakerOfReview(row.id);
   return {
     ok: `"${existing.title}"${teammateCount(rows.length - 1)} is now ${parsed.data.status}.`,
-  };
-}
-
-const fraudReviewSchema = z.object({ submissionId: z.string().min(1) });
-
-export async function markFraudReviewAction(
-  _prev: AdminFormState,
-  formData: FormData,
-): Promise<AdminFormState> {
-  let actor;
-  try {
-    actor = await requireAdmin();
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : "Not allowed." };
-  }
-  const parsed = fraudReviewSchema.safeParse({
-    submissionId: formData.get("submissionId"),
-  });
-  if (!parsed.success) return { error: "Invalid submission." };
-
-  const existing = await prisma.submission.findUnique({
-    where: { id: parsed.data.submissionId },
-    select: {
-      id: true,
-      status: true,
-      title: true,
-      creditsAwarded: true,
-      projectId: true,
-      teamLeadSubmissionId: true,
-      project: { select: { title: true } },
-    },
-  });
-  if (!existing) return { error: "That submission no longer exists." };
-  if (existing.status === "FRAUD_REVIEW") {
-    return { error: "That submission is already in fraud review." };
-  }
-  if (existing.status !== "SUBMITTED" || existing.creditsAwarded !== null) {
-    return {
-      error: `Only a submission awaiting review can move to fraud review. This one is ${existing.status}.`,
-    };
-  }
-
-  const title = existing.project?.title ?? existing.title;
-  const message = fraudReviewMessage(title, `${getBaseUrl()}/me/shop`);
-
-  const mates = (await teamShipMates(existing)).filter(
-    (mate) => mate.status === "SUBMITTED" && mate.creditsAwarded === null,
-  );
-  const rows = [existing, ...mates];
-
-  const reviewedAt = new Date();
-  await prisma.$transaction(
-    rows.map((row) =>
-      prisma.submission.update({
-        where: { id: row.id },
-        data: {
-          status: "FRAUD_REVIEW",
-          reviewedAt,
-          reviewedById: actor.id,
-          reviewReason: message,
-        },
-      }),
-    ),
-  );
-
-  for (const row of rows) {
-    await auditLog({
-      entityType: "Submission",
-      entityId: row.id,
-      action: "SUBMISSION_FRAUD_REVIEW",
-      actor: actor.id,
-      actorType: "ADMIN",
-      beforeValue: { status: row.status },
-      afterValue: {
-        status: "FRAUD_REVIEW",
-        ...(row.id === existing.id ? {} : { teamShipOf: existing.id }),
-      },
-      description: `Moved submission "${title}" to fraud review: ${row.status} → FRAUD_REVIEW`,
-    });
-  }
-
-  revalidatePath("/admin/projects");
-  if (existing.projectId)
-    revalidatePath(`/admin/projects/${existing.projectId}`);
-  revalidatePath("/me/projects");
-  for (const row of rows) await notifyMakerOfFraudReview(row.id);
-  return {
-    ok: `"${title}"${teammateCount(mates.length)} is in fraud review. The message is on the maker's dashboard too.`,
   };
 }
 

@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { FlagIcon, RefreshCwIcon } from "lucide-react";
 import {
   flagProjectAction,
-  markFraudReviewAction,
   recheckDoubleDipAction,
   unflagProjectAction,
 } from "@/app/actions/admin-projects";
@@ -220,33 +219,6 @@ function SubmissionSummary({
   );
 }
 
-function FraudReviewButton({ submissionId }: { submissionId: string }) {
-  const [state, action, pending] = useActionState<AdminFormState, FormData>(
-    markFraudReviewAction,
-    undefined,
-  );
-
-  return (
-    <form action={action} className="flex flex-col items-end gap-1">
-      <input type="hidden" name="submissionId" value={submissionId} />
-      <Button type="submit" size="sm" variant="outline" disabled={pending}>
-        {pending ? "Moving…" : "Move to fraud review"}
-      </Button>
-      {(state?.error || state?.ok) && (
-        <p
-          className={
-            state.error
-              ? "max-w-xs text-right text-xs text-destructive"
-              : "max-w-xs text-right text-xs text-muted-foreground"
-          }
-        >
-          {state.error ?? state.ok}
-        </p>
-      )}
-    </form>
-  );
-}
-
 export default function AdminProjectsClient({
   projects,
   initialFlaggedOnly,
@@ -419,9 +391,6 @@ export default function AdminProjectsClient({
                   <Button render={<Link href={`/admin/projects/${p.id}`} />} size="sm" variant="outline">
                     Details
                   </Button>
-                  {p.submission?.status === "SUBMITTED" && (
-                    <FraudReviewButton submissionId={p.submission.id} />
-                  )}
                 </div>
               </div>
 

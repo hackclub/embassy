@@ -3,7 +3,6 @@
 import { useActionState } from "react";
 import { RefreshCwIcon, SendIcon } from "lucide-react";
 import {
-  markFraudReviewAction,
   pushToUnifiedAction,
   retryAriSendAction,
   revertSubmissionToAriAction,
@@ -32,30 +31,6 @@ export type SubmissionSummary = {
   unifiedSentAt?: string | null;
   unifiedError?: string | null;
 };
-
-function FraudReviewForm({ submissionId }: { submissionId: string }) {
-  const [state, action, pending] = useActionState<AdminFormState, FormData>(
-    markFraudReviewAction,
-    undefined,
-  );
-
-  return (
-    <div className="space-y-2 border-b border-govuk-border pb-3">
-      <p className="text-sm text-muted-foreground">
-        Ari does not send a webhook when it moves a ship into fraud review, so
-        record it here. The maker gets the fraud review message, and Ari&apos;s
-        approval still settles the submission to ACCEPTED.
-      </p>
-      <form action={action}>
-        <input type="hidden" name="submissionId" value={submissionId} />
-        <Button type="submit" variant="outline" disabled={pending}>
-          {pending ? "Moving…" : "Move to fraud review"}
-        </Button>
-      </form>
-      <FormAlerts error={state?.error} ok={state?.ok} />
-    </div>
-  );
-}
 
 export default function SubmissionForms({
   projectTitle,
@@ -175,9 +150,6 @@ export default function SubmissionForms({
                 </span>
                 . Overrides do not award credits , that stays with Ari.
               </p>
-              {latestSubmission.status === "SUBMITTED" && (
-                <FraudReviewForm submissionId={latestSubmission.id} />
-              )}
               <form action={statusAction} className="space-y-2">
                 <input type="hidden" name="submissionId" value={latestSubmission.id} />
                 <div className="space-y-1.5">

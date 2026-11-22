@@ -480,7 +480,7 @@ await check("an approval settled by the handler is delivered once and paid once"
   assert.deepEqual(pushes, ["s1"]);
 });
 
-await check("an approval settles a submission admins moved to fraud review", async () => {
+await check("an approval settles a submission Ari moved to fraud review", async () => {
   const row = seed({ status: "FRAUD_REVIEW", ariSubmissionId: ARI_ID });
   const response = await approved("fraud-review-approval", { approved_hours: 4 });
 

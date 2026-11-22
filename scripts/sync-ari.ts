@@ -4,6 +4,11 @@ import { prisma } from "../lib/prisma";
 import { lockSubmissionUser } from "../lib/submission-accounting";
 import { getAriClient, isAriEnabled, sendSubmissionToAri } from "../lib/ari";
 import { awaitingReviewStatuses, isAwaitingReview } from "../lib/submission-status";
+import {
+  markFraudReviewFromAri,
+  shouldMarkFraudReview,
+} from "../lib/services/ari-fraud-sync.service";
+import { notifyMakerOfFraudReview } from "../lib/services/review-notify.service";
 
 const ariFeatureOn = (process.env.FEATURE_ARI ?? "").trim().toLowerCase() === "true";
 
@@ -76,6 +81,7 @@ const open = await prisma.submission.findMany({
   select: {
     id: true,
     title: true,
+    status: true,
     ariSubmissionId: true,
     ariPhase: true,
     ariDecision: true,
@@ -87,6 +93,7 @@ const open = await prisma.submission.findMany({
 
 let updated = 0;
 let decided = 0;
+let fraudMarked = 0;
 let awaitingApproval = 0;
 let healed = 0;
 let checkFailures = 0;
@@ -124,6 +131,18 @@ async function reopenForResend(
 for (const s of open) {
   try {
     const status = await client.ships.status({ external_id: s.id });
+
+    if (shouldMarkFraudReview(status.phase, s.status, s.creditsAwarded)) {
+      const marked = await markFraudReviewFromAri(s.id);
+      if (marked.length > 0) {
+        fraudMarked += marked.length;
+        for (const id of marked) await notifyMakerOfFraudReview(id);
+        console.log(
+          `ari sync: ${s.id} "${s.title}" held in Ari fraud review, marked ${marked.length}`,
+        );
+      }
+      continue;
+    }
 
     if ((status.phase === "withdrawn" || status.phase === "reverted") && s.creditsAwarded == null) {
       await reopenForResend(
@@ -223,7 +242,7 @@ if (awaitingApproval > 0) {
   );
 }
 console.log(
-  `ari sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}, marked rejected ${decided}, reopened ${healed}, failed ${resendFailures + checkFailures}`,
+  `ari sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}, marked rejected ${decided}, marked fraud review ${fraudMarked}, reopened ${healed}, failed ${resendFailures + checkFailures}`,
 );
 
 const failures = resendFailures + checkFailures;
