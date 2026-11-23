@@ -16,6 +16,7 @@ import AdjustCreditsForm from "./AdjustCreditsForm";
 import RoleEditorForm from "./RoleEditorForm";
 import BanUserForm from "./BanUserForm";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { buttonVariants } from "@/components/ui/button";
 import { avatarProxyUrl, resolveAvatarSource } from "@/lib/avatar";
 import {
   Card,
@@ -566,6 +567,13 @@ export default async function AdminUserDetailPage({
             </CardHeader>
             <CardContent>
               <AdjustCreditsForm userId={id} balance={balance} />
+              <a
+                href={`/admin/users/${id}/ledger`}
+                download
+                className={buttonVariants({ variant: "outline", size: "sm", className: "mt-4 w-full" })}
+              >
+                Download stamp ledger (CSV)
+              </a>
             </CardContent>
           </Card>
           {hasRole(user.role, "SUPERADMIN") && (
