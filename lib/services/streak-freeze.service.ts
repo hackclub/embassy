@@ -67,6 +67,26 @@ export function deservesFreeFreeze(
   return currentStreak(qualifying, missedDay) > 0;
 }
 
+export type StreakFreezeCount = { remaining: number; used: number };
+
+// purchased freezes cover the day they are bought, so the only freeze a user
+// can hold in reserve is the one free freeze they have not used yet.
+export async function streakFreezeCount(
+  userId: string,
+): Promise<StreakFreezeCount> {
+  try {
+    const rows = await prisma.streakFreeze.findMany({
+      where: { userId },
+      select: { type: true },
+    });
+    const usedFree = rows.some((row) => row.type === FREE_FREEZE_TYPE);
+    return { remaining: usedFree ? 0 : 1, used: rows.length };
+  } catch (error) {
+    if (isMissingTable(error)) return { remaining: 1, used: 0 };
+    throw error;
+  }
+}
+
 export async function activeFreezeSet(
   userIds: readonly string[],
   now: Date = new Date(),

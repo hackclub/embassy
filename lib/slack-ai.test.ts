@@ -89,6 +89,34 @@ describe("parseSlackAiEvent", () => {
     ).toBeNull();
   });
 
+  it("keeps a mention of another user and leaves out the bot", () => {
+    const event = parseSlackAiEvent({
+      ...envelope({
+        type: "app_mention",
+        user: "U1",
+        text: "<@U0BOT> <@U2>",
+        ts: "1",
+        channel: "C1",
+      }),
+      authorizations: [{ user_id: "U0BOT" }],
+    });
+    expect(event?.text).toBe("");
+    expect(event?.mentions).toEqual(["U2"]);
+  });
+
+  it("drops the leading bot tag when authorizations are missing", () => {
+    const event = parseSlackAiEvent(
+      envelope({
+        type: "app_mention",
+        user: "U1",
+        text: "<@U0BOT> freezes for <@U2|mufeed>?",
+        ts: "1",
+        channel: "C1",
+      }),
+    );
+    expect(event?.mentions).toEqual(["U2"]);
+  });
+
   it("rejects anything that is not an event callback", () => {
     expect(
       parseSlackAiEvent({ type: "url_verification", challenge: "x" }),

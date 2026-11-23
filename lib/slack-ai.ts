@@ -5,6 +5,11 @@ import { callSlack } from "@/lib/slack-api";
 import { createSlackTools } from "@/lib/slack-ai-tools";
 import { createEmbassyTools } from "@/lib/slack-ai-embassy";
 import { toSlackMarkdown } from "@/lib/slack-markdown";
+import {
+  streakFreezeDeps,
+  streakFreezeReply,
+  streakFreezeTarget,
+} from "@/lib/slackStreakFreeze";
 
 const slackAiLog = createLogger({ component: "slack-ai" });
 
@@ -28,6 +33,7 @@ export interface SlackAiEvent {
   text: string;
   ts: string;
   threadTs?: string;
+  mentions?: string[];
 }
 
 export function slackAiModel(): string {
@@ -62,6 +68,9 @@ const envelopeSchema = z
     type: z.literal("event_callback"),
     event_id: z.string().min(1),
     event: z.unknown(),
+    authorizations: z
+      .array(z.object({ user_id: z.string().optional() }).passthrough())
+      .optional(),
   })
   .passthrough();
 
@@ -98,7 +107,12 @@ export function parseSlackAiEvent(body: unknown): SlackAiEvent | null {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxInputChars);
-  if (!text) return null;
+  const mentions = mentionedUsers(
+    event.data.text,
+    envelope.data.authorizations?.map((entry) => entry.user_id) ?? [],
+    event.data.type === "app_mention",
+  );
+  if (!text && mentions.length === 0) return null;
 
   const eventTs = event.data.ts;
   const threadTs = event.data.thread_ts;
@@ -109,7 +123,27 @@ export function parseSlackAiEvent(body: unknown): SlackAiEvent | null {
     text,
     ts: eventTs,
     ...(threadTs && threadTs !== eventTs ? { threadTs } : {}),
+    ...(mentions.length > 0 ? { mentions } : {}),
   };
+}
+
+function mentionedUsers(
+  rawText: string,
+  botUserIds: (string | undefined)[],
+  isAppMention: boolean,
+): string[] {
+  const found = [...rawText.matchAll(/<@([A-Z0-9]+)(?:\|[^>]*)?>/g)].map(
+    (match) => match[1] ?? "",
+  );
+  const known = botUserIds.filter(Boolean);
+  // without authorizations, an app mention's first tag is the bot itself
+  const others =
+    known.length > 0
+      ? found.filter((userId) => !known.includes(userId))
+      : isAppMention
+        ? found.slice(1)
+        : found;
+  return [...new Set(others)];
 }
 
 export type AssistantAction =
@@ -324,6 +358,22 @@ export async function handleSlackAiEvent(
       { err: error instanceof Error ? error.message : String(error) },
       "could not record the Slack AI event",
     );
+    return;
+  }
+
+  const freezeTarget = streakFreezeTarget(event);
+  if (freezeTarget) {
+    const reply = await streakFreezeReply(
+      { senderSlackId: event.userId, targetSlackId: freezeTarget },
+      streakFreezeDeps,
+    ).catch((error) => {
+      slackAiLog.error(
+        { err: error instanceof Error ? error.message : String(error) },
+        "looking up a streak freeze count failed",
+      );
+      return "Something went wrong while fetching that. Try again.";
+    });
+    await postReply(token, event, reply);
     return;
   }
 
