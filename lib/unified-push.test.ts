@@ -832,6 +832,87 @@ describe("team projects", () => {
     expect(created).toBe(0);
   });
 
+  const embassyMatch = () => [
+    {
+      ysws: "Embassy",
+      matchedOn: "code_url",
+      approvedAt: Date.parse("2026-09-01T00:00:00Z") / 1000
+    }
+  ];
+  const pendingMate = (overrides: Row = {}) =>
+    ({ ...teammateRow(), status: "SUBMITTED", unifiedAirtableRecordId: null, unifiedSentAt: null, ...overrides });
+
+  test("a joined team ship whose teammates were never accepted pushes past its own embassy record", async () => {
+    submissions.push(
+      acceptedRow({ unifiedAirtableRecordId: "recOWN", unifiedSentAt: new Date("2026-10-01T00:00:00Z") }),
+      pendingMate()
+    );
+    doubleDipMatches = embassyMatch();
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(true);
+    expect(row().status).toBe("ACCEPTED");
+    expect(row().creditsAwarded).toBe(20);
+    expect(creditTransactions).toHaveLength(0);
+  });
+
+  test("re-running a push for a submission that is already in unified updates its record", async () => {
+    submissions.push(
+      acceptedRow({ unifiedAirtableRecordId: "recOWN", unifiedSentAt: new Date("2026-10-01T00:00:00Z") })
+    );
+    doubleDipMatches = embassyMatch();
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.updated).toBe(true);
+      expect(result.recordId).toBe("recOWN");
+    }
+    expect(created).toBe(0);
+    expect(calls.some((call) => call.method === "PATCH")).toBe(true);
+    expect(row().status).toBe("ACCEPTED");
+  });
+
+  test("a teammate already in unified is not a double-dip even when their row is no longer accepted", async () => {
+    submissions.push(
+      acceptedRow(),
+      pendingMate({ unifiedAirtableRecordId: "recMATE", unifiedSentAt: new Date("2026-10-01T00:00:00Z") })
+    );
+    doubleDipMatches = embassyMatch();
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(true);
+    expect(row().status).toBe("ACCEPTED");
+  });
+
+  test("another ysws match still rejects a team ship that has its own record", async () => {
+    submissions.push(
+      acceptedRow({ unifiedAirtableRecordId: "recOWN", unifiedSentAt: new Date("2026-10-01T00:00:00Z") }),
+      pendingMate()
+    );
+    doubleDipMatches = [{ ysws: "Macondo", matchedOn: "code_url", approvedAt: Date.parse("2026-10-05T00:00:00Z") / 1000 }];
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(false);
+    expect(row().status).toBe("REJECTED");
+    expect(created).toBe(0);
+  });
+
+  test("an embassy match is a double-dip when nothing from this project was ever sent", async () => {
+    submissions.push(acceptedRow(), pendingMate());
+    doubleDipMatches = embassyMatch();
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(false);
+    expect(row().status).toBe("REJECTED");
+    expect(created).toBe(0);
+  });
+
   test("a teammate's record lists their own Hackatime projects, not the lead's reviewer list", async () => {
     submissions.push(
       acceptedRow({ ariHackatimeProjects: "lead-project 9/1/2026-9/3/2026" }),

@@ -1,4 +1,5 @@
 import { redis } from "@/lib/redis";
+import { BRAND } from "@/lib/brand";
 
 const ENDPOINT = "https://ships.hackclub.com/api/v1/ysws_entries";
 const CACHE_KEY = "ysws:entries:v1";
@@ -128,4 +129,8 @@ export async function findDoubleDip(
     }
   }
   return [...matches.values()];
+}
+
+export function isEmbassyEntry(ysws: string | null): boolean {
+  return ysws?.trim().toLowerCase() === BRAND.toLowerCase();
 }

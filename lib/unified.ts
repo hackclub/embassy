@@ -7,7 +7,7 @@ import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
 import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
 import { splitPreferredName } from "@/lib/split-preferred-name";
 import { isPubliclyRoutableHost } from "@/lib/public-host";
-import { findDoubleDip, type DoubleDipMatch } from "@/lib/double-dip";
+import { findDoubleDip, isEmbassyEntry, type DoubleDipMatch } from "@/lib/double-dip";
 import { auditLog } from "@/lib/audit";
 import { projectTrackIsHardware } from "@/lib/project-track";
 import {
@@ -1009,21 +1009,24 @@ export async function pushFinalSubmission(
         },
       })
     : [];
-  // a teammate's record shares this code url and reaches the public feed once
-  // approved; a match approved after we sent theirs is the team's own entry
-  const isTeamRecord = (match: DoubleDipMatch): boolean =>
-    teamRows.some((teammate) => {
-      if (!teammate.unifiedSentAt) return false;
-      if (match.approvedAt == null) return true;
-      const approvedMs = match.approvedAt < 1e12 ? match.approvedAt * 1000 : match.approvedAt;
-      return approvedMs >= teammate.unifiedSentAt.getTime();
-    });
-  const teamRecordSent = teamRows.some((teammate) => teammate.unifiedSentAt);
+  const projectRows = submission.projectId
+    ? await prisma.submission.findMany({
+        where: { projectId: submission.projectId },
+        select: { unifiedAirtableRecordId: true, unifiedSentAt: true }
+      })
+    : [];
+  // the code url is shared by the whole project, so an embassy entry for it is
+  // our own once any ship of this project (this one, a teammate, any status) has a record
+  const ownRecordExists =
+    Boolean(submission.unifiedAirtableRecordId || submission.unifiedSentAt) ||
+    projectRows.some((row) => row.unifiedAirtableRecordId || row.unifiedSentAt);
+  const isOwnRecord = (match: DoubleDipMatch): boolean =>
+    ownRecordExists && isEmbassyEntry(match.ysws);
   const [dip] = await findDoubleDip({
     codeUrl: submission.project?.githubUrl ?? null,
     demoUrl: submission.project?.demoUrl ?? null,
   });
-  if (dip && !isTeamRecord(dip)) {
+  if (dip && !isOwnRecord(dip)) {
     try {
       return { ok: false, error: await rejectDoubleDip(submissionId, dip) };
     } catch (e) {
@@ -1181,7 +1184,10 @@ export async function pushFinalSubmission(
     reviewedOnEmbassy: submission.reviewedById != null,
     approvedHours: submission.ariApprovedHours ?? submission.hackatimeHours,
     deflationReason: submission.ariDeflationReason,
-    doubleDipYsws: teamRecordSent ? null : (submission.project?.doubleDipYsws ?? null),
+    doubleDipYsws:
+      ownRecordExists && isEmbassyEntry(submission.project?.doubleDipYsws ?? null)
+        ? null
+        : (submission.project?.doubleDipYsws ?? null),
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
     yswsEligible: submission.user.yswsEligible,
     ageOverrideJustification: ageOverride,
