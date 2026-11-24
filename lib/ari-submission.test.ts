@@ -114,6 +114,7 @@ test("hardware shipped without hackatime goes to Ari with its journal hours as t
   const journals = payload?.journals as Array<Record<string, unknown>>;
   expect(journals).toHaveLength(1);
   expect(journals[0]?.minutes).toBe(0);
+  expect(journals[0]?.email).toBe("maker@example.test");
   expect(journals[0]?.markdown).toBe("Day 1: soldered the charger, 2h.");
   expect(journals[0]?.text).toContain("Maker reported 6.5h of build time on Embassy");
   expect(payload?.evidence).toContain("devlog");
@@ -224,9 +225,10 @@ test("a fully journaled ship sends its journals as evidence with zero minutes", 
     { id: "j1", userId: "maker", projectId: "", title: "Built it", content: "Built the whole thing.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 7200 },
   ];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
-  const journals = payload?.journals as Array<{ minutes: number }>;
+  const journals = payload?.journals as Array<{ minutes: number; email: string }>;
   expect(journals).toHaveLength(1);
   expect(journals[0]?.minutes).toBe(0);
+  expect(journals.every((journal) => journal.email === "maker@example.test")).toBe(true);
   expect((payload?.maker as Record<string, unknown>)?.program_hours).toBeUndefined();
 });
 test("a partially journaled ship still sends the full tracked total once", async () => {

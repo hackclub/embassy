@@ -289,9 +289,11 @@ export async function sendSubmissionToAri(
   });
   const journalNote = skippedSummary(journalResult);
   const snapshotEntry = journalSnapshotEntry(submission);
-  const journals = snapshotEntry
-    ? [...journalResult.journals, snapshotEntry]
-    : journalResult.journals;
+  const ownerEmail = user.email;
+  // ari rejects journals on a team ship unless each names its author; all are the owner's
+  const journals = (
+    snapshotEntry ? [...journalResult.journals, snapshotEntry] : journalResult.journals
+  ).map((journal) => ({ ...journal, email: ownerEmail }));
 
   const omittedHackatimeProjects =
     submission.hackatimeSourceProjects.length - ARI_MAX_HACKATIME_PROJECTS;

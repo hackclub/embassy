@@ -141,6 +141,7 @@ test("journals reach Ari as zero-minute evidence, with devlog claimed because jo
   expect(journals).toHaveLength(1);
   expect(journals[0]).toEqual({
     at: new Date("2026-09-14T09:30:00Z"),
+    email: "maker@example.test",
     minutes: 0,
     text: "Shipped the parser\n\nReplaced the tokenizer with a hand-written one.",
     markdown: "Shipped the parser\n\nReplaced the tokenizer with a hand-written one.",
