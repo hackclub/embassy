@@ -14,7 +14,7 @@ import {
   projectTrackIsHardware,
   type ProjectTrack,
 } from "./project-track";
-import { ariCollaboratorsFor } from "./team-submission";
+import { ariCollaboratorsFor, withOwnerCollaborator } from "./team-submission";
 import { isJournalReviewEnabled, journalReviewScope } from "./journalReview";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
@@ -309,11 +309,37 @@ export async function sendSubmissionToAri(
       (collaborator) => (collaborator.hackatime_projects?.length ?? 0) > 0,
     );
   const placeholderTime = { program_minutes: 1 };
-  const collaborators = team.collaborators.map((collaborator, index) =>
+  const ownerTime =
+    journalMinutes > 0 ? { program_minutes: journalMinutes } : {};
+  const ownerHackatime = {
+    ...(submission.hackatimeSourceUid
+      ? { hackatime_id: submission.hackatimeSourceUid }
+      : {}),
+    ...(submission.hackatimeSourceProjects.length > 0
+      ? {
+          hackatime_projects: submission.hackatimeSourceProjects.slice(
+            0,
+            ARI_MAX_HACKATIME_PROJECTS,
+          ),
+        }
+      : {}),
+  };
+  const ownerName = user.displayName ?? user.email;
+  const collaborators = withOwnerCollaborator(
+    {
+      email: ownerEmail,
+      name: ownerName,
+      slack_id: user.slackId,
+      ...ownerHackatime,
+      ...ownerTime,
+    },
+    team.collaborators,
+  ).map((collaborator, index) =>
     needsPlaceholderTime && index === 0
       ? { ...collaborator, ...placeholderTime }
       : collaborator,
   );
+  const isShared = collaborators.length > 0;
 
   const payload = {
     external_id: submission.id,
@@ -322,17 +348,15 @@ export async function sendSubmissionToAri(
       submission.description ?? project.description ?? submission.title,
     maker: {
       email: user.email,
-      name: user.displayName ?? user.email,
+      name: ownerName,
       slack_id: user.slackId,
       ...(submission.hackatimeSourceUid
         ? { hackatime_id: submission.hackatimeSourceUid }
         : {}),
-      ...(journalMinutes > 0 ? { program_minutes: journalMinutes } : {}),
-      ...(needsPlaceholderTime && collaborators.length === 0
-        ? placeholderTime
-        : {}),
+      ...(!isShared ? ownerTime : {}),
+      ...(needsPlaceholderTime && !isShared ? placeholderTime : {}),
     },
-    ...(collaborators.length > 0 ? { collaborators } : {}),
+    ...(isShared ? { collaborators } : {}),
     repo_url: project.githubUrl,
     // AriShipInput narrows on track; hardware is the only branch with demo_url.
     ...(projectTrackShipFields(project) as {

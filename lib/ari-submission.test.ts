@@ -83,14 +83,43 @@ test("a team ship lists every teammate as a collaborator with their own hackatim
     user: { email: "mate@example.test", displayName: "Mate", name: null, slackId: "U_MATE" },
   }];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
-  expect(payload?.collaborators).toEqual([{
-    email: "mate@example.test",
-    name: "Mate",
-    slack_id: "U_MATE",
-    hackatime_id: "ht-mate",
-    hackatime_projects: ["mate-project"],
-  }]);
+  expect(payload?.collaborators).toEqual([
+    {
+      email: "maker@example.test",
+      name: "maker@example.test",
+      slack_id: "U_TEST",
+      hackatime_id: "original-uid",
+      hackatime_projects: ["original-project"]
+    },
+    {
+      email: "mate@example.test",
+      name: "Mate",
+      slack_id: "U_MATE",
+      hackatime_id: "ht-mate",
+      hackatime_projects: ["mate-project"],
+    }
+  ]);
   expect(payload?.hackatime_projects).toEqual(["original-project"]);
+});
+test("every journal on a team ship names a collaborator, and a teammate row with the owner's email is not repeated", async () => {
+  Object.assign(row, journalSnapshot);
+  teammateRows = [
+    { hackatimeSourceUid: null, hackatimeSourceProjects: [], user: { email: "Maker@Example.test", displayName: "Maker", name: null, slackId: "U_TEST" } },
+    { hackatimeSourceUid: null, hackatimeSourceProjects: [], user: { email: "mate@example.test", displayName: "Mate", name: null, slackId: "U_MATE" } },
+  ];
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  const emails = (payload?.collaborators as Array<{ email: string }>).map((collaborator) => collaborator.email.toLowerCase());
+  expect(emails).toEqual(["maker@example.test", "mate@example.test"]);
+  const journals = payload?.journals as Array<{ email: string }>;
+  expect(journals.length).toBeGreaterThan(0);
+  for (const journal of journals) expect(emails).toContain(journal.email.toLowerCase());
+});
+test("a solo ship has no collaborators and keeps journal program time on the maker", async () => {
+  Object.assign(row, { ...journalSnapshot, hackatimeWaived: true, hackatimeSourceUid: null, hackatimeSourceProjects: [], hackatimeSourceStartDate: null });
+  Object.assign(row.project, { track: "hardware" });
+  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect(payload).not.toHaveProperty("collaborators");
+  expect((payload?.maker as Record<string, unknown>)?.program_minutes).toBe(390);
 });
 test("a teammate with no email stops the team ship instead of dropping them", async () => {
   teammateRows = [{
@@ -163,8 +192,11 @@ test("a hardware team with no hackatime ships its journal hours on the maker, no
     user: { email: "mate@example.test", displayName: "Mate", name: null, slackId: "U_MATE" },
   }];
   expect((await sendSubmissionToAri("s1")).ok).toBe(true);
-  expect((payload?.collaborators as Array<Record<string, unknown>>)[0]).not.toHaveProperty("program_minutes");
-  expect((payload?.maker as Record<string, unknown>)?.program_minutes).toBe(390);
+  const collaborators = payload?.collaborators as Array<Record<string, unknown>>;
+  expect(collaborators[0]?.email).toBe("maker@example.test");
+  expect(collaborators[0]?.program_minutes).toBe(390);
+  expect(collaborators[1]).not.toHaveProperty("program_minutes");
+  expect(payload?.maker).not.toHaveProperty("program_minutes");
   expect((payload?.journals as Array<Record<string, unknown>>)[0]?.minutes).toBe(0);
 });
 test("a ship with hackatime projects gets no placeholder program time", async () => {

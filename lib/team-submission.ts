@@ -300,3 +300,18 @@ export async function ariCollaboratorsFor(
   }
   return { ok: true, collaborators };
 }
+
+// ari wants the maker listed among the collaborators on a shared ship, since journals name an author
+export function withOwnerCollaborator(
+  owner: AriCollaboratorInput,
+  teammates: AriCollaboratorInput[],
+): AriCollaboratorInput[] {
+  if (teammates.length === 0) return [];
+  const ownerEmail = owner.email.trim().toLowerCase();
+  return [
+    owner,
+    ...teammates.filter(
+      (teammate) => teammate.email.trim().toLowerCase() !== ownerEmail,
+    ),
+  ];
+}
