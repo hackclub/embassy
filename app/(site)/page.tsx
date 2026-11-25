@@ -118,7 +118,7 @@ const faqs: { question: string; answer: ReactNode }[] = [
   },
   {
     question: "When does Embassy end?",
-    answer: "Embassy ends on December 7th",
+    answer: "Embassy ends on January 7th",
   },
   {
     question: "Can I move my project over from other ysws?",
