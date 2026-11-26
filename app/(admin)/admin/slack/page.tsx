@@ -11,7 +11,7 @@ import { recentDirectDms } from "@/lib/services/slack-direct.service";
 import { recentChannelPosts } from "@/lib/services/slack-channel.service";
 import {
   channelInviteStats,
-  inviteChannelId,
+  inviteChannelIds,
   isChannelInviteEnabled,
   listInviteIgnores,
 } from "@/lib/services/slack-channel-invite.service";
@@ -177,7 +177,7 @@ export default async function AdminSlackPage() {
       funnel={funnel}
       channelInvites={{
         enabled: isChannelInviteEnabled(),
-        channelId: inviteChannelId(),
+        channelId: inviteChannelIds().join(", "),
         stats: inviteStats,
         ignores: inviteIgnores,
       }}

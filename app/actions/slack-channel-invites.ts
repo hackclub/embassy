@@ -6,7 +6,7 @@ import { auditLog } from "@/lib/audit";
 import {
   addInviteIgnore,
   drainChannelInviteBatch,
-  inviteChannelId,
+  inviteChannelIds,
   isChannelInviteEnabled,
   queueChannelInvites,
   removeInviteIgnore,
@@ -32,7 +32,7 @@ export async function queueChannelInvitesAction(): Promise<QueueChannelInvitesAc
 
   await auditLog({
     entityType: "SlackChannelInvite",
-    entityId: inviteChannelId(),
+    entityId: inviteChannelIds().join(","),
     action: "SLACK_CHANNEL_INVITES_QUEUED",
     actor: actor.id,
     actorType: "ADMIN",
@@ -55,7 +55,7 @@ export async function runChannelInviteBatchAction(): Promise<RunChannelInviteBat
 
   await auditLog({
     entityType: "SlackChannelInvite",
-    entityId: inviteChannelId(),
+    entityId: inviteChannelIds().join(","),
     action: "SLACK_CHANNEL_INVITES_BATCH",
     actor: actor.id,
     actorType: "ADMIN",
