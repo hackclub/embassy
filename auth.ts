@@ -618,6 +618,26 @@ const authResult = NextAuth({
           "post_signin_profile_refresh_failed",
         );
       }
+      // auth.js keeps the email from first sign-up; its own update so a unique clash skips only this
+      try {
+        const claims = profile as Record<string, unknown>;
+        const identity =
+          claims.identity && typeof claims.identity === "object"
+            ? (claims.identity as Record<string, unknown>)
+            : null;
+        const verified = claims.email_verified === true || identity?.email_verified === true;
+        const freshEmail = [claims.email, identity?.primary_email].find(
+          (value): value is string => typeof value === "string" && value.length > 0,
+        );
+        if (verified && freshEmail && user.id && freshEmail !== user.email) {
+          await prisma.user.update({ where: { id: user.id }, data: { email: freshEmail } });
+        }
+      } catch (error) {
+        authLogger.warn(
+          { userId: user.id, err: error instanceof Error ? error.message : String(error) },
+          "post_signin_email_refresh_failed",
+        );
+      }
       if (isNewUser && user.id) {
         try {
           await enqueueChannelInvite(user.id);

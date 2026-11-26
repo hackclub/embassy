@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/org";
+import { prisma } from "@/lib/prisma";
 import {
   exchangeCodeForToken,
   fetchMe,
@@ -67,7 +68,12 @@ export async function GET(request: NextRequest) {
     return reject(request, "token_error", user.id);
   }
 
-  const userEmail = user.email?.toLowerCase().trim();
+  // the session email is frozen at sign-in, so read the current one
+  const storedUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { email: true },
+  });
+  const userEmail = (storedUser?.email ?? user.email)?.toLowerCase().trim();
   const meEmails = me.emails.map((e) => e.toLowerCase().trim());
   if (!userEmail || !meEmails.includes(userEmail)) {
     return reject(request, "email_mismatch", user.id);
