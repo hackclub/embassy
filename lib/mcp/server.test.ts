@@ -31,6 +31,7 @@ describe("MCP tool scopes", () => {
     registerReadTools(read.server, actor(["admin:read"]));
     expect(read.names).toContain("list_shop_items");
     expect(read.names).toContain("get_passport_order");
+    expect(read.names).toContain("get_shop_order");
     expect(read.names).not.toContain("create_shop_item");
 
     const write = captureTools();
@@ -50,6 +51,7 @@ describe("MCP tool scopes", () => {
       "set_shop_item_active",
       "set_shop_item_pinned",
       "delete_shop_item",
+      "refund_shop_order",
     ]);
   });
 

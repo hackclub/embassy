@@ -118,4 +118,70 @@ export function registerShopReadTools(server: McpServer): void {
       return toolResult(page(items, total, limit, offset));
     },
   );
+
+  server.registerTool(
+    "get_shop_order",
+    {
+      description:
+        "Get one shop order with its credit ledger entries, linked passport orders and whether it can still be refunded.",
+      inputSchema: z.object({ orderId: z.string().min(1) }),
+    },
+    async ({ orderId }) => {
+      const order = await prisma.shopOrder.findUnique({
+        where: { id: orderId },
+        select: {
+          id: true,
+          userId: true,
+          user: { select: { displayName: true, creditsBalance: true } },
+          itemId: true,
+          item: { select: { name: true, category: true, grantAmountCents: true } },
+          quantity: true,
+          creditsSpent: true,
+          status: true,
+          createdAt: true,
+          fulfilledAt: true,
+          fulfilledById: true,
+          cancelledAt: true,
+          cancelledById: true,
+          batchId: true,
+          creditTransactions: {
+            orderBy: { createdAt: "asc" },
+            select: { id: true, amount: true, type: true, createdAt: true },
+          },
+        },
+      });
+      if (!order) throw new Error("Order not found.");
+
+      const passportOrders = await prisma.passportOrder.findMany({
+        where: { shopOrderId: order.id },
+        select: { id: true, currentState: true, status: true },
+      });
+
+      return toolResult({
+        id: order.id,
+        userId: order.userId,
+        displayName: order.user.displayName,
+        balance: order.user.creditsBalance,
+        itemId: order.itemId,
+        itemName: order.item.name,
+        itemCategory: order.item.category,
+        grantAmountCents: order.item.grantAmountCents,
+        quantity: order.quantity,
+        creditsSpent: order.creditsSpent,
+        status: order.status,
+        refundable: order.status === "PENDING",
+        createdAt: iso(order.createdAt),
+        fulfilledAt: iso(order.fulfilledAt),
+        fulfilledById: order.fulfilledById,
+        cancelledAt: iso(order.cancelledAt),
+        cancelledById: order.cancelledById,
+        batchId: order.batchId,
+        creditTransactions: order.creditTransactions.map((transaction) => ({
+          ...transaction,
+          createdAt: iso(transaction.createdAt),
+        })),
+        passportOrders,
+      });
+    },
+  );
 }
