@@ -11,6 +11,7 @@ import {
 type InviteRow = {
   id: string;
   userId: string;
+  channelId?: string;
   status: string;
   attempts: number;
   errorCode: string | null;
@@ -28,6 +29,8 @@ let nextStatus: number;
 let queuedCount: number;
 let userUpdateFails: boolean;
 let ignoredIds: string[];
+let leaves: Array<{ slackId: string; channelId: string }>;
+let sentInvites: Array<{ channelId: string; slackId: string }>;
 
 const createMany = mock(
   async (args: { data: Array<Record<string, unknown>> }) => ({
@@ -79,7 +82,31 @@ const deleteManyIgnore = mock(async (args: { where: { slackId: string } }) => {
 });
 const countIgnore = mock(async () => ignoredIds.length);
 
-const queryRaw = mock(async () => claimedRows);
+const findManyLeave = mock(
+  async (args: { where: { channelId?: string; slackId?: string } }) =>
+    leaves.filter(
+      (leave) =>
+        (args.where.channelId === undefined ||
+          leave.channelId === args.where.channelId) &&
+        (args.where.slackId === undefined ||
+          leave.slackId === args.where.slackId),
+    ),
+);
+const createManyLeave = mock(
+  async (args: { data: Array<{ slackId: string; channelId: string }> }) => {
+    leaves.push(...args.data);
+    return { count: args.data.length };
+  },
+);
+const findManyInvite = mock(async (args: { where: { channelId: string } }) =>
+  sentInvites
+    .filter((invite) => invite.channelId === args.where.channelId)
+    .map((invite) => ({ user: { slackId: invite.slackId } })),
+);
+
+const queryRaw = mock(async () =>
+  claimedRows.map((row) => ({ channelId: "C123", ...row })),
+);
 const executeRaw = mock(async () => 1);
 
 mock.module("@/lib/prisma", () => ({
@@ -96,6 +123,11 @@ mock.module("@/lib/prisma", () => ({
       updateMany: updateManyInvite,
       count: countInvite,
       groupBy,
+      findMany: findManyInvite,
+    },
+    slackChannelLeave: {
+      findMany: findManyLeave,
+      createMany: createManyLeave,
     },
     slackChannelInviteIgnore: {
       findUnique: findUniqueIgnore,
@@ -179,6 +211,8 @@ beforeEach(() => {
   queuedCount = 0;
   userUpdateFails = false;
   ignoredIds = [];
+  leaves = [];
+  sentInvites = [];
   fetchCalls = [];
   originalFetch = globalThis.fetch;
   stubFetch();
@@ -208,7 +242,23 @@ describe("enqueueChannelInvite", () => {
   it("queues one invite for a linked user", async () => {
     await enqueueChannelInvite("u1");
     expect(createMany).toHaveBeenCalledWith({
-      data: [{ userId: "u1" }],
+      data: [{ userId: "u1", channelId: "C123" }],
+      skipDuplicates: true,
+    });
+  });
+
+  it("queues one invite per configured channel, skipping channels the user left", async () => {
+    process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID = "C123, C456 ,C789,C456";
+    leaves = [
+      { slackId: "U1", channelId: "C456" },
+      { slackId: "U9", channelId: "C789" },
+    ];
+    await enqueueChannelInvite("u1");
+    expect(createMany).toHaveBeenCalledWith({
+      data: [
+        { userId: "u1", channelId: "C123" },
+        { userId: "u1", channelId: "C789" },
+      ],
       skipDuplicates: true,
     });
   });
@@ -234,14 +284,54 @@ describe("queueChannelInvites", () => {
       }),
     );
     expect(createMany).toHaveBeenCalledWith({
-      data: [{ userId: "u2" }, { userId: "u3" }],
+      data: [
+        { userId: "u2", channelId: "C123" },
+        { userId: "u3", channelId: "C123" },
+      ],
       skipDuplicates: true,
     });
     expect(updateManyInvite).toHaveBeenCalledWith({
-      where: { status: { in: ["FAILED", "SKIPPED"] } },
+      where: expect.objectContaining({
+        channelId: { in: ["C123"] },
+        status: { in: ["FAILED", "SKIPPED"] },
+      }),
       data: expect.objectContaining({ status: "QUEUED", attempts: 0 }),
     });
     expect(result).toEqual({ queued: 2, alreadyMembers: 1, considered: 3 });
+  });
+
+  it("records someone it added who is gone as left and does not queue them again", async () => {
+    process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID = "C123,C456";
+    memberIds = new Set(["U1"]);
+    sentInvites = [{ channelId: "C123", slackId: "U2" }];
+    leaves = [{ slackId: "U3", channelId: "C456" }];
+
+    await queueChannelInvites();
+
+    expect(createManyLeave).toHaveBeenCalledWith({
+      data: [{ slackId: "U2", channelId: "C123" }],
+      skipDuplicates: true,
+    });
+    expect(createMany).toHaveBeenCalledWith({
+      data: [{ userId: "u3", channelId: "C123" }],
+      skipDuplicates: true,
+    });
+    expect(createMany).toHaveBeenCalledWith({
+      data: [{ userId: "u2", channelId: "C456" }],
+      skipDuplicates: true,
+    });
+  });
+
+  it("does not infer leaves when the member list cannot be fetched", async () => {
+    sentInvites = [{ channelId: "C123", slackId: "U2" }];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      fetchCalls.push({ url: String(input), init: {} });
+      return jsonResponse({ ok: false, error: "ratelimited" }, { status: 429 });
+    }) as typeof fetch;
+
+    await queueChannelInvites();
+
+    expect(createManyLeave).not.toHaveBeenCalled();
   });
 });
 
@@ -390,6 +480,44 @@ describe("drainChannelInviteBatch", () => {
     expect(result.skipped).toBe(1);
   });
 
+  it("does not re-add someone who left that channel", async () => {
+    leaves = [{ slackId: "U1", channelId: "C123" }];
+    claimedRows = [
+      { id: "i1", userId: "u1", status: "SENDING", attempts: 1, errorCode: null },
+    ];
+
+    const result = await drainChannelInviteBatch();
+
+    expect(inviteBodies()).toHaveLength(0);
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: { status: "SKIPPED", errorCode: "left_channel" },
+    });
+    expect(result.skipped).toBe(1);
+  });
+
+  it("invites to the second channel without stamping the first channel's join", async () => {
+    process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID = "C123,C456";
+    leaves = [{ slackId: "U1", channelId: "C123" }];
+    users.u1 = { slackId: "U1", slackChannelJoinedAt: new Date("2026-10-01") };
+    claimedRows = [
+      {
+        id: "i2",
+        userId: "u1",
+        channelId: "C456",
+        status: "SENDING",
+        attempts: 1,
+        errorCode: null,
+      },
+    ];
+
+    const result = await sendChannelInviteNow("u1");
+
+    expect(inviteBodies()).toEqual([{ channel: "C456", users: "U1" }]);
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(result.sent).toBe(1);
+  });
+
   it("skips a user who is not in the workspace", async () => {
     claimedRows = [
       {
@@ -492,7 +620,7 @@ describe("sendChannelInviteNow", () => {
     const result = await sendChannelInviteNow("u1");
 
     const claimValues = (queryRaw.mock.calls[0] as unknown[]).slice(1);
-    expect(claimValues).toEqual([3, "u1", "u1", 1]);
+    expect(claimValues).toEqual([3, ["C123"], "u1", "u1", 1]);
     expect(memberLookups()).toHaveLength(0);
     expect(inviteBodies()).toEqual([{ channel: "C123", users: "U1" }]);
     expect(result.sent).toBe(1);
