@@ -72,6 +72,7 @@ Read tools require `admin:read`:
 | `list_passport_orders` / `get_passport_order` | Order state, events, shipments |
 | `list_shop_items` | Catalogue, including inactive items |
 | `list_shop_orders` | Orders, status and credits spent |
+| `get_shop_order` | One order with its ledger entries, linked passport orders and whether it can be refunded |
 
 Write tools require `admin:write` and role `ADMIN`:
 
@@ -82,6 +83,7 @@ Write tools require `admin:write` and role `ADMIN`:
 | `set_shop_item_active` | Hide or show an item |
 | `set_shop_item_pinned` | Pin an item to the top of the shop or unpin it |
 | `delete_shop_item` | Superadmin only; refuses when any order references the item |
+| `refund_shop_order` | Superadmin only; cancels a pending order through the same service as the fulfillment page |
 
 `payout` is not a stored concept. The tools expose it as the reviewer fields
 `ariApprovedHours` and `creditsAwarded`, the user's `creditsBalance`, and the
