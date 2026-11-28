@@ -14,7 +14,7 @@ import {
 const slackAiLog = createLogger({ component: "slack-ai" });
 
 const aiBaseUrl = "https://ai.hackclub.com/proxy/v1/chat/completions";
-const defaultModel = "z-ai/glm-4.7-flash";
+const defaultModel = "anthropic/claude-sonnet-5.5";
 const maxInputChars = 4000;
 const maxReplyChars = 3500;
 const maxHistoryTurns = 8;
@@ -196,12 +196,13 @@ export function slackAiSystemPrompt(): string {
     "- slack_list_channels {} lists channels the bot can see.",
     '- slack_channel_stats {"channel":"#name or ID","days":7} returns message counts, active users and top posters.',
     '- slack_channel_history {"channel":"#name or ID","days":7,"limit":30} returns recent messages.',
-    '- slack_channel_members {"channel":"#name or ID"} returns member ids and names.',
+    '- slack_channel_members {"channel":"#name or ID"} returns member ids and display names.',
     '- slack_user_info {"user":"U123"} returns one profile.',
     "- embassy_queue_stats {} returns project submissions waiting for review, plus counts by status.",
     "",
     "Rules:",
     "- Tools require Embassy superadmin access. If access is refused, explain that restriction and continue without tools.",
+    "- Refer to people only by their Slack display name or a <@USERID> mention. Never use or guess anyone's real or legal name.",
     "- Use at most four tool calls, then answer.",
     "- Prefer slack_channel_stats when the question is about numbers.",
     "- If a tool returns an error, explain it briefly instead of retrying the same call.",

@@ -17,13 +17,21 @@ import {
   ensureFreeFreeze,
 } from "@/lib/services/streak-freeze.service";
 import { getBalance } from "@/lib/services/credits.service";
-import MeTabs from "../MeTabs";
+import MeNav from "../MeNav";
+import MeHeader from "../MeHeader";
+import { slickPanelClass, slickPillClass } from "../cardFinish";
 
 const getCachedLeaderboard = unstable_cache(
   getStreakLeaderboard,
   ["streak-leaderboard"],
   { tags: [LEADERBOARD_TAG], revalidate: 300 },
 );
+
+const rankTints = [
+  "bg-[#c9a227]/20 text-[#7a5f0a] dark:bg-[#e0b93a]/20 dark:text-[#e8cf73]",
+  "bg-[#9aa0a6]/25 text-[#555b61] dark:bg-[#b8bec4]/15 dark:text-[#c4c9ce]",
+  "bg-[#b36b3a]/20 text-[#7d4519] dark:bg-[#c98050]/20 dark:text-[#d9a177]",
+];
 
 function Row({
   entry,
@@ -32,15 +40,18 @@ function Row({
   entry: StreakLeaderboardEntry;
   isYou: boolean;
 }) {
+  const tint = rankTints[entry.rank - 1];
   return (
     <li
-      className={`flex items-center gap-3 rounded-lg px-2 py-2.5 ${
-        isYou
-          ? "bg-gradient-to-br from-govuk-grey-2/45 to-govuk-grey-2/20 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_rgba(11,12,12,0.08)]"
-          : ""
+      className={`${slickPanelClass} flex items-center gap-3 px-4 py-3 transition-shadow hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_6px_18px_rgba(0,0,0,0.45)] ${
+        isYou ? "ring-2 ring-govuk-black/20 dark:ring-white/25" : ""
       }`}
     >
-      <span className="w-8 shrink-0 text-center font-inconsolata text-sm tabular-nums text-govuk-text-muted">
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums ${
+          tint ?? "text-govuk-text-muted"
+        }`}
+      >
         {entry.rank}
       </span>
       <LeaderboardAvatar
@@ -52,9 +63,14 @@ function Row({
         }
       />
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="min-w-0 truncate font-pixel-hackers text-sm font-normal leading-tight text-govuk-black">
+        <span className="min-w-0 truncate text-sm font-medium text-govuk-black dark:text-white">
           {entry.name}
         </span>
+        {isYou && (
+          <span className="shrink-0 rounded-full bg-black/[0.08] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-govuk-black dark:bg-white/[0.14] dark:text-white">
+            you
+          </span>
+        )}
         {entry.freezeActive && (
           <span
             role="img"
@@ -65,14 +81,12 @@ function Row({
           </span>
         )}
       </div>
-      <div className="flex shrink-0 items-baseline justify-end gap-1 font-inconsolata tabular-nums">
-        <span className="text-lg font-bold text-govuk-black">
-          {entry.current}
-        </span>
-        <span className="w-8 text-left text-[11px] text-govuk-text-muted">
+      <span className="shrink-0 text-sm tabular-nums text-govuk-black dark:text-white">
+        <span className="font-semibold">{entry.current}</span>{" "}
+        <span className="text-govuk-text-muted">
           {entry.current === 1 ? "day" : "days"}
         </span>
-      </div>
+      </span>
     </li>
   );
 }
@@ -91,76 +105,76 @@ export default async function LeaderboardPage() {
   ]);
   const frozen = await activeFreezeSet([user.id]);
 
-
   return (
     <>
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-hc text-3xl leading-tight text-govuk-black sm:text-4xl">
-            Leaderboard
-          </h1>
-        </div>
+      <MeHeader title="Leaderboard" subtitle="longest live streaks right now">
         <BuyFreezeButton
           cost={STREAK_FREEZE_COST}
           hasFreeze={frozen.has(user.id)}
           balance={balance}
         />
+      </MeHeader>
+
+      <MeNav />
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
+        {entries.length === 0 ? (
+          <section className={`${slickPanelClass} p-6`}>
+            <h2 className="text-base font-medium leading-tight">
+              No live streaks right now
+            </h2>
+            <p className="mt-2 max-w-prose text-sm">
+              a streak is {STREAK_DAY_SECONDS / 3600}h or more across your
+              linked Hackatime projects in a day, counted back from the most
+              recent one. miss a day and it starts again from zero.
+            </p>
+            <p className="mt-3 max-w-prose text-sm">
+              {linked ? (
+                "nothing counts yet. your claimed Hackatime projects need an hour in the same UTC day."
+              ) : (
+                <a
+                  href="/api/hackatime/authorize"
+                  className="font-medium underline underline-offset-4"
+                >
+                  Link Hackatime
+                </a>
+              )}
+            </p>
+          </section>
+        ) : (
+          <section aria-label="Streak leaderboard">
+            <ol role="list" className="flex list-none flex-col gap-2">
+              {entries.map((entry) => (
+                <Row
+                  key={entry.userId}
+                  entry={entry}
+                  isYou={entry.userId === user.id}
+                />
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {latestWinner && latestWinner.publishedAt && (
+          <aside className={`${slickPanelClass} p-5`}>
+            <span className={`${slickPillClass} inline-block`}>
+              raffle winner
+            </span>
+            <p className="mt-3 text-base font-medium leading-tight">
+              {latestWinner.winnerName}
+            </p>
+            <p className="mt-1 text-xs tabular-nums text-govuk-text-muted">
+              {latestWinner.winnerTickets}-day streak
+              {" · "}
+              {latestWinner.publishedAt.toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })}
+            </p>
+          </aside>
+        )}
       </div>
-
-      <MeTabs tone="cream" />
-
-      {latestWinner && latestWinner.publishedAt && (
-        <div className="mb-6">
-          <p className="text-sm text-govuk-black">
-            <span className="text-govuk-text-muted">Raffle winner · </span>
-            <strong>{latestWinner.winnerName}</strong>
-          </p>
-          <p className="mt-1 font-inconsolata text-xs tabular-nums text-govuk-text-muted">
-            {latestWinner.winnerTickets}-day streak
-            {" · "}
-            {latestWinner.publishedAt.toLocaleDateString("en-US", {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            })}
-          </p>
-        </div>
-      )}
-
-      {entries.length === 0 ? (
-        <div className="mb-6 border-l-4 border-govuk-grey-4 bg-govuk-grey-1 px-4 py-5">
-          <p className="font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-black">
-            No live streaks right now
-          </p>
-          <p className="mt-1 max-w-prose text-sm text-govuk-black">
-            A streak is {STREAK_DAY_SECONDS / 3600}h or more across your linked
-            Hackatime projects in a day, counted back from the most recent one. Break a day and the count
-            starts again from zero.
-          </p>
-          <p className="mt-3 max-w-prose text-sm text-govuk-black">
-            {linked ? (
-              "Nothing counts yet. Your claimed Hackatime projects need an hour in the same UTC day."
-            ) : (
-              <a
-                href="/api/hackatime/authorize"
-                className="font-bold text-govuk-blue underline underline-offset-4 hover:text-govuk-blue-hover"
-              >
-                Link Hackatime
-              </a>
-            )}
-          </p>
-        </div>
-      ) : (
-        <ol role="list" className="mb-3 list-none">
-          {entries.map((entry) => (
-            <Row
-              key={entry.userId}
-              entry={entry}
-              isYou={entry.userId === user.id}
-            />
-          ))}
-        </ol>
-      )}
     </>
   );
 }

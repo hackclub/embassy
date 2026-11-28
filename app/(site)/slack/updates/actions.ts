@@ -13,4 +13,5 @@ export async function setUpdateDmsAction(formData: FormData): Promise<void> {
     clearUnreachable: !stop,
   });
   revalidatePath("/slack/updates");
+  revalidatePath("/me/settings");
 }

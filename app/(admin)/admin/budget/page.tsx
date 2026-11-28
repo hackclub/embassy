@@ -22,7 +22,7 @@ export default async function AdminBudgetPage() {
   await requireSuperadminPage();
   const overview = await loadBudgetOverview();
   const { state, summary } = overview;
-  const stampOverview = await loadStampOverview(summary.shippedHours);
+  const stampOverview = await loadStampOverview(summary.shippedHours, summary.zineHours);
 
   const entries: EntryRow[] = overview.entries.map((entry) => ({
     id: entry.id,

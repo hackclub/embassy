@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { PackageCheckIcon, PinIcon, PinOffIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { PackageCheckIcon, PinIcon, PinOffIcon, TrashIcon } from "lucide-react";
 import {
   upsertShopItemAction,
   toggleShopItemActiveAction,
@@ -12,7 +12,10 @@ import {
 import type { ShopAdminFormState } from "@/app/actions/shop";
 import PageHeader from "@/components/console/page-header";
 import FormAlerts from "@/components/console/form-alerts";
-import { ConfirmDialog, useConfirmGate } from "@/components/console/confirm-action";
+import {
+  ConfirmDialog,
+  useConfirmGate,
+} from "@/components/console/confirm-action";
 import { StatusPill } from "@/components/console/status-pill";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +26,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import ItemBadges from "./ItemBadges";
 import ItemFields from "./ItemFields";
+import { validateItemForm } from "./itemValidation";
+import type { ItemFieldErrors } from "./itemValidation";
+import NewItemDialog from "./NewItemDialog";
 
 const OK_LIFETIME_MS = 8000;
 
@@ -37,8 +44,18 @@ export type ItemRow = {
   stock: number | null;
   maxPerUser: number;
   grantAmountCents: number | null;
+  costCents: number | null;
+  sourcingUrl: string | null;
+  sourcingNotes: string | null;
+  separateQueue: boolean;
   isActive: boolean;
   isPinned: boolean;
+  regionalPrices: {
+    region: string;
+    price: number | null;
+    hidden: boolean;
+    costCents: number | null;
+  }[];
   createdAt: string;
   updatedAt: string;
 };
@@ -52,31 +69,65 @@ export default function ShopAdminClient({
   pendingOrders: number;
   isSuperadmin?: boolean;
 }) {
+  const [onlyMissingCost, setOnlyMissingCost] = useState(false);
+  const visibleItems = onlyMissingCost
+    ? items.filter((item) => item.costCents === null)
+    : items;
+  const categories = [
+    ...new Set(
+      items
+        .map((item) => item.category)
+        .filter((value): value is string => !!value),
+    ),
+  ].sort();
+
   return (
     <div className="space-y-8">
       <PageHeader
         title="Shop"
         description={`${items.length} item${items.length === 1 ? "" : "s"} in the catalogue.`}
         actions={
-          <Button render={<Link href="/admin/shop/fulfillment" />}>
-            <PackageCheckIcon aria-hidden="true" />
-            Fulfillment queue
-            {pendingOrders > 0 && <> ({pendingOrders} pending)</>}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <NewItemDialog categories={categories} />
+            <Button
+              variant="outline"
+              render={<Link href="/admin/shop/fulfillment" />}
+            >
+              <PackageCheckIcon aria-hidden="true" />
+              Fulfillment queue
+              {pendingOrders > 0 && <> ({pendingOrders} pending)</>}
+            </Button>
+          </div>
         }
       />
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Items</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Items</h2>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={onlyMissingCost}
+              onChange={(event) => setOnlyMissingCost(event.target.checked)}
+              className="size-4 accent-govuk-black"
+            />
+            Only items with no cost set (
+            {items.filter((item) => item.costCents === null).length})
+          </label>
+        </div>
         {items.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No items yet. Add the first one below.
+            No items yet. Use New item at the top to add the first one.
           </p>
         )}
-        {items.map((item) => (
-          <ItemEditor key={item.id} item={item} canDelete={canDeleteItems} />
+        {visibleItems.map((item) => (
+          <ItemEditor
+            key={item.id}
+            item={item}
+            canDelete={canDeleteItems}
+            categories={categories}
+          />
         ))}
-        <NewItemForm />
       </section>
     </div>
   );
@@ -113,11 +164,20 @@ function Feedback({
   );
 }
 
-function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) {
-  const [state, action, pending] = useActionState<
-    ShopAdminFormState,
-    FormData
-  >(upsertShopItemAction, undefined);
+function ItemEditor({
+  item,
+  canDelete,
+  categories,
+}: {
+  item: ItemRow;
+  canDelete: boolean;
+  categories: string[];
+}) {
+  const [fieldErrors, setFieldErrors] = useState<ItemFieldErrors>({});
+  const [state, action, pending] = useActionState<ShopAdminFormState, FormData>(
+    upsertShopItemAction,
+    undefined,
+  );
   const [toggleState, toggleAction, toggling] = useActionState<
     ShopAdminFormState,
     FormData
@@ -149,13 +209,19 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
             {item.isActive ? "Active" : "Hidden"}
           </StatusPill>
           {item.isPinned && <StatusPill tone="info">Pinned</StatusPill>}
+          <ItemBadges item={item} />
         </CardTitle>
         <CardDescription>
-          {item.price} credits · {item.category ?? "uncategorized"} ·{" "}
+          {item.price} stamps
+          {item.regionalPrices.length > 0 && (
+            <> ({item.regionalPrices.length} regional)</>
+          )}{" "}
+          · {item.category ?? "uncategorized"} ·{" "}
           {stockSummary} · {perUserSummary}
           {item.grantAmountCents != null && (
             <> · grant ${item.grantAmountCents / 100}</>
           )}
+          {item.costCents !== null && <> · cost ${(item.costCents / 100).toFixed(2)}</>}
         </CardDescription>
         <CardAction className="flex items-center gap-1">
           <form action={pinAction}>
@@ -204,10 +270,23 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
       <CardContent>
         <Feedback state={pinState} className="mb-3" />
         <Feedback state={toggleState} className="mb-3" />
-        <form action={action}>
+        <form
+          action={action}
+          noValidate
+          onSubmit={(event) => {
+            const errors = validateItemForm(new FormData(event.currentTarget));
+            setFieldErrors(errors);
+            if (Object.keys(errors).length > 0) event.preventDefault();
+          }}
+        >
           <input type="hidden" name="itemId" value={item.id} />
           <Feedback state={state} className="mb-3" />
-          <ItemFields item={item} idPrefix={`item-${item.id}`} />
+          <ItemFields
+            item={item}
+            idPrefix={`item-${item.id}`}
+            categories={categories}
+            errors={fieldErrors}
+          />
           <Button type="submit" size="sm" className="mt-3" disabled={pending}>
             {pending ? "Saving…" : "Save"}
           </Button>
@@ -220,7 +299,9 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
             <Feedback state={deleteState} className="mt-3" />
             <ConfirmDialog
               open={confirm.open}
-              onOpenChange={(next) => (next ? confirm.request() : confirm.dismiss())}
+              onOpenChange={(next) =>
+                next ? confirm.request() : confirm.dismiss()
+              }
               title={`Delete ${item.name}?`}
               description={
                 item.isActive
@@ -236,39 +317,6 @@ function ItemEditor({ item, canDelete }: { item: ItemRow; canDelete: boolean }) 
             />
           </>
         )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function NewItemForm() {
-  const [state, action, pending] = useActionState<
-    ShopAdminFormState,
-    FormData
-  >(upsertShopItemAction, undefined);
-  const [settled, setSettled] = useState(state);
-  const [createKey, setCreateKey] = useState(0);
-  if (state !== settled) {
-    setSettled(state);
-    if (state?.ok) setCreateKey((key) => key + 1);
-  }
-
-  return (
-    <Card className="border-govuk-border border-dashed">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <PlusIcon className="size-4" aria-hidden="true" />
-          <h3>Add an item</h3>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Feedback state={state} className="mb-3" />
-        <form key={createKey} action={action}>
-          <ItemFields idPrefix="new-item" />
-          <Button type="submit" size="sm" className="mt-3" disabled={pending}>
-            {pending ? "Creating…" : "Create item"}
-          </Button>
-        </form>
       </CardContent>
     </Card>
   );

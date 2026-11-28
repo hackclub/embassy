@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 const TABS = [
   { href: "/me", label: "Home" },
   { href: "/me/projects", label: "Projects" },
+  { href: "/me/explore", label: "Explore" },
   { href: "/me/shop", label: "Shop" },
   { href: "/me/orders", label: "Orders" },
   { href: "/me/leaderboard", label: "Leaderboard" },
@@ -48,7 +49,13 @@ type Fragment = {
   delay: number;
 };
 
-export default function MeTabs({ tone = "void" }: { tone?: "void" | "cream" }) {
+export default function MeTabs({
+  tone = "void",
+  trailing,
+}: {
+  tone?: "void" | "cream";
+  trailing?: React.ReactNode;
+}) {
   const pathname = usePathname();
   const cream = tone === "cream";
 
@@ -166,7 +173,10 @@ export default function MeTabs({ tone = "void" }: { tone?: "void" | "cream" }) {
   }, [trail]);
 
   return (
-    <nav aria-label="Your account" className={`mb-8 ${cream ? "me-tabs" : ""}`}>
+    <nav
+      aria-label="Your account"
+      className={`mb-8 ${cream ? "me-tabs flex items-center gap-3" : ""}`}
+    >
       <ul
         ref={listRef}
         className={`relative flex flex-wrap ${
@@ -219,6 +229,7 @@ export default function MeTabs({ tone = "void" }: { tone?: "void" | "cream" }) {
           );
         })}
       </ul>
+      {trailing}
     </nav>
   );
 }

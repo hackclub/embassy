@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { slickPillClass } from "../cardFinish";
 import {
   buyStreakFreezeAction,
   type FreezeFormState,
@@ -32,36 +33,43 @@ export default function BuyFreezeButton({
   );
   const affordable = balance >= cost;
 
-  const balanceLine = (
-    <span className="font-inconsolata text-[11px] tabular-nums text-govuk-text-muted">
+  const stampsLabel = (
+    <span className="tabular-nums text-govuk-text-muted">
       {balance} {balance === 1 ? "stamp" : "stamps"}
     </span>
   );
 
   if (hasFreeze) {
     return (
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <p className="inline-flex items-center gap-1.5 rounded-sm bg-govuk-blue/[0.08] px-3 py-1 font-inconsolata text-[11px] font-bold uppercase tracking-[0.08em] text-govuk-blue">
+      <p
+        className={`${slickPillClass} inline-flex shrink-0 items-center gap-2 py-1.5`}
+      >
+        <span>
           <span aria-hidden="true">❄️</span> Freeze active
-        </p>
-        {balanceLine}
-      </div>
+        </span>
+        <span
+          aria-hidden="true"
+          className="h-3 w-px bg-black/15 dark:bg-white/20"
+        />
+        {stampsLabel}
+      </p>
     );
   }
 
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
+    <div className="flex shrink-0 items-center gap-2">
+      {stampsLabel}
       <Dialog>
         <DialogTrigger
           render={
             <button
               type="button"
               aria-label="Buy a streak freeze"
-              className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-govuk-grey-1/60 px-3 py-1 font-inconsolata text-sm font-bold text-govuk-black backdrop-blur-md transition-colors hover:bg-govuk-grey-1"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-govuk-black px-3 py-1.5 font-polysans text-xs font-medium text-white transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
             />
           }
         >
-          <span aria-hidden="true">❄️+</span>
+          <span aria-hidden="true">❄️</span> Buy freeze
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>
@@ -92,7 +100,6 @@ export default function BuyFreezeButton({
           </form>
         </DialogContent>
       </Dialog>
-      {balanceLine}
     </div>
   );
 }

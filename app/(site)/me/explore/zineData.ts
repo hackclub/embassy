@@ -1,0 +1,48 @@
+import { prisma } from "@/lib/prisma";
+import { isHttpUrl } from "@/lib/avatar";
+import { shippedStatuses } from "./exploreData";
+
+export type ExploreZine = {
+  id: string;
+  zineUrl: string;
+  title: string;
+  author: string;
+  href: string | null;
+};
+
+function httpOnly(url: string | null): string | null {
+  return url && isHttpUrl(url) ? url : null;
+}
+
+export async function listExploreZines(limit = 30): Promise<ExploreZine[]> {
+  const rows = await prisma.project.findMany({
+    where: {
+      flaggedAt: null,
+      zineUrl: { not: null },
+      submissions: { some: { status: { in: [...shippedStatuses] } } },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: limit,
+    select: {
+      id: true,
+      title: true,
+      zineUrl: true,
+      demoUrl: true,
+      githubUrl: true,
+      user: { select: { name: true, displayName: true } },
+    },
+  });
+  const zines: ExploreZine[] = [];
+  for (const row of rows) {
+    const zineUrl = httpOnly(row.zineUrl);
+    if (!zineUrl) continue;
+    zines.push({
+      id: row.id,
+      zineUrl,
+      title: row.title,
+      author: row.user.displayName ?? row.user.name ?? "a maker",
+      href: httpOnly(row.demoUrl) ?? httpOnly(row.githubUrl),
+    });
+  }
+  return zines;
+}

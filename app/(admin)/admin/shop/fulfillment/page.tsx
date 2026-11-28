@@ -2,19 +2,28 @@ import { prisma } from "@/lib/prisma";
 import { hasPIIAccess } from "@/lib/org";
 import { requireAdminPage } from "@/lib/guards";
 import { decryptPIIFields } from "@/lib/encryption";
+import { resolveInternalCost } from "@/lib/shop-cost";
+import { regionForCountry } from "@/lib/shop-regions";
 import { summarizeQueue } from "@/lib/services/fulfillment.service";
 import FulfillmentQueueClient from "./FulfillmentQueueClient";
+import QueueTabs from "./queue-tabs";
+import { parseQueue } from "./queue-filter";
 
 export default async function AdminShopFulfillmentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; item?: string; q?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    item?: string;
+    q?: string;
+    queue?: string;
+  }>;
 }) {
   const user = await requireAdminPage();
 
   const canViewPII = hasPIIAccess(user.role);
 
-  const [orders, params] = await Promise.all([
+  const [allOrders, params] = await Promise.all([
     prisma.shopOrder.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -32,6 +41,7 @@ export default async function AdminShopFulfillmentPage({
                   addressState: true,
                   addressPostal: true,
                   addressCountry: true,
+                  phoneNumber: true,
                 }
               : {
                   addressLine1: false,
@@ -40,6 +50,7 @@ export default async function AdminShopFulfillmentPage({
                   addressState: false,
                   addressPostal: false,
                   addressCountry: false,
+                  phoneNumber: false,
                 }),
           },
         },
@@ -50,6 +61,11 @@ export default async function AdminShopFulfillmentPage({
             price: true,
             category: true,
             imageUrl: true,
+            costCents: true,
+            sourcingUrl: true,
+            sourcingNotes: true,
+            separateQueue: true,
+            regionPrices: { select: { region: true, costCents: true } },
           },
         },
         fulfilledBy: {
@@ -63,6 +79,15 @@ export default async function AdminShopFulfillmentPage({
     searchParams,
   ]);
 
+  const queue = parseQueue(params.queue);
+  const orders = allOrders.filter(
+    (o) => o.item.separateQueue === (queue === "passports"),
+  );
+  const otherPending = allOrders.filter(
+    (o) =>
+      o.status === "PENDING" &&
+      o.item.separateQueue !== (queue === "passports"),
+  ).length;
   const summary = summarizeQueue(orders);
 
   const userForOrder = async (o: (typeof orders)[number]) => {
@@ -74,6 +99,7 @@ export default async function AdminShopFulfillmentPage({
       "addressState",
       "addressPostal",
       "addressCountry",
+      "phoneNumber",
     ]);
     return {
       id: user.id,
@@ -86,41 +112,65 @@ export default async function AdminShopFulfillmentPage({
       addressState: user.addressState ?? null,
       addressPostal: user.addressPostal ?? null,
       addressCountry: user.addressCountry ?? null,
+      phoneNumber: user.phoneNumber ?? null,
     } as const;
   };
   const usersByOrder = new Map(
-    (await Promise.all(orders.map(async (o) => [o.id, await userForOrder(o)] as const))).map(
-      ([id, user]) => [id, user],
-    ),
+    (
+      await Promise.all(
+        orders.map(async (o) => [o.id, await userForOrder(o)] as const),
+      )
+    ).map(([id, user]) => [id, user]),
   );
 
+  const internalCostFor = (o: (typeof orders)[number]) => {
+    const region = regionForCountry(usersByOrder.get(o.id)?.addressCountry);
+    return resolveInternalCost(o.item, o.item.regionPrices, region);
+  };
+
   return (
-    <FulfillmentQueueClient
-      isSuperadmin={canViewPII}
-      initialFilters={{
-        status: params.status,
-        item: params.item,
-        q: params.q,
-      }}
-      summary={{
-        ...summary,
-        oldestPendingAt: summary.oldestPendingAt?.toISOString() ?? null,
-      }}
-      orders={orders.map((o) => ({
-        id: o.id,
-        quantity: o.quantity,
-        creditsSpent: o.creditsSpent,
-        status: o.status,
-        note: o.note,
-        fulfillmentNote: o.fulfillmentNote,
-        createdAt: o.createdAt.toISOString(),
-        fulfilledAt: o.fulfilledAt?.toISOString() ?? null,
-        cancelledAt: o.cancelledAt?.toISOString() ?? null,
-        user: usersByOrder.get(o.id) ?? null,
-        item: o.item,
-        fulfilledBy: o.fulfilledBy,
-        cancelledBy: o.cancelledBy,
-      }))}
-    />
+    <>
+      <QueueTabs queue={queue} otherPending={otherPending} />
+      <FulfillmentQueueClient
+        isSuperadmin={canViewPII}
+        initialFilters={{
+          status: params.status,
+          item: params.item,
+          q: params.q,
+        }}
+        summary={{
+          ...summary,
+          oldestPendingAt: summary.oldestPendingAt?.toISOString() ?? null,
+        }}
+        orders={orders.map((o) => ({
+          id: o.id,
+          quantity: o.quantity,
+          creditsSpent: o.creditsSpent,
+          status: o.status,
+          note: o.note,
+          fulfillmentNote: o.fulfillmentNote,
+          createdAt: o.createdAt.toISOString(),
+          fulfilledAt: o.fulfilledAt?.toISOString() ?? null,
+          cancelledAt: o.cancelledAt?.toISOString() ?? null,
+          internalCostCents: internalCostFor(o),
+          sourcingUrl: o.item.sourcingUrl,
+          sourcingNotes: o.item.sourcingNotes,
+          fulfillmentMethod: o.fulfillmentMethod,
+          actualCostCents: o.actualCostCents,
+          fallbackGrantCents: o.fallbackGrantCents,
+          fallbackGrantReason: o.fallbackGrantReason,
+          user: usersByOrder.get(o.id) ?? null,
+          item: {
+            id: o.item.id,
+            name: o.item.name,
+            price: o.item.price,
+            category: o.item.category,
+            imageUrl: o.item.imageUrl,
+          },
+          fulfilledBy: o.fulfilledBy,
+          cancelledBy: o.cancelledBy,
+        }))}
+      />
+    </>
   );
 }

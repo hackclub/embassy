@@ -1,0 +1,145 @@
+/* geometry mirrors the strip on passports.hackclub.com so the redirect lands on the same spot */
+.stage {
+  --unit: min(100vw / 524, 100dvh / 344);
+  --pageWidth: calc(163 * var(--unit));
+  --pageHeight: calc(var(--pageWidth) * 996 / 1416);
+  position: absolute;
+  left: calc(100% - 201 * var(--unit));
+  top: calc(100% - 108 * var(--unit));
+  perspective: 2400px;
+}
+
+@media (max-aspect-ratio: 1 / 1) {
+  .stage {
+    --unit: min((100vw - 32px) / 250, 100dvh / 520);
+    left: 50%;
+    top: 60%;
+  }
+}
+
+.strip {
+  transform-style: preserve-3d;
+  transform: rotate(-41deg);
+}
+
+.firstPage {
+  position: absolute;
+  left: calc(var(--pageWidth) * -5);
+  top: calc(var(--pageHeight) / -2);
+  width: var(--pageWidth);
+  height: var(--pageHeight);
+  animation: pageDrop 520ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+.page {
+  transform-style: preserve-3d;
+}
+
+.foldedPage {
+  position: absolute;
+  inset: 0 auto auto calc(100% - 1px);
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  animation: pageUnfold 760ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+  animation-delay: var(--unfoldDelay);
+}
+
+.face,
+.back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  overflow: hidden;
+}
+
+/* paper reverse side, seen while a page is still folded over */
+.back {
+  transform: rotateY(180deg);
+  background:
+    repeating-linear-gradient(90deg, rgba(90, 60, 170, 0.05) 0 1px, transparent 1px 7px),
+    linear-gradient(160deg, #ece6f7, #ddd3f1);
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: shadeLift 760ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+  animation-delay: var(--unfoldDelay);
+}
+
+/* the finished strip picks up the same shadow and sheen the passports site draws */
+.finish,
+.finishShadow {
+  position: absolute;
+  left: calc(var(--pageWidth) * -5);
+  top: calc(var(--pageHeight) / -2);
+  width: calc(var(--pageWidth) * 10);
+  height: var(--pageHeight);
+  pointer-events: none;
+  animation: finishIn 500ms ease-out both;
+  animation-delay: var(--finishDelay);
+}
+
+.finishShadow {
+  box-shadow:
+    0 calc(2 * var(--unit)) calc(3 * var(--unit)) #28145a2e,
+    0 calc(8 * var(--unit)) calc(18 * var(--unit)) #28145a38;
+}
+
+.finish::before,
+.finish::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.finish::before {
+  mix-blend-mode: screen;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.35), transparent 14%),
+    radial-gradient(18% 120% at 58% 35%, rgba(255, 255, 255, 0.3), transparent 70%),
+    linear-gradient(100deg, transparent 40%, rgba(255, 240, 255, 0.18) 46%, rgba(255, 255, 255, 0.32) 48%, rgba(220, 235, 255, 0.18) 50%, transparent 56%);
+}
+
+.finish::after {
+  mix-blend-mode: multiply;
+  background:
+    linear-gradient(transparent 60%, rgba(60, 30, 120, 0.22)),
+    linear-gradient(90deg, rgba(70, 50, 130, 0.3), transparent 30%, transparent 75%, rgba(70, 50, 130, 0.25));
+}
+
+@keyframes pageDrop {
+  from {
+    opacity: 0;
+    transform: translate3d(-40px, 60px, 120px) rotateX(18deg);
+  }
+}
+
+@keyframes pageUnfold {
+  from {
+    transform: rotateY(var(--foldFrom));
+  }
+  60% {
+    transform: rotateY(calc(var(--foldFrom) * -0.04));
+  }
+  to {
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes shadeLift {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes finishIn {
+  from {
+    opacity: 0;
+  }
+}

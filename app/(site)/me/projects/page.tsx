@@ -1,22 +1,17 @@
-import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import ProjectCard from "../ProjectCard";
-import NewProjectButton from "../NewProjectButton";
 import MakerTour from "../MakerTour";
-import MeTabs from "../MeTabs";
+import MeNav from "../MeNav";
+import MeHeader from "../MeHeader";
+import MeNotice from "../MeNotice";
+import Eyebrow from "../Eyebrow";
 import StreakBar from "../StreakBar";
-import {
-  toProjectCardData,
-  attachGithubMeta,
-  attachHackatimeHours,
-  attachSlackNames,
-} from "../projectData";
+import { loadProjectCards } from "../loadProjectCards";
 import MessageEnvelope from "../MessageEnvelope";
 import NewProjectCard from "../NewProjectCard";
 import ProjectGrid from "../ProjectGrid";
 import { collectAllNotices } from "../noticeModel";
 import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
-import { submissionsOpen } from "@/lib/submissions-open";
 
 export default async function ProjectsPage({
   searchParams,
@@ -34,47 +29,8 @@ export default async function ProjectsPage({
   const linkBanner =
     hackatime === "unlinked" ? undefined : hackatimeLinkBanner(hackatime);
 
-  const projects = await prisma.project.findMany({
-    where: {
-      OR: [{ userId: user.id }, { members: { some: { userId: user.id } } }],
-    },
-    orderBy: { updatedAt: "desc" },
-    include: {
-      members: {
-        include: {
-          user: { select: { name: true, displayName: true, slackId: true } },
-        },
-      },
-      hackatimeClaims: {
-        select: { userId: true, name: true },
-      },
-      submissions: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: {
-          status: true,
-          reviewReason: true,
-          hackatimeHours: true,
-          ariSendError: true,
-          creditsAwarded: true,
-          ariDecision: true,
-          unifiedError: true,
-        },
-      },
-    },
-  });
-  const projectCount = projects.length;
-
-  const cardData = projects.map((p) => toProjectCardData(p, user.id));
-  const [withGithub, withTrackedHours] = await Promise.all([
-    attachGithubMeta(cardData),
-    attachHackatimeHours(cardData, user.id),
-  ]);
-  const withSlackNames = await attachSlackNames(withTrackedHours);
-  const projectCards = withSlackNames.map((card, i) => {
-    const github = withGithub[i]?.github;
-    return github ? { ...card, github } : card;
-  });
+  const projectCards = await loadProjectCards(user.id);
+  const projectCount = projectCards.length;
 
   const noticeGroups = collectAllNotices(projectCards);
 
@@ -82,32 +38,28 @@ export default async function ProjectsPage({
     <>
       <StreakBar userId={user.id} />
 
-      <MeTabs tone="cream" />
+      <MeHeader title="Projects" subtitle="build it, log it, ship it">
+        <div className="me-primary-actions flex flex-wrap items-center gap-3">
+          <MessageEnvelope groups={noticeGroups} />
+        </div>
+      </MeHeader>
+
+      <MeNav />
 
       {linkBanner && (
-        <div
-          className={`govuk-notification-banner govuk-notification-banner--${linkBanner.variant}`}
-          role="status"
-        >
-          <p className="text-base font-bold text-govuk-black">
-            {linkBanner.title}
-          </p>
-          <p className="mt-1 text-sm text-govuk-black">{linkBanner.text}</p>
-        </div>
+        <MeNotice
+          title={linkBanner.title}
+          text={linkBanner.text}
+          alert={linkBanner.variant === "error"}
+        />
       )}
 
       {hackatime === "unlinked" && (
-        <div
-          className="mb-6 border-l-4 border-govuk-red bg-govuk-grey-1 px-4 py-3"
-          role="alert"
-        >
-          <p className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-red">
-            Hackatime unlinked
-          </p>
-          <p className="text-sm text-govuk-black">
-            Your Hackatime account has been disconnected.
-          </p>
-        </div>
+        <MeNotice
+          title="Hackatime unlinked"
+          text="your Hackatime account has been disconnected."
+          alert
+        />
       )}
 
       {process.env.NEXT_PUBLIC_MAKER_TOUR === "true" && (
@@ -119,15 +71,9 @@ export default async function ProjectsPage({
       )}
 
       <section aria-label="Your projects" className="relative mt-2">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <h2 className="font-pixel-hackers text-3xl leading-none text-govuk-black sm:text-4xl">
-            Your projects
-          </h2>
-          <div className="me-primary-actions flex flex-wrap items-center gap-3">
-            <MessageEnvelope groups={noticeGroups} />
-            <NewProjectButton />
-          </div>
-        </div>
+        <Eyebrow>
+          {projectCount} {projectCount === 1 ? "project" : "projects"}
+        </Eyebrow>
         <div>
           <ProjectGrid>
             <NewProjectCard />
@@ -136,7 +82,6 @@ export default async function ProjectsPage({
                 key={project.id}
                 project={project}
                 justCreated={created === project.id}
-                submissionsOpen={submissionsOpen()}
               />
             ))}
           </ProjectGrid>

@@ -3,7 +3,7 @@ import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { fetchWithTimeout } from "@/lib/http";
 import { fetchPinnedUrl, type FetchLike } from "@/lib/avatar";
 import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
-import { isUploadPrefix, UPLOAD_PREFIXES } from "@/lib/upload-prefixes";
+import { isUploadPrefix, uploadPrefixes } from "@/lib/upload-prefixes";
 import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
 import { splitPreferredName } from "@/lib/split-preferred-name";
 import { isPubliclyRoutableHost } from "@/lib/public-host";
@@ -128,7 +128,7 @@ const REFUSED_SCREENSHOT_EXTENSIONS = new Set([
   "mkv",
 ]);
 
-const UPLOAD_HINT = `Upload it from the project's image picker (${UPLOAD_PREFIXES.join(", ")}).`;
+const UPLOAD_HINT = `Upload it from the project's image picker (${uploadPrefixes.join(", ")}).`;
 
 export function checkScreenshotUpload(
   raw: string | null,
@@ -193,7 +193,7 @@ export function checkScreenshotUpload(
   if (decoded.length !== 3 || !isUploadPrefix(decoded[0])) {
     return {
       ok: false,
-      error: `Screenshot must be an Embassy upload (${UPLOAD_PREFIXES.join("/")}/<user>/<file>), got "${trimmed}". ${UPLOAD_HINT}`,
+      error: `Screenshot must be an Embassy upload (${uploadPrefixes.join("/")}/<user>/<file>), got "${trimmed}". ${UPLOAD_HINT}`,
     };
   }
   const filename = decoded[2]!;

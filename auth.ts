@@ -11,6 +11,7 @@ import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
 import { encryptIfPlaintext, encryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
+import { resolveHcaBaseScopes, resolveHcaExtendedScopes } from "@/lib/hca-scopes";
 import {
   enqueueChannelInvite,
   sendChannelInviteNow,
@@ -164,17 +165,12 @@ function EmbassyPrismaAdapter(): Adapter {
 const prismaAdapter = EmbassyPrismaAdapter();
 const authLogger = createLogger({ component: "auth" });
 
-const HCA_DEFAULT_SCOPES =
-  "openid profile email name slack_id verification_status phone birthdate address";
+export function hcaScopes(): string {
+  return resolveHcaBaseScopes(process.env.AUTH_HCA_SCOPES);
+}
 
-function hcaScopes(): string {
-  const raw = (process.env.AUTH_HCA_SCOPES ?? "").trim();
-  if (!raw) return HCA_DEFAULT_SCOPES;
-  // openid is required, so keep it even if a deployment omits it.
-  const parts = raw.split(/\s+/).filter(Boolean);
-  const deduped = [...new Set(parts)];
-  if (!deduped.includes("openid")) deduped.unshift("openid");
-  return deduped.join(" ");
+export function hcaExtendedScopes(): string {
+  return resolveHcaExtendedScopes(process.env.AUTH_HCA_SCOPES);
 }
 
 const providers: [OIDCConfig<Record<string, unknown>>] = [
@@ -247,6 +243,8 @@ const providers: [OIDCConfig<Record<string, unknown>>] = [
           str(address?.postal_code) ?? str(primaryAddress?.postal_code) ?? null,
         addressCountry:
           str(address?.country) ?? str(primaryAddress?.country) ?? null,
+        phoneNumber:
+          str(p.phone_number) ?? str(identity?.phone_number) ?? str(identity?.phone) ?? null,
         verificationStatus:
           str(p.verification_status) ?? str(identity?.verification_status) ?? null,
         yswsEligible:
@@ -343,6 +341,7 @@ const authResult = NextAuth({
         addressState?: string | null;
         addressPostal?: string | null;
         addressCountry?: string | null;
+        phoneNumber?: string | null;
         verificationStatus?: string | null;
         yswsEligible?: boolean | null;
       };
@@ -364,6 +363,7 @@ const authResult = NextAuth({
           addressState: await encryptIfPlaintext(extra.addressState),
           addressPostal: await encryptIfPlaintext(extra.addressPostal),
           addressCountry: await encryptIfPlaintext(extra.addressCountry),
+          phoneNumber: await encryptIfPlaintext(extra.phoneNumber),
           verificationStatus: extra.verificationStatus ?? null,
           yswsEligible: extra.yswsEligible ?? null,
         },
@@ -388,6 +388,7 @@ const authResult = NextAuth({
         addressState?: string | null;
         addressPostal?: string | null;
         addressCountry?: string | null;
+        phoneNumber?: string | null;
         verificationStatus?: string | null;
         yswsEligible?: boolean | null;
       };
@@ -412,6 +413,8 @@ const authResult = NextAuth({
         data.addressPostal = await encryptIfPlaintext(extra.addressPostal);
       if (extra.addressCountry !== undefined)
         data.addressCountry = await encryptIfPlaintext(extra.addressCountry);
+      if (extra.phoneNumber !== undefined)
+        data.phoneNumber = await encryptIfPlaintext(extra.phoneNumber);
       if (extra.verificationStatus !== undefined)
         data.verificationStatus = extra.verificationStatus;
       if (extra.yswsEligible !== undefined) data.yswsEligible = extra.yswsEligible;
@@ -597,6 +600,10 @@ const authResult = NextAuth({
         take("addressState", address?.region ?? primaryAddress?.state);
         take("addressPostal", address?.postal_code ?? primaryAddress?.postal_code);
         take("addressCountry", address?.country ?? primaryAddress?.country);
+        take(
+          "phoneNumber",
+          p.phone_number ?? identity?.phone_number ?? identity?.phone,
+        );
         const yswsEligible =
           typeof p.ysws_eligible === "boolean"
             ? p.ysws_eligible

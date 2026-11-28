@@ -1,8 +1,9 @@
-import { CREDITS_PER_HOUR } from "@/lib/constants";
+import { CREDITS_PER_HOUR, zineCreditsPerHour } from "@/lib/constants";
 import { hcbOrgSlug, hcbOrgUrl } from "@/lib/hcb";
 import {
   budgetRates,
   savingsPerHourCents,
+  zinePayoutPerHourCents,
   weeklyFlow,
   type BudgetCategoryName,
   type BudgetSummary,
@@ -33,6 +34,8 @@ function snakeSummary(summary: BudgetSummary) {
     projected_savings_cents: summary.projectedSavingsCents,
     payout_used_ratio: summary.payoutUsedRatio,
     external_used_ratio: summary.externalUsedRatio,
+    zine_hours: summary.zineHours,
+    zine_extra_cents: summary.zineExtraCents,
   };
 }
 
@@ -40,7 +43,7 @@ function snakeSummary(summary: BudgetSummary) {
 export async function loadBudgetFeed() {
   const overview = await loadBudgetOverview();
   const { state, database, summary } = overview;
-  const stampOverview = await loadStampOverview(database.hours);
+  const stampOverview = await loadStampOverview(database.hours, database.zineHours);
 
   const slug = hcbOrgSlug();
   const fromUnified = state?.airtableHours != null;
@@ -74,6 +77,8 @@ export async function loadBudgetFeed() {
       income_per_hour_cents: budgetRates.incomePerHourCents,
       external_per_hour_cents: budgetRates.externalPerHourCents,
       savings_per_hour_cents: savingsPerHourCents,
+      zine_credits_per_hour: zineCreditsPerHour,
+      zine_payout_per_hour_cents: zinePayoutPerHourCents,
     },
     shipped: database,
     hours: {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { creditsForHours } from "./helpers";
+import { zinePayoutPerHourCents } from "./budget";
 import { CREDITS_PER_HOUR, MAX_CREDIT_ADJUSTMENT, MAX_REVIEWABLE_HOURS } from "./constants";
 
 describe("creditsForHours", () => {
@@ -63,5 +64,30 @@ describe("creditsForHours", () => {
 
   test("a manual adjustment can still exceed what a webhook award can", () => {
     expect(MAX_CREDIT_ADJUSTMENT).toBeGreaterThan(creditsForHours(MAX_REVIEWABLE_HOURS));
+  });
+});
+
+describe("creditsForHours with a zine", () => {
+  test("pays 11 stamps per hour, rounded down", () => {
+    expect(creditsForHours(1, { hasZine: true })).toBe(11);
+    expect(creditsForHours(12.5, { hasZine: true })).toBe(137);
+    expect(creditsForHours(0.09, { hasZine: true })).toBe(0);
+  });
+
+  test("keeps the no-zine rate when asked explicitly", () => {
+    expect(creditsForHours(2, { hasZine: false })).toBe(creditsForHours(2));
+  });
+
+  test("keeps every guard", () => {
+    expect(creditsForHours(null, { hasZine: true })).toBe(0);
+    expect(creditsForHours(-1, { hasZine: true })).toBe(0);
+    expect(creditsForHours(Number.NaN, { hasZine: true })).toBe(0);
+    expect(creditsForHours(MAX_REVIEWABLE_HOURS + 0.01, { hasZine: true })).toBe(0);
+    expect(creditsForHours(MAX_REVIEWABLE_HOURS, { hasZine: true })).toBe(MAX_REVIEWABLE_HOURS * 11);
+  });
+
+  test("never pays above five dollars an hour", () => {
+    expect(zinePayoutPerHourCents).toBe(495);
+    expect(zinePayoutPerHourCents).toBeLessThanOrEqual(500);
   });
 });

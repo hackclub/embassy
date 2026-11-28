@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { ShopOrderStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
+import { toRegionRows } from "@/lib/shop-region-input";
 import { iso, page, pageArgs, toolResult } from "../shared";
 
 const pageFields = {
@@ -14,7 +15,7 @@ export function registerShopReadTools(server: McpServer): void {
   server.registerTool(
     "list_shop_items",
     {
-      description: "List shop items with price, stock, visibility and order counts.",
+      description: "List shop items with price, regional price overrides, stock, visibility and order counts.",
       inputSchema: z.object({
         active: z.boolean().optional(),
         ...pageFields,
@@ -42,6 +43,7 @@ export function registerShopReadTools(server: McpServer): void {
             maxPerUser: true,
             isActive: true,
             isPinned: true,
+            regionPrices: { select: { region: true, price: true, hidden: true } },
             createdAt: true,
             updatedAt: true,
             _count: { select: { shopOrders: true } },
@@ -50,8 +52,9 @@ export function registerShopReadTools(server: McpServer): void {
         prisma.shopItem.count({ where }),
       ]);
 
-      const items = rows.map((row) => ({
+      const items = rows.map(({ regionPrices, ...row }) => ({
         ...row,
+        regionalPrices: toRegionRows(regionPrices),
         createdAt: iso(row.createdAt),
         updatedAt: iso(row.updatedAt),
       }));

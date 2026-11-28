@@ -19,7 +19,7 @@ export const guides: Guide[] = [
 		description: 'Pick an idea you will not get bored of, set up a repo, and log the hours.',
 		minutes: 6,
 		order: 1,
-		credit: 'Topics from the Horizons guides and the Embassyt review gates.'
+		credit: 'Topics from the Horizons guides and the Embassy review gates.'
 	},
 	{
 		slug: 'git-and-github',
@@ -85,7 +85,7 @@ export const guides: Guide[] = [
 			'The Embassy review, the things that get projects rejected, and how shipping works.',
 		minutes: 8,
 		order: 9,
-		credit: 'Topics from the Horizons shipping guide, rewritten for Embassyt.'
+		credit: 'Topics from the Horizons shipping guide, rewritten for Embassy.'
 	},
 	{
 		slug: 'more-resources',
@@ -112,4 +112,29 @@ export function readGuideBody(slug: string): string | null {
 	} catch {
 		return null;
 	}
+}
+
+export type GuideHeading = { id: string; text: string };
+
+export function headingId(text: string): string {
+	return text
+		.toLowerCase()
+		.replace(/[`*_]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+}
+
+// only level-two headings, skipping anything inside fenced code
+export function guideHeadings(markdown: string): GuideHeading[] {
+	const headings: GuideHeading[] = [];
+	let inFence = false;
+	for (const line of markdown.split('\n')) {
+		if (line.trimStart().startsWith('```')) inFence = !inFence;
+		if (inFence) continue;
+		const match = /^##\s+(.+?)\s*#*\s*$/.exec(line);
+		if (!match?.[1]) continue;
+		const text = match[1].replace(/[`*_]/g, '');
+		headings.push({ id: headingId(text), text });
+	}
+	return headings;
 }

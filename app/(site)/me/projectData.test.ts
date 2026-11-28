@@ -26,7 +26,7 @@ mock.module("@/lib/hackatime", () => ({
   }),
   readTrackedTime: async (_token: string, names: string[]) => ({
     kind: "ok" as const,
-    seconds: new Map(names.map((n) => [n, secondsByName.get(n) ?? 0])),
+    seconds: new Map(names.map((name) => [name, secondsByName.get(name) ?? 0])),
     missing: [],
     archived: [],
   }),
@@ -43,6 +43,7 @@ function row(overrides: Partial<ProjectRow> = {}): ProjectRow {
     hackatimeProjects: ["kyoumi"],
     aiDeclaration: null,
     thumbnailUrl: null,
+    zineUrl: null,
     track: "software",
     unclaimedSeconds: 0,
     submissions: [],
@@ -52,9 +53,7 @@ function row(overrides: Partial<ProjectRow> = {}): ProjectRow {
 
 describe("card hours before the Hackatime sync", () => {
   test("unsubmitted projects wait for the live read", () => {
-    const data = toProjectCardData(
-      row(),
-    );
+    const data = toProjectCardData(row());
     expect(data.hackatimeHours).toBeNull();
   });
 
@@ -174,7 +173,7 @@ describe("team tracked hours", () => {
 
   const claimsRow = (claims: { userId: string; name: string }[]) => ({
     hackatimeClaims: claims,
-    members: [...new Set(claims.map((c) => c.userId))].map(memberRow),
+    members: [...new Set(claims.map((claim) => claim.userId))].map(memberRow),
   });
 
   test("each member's hours are read from their own linked projects", async () => {

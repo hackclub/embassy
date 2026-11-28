@@ -75,6 +75,8 @@ const overview = {
   ],
   summary: {
     shippedHours: 40,
+    zineHours: 4,
+    zineExtraCents: 180,
     expectedIncomeCents: 340_00,
     payoutBudgetCents: 180_00,
     externalBudgetCents: 20_00,
@@ -96,19 +98,21 @@ const overview = {
     payoutUsedRatio: 20 / 180,
     externalUsedRatio: 0,
   },
-  database: { hours: 30, submissions: 6 },
+  database: { hours: 30, submissions: 6, zineHours: 4, zineSubmissions: 1 },
   walletCredits: 12,
   walletHolders: 3,
 };
 
 const stampHours: number[] = [];
+const stampZineHours: number[] = [];
 const realBudget = await import("@/lib/services/budget.service");
 mock.module("@/lib/services/budget.service", () => ({ ...realBudget, loadBudgetOverview: async () => overview }));
 const realStamps = await import("@/lib/services/budgetStamps.service");
 mock.module("@/lib/services/budgetStamps.service", () => ({
   ...realStamps,
-  loadStampOverview: async (hours: number) => {
+  loadStampOverview: async (hours: number, zineHours = 0) => {
     stampHours.push(hours);
+    stampZineHours.push(zineHours);
     return { stamps: { issued: 1 }, people: { participants: 2 }, shop: { items: [] } };
   },
 }));
@@ -143,9 +147,13 @@ describe("loadBudgetFeed", () => {
       income_per_hour_cents: 850,
       external_per_hour_cents: 50,
       savings_per_hour_cents: 350,
+      zine_credits_per_hour: 11,
+      zine_payout_per_hour_cents: 495,
     });
     expect(feed.hours).toMatchObject({ source: "unified", hours: 40, projects: 8, airtable_hours: 40 });
-    expect(feed.shipped).toEqual({ hours: 30, submissions: 6 });
+    expect(feed.shipped).toEqual({ hours: 30, submissions: 6, zineHours: 4, zineSubmissions: 1 });
+    expect(feed.summary).toMatchObject({ zine_hours: 4, zine_extra_cents: 180 });
+    expect(stampZineHours.at(-1)).toBe(4);
     expect(feed.summary.payout_budget_cents).toBe(180_00);
     expect(stampHours.at(-1)).toBe(30);
   });

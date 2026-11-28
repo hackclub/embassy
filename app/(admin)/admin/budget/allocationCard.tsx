@@ -127,7 +127,11 @@ export default function AllocationCard({
             { label: "waiting in fulfillment", cents: summary.fulfillmentPendingCents, fill: "bg-sky-300" },
             { label: "unspent stamps", cents: summary.walletCents, fill: "bg-cyan-700" },
           ]}
-          note="of the payout budget is paid or owed"
+          note={
+            summary.zineHours > 0
+              ? `of the payout budget is paid or owed. zine bonus: ${summary.zineHours.toFixed(1)}h at the higher rate, ${formatCents(summary.zineExtraCents)} extra`
+              : "of the payout budget is paid or owed"
+          }
         />
         <Row
           label="External expenses"

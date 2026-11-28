@@ -4,6 +4,12 @@ import { auth } from "@/auth";
 import { isAuthBypassEnabled } from "@/lib/bypass";
 import { contentSecurityPolicy } from "@/lib/security-headers";
 import { imagePublicBase } from "@/lib/r2-public-url";
+import {
+  canBypassMaintenance,
+  isMaintenanceOn,
+  isOpenDuringMaintenance,
+  maintenancePath,
+} from "@/lib/maintenance";
 const publicPaths = [
   "/api/auth",
   "/api/logout",
@@ -73,7 +79,21 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  if (!isPublicPath(pathname) && !isAuthBypassEnabled()) {
+  const blockedByMaintenance =
+    isMaintenanceOn() &&
+    !isOpenDuringMaintenance(pathname) &&
+    !canBypassMaintenance((await auth())?.user?.email);
+
+  if (blockedByMaintenance) {
+    response = pathname.startsWith("/api/")
+      ? NextResponse.json(
+          { error: "down_for_migration" },
+          { status: 503, headers: { "Retry-After": "300" } },
+        )
+      : NextResponse.rewrite(new URL(maintenancePath, request.url), {
+          request: { headers: requestHeaders },
+        });
+  } else if (!isPublicPath(pathname) && !isAuthBypassEnabled()) {
     const session = await auth();
     if (!session?.user) {
       const signInUrl = new URL("/auth/signin", request.url);

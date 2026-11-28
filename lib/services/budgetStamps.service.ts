@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { superadminEmailList } from "@/lib/superadmins";
-import { creditsToCents } from "@/lib/budget";
+import { orderValueCents } from "@/lib/budget";
 import { lowStock, summarizeStamps } from "@/lib/stampStats";
 
 const topItemCount = 6;
@@ -14,7 +14,7 @@ export function participantWhere() {
   };
 }
 
-export async function loadStampOverview(shippedHours: number) {
+export async function loadStampOverview(shippedHours: number, zineHours = 0) {
   const exclusions = await prisma.budgetOrderExclusion.findMany({ select: { shopOrderId: true } });
   const excludedIds = exclusions.map((row) => row.shopOrderId);
   const participant = participantWhere();
@@ -59,7 +59,7 @@ export async function loadStampOverview(shippedHours: number) {
         take: topItemCount,
       }),
       prisma.shopItem.findMany({
-        select: { id: true, name: true, price: true, stock: true, isActive: true, grantAmountCents: true },
+        select: { id: true, name: true, price: true, stock: true, isActive: true, grantAmountCents: true, costCents: true },
       }),
     ]);
 
@@ -77,6 +77,7 @@ export async function loadStampOverview(shippedHours: number) {
     spentOnRemovedOrders: -removedOrderFlow.reduce((sum, row) => sum + (row._sum.amount ?? 0), 0),
     walletTotal,
     shippedHours,
+    zineHours,
   });
 
   const itemById = new Map(items.map((item) => [item.id, item]));
@@ -90,8 +91,12 @@ export async function loadStampOverview(shippedHours: number) {
       orders: row._count._all,
       units,
       stampsSpent,
-      valueCents:
-        item?.grantAmountCents && item.grantAmountCents > 0 ? item.grantAmountCents * units : creditsToCents(stampsSpent),
+      valueCents: orderValueCents({
+        creditsSpent: stampsSpent,
+        quantity: units,
+        grantAmountCents: item?.grantAmountCents ?? null,
+        itemCostCents: item?.costCents ?? null,
+      }),
     };
   });
 

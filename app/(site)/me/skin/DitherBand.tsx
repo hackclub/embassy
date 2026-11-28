@@ -40,6 +40,7 @@ export default function DitherBand({
   return (
     <div
       aria-hidden="true"
+      className="dark:[filter:invert(1)_hue-rotate(180deg)]"
       style={{
         height: `${h}px`,
         backgroundImage: url,

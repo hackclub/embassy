@@ -7,7 +7,7 @@ function initials(name: string): string {
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
+    .map((word) => word[0]?.toUpperCase())
     .join("");
 }
 
@@ -30,7 +30,7 @@ export default function LeaderboardAvatar({
         height={40}
         decoding="async"
         onError={() => setFailed(true)}
-        className="h-10 w-10 shrink-0 rounded-full bg-govuk-grey-1 object-cover"
+        className="h-10 w-10 shrink-0 rounded-full bg-black/[0.06] dark:bg-white/10 object-cover"
       />
     );
   }
@@ -38,7 +38,7 @@ export default function LeaderboardAvatar({
   return (
     <span
       aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-govuk-grey-1 font-inconsolata text-xs font-bold text-govuk-black"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/10 text-xs font-medium text-govuk-black dark:text-white"
     >
       {initials(name)}
     </span>

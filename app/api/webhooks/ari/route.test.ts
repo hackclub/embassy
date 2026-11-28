@@ -182,3 +182,23 @@ describe("reviewerJustification", () => {
     expect(stored.ariAdditionalJustification).toBe("no Lapse used");
   });
 });
+
+describe("the zine bonus on approval", () => {
+  const branch = source.slice(source.indexOf('case "review.approved"'), source.indexOf('case "review.changes"'));
+  const settleSource = readFileSync(join(ROUTE_DIR, "..", "..", "..", "..", "scripts", "settle-approved.ts"), "utf8");
+
+  it("reads the zine inside the transaction and prices the credits with it", () => {
+    expect(branch).toContain("projectHasZine(tx, submission.projectId)");
+    expect(branch).toContain("creditsForHours(creditedHours, { hasZine: zineBonus })");
+  });
+
+  it("snapshots the rate on the same update that records the credits", () => {
+    expect(branch).toContain("creditsAwarded: credits, zineBonus: zineBonus && credits > 0");
+  });
+
+  it("keeps the settle script on the same rule", () => {
+    expect(settleSource).toContain("projectHasZine(tx, submission.projectId)");
+    expect(settleSource).toContain("creditsForHours(creditedHours, { hasZine: zineBonus })");
+    expect(settleSource).toContain("zineBonus: zineBonus && credits > 0");
+  });
+});

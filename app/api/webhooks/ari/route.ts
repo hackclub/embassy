@@ -19,6 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { addCredits } from "@/lib/services/credits.service";
 import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
+import { projectHasZine } from "@/lib/zine";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
 import { isAwaitingReview } from "@/lib/submission-status";
@@ -305,7 +306,8 @@ async function applyEvent(
         const creditedHours = approvedHours ?? recordedHours;
         const overCreditCeiling =
           Number.isFinite(creditedHours) && creditedHours > MAX_REVIEWABLE_HOURS;
-        const credits = creditsForHours(creditedHours);
+        const zineBonus = await projectHasZine(tx, submission.projectId);
+        const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
         if (overCreditCeiling) {
           ariWebhookLog.warn(
             { ...delivered, submissionId: submission.id, creditedHours, ceiling: MAX_REVIEWABLE_HOURS },
@@ -334,7 +336,7 @@ async function applyEvent(
 
         await tx.submission.update({ where: { id: submission.id }, data: {
           ...sync, ...reviewerJustification(review),
-          status: "ACCEPTED", creditsAwarded: credits,
+          status: "ACCEPTED", creditsAwarded: credits, zineBonus: zineBonus && credits > 0,
           reviewedById: null, reviewedAt: new Date(),
           reviewReason,
           ariApprovedHours: approvedHours ?? null,
@@ -355,6 +357,7 @@ async function applyEvent(
           afterValue: {
             ...delivered,
             creditsAwarded: credits,
+            zineBonus: zineBonus && credits > 0,
             technicalFeaturesCaptured: Boolean(
               review.justification?.technical_features?.trim(),
             ),

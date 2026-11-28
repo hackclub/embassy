@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { Metal } from "./cardFinish";
 
-const FOCUSABLE = [
+const focusableSelector = [
   "a[href]",
   "button:not([disabled])",
   "input:not([disabled]):not([type='hidden'])",
@@ -18,6 +19,7 @@ export default function TicketDialog({
   onClose,
   children,
   className,
+  finish,
 }: {
   variant: "project" | "paper";
   title?: React.ReactNode;
@@ -25,6 +27,7 @@ export default function TicketDialog({
   onClose: () => void;
   children: React.ReactNode;
   className?: string;
+  finish?: Metal;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -37,8 +40,8 @@ export default function TicketDialog({
     if (!panel) return;
 
     const focusables = (): HTMLElement[] =>
-      Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-        (el) => el.offsetParent !== null || el === document.activeElement,
+      Array.from(panel.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+        (element) => element.offsetParent !== null || element === document.activeElement,
       );
     const opener = document.activeElement as HTMLElement | null;
 
@@ -98,12 +101,25 @@ export default function TicketDialog({
       aria-modal="true"
       aria-label={label}
       tabIndex={-1}
-      onClick={(e) => e.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+      style={
+        finish
+          ? ({
+              "--plate-light": finish.light,
+              "--plate-dark": finish.dark,
+            } as React.CSSProperties)
+          : undefined
+      }
     >
       {title && (
         <div className="gl-head">
           <h2 className="gl-title">{title}</h2>
-          <button type="button" onClick={onClose} className="gl-close" aria-label="Close">
+          <button
+            type="button"
+            onClick={onClose}
+            className="gl-close"
+            aria-label="Close"
+          >
             ×
           </button>
         </div>

@@ -71,6 +71,27 @@ function readPreferenceSnapshot(): ThemePreference {
   return readPreference(storedTheme());
 }
 
+export function setThemePreference(next: ThemePreference): boolean {
+  let saved = true;
+  try {
+    if (next === "system") window.localStorage.removeItem(THEME_STORAGE_KEY);
+    else window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch {
+    saved = false;
+  }
+  applyTheme(resolveTheme(storedTheme(), prefersDark()));
+  notifyPreference();
+  return saved;
+}
+
+export function useThemePreference(): ThemePreference {
+  return useSyncExternalStore(
+    subscribePreference,
+    readPreferenceSnapshot,
+    () => "system" as const,
+  );
+}
+
 function SunIcon() {
   return (
     <svg
@@ -121,11 +142,7 @@ function MoonIcon() {
 export default function ThemeToggle() {
   const [announcement, setAnnouncement] = useState("");
 
-  const preference = useSyncExternalStore(
-    subscribePreference,
-    readPreferenceSnapshot,
-    () => "system" as const,
-  );
+  const preference = useThemePreference();
 
   useEffect(() => {
     const media = window.matchMedia(DARK_MEDIA_QUERY);
@@ -141,15 +158,7 @@ export default function ThemeToggle() {
     const current = readPreference(storedTheme());
     const next: ThemePreference =
       current === "system" ? "light" : current === "light" ? "dark" : "system";
-    try {
-      if (next === "system") window.localStorage.removeItem(THEME_STORAGE_KEY);
-      else window.localStorage.setItem(THEME_STORAGE_KEY, next);
-      setAnnouncement("");
-    } catch {
-      setAnnouncement(STORE_WRITE_FAILED);
-    }
-    applyTheme(resolveTheme(storedTheme(), prefersDark()));
-    notifyPreference();
+    setAnnouncement(setThemePreference(next) ? "" : STORE_WRITE_FAILED);
   }, []);
 
   const label =

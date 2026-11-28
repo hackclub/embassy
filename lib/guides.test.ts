@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { findGuide, guides, readGuideBody } from './guides';
+import { findGuide, guideHeadings, guides, readGuideBody } from './guides';
 
 const guideDir = join(process.cwd(), 'content', 'guides');
 const files = readdirSync(guideDir).filter((file) => file.endsWith('.md'));
@@ -33,6 +33,33 @@ describe('guides', () => {
 		expect(readGuideBody('does-not-exist')).toBeNull();
 		expect(readGuideBody('../package')).toBeNull();
 		expect(readGuideBody('.hidden')).toBeNull();
+	});
+
+	it('builds heading anchors from level-two headings outside code', () => {
+		const markdown = [
+			'## Pick an *idea*',
+			'text',
+			'```sh',
+			'## not a heading',
+			'```',
+			'### too deep',
+			'## Push to `main` ##'
+		].join('\n');
+		expect(guideHeadings(markdown)).toEqual([
+			{ id: 'pick-an-idea', text: 'Pick an idea' },
+			{ id: 'push-to-main', text: 'Push to main' }
+		]);
+	});
+
+	it('gives every real guide heading a unique anchor', () => {
+		for (const guide of guides) {
+			const ids = guideHeadings(readGuideBody(guide.slug) ?? '').map((heading) => heading.id);
+			expect(new Set(ids).size, guide.slug).toBe(ids.length);
+			expect(
+				ids.every((anchorId) => anchorId.length > 0),
+				guide.slug
+			).toBe(true);
+		}
 	});
 
 	it('finds guides by slug', () => {

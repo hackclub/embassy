@@ -22,6 +22,7 @@
     "budget:sync": "bun scripts/budgetSync.ts",
     "retention": "bun scripts/run-retention.ts",
     "seed": "bun prisma/seed.ts",
+    "seed:showcase": "bun scripts/seed-showcase-dummy.ts",
     "set-superadmin": "bun set-superadmin.ts"
   },
   "dependencies": {

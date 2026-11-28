@@ -98,6 +98,8 @@ describe("set_shop_item_pinned", () => {
       id: "item-1",
       name: "Sticker",
       isPinned: true,
+      before: { isPinned: false },
+      after: { isPinned: true },
     });
     expect(updateManyItems).toHaveBeenCalledWith({
       where: { id: "item-1", isPinned: false },
@@ -135,6 +137,8 @@ describe("set_shop_item_pinned", () => {
       id: "item-1",
       name: "Sticker",
       isPinned: true,
+      before: { isPinned: true },
+      after: { isPinned: true },
     });
     expect(updateManyItems).not.toHaveBeenCalled();
     expect(auditLog).not.toHaveBeenCalled();

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { auditLog } from '@/lib/audit';
 import { creditsForHours } from '@/lib/helpers';
+import { projectHasZine } from '@/lib/zine';
 import {
 	acceptedReason,
 	formatHours,
@@ -29,10 +30,11 @@ class DecisionConflict extends Error {}
 
 type ReviewRows = {
 	lead: { id: string; userId: string };
+	projectId: string | null;
 	teammates: readonly { id: string; userId: string }[];
 };
 
-type PaidRow = { id: string; approvedHours: number; credits: number };
+type PaidRow = { id: string; approvedHours: number; credits: number; zineBonus: boolean };
 
 async function lockTeam(tx: Parameters<typeof lockSubmissionUser>[0], rows: ReviewRows) {
 	const userIds = [...new Set([rows.lead.userId, ...rows.teammates.map((row) => row.userId)])];
@@ -74,6 +76,7 @@ async function approve(
 		async (tx) => {
 			await lockTeam(tx, rows);
 			const paid: PaidRow[] = [];
+			const hasZine = await projectHasZine(tx, rows.projectId);
 			for (const { id } of [rows.lead, ...rows.teammates]) {
 				const isLead = id === rows.lead.id;
 				const row = await tx.submission.findUnique({ where: { id } });
@@ -84,12 +87,13 @@ async function approve(
 				await assertSubmissionCanBeAwarded(tx, row);
 
 				const approvedHours = isLead ? decision.approvedHours : (decision.teammateHours[id] ?? 0);
-				const credits = creditsForHours(approvedHours);
+				const credits = creditsForHours(approvedHours, { hasZine });
 				await tx.submission.update({
 					where: { id },
 					data: {
 						status: 'ACCEPTED',
 						creditsAwarded: credits,
+						zineBonus: hasZine && credits > 0,
 						reviewedById: actorId,
 						reviewedAt: new Date(),
 						reviewReason: acceptedReason({
@@ -119,7 +123,7 @@ async function approve(
 						tx
 					);
 				}
-				paid.push({ id, approvedHours, credits });
+				paid.push({ id, approvedHours, credits, zineBonus: hasZine && credits > 0 });
 			}
 			return paid;
 		},
@@ -163,6 +167,7 @@ export async function decideJournalReview(
 			status: true,
 			creditsAwarded: true,
 			journalHours: true,
+			projectId: true,
 			project: { select: { title: true, flaggedAt: true } },
 			teammates: { where: { status: 'SUBMITTED' }, select: { id: true, userId: true } }
 		}
@@ -181,7 +186,11 @@ export async function decideJournalReview(
 	});
 	if (!parsed.ok) return parsed;
 	const decision = parsed.decision;
-	const rows: ReviewRows = { lead: submission, teammates: submission.teammates };
+	const rows: ReviewRows = {
+		lead: submission,
+		projectId: submission.projectId,
+		teammates: submission.teammates
+	};
 	const title = submission.project?.title ?? submission.title;
 
 	let paid: PaidRow[] = [];
@@ -237,6 +246,7 @@ export async function decideJournalReview(
 				source: 'journalReview',
 				approvedHours: row.approvedHours,
 				creditsAwarded: row.credits,
+				zineBonus: row.zineBonus,
 				...(isLead
 					? { claimedHours: submission.journalHours, deflationReason: decision.deflationReason }
 					: { teamLeadSubmissionId: submission.id })

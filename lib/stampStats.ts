@@ -1,4 +1,4 @@
-import { CREDITS_PER_HOUR } from "@/lib/constants";
+import { CREDITS_PER_HOUR, zineCreditsPerHour } from "@/lib/constants";
 import { creditsToCents } from "@/lib/budget";
 
 export type StampLedgerInput = {
@@ -10,6 +10,7 @@ export type StampLedgerInput = {
   spentOnRemovedOrders: number;
   walletTotal: number;
   shippedHours: number;
+  zineHours?: number;
 };
 
 export type StampSummary = {
@@ -37,7 +38,11 @@ export function summarizeStamps(input: StampLedgerInput): StampSummary {
   const spentOnShop = Math.max(0, input.spentOnShop - input.spentOnRemovedOrders);
   const spentNet = Math.max(0, rawSpent - input.spentOnRemovedOrders);
   const ledgerBalance = input.earned + input.adjusted - rawSpent;
-  const expectedFromHours = Math.round(Math.max(0, input.shippedHours) * CREDITS_PER_HOUR);
+  const shippedHours = Math.max(0, input.shippedHours);
+  const zineHours = Math.min(shippedHours, Math.max(0, input.zineHours ?? 0));
+  const expectedFromHours = Math.round(
+    (shippedHours - zineHours) * CREDITS_PER_HOUR + zineHours * zineCreditsPerHour,
+  );
   return {
     issued,
     earned: input.earned,

@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { auditLog } from "@/lib/audit";
 import { hasRole } from "@/lib/org";
 import logger from "@/lib/logger";
+import { isHttpsUrl, maxCostCents } from "@/lib/shop-cost";
+import { regionalPricesSchema } from "@/lib/shop-region-input";
 import type { Role } from "@/generated/prisma/client";
 
 export type ShopAdminActor = { id: string; role: Role };
@@ -75,7 +77,29 @@ export const shopItemFields = {
       .nullable()
       .optional(),
   ),
+  costCents: z
+    .int("Cost must be a whole number of cents")
+    .min(0, "Cost can't be negative")
+    .max(maxCostCents, "Cost is unreasonably large")
+    .nullable()
+    .optional(),
+  sourcingUrl: z
+    .string()
+    .trim()
+    .max(2000, "Sourcing link is too long")
+    .refine((value) => value === "" || isHttpsUrl(value), "Sourcing link must start with https://")
+    .nullable()
+    .optional(),
+  sourcingNotes: z
+    .string()
+    .trim()
+    .max(1000, "Sourcing notes are too long")
+    .nullable()
+    .optional(),
+  separateQueue: z.boolean().optional(),
   isActive: z.coerce.boolean().optional(),
+  isPinned: z.coerce.boolean().optional(),
+  regionalPrices: regionalPricesSchema.optional(),
 };
 
 function toGrantAmountCents(dollars: number | null): number | null {
@@ -128,7 +152,12 @@ function itemData(input: z.output<typeof shopItemCreateSchema>) {
     stock: input.stock ?? null,
     maxPerUser: input.maxPerUser ?? -1,
     grantAmountCents: toGrantAmountCents(input.grantAmountDollars ?? null),
+    costCents: input.costCents ?? null,
+    sourcingUrl: input.sourcingUrl || null,
+    sourcingNotes: input.sourcingNotes || null,
+    separateQueue: input.separateQueue ?? false,
     isActive: input.isActive ?? true,
+    isPinned: input.isPinned ?? false,
   };
 }
 
@@ -142,7 +171,14 @@ export async function createShopItem(
     throw new ShopAdminError("invalid", describeIssues(parsed.error.issues));
 
   const data = itemData(parsed.data);
-  const item = await prisma.shopItem.create({ data });
+  const regionalPrices = parsed.data.regionalPrices ?? [];
+  const item = await prisma.shopItem.create({
+    data: {
+      ...data,
+      ...(regionalPrices.length > 0 ? { regionPrices: { create: regionalPrices } } : {}),
+    },
+    include: { regionPrices: true },
+  });
 
   await auditLog({
     entityType: "ShopItem",
@@ -150,7 +186,7 @@ export async function createShopItem(
     action: "SHOP_ITEM_CREATED",
     actor: actor.id,
     actorType: "ADMIN",
-    afterValue: data,
+    afterValue: { ...data, regionalPrices },
     description: `Created shop item "${data.name}" (${data.price} credits)`,
   });
 
@@ -167,7 +203,10 @@ export async function updateShopItem(
   if (!parsed.success)
     throw new ShopAdminError("invalid", describeIssues(parsed.error.issues));
 
-  const existing = await prisma.shopItem.findUnique({ where: { id: itemId } });
+  const existing = await prisma.shopItem.findUnique({
+    where: { id: itemId },
+    include: { regionPrices: true },
+  });
   if (!existing)
     throw new ShopAdminError("not_found", "That item no longer exists.");
 
@@ -187,10 +226,33 @@ export async function updateShopItem(
     ...(patch.grantAmountDollars === undefined
       ? {}
       : { grantAmountCents: toGrantAmountCents(patch.grantAmountDollars) }),
+    ...(patch.costCents === undefined ? {} : { costCents: patch.costCents }),
+    ...(patch.sourcingUrl === undefined ? {} : { sourcingUrl: patch.sourcingUrl || null }),
+    ...(patch.sourcingNotes === undefined ? {} : { sourcingNotes: patch.sourcingNotes || null }),
+    ...(patch.separateQueue === undefined ? {} : { separateQueue: patch.separateQueue }),
     ...(patch.isActive === undefined ? {} : { isActive: patch.isActive }),
+    ...(patch.isPinned === undefined ? {} : { isPinned: patch.isPinned }),
   };
 
-  const item = await prisma.shopItem.update({ where: { id: itemId }, data });
+  // a row that doesn't mention its cost keeps the cost it had
+  const regionalPrices = patch.regionalPrices?.map((row) => ({
+    ...row,
+    costCents:
+      row.costCents === undefined
+        ? (existing.regionPrices.find((current) => current.region === row.region)?.costCents ?? null)
+        : row.costCents,
+  }));
+
+  const item = await prisma.shopItem.update({
+    where: { id: itemId },
+    data: {
+      ...data,
+      ...(regionalPrices === undefined
+        ? {}
+        : { regionPrices: { deleteMany: {}, create: regionalPrices } }),
+    },
+    include: { regionPrices: true },
+  });
 
   await auditLog({
     entityType: "ShopItem",
@@ -199,7 +261,11 @@ export async function updateShopItem(
     actor: actor.id,
     actorType: "ADMIN",
     beforeValue: existing,
-    afterValue: { ...existing, ...data },
+    afterValue: {
+      ...existing,
+      ...data,
+      ...(regionalPrices === undefined ? {} : { regionPrices: regionalPrices }),
+    },
     description: `Updated shop item "${data.name ?? existing.name}" (${data.price ?? existing.price} credits)`,
   });
 

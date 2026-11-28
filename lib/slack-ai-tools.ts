@@ -126,6 +126,15 @@ function summarize(messages: SlackMessageRecord[]): HistorySummary {
   };
 }
 
+// only the slack display name: real_name comes from the Hack Club auth sync
+export function slackDisplayName(
+  user: Record<string, unknown> | null | undefined,
+): string {
+  const profile = recordOf(user?.profile);
+  const displayName = profile?.display_name;
+  return typeof displayName === "string" ? displayName.trim() : "";
+}
+
 export function createSlackTools(options: {
   token: string;
   call?: SlackApiCall;
@@ -196,10 +205,7 @@ export function createSlackTools(options: {
     try {
       const payload = await call("users.info", { user: userId });
       const user = recordOf(payload.user);
-      const realName =
-        typeof user?.real_name === "string" ? user.real_name : "";
-      const handle = typeof user?.name === "string" ? user.name : "";
-      name = realName || handle || userId;
+      name = slackDisplayName(user) || userId;
     } catch {
       name = userId;
     }
@@ -312,8 +318,7 @@ export function createSlackTools(options: {
         const user = recordOf(payload.user) ?? {};
         return {
           id: userId,
-          name: typeof user.name === "string" ? user.name : null,
-          realName: typeof user.real_name === "string" ? user.real_name : null,
+          displayName: slackDisplayName(user) || null,
           title: typeof user.title === "string" ? user.title : null,
           deleted: user.deleted === true,
         };

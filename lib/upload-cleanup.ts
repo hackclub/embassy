@@ -1,4 +1,4 @@
-import { UPLOAD_PREFIXES, type UploadPrefix } from "./upload-prefixes";
+import { uploadPrefixes, type UploadPrefix } from "./upload-prefixes";
 
 export type UploadObject = { key: string; lastModified?: Date; etag?: string };
 export type CleanupDependencies = {
@@ -22,7 +22,7 @@ export async function cleanupUnusedUploads(deps: CleanupDependencies, options: {
   for (const object of page.objects) {
     if (!object.key.startsWith(`${options.prefix}/`) ||
       !new RegExp(
-        `^(?:${UPLOAD_PREFIXES.join("|")})/[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+\\.(webp|png|jpg|jpeg|gif|avif)$`,
+        `^(?:${uploadPrefixes.join("|")})/[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+\\.(webp|png|jpg|jpeg|gif|avif)$`,
       ).test(object.key) ||
       !object.lastModified || !Number.isFinite(object.lastModified.getTime()) ||
       object.lastModified.getTime() >= cutoff || !object.etag) continue;

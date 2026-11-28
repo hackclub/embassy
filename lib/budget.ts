@@ -1,4 +1,4 @@
-import { CREDITS_PER_HOUR } from "@/lib/constants";
+import { CREDITS_PER_HOUR, zineCreditsPerHour } from "@/lib/constants";
 
 export const budgetCategories = [
   "INCOME",
@@ -16,6 +16,9 @@ export const budgetRates = {
   payoutPerHourCents: 450,
   externalPerHourCents: 50,
 } as const;
+
+export const stampValueCents = budgetRates.payoutPerHourCents / CREDITS_PER_HOUR;
+export const zinePayoutPerHourCents = zineCreditsPerHour * stampValueCents;
 
 export const savingsPerHourCents =
   budgetRates.incomePerHourCents -
@@ -38,9 +41,18 @@ export function orderValueCents(order: {
   creditsSpent: number;
   quantity: number;
   grantAmountCents: number | null;
+  actualCostCents?: number | null;
+  fallbackGrantCents?: number | null;
+  itemCostCents?: number | null;
 }): number {
+  if (order.actualCostCents != null) return order.actualCostCents;
+  if (order.fallbackGrantCents != null) return order.fallbackGrantCents;
+  const units = Math.max(1, order.quantity);
   if (order.grantAmountCents != null && order.grantAmountCents > 0) {
-    return order.grantAmountCents * Math.max(1, order.quantity);
+    return order.grantAmountCents * units;
+  }
+  if (order.itemCostCents != null && order.itemCostCents > 0) {
+    return order.itemCostCents * units;
   }
   return creditsToCents(order.creditsSpent);
 }
@@ -58,6 +70,8 @@ export type BudgetEntryInput = {
 
 export type BudgetSummary = {
   shippedHours: number;
+  zineHours: number;
+  zineExtraCents: number;
   expectedIncomeCents: number;
   payoutBudgetCents: number;
   externalBudgetCents: number;
@@ -97,6 +111,7 @@ export function creditsToCents(credits: number): number {
 
 export function summarizeBudget(input: {
   shippedHours: number;
+  zineHours?: number;
   entries: BudgetEntryInput[];
   fulfilledOrderCents: number;
   pendingOrderCents: number;
@@ -106,7 +121,11 @@ export function summarizeBudget(input: {
   const live = input.entries.filter((entry) => !entry.excluded);
 
   const expectedIncomeCents = Math.round(hours * budgetRates.incomePerHourCents);
-  const payoutBudgetCents = Math.round(hours * budgetRates.payoutPerHourCents);
+  const zineHours = Number.isFinite(input.zineHours) ? Math.min(hours, Math.max(0, input.zineHours!)) : 0;
+  const zineExtraCents = Math.round(zineHours * (zinePayoutPerHourCents - budgetRates.payoutPerHourCents));
+  const payoutBudgetCents =
+    Math.round((hours - zineHours) * budgetRates.payoutPerHourCents) +
+    Math.round(zineHours * zinePayoutPerHourCents);
   const externalBudgetCents = Math.round(hours * budgetRates.externalPerHourCents);
   const savingsTargetCents = expectedIncomeCents - payoutBudgetCents - externalBudgetCents;
 
@@ -134,6 +153,8 @@ export function summarizeBudget(input: {
 
   return {
     shippedHours: hours,
+    zineHours,
+    zineExtraCents,
     expectedIncomeCents,
     payoutBudgetCents,
     externalBudgetCents,

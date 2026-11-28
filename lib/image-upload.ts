@@ -1,7 +1,7 @@
 import sharp from "sharp";
 
 export {
-  UPLOAD_PREFIXES,
+  uploadPrefixes,
   isUploadPrefix,
   type UploadPrefix,
 } from "./upload-prefixes";

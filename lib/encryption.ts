@@ -145,6 +145,7 @@ export const USER_PII_FIELDS = [
   "addressState",
   "addressPostal",
   "addressCountry",
+  "phoneNumber",
 ] as const;
 
 function isCanonicalBase64(value: string): boolean {

@@ -116,6 +116,14 @@ describe("buildGrantCsv", () => {
     expect(rows.map((row) => row.email).sort()).toEqual(["a@example.com", "b@example.com"]);
   });
 
+  test("prefers the grant email over the login email", async () => {
+    findMany.mockImplementation(async () => [
+      grantOrder({ user: { email: "login@example.com", grantEmail: "grants@example.com" } }),
+    ]);
+    const { rows } = await service.buildGrantCsv();
+    expect(rows.map((row) => row.email)).toEqual(["grants@example.com"]);
+  });
+
   test("skips orders whose item has no grant amount", async () => {
     findMany.mockImplementation(async () => [
       grantOrder({ item: { name: "STICKERS!", grantAmountCents: null } }),
@@ -134,3 +142,60 @@ describe("buildGrantCsv", () => {
     expect(error.issues.join(" ")).toContain("Row 1");
   });
 });
+
+describe("sourcing fallback grants", () => {
+  const fallbackOrder = (overrides: Record<string, unknown> = {}) =>
+    grantOrder({
+      id: "fallback-1",
+      quantity: 2,
+      fulfillmentMethod: "GRANT",
+      fallbackGrantCents: 1234,
+      item: { name: "Mechanical keyboard", grantAmountCents: null },
+      ...overrides,
+    });
+
+  test("asks for pending orders that are item grants or fallback grants", async () => {
+    findMany.mockImplementation(async () => []);
+    await service.listExportableGrants();
+    const args = findMany.mock.calls[0] as unknown as [{ where: Record<string, unknown> }];
+    expect(args[0].where).toEqual({
+      status: "PENDING",
+      OR: [
+        { item: { grantAmountCents: { not: null } } },
+        { fulfillmentMethod: "GRANT", fallbackGrantCents: { not: null } },
+      ],
+    });
+  });
+
+  test("uses the stored total without multiplying by quantity", async () => {
+    findMany.mockImplementation(async () => [fallbackOrder()]);
+    const { rows, orderIds } = await service.buildGrantCsv();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.amountCents).toBe(1234);
+    expect(rows[0]?.quantity).toBe(2);
+    expect(orderIds).toEqual(["fallback-1"]);
+  });
+
+  test("stacks a fallback with an item grant of the same purpose", async () => {
+    findMany.mockImplementation(async () => [
+      grantOrder({ id: "plain", item: { name: "Mechanical keyboard", grantAmountCents: 1000 } }),
+      fallbackOrder({ quantity: 1 }),
+    ]);
+    const { rows } = await service.buildGrantCsv();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.amountCents).toBe(2234);
+  });
+
+  test("grantTotalCents ignores a fallback amount unless the method is grant", () => {
+    expect(
+      service.grantTotalCents({
+        quantity: 3,
+        fulfillmentMethod: "SHIPPED",
+        fallbackGrantCents: 999,
+        item: { grantAmountCents: 100 },
+      }),
+    ).toBe(300);
+    expect(service.grantTotalCents({ quantity: 1, item: { grantAmountCents: null } })).toBeNull();
+  });
+});
+

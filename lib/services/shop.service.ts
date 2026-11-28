@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { auditLog } from "@/lib/audit";
+import { purchaseRefusal, resolveItemPrice } from "@/lib/shop-pricing";
+import { loadMakerRegion } from "./shop-pricing.service";
 import { spendCredits } from "./credits.service";
 import type { CreditActor } from "./credits.service";
 
@@ -16,6 +18,7 @@ export class ShopError extends Error {
 export interface BuyItemResult {
   orderId: string;
   newBalance: number;
+  creditsSpent: number;
 }
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -41,12 +44,26 @@ export async function buyItemInTx(
 
   await lockUserPurchases(tx, userId);
 
-  const item = await tx.shopItem.findUnique({ where: { id: itemId } });
+  const item = await tx.shopItem.findUnique({
+    where: { id: itemId },
+    include: { regionPrices: true },
+  });
   if (!item || !item.isActive) {
     throw new ShopError("unavailable", "That item isn't available right now.");
   }
 
-  const total = item.price * quantity;
+  const resolution = resolveItemPrice(
+    item.price,
+    item.regionPrices,
+    await loadMakerRegion(tx, userId),
+  );
+  const refusal = purchaseRefusal(resolution);
+  if (refusal) throw new ShopError(refusal.code, refusal.message);
+  if (resolution.status !== "priced") {
+    throw new ShopError("unavailable", "That item isn't available right now.");
+  }
+
+  const total = resolution.price * quantity;
 
   if (item.stock !== null && item.stock >= 0) {
     if (item.stock < quantity) {
@@ -125,7 +142,7 @@ export async function buyItemInTx(
     }
   }
 
-  return { orderId: order.id, newBalance };
+  return { orderId: order.id, newBalance, creditsSpent: total };
 }
 
 export async function buyItem(

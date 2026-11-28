@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { isGuidesPath } from "./chromelessPaths";
 
 export default function SiteMain({
   children,
@@ -10,7 +11,10 @@ export default function SiteMain({
   const pathname = usePathname() ?? "";
   const isLanding = pathname === "/";
   const isChromeless =
-    isLanding || pathname === "/welcome" || pathname.startsWith("/welcome/");
+    isLanding ||
+    pathname === "/welcome" ||
+    pathname.startsWith("/welcome/") ||
+    isGuidesPath(pathname);
   return (
     <main
       id="main-content"

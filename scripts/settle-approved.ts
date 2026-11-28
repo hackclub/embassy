@@ -7,6 +7,7 @@ import { isAwaitingReview } from "../lib/submission-status";
 import { addCredits } from "../lib/services/credits.service";
 import { auditLog } from "../lib/audit";
 import { creditsForHours } from "../lib/helpers";
+import { projectHasZine } from "../lib/zine";
 import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
@@ -78,7 +79,8 @@ const settled = await prisma.$transaction(
     }
     await assertSubmissionCanBeAwarded(tx, submission);
     const creditedHours = approvedHours ?? 0;
-    const credits = creditsForHours(creditedHours);
+    const zineBonus = await projectHasZine(tx, submission.projectId);
+    const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
     await tx.submission.update({
       where: { id: submission.id },
       data: {
@@ -86,6 +88,7 @@ const settled = await prisma.$transaction(
         ariLastSyncAt: new Date(),
         status: "ACCEPTED",
         creditsAwarded: credits,
+        zineBonus: zineBonus && credits > 0,
         reviewedById: null,
         reviewedAt: new Date(),
         reviewReason: "Shipped! Your project's been approved. Nice one.",
