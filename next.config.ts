@@ -56,6 +56,7 @@ function isLoopbackDeployment(): boolean {
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  deploymentId: process.env.NEXT_DEPLOYMENT_ID || `build-${Date.now()}`,
   outputFileTracingIncludes: {
     "/guides/**": ["./content/guides/**"],
   },

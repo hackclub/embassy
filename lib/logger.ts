@@ -13,6 +13,7 @@ const REDACT_PATHS = [
   "addressLine1", "*.addressLine1", "addressLine2", "*.addressLine2",
   "addressCity", "*.addressCity", "addressState", "*.addressState",
   "addressPostal", "*.addressPostal", "addressCountry", "*.addressCountry",
+  "phoneNumber", "*.phoneNumber",
   "birthdate", "*.birthdate", "dateOfBirth", "*.dateOfBirth",
   "emergencyContact", "*.emergencyContact", "photoUrl", "*.photoUrl",
   "recipientName", "*.recipientName", "recipientToken", "*.recipientToken",

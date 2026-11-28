@@ -11,7 +11,7 @@ import {
   type BudgetCategoryName,
 } from "@/lib/budget";
 
-const syncStateId = "default";
+export const syncStateId = "default";
 const hoursField = "Optional - Override Hours Spent";
 
 function errorMessage(error: unknown): string {
@@ -153,16 +153,26 @@ export async function syncAirtableHours(): Promise<AirtableHoursResult> {
   }
 }
 
-export async function databaseShippedHours(): Promise<{ hours: number; submissions: number }> {
+export async function databaseShippedHours(): Promise<{
+  hours: number;
+  submissions: number;
+  zineHours: number;
+  zineSubmissions: number;
+}> {
   const shipped = await prisma.submission.findMany({
     where: { unifiedSentAt: { not: null } },
-    select: { ariApprovedHours: true, hackatimeHours: true },
+    select: { ariApprovedHours: true, hackatimeHours: true, zineBonus: true },
   });
-  const hours = shipped.reduce(
-    (sum, row) => sum + (row.ariApprovedHours ?? row.hackatimeHours ?? 0),
-    0,
-  );
-  return { hours: Math.round(hours * 100) / 100, submissions: shipped.length };
+  const hoursOf = (row: (typeof shipped)[number]) => row.ariApprovedHours ?? row.hackatimeHours ?? 0;
+  const hours = shipped.reduce((sum, row) => sum + hoursOf(row), 0);
+  const zineRows = shipped.filter((row) => row.zineBonus);
+  const zineHours = zineRows.reduce((sum, row) => sum + hoursOf(row), 0);
+  return {
+    hours: Math.round(hours * 100) / 100,
+    submissions: shipped.length,
+    zineHours: Math.round(zineHours * 100) / 100,
+    zineSubmissions: zineRows.length,
+  };
 }
 
 export async function loadBudgetOverview() {
@@ -179,7 +189,9 @@ export async function loadBudgetOverview() {
         creditsSpent: true,
         createdAt: true,
         fulfilledAt: true,
-        item: { select: { name: true, price: true, grantAmountCents: true } },
+        actualCostCents: true,
+        fallbackGrantCents: true,
+        item: { select: { name: true, price: true, grantAmountCents: true, costCents: true } },
         user: { select: { displayName: true, name: true, email: true } },
       },
     }),
@@ -203,6 +215,9 @@ export async function loadBudgetOverview() {
       creditsSpent: order.creditsSpent,
       quantity: order.quantity,
       grantAmountCents: order.item.grantAmountCents,
+      actualCostCents: order.actualCostCents,
+      fallbackGrantCents: order.fallbackGrantCents,
+      itemCostCents: order.item.costCents,
     }),
     stampsSpent: order.creditsSpent,
     listPrice: order.item.price * Math.max(1, order.quantity),
@@ -222,6 +237,7 @@ export async function loadBudgetOverview() {
   const shippedHours = state?.airtableHours ?? database.hours;
   const summary = summarizeBudget({
     shippedHours,
+    zineHours: database.zineHours,
     entries: entries.map((entry) => ({
       amountCents: entry.amountCents,
       category: entry.category as BudgetCategoryName,

@@ -159,6 +159,13 @@ export async function reopenOrders(orderIds: string[]): Promise<ReopenResult> {
       else result.skipped.push(id);
     }
 
+    if (result.reopened.length > 0) {
+      await tx.shopOrder.updateMany({
+        where: { id: { in: result.reopened }, fulfillmentMethod: "SHIPPED" },
+        data: { fulfillmentMethod: null, actualCostCents: null },
+      });
+    }
+
     return result;
   });
 }

@@ -1,8 +1,8 @@
-export const TOUR_DONE_FLAG = "embassy-tour-done";
+export const tourDoneFlag = "embassy-tour-done";
 
-export const TOUR_SELECTORS = {
+export const tourSelectors = {
   newProject: '[data-tour="new-project"]',
-  ticketStub: '[data-tour="ticket-stub"]',
+  newProjectCard: '[data-tour="new-project-card"]',
 };
 
 export type TourStep = {
@@ -15,7 +15,7 @@ export type TourStep = {
 export function buildTourSteps(): TourStep[] {
   return [
     {
-      element: TOUR_SELECTORS.newProject,
+      element: tourSelectors.newProject,
       popover: {
         title: "Make your first project",
         description: "Give what you are building a name. Create it to move on.",
@@ -24,23 +24,26 @@ export function buildTourSteps(): TourStep[] {
       waitForElement: 5000,
     },
     {
-      element: TOUR_SELECTORS.ticketStub,
+      element: tourSelectors.newProjectCard,
       popover: {
         title: "Ship it when ready",
-        description: "Drag down the dotted line to tear the stub. This is only practice: nothing is submitted, the stub resets itself, and tearing moves you on.",
+        description:
+          "Open your project to fill in the details. When it is ready for review, press Ship it on its page.",
       },
       waitForElement: 5000,
     },
     {
       popover: {
         title: "Stuck on anything",
-        description: "Come say hi in #embassy on Slack or email passports@hackclub.com. We would love to hear from you.",
+        description:
+          "Come say hi in #embassy on Slack or email passports@hackclub.com. We would love to hear from you.",
       },
     },
     {
       popover: {
         title: "You are set",
-        description: "That is the whole loop: build a project, then ship it. The tour is over.",
+        description:
+          "That is the whole loop: build a project, then ship it. The tour is over.",
       },
     },
   ];

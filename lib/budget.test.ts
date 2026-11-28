@@ -48,6 +48,36 @@ describe("orderValueCents", () => {
   });
 });
 
+describe("orderValueCents precedence", () => {
+  const base = { creditsSpent: 20, quantity: 2, grantAmountCents: 1000 };
+
+  it("prefers the actual cost over everything", () => {
+    expect(
+      orderValueCents({ ...base, actualCostCents: 700, fallbackGrantCents: 900, itemCostCents: 300 }),
+    ).toBe(700);
+  });
+
+  it("uses the fallback grant total next", () => {
+    expect(orderValueCents({ ...base, fallbackGrantCents: 900, itemCostCents: 300 })).toBe(900);
+  });
+
+  it("uses the item grant before the internal cost", () => {
+    expect(orderValueCents({ ...base, itemCostCents: 300 })).toBe(2000);
+  });
+
+  it("multiplies the internal cost by quantity when there is no grant", () => {
+    expect(orderValueCents({ ...base, grantAmountCents: null, itemCostCents: 300 })).toBe(600);
+  });
+
+  it("falls back to stamps when no cost is known", () => {
+    expect(orderValueCents({ ...base, grantAmountCents: null, itemCostCents: null })).toBe(900);
+  });
+
+  it("keeps a zero actual cost", () => {
+    expect(orderValueCents({ ...base, actualCostCents: 0 })).toBe(0);
+  });
+});
+
 describe("isOverpaidOrder", () => {
   it("flags an order paid far above list price", () => {
     expect(isOverpaidOrder({ creditsSpent: 9999, quantity: 1, listPrice: 70 })).toBe(true);
@@ -207,5 +237,28 @@ describe("money parsing and formatting", () => {
     expect(formatCents(123456)).toBe("$1,234.56");
     expect(formatCents(-500)).toBe("-$5.00");
     expect(formatCents(500, { sign: true })).toBe("+$5.00");
+  });
+});
+
+describe("summarizeBudget with zine hours", () => {
+  const input = { entries: [], fulfilledOrderCents: 0, pendingOrderCents: 0, walletCredits: 0 };
+
+  it("budgets zine hours at the higher payout and reports the extra", () => {
+    const summary = summarizeBudget({ ...input, shippedHours: 100, zineHours: 40 });
+    expect(summary.payoutBudgetCents).toBe(60 * 450 + 40 * 495);
+    expect(summary.zineHours).toBe(40);
+    expect(summary.zineExtraCents).toBe(40 * 45);
+  });
+
+  it("matches the old budget when there are no zine hours", () => {
+    const plain = summarizeBudget({ ...input, shippedHours: 100 });
+    expect(plain.payoutBudgetCents).toBe(45000);
+    expect(plain.zineExtraCents).toBe(0);
+  });
+
+  it("never counts more zine hours than shipped hours", () => {
+    const summary = summarizeBudget({ ...input, shippedHours: 10, zineHours: 25 });
+    expect(summary.zineHours).toBe(10);
+    expect(summary.payoutBudgetCents).toBe(4950);
   });
 });

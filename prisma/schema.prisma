@@ -111,6 +111,7 @@ model User {
   discoverySource String?
   discoveryDetail String?
   email           String?                 @unique
+  grantEmail      String?
   hackatimeClaims ProjectHackatimeClaim[]
   emailVerified   DateTime?
   image           String?
@@ -132,6 +133,9 @@ model User {
 
   streakRemindersEnabled Boolean @default(false)
 
+  shopTermsVersion    Int?
+  shopTermsAcceptedAt DateTime?
+
   creditsBalance Int @default(0)
 
   bannedAt     DateTime?
@@ -151,6 +155,7 @@ model User {
   addressState       String?
   addressPostal      String?
   addressCountry     String?
+  phoneNumber        String?
   verificationStatus String?
   yswsEligible       Boolean?
 
@@ -640,6 +645,7 @@ model Submission {
   hackatimeHours           Float?
   journalEvidence          Json?
   creditsAwarded           Int?
+  zineBonus                Boolean  @default(false)
   project                  Project? @relation(fields: [projectId], references: [id])
   hackatimeWaived          Boolean  @default(false)
 
@@ -685,6 +691,7 @@ model Project {
   track             String                  @default("software")
   aiDeclaration     String?
   thumbnailUrl      String?
+  zineUrl           String?
 
   journalSourceUid       String?
   journalSourceProject   String?
@@ -838,15 +845,37 @@ model ShopItem {
   isActive    Boolean     @default(true)
   isPinned    Boolean     @default(false)
   grantAmountCents Int?
+  costCents        Int?
+  sourcingUrl      String?
+  sourcingNotes    String?
+  separateQueue    Boolean     @default(false)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   shopOrders  ShopOrder[]
+  regionPrices ShopItemRegionPrice[]
+}
+
+model ShopItemRegionPrice {
+  id         String   @id @default(cuid())
+  shopItemId String
+  shopItem   ShopItem @relation(fields: [shopItemId], references: [id], onDelete: Cascade)
+  region     String
+  price      Int?
+  hidden     Boolean  @default(false)
+  costCents  Int?
+
+  @@unique([shopItemId, region])
 }
 
 enum ShopOrderStatus {
   PENDING
   FULFILLED
   CANCELLED
+}
+
+enum ShopFulfillmentMethod {
+  SHIPPED
+  GRANT
 }
 
 model ShopOrder {
@@ -859,6 +888,10 @@ model ShopOrder {
   note            String?
   fulfillmentNote String?
   fulfilledAt     DateTime?
+  fulfillmentMethod ShopFulfillmentMethod?
+  actualCostCents Int?
+  fallbackGrantCents Int?
+  fallbackGrantReason String?
   fulfilledById   String?
   cancelledAt     DateTime?
   cancelledById   String?

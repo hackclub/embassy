@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,8 @@ interface ProjectFormProps {
   };
   onSuccess?: (state?: MeFormState) => void;
   onDraftChange?: (draft: ProjectDraft) => void;
+  thumbnailUrl?: string | null;
+  zineUrl?: string | null;
 }
 
 export default function ProjectForm({
@@ -40,6 +42,8 @@ export default function ProjectForm({
   defaultValues,
   onSuccess,
   onDraftChange,
+  thumbnailUrl,
+  zineUrl,
 }: ProjectFormProps) {
   const [state, formAction, pending] = useActionState<MeFormState, FormData>(
     projectId ? updateProjectAction : createProjectAction,
@@ -49,21 +53,33 @@ export default function ProjectForm({
   const busy = pending || (!projectId && Boolean(state?.ok));
   const createKey = useRef<string>(null);
   const submit = (formData: FormData) => {
-    if (!projectId) formData.set("createKey", (createKey.current ??= crypto.randomUUID()));
+    if (!projectId)
+      formData.set("createKey", (createKey.current ??= crypto.randomUUID()));
     formAction(formData);
   };
 
   const [title, setTitle] = useState(defaultValues?.title ?? "");
-  const [description, setDescription] = useState(defaultValues?.description ?? "");
+  const [description, setDescription] = useState(
+    defaultValues?.description ?? "",
+  );
   const [githubUrl, setGithubUrl] = useState(defaultValues?.githubUrl ?? "");
   const [demoUrl, setDemoUrl] = useState(defaultValues?.demoUrl ?? "");
   const [journalUrl, setJournalUrl] = useState(defaultValues?.journalUrl ?? "");
   const [track, setTrack] = useState<ProjectTrack>(
     normalizeProjectTrack(defaultValues?.track),
   );
-  const [aiDeclaration, setAiDeclaration] = useState(defaultValues?.aiDeclaration ?? "");
-  const [thumbnail, setThumbnail] = useState<string[]>(
+  const [aiDeclaration, setAiDeclaration] = useState(
+    defaultValues?.aiDeclaration ?? "",
+  );
+  const [ownThumbnail, setThumbnail] = useState<string[]>(
     defaultValues?.thumbnailUrl ? [defaultValues.thumbnailUrl] : [],
+  );
+  // the detail page uploads from its screenshot band and passes the url in
+  const thumbnailControlled = thumbnailUrl !== undefined;
+  const thumbnail = useMemo(
+    () =>
+      thumbnailControlled ? (thumbnailUrl ? [thumbnailUrl] : []) : ownThumbnail,
+    [thumbnailControlled, thumbnailUrl, ownThumbnail],
   );
   const [linkedHackatime, setLinkedHackatime] = useState<string[]>(
     defaultValues?.hackatimeProjects ?? [],
@@ -80,7 +96,11 @@ export default function ProjectForm({
     fetch("/api/hackatime/projects")
       .then((res) => (res.ok ? res.json() : Promise.resolve({ projects: [] })))
       .then(
-        (data: { projects?: string[]; linked?: boolean; unreadable?: boolean }) => {
+        (data: {
+          projects?: string[];
+          linked?: boolean;
+          unreadable?: boolean;
+        }) => {
           if (cancelled) return;
           setHackatimeProjects(data.projects ?? []);
           setHackatimeReadable(!data.unreadable && data.linked !== false);
@@ -113,14 +133,26 @@ export default function ProjectForm({
       demoUrl: demoUrl.trim() || undefined,
       aiDeclaration: aiDeclaration.trim() || undefined,
       thumbnailUrl: thumbnail[0] ?? null,
-      hackatimeProjects: linkedHackatime.length > 0 ? linkedHackatime : undefined,
+      hackatimeProjects:
+        linkedHackatime.length > 0 ? linkedHackatime : undefined,
     });
-  }, [title, description, githubUrl, demoUrl, aiDeclaration, thumbnail, linkedHackatime]);
+  }, [
+    title,
+    description,
+    githubUrl,
+    demoUrl,
+    aiDeclaration,
+    thumbnail,
+    linkedHackatime,
+  ]);
 
   useEffect(() => {
     if (!pickerOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+      if (
+        pickerRef.current &&
+        !pickerRef.current.contains(event.target as Node)
+      ) {
         setPickerOpen(false);
       }
     };
@@ -135,20 +167,20 @@ export default function ProjectForm({
     };
   }, [pickerOpen]);
 
-const options = hackatimeReadable
-    ? [...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean))].sort((a, b) =>
-        a.localeCompare(b),
-      )
+  const options = hackatimeReadable
+    ? [
+        ...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean)),
+      ].sort((first, second) => first.localeCompare(second))
     : [];
 
-  const MAX_HACKATIME_PROJECTS = 10;
-  const atLimit = linkedHackatime.length >= MAX_HACKATIME_PROJECTS;
+  const maxHackatimeProjects = 10;
+  const atLimit = linkedHackatime.length >= maxHackatimeProjects;
 
   function toggleHackatime(name: string, checked: boolean) {
     setLinkedHackatime((current) =>
       checked
         ? [...current, name]
-        : current.filter((n) => n !== name),
+        : current.filter((existing) => existing !== name),
     );
   }
 
@@ -174,8 +206,9 @@ const options = hackatimeReadable
   }
 
   const labelCls = modern ? "gl-label" : "text-sm font-bold text-govuk-black";
-  const textCls =
-    modern ? "gl-input" : "h-9 w-full rounded-lg border border-govuk-grey-2 bg-white px-2 text-sm text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue";
+  const textCls = modern
+    ? "gl-input"
+    : "h-9 w-full rounded-lg border border-govuk-grey-2 bg-white px-2 text-sm text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue";
   const areaCls = textCls;
   const selCls = textCls;
   const hintCls = "mt-1 font-inconsolata text-xs text-govuk-grey-4";
@@ -203,7 +236,7 @@ const options = hackatimeReadable
           type="text"
           required
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(event) => setTitle(event.target.value)}
           className={textCls}
         />
       </div>
@@ -220,17 +253,23 @@ const options = hackatimeReadable
           name="description"
           rows={2}
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(event) => setDescription(event.target.value)}
           placeholder="What does it do?"
           className={areaCls}
         />
       </div>
 
       <div className={modern ? "gl-field" : undefined}>
-        <span className={labelCls} id={`project-hackatime-${projectId ?? "new"}`}>
+        <span
+          className={labelCls}
+          id={`project-hackatime-${projectId ?? "new"}`}
+        >
           Hackatime projects
           {track === "hardware" && (
-            <span className="font-normal opacity-60"> (optional for hardware)</span>
+            <span className="font-normal opacity-60">
+              {" "}
+              (optional for hardware)
+            </span>
           )}
         </span>
         <input
@@ -250,7 +289,7 @@ const options = hackatimeReadable
                 aria-expanded={pickerOpen}
                 aria-controls={`hackatime-picker-${projectId ?? "new"}`}
                 aria-labelledby={`project-hackatime-${projectId ?? "new"}`}
-                onClick={() => setPickerOpen((v) => !v)}
+                onClick={() => setPickerOpen((open) => !open)}
                 className={`${selCls} flex w-full items-center justify-between gap-2 text-left`}
               >
                 <span className="min-w-0 flex-1 truncate">
@@ -276,7 +315,9 @@ const options = hackatimeReadable
                           value={name}
                           checked={checked}
                           disabled={!checked && atLimit}
-                          onChange={(e) => toggleHackatime(name, e.target.checked)}
+                          onChange={(event) =>
+                            toggleHackatime(name, event.target.checked)
+                          }
                         />
                         <span className="overflow-wrap-anywhere">{name}</span>
                       </label>
@@ -287,7 +328,7 @@ const options = hackatimeReadable
             </div>
             {atLimit && (
               <p className={hintCls}>
-                {MAX_HACKATIME_PROJECTS} selected, which is the maximum.
+                {maxHackatimeProjects} selected, which is the maximum.
               </p>
             )}
           </>
@@ -320,14 +361,17 @@ const options = hackatimeReadable
       </div>
 
       <div className={modern ? "gl-field" : undefined}>
-        <label className={labelCls} htmlFor={`project-track-${projectId ?? "new"}`}>
+        <label
+          className={labelCls}
+          htmlFor={`project-track-${projectId ?? "new"}`}
+        >
           Project type
         </label>
         <select
           id={`project-track-${projectId ?? "new"}`}
           name="track"
           value={track}
-          onChange={(e) => setTrack(e.target.value as ProjectTrack)}
+          onChange={(event) => setTrack(event.target.value as ProjectTrack)}
           className={textCls}
         >
           <option value="software">Software</option>
@@ -348,7 +392,7 @@ const options = hackatimeReadable
           type="url"
           placeholder="https://github.com/you/your-project"
           value={githubUrl}
-          onChange={(e) => setGithubUrl(e.target.value)}
+          onChange={(event) => setGithubUrl(event.target.value)}
           className={textCls}
         />
       </div>
@@ -370,7 +414,7 @@ const options = hackatimeReadable
             type="url"
             placeholder="https://your-project.demo.dev"
             value={demoUrl}
-            onChange={(e) => setDemoUrl(e.target.value)}
+            onChange={(event) => setDemoUrl(event.target.value)}
             className={textCls}
           />
         </div>
@@ -400,7 +444,15 @@ const options = hackatimeReadable
         </div>
       )}
 
-      {mode === "edit" && (
+      {mode === "edit" && zineUrl !== undefined && (
+        <input type="hidden" name="zineUrl" value={zineUrl ?? ""} />
+      )}
+
+      {mode === "edit" && thumbnailControlled && thumbnail[0] && (
+        <input type="hidden" name="thumbnailUrl" value={thumbnail[0]} />
+      )}
+
+      {mode === "edit" && !thumbnailControlled && (
         <div className={modern ? "gl-field" : undefined}>
           <ImageUpload
             prefix="thumbnails"
@@ -420,15 +472,19 @@ const options = hackatimeReadable
 
       {mode === "edit" && (
         <div className={modern ? "gl-field" : undefined}>
-          <label htmlFor={`project-ai-${projectId ?? "new"}`} className={labelCls}>
-            AI declaration <span className="font-normal text-govuk-grey-4">{muted}</span>
+          <label
+            htmlFor={`project-ai-${projectId ?? "new"}`}
+            className={labelCls}
+          >
+            AI declaration{" "}
+            <span className="font-normal text-govuk-grey-4">{muted}</span>
           </label>
           <AutoGrowTextarea
             id={`project-ai-${projectId ?? "new"}`}
             name="aiDeclaration"
             rows={3}
             value={aiDeclaration}
-            onChange={(e) => setAiDeclaration(e.target.value)}
+            onChange={(event) => setAiDeclaration(event.target.value)}
             placeholder="If you used AI to help build this, say how here (e.g. which tools, for what)."
             className={areaCls}
           />

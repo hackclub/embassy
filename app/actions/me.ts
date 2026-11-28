@@ -30,7 +30,15 @@ import {
   lockUserPurchases,
   ShopError,
 } from "@/lib/services/shop.service";
+import { loadMakerRegion } from "@/lib/services/shop-pricing.service";
+import { purchaseRefusal, resolveItemPrice } from "@/lib/shop-pricing";
 import { normalizeVisitorId, visitCookie } from "@/lib/visits";
+import { itemNeedsShipping } from "@/lib/phone-number";
+import { hasAcceptedShopTerms } from "@/lib/shop-terms";
+import {
+  resolveShippingPhone,
+  saveUserPhoneNumber,
+} from "@/lib/services/shop-phone.service";
 
 export type MeFormState =
   | {
@@ -88,6 +96,7 @@ const projectSchema = z
       .max(1000, "AI declaration is too long (maximum 1000 characters)")
       .optional(),
     thumbnailUrl: httpUrl.optional(),
+    zineUrl: httpUrl.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.track === "hardware" && !data.githubUrl?.trim()) {
@@ -225,6 +234,7 @@ async function createProjectData(formData: FormData) {
     hackatimeProjects: hackatime.value,
     aiDeclaration: optionalString(formData.get("aiDeclaration")),
     thumbnailUrl: optionalString(formData.get("thumbnailUrl")),
+    zineUrl: optionalString(formData.get("zineUrl")),
   });
   if (!parsed.success) {
     return {
@@ -241,6 +251,9 @@ async function createProjectData(formData: FormData) {
       hackatimeProjects: parsed.data.hackatimeProjects,
       aiDeclaration: parsed.data.aiDeclaration ?? null,
       thumbnailUrl: parsed.data.thumbnailUrl ?? null,
+      ...(formData.has("zineUrl")
+        ? { zineUrl: parsed.data.zineUrl ?? null }
+        : {}),
       track: parsed.data.track,
     },
     hackatimeProjectsReady: hackatime.ready,
@@ -524,12 +537,30 @@ export async function buyShopItemAction(
   if (!buyQuota.allowed)
     return { error: "Too many attempts. Try again later." };
 
+  const termsRow = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { shopTermsVersion: true },
+  });
+  if (!hasAcceptedShopTerms(termsRow?.shopTermsVersion)) {
+    return { error: "Agree to the shop terms before buying anything." };
+  }
+
   const item = await prisma.shopItem.findUnique({
     where: { id: rawItemId },
+    include: { regionPrices: true },
   });
   if (!item || !item.isActive) {
     return { error: "That item isn't available right now." };
   }
+
+  const resolution = resolveItemPrice(
+    item.price,
+    item.regionPrices,
+    await loadMakerRegion(prisma, user.id),
+  );
+  const refusal = purchaseRefusal(resolution);
+  if (refusal) return { error: refusal.message };
+  const unitPrice = resolution.status === "priced" ? resolution.price : item.price;
 
   const isPassport = item.category === PASSPORT_CATEGORY;
   const shopVisitorId = normalizeVisitorId((await cookies()).get(visitCookie)?.value);
@@ -538,8 +569,17 @@ export async function buyShopItemAction(
     return { error: "You can only buy one passport at a time." };
   }
 
+  const shippingPhone = itemNeedsShipping(item)
+    ? await resolveShippingPhone(user.id, optionalString(formData.get("phoneNumber")))
+    : null;
+  if (shippingPhone && !shippingPhone.ok) return { error: shippingPhone.error };
+
   try {
     const result = await prisma.$transaction(async (tx) => {
+      if (shippingPhone?.ok && shippingPhone.changed) {
+        await saveUserPhoneNumber(tx, user.id, shippingPhone.phoneNumber);
+      }
+
       let passport: {
         orderId: string;
         recipientToken: string;
@@ -583,8 +623,8 @@ export async function buyShopItemAction(
               },
             },
             note: note
-              ? `Purchased from the Embassy shop for ${item.price} credits. Note: ${note}`
-              : `Purchased from the Embassy shop for ${item.price} credits.`,
+              ? `Purchased from the Embassy shop for ${unitPrice} credits. Note: ${note}`
+              : `Purchased from the Embassy shop for ${unitPrice} credits.`,
           },
           select: { id: true },
         });
@@ -630,13 +670,14 @@ export async function buyShopItemAction(
       return {
         passport,
         shopOrderId: shop.orderId,
+        creditsSpent: shop.creditsSpent,
       };
     });
 
     revalidatePath("/me/shop");
     revalidatePath("/me/projects");
 
-    const total = item.price * quantity;
+    const total = result.creditsSpent;
     return result.passport
       ? {
           ok: `${item.name} ordered. You spent ${total} credits.`,

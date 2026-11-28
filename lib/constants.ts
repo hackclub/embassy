@@ -12,6 +12,7 @@ export const RECIPIENT_TOKEN_BYTES = 32;
 export const JWT_MAX_AGE_DAYS = 30;
 
 export const CREDITS_PER_HOUR = 10 as const;
+export const zineCreditsPerHour = 11 as const;
 
 export const PAGINATION = {
   defaultPageSize: 25,

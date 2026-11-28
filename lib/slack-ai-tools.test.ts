@@ -49,7 +49,12 @@ function fakeSlack(
     if (method === "users.info") {
       const user = String(body.user);
       return {
-        user: { id: user, name: `handle-${user}`, real_name: `name-${user}` },
+        user: {
+          id: user,
+          name: `handle-${user}`,
+          real_name: `legal-${user}`,
+          profile: user === "U3" ? {} : { display_name: `name-${user}` },
+        },
       };
     }
     throw new SlackApiError(method, "unexpected_method", 200, null);
@@ -198,11 +203,23 @@ describe("createSlackTools", () => {
     const result = await tools.run("slack_user_info", { user: "U9" });
     expect(result).toEqual({
       id: "U9",
-      name: "handle-U9",
-      realName: "name-U9",
+      displayName: "name-U9",
       title: null,
       deleted: false,
     });
+  });
+
+  it("never exposes real names, falling back to the user id", async () => {
+    const { call } = fakeSlack();
+    const tools = createSlackTools({ token: "x", call });
+    const result = await tools.run("slack_user_info", { user: "U3" });
+    expect(result).toEqual({
+      id: "U3",
+      displayName: null,
+      title: null,
+      deleted: false,
+    });
+    expect(JSON.stringify(result)).not.toContain("legal-");
   });
 
   it("rejects unknown tools and invalid arguments", async () => {

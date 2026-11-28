@@ -4,16 +4,27 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { getBalance } from "@/lib/services/credits.service";
 import { revealRecipientToken } from "@/lib/recipient-token";
 import { decryptPIIFields } from "@/lib/encryption";
+import { itemNeedsShipping } from "@/lib/phone-number";
 import type { StatusVariant } from "@/app/components/status-variant";
 import { mapOrderStateToVariant } from "@/app/components/status-variant";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import ShopItemCard, { type ShopItem } from "./ShopItemCard";
 import { isSelfHostedImageUrl } from "@/lib/r2-public-url";
 import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
 import type { MakerAddress } from "./BuyItemForm";
 import { stamps } from "./stamps";
-import MeTabs from "../MeTabs";
+import { resolveItemPrice } from "@/lib/shop-pricing";
+import { regionForCountry, shopRegionLabels } from "@/lib/shop-regions";
+import HcaDetailsPrompt from "../HcaDetailsPrompt";
+import { slickPanelClass, slickPillClass } from "../cardFinish";
+import MeNav from "../MeNav";
+import MeHeader from "../MeHeader";
+import MeNotice from "../MeNotice";
+import Eyebrow from "../Eyebrow";
+import ShopCategoryNav from "./ShopCategoryNav";
+import { buildShopCategories } from "./shopCategories";
+import ShopTermsGate, { ShopTermsList } from "./ShopTermsGate";
+import { hasAcceptedShopTerms } from "@/lib/shop-terms";
 
 type AddressRow = {
   addressLine1: string | null;
@@ -22,6 +33,7 @@ type AddressRow = {
   addressState: string | null;
   addressPostal: string | null;
   addressCountry: string | null;
+  phoneNumber?: string | null;
 };
 
 const ADDRESS_FIELDS = [
@@ -33,7 +45,9 @@ const ADDRESS_FIELDS = [
   "addressCountry",
 ] as const satisfies readonly (keyof AddressRow)[];
 
-async function makerAddress(row: AddressRow | null): Promise<MakerAddress | null> {
+async function makerAddress(
+  row: AddressRow | null,
+): Promise<MakerAddress | null> {
   if (!row?.addressLine1) return null;
   const open = await decryptPIIFields<AddressRow>(row, ADDRESS_FIELDS);
   return {
@@ -89,44 +103,69 @@ export const dynamic = "force-dynamic";
 export default async function ShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string }>;
+  searchParams: Promise<{ hackatime?: string; category?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime } = await searchParams;
+  const { hackatime, category } = await searchParams;
   const banner = hackatimeLinkBanner(hackatime);
 
-  const [items, balance, orderRows, ownedByItem, addressRow] = await Promise.all([
-    prisma.shopItem.findMany({
-      where: { isActive: true },
-      orderBy: [{ isPinned: "desc" }, { createdAt: "asc" }],
-    }),
-    getBalance(user.id),
-    prisma.passportOrder.findMany({
-      where: { recipientUserId: user.id },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, currentState: true, recipientToken: true, createdAt: true },
-    }),
-    prisma.shopOrder.groupBy({
-      by: ["itemId"],
-      where: { userId: user.id, status: { not: "CANCELLED" } },
-      _sum: { quantity: true },
-    }),
-    prisma.user.findUnique({
-      where: { id: user.id },
-      select: {
-        addressLine1: true,
-        addressLine2: true,
-        addressCity: true,
-        addressState: true,
-        addressPostal: true,
-        addressCountry: true,
-      },
-    }),
-  ]);
+  const [items, balance, orderRows, ownedByItem, addressRow] =
+    await Promise.all([
+      prisma.shopItem.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          imageUrl: true,
+          price: true,
+          category: true,
+          stock: true,
+          maxPerUser: true,
+          grantAmountCents: true,
+          isPinned: true,
+          regionPrices: { select: { region: true, price: true, hidden: true } },
+        },
+        orderBy: [{ isPinned: "desc" }, { createdAt: "asc" }],
+      }),
+      getBalance(user.id),
+      prisma.passportOrder.findMany({
+        where: { recipientUserId: user.id },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          currentState: true,
+          recipientToken: true,
+          createdAt: true,
+        },
+      }),
+      prisma.shopOrder.groupBy({
+        by: ["itemId"],
+        where: { userId: user.id, status: { not: "CANCELLED" } },
+        _sum: { quantity: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          addressLine1: true,
+          addressLine2: true,
+          addressCity: true,
+          addressState: true,
+          addressPostal: true,
+          addressCountry: true,
+          phoneNumber: true,
+          shopTermsVersion: true,
+        },
+      }),
+    ]);
 
   const address = await makerAddress(addressRow);
+  const termsAccepted = hasAcceptedShopTerms(addressRow?.shopTermsVersion);
+  const phoneNumber = addressRow?.phoneNumber
+    ? (await decryptPIIFields(addressRow, ["phoneNumber"] as const)).phoneNumber
+    : null;
 
   const orders = await Promise.all(
     orderRows.map(async (o) => ({
@@ -135,97 +174,153 @@ export default async function ShopPage({
     })),
   );
 
-  const ownedMap = new Map(ownedByItem.map((r) => [r.itemId, r._sum.quantity ?? 0]));
+  const makerRegion = addressRow?.addressCountry
+    ? regionForCountry(
+        (await decryptPIIFields(addressRow, ["addressCountry"] as const))
+          .addressCountry,
+      )
+    : null;
+  const shopItems = items.flatMap((item) => {
+    const resolution = resolveItemPrice(item.price, item.regionPrices, makerRegion);
+    if (resolution.status === "hidden") return [];
+    return [{ item, price: resolution.status === "priced" ? resolution.price : null }];
+  });
 
-  const hasActiveOrder = orders.some((o) => !ACTIVE_STATES.includes(o.currentState));
+  const ownedMap = new Map(
+    ownedByItem.map((row) => [row.itemId, row._sum.quantity ?? 0]),
+  );
+
+  const categories = buildShopCategories(
+    shopItems.map(({ item }) => item.category),
+  );
+  const activeSlug = categories.some((entry) => entry.slug === category)
+    ? (category ?? null)
+    : null;
+  const visibleItems = activeSlug
+    ? shopItems.filter(({ item }) => item.category === activeSlug)
+    : shopItems;
+
+  const shopPath = activeSlug
+    ? `/me/shop?category=${encodeURIComponent(activeSlug)}`
+    : "/me/shop";
+
+  const hasActiveOrder = orders.some(
+    (order) => !ACTIVE_STATES.includes(order.currentState),
+  );
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-hc text-3xl leading-tight text-govuk-black sm:text-4xl">
-            Shop
-          </h1>
-          <p className="mt-2 text-sm text-govuk-text-muted">
-            Spend your stamps on real things.
-          </p>
-        </div>
-        <p className="text-lg font-bold text-govuk-green">
-          {balance} {stamps(balance)}
+      <MeHeader title="Shop" subtitle="spend your stamps on real things">
+        <p className="flex items-baseline gap-2">
+          <span className="font-pixel-hackers text-4xl leading-none tabular-nums text-govuk-black">
+            {balance}
+          </span>
+          <span className="font-inconsolata text-xs uppercase tracking-[0.08em] text-govuk-text-muted">
+            {stamps(balance)}
+          </span>
         </p>
-      </div>
+      </MeHeader>
 
-      <MeTabs tone="cream" />
+      <MeNav />
 
       {banner && (
-        <div
-          className={`govuk-notification-banner govuk-notification-banner--${banner.variant}`}
-          role="status"
-        >
-          <p className="text-base font-bold text-govuk-black">{banner.title}</p>
-          <p className="mt-1 text-sm text-govuk-black">{banner.text}</p>
-        </div>
+        <MeNotice
+          title={banner.title}
+          text={banner.text}
+          alert={banner.variant === "error"}
+        />
       )}
 
-      {items.length === 0 ? (
-        <Card variant="square" className="py-12 text-center">
-          <CardContent>
-            <p className="text-govuk-text-muted">There are no items in the shop yet.</p>
-          </CardContent>
-        </Card>
+      {!termsAccepted ? null : makerRegion === null ? (
+        <HcaDetailsPrompt redirectTo={shopPath}>
+          Prices depend on where you live. Fetch your address from Hack Club
+          Auth to see what each item costs.
+        </HcaDetailsPrompt>
       ) : (
-        <div className="grid grid-cols-1 gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-12">
-          {items.map((item) => {
-            const card: ShopItem = {
-              id: item.id,
-              name: item.name,
-              description: item.description,
-              imageUrl: item.imageUrl,
-              price: item.price,
-              stock: item.stock,
-              maxPerUser: item.maxPerUser,
-              isPinned: item.isPinned,
-              owned: ownedMap.get(item.id) ?? 0,
-              inStock: item.stock === null || item.stock < 0 || item.stock > 0,
-              requiresPassport: item.category === "passport",
-              hasActiveOrder: item.category === "passport" && hasActiveOrder,
-            };
-            return (
-              <ShopItemCard
-                key={item.id}
-                item={card}
-                balance={balance}
-                address={address}
-                selfHosted={isSelfHostedImageUrl(item.imageUrl)}
-              />
-            );
-          })}
+        <p className="mb-4">
+          <span className={slickPillClass}>
+            prices for {shopRegionLabels[makerRegion]}
+          </span>
+        </p>
+      )}
+
+      {!termsAccepted && <ShopTermsGate />}
+
+      {shopItems.length === 0 ? (
+        <section className={`${slickPanelClass} max-w-md p-4`}>
+          <h2 className="text-lg font-medium leading-tight">
+            Shelves are empty
+          </h2>
+          <p className="mt-2 text-sm">
+            nothing in the shop yet, check back soon
+          </p>
+        </section>
+      ) : (
+        <div className="relative grid gap-6">
+          <ShopCategoryNav categories={categories} activeSlug={activeSlug} />
+          {visibleItems.length === 0 ? (
+            <p className="text-sm text-govuk-text-muted">
+              nothing in this category yet
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {visibleItems.map(({ item, price }) => {
+                const card: ShopItem = {
+                  id: item.id,
+                  name: item.name,
+                  description: item.description,
+                  imageUrl: item.imageUrl,
+                  price,
+                  stock: item.stock,
+                  maxPerUser: item.maxPerUser,
+                  isPinned: item.isPinned,
+                  owned: ownedMap.get(item.id) ?? 0,
+                  inStock:
+                    item.stock === null || item.stock < 0 || item.stock > 0,
+                  requiresPassport: item.category === "passport",
+                  needsShipping: itemNeedsShipping(item),
+                  hasActiveOrder:
+                    item.category === "passport" && hasActiveOrder,
+                };
+                return (
+                  <ShopItemCard
+                    key={item.id}
+                    item={card}
+                    balance={balance}
+                    address={address}
+                    phoneNumber={phoneNumber}
+                    selfHosted={isSelfHostedImageUrl(item.imageUrl)}
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
       {orders.length > 0 && (
         <section className="mt-12">
-          <h2 className="mb-4 text-2xl font-bold leading-tight text-govuk-black">
-            Your passport orders
-          </h2>
-          <ul role="list">
+          <Eyebrow>your passport orders</Eyebrow>
+          <ul role="list" className="grid gap-6 lg:grid-cols-2">
             {orders.map((order) => (
               <li
                 key={order.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-govuk-grey-2 py-4 first:border-t"
+                className={`${slickPanelClass} flex flex-wrap items-center justify-between gap-3 p-4`}
               >
-                <span className="text-sm text-govuk-text-muted">
+                <span className="font-inconsolata text-sm tabular-nums">
                   {new Intl.DateTimeFormat("en-GB", {
                     day: "numeric",
                     month: "short",
                     year: "numeric",
                   }).format(order.createdAt)}
                 </span>
-                <OrderStatusBadge variant={mapOrderStateToVariant(order.currentState)} />
+                <OrderStatusBadge
+                  variant={mapOrderStateToVariant(order.currentState)}
+                />
                 {order.trackHref && (
                   <Link
                     href={`/track/${order.trackHref}`}
-                    className="text-sm font-bold text-govuk-blue underline underline-offset-2 hover:text-govuk-blue-hover"
+                    className="font-inconsolata text-sm font-bold underline underline-offset-4"
                   >
                     Track
                   </Link>
@@ -234,6 +329,17 @@ export default async function ShopPage({
             ))}
           </ul>
         </section>
+      )}
+
+      {termsAccepted && (
+        <details className={`${slickPanelClass} mt-12 max-w-xl p-4`}>
+          <summary className="cursor-pointer text-sm font-medium">
+            shop terms you agreed to
+          </summary>
+          <div className="mt-3">
+            <ShopTermsList />
+          </div>
+        </details>
       )}
     </>
   );

@@ -1,13 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
 
-export default function NewProjectButton({
-  variant = "pill",
-}: {
-  variant?: "pill" | "tile";
-}) {
+export default function NewProjectButton() {
   const params = useSearchParams();
 
   const open = () => {
@@ -16,32 +11,21 @@ export default function NewProjectButton({
     window.history.pushState(null, "", `/me/projects?${next.toString()}`);
   };
 
-  if (variant === "tile") {
-    return (
-      <button
-        type="button"
-        onClick={open}
-        data-tour="new-project"
-        className="flex min-h-[210px] flex-col items-center justify-center gap-2.5 border border-govuk-grey-2 bg-white p-4 text-center hover:bg-govuk-grey-1"
-      >
-        <span className="font-inconsolata text-sm font-bold uppercase tracking-[0.12em] text-govuk-black">
-          create project
-        </span>
-        <span className="font-inconsolata text-[0.65rem] uppercase tracking-[0.08em] text-govuk-grey-4">
-          link a repo · import from hackatime
-        </span>
-      </button>
-    );
-  }
-
   return (
-    <Button
-      size="lg"
+    <button
+      type="button"
       onClick={open}
       data-tour="new-project"
-      className="rounded-none bg-govuk-green text-govuk-white hover:bg-govuk-green-dark"
+      aria-label="Create project"
+      className="group flex h-full min-h-56 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-black/15 font-polysans text-govuk-text-muted transition-colors hover:border-black/30 hover:bg-white/50 hover:text-govuk-black focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:border-white/15 dark:hover:border-white/30 dark:hover:bg-white/[0.04] dark:hover:text-white"
     >
-      create project
-    </Button>
+      <span
+        aria-hidden="true"
+        className="flex size-11 items-center justify-center rounded-full bg-black/[0.05] text-2xl leading-none transition-transform group-hover:scale-105 dark:bg-white/[0.07]"
+      >
+        +
+      </span>
+      <span className="text-sm">New project</span>
+    </button>
   );
 }

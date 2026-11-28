@@ -108,7 +108,7 @@ export default function ImageUpload({
             }}
             className={
               fieldClass ??
-              "h-9 w-full rounded-lg border border-govuk-grey-2 bg-white px-2 text-sm text-govuk-black file:mr-3 file:rounded file:border-0 file:bg-govuk-grey-1 file:px-2 file:py-1 file:text-sm file:font-bold file:text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
+              "h-9 w-full rounded-lg border border-govuk-grey-2 bg-white px-2 text-sm text-govuk-black file:mr-3 file:rounded file:border-0 file:bg-govuk-grey-1 dark:file:bg-[#2f2f2f] file:px-2 file:py-1 file:text-sm file:font-bold file:text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
             }
           />
           {uploading && (

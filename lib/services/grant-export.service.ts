@@ -85,32 +85,52 @@ function toCsvRows(rows: GrantExportRow[]): string[] {
   return lines;
 }
 
+// a sourcing fallback stores the total for the whole order, an item grant is per unit
+export function grantTotalCents(order: {
+  quantity: number;
+  fulfillmentMethod?: string | null;
+  fallbackGrantCents?: number | null;
+  item: { grantAmountCents: number | null };
+}): number | null {
+  if (order.fulfillmentMethod === "GRANT" && order.fallbackGrantCents != null) {
+    return order.fallbackGrantCents;
+  }
+  const perUnit = order.item.grantAmountCents;
+  return perUnit === null || perUnit === undefined ? null : perUnit * order.quantity;
+}
+
 export async function listExportableGrants(): Promise<GrantExportRow[]> {
   const orders = await prisma.shopOrder.findMany({
-    where: { status: "PENDING", item: { grantAmountCents: { not: null } } },
+    where: {
+      status: "PENDING",
+      OR: [
+        { item: { grantAmountCents: { not: null } } },
+        { fulfillmentMethod: "GRANT", fallbackGrantCents: { not: null } },
+      ],
+    },
     include: {
       item: { select: { name: true, grantAmountCents: true } },
-      user: { select: { email: true } },
+      user: { select: { email: true, grantEmail: true } },
     },
     orderBy: { createdAt: "asc" },
   });
 
   const grouped = new Map<string, GrantExportRow>();
   for (const order of orders) {
-    const amountCents = order.item.grantAmountCents;
-    if (amountCents === null || amountCents === undefined) continue;
+    const orderCents = grantTotalCents(order);
+    if (orderCents === null) continue;
     const purpose = purposeForGrantItem(order.item.name);
-    const email = order.user.email ?? "";
+    const email = order.user.grantEmail ?? order.user.email ?? "";
     const key = `${email}\u0000${purpose}`;
     const existing = grouped.get(key);
     if (existing) {
-      existing.amountCents += amountCents * order.quantity;
+      existing.amountCents += orderCents;
       existing.quantity += order.quantity;
       existing.orderIds.push(order.id);
     } else {
       grouped.set(key, {
         email,
-        amountCents: amountCents * order.quantity,
+        amountCents: orderCents,
         purpose,
         quantity: order.quantity,
         orderIds: [order.id],

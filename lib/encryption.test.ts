@@ -57,6 +57,7 @@ describe.skipIf(!hasKey)("User PII encryption", () => {
       addressState: "Greater London",
       addressPostal: "EC1A 1BB",
       addressCountry: "United Kingdom",
+      phoneNumber: "+44 20 7946 0958",
     };
     const encrypted: Record<string, string> = {};
     for (const f of USER_PII_FIELDS) {

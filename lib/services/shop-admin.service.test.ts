@@ -11,7 +11,8 @@ const ranks: Record<string, number> = {
 
 mock.module("@/lib/org", () => ({
   ROLE_RANK: ranks,
-  hasRole: (role: string, minRole: string) => (ranks[role] ?? -1) >= (ranks[minRole] ?? 0),
+  hasRole: (role: string, minRole: string) =>
+    (ranks[role] ?? -1) >= (ranks[minRole] ?? 0),
 }));
 
 const auditLog = mock<(params: unknown) => Promise<undefined>>(
@@ -31,7 +32,10 @@ function nextOrderCount(): number {
   return orderCountQueue[index] ?? 0;
 }
 
-const createItem = mock(async (args: { data: Row }) => ({ id: "item-1", ...args.data }));
+const createItem = mock(async (args: { data: Row }) => ({
+  id: "item-1",
+  ...args.data,
+}));
 const updateItem = mock(async (args: { where: { id: string }; data: Row }) => ({
   id: args.where.id,
   ...args.data,
@@ -74,10 +78,13 @@ const storedItem: Row = {
   maxPerUser: -1,
   isActive: true,
   isPinned: false,
+  regionPrices: [{ region: "gb", price: 5, hidden: false, costCents: 300 }],
 };
 
 function auditActions(): unknown[] {
-  return auditLog.mock.calls.map(([params]) => (params as { action?: unknown }).action);
+  return auditLog.mock.calls.map(
+    ([params]) => (params as { action?: unknown }).action,
+  );
 }
 
 beforeEach(() => {
@@ -138,6 +145,58 @@ describe("createShopItem", () => {
     ).rejects.toMatchObject({ code: "invalid" });
   });
 
+  test("creates region rows alongside the item and drops blank ones", async () => {
+    await service.createShopItem(admin, {
+      name: "Yubikey",
+      price: "60",
+      stock: "",
+      maxPerUser: -1,
+      regionalPrices: [
+        { region: "in", price: 45, hidden: false },
+        { region: "us", price: null, hidden: true },
+        { region: "ca", price: null, hidden: false },
+      ],
+    });
+
+    const args = createItem.mock.calls[0]?.[0] as { data: Row };
+    expect(args.data.regionPrices).toEqual({
+      create: [
+        { region: "in", price: 45, hidden: false },
+        { region: "us", price: null, hidden: true },
+      ],
+    });
+  });
+
+  test("rejects an unknown region", async () => {
+    await expect(
+      service.createShopItem(admin, {
+        name: "Yubikey",
+        price: "60",
+        stock: "",
+        maxPerUser: -1,
+        regionalPrices: [{ region: "mars" as "us", price: 1, hidden: false }],
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+    expect(createItem).not.toHaveBeenCalled();
+  });
+
+  test("replaces region rows on update only when provided", async () => {
+    existingItem = { ...storedItem };
+    await service.updateShopItem(admin, "item-1", {
+      regionalPrices: [{ region: "gb", price: 9, hidden: false }],
+    });
+    const withRows = updateItem.mock.calls[0]?.[0] as { data: Row };
+    expect(withRows.data.regionPrices).toEqual({
+      deleteMany: {},
+      create: [{ region: "gb", price: 9, hidden: false, costCents: 300 }],
+    });
+
+    updateItem.mockClear();
+    await service.updateShopItem(admin, "item-1", { name: "Renamed" });
+    const withoutRows = updateItem.mock.calls[0]?.[0] as { data: Row };
+    expect(withoutRows.data.regionPrices).toBeUndefined();
+  });
+
   test("creates with normalised nulls and defaults, then audits", async () => {
     await service.createShopItem(admin, {
       name: "  Sticker  ",
@@ -158,8 +217,14 @@ describe("createShopItem", () => {
         stock: null,
         maxPerUser: -1,
         grantAmountCents: null,
+        costCents: null,
+        sourcingUrl: null,
+        sourcingNotes: null,
+        separateQueue: false,
         isActive: true,
+        isPinned: false,
       },
+      include: { regionPrices: true },
     });
     expect(auditLog).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -204,7 +269,9 @@ describe("updateShopItem", () => {
   test("rejects an item that no longer exists", async () => {
     existingItem = null;
 
-    await expect(service.updateShopItem(admin, "item-1", { price: 25 })).rejects.toMatchObject({
+    await expect(
+      service.updateShopItem(admin, "item-1", { price: 25 }),
+    ).rejects.toMatchObject({
       code: "not_found",
     });
 
@@ -222,7 +289,10 @@ describe("updateShopItem", () => {
   test("updates only the price", async () => {
     await service.updateShopItem(admin, "item-1", { price: 25 });
 
-    const args = updateItem.mock.calls[0]?.[0] as { where: { id: string }; data: Row };
+    const args = updateItem.mock.calls[0]?.[0] as {
+      where: { id: string };
+      data: Row;
+    };
     expect(args.where).toEqual({ id: "item-1" });
     expect(args.data).toEqual({ price: 25 });
     expect(auditLog).toHaveBeenCalledWith(
@@ -236,6 +306,22 @@ describe("updateShopItem", () => {
       }),
     );
     expect(auditActions()).toEqual(["SHOP_ITEM_UPDATED"]);
+  });
+
+  test("pins on create and toggles the pin through an update", async () => {
+    await service.createShopItem(admin, {
+      name: "Poster",
+      price: 5,
+      stock: "",
+      maxPerUser: -1,
+      isPinned: true,
+    });
+    const created = createItem.mock.calls.at(-1)?.[0] as { data: Row };
+    expect(created.data.isPinned).toBe(true);
+
+    await service.updateShopItem(admin, "item-1", { isPinned: false });
+    const updated = updateItem.mock.calls.at(-1)?.[0] as { data: Row };
+    expect(updated.data).toEqual({ isPinned: false });
   });
 
   test("renames the item without touching the other fields", async () => {
@@ -294,7 +380,9 @@ describe("setShopItemActive", () => {
   test("raises a conflict when the row changed underneath", async () => {
     updateManyCount = 0;
 
-    await expect(service.setShopItemActive(admin, "item-1")).rejects.toMatchObject({
+    await expect(
+      service.setShopItemActive(admin, "item-1"),
+    ).rejects.toMatchObject({
       code: "conflict",
     });
 
@@ -304,7 +392,9 @@ describe("setShopItemActive", () => {
   test("rejects a missing item", async () => {
     existingItem = null;
 
-    await expect(service.setShopItemActive(admin, "item-1")).rejects.toMatchObject({
+    await expect(
+      service.setShopItemActive(admin, "item-1"),
+    ).rejects.toMatchObject({
       code: "not_found",
     });
 
@@ -314,7 +404,9 @@ describe("setShopItemActive", () => {
 
 describe("setShopItemPinned", () => {
   test("rejects a non-admin before touching the database", async () => {
-    await expect(service.setShopItemPinned(participant, "item-1")).rejects.toMatchObject({
+    await expect(
+      service.setShopItemPinned(participant, "item-1"),
+    ).rejects.toMatchObject({
       code: "forbidden",
     });
 
@@ -354,7 +446,9 @@ describe("setShopItemPinned", () => {
   test("raises a conflict when the row changed underneath", async () => {
     updateManyCount = 0;
 
-    await expect(service.setShopItemPinned(admin, "item-1")).rejects.toMatchObject({
+    await expect(
+      service.setShopItemPinned(admin, "item-1"),
+    ).rejects.toMatchObject({
       code: "conflict",
     });
 
@@ -364,9 +458,11 @@ describe("setShopItemPinned", () => {
 
 describe("deleteShopItem", () => {
   test("rejects a plain admin", async () => {
-    await expect(service.deleteShopItem(admin, "item-1")).rejects.toMatchObject({
-      code: "forbidden",
-    });
+    await expect(service.deleteShopItem(admin, "item-1")).rejects.toMatchObject(
+      {
+        code: "forbidden",
+      },
+    );
 
     expect(findItem).not.toHaveBeenCalled();
     expect(removeItem).not.toHaveBeenCalled();
@@ -375,7 +471,9 @@ describe("deleteShopItem", () => {
   test("refuses to delete an item with orders and audits the refusal", async () => {
     orderCountQueue = [2];
 
-    await expect(service.deleteShopItem(superadmin, "item-1")).rejects.toMatchObject({
+    await expect(
+      service.deleteShopItem(superadmin, "item-1"),
+    ).rejects.toMatchObject({
       code: "has_orders",
     });
 
@@ -408,7 +506,9 @@ describe("deleteShopItem", () => {
     orderCountQueue = [0, 1];
     deleteError = { code: "P2003" };
 
-    await expect(service.deleteShopItem(superadmin, "item-1")).rejects.toMatchObject({
+    await expect(
+      service.deleteShopItem(superadmin, "item-1"),
+    ).rejects.toMatchObject({
       code: "has_orders",
     });
 
@@ -421,3 +521,48 @@ describe("deleteShopItem", () => {
     );
   });
 });
+
+describe("item cost fields", () => {
+  test("saves cost, sourcing and queue on create", async () => {
+    await service.createShopItem(admin, {
+      name: "Passport",
+      price: "50",
+      stock: "",
+      maxPerUser: -1,
+      costCents: 2300,
+      sourcingUrl: "https://example.com/buy",
+      sourcingNotes: "  order in bulk ",
+      separateQueue: true,
+    });
+    const call = createItem.mock.calls.at(-1)?.[0] as { data: Row };
+    expect(call.data).toMatchObject({
+      costCents: 2300,
+      sourcingUrl: "https://example.com/buy",
+      sourcingNotes: "order in bulk",
+      separateQueue: true,
+    });
+  });
+
+  test("rejects a negative cost and a non-https sourcing link", async () => {
+    await expect(
+      service.createShopItem(admin, { name: "Mug", price: "5", stock: "", maxPerUser: "", costCents: -1 }),
+    ).rejects.toMatchObject({ code: "invalid" });
+    await expect(
+      service.createShopItem(admin, {
+        name: "Mug",
+        price: "5",
+        stock: "",
+        maxPerUser: "",
+        sourcingUrl: "http://example.com",
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  test("updates only the cost fields that are given", async () => {
+    existingItem = { ...storedItem };
+    await service.updateShopItem(admin, "item-1", { costCents: 800 });
+    const call = updateItem.mock.calls.at(-1)?.[0] as { data: Row };
+    expect(call.data).toEqual({ costCents: 800 });
+  });
+});
+

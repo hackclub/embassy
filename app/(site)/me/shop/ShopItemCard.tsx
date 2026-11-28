@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -13,26 +12,26 @@ import {
 } from "@/components/ui/dialog";
 import BuyItemForm, { type MakerAddress } from "./BuyItemForm";
 import { stamps } from "./stamps";
+import { slickPanelClass, slickPillClass } from "../cardFinish";
 
 export interface ShopItem {
   id: string;
   name: string;
   description: string | null;
   imageUrl: string | null;
-  price: number;
+  price: number | null;
   stock: number | null;
   maxPerUser: number;
   isPinned: boolean;
   owned: number;
   inStock: boolean;
   requiresPassport: boolean;
+  needsShipping: boolean;
   hasActiveOrder: boolean;
 }
 
-const STICKER_FILTER =
-  "grayscale(1) " +
-  "drop-shadow(0_0_2px_rgb(255_255_255)) " +
-  "drop-shadow(0_0_8px_rgba(255,255,255,0.9))";
+const bandClass =
+  "relative flex h-52 w-full shrink-0 items-center justify-center overflow-hidden bg-black/[0.04] dark:bg-white/[0.04]";
 
 function StickerImage({
   name,
@@ -45,9 +44,7 @@ function StickerImage({
   dim: boolean;
   selfHosted?: boolean;
 }) {
-  const frame = `flex aspect-square w-full items-center justify-center${
-    dim ? " opacity-55" : ""
-  }`;
+  const frame = `${bandClass} rounded-xl${dim ? " opacity-55" : ""}`;
   if (!imageUrl) {
     return (
       <div className={frame}>
@@ -66,48 +63,47 @@ function StickerImage({
         height={600}
         draggable={false}
         unoptimized={selfHosted}
-        className={`size-full select-none object-contain [filter:${STICKER_FILTER}]`}
+        className="absolute inset-0 size-full select-none object-contain p-4"
       />
     </div>
   );
 }
 
-export function PriceBadge({ price }: { price: number }) {
+export function PriceBadge({ price }: { price: number | null }) {
+  if (price === null) {
+    return <span className={slickPillClass}>Price after Hack Club Auth</span>;
+  }
   return (
-    <Badge
-      variant="default"
-      className="rounded-none border-0 bg-govuk-black px-2 py-0.5 text-[11px] font-bold tracking-widest text-govuk-white uppercase"
-    >
+    <span className={slickPillClass}>
       {price} {stamps(price)}
-    </Badge>
+    </span>
   );
 }
 
+const stockPillClass = {
+  inStock:
+    "bg-green-600/10 text-green-800 dark:bg-green-400/10 dark:text-green-300",
+  soldOut: "bg-red-600/10 text-red-800 dark:bg-red-400/10 dark:text-red-300",
+};
+
 export function ItemBadges({ item }: { item: ShopItem }) {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+    <div className="contents">
       {!item.inStock && (
-        <Badge variant="outline" className="border-govuk-red text-govuk-red">
+        <span className={`${slickPillClass} ${stockPillClass.soldOut}`}>
           Sold out
-        </Badge>
+        </span>
       )}
       {item.inStock && (
-        <Badge
-          variant="outline"
-          className="border-govuk-green bg-govuk-green text-govuk-white"
-        >
+        <span className={`${slickPillClass} ${stockPillClass.inStock}`}>
           In stock
-        </Badge>
+        </span>
       )}
       {item.owned > 0 && (
-        <Badge variant="outline" className="border-govuk-grey-4 text-govuk-grey-4">
-          You own {item.owned}
-        </Badge>
+        <span className={slickPillClass}>You own {item.owned}</span>
       )}
       {item.requiresPassport && item.hasActiveOrder && (
-        <Badge variant="outline" className="border-govuk-grey-4 text-govuk-grey-4">
-          Passport on the way
-        </Badge>
+        <span className={slickPillClass}>Passport on the way</span>
       )}
     </div>
   );
@@ -131,7 +127,16 @@ export function buyBlocker({
   const perUser =
     item.maxPerUser < 0 ? Infinity : Math.max(0, item.maxPerUser - item.owned);
   if (perUser <= 0) {
-    return { visible: `You have bought every ${item.name} you can.`, spoken: null };
+    return {
+      visible: `You have bought every ${item.name} you can.`,
+      spoken: null,
+    };
+  }
+  if (item.price === null) {
+    return {
+      visible: null,
+      spoken: "Fetch your address from Hack Club Auth to see the price.",
+    };
   }
   if (balance < item.price) {
     const short = item.price - balance;
@@ -147,37 +152,41 @@ export function ShopItemDialogBody({
   item,
   balance,
   address,
+  phoneNumber,
   selfHosted = false,
 }: {
   item: ShopItem;
   balance: number;
   address: MakerAddress | null;
+  phoneNumber: string | null;
   selfHosted?: boolean;
 }) {
   const blocker = buyBlocker({ item, balance });
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-xl font-bold text-govuk-black">
+        <DialogTitle className="font-polysans text-xl font-medium text-govuk-black dark:text-white">
           {item.name}
         </DialogTitle>
       </DialogHeader>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex w-full flex-col gap-3">
           <StickerImage
             name={item.name}
             imageUrl={item.imageUrl}
             dim={blocker.visible !== null || blocker.spoken !== null}
             selfHosted={selfHosted}
           />
-          <PriceBadge price={item.price} />
-          <ItemBadges item={item} />
           {item.description && (
-            <p className="max-w-sm text-center text-base leading-relaxed text-govuk-black">
+            <p className="text-sm leading-relaxed text-govuk-black dark:text-white/80">
               {item.description}
             </p>
           )}
+          <div className="flex flex-wrap items-center gap-2">
+            <PriceBadge price={item.price} />
+            <ItemBadges item={item} />
+          </div>
         </div>
         <div className="flex flex-col">
           <BuyItemForm
@@ -190,8 +199,10 @@ export function ShopItemDialogBody({
             owned={item.owned}
             inStock={item.inStock}
             requiresPassport={item.requiresPassport}
+            needsShipping={item.needsShipping}
             hasActiveOrder={item.hasActiveOrder}
             address={address}
+            phoneNumber={phoneNumber}
           />
         </div>
       </div>
@@ -203,11 +214,13 @@ export default function ShopItemCard({
   item,
   balance,
   address,
+  phoneNumber,
   selfHosted = false,
 }: {
   item: ShopItem;
   balance: number;
   address: MakerAddress | null;
+  phoneNumber: string | null;
   selfHosted?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -218,36 +231,54 @@ export default function ShopItemCard({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
-        className="flex w-full cursor-pointer select-none flex-col items-center gap-3 bg-transparent text-center focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-govuk-focus focus-visible:shadow-none"
-        aria-label={`${item.isPinned ? "Pinned: " : ""}${item.name}, ${item.price} ${stamps(
-          item.price,
-        )}.${spoken ? ` ${spoken}` : ""}`}
+        className={`${slickPanelClass} group flex h-full w-full cursor-pointer select-none flex-col overflow-hidden text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)]`}
+        aria-label={`${item.isPinned ? "Pinned: " : ""}${item.name}, ${
+          item.price === null
+            ? "price shown after Hack Club Auth"
+            : `${item.price} ${stamps(item.price)}`
+        }.${spoken ? ` ${spoken}` : ""}`}
       >
-        <StickerImage name={item.name} imageUrl={item.imageUrl} dim={blocked} selfHosted={selfHosted} />
-        <span className="text-base leading-snug font-bold text-govuk-black">
-          {item.name}
-        </span>
-        <span className="flex items-center gap-2">
-          <PriceBadge price={item.price} />
-          {item.isPinned && (
-            <Badge
-              variant="outline"
-              className="rounded-none border-govuk-blue px-2 py-0.5 text-[11px] font-bold tracking-widest text-govuk-blue uppercase"
-            >
-              Pinned
-            </Badge>
+        <span
+          className={`${bandClass} border-b border-black/10 dark:border-white/10${blocked ? " opacity-55" : ""}`}
+        >
+          {item.imageUrl ? (
+            <Image
+              src={item.imageUrl}
+              alt=""
+              width={600}
+              height={450}
+              draggable={false}
+              unoptimized={selfHosted}
+              className="absolute inset-0 size-full select-none object-contain p-4 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            />
+          ) : (
+            <span className="px-3 text-center text-sm text-govuk-text-muted">
+              No picture yet
+            </span>
           )}
         </span>
-        <span className="flex min-h-9 items-start justify-center text-sm text-govuk-text-muted">
-          {blocker.visible ?? ""}
+        <span className="flex flex-1 flex-col gap-2 px-3.5 py-3">
+          <span className="font-polysans text-base font-medium leading-tight">
+            {item.name}
+          </span>
+          <span className="flex flex-wrap items-center gap-2">
+            <PriceBadge price={item.price} />
+            {item.isPinned && <span className={slickPillClass}>Pinned</span>}
+          </span>
+          {blocker.visible && (
+            <span className="text-xs text-govuk-text-muted">
+              {blocker.visible}
+            </span>
+          )}
         </span>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="rounded-2xl border border-black/10 bg-white p-6 font-polysans text-govuk-black ring-0 dark:border-white/10 dark:bg-[#1c1c1f] dark:text-white sm:max-w-2xl">
         <ShopItemDialogBody
           item={item}
           balance={balance}
           address={address}
+          phoneNumber={phoneNumber}
           selfHosted={selfHosted}
         />
       </DialogContent>

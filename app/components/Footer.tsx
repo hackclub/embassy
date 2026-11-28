@@ -1,10 +1,11 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { isGuidesPath } from "./chromelessPaths";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import MadeWith from "./MadeWith";
 
-const HELP: { label: string; href: string; external?: boolean }[] = [
+const helpLinks: { label: string; href: string; external?: boolean }[] = [
   { label: "Contact us", href: "mailto:passports@hackclub.com" },
   {
     label: "Fulfillment bounty",
@@ -13,7 +14,7 @@ const HELP: { label: string; href: string; external?: boolean }[] = [
   },
 ];
 
-const LEGAL: { label: string; href: string; external?: boolean }[] = [
+const legalLinks: { label: string; href: string; external?: boolean }[] = [
   {
     label: "Terms",
     href: "https://hackclub.com/privacy-and-terms#hack-club-standard-terms-and-conditions",
@@ -35,16 +36,21 @@ function FooterLink({
   external?: boolean;
   children: React.ReactNode;
 }) {
-  const cls = "ft-link";
+  const linkClassName = "ft-link";
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={linkClassName}
+      >
         {children}
       </a>
     );
   }
   return (
-    <a href={href} className={cls}>
+    <a href={href} className={linkClassName}>
       {children}
     </a>
   );
@@ -52,12 +58,13 @@ function FooterLink({
 
 export default function Footer() {
   const pathname = usePathname();
-  const onMe = pathname === "/me" || pathname.startsWith("/me/");
+  if (pathname === "/me" || pathname.startsWith("/me/")) return null;
+  if (isGuidesPath(pathname)) return null;
   const onLanding = pathname === "/";
   const pocHandle = process.env.NEXT_PUBLIC_EMBASSY_POC_HANDLE?.trim() ?? "";
   const pocEmail = process.env.NEXT_PUBLIC_EMBASSY_POC_EMAIL?.trim() ?? "";
   return (
-    <footer className={`ft${onMe ? " ft--grid" : ""}`}>
+    <footer className="ft">
       <div className="ft-container">
         <div className="ft-links">
           <div>
@@ -66,7 +73,12 @@ export default function Footer() {
             </p>
             <p className="ft-nonprofit">
               Hack Club is a 501(c)(3) nonprofit.{" "}
-              <a className="ft-textlink" href="https://hackclub.com/donate" target="_blank" rel="noopener noreferrer">
+              <a
+                className="ft-textlink"
+                href="https://hackclub.com/donate"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 Donate
               </a>
             </p>
@@ -74,7 +86,7 @@ export default function Footer() {
           <nav aria-label="Help">
             <h2 className="ft-heading">Help</h2>
             <ul className="ft-list">
-              {HELP.map((link) => (
+              {helpLinks.map((link) => (
                 <li key={link.label}>
                   <FooterLink href={link.href} external={link.external}>
                     {link.label}
@@ -86,7 +98,7 @@ export default function Footer() {
           <nav aria-label="Legal">
             <h2 className="ft-heading">Legal</h2>
             <ul className="ft-list">
-              {LEGAL.map((link) => (
+              {legalLinks.map((link) => (
                 <li key={link.label}>
                   <FooterLink href={link.href} external={link.external}>
                     {link.label}
@@ -104,9 +116,7 @@ export default function Footer() {
               {pocEmail && <a href={`mailto:${pocEmail}`}>{pocEmail}</a>}
             </p>
           )}
-          <div className="ft-bottom-theme">
-            {!onLanding && <ThemeToggle />}
-          </div>
+          <div className="ft-bottom-theme">{!onLanding && <ThemeToggle />}</div>
         </div>
       </div>
     </footer>

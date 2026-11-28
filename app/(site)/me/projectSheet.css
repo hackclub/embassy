@@ -1,0 +1,116 @@
+.project-sheet .gl-form {
+  gap: 22px;
+}
+.project-sheet .gl-field {
+  gap: 8px;
+}
+.project-sheet .gl-label {
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--govuk-black);
+}
+.project-sheet .gl-label span,
+.project-sheet .gl-hint {
+  color: var(--govuk-text-muted);
+  font-weight: 400;
+}
+.project-sheet :is(.gl-input, .gl-textarea, .gl-select) {
+  background: rgba(0, 0, 0, 0.035);
+  color: var(--govuk-black);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.project-sheet :is(.gl-input, .gl-textarea)::placeholder {
+  color: rgba(0, 0, 0, 0.4);
+}
+.project-sheet :is(.gl-input, .gl-textarea, .gl-select):hover {
+  border-color: rgba(0, 0, 0, 0.22);
+}
+.project-sheet :is(.gl-input, .gl-textarea, .gl-select):focus {
+  outline: none;
+  border-color: var(--govuk-black);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
+}
+.project-sheet .gl-btn-primary,
+.project-sheet .gl-btn-fill {
+  background: var(--govuk-black);
+  border: 1px solid var(--govuk-black);
+  color: #fff;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-family: var(--font-polysans), sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.project-sheet .gl-btn-quiet {
+  color: var(--govuk-text-muted);
+}
+.project-sheet .gl-empty {
+  color: var(--govuk-text-muted);
+}
+.project-sheet .gl-error {
+  color: #a12622;
+}
+
+.dark .project-sheet .gl-label {
+  color: rgba(255, 255, 255, 0.88);
+}
+.dark .project-sheet :is(.gl-input, .gl-textarea, .gl-select) {
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.dark .project-sheet :is(.gl-input, .gl-textarea)::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+.dark .project-sheet :is(.gl-input, .gl-textarea, .gl-select):hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.dark .project-sheet :is(.gl-input, .gl-textarea, .gl-select):focus {
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+.dark .project-sheet :is(.gl-btn-primary, .gl-btn-fill) {
+  background: #ecebe8;
+  border-color: #ecebe8;
+  color: #0b0c0c;
+}
+.dark .project-sheet .gl-error {
+  color: #ff8f85;
+}
+
+.project-sheet select.gl-input,
+.project-sheet .gl-select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%230b0c0c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px;
+}
+.dark .project-sheet select.gl-input,
+.dark .project-sheet .gl-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23ecebe8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px;
+  color-scheme: dark;
+}
+.project-sheet select.gl-input option {
+  background: #fff;
+  color: var(--govuk-black);
+}
+.dark .project-sheet select.gl-input option {
+  background: #1c1c1f;
+  color: rgba(255, 255, 255, 0.92);
+}

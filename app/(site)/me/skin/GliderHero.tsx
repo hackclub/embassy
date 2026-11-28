@@ -54,7 +54,7 @@ export default function GliderHero({
 
   return (
     <section
-      className={`relative isolate overflow-hidden bg-white ${className}`}
+      className={`relative isolate overflow-hidden bg-white dark:bg-[#0b0c0c] ${className}`}
       style={sectionStyle}
       data-glider-hero
     >
@@ -62,7 +62,7 @@ export default function GliderHero({
       <div className="pix-glider-wrap" aria-hidden="true">
         <canvas
           ref={canvasRef}
-          className="hidden"
+          className="hidden dark:[filter:brightness(2.2)_saturate(1.2)]"
           data-glider-shader
         />
       </div>

@@ -89,3 +89,10 @@ describe("lowStock", () => {
     expect(lowStock(4)).toBeNull();
   });
 });
+
+describe("summarizeStamps with zine hours", () => {
+  it("expects 11 stamps for each zine hour", () => {
+    const summary = summarizeStamps({ ...base, shippedHours: 100, zineHours: 40 });
+    expect(summary.expectedFromHours).toBe(60 * 10 + 40 * 11);
+  });
+});

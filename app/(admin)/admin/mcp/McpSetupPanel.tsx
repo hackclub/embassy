@@ -18,90 +18,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
-type ToolInfo = { name: string; description: string };
-
-const readTools: ToolInfo[] = [
-  {
-    name: "whoami",
-    description: "Authenticated admin, token name, scopes, and expiry.",
-  },
-  {
-    name: "list_users",
-    description: "Search users by role or query, with pagination.",
-  },
-  {
-    name: "get_user",
-    description: "One user with linked accounts and activity counts.",
-  },
-  {
-    name: "list_projects",
-    description: "Projects filtered by user, flagged state, or query.",
-  },
-  {
-    name: "get_project",
-    description: "Project detail with members, submissions, and journals.",
-  },
-  {
-    name: "list_journals",
-    description: "Journal entries with excerpts and image counts.",
-  },
-  {
-    name: "get_journal",
-    description: "Full journal content and image URLs.",
-  },
-  {
-    name: "list_submissions",
-    description: "Submissions filtered by user, status, or Ari phase.",
-  },
-  {
-    name: "get_submission",
-    description: "Full review, Ari, hackatime, and unified fields.",
-  },
-  {
-    name: "list_credit_transactions",
-    description: "Credit ledger, with balance when filtered by user.",
-  },
-  {
-    name: "list_passport_orders",
-    description: "Passport orders with status and shipment state.",
-  },
-  {
-    name: "get_passport_order",
-    description: "One passport order with events and shipments.",
-  },
-  {
-    name: "list_shop_items",
-    description: "Shop catalogue with stock, price, and visibility.",
-  },
-  {
-    name: "list_shop_orders",
-    description: "Shop orders with item, maker, credits, and state.",
-  },
-];
-
-const writeTools: ToolInfo[] = [
-  {
-    name: "create_shop_item",
-    description: "Create a shop item.",
-  },
-  {
-    name: "update_shop_item",
-    description: "Change item fields; omitted fields stay as they are.",
-  },
-  {
-    name: "set_shop_item_active",
-    description: "Show or hide an item in the shop.",
-  },
-  {
-    name: "set_shop_item_pinned",
-    description: "Pin an item to the top of the shop or unpin it.",
-  },
-  {
-    name: "delete_shop_item",
-    description: "Permanently delete an item with no orders. Superadmin only.",
-  },
-];
+import {
+  budgetReadTools,
+  budgetWriteTools,
+  pricingTools,
+  readTools,
+  writeTools,
+} from "./mcpTools";
+import type { ToolInfo } from "./mcpTools";
 
 function useCopy() {
   const [copied, setCopied] = useState<string | null>(null);
@@ -218,9 +142,11 @@ Transport: Streamable HTTP
 Auth: OAuth with admin:read and admin:write
 
 Start with whoami. Read before you write. The write tools can create, update,
-hide, and delete shop items. Check list_shop_orders before deleting anything,
-and confirm destructive changes with the human first. Report every item id and
-value you change. Never ask the human to paste a bearer token into this chat.`;
+hide, restock, price, and delete shop items, and manage the program budget.
+Call list_shop_pricing to see every price and regional override at once, and use
+bulk_update_shop_prices with dryRun before a large change. Check list_shop_orders
+before deleting anything, and confirm destructive changes with the human first.
+Write tools return before and after values; report every id and value you change. Never ask the human to paste a bearer token into this chat.`;
 
   return (
     <div className="space-y-6">
@@ -359,6 +285,16 @@ value you change. Never ask the human to paste a bearer token into this chat.`;
 
       <Card>
         <CardHeader>
+          <CardTitle>Budget read tools</CardTitle>
+          <CardDescription>Amounts are in cents. Only a superadmin owner can use them.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ToolTable tools={budgetReadTools} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Shop write tools</CardTitle>
           <CardDescription>
             Only registered when the grant has <code>admin:write</code>. Deletes
@@ -367,6 +303,31 @@ value you change. Never ask the human to paste a bearer token into this chat.`;
         </CardHeader>
         <CardContent>
           <ToolTable tools={writeTools} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Pricing write tools</CardTitle>
+          <CardDescription>
+            Regions are us, ca, gb, eu, in, au, and other. Prices are whole credits and
+            never negative.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ToolTable tools={pricingTools} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Budget write tools</CardTitle>
+          <CardDescription>
+            Superadmin only. Every change is audited and returns before and after values.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ToolTable tools={budgetWriteTools} />
         </CardContent>
       </Card>
     </div>

@@ -1,28 +1,31 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { ShopItem } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { RATE_LIMITS, rateLimitIdentifier } from "@/lib/rate-limit";
 import {
   createShopItem,
   deleteShopItem,
   setShopItemActive,
   setShopItemPinned,
-  ShopAdminError,
   updateShopItem,
 } from "@/lib/services/shop-admin.service";
-import type { ShopAdminActor } from "@/lib/services/shop-admin.service";
+import { dropBlankRegionRows, regionalPriceListSchema, toRegionRows } from "@/lib/shop-region-input";
+import { httpImageUrl, nonNegativeStock } from "@/lib/shop-item-input";
+import { revalidateShopPaths } from "./shop-tools";
 import { iso, requireMcpScope, toolResult } from "./shared";
 import type { McpActor } from "./shared";
+import { assertWriteAllowed, rethrowExpected, toShopActor } from "./write-guards";
 
 const optionalItemFields = {
   description: z.string().nullable().optional(),
-  imageUrl: z.string().nullable().optional(),
+  imageUrl: httpImageUrl.nullable().optional(),
   category: z.string().nullable().optional(),
-  stock: z.int().min(-1).nullable().optional(),
+  stock: nonNegativeStock.nullable().optional(),
   maxPerUser: z.int().min(-1).optional(),
   grantAmountDollars: z.int().min(1).nullable().optional(),
   isActive: z.boolean().optional(),
+  isPinned: z.boolean().optional(),
+  regionalPrices: regionalPriceListSchema.optional(),
 };
 
 const createItemSchema = z.object({
@@ -38,7 +41,9 @@ const updateItemSchema = z.object({
   ...optionalItemFields,
 });
 
-function serializeItem(item: ShopItem) {
+type ShopItemWithRegions = Prisma.ShopItemGetPayload<{ include: { regionPrices: true } }>;
+
+function serializeItem(item: ShopItemWithRegions) {
   return {
     id: item.id,
     name: item.name,
@@ -51,23 +56,14 @@ function serializeItem(item: ShopItem) {
     grantAmountCents: item.grantAmountCents,
     isActive: item.isActive,
     isPinned: item.isPinned,
+    regionalPrices: toRegionRows(item.regionPrices).map(({ region, price, hidden }) => ({
+      region,
+      price,
+      hidden,
+    })),
     createdAt: iso(item.createdAt),
     updatedAt: iso(item.updatedAt),
   };
-}
-
-function toShopActor(actor: McpActor): ShopAdminActor {
-  return { id: actor.userId, role: actor.role };
-}
-
-async function assertWriteAllowed(tokenId: string): Promise<void> {
-  const result = await rateLimitIdentifier(tokenId, RATE_LIMITS.mcpWrite);
-  if (!result.allowed) throw new Error("Write rate limit exceeded. Try again shortly.");
-}
-
-function rethrowExpected(err: unknown): never {
-  if (err instanceof ShopAdminError) throw new Error(err.message);
-  throw err;
 }
 
 export function registerWriteTools(server: McpServer, actor: McpActor): void {
@@ -77,7 +73,8 @@ export function registerWriteTools(server: McpServer, actor: McpActor): void {
   server.registerTool(
     "create_shop_item",
     {
-      description: "Create a shop item in the credits shop.",
+      description:
+        "Create a shop item in the credits shop. regionalPrices optionally overrides the price (null keeps the base price) or hides the item per region (us, ca, gb, eu, in, au, other).",
       inputSchema: createItemSchema,
     },
     async (args) => {
@@ -85,11 +82,13 @@ export function registerWriteTools(server: McpServer, actor: McpActor): void {
       try {
         const item = await createShopItem(shopActor, {
           ...args,
+          regionalPrices: args.regionalPrices && dropBlankRegionRows(args.regionalPrices),
           stock: args.stock ?? null,
           maxPerUser: args.maxPerUser ?? -1,
           isActive: args.isActive ?? true,
         });
-        return toolResult({ item: serializeItem(item) });
+        revalidateShopPaths();
+        return toolResult({ before: null, after: serializeItem(item), item: serializeItem(item) });
       } catch (err) {
         rethrowExpected(err);
       }
@@ -99,7 +98,8 @@ export function registerWriteTools(server: McpServer, actor: McpActor): void {
   server.registerTool(
     "update_shop_item",
     {
-      description: "Update fields on an existing shop item. Only the fields provided are changed.",
+      description:
+        "Update fields on an existing shop item. Only the fields provided are changed. regionalPrices replaces the item's regional overrides when given.",
       inputSchema: updateItemSchema,
     },
     async ({ id, ...patch }) => {
@@ -108,8 +108,20 @@ export function registerWriteTools(server: McpServer, actor: McpActor): void {
         throw new Error("Provide at least one field to update.");
       }
       try {
-        const item = await updateShopItem(shopActor, id, patch);
-        return toolResult({ item: serializeItem(item) });
+        const before = await prisma.shopItem.findUnique({
+          where: { id },
+          include: { regionPrices: true },
+        });
+        const item = await updateShopItem(shopActor, id, {
+          ...patch,
+          regionalPrices: patch.regionalPrices && dropBlankRegionRows(patch.regionalPrices),
+        });
+        revalidateShopPaths();
+        return toolResult({
+          before: before && serializeItem(before),
+          after: serializeItem(item),
+          item: serializeItem(item),
+        });
       } catch (err) {
         rethrowExpected(err);
       }
@@ -132,10 +144,25 @@ export function registerWriteTools(server: McpServer, actor: McpActor): void {
         });
         if (!current) throw new Error("That item no longer exists.");
         if (current.isActive === isActive) {
-          return toolResult({ changed: false, id, name: current.name, isActive: current.isActive });
+          return toolResult({
+            changed: false,
+            id,
+            name: current.name,
+            isActive: current.isActive,
+            before: { isActive: current.isActive },
+            after: { isActive: current.isActive },
+          });
         }
         const toggled = await setShopItemActive(shopActor, id);
-        return toolResult({ changed: true, id, name: toggled.name, isActive: toggled.isActive });
+        revalidateShopPaths();
+        return toolResult({
+          changed: true,
+          id,
+          name: toggled.name,
+          isActive: toggled.isActive,
+          before: { isActive: current.isActive },
+          after: { isActive: toggled.isActive },
+        });
       } catch (err) {
         rethrowExpected(err);
       }
@@ -158,10 +185,25 @@ export function registerWriteTools(server: McpServer, actor: McpActor): void {
         });
         if (!current) throw new Error("That item no longer exists.");
         if (current.isPinned === isPinned) {
-          return toolResult({ changed: false, id, name: current.name, isPinned: current.isPinned });
+          return toolResult({
+            changed: false,
+            id,
+            name: current.name,
+            isPinned: current.isPinned,
+            before: { isPinned: current.isPinned },
+            after: { isPinned: current.isPinned },
+          });
         }
         const toggled = await setShopItemPinned(shopActor, id);
-        return toolResult({ changed: true, id, name: toggled.name, isPinned: toggled.isPinned });
+        revalidateShopPaths();
+        return toolResult({
+          changed: true,
+          id,
+          name: toggled.name,
+          isPinned: toggled.isPinned,
+          before: { isPinned: current.isPinned },
+          after: { isPinned: toggled.isPinned },
+        });
       } catch (err) {
         rethrowExpected(err);
       }
@@ -177,8 +219,19 @@ export function registerWriteTools(server: McpServer, actor: McpActor): void {
     async ({ id }) => {
       await assertWriteAllowed(actor.tokenId);
       try {
+        const before = await prisma.shopItem.findUnique({
+          where: { id },
+          include: { regionPrices: true },
+        });
         const deleted = await deleteShopItem(shopActor, id);
-        return toolResult({ deleted: true, id, name: deleted.name });
+        revalidateShopPaths();
+        return toolResult({
+          deleted: true,
+          id,
+          name: deleted.name,
+          before: before && serializeItem(before),
+          after: null,
+        });
       } catch (err) {
         rethrowExpected(err);
       }

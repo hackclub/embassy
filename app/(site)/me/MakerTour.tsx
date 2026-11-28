@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { driver, type Driver } from "driver.js";
-import { buildTourSteps, TOUR_DONE_FLAG } from "./tourSteps";
+import { buildTourSteps, tourDoneFlag } from "./tourSteps";
 import { onShipDemoTorn } from "./shipDemoIntent";
 
 type Bars =
@@ -27,7 +27,7 @@ export function spotlightBars(
   ];
 }
 
-const PAD = 8;
+const highlightPadding = 8;
 
 function actionSatisfied(index: number, projectCount: number): boolean {
   return index !== 0 || projectCount > 0;
@@ -55,7 +55,7 @@ export default function MakerTour({
 
   const finish = useCallback(() => {
     try {
-      localStorage.setItem(TOUR_DONE_FLAG, "yes");
+      localStorage.setItem(tourDoneFlag, "yes");
     } catch {
     }
     if (typeof document !== "undefined") delete document.body.dataset.tourShipDemo;
@@ -75,8 +75,8 @@ export default function MakerTour({
     if (typeof document !== "undefined" && !document.querySelector(".game-popup-backdrop")) {
       const index = tour.getActiveIndex() ?? -1;
       let selector = buildTourSteps()[index]?.element ?? null;
-      if (index === 0 && document.querySelector(".boarding-pass--new")) {
-        selector = ".boarding-pass--new";
+      if (index === 0 && document.querySelector("[data-new-project]")) {
+        selector = "[data-new-project]";
       }
       if (!selector) {
         next = { kind: "full" };
@@ -91,10 +91,10 @@ export default function MakerTour({
           } else {
             next = {
               kind: "rect",
-              top: Math.max(0, box.top - PAD),
-              left: Math.max(0, box.left - PAD),
-              width: box.width + PAD * 2,
-              height: box.height + PAD * 2,
+              top: Math.max(0, box.top - highlightPadding),
+              left: Math.max(0, box.left - highlightPadding),
+              width: box.width + highlightPadding * 2,
+              height: box.height + highlightPadding * 2,
             };
           }
         }
@@ -157,7 +157,7 @@ export default function MakerTour({
     if ((!autoStart && !forceStart) || driverRef.current) return;
     let dismissed = false;
     try {
-      dismissed = !forceStart && localStorage.getItem(TOUR_DONE_FLAG) !== null;
+      dismissed = !forceStart && localStorage.getItem(tourDoneFlag) !== null;
     } catch {
       dismissed = false;
     }

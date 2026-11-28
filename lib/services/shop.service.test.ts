@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+
+mock.module("@/lib/prisma", () => ({ prisma: {} }));
+mock.module("@/lib/audit", () => ({ auditLog: async () => undefined }));
+
+let makerRegion: string | null = null;
+mock.module("./shop-pricing.service", () => ({
+  loadMakerRegion: async () => makerRegion,
+}));
+
+const spendCredits = mock<(params: { amount: number }) => Promise<number>>(async () => 0);
+mock.module("./credits.service", () => ({ spendCredits }));
+
+const { buyItemInTx } = await import("./shop.service");
+
+let regionPrices: { region: string; price: number | null; hidden: boolean }[] = [];
+const createOrder = mock(async (args: { data: Record<string, unknown> }) => ({
+  id: "order-1",
+  ...args.data,
+}));
+
+const fakeTx = {
+  $executeRaw: async () => 0,
+  shopItem: {
+    findUnique: async () => ({
+      id: "item-1",
+      name: "Yubikey",
+      isActive: true,
+      price: 60,
+      stock: null,
+      maxPerUser: -1,
+      regionPrices,
+    }),
+    updateMany: async () => ({ count: 1 }),
+  },
+  user: { findUnique: async () => ({ creditsBalance: 100 }) },
+  shopOrder: { create: createOrder, aggregate: async () => ({ _sum: { quantity: 0 } }) },
+} as unknown as Parameters<typeof buyItemInTx>[0];
+
+beforeEach(() => {
+  makerRegion = "in";
+  regionPrices = [
+    { region: "in", price: 45, hidden: false },
+    { region: "us", price: null, hidden: true },
+  ];
+  createOrder.mockClear();
+  spendCredits.mockClear();
+});
+
+describe("buyItemInTx regional pricing", () => {
+  test("refuses when the maker has no country on file", async () => {
+    makerRegion = null;
+    await expect(buyItemInTx(fakeTx, "user-1", "item-1")).rejects.toMatchObject({
+      code: "no_region",
+      message: "Fetch your address from Hack Club Auth to see prices.",
+    });
+    expect(createOrder).not.toHaveBeenCalled();
+  });
+
+  test("refuses an item hidden in the maker's region", async () => {
+    makerRegion = "us";
+    await expect(buyItemInTx(fakeTx, "user-1", "item-1")).rejects.toMatchObject({
+      code: "hidden_in_region",
+    });
+    expect(spendCredits).not.toHaveBeenCalled();
+  });
+
+  test("charges and records the regional price", async () => {
+    const result = await buyItemInTx(fakeTx, "user-1", "item-1", 2);
+    expect(result.creditsSpent).toBe(90);
+    expect(createOrder.mock.calls[0]?.[0].data.creditsSpent).toBe(90);
+    expect(spendCredits.mock.calls[0]?.[0]).toMatchObject({ amount: 90 });
+  });
+
+  test("charges the base price where there is no override", async () => {
+    makerRegion = "gb";
+    const result = await buyItemInTx(fakeTx, "user-1", "item-1");
+    expect(result.creditsSpent).toBe(60);
+  });
+});

@@ -14,9 +14,10 @@ mock.module("@/lib/audit", () => ({ ...realAudit, auditLog: async () => undefine
 const create = mock(async (args: { data: Record<string, unknown> }) => ({ id: "entry-1", ...args.data }));
 const updateMany = mock(async () => ({ count: 1 }));
 const deleteMany = mock(async () => ({ count: 0 }));
+const findUnique = mock(async () => null);
 mock.module("@/lib/prisma", () => ({
   prisma: {
-    budgetEntry: { create, updateMany, deleteMany },
+    budgetEntry: { create, updateMany, deleteMany, findUnique },
     budgetOrderExclusion: { upsert: mock(async () => ({})), deleteMany: mock(async () => ({ count: 0 })) },
     shopOrder: { findUnique: mock(async () => null) },
   },

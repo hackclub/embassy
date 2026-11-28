@@ -19,6 +19,7 @@ export type ProjectRow = {
   unclaimedSeconds: number;
   aiDeclaration: string | null;
   thumbnailUrl: string | null;
+  zineUrl: string | null;
   track: string;
   members?: {
     id: string;
@@ -36,63 +37,69 @@ export type ProjectRow = {
     hackatimeHours: number | null;
     ariSendError: string | null;
     creditsAwarded: number | null;
+    zineBonus?: boolean;
     ariDecision: string | null;
     unifiedError: string | null;
   }[];
 };
 
 export function toProjectCardData(
-  p: ProjectRow,
+  row: ProjectRow,
   viewerUserId?: string,
 ): ProjectCardData {
-  const latest = p.submissions[0];
+  const latest = row.submissions[0];
   const settled =
     latest?.status === "SUBMITTED" || latest?.status === "ACCEPTED";
   const namesByUser = new Map<string, string[]>();
-  for (const c of p.hackatimeClaims ?? []) {
-    const names = namesByUser.get(c.userId) ?? [];
-    if (!names.includes(c.name)) names.push(c.name);
-    namesByUser.set(c.userId, names);
+  for (const claim of row.hackatimeClaims ?? []) {
+    const names = namesByUser.get(claim.userId) ?? [];
+    if (!names.includes(claim.name)) names.push(claim.name);
+    namesByUser.set(claim.userId, names);
   }
   // the owner's convenience array is legacy-only; every member reads their own
   // claims, so collaborators never inherit the owner's linked projects
   const hackatimeProjects = namesByUser.get(viewerUserId ?? "")?.length
     ? (namesByUser.get(viewerUserId ?? "") ?? [])
-    : (p.members ?? []).some(
-          (m) => m.userId === viewerUserId && m.role === "OWNER",
+    : (row.members ?? []).some(
+          (member) => member.userId === viewerUserId && member.role === "OWNER",
         )
-      ? p.hackatimeProjects
+      ? row.hackatimeProjects
       : [];
   // card data carries each member's linked names so live hours can be read per
   // member later; hours are null until attachHackatimeHours fills them in
-  const members = (p.members ?? []).map((m) => ({
-    id: m.id,
-    userId: m.userId,
-    role: m.role,
-    slackId: m.user.slackId,
+  const members = (row.members ?? []).map((member) => ({
+    id: member.id,
+    userId: member.userId,
+    role: member.role,
+    slackId: member.user.slackId,
     displayName: "a member",
-    avatarUrl: m.user.slackId
-      ? avatarProxyUrl(m.user.slackId, slackAvatarUrl(m.user.slackId) ?? "")
+    avatarUrl: member.user.slackId
+      ? avatarProxyUrl(
+          member.user.slackId,
+          slackAvatarUrl(member.user.slackId) ?? "",
+        )
       : null,
-    claimNames: namesByUser.get(m.userId) ?? [],
+    claimNames: namesByUser.get(member.userId) ?? [],
     hours: null as number | null,
   }));
   return {
-    id: p.id,
-    title: p.title,
-    description: p.description,
-    githubUrl: p.githubUrl,
-    demoUrl: p.demoUrl,
-    journalUrl: p.journalUrl,
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    githubUrl: row.githubUrl,
+    demoUrl: row.demoUrl,
+    journalUrl: row.journalUrl,
     hackatimeProjects,
-    aiDeclaration: p.aiDeclaration,
-    thumbnailUrl: p.thumbnailUrl,
-    track: normalizeProjectTrack(p.track),
+    aiDeclaration: row.aiDeclaration,
+    thumbnailUrl: row.thumbnailUrl,
+    zineUrl: row.zineUrl,
+    track: normalizeProjectTrack(row.track),
     submissionStatus: latest?.status ?? null,
     reviewReason: latest?.reviewReason ?? null,
     hackatimeHours: settled ? (latest?.hackatimeHours ?? null) : null,
     ariSendError: latest?.ariSendError ?? null,
     creditsAwarded: latest?.creditsAwarded ?? null,
+    zineBonus: latest?.zineBonus ?? false,
     ariDecision: latest?.ariDecision ?? null,
     unifiedError: latest?.unifiedError ?? null,
     members,
@@ -100,8 +107,8 @@ export function toProjectCardData(
     teamHours: null,
     viewerIsOwner:
       viewerUserId != null &&
-      (p.members ?? []).some(
-        (m) => m.userId === viewerUserId && m.role === "OWNER",
+      (row.members ?? []).some(
+        (member) => member.userId === viewerUserId && member.role === "OWNER",
       ),
   };
 }
@@ -111,23 +118,25 @@ export async function attachSlackNames(
 ): Promise<ProjectCardData[]> {
   const slackIds = [
     ...new Set(
-      cards.flatMap((c) => c.members ?? []).flatMap((m) => m.slackId ?? []),
+      cards
+        .flatMap((card) => card.members ?? [])
+        .flatMap((member) => member.slackId ?? []),
     ),
   ];
   if (slackIds.length === 0) return cards;
   const nameBySlackId = new Map<string, string>();
   await Promise.all(
-    slackIds.map(async (id) => {
-      const name = await fetchSlackDisplayName(id);
-      if (name) nameBySlackId.set(id, name);
+    slackIds.map(async (slackId) => {
+      const name = await fetchSlackDisplayName(slackId);
+      if (name) nameBySlackId.set(slackId, name);
     }),
   );
   return cards.map((card) => ({
     ...card,
-    members: (card.members ?? []).map((m) => ({
-      ...m,
-      displayName: m.slackId
-        ? (nameBySlackId.get(m.slackId) ?? "a member")
+    members: (card.members ?? []).map((member) => ({
+      ...member,
+      displayName: member.slackId
+        ? (nameBySlackId.get(member.slackId) ?? "a member")
         : "a member",
     })),
   }));
@@ -137,9 +146,9 @@ export async function attachGithubMeta(
   cards: ProjectCardData[],
 ): Promise<ProjectCardData[]> {
   return Promise.all(
-    cards.map(async (c) => {
-      const meta = await getRepoMeta(c.githubUrl);
-      return meta ? { ...c, github: meta } : c;
+    cards.map(async (card) => {
+      const meta = await getRepoMeta(card.githubUrl);
+      return meta ? { ...card, github: meta } : card;
     }),
   );
 }
@@ -163,7 +172,8 @@ export async function attachHackatimeHours(
     if (read.kind !== "ok") return null;
     const hours =
       Math.round(
-        (names.reduce((sum, n) => sum + (read.seconds.get(n) ?? 0), 0) / 3600) *
+        (names.reduce((sum, name) => sum + (read.seconds.get(name) ?? 0), 0) /
+          3600) *
           100,
       ) / 100;
     cache.set(key, hours);
@@ -174,18 +184,18 @@ export async function attachHackatimeHours(
     cards.map(async (card) => {
       const members: NonNullable<ProjectCardData["members"]> = (
         card.members ?? []
-      ).map((m) => ({ ...m, hours: null }));
+      ).map((member) => ({ ...member, hours: null }));
       await Promise.all(
-        members.map(async (m) => {
-          const hours = await hoursFor(m.userId, m.claimNames ?? []);
-          if (hours != null) m.hours = hours;
+        members.map(async (member) => {
+          const hours = await hoursFor(member.userId, member.claimNames ?? []);
+          if (hours != null) member.hours = hours;
         }),
       );
       const viewerHours =
-        members.find((m) => m.userId === viewerUserId)?.hours ?? null;
-      const teamHours = members.some((m) => m.hours != null)
+        members.find((member) => member.userId === viewerUserId)?.hours ?? null;
+      const teamHours = members.some((member) => member.hours != null)
         ? Math.round(
-            members.reduce((sum, m) => sum + (m.hours ?? 0), 0) * 100,
+            members.reduce((sum, member) => sum + (member.hours ?? 0), 0) * 100,
           ) / 100
         : null;
       const settled =

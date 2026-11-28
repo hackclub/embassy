@@ -12,6 +12,13 @@ export type QueueOrder = {
   createdAt: string;
   fulfilledAt: string | null;
   cancelledAt: string | null;
+  internalCostCents: number | null;
+  sourcingUrl: string | null;
+  sourcingNotes: string | null;
+  fulfillmentMethod: "SHIPPED" | "GRANT" | null;
+  actualCostCents: number | null;
+  fallbackGrantCents: number | null;
+  fallbackGrantReason: string | null;
   user: {
     id: string;
     displayName: string | null;
@@ -23,6 +30,7 @@ export type QueueOrder = {
     addressState: string | null;
     addressPostal: string | null;
     addressCountry: string | null;
+    phoneNumber: string | null;
   } | null;
   item: {
     id: string;
@@ -112,6 +120,16 @@ export function addressLines(user: QueueOrder["user"]): string[] {
       .join(", ") || null,
     user.addressCountry,
   ].filter((line): line is string => Boolean(line && line.trim()));
+}
+
+export function addressBlock(user: QueueOrder["user"]): string {
+  if (!user) return "";
+  const lines = addressLines(user);
+  if (lines.length === 0) return "";
+  const recipient = user.name ?? user.displayName;
+  return [recipient, ...lines, user.phoneNumber]
+    .filter((line): line is string => Boolean(line && line.trim()))
+    .join("\n");
 }
 
 export type CsvRow = {

@@ -11,6 +11,8 @@ import {
   ShopAdminError,
   updateShopItem,
 } from "@/lib/services/shop-admin.service";
+import { parseCostDollars } from "@/lib/shop-cost";
+import { regionalPricesFromForm } from "@/lib/shop-region-input";
 import type { ShopAdminActor } from "@/lib/services/shop-admin.service";
 
 export type ShopAdminFormState = { error?: string; ok?: string } | undefined;
@@ -51,6 +53,8 @@ export async function upsertShopItemAction(
   if (!actor) return { error: "You need admin access." };
 
   const itemId = optional(formData.get("itemId"));
+  const cost = parseCostDollars(field(formData.get("costDollars")));
+  if (cost === "invalid") return { error: "Enter the internal cost as dollars, like 4.50." };
   const input = {
     name: field(formData.get("name")),
     description: optional(formData.get("description")),
@@ -60,7 +64,13 @@ export async function upsertShopItemAction(
     stock: field(formData.get("stock")),
     maxPerUser: field(formData.get("maxPerUser")),
     grantAmountDollars: optional(formData.get("grantAmountDollars")),
+    costCents: cost,
+    sourcingUrl: optional(formData.get("sourcingUrl")),
+    sourcingNotes: optional(formData.get("sourcingNotes")),
+    separateQueue: formData.get("separateQueue") === "on",
     isActive: formData.get("isActive") === "on",
+    isPinned: formData.get("isPinned") === "on",
+    regionalPrices: regionalPricesFromForm(formData),
   };
 
   try {

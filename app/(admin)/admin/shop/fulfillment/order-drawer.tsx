@@ -7,6 +7,7 @@ import {
   CircleIcon,
   MailIcon,
   MapPinIcon,
+  PhoneIcon,
   PackageCheckIcon,
   UndoIcon,
   XCircleIcon,
@@ -29,7 +30,9 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import CopyButton from "./copy-button";
+import FinishActions from "./finish-actions";
 import FulfillmentNoteField from "./fulfillment-note-field";
+import OrderCostInfo from "./order-cost-info";
 import {
   addressLines,
   displayName,
@@ -244,7 +247,22 @@ function DrawerBody({
             shipping address for this prize.
           </p>
         )}
+        {isSuperadmin && (
+          <div className="flex items-start gap-1.5">
+            <PhoneIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {order.user?.phoneNumber ? (
+              <>
+                <p className="flex-1 text-sm text-muted-foreground">{order.user.phoneNumber}</p>
+                <CopyButton value={order.user.phoneNumber} label="phone number" />
+              </>
+            ) : (
+              <p className="flex-1 text-sm text-muted-foreground">No phone number on file.</p>
+            )}
+          </div>
+        )}
       </section>
+
+      <OrderCostInfo order={order} />
 
       <section className="space-y-2">
         <SectionLabel>Prize</SectionLabel>
@@ -325,6 +343,7 @@ function DrawerBody({
               value={note}
               onChange={setNote}
             />
+            <FinishActions order={order} />
             <div className="flex flex-wrap gap-2">
               <Button onClick={deliver} disabled={pending}>
                 <PackageCheckIcon aria-hidden="true" />
