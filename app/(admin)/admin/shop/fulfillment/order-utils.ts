@@ -19,6 +19,7 @@ export type QueueOrder = {
   actualCostCents: number | null;
   fallbackGrantCents: number | null;
   fallbackGrantReason: string | null;
+  itemGrantCents: number | null;
   user: {
     id: string;
     displayName: string | null;

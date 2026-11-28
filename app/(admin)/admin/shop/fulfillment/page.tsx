@@ -5,9 +5,11 @@ import { decryptPIIFields } from "@/lib/encryption";
 import { resolveInternalCost } from "@/lib/shop-cost";
 import { regionForCountry } from "@/lib/shop-regions";
 import { summarizeQueue } from "@/lib/services/fulfillment.service";
+import { listExportableGrants } from "@/lib/services/grant-export.service";
+import { orderQueue, parseQueue, queueNames, type QueueName } from "@/lib/shop-queue";
 import FulfillmentQueueClient from "./FulfillmentQueueClient";
+import GrantExportPanel from "./grant-export-panel";
 import QueueTabs from "./queue-tabs";
-import { parseQueue } from "./queue-filter";
 
 export default async function AdminShopFulfillmentPage({
   searchParams,
@@ -65,6 +67,7 @@ export default async function AdminShopFulfillmentPage({
             sourcingUrl: true,
             sourcingNotes: true,
             separateQueue: true,
+            grantAmountCents: true,
             regionPrices: { select: { region: true, costCents: true } },
           },
         },
@@ -80,14 +83,15 @@ export default async function AdminShopFulfillmentPage({
   ]);
 
   const queue = parseQueue(params.queue);
-  const orders = allOrders.filter(
-    (o) => o.item.separateQueue === (queue === "passports"),
-  );
-  const otherPending = allOrders.filter(
-    (o) =>
-      o.status === "PENDING" &&
-      o.item.separateQueue !== (queue === "passports"),
-  ).length;
+  const orders = allOrders.filter((order) => orderQueue(order) === queue);
+  const pendingCounts = Object.fromEntries(
+    queueNames.map((name) => [
+      name,
+      allOrders.filter((order) => order.status === "PENDING" && orderQueue(order) === name)
+        .length,
+    ]),
+  ) as Record<QueueName, number>;
+  const grantRows = queue === "grants" && canViewPII ? await listExportableGrants() : [];
   const summary = summarizeQueue(orders);
 
   const userForOrder = async (o: (typeof orders)[number]) => {
@@ -124,14 +128,21 @@ export default async function AdminShopFulfillmentPage({
   );
 
   const internalCostFor = (o: (typeof orders)[number]) => {
+    if (o.unitCostCents !== null) return o.unitCostCents;
     const region = regionForCountry(usersByOrder.get(o.id)?.addressCountry);
     return resolveInternalCost(o.item, o.item.regionPrices, region);
   };
 
   return (
     <>
-      <QueueTabs queue={queue} otherPending={otherPending} />
+      <QueueTabs queue={queue} pendingCounts={pendingCounts} />
       <FulfillmentQueueClient
+        queue={queue}
+        grantPanel={
+          queue === "grants" ? (
+            <GrantExportPanel rows={grantRows} canExport={canViewPII} />
+          ) : undefined
+        }
         isSuperadmin={canViewPII}
         initialFilters={{
           status: params.status,
@@ -159,6 +170,7 @@ export default async function AdminShopFulfillmentPage({
           actualCostCents: o.actualCostCents,
           fallbackGrantCents: o.fallbackGrantCents,
           fallbackGrantReason: o.fallbackGrantReason,
+          itemGrantCents: o.item.grantAmountCents,
           user: usersByOrder.get(o.id) ?? null,
           item: {
             id: o.item.id,

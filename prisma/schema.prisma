@@ -892,6 +892,8 @@ model ShopOrder {
   actualCostCents Int?
   fallbackGrantCents Int?
   fallbackGrantReason String?
+  region          String?
+  unitCostCents   Int?
   fulfilledById   String?
   cancelledAt     DateTime?
   cancelledById   String?

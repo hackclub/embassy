@@ -1,91 +1,78 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ChevronsLeftIcon,
-  ChevronsRightIcon,
-  DownloadIcon,
-  LayersIcon,
-  PackageCheckIcon,
-  SearchIcon,
-  StoreIcon,
-  XIcon,
-} from "lucide-react";
+import { DownloadIcon, LayersIcon, PackageCheckIcon, StoreIcon } from "lucide-react";
 import { reopenShopOrdersAction } from "@/app/actions/fulfillment";
 import { useToast } from "@/components/console/toaster";
-import { MetaTag } from "@/components/console/status-pill";
-import { cn } from "@/lib/utils";
 import PageHeader from "@/components/console/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import type { QueueName } from "@/lib/shop-queue";
 import BulkBar from "./bulk-bar";
+import GroupSummary from "./group-summary";
 import OrderDrawer from "./order-drawer";
+import QueuePagination from "./queue-pagination";
 import QueueTable, { type SortKey } from "./queue-table";
+import QueueToolbar from "./queue-toolbar";
 import StatCards from "./stat-cards";
+import StatusTabs from "./status-tabs";
 import {
   displayName,
   downloadCsv,
   ordersToCsv,
-  relativeAge,
   waitingDays,
   type QueueOrder,
   type QueueSummary,
   type StatusTab,
 } from "./order-utils";
 
-const ALL = "__all__";
-const PAGE_SIZES = [25, 50, 100];
-
-const TABS: { value: StatusTab; label: string }[] = [
-  { value: "PENDING", label: "Pending" },
-  { value: "FULFILLED", label: "Delivered" },
-  { value: "CANCELLED", label: "Cancelled" },
-  { value: "ALL", label: "All" },
-];
-
-const EMPTY_COPY: Record<StatusTab, string> = {
+const emptyCopy: Record<StatusTab, string> = {
   PENDING: "No pending orders. Nice work.",
   FULFILLED: "Nothing has been delivered yet.",
   CANCELLED: "No cancelled orders.",
   ALL: "No orders match these filters.",
 };
 
+const headers: Record<QueueName, { title: string; description: string }> = {
+  manual: {
+    title: "Manual fulfillment",
+    description: "Prizes we buy and ship ourselves. Mark each one shipped with what it cost, or send it as a grant if we can't source it.",
+  },
+  grants: {
+    title: "Grant queue",
+    description: "Grant prizes and orders sent as a grant instead. They go out together in the HCB card grant export.",
+  },
+  passports: {
+    title: "Passports & IDs",
+    description: "Passport and ID orders, kept apart from the prize queue.",
+  },
+};
+
 type SortDirection = "asc" | "desc";
 
 export default function FulfillmentQueueClient({
+  queue,
   orders,
   summary,
   isSuperadmin,
   initialFilters,
+  grantPanel,
 }: {
+  queue: QueueName;
   orders: QueueOrder[];
   summary: QueueSummary;
   isSuperadmin: boolean;
   initialFilters: { status?: string; item?: string; q?: string };
+  grantPanel?: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { toast } = useToast();
 
-  const readParam = useCallback(
-    (key: string) => searchParams.get(key) ?? "",
-    [searchParams],
-  );
-
-  const status = (readParam("status") || initialFilters.status || "PENDING") as StatusTab;
-  const itemFilter = readParam("item") || initialFilters.item || "";
-  const query = readParam("q") || initialFilters.q || "";
+  const status = (searchParams.get("status") || initialFilters.status || "PENDING") as StatusTab;
+  const itemFilter = searchParams.get("item") || initialFilters.item || "";
+  const query = searchParams.get("q") || initialFilters.q || "";
 
   const [searchDraft, setSearchDraft] = useState(query);
   const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({
@@ -108,27 +95,24 @@ export default function FulfillmentQueueClient({
     [pathname, router, searchParams],
   );
 
-  const counts = useMemo(
-    () => ({
-      PENDING: summary.pending,
-      FULFILLED: summary.fulfilled,
-      CANCELLED: summary.cancelled,
-      ALL: summary.total,
-    }),
-    [summary],
-  );
+  const counts = {
+    PENDING: summary.pending,
+    FULFILLED: summary.fulfilled,
+    CANCELLED: summary.cancelled,
+    ALL: summary.total,
+  };
 
   const items = useMemo(() => {
     const seen = new Map<string, string>();
     for (const order of orders) seen.set(order.item.id, order.item.name);
     return [...seen.entries()]
       .map(([value, label]) => ({ value, label }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+      .sort((first, second) => first.label.localeCompare(second.label));
   }, [orders]);
 
-  const filtered = useMemo(() => {
+  const sorted = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return orders.filter((order) => {
+    const filtered = orders.filter((order) => {
       const matchesStatus = status === "ALL" || order.status === status;
       const matchesItem = !itemFilter || order.item.id === itemFilter;
       const matchesQuery =
@@ -139,54 +123,41 @@ export default function FulfillmentQueueClient({
         order.item.name.toLowerCase().includes(term);
       return matchesStatus && matchesItem && matchesQuery;
     });
-  }, [orders, status, itemFilter, query]);
-
-  const sorted = useMemo(() => {
     const direction = sort.direction === "asc" ? 1 : -1;
-    const value = (order: QueueOrder): string | number => {
-      switch (sort.key) {
-        case "buyer":
-          return displayName(order.user);
-        case "item":
-          return order.item.name;
-        case "creditsSpent":
-          return order.creditsSpent;
-        case "age":
-          return waitingDays(order.createdAt);
-        default:
-          return order.createdAt;
-      }
+    const sortValue = (order: QueueOrder): string | number => {
+      if (sort.key === "buyer") return displayName(order.user);
+      if (sort.key === "item") return order.item.name;
+      if (sort.key === "creditsSpent") return order.creditsSpent;
+      if (sort.key === "age") return waitingDays(order.createdAt);
+      return order.createdAt;
     };
-    return [...filtered].sort((a, b) => {
-      const aVal = value(a);
-      const bVal = value(b);
-      if (aVal === bVal) return 0;
-      return String(aVal).localeCompare(String(bVal), undefined, {
-        numeric: true,
-      }) * direction;
+    return filtered.sort((first, second) => {
+      const firstValue = sortValue(first);
+      const secondValue = sortValue(second);
+      if (firstValue === secondValue) return 0;
+      return (
+        String(firstValue).localeCompare(String(secondValue), undefined, { numeric: true }) *
+        direction
+      );
     });
-  }, [filtered, sort]);
+  }, [orders, status, itemFilter, query, sort]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, totalPages);
 
-  const visibleIds = useMemo(() => new Set(sorted.map((o) => o.id)), [sorted]);
-  const effectiveIds = useMemo(
-    () => selectedIds.filter((id) => visibleIds.has(id)),
-    [selectedIds, visibleIds],
-  );
   const selectedOrders = useMemo(
-    () => sorted.filter((o) => effectiveIds.includes(o.id)),
-    [sorted, effectiveIds],
+    () => sorted.filter((order) => selectedIds.includes(order.id)),
+    [sorted, selectedIds],
   );
-  const selectedPrizes = selectedOrders.reduce((n, o) => n + o.quantity, 0);
-  const selectedCredits = selectedOrders.reduce((n, o) => n + o.creditsSpent, 0);
+  const effectiveIds = selectedOrders.map((order) => order.id);
+  const selectedPrizes = selectedOrders.reduce((sum, order) => sum + order.quantity, 0);
+  const selectedCredits = selectedOrders.reduce((sum, order) => sum + order.creditsSpent, 0);
 
   const oldestPending = useMemo(() => {
-    const pending = orders.filter((o) => o.status === "PENDING");
+    const pending = orders.filter((order) => order.status === "PENDING");
     if (pending.length === 0) return null;
-    const oldest = pending.reduce((a, b) =>
-      a.createdAt <= b.createdAt ? a : b,
+    const oldest = pending.reduce((first, second) =>
+      first.createdAt <= second.createdAt ? first : second,
     );
     return { id: oldest.id, buyer: displayName(oldest.user) };
   }, [orders]);
@@ -195,44 +166,24 @@ export default function FulfillmentQueueClient({
     setParam("status", next === "PENDING" ? null : next);
     setPage(1);
     setSelectedIds([]);
-    setSort({
-      key: "createdAt",
-      direction: next === "PENDING" ? "asc" : "desc",
-    });
+    setSort({ key: "createdAt", direction: next === "PENDING" ? "asc" : "desc" });
   };
 
-  const clearFilters = () => {
-    setSearchDraft("");
-    setParam("q", null);
-    setParam("item", null);
-    setPage(1);
-  };
-
-  const hasActiveFilters = Boolean(query || itemFilter);
-
-  const pendingIds = useMemo(
-    () => sorted.filter((o) => o.status === "PENDING").map((o) => o.id),
-    [sorted],
-  );
+  const pendingIds = sorted.filter((order) => order.status === "PENDING").map((order) => order.id);
   const allPendingSelected =
     pendingIds.length > 0 && pendingIds.every((id) => effectiveIds.includes(id));
 
   const selectAllPending = () => {
-    if (allPendingSelected) {
-      setSelectedIds((current) => current.filter((id) => !pendingIds.includes(id)));
-    } else {
-      setSelectedIds((current) => [...new Set([...current, ...pendingIds])]);
-    }
-  };
-
-  const showOldest = () => {
-    const order = orders.find((o) => o.id === oldestPending?.id);
-    if (order) setDetailOrder(order);
+    setSelectedIds((current) =>
+      allPendingSelected
+        ? current.filter((id) => !pendingIds.includes(id))
+        : [...new Set([...current, ...pendingIds])],
+    );
   };
 
   const exportCsv = () => {
     downloadCsv(
-      `embassy-fulfillment-${status.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
+      `embassy-${queue}-${status.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
       ordersToCsv(sorted),
     );
     toast({
@@ -247,11 +198,7 @@ export default function FulfillmentQueueClient({
     void (async () => {
       const result = await reopenShopOrdersAction(undefined, body);
       if (result?.error) {
-        toast({
-          title: "Couldn't undo.",
-          description: result.error,
-          tone: "danger",
-        });
+        toast({ title: "Couldn't undo.", description: result.error, tone: "danger" });
       }
     })();
   };
@@ -259,15 +206,15 @@ export default function FulfillmentQueueClient({
   return (
     <>
       <PageHeader
-        title="Fulfillment queue"
-        description="Prize orders bought with credits. Claim a batch once it's posted, or refund it if it can't be fulfilled."
+        title={headers[queue].title}
+        description={headers[queue].description}
         backHref="/admin/shop"
         backLabel="Shop"
         actions={
           <>
             <Button
               variant="outline"
-              onClick={() => setGroupByItem((v) => !v)}
+              onClick={() => setGroupByItem((current) => !current)}
               aria-pressed={groupByItem}
             >
               <LayersIcon aria-hidden="true" />
@@ -275,7 +222,7 @@ export default function FulfillmentQueueClient({
             </Button>
             <Button variant="outline" onClick={exportCsv} disabled={sorted.length === 0}>
               <DownloadIcon aria-hidden="true" />
-              Export CSV
+              Export view
             </Button>
             <Button variant="outline" render={<a href="/admin/shop" />}>
               <StoreIcon aria-hidden="true" />
@@ -289,233 +236,79 @@ export default function FulfillmentQueueClient({
         summary={summary}
         oldestPending={oldestPending}
         onShowPending={() => changeTab("PENDING")}
-        onShowOldest={showOldest}
+        onShowOldest={() => {
+          const order = orders.find((candidate) => candidate.id === oldestPending?.id);
+          if (order) setDetailOrder(order);
+        }}
       />
+
+      {grantPanel}
 
       {groupByItem && <GroupSummary orders={sorted} />}
 
       <div className="mt-6 flex flex-col gap-3">
-        <div
-          role="group"
-          aria-label="Order status"
-          className="flex flex-wrap items-center gap-1 rounded-sm bg-muted p-1"
-        >
-          {TABS.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              aria-pressed={status === tab.value}
-              onClick={() => changeTab(tab.value)}
-              className={
-                status === tab.value
-                  ? "inline-flex h-7 items-center gap-1.5 rounded-sm border border-govuk-border bg-background px-2.5 text-sm font-medium text-foreground transition-colors"
-                  : "inline-flex h-7 items-center gap-1.5 rounded-sm border border-transparent px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-              }
-            >
-              {tab.label}
-              <span
-                className={cn(
-                  "rounded-sm px-1 text-xs tabular-nums text-muted-foreground",
-                  status === tab.value && "bg-muted",
-                )}
-              >
-                {counts[tab.value]}
-              </span>
-            </button>
-          ))}
-        </div>
+        <StatusTabs status={status} counts={counts} onChange={changeTab} />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-52 flex-1 sm:max-w-72">
-            <SearchIcon
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <label htmlFor="queue-search" className="sr-only">
-              Search orders by buyer, email, item or order ID
-            </label>
-            <Input
-              id="queue-search"
-              type="search"
-              value={searchDraft}
-              onChange={(e) => {
-                setSearchDraft(e.target.value);
-                setPage(1);
-              }}
-              onBlur={() => setParam("q", searchDraft.trim() || null)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") setParam("q", searchDraft.trim() || null);
-              }}
-              placeholder="Buyer, email, item, order ID"
-              className="pr-8 pl-8"
-            />
-            {searchDraft && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchDraft("");
-                  setParam("q", null);
-                }}
-                className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label="Clear search"
-              >
-                <XIcon className="size-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          <Select
-            items={[
-              { value: ALL, label: "All items" },
-              ...items,
-            ]}
-            value={itemFilter || ALL}
-            onValueChange={(value) => {
-              setPage(1);
-              setParam("item", value === ALL ? null : value);
-            }}
-          >
-            <SelectTrigger
-              className="w-auto min-w-40"
-              aria-label="Filter by item"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>All items</SelectItem>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={clearFilters}
-            disabled={!hasActiveFilters}
-          >
-            Clear
-          </Button>
-
-          <span className="ml-auto text-xs text-muted-foreground">
-            {sorted.length} of {orders.length} orders
-          </span>
-        </div>
+        <QueueToolbar
+          searchDraft={searchDraft}
+          onSearchDraftChange={(value) => {
+            setSearchDraft(value);
+            setPage(1);
+          }}
+          onSearchCommit={(value) => setParam("q", value || null)}
+          items={items}
+          itemFilter={itemFilter}
+          onItemFilterChange={(value) => {
+            setPage(1);
+            setParam("item", value);
+          }}
+          onClear={() => {
+            setSearchDraft("");
+            setParam("q", null);
+            setParam("item", null);
+            setPage(1);
+          }}
+          hasActiveFilters={Boolean(query || itemFilter)}
+          shownCount={sorted.length}
+          totalCount={orders.length}
+        />
 
         {sorted.length === 0 ? (
-          <div className="rounded-sm border-govuk-border border border-dashed py-12 text-center">
-            <PackageCheckIcon
-              aria-hidden="true"
-              className="mx-auto size-6 text-muted-foreground/50"
-            />
-            <p className="mt-2 text-sm text-muted-foreground">
-              {EMPTY_COPY[status]}
-            </p>
+          <div className="rounded-xl border border-dashed border-border py-12 text-center">
+            <PackageCheckIcon aria-hidden="true" className="mx-auto size-6 text-muted-foreground/50" />
+            <p className="mt-2 text-sm text-muted-foreground">{emptyCopy[status]}</p>
           </div>
         ) : (
-          <QueueTable
-            orders={sorted}
-            selectedIds={effectiveIds}
-            onSelectionChange={setSelectedIds}
-            onOpenDetail={setDetailOrder}
-            isSuperadmin={isSuperadmin}
-            sort={sort}
-            onSortChange={(next) => {
-              setSort(next);
-              setPage(1);
-            }}
-            selectedCount={selectedOrders.length}
-            prizeCount={selectedPrizes}
-            onSelectAllPending={selectAllPending}
-            onClearSelection={() => setSelectedIds([])}
-            page={safePage - 1}
-            pageSize={pageSize}
-          />
-        )}
-
-        {sorted.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <label htmlFor="queue-page-size">Rows</label>
-              <Select
-                items={PAGE_SIZES.map((n) => ({
-                  value: String(n),
-                  label: String(n),
-                }))}
-                value={String(pageSize)}
-                onValueChange={(value) => {
-                  setPageSize(Number(value));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger
-                  id="queue-page-size"
-                  size="sm"
-                  className="w-auto"
-                  aria-label="Rows per page"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PAGE_SIZES.map((n) => (
-                    <SelectItem key={n} value={String(n)}>
-                      {n}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex items-center gap-1">
-              <span className="mr-2 text-xs tabular-nums text-muted-foreground">
-                Page {safePage} of {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={safePage === 1}
-                onClick={() => setPage(1)}
-                aria-label="First page"
-              >
-                <ChevronsLeftIcon aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={safePage === 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                aria-label="Previous page"
-              >
-                <ChevronLeftIcon aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={safePage === totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                aria-label="Next page"
-              >
-                <ChevronRightIcon aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={safePage === totalPages}
-                onClick={() => setPage(totalPages)}
-                aria-label="Last page"
-              >
-                <ChevronsRightIcon aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
+          <>
+            <QueueTable
+              orders={sorted}
+              selectedIds={effectiveIds}
+              onSelectionChange={setSelectedIds}
+              onOpenDetail={setDetailOrder}
+              isSuperadmin={isSuperadmin}
+              sort={sort}
+              onSortChange={(next) => {
+                setSort(next);
+                setPage(1);
+              }}
+              selectedCount={selectedOrders.length}
+              prizeCount={selectedPrizes}
+              onSelectAllPending={selectAllPending}
+              onClearSelection={() => setSelectedIds([])}
+              page={safePage - 1}
+              pageSize={pageSize}
+            />
+            <QueuePagination
+              page={safePage}
+              totalPages={totalPages}
+              pageSize={pageSize}
+              onPageChange={(next) => setPage(Math.min(totalPages, Math.max(1, next)))}
+              onPageSizeChange={(next) => {
+                setPageSize(next);
+                setPage(1);
+              }}
+            />
+          </>
         )}
       </div>
 
@@ -536,65 +329,6 @@ export default function FulfillmentQueueClient({
         }}
         isSuperadmin={isSuperadmin}
       />
-
-      {groupByItem && selectedOrders.length === 0 && (
-        <p className="sr-only" aria-live="polite">
-          {selectedPrizes} prizes selected
-        </p>
-      )}
     </>
   );
 }
-
-function GroupSummary({ orders }: { orders: QueueOrder[] }) {
-  const groups = useMemo(() => {
-    const map = new Map<string, { name: string; units: number; orders: number; category: string | null }>();
-    for (const order of orders) {
-      const existing = map.get(order.item.id);
-      if (existing) {
-        existing.units += order.quantity;
-        existing.orders += 1;
-      } else {
-        map.set(order.item.id, {
-          name: order.item.name,
-          units: order.quantity,
-          orders: 1,
-          category: order.item.category,
-        });
-      }
-    }
-    return [...map.values()].sort((a, b) => b.units - a.units);
-  }, [orders]);
-
-  if (groups.length === 0) return null;
-
-  const totalUnits = groups.reduce((n, g) => n + g.units, 0);
-
-  return (
-    <div className="mt-4 rounded-sm border-govuk-border border bg-card p-3">
-      <p className="text-xs font-medium text-muted-foreground">
-        Pick and pack · {totalUnits} item{totalUnits === 1 ? "" : "s"} across{" "}
-        {groups.length} prize{groups.length === 1 ? "" : "s"}
-      </p>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {groups.map((group) => (
-          <li
-            key={group.name}
-            className="flex items-center gap-2 rounded-sm border-govuk-border border px-2 py-1"
-          >
-            <span className="text-sm">{group.name}</span>
-            {group.category && <MetaTag>{group.category}</MetaTag>}
-            <span className="text-sm font-medium tabular-nums">
-              × {group.units}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {group.orders} order{group.orders === 1 ? "" : "s"}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-export { relativeAge };

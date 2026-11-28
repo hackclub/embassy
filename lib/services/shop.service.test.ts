@@ -13,7 +13,12 @@ mock.module("./credits.service", () => ({ spendCredits }));
 
 const { buyItemInTx } = await import("./shop.service");
 
-let regionPrices: { region: string; price: number | null; hidden: boolean }[] = [];
+let regionPrices: {
+  region: string;
+  price: number | null;
+  hidden: boolean;
+  costCents?: number | null;
+}[] = [];
 const createOrder = mock(async (args: { data: Record<string, unknown> }) => ({
   id: "order-1",
   ...args.data,
@@ -27,6 +32,7 @@ const fakeTx = {
       name: "Yubikey",
       isActive: true,
       price: 60,
+      costCents: 2700,
       stock: null,
       maxPerUser: -1,
       regionPrices,
@@ -40,7 +46,7 @@ const fakeTx = {
 beforeEach(() => {
   makerRegion = "in";
   regionPrices = [
-    { region: "in", price: 45, hidden: false },
+    { region: "in", price: 45, hidden: false, costCents: 1900 },
     { region: "us", price: null, hidden: true },
   ];
   createOrder.mockClear();
@@ -76,5 +82,24 @@ describe("buyItemInTx regional pricing", () => {
     makerRegion = "gb";
     const result = await buyItemInTx(fakeTx, "user-1", "item-1");
     expect(result.creditsSpent).toBe(60);
+  });
+});
+
+describe("buyItemInTx order snapshot", () => {
+  test("stores the maker's region and that region's unit cost", async () => {
+    await buyItemInTx(fakeTx, "user-1", "item-1");
+    expect(createOrder.mock.calls[0]?.[0].data).toMatchObject({
+      region: "in",
+      unitCostCents: 1900,
+    });
+  });
+
+  test("falls back to the item's cost where the region has no cost", async () => {
+    makerRegion = "gb";
+    await buyItemInTx(fakeTx, "user-1", "item-1");
+    expect(createOrder.mock.calls[0]?.[0].data).toMatchObject({
+      region: "gb",
+      unitCostCents: 2700,
+    });
   });
 });
