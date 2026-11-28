@@ -18,7 +18,7 @@ export default async function MeHome() {
   return (
     <>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-govuk-black sm:text-5xl lg:text-6xl">
+        <h1 className="font-pixel-hackers text-4xl leading-[0.9] text-govuk-black sm:text-5xl lg:text-6xl">
           {pickGreeting(new Date(), firstName)}
         </h1>
       </header>

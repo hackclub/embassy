@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ImageUpload from "./ImageUpload";
+import HackatimeProjectPicker from "./HackatimeProjectPicker";
 import { Button } from "@/components/ui/button";
 import { saveProjectDraft, type ProjectDraft } from "./projectDraft";
 import { normalizeProjectTrack, type ProjectTrack } from "@/lib/project-track";
@@ -84,39 +85,7 @@ export default function ProjectForm({
   const [linkedHackatime, setLinkedHackatime] = useState<string[]>(
     defaultValues?.hackatimeProjects ?? [],
   );
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const pickerRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const [hackatimeProjects, setHackatimeProjects] = useState<string[]>([]);
-  const [loadingProjects, setLoadingProjects] = useState(true);
-  const [hackatimeReadable, setHackatimeReadable] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/hackatime/projects")
-      .then((res) => (res.ok ? res.json() : Promise.resolve({ projects: [] })))
-      .then(
-        (data: {
-          projects?: string[];
-          linked?: boolean;
-          unreadable?: boolean;
-        }) => {
-          if (cancelled) return;
-          setHackatimeProjects(data.projects ?? []);
-          setHackatimeReadable(!data.unreadable && data.linked !== false);
-        },
-      )
-      .catch(() => {
-        if (!cancelled) setHackatimeReadable(false);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingProjects(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   useEffect(() => {
     if (state?.ok) onSuccess?.(state);
   }, [state, onSuccess]);
@@ -146,44 +115,6 @@ export default function ProjectForm({
     linkedHackatime,
   ]);
 
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (
-        pickerRef.current &&
-        !pickerRef.current.contains(event.target as Node)
-      ) {
-        setPickerOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPickerOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [pickerOpen]);
-
-  const options = hackatimeReadable
-    ? [
-        ...new Set([...linkedHackatime, ...hackatimeProjects].filter(Boolean)),
-      ].sort((first, second) => first.localeCompare(second))
-    : [];
-
-  const maxHackatimeProjects = 10;
-  const atLimit = linkedHackatime.length >= maxHackatimeProjects;
-
-  function toggleHackatime(name: string, checked: boolean) {
-    setLinkedHackatime((current) =>
-      checked
-        ? [...current, name]
-        : current.filter((existing) => existing !== name),
-    );
-  }
-
   function stashDraft() {
     if (projectId) return;
     const form = formRef.current;
@@ -210,7 +141,6 @@ export default function ProjectForm({
     ? "gl-input"
     : "h-9 w-full rounded-lg border border-govuk-grey-2 bg-white px-2 text-sm text-govuk-black focus-visible:border-govuk-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue";
   const areaCls = textCls;
-  const selCls = textCls;
   const hintCls = "mt-1 font-inconsolata text-xs text-govuk-grey-4";
   const muted = "(optional)";
 
@@ -259,106 +189,17 @@ export default function ProjectForm({
         />
       </div>
 
-      <div className={modern ? "gl-field" : undefined}>
-        <span
-          className={labelCls}
-          id={`project-hackatime-${projectId ?? "new"}`}
-        >
-          Hackatime projects
-          {track === "hardware" && (
-            <span className="font-normal opacity-60">
-              {" "}
-              (optional for hardware)
-            </span>
-          )}
-        </span>
-        <input
-          type="hidden"
-          name="hackatimeProjectsReady"
-          value={loadingProjects || options.length === 0 ? "0" : "1"}
-        />
-        {loadingProjects ? (
-          <p className={modern ? "gl-empty" : selCls} aria-busy="true">
-            Loading hackatime projects...
-          </p>
-        ) : options.length > 0 ? (
-          <>
-            <div ref={pickerRef} className="relative">
-              <button
-                type="button"
-                aria-expanded={pickerOpen}
-                aria-controls={`hackatime-picker-${projectId ?? "new"}`}
-                aria-labelledby={`project-hackatime-${projectId ?? "new"}`}
-                onClick={() => setPickerOpen((open) => !open)}
-                className={`${selCls} flex w-full items-center justify-between gap-2 text-left`}
-              >
-                <span className="min-w-0 flex-1 truncate">
-                  {linkedHackatime.length === 0
-                    ? "Select Hackatime projects..."
-                    : linkedHackatime.join(", ")}
-                </span>
-                <span aria-hidden="true">{pickerOpen ? "▴" : "▾"}</span>
-              </button>
-              <ul
-                id={`hackatime-picker-${projectId ?? "new"}`}
-                hidden={!pickerOpen}
-                className="ticket-menu absolute inset-x-0 top-full z-10 mt-1 flex max-h-48 flex-col gap-1 overflow-y-auto p-2"
-              >
-                {options.map((name) => {
-                  const checked = linkedHackatime.includes(name);
-                  return (
-                    <li key={name}>
-                      <label className="flex items-center gap-2 font-inconsolata text-sm">
-                        <input
-                          type="checkbox"
-                          name="hackatimeProject"
-                          value={name}
-                          checked={checked}
-                          disabled={!checked && atLimit}
-                          onChange={(event) =>
-                            toggleHackatime(name, event.target.checked)
-                          }
-                        />
-                        <span className="overflow-wrap-anywhere">{name}</span>
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-            {atLimit && (
-              <p className={hintCls}>
-                {maxHackatimeProjects} selected, which is the maximum.
-              </p>
-            )}
-          </>
-        ) : (
-          <div className="flex flex-col items-start gap-2">
-            {modern ? (
-              <a
-                href="/api/hackatime/authorize"
-                onClick={stashDraft}
-                className="gl-btn-primary self-start no-underline"
-              >
-                Link Hackatime
-              </a>
-            ) : (
-              <a
-                href="/api/hackatime/authorize"
-                onClick={stashDraft}
-                className="font-inconsolata text-sm font-bold uppercase tracking-wide text-govuk-blue underline decoration-2 underline-offset-4 hover:text-govuk-blue-hover"
-              >
-                Link Hackatime
-              </a>
-            )}
-            {hackatimeReadable && linkedHackatime.length > 0 && (
-              <p className={hintCls}>
-                Re-link Hackatime to pick a project that is on your account.
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+      <HackatimeProjectPicker
+        modern={modern}
+        optional={track === "hardware"}
+        projectTitle={title}
+        selected={linkedHackatime}
+        onChange={setLinkedHackatime}
+        onLink={stashDraft}
+        labelClass={labelCls}
+        inputClass={textCls}
+        hintClass={hintCls}
+      />
 
       <div className={modern ? "gl-field" : undefined}>
         <label

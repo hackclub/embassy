@@ -50,6 +50,7 @@ export default function TicketDialog({
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        if (event.target instanceof Element && event.target.closest("[data-picker-open]")) return;
         event.preventDefault();
         event.stopPropagation();
         onCloseRef.current();
