@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { NextRequest } from "next/server";
 
 const sessionUser = { id: "user1", email: null as string | null };
-const storedUser = { email: null as string | null };
+const storedUser = { email: null as string | null, slackId: null as string | null };
+const hackatimeSlack = { id: undefined as string | undefined };
 const hackatimeEmails = { list: [] as string[] };
 const linkUser = mock(async () => undefined);
 const logLinkRejection = mock(async () => undefined);
@@ -18,7 +19,7 @@ mock.module("@/lib/rate-limit", () => ({
 }));
 mock.module("@/lib/hackatime", () => ({
   exchangeCodeForToken: async () => ({ access_token: "token" }),
-  fetchMe: async () => ({ id: 42, emails: hackatimeEmails.list }),
+  fetchMe: async () => ({ id: 42, emails: hackatimeEmails.list, slack_id: hackatimeSlack.id }),
   getBaseUrl: () => "http://localhost",
   HackatimeAlreadyLinkedException: class extends Error {},
   linkUser,
@@ -42,6 +43,8 @@ beforeEach(() => {
   linkUser.mockClear();
   sessionUser.email = null;
   storedUser.email = null;
+  storedUser.slackId = null;
+  hackatimeSlack.id = undefined;
   hackatimeEmails.list = [];
 });
 
@@ -60,6 +63,30 @@ describe("hackatime callback email check", () => {
     hackatimeEmails.list = ["new@example.com"];
     expect(await callback()).toBe("email_mismatch");
     expect(linkUser).not.toHaveBeenCalled();
+  });
+
+  it("links on a matching slack id when the emails differ", async () => {
+    storedUser.email = "school@example.com";
+    storedUser.slackId = "U123";
+    hackatimeEmails.list = ["personal@example.com"];
+    hackatimeSlack.id = "U123";
+    expect(await callback()).toBe("linked");
+    expect(linkUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects when the slack ids differ and the emails differ", async () => {
+    storedUser.email = "school@example.com";
+    storedUser.slackId = "U123";
+    hackatimeEmails.list = ["personal@example.com"];
+    hackatimeSlack.id = "U999";
+    expect(await callback()).toBe("email_mismatch");
+    expect(linkUser).not.toHaveBeenCalled();
+  });
+
+  it("does not match two missing slack ids", async () => {
+    storedUser.email = "school@example.com";
+    hackatimeEmails.list = ["personal@example.com"];
+    expect(await callback()).toBe("email_mismatch");
   });
 
   it("rejects when the account has no email", async () => {

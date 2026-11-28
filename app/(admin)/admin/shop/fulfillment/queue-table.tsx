@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -12,11 +13,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ageTone, MetaTag, StatusPill } from "@/components/console/status-pill";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ChevronsUpDownIcon,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   displayName,
@@ -29,6 +25,7 @@ import {
   type StatusTab,
 } from "./order-utils";
 import RowActions from "./row-actions";
+import { SelectionCheckbox, SortableHead } from "./table-parts";
 
 export type SortKey = "createdAt" | "buyer" | "item" | "creditsSpent" | "age";
 type SortDirection = "asc" | "desc";
@@ -305,6 +302,14 @@ export default function QueueTable({
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-sm">{order.item.name}</span>
                       <MetaTag>× {order.quantity}</MetaTag>
+                      {order.fulfillmentMethod === "GRANT" && (
+                        <Badge variant="outline" title={order.fallbackGrantReason ?? undefined}>
+                          Sent as grant
+                        </Badge>
+                      )}
+                      {order.fulfillmentMethod !== "GRANT" && order.itemGrantCents !== null && (
+                        <Badge variant="secondary">Grant prize</Badge>
+                      )}
                       {order.item.category && (
                         <MetaTag className="hidden sm:inline-flex">
                           {order.item.category}
@@ -357,86 +362,6 @@ export default function QueueTable({
         </Table>
       </div>
     </div>
-  );
-}
-
-function SortableHead({
-  label,
-  active,
-  direction,
-  onClick,
-  className,
-  align,
-}: {
-  label: string;
-  active: boolean;
-  direction: SortDirection;
-  onClick: () => void;
-  className?: string;
-  align?: "right";
-}) {
-  return (
-    <TableHead
-      className={cn("h-9 whitespace-nowrap", className)}
-      aria-sort={
-        active ? (direction === "asc" ? "ascending" : "descending") : "none"
-      }
-    >
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={cn(
-          "-ml-2 h-7 gap-1 px-2 text-xs font-semibold",
-          align === "right" && "-mr-2 ml-auto",
-        )}
-        onClick={onClick}
-      >
-        {label}
-        {active ? (
-          direction === "asc" ? (
-            <ArrowUpIcon className="size-3.5" aria-hidden="true" />
-          ) : (
-            <ArrowDownIcon className="size-3.5" aria-hidden="true" />
-          )
-        ) : (
-          <ChevronsUpDownIcon className="size-3.5 opacity-50" aria-hidden="true" />
-        )}
-      </Button>
-    </TableHead>
-  );
-}
-
-export function SelectionCheckbox({
-  label,
-  checked,
-  indeterminate = false,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  indeterminate?: boolean;
-  disabled?: boolean;
-  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-}) {
-  const ref = useRef<HTMLInputElement>(null);
-
-  const attachRef = (node: HTMLInputElement | null) => {
-    ref.current = node;
-    if (node) node.indeterminate = indeterminate;
-  };
-
-  return (
-    <input
-      ref={attachRef}
-      type="checkbox"
-      aria-label={label}
-      checked={checked}
-      disabled={disabled}
-      onChange={onChange}
-      className="size-4 accent-govuk-black disabled:cursor-not-allowed disabled:opacity-40"
-    />
   );
 }
 

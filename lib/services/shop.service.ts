@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { auditLog } from "@/lib/audit";
 import { purchaseRefusal, resolveItemPrice } from "@/lib/shop-pricing";
+import { resolveInternalCost } from "@/lib/shop-cost";
 import { loadMakerRegion } from "./shop-pricing.service";
 import { spendCredits } from "./credits.service";
 import type { CreditActor } from "./credits.service";
@@ -52,11 +53,8 @@ export async function buyItemInTx(
     throw new ShopError("unavailable", "That item isn't available right now.");
   }
 
-  const resolution = resolveItemPrice(
-    item.price,
-    item.regionPrices,
-    await loadMakerRegion(tx, userId),
-  );
+  const makerRegion = await loadMakerRegion(tx, userId);
+  const resolution = resolveItemPrice(item.price, item.regionPrices, makerRegion);
   const refusal = purchaseRefusal(resolution);
   if (refusal) throw new ShopError(refusal.code, refusal.message);
   if (resolution.status !== "priced") {
@@ -112,6 +110,8 @@ export async function buyItemInTx(
       status: "PENDING",
       note: description ?? null,
       visitorId: visitorId ?? null,
+      region: makerRegion,
+      unitCostCents: resolveInternalCost(item, item.regionPrices, makerRegion),
     },
   });
 

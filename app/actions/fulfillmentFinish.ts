@@ -10,9 +10,13 @@ import { notifyOrdersFulfilled } from "@/lib/services/order-notify.service";
 import { FulfillmentError } from "@/lib/services/fulfillment.service";
 import {
   markOrderShipped,
+  moveGrantToManual,
   sendOrderAsGrant,
 } from "@/lib/services/fulfillment-finish.service";
+import { loadMakerRegion } from "@/lib/services/shop-pricing.service";
+import { resolveInternalCost } from "@/lib/shop-cost";
 import {
+  grantCapCents,
   overInternalCost,
   parseGrantInput,
   parseShippedInput,
@@ -61,9 +65,27 @@ export async function markShippedAction(
 
   const order = await prisma.shopOrder.findUnique({
     where: { id: orderId },
-    select: { quantity: true, item: { select: { costCents: true } } },
+    select: {
+      userId: true,
+      quantity: true,
+      unitCostCents: true,
+      item: {
+        select: {
+          costCents: true,
+          regionPrices: { select: { region: true, costCents: true } },
+        },
+      },
+    },
   });
   if (!order) return { error: "Order not found." };
+  // orders from before the snapshot fall back to the buyer's current region
+  const unitCostCents =
+    order.unitCostCents ??
+    resolveInternalCost(
+      order.item,
+      order.item.regionPrices,
+      await loadMakerRegion(prisma, order.userId),
+    );
 
   try {
     await markOrderShipped(orderId, { actorId: actor.id, ...parsed.value });
@@ -104,13 +126,13 @@ export async function markShippedAction(
   revalidateFulfillment();
   const over = overInternalCost(
     parsed.value.actualCostCents,
-    order.item.costCents,
+    unitCostCents,
     order.quantity,
   );
   return {
     ok: "Marked shipped.",
     ...(over
-      ? { warning: "That cost is above the item's internal cost." }
+      ? { warning: "That cost is above the internal cost for the buyer's region." }
       : {}),
   };
 }
@@ -124,9 +146,15 @@ export async function sendAsGrantAction(
 
   const orderId = field(formData, "orderId");
   if (!orderId) return { error: "Missing order." };
+  const order = await prisma.shopOrder.findUnique({
+    where: { id: orderId },
+    select: { creditsSpent: true },
+  });
+  if (!order) return { error: "Order not found." };
   const parsed = parseGrantInput({
     grantDollars: field(formData, "grantDollars"),
     reason: field(formData, "grantReason"),
+    maxGrantCents: grantCapCents(order.creditsSpent),
   });
   if (!parsed.ok) return { error: parsed.error };
 
@@ -156,4 +184,37 @@ export async function sendAsGrantAction(
 
   revalidateFulfillment();
   return { ok: "Queued for the grant export." };
+}
+
+export async function moveGrantToManualAction(
+  _prev: FinishFormState,
+  formData: FormData,
+): Promise<FinishFormState> {
+  const actor = await requireAdmin();
+  if (!actor) return { error: "You need admin access." };
+
+  const orderId = field(formData, "orderId");
+  if (!orderId) return { error: "Missing order." };
+
+  try {
+    await moveGrantToManual(orderId);
+  } catch (error) {
+    return {
+      error: failureMessage(error, "Couldn't move that order back. Try again."),
+    };
+  }
+
+  await auditLog({
+    entityType: "ShopOrder",
+    entityId: orderId,
+    action: "SHOP_ORDER_GRANT_UNQUEUED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { status: "PENDING", fulfillmentMethod: "GRANT" },
+    afterValue: { status: "PENDING", fulfillmentMethod: null },
+    description: "Moved a shop order from the grant queue back to manual fulfillment",
+  });
+
+  revalidateFulfillment();
+  return { ok: "Moved back to manual fulfillment." };
 }

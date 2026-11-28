@@ -34,8 +34,8 @@ export const HACKATIME_LINK_BANNERS: Record<string, HackatimeBanner> = {
     variant: "error",
   },
   email_mismatch: {
-    title: "Hackatime email doesn't match",
-    text: "Your Hackatime account needs to use the same email address as your account here. Update the email on Hackatime, then link again.",
+    title: "Hackatime account doesn't match",
+    text: "Your Hackatime account needs the same email or the same Hack Club Slack account as your account here. Sign in to Hackatime with Slack or update its email, then link again.",
     variant: "error",
   },
   already_linked: {

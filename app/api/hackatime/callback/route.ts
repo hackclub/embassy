@@ -71,11 +71,14 @@ export async function GET(request: NextRequest) {
   // the session email is frozen at sign-in, so read the current one
   const storedUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { email: true },
+    select: { email: true, slackId: true },
   });
   const userEmail = (storedUser?.email ?? user.email)?.toLowerCase().trim();
-  const meEmails = me.emails.map((e) => e.toLowerCase().trim());
-  if (!userEmail || !meEmails.includes(userEmail)) {
+  const hackatimeEmails = me.emails.map((email) => email.toLowerCase().trim());
+  const emailMatches = userEmail ? hackatimeEmails.includes(userEmail) : false;
+  // many hackatime accounts were made with another email but share the Hack Club slack id
+  const slackMatches = Boolean(storedUser?.slackId) && storedUser?.slackId === me.slack_id;
+  if (!emailMatches && !slackMatches) {
     return reject(request, "email_mismatch", user.id);
   }
 

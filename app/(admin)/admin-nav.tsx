@@ -64,7 +64,11 @@ const NAV_ITEMS: NavItem[] = [
     icon: PackageCheckIcon,
     badge: true,
   },
-  { href: "/admin/grants", label: "Card grants", icon: CreditCardIcon },
+  {
+    href: "/admin/shop/fulfillment?queue=grants",
+    label: "Grant queue",
+    icon: CreditCardIcon,
+  },
   { href: "/admin/yswses", label: "YSWSes", icon: FlagIcon },
   { href: "/admin/organizers", label: "Organizers", icon: UsersRoundIcon },
   { href: "/admin/users", label: "Users & roles", icon: UsersIcon },

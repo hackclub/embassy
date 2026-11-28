@@ -1,4 +1,4 @@
-import { maxCostCents, parseCostDollars } from './shop-cost';
+import { maxCostCents, normalStampRateCents, parseCostDollars } from './shop-cost';
 
 export const maxNoteLength = 500;
 export const minReasonLength = 3;
@@ -25,13 +25,37 @@ export function parseShippedInput(input: {
 	return { ok: true, value: { actualCostCents: cost, note: note === '' ? null : note } };
 }
 
+export function grantCapCents(creditsSpent: number): number {
+	return creditsSpent * normalStampRateCents;
+}
+
+export function minCreditsForGrant(grantCents: number): number {
+	return Math.ceil(grantCents / normalStampRateCents);
+}
+
+export function defaultGrantCents(
+	unitCostCents: number | null,
+	quantity: number,
+	creditsSpent: number
+): number {
+	const cap = grantCapCents(creditsSpent);
+	return unitCostCents === null ? cap : Math.min(unitCostCents * Math.max(1, quantity), cap);
+}
+
 export function parseGrantInput(input: {
 	grantDollars: string;
 	reason: string;
+	maxGrantCents: number;
 }): Parsed<{ grantCents: number; reason: string }> {
 	const amount = parseCostDollars(input.grantDollars);
 	if (amount === null || amount === 'invalid' || amount <= 0) {
 		return { ok: false, error: 'Enter a grant amount above $0, like 12.50.' };
+	}
+	if (amount > input.maxGrantCents) {
+		return {
+			ok: false,
+			error: `A grant can't be more than $${(input.maxGrantCents / 100).toFixed(2)}, what the stamps spent cover.`
+		};
 	}
 	const reason = input.reason.trim();
 	if (reason.length < minReasonLength) {
