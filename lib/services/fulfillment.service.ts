@@ -147,7 +147,15 @@ export async function reopenOrders(orderIds: string[]): Promise<ReopenResult> {
 
     for (const id of orderIds) {
       const reopened = await tx.shopOrder.updateMany({
-        where: { id, status: "FULFILLED" },
+        where: {
+          id,
+          status: "FULFILLED",
+          // grants were already exported and paid, reopening would pay them twice
+          AND: [
+            { OR: [{ fulfillmentMethod: null }, { fulfillmentMethod: { not: "GRANT" } }] },
+            { item: { grantAmountCents: null } },
+          ],
+        },
         data: {
           status: "PENDING",
           fulfilledAt: null,
@@ -173,9 +181,22 @@ export async function reopenOrders(orderIds: string[]): Promise<ReopenResult> {
 export async function reopenOrder(orderId: string): Promise<void> {
   const { skipped } = await reopenOrders([orderId]);
   if (skipped.length > 0) {
+    const order = await prisma.shopOrder.findUnique({
+      where: { id: orderId },
+      select: {
+        status: true,
+        fulfillmentMethod: true,
+        item: { select: { grantAmountCents: true } },
+      },
+    });
+    const isGrant =
+      order?.status === "FULFILLED" &&
+      (order.fulfillmentMethod === "GRANT" || order.item.grantAmountCents !== null);
     throw new FulfillmentError(
       "not_reopenable",
-      "Only delivered orders can be put back in the queue.",
+      isGrant
+        ? "Grant orders were already paid out and can't be put back in the queue."
+        : "Only delivered orders can be put back in the queue.",
     );
   }
 }

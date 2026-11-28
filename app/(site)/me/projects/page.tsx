@@ -5,12 +5,9 @@ import MeNav from "../MeNav";
 import MeHeader from "../MeHeader";
 import MeNotice from "../MeNotice";
 import Eyebrow from "../Eyebrow";
-import StreakBar from "../StreakBar";
 import { loadProjectCards } from "../loadProjectCards";
-import MessageEnvelope from "../MessageEnvelope";
 import NewProjectCard from "../NewProjectCard";
 import ProjectGrid from "../ProjectGrid";
-import { collectAllNotices } from "../noticeModel";
 import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
 
 export default async function ProjectsPage({
@@ -32,17 +29,9 @@ export default async function ProjectsPage({
   const projectCards = await loadProjectCards(user.id);
   const projectCount = projectCards.length;
 
-  const noticeGroups = collectAllNotices(projectCards);
-
   return (
     <>
-      <StreakBar userId={user.id} />
-
-      <MeHeader title="Projects" subtitle="build it, log it, ship it">
-        <div className="me-primary-actions flex flex-wrap items-center gap-3">
-          <MessageEnvelope groups={noticeGroups} />
-        </div>
-      </MeHeader>
+      <MeHeader title="Projects" subtitle="build it, log it, ship it" />
 
       <MeNav />
 

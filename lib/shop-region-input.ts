@@ -4,7 +4,7 @@ import { isShopRegion, shopRegions, type ShopRegion } from './shop-regions';
 
 export const regionalPriceSchema = z.object({
 	region: z.enum(shopRegions),
-	price: z.int().min(0, "Regional price can't be negative").nullable(),
+	price: z.int().min(1, 'Regional price must be at least 1').nullable(),
 	hidden: z.boolean().default(false),
 	costCents: z
 		.int()
@@ -68,7 +68,7 @@ export function regionalPriceFormError(formData: FormData): string | undefined {
 		}
 		if (row.price === null) continue;
 		if (!Number.isInteger(row.price)) return 'Regional prices must be whole numbers.';
-		if (row.price < 0) return "Regional prices can't be negative.";
+		if (row.price < 1) return 'Regional prices must be at least 1.';
 	}
 	return undefined;
 }

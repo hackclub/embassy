@@ -27,9 +27,10 @@ describe('regionalPricesSchema', () => {
 		]);
 	});
 
-	test('rejects unknown regions, negatives, fractions and duplicates', () => {
+	test('rejects unknown regions, zero, negatives, fractions and duplicates', () => {
 		expect(regionalPricesSchema.safeParse([{ region: 'mars', price: 1, hidden: false }]).success).toBe(false);
 		expect(regionalPricesSchema.safeParse([{ region: 'us', price: -1, hidden: false }]).success).toBe(false);
+		expect(regionalPricesSchema.safeParse([{ region: 'us', price: 0, hidden: false }]).success).toBe(false);
 		expect(regionalPricesSchema.safeParse([{ region: 'us', price: 1.5, hidden: false }]).success).toBe(false);
 		expect(
 			regionalPricesSchema.safeParse([
@@ -73,6 +74,7 @@ describe('regionalPriceFormError', () => {
 	test('flags fractions, negatives and text', () => {
 		expect(regionalPriceFormError(formWith({ regionPrice_in: '1.5' }))).toBeDefined();
 		expect(regionalPriceFormError(formWith({ regionPrice_in: '-2' }))).toBeDefined();
+		expect(regionalPriceFormError(formWith({ regionPrice_in: '0' }))).toBeDefined();
 		expect(regionalPriceFormError(formWith({ regionPrice_in: 'abc' }))).toBeDefined();
 	});
 });

@@ -33,6 +33,7 @@ const publicPaths = [
   "/auth/popup-close",
   "/auth/signin",
   "/submit",
+  "/migrating",
   "/vote",
   "/track",
   "/recipient",
