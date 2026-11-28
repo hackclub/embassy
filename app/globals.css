@@ -2016,10 +2016,6 @@ details[open] .faq-answer {
 body.menu-open .header-glider {
   color: var(--color-pix-ink);
 }
-.header-over-dark .mobile-menu-btn__line {
-  background-color: #ffffff;
-}
-
 .mobile-menu-btn__line {
   display: block;
   width: 28px;
@@ -2039,10 +2035,6 @@ body.menu-open .header-glider {
 .mobile-menu-btn[aria-expanded="true"] .mobile-menu-btn__line:nth-child(3) {
   transform: translateY(-8px) rotate(-45deg);
 }
-body.menu-open .mobile-menu-btn {
-  color: #ffffff;
-}
-
 .mobile-menu {
   visibility: hidden;
   transform: translateY(-100%);
