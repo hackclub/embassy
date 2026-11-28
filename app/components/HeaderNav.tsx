@@ -45,7 +45,7 @@ export default function HeaderNav({ links }: { links: NavLink[] }) {
       <button
         type="button"
         id="menu-toggle"
-        className="mobile-menu-btn md:hidden ml-auto flex flex-col justify-center items-center w-10 h-10 gap-1.5 text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-black"
+        className="mobile-menu-btn md:hidden ml-auto flex flex-col justify-center items-center w-10 h-10 gap-1.5 text-black dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-black dark:focus-visible:ring-white"
         aria-expanded="false"
         aria-label="Open menu"
         aria-controls="mobile-menu"
