@@ -95,8 +95,8 @@
 	--card-foreground: var(--ink);
 	--popover: var(--panel);
 	--popover-foreground: var(--ink);
-	--primary: var(--yellow);
-	--primary-foreground: #17152f;
+	--primary: #4d3278;
+	--primary-foreground: var(--panel);
 	--secondary: var(--lavender);
 	--secondary-foreground: var(--ink);
 	--muted: color-mix(in srgb, var(--lavender), var(--panel) 55%);
@@ -114,6 +114,11 @@
 	--sidebar-accent-foreground: var(--ink);
 	--sidebar-border: var(--border);
 	--sidebar-ring: var(--ring);
+}
+
+:global(.dark) :global(body):has(.admin) {
+	--primary: var(--yellow);
+	--primary-foreground: #17152f;
 }
 
 .admin [data-slot='sidebar-inset'] {
