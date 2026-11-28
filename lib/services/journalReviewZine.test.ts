@@ -60,7 +60,7 @@ const approval = {
 beforeEach(() => {
   process.env.R2_PUBLIC_URL = "https://cdn.example.test";
   submission = { status: "SUBMITTED", creditsAwarded: null, zineBonus: false };
-  project = { zineUrl: null };
+  project = { zineUrl: null, userId: "u1" };
   credits = [];
 });
 
@@ -74,7 +74,7 @@ describe("journal review zine bonus", () => {
   });
 
   test("pays 11 stamps an hour with a zine and snapshots it", async () => {
-    project = { zineUrl: "https://cdn.example.test/zines/u1/zine.webp" };
+    project = { zineUrl: "https://cdn.example.test/zines/u1/0123456789abcdef0123456789abcdef.webp", userId: "u1" };
     await decideJournalReview("admin", "s1", approval);
     expect(submission.creditsAwarded).toBe(44);
     expect(submission.zineBonus).toBe(true);
@@ -82,15 +82,15 @@ describe("journal review zine bonus", () => {
   });
 
   test("a blank zine url does not count", async () => {
-    project = { zineUrl: "  " };
+    project = { zineUrl: "  ", userId: "u1" };
     await decideJournalReview("admin", "s1", approval);
     expect(submission.creditsAwarded).toBe(40);
   });
 
   test("a second decision pays nothing and leaves the snapshot alone", async () => {
-    project = { zineUrl: "https://cdn.example.test/zines/u1/zine.webp" };
+    project = { zineUrl: "https://cdn.example.test/zines/u1/0123456789abcdef0123456789abcdef.webp", userId: "u1" };
     await decideJournalReview("admin", "s1", approval);
-    project = { zineUrl: null };
+    project = { zineUrl: null, userId: "u1" };
     const again = await decideJournalReview("admin", "s1", approval);
     expect(again.ok).toBe(false);
     expect(credits).toHaveLength(1);
