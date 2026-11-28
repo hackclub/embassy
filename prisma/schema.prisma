@@ -182,7 +182,7 @@ model User {
   journalEntries     JournalEntry[]
   hackatimeDays      HackatimeDay[]
   slackOutreach      SlackOutreach?
-  slackChannelInvite SlackChannelInvite?
+  slackChannelInvites SlackChannelInvite[]
   createdCampaigns   SlackCampaign[]         @relation("SlackCampaignsCreated")
   campaignDeliveries SlackCampaignDelivery[]
   directDms          SlackDirectDm[]
@@ -973,7 +973,8 @@ model SlackOutreach {
 
 model SlackChannelInvite {
   id            String              @id @default(cuid())
-  userId        String              @unique
+  userId        String
+  channelId     String              @default("")
   status        SlackOutreachStatus @default(QUEUED)
   attempts      Int                 @default(0)
   errorCode     String?
@@ -983,6 +984,7 @@ model SlackChannelInvite {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, channelId])
   @@index([status, createdAt])
 }
 
@@ -990,6 +992,15 @@ model SlackChannelInviteIgnore {
   id        String   @id @default(cuid())
   slackId   String   @unique
   createdAt DateTime @default(now())
+}
+
+model SlackChannelLeave {
+  id        String   @id @default(cuid())
+  slackId   String
+  channelId String
+  createdAt DateTime @default(now())
+
+  @@unique([slackId, channelId])
 }
 
 model SlackAiEvent {

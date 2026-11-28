@@ -35,6 +35,7 @@ import { purchaseRefusal, resolveItemPrice } from "@/lib/shop-pricing";
 import { normalizeVisitorId, visitCookie } from "@/lib/visits";
 import { itemNeedsShipping } from "@/lib/phone-number";
 import { hasAcceptedShopTerms } from "@/lib/shop-terms";
+import { isUploadedZineUrl } from "@/lib/zine";
 import {
   resolveShippingPhone,
   saveUserPhoneNumber,
@@ -96,7 +97,9 @@ const projectSchema = z
       .max(1000, "AI declaration is too long (maximum 1000 characters)")
       .optional(),
     thumbnailUrl: httpUrl.optional(),
-    zineUrl: httpUrl.optional(),
+    zineUrl: httpUrl
+      .refine((url) => isUploadedZineUrl(url), "Upload your zine with the zine box.")
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.track === "hardware" && !data.githubUrl?.trim()) {

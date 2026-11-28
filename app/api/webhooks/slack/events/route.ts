@@ -8,6 +8,10 @@ import {
   parseSlackChallenge,
 } from "@/lib/slack-ai";
 import { verifySlackSignature } from "@/lib/slack-interactivity";
+import {
+  parseMemberLeftEvent,
+  recordChannelLeaves,
+} from "@/lib/services/slackChannelLeave.service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,14 +51,29 @@ export async function POST(request: Request): Promise<Response> {
   const challenge = parseSlackChallenge(body);
   if (challenge) return new Response(challenge, { status: 200 });
 
-  if (!isSlackAiEnabled()) return new Response(null, { status: 200 });
-
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
   } catch {
     return new Response(null, { status: 200 });
   }
+
+  const leave = parseMemberLeftEvent(parsed);
+  if (leave) {
+    // slack retries a non-2xx, and the insert is idempotent
+    try {
+      await recordChannelLeaves([leave]);
+    } catch (error) {
+      eventsLog.error(
+        { err: error instanceof Error ? error.message : String(error) },
+        "recording a channel leave failed",
+      );
+      return new Response(null, { status: 500 });
+    }
+    return new Response(null, { status: 200 });
+  }
+
+  if (!isSlackAiEnabled()) return new Response(null, { status: 200 });
 
   const event = parseSlackAiEvent(parsed);
   if (!event) return new Response(null, { status: 200 });

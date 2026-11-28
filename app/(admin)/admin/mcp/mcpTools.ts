@@ -62,6 +62,10 @@ export const readTools: ToolInfo[] = [
     description: "Shop orders with item, maker, credits, and state.",
   },
   {
+    name: "get_shop_order",
+    description: "One shop order with its ledger entries, passport orders, and whether it can be refunded.",
+  },
+  {
     name: "list_shop_pricing",
     description: "The whole price grid: base price plus override, hidden, and effective price per region.",
   },
@@ -106,6 +110,10 @@ export const writeTools: ToolInfo[] = [
   {
     name: "delete_shop_item",
     description: "Permanently delete an item with no orders. Superadmin only.",
+  },
+  {
+    name: "refund_shop_order",
+    description: "Cancel a pending order and refund its credits. Superadmin only.",
   },
 ];
 

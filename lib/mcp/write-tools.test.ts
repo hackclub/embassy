@@ -9,9 +9,30 @@ let storedItem: { name: string; isPinned: boolean } | null = null;
 let updateManyCount = 1;
 const findItem = mock(async () => storedItem);
 const updateManyItems = mock(async () => ({ count: updateManyCount }));
-mock.module("@/lib/prisma", () => ({
-  prisma: { shopItem: { findUnique: findItem, updateMany: updateManyItems } },
+const findOrder = mock(async () => ({
+  userId: "maker-1",
+  item: { name: "Sticker" },
+  quantity: 2,
+  cancelledAt: new Date("2026-11-26T00:00:00.000Z"),
+  user: { creditsBalance: 40 },
 }));
+mock.module("@/lib/prisma", () => ({
+  prisma: {
+    shopItem: { findUnique: findItem, updateMany: updateManyItems },
+    shopOrder: { findUnique: findOrder },
+  },
+}));
+
+type RefundOutcome = {
+  refunded: string[];
+  creditsRefunded: Record<string, number>;
+  failed: { id: string; reason: string }[];
+};
+let refundOutcome: RefundOutcome = { refunded: [], creditsRefunded: {}, failed: [] };
+const refundOrders = mock<
+  (orderIds: string[], options: { actorId: string }) => Promise<RefundOutcome>
+>(async () => refundOutcome);
+mock.module("@/lib/services/fulfillment.service", () => ({ refundOrders }));
 
 let rateLimitAllowed = true;
 const realRateLimit = await import("@/lib/rate-limit");
@@ -29,11 +50,11 @@ const { registerWriteTools } = await import("./write-tools");
 
 type ToolResult = { structuredContent: Record<string, unknown> };
 
-function pinTool(role: McpActor["role"]) {
-  let handler: ((args: { id: string; isPinned: boolean }) => Promise<ToolResult>) | undefined;
+function writeTool<Args>(toolName: string, role: McpActor["role"]) {
+  let handler: ((args: Args) => Promise<ToolResult>) | undefined;
   const server = {
     registerTool(name: string, _definition: unknown, callback: typeof handler) {
-      if (name === "set_shop_item_pinned") handler = callback;
+      if (name === toolName) handler = callback;
     },
   } as unknown as McpServer;
   registerWriteTools(server, {
@@ -44,14 +65,25 @@ function pinTool(role: McpActor["role"]) {
     tokenName: "test",
     expiresAt: null,
   });
-  if (!handler) throw new Error("set_shop_item_pinned was not registered");
+  if (!handler) throw new Error(`${toolName} was not registered`);
   return handler;
+}
+
+function pinTool(role: McpActor["role"]) {
+  return writeTool<{ id: string; isPinned: boolean }>("set_shop_item_pinned", role);
+}
+
+function refundTool(role: McpActor["role"]) {
+  return writeTool<{ orderId: string; reason?: string }>("refund_shop_order", role);
 }
 
 beforeEach(() => {
   auditLog.mockClear();
   findItem.mockClear();
   updateManyItems.mockClear();
+  findOrder.mockClear();
+  refundOrders.mockClear();
+  refundOutcome = { refunded: ["order-1"], creditsRefunded: { "order-1": 30 }, failed: [] };
   storedItem = { name: "Sticker", isPinned: false };
   updateManyCount = 1;
   rateLimitAllowed = true;
@@ -147,5 +179,62 @@ describe("set_shop_item_pinned", () => {
     );
 
     expect(findItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("refund_shop_order", () => {
+  test("refunds a pending order as a superadmin and audits it with the reason", async () => {
+    const result = await refundTool("SUPERADMIN")({ orderId: "order-1", reason: "duplicate" });
+
+    expect(refundOrders).toHaveBeenCalledWith(["order-1"], { actorId: "admin-1" });
+    expect(result.structuredContent).toEqual({
+      refunded: true,
+      orderId: "order-1",
+      userId: "maker-1",
+      itemName: "Sticker",
+      quantity: 2,
+      creditsRefunded: 30,
+      balance: 40,
+      cancelledAt: "2026-11-26T00:00:00.000Z",
+    });
+    expect(auditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityId: "order-1",
+        action: "SHOP_ORDER_CANCELLED",
+        actor: "admin-1",
+        afterValue: { status: "CANCELLED", creditsRefunded: 30, reason: "duplicate", via: "mcp" },
+      }),
+    );
+  });
+
+  test("refuses an admin who is not a superadmin, like the fulfillment page", async () => {
+    await expect(refundTool("ADMIN")({ orderId: "order-1" })).rejects.toThrow(
+      "Only superadmins can cancel and refund orders.",
+    );
+
+    expect(refundOrders).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  test("surfaces why the service refused and writes no audit entry", async () => {
+    refundOutcome = {
+      refunded: [],
+      creditsRefunded: {},
+      failed: [{ id: "order-1", reason: "Order is already cancelled." }],
+    };
+
+    await expect(refundTool("SUPERADMIN")({ orderId: "order-1" })).rejects.toThrow(
+      "Order is already cancelled.",
+    );
+
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  test("stops at the write rate limit before refunding", async () => {
+    rateLimitAllowed = false;
+
+    await expect(refundTool("SUPERADMIN")({ orderId: "order-1" })).rejects.toThrow(/rate limit/);
+
+    expect(refundOrders).not.toHaveBeenCalled();
   });
 });

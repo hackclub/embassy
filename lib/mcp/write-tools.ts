@@ -1,7 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
+import { auditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
+import { refundOrders } from "@/lib/services/fulfillment.service";
 import {
   createShopItem,
   deleteShopItem,
@@ -12,7 +14,7 @@ import {
 import { dropBlankRegionRows, regionalPriceListSchema, toRegionRows } from "@/lib/shop-region-input";
 import { httpImageUrl, nonNegativeStock } from "@/lib/shop-item-input";
 import { revalidateShopPaths } from "./shop-tools";
-import { iso, requireMcpScope, toolResult } from "./shared";
+import { isSuperadminActor, iso, requireMcpScope, toolResult } from "./shared";
 import type { McpActor } from "./shared";
 import { assertWriteAllowed, rethrowExpected, toShopActor } from "./write-guards";
 
@@ -235,6 +237,62 @@ export function registerWriteTools(server: McpServer, actor: McpActor): void {
       } catch (err) {
         rethrowExpected(err);
       }
+    },
+  );
+
+  server.registerTool(
+    "refund_shop_order",
+    {
+      description:
+        "Cancel a pending shop order and refund its credits. Superadmin only. Restores stock and " +
+        "cancels a linked passport order that has not been delivered. Refused for orders that were " +
+        "already fulfilled or cancelled; check an order with get_shop_order first.",
+      inputSchema: z.object({
+        orderId: z.string().min(1),
+        reason: z.string().trim().min(1).max(500).optional(),
+      }),
+    },
+    async ({ orderId, reason }) => {
+      await assertWriteAllowed(actor.tokenId);
+      if (!isSuperadminActor(actor)) {
+        throw new Error("Only superadmins can cancel and refund orders.");
+      }
+
+      const result = await refundOrders([orderId], { actorId: actor.userId });
+      const failure = result.failed[0];
+      if (failure) throw new Error(failure.reason);
+
+      const creditsRefunded = result.creditsRefunded[orderId] ?? 0;
+      await auditLog({
+        entityType: "ShopOrder",
+        entityId: orderId,
+        action: "SHOP_ORDER_CANCELLED",
+        actor: actor.userId,
+        actorType: "ADMIN",
+        afterValue: { status: "CANCELLED", creditsRefunded, reason: reason ?? null, via: "mcp" },
+        description: `Cancelled shop order and refunded ${creditsRefunded} credits`,
+      });
+
+      const order = await prisma.shopOrder.findUnique({
+        where: { id: orderId },
+        select: {
+          userId: true,
+          item: { select: { name: true } },
+          quantity: true,
+          cancelledAt: true,
+          user: { select: { creditsBalance: true } },
+        },
+      });
+      return toolResult({
+        refunded: true,
+        orderId,
+        userId: order?.userId ?? null,
+        itemName: order?.item.name ?? null,
+        quantity: order?.quantity ?? null,
+        creditsRefunded,
+        balance: order?.user.creditsBalance ?? null,
+        cancelledAt: iso(order?.cancelledAt),
+      });
     },
   );
 }

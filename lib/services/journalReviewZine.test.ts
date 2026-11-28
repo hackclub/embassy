@@ -58,6 +58,7 @@ const approval = {
 };
 
 beforeEach(() => {
+  process.env.R2_PUBLIC_URL = "https://cdn.example.test";
   submission = { status: "SUBMITTED", creditsAwarded: null, zineBonus: false };
   project = { zineUrl: null };
   credits = [];
@@ -73,7 +74,7 @@ describe("journal review zine bonus", () => {
   });
 
   test("pays 11 stamps an hour with a zine and snapshots it", async () => {
-    project = { zineUrl: "https://example.test/zine.pdf" };
+    project = { zineUrl: "https://cdn.example.test/zines/u1/zine.webp" };
     await decideJournalReview("admin", "s1", approval);
     expect(submission.creditsAwarded).toBe(44);
     expect(submission.zineBonus).toBe(true);
@@ -87,7 +88,7 @@ describe("journal review zine bonus", () => {
   });
 
   test("a second decision pays nothing and leaves the snapshot alone", async () => {
-    project = { zineUrl: "https://example.test/zine.pdf" };
+    project = { zineUrl: "https://cdn.example.test/zines/u1/zine.webp" };
     await decideJournalReview("admin", "s1", approval);
     project = { zineUrl: null };
     const again = await decideJournalReview("admin", "s1", approval);
