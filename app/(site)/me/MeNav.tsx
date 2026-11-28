@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import Link from "next/link";
-import { avatarProxyUrl } from "@/lib/avatar";
+import { avatarProxyUrl, resolveAvatarSource } from "@/lib/avatar";
 import MeTabs from "./MeTabs";
 import LeaderboardAvatar from "./leaderboard/LeaderboardAvatar";
 
@@ -14,6 +14,8 @@ export default async function MeNav() {
       })
     : null;
 
+  const avatarSource = profile ? resolveAvatarSource(profile) : null;
+
   const avatar = user ? (
     <Link
       href="/me/settings"
@@ -21,8 +23,8 @@ export default async function MeNav() {
       className="rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
     >
       <LeaderboardAvatar
-      name={profile?.displayName ?? profile?.name ?? ""}
-      src={profile?.image ? avatarProxyUrl(profile.slackId ?? user.id, profile.image) : null}
+        name={profile?.displayName ?? profile?.name ?? ""}
+        src={avatarSource ? avatarProxyUrl(profile?.slackId ?? user.id, avatarSource) : null}
       />
     </Link>
   ) : null;

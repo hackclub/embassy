@@ -16,12 +16,13 @@ import type { McpActor } from "./shared";
 import { assertWriteAllowed, rethrowExpected, toShopActor } from "./write-guards";
 
 const price = z.int().min(0, "Price can't be negative");
+const regionalPrice = z.int().min(1, "Regional price must be at least 1");
 
 const regionPriceSchema = z
   .object({
     id: z.string().min(1),
     region: z.enum(shopRegions),
-    price: price.nullable().optional(),
+    price: regionalPrice.nullable().optional(),
     hidden: z.boolean().optional(),
     clear: z.boolean().optional(),
   })

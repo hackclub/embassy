@@ -79,7 +79,8 @@ export function planItemPriceChange(item: PricedItem, update: BulkItemUpdate): B
     const change = update.regions?.[region];
     if (change === undefined) continue;
     const row = rowsByRegion.get(region) ?? { region, price: null, hidden: false };
-    row.price = applyPriceChange(row.price ?? item.price, change);
+    // a regional price of 0 would make the item free in that region
+    row.price = Math.max(1, applyPriceChange(row.price ?? item.price, change));
     rowsByRegion.set(region, row);
   }
   const after: PriceSnapshot = {

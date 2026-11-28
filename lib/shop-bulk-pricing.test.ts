@@ -63,6 +63,16 @@ describe("planItemPriceChange", () => {
     expect(plan.after.regionalPrices).toContainEqual({ region: "gb", price: 20, hidden: false });
   });
 
+  test("a regional price never drops to zero", () => {
+    const plan = planItemPriceChange(sticker, {
+      id: "item-1",
+      regions: { in: { percent: -100 }, gb: { price: 0 } },
+    });
+
+    expect(plan.after.regionalPrices).toContainEqual({ region: "in", price: 1, hidden: false });
+    expect(plan.after.regionalPrices).toContainEqual({ region: "gb", price: 1, hidden: false });
+  });
+
   test("reports no change when the result equals the current prices", () => {
     const plan = planItemPriceChange(sticker, { id: "item-1", base: { price: 25 } });
 
