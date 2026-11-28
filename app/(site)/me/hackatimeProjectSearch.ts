@@ -6,13 +6,14 @@ function normalizeName(value: string): string {
 		.replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
-function editDistance(left: string, right: string): number {
-	let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+function substringEditDistance(name: string, needle: string): number {
+	let previous = Array.from({ length: needle.length + 1 }, (_, index) => index);
 	let beforePrevious = previous;
-	for (let row = 1; row <= left.length; row++) {
-		const current = [row];
-		for (let column = 1; column <= right.length; column++) {
-			const substitution = left[row - 1] === right[column - 1] ? 0 : 1;
+	let best = needle.length;
+	for (let row = 1; row <= name.length; row++) {
+		const current = [0];
+		for (let column = 1; column <= needle.length; column++) {
+			const substitution = name[row - 1] === needle[column - 1] ? 0 : 1;
 			let distance = Math.min(
 				current[column - 1]! + 1,
 				previous[column]! + 1,
@@ -21,17 +22,18 @@ function editDistance(left: string, right: string): number {
 			if (
 				row > 1 &&
 				column > 1 &&
-				left[row - 1] === right[column - 2] &&
-				left[row - 2] === right[column - 1]
+				name[row - 1] === needle[column - 2] &&
+				name[row - 2] === needle[column - 1]
 			) {
 				distance = Math.min(distance, beforePrevious[column - 2]! + 1);
 			}
 			current.push(distance);
 		}
+		best = Math.min(best, current[needle.length]!);
 		beforePrevious = previous;
 		previous = current;
 	}
-	return previous[right.length]!;
+	return best;
 }
 
 const noMatch = Number.POSITIVE_INFINITY;
@@ -45,13 +47,8 @@ function matchScore(name: string, needle: string, matchShorterNames = false): nu
 
 	const maxEdits = needle.length >= 8 ? 2 : needle.length >= 4 ? 1 : 0;
 	if (!maxEdits || !name) return noMatch;
-	let score = noMatch;
-	const maxLength = Math.min(name.length, needle.length + maxEdits);
-	for (let length = needle.length - maxEdits; length <= maxLength; length++) {
-		const distance = editDistance(name.slice(0, length), needle);
-		if (distance <= maxEdits) score = Math.min(score, 4 + distance);
-	}
-	return score;
+	const distance = substringEditDistance(name, needle);
+	return distance <= maxEdits ? 4 + distance : noMatch;
 }
 
 export function searchHackatimeProjects(

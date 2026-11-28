@@ -40,9 +40,22 @@ describe('searchHackatimeProjects', () => {
 	test('supports typos and transposed letters', () => {
 		expect(searchHackatimeProjects(projects, 'embsasy', 'Embassy')).toEqual([
 			'Embassy',
-			'embassy-web'
+			'embassy-web',
+			'The Embassy'
 		]);
-		expect(searchHackatimeProjects(projects, 'embasy', '')).toEqual(['Embassy', 'embassy-web']);
+		expect(searchHackatimeProjects(projects, 'embasy', '')).toEqual([
+			'Embassy',
+			'embassy-web',
+			'The Embassy'
+		]);
+	});
+
+	test('matches typos in project name suffixes and interior substrings', () => {
+		expect(searchHackatimeProjects(projects, 'buildre', '')).toEqual(['site-builder']);
+		expect(searchHackatimeProjects(['websitebuilderbeta', 'buildre'], 'buildre', '')).toEqual([
+			'buildre',
+			'websitebuilderbeta'
+		]);
 	});
 
 	test('returns no unrelated options for an unmatched or very short query', () => {
