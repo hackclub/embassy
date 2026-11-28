@@ -1,4 +1,4 @@
-import { slickPanelClass } from "../cardFinish";
+import theme from "@/app/embassyTheme.module.css";
 
 export default function SettingsSection({
   title,
@@ -10,10 +10,10 @@ export default function SettingsSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className={`${slickPanelClass} p-5 sm:p-6`}>
-      <h2 className="font-polysans text-base font-medium">{title}</h2>
+    <section className={`${theme.panel} p-4 sm:p-6`}>
+      <h2 className={`${theme.heading} text-xl`}>{title}</h2>
       {description ? (
-        <p className="mt-1 text-sm text-govuk-text-muted">{description}</p>
+        <p className="mt-1 text-sm text-[var(--muted-ink)]">{description}</p>
       ) : null}
       <div className="mt-4">{children}</div>
     </section>

@@ -43,6 +43,14 @@
 	box-shadow: 4px 4px var(--offset);
 }
 
+.tag {
+	border: 1px solid var(--line);
+	background: var(--lavender);
+	padding: 0.25rem 0.625rem;
+	font-family: var(--font-inconsolata), monospace;
+	font-size: 0.8125rem;
+}
+
 .guideLink {
 	color: var(--ink);
 }

@@ -37,7 +37,7 @@ export default function GrantEmailForm({
           placeholder={loginEmail ?? "you@example.com"}
           maxLength={254}
           autoComplete="email"
-          className="w-full rounded-[10px] border border-black/12 bg-black/[0.035] px-3.5 py-2.5 text-[0.9375rem] outline-none placeholder:text-black/40 hover:border-black/20 focus:border-govuk-black focus:shadow-[0_0_0_3px_rgba(0,0,0,0.08)] dark:border-white/15 dark:bg-white/[0.06] dark:placeholder:text-white/40 dark:hover:border-white/25 dark:focus:border-white dark:focus:shadow-[0_0_0_3px_rgba(255,255,255,0.12)]"
+          className="w-full border border-[var(--line)] bg-[var(--paper)] px-3.5 py-2.5 text-[0.9375rem] placeholder:text-[var(--muted-ink)] focus-visible:outline-2 focus-visible:outline-offset-2"
         />
         <p aria-live="polite" className="mt-1.5 min-h-5 text-sm">
           {state.error ? (
@@ -45,14 +45,14 @@ export default function GrantEmailForm({
               {state.error}
             </span>
           ) : state.ok ? (
-            <span className="text-govuk-text-muted">{state.ok}</span>
+            <span className="text-[var(--muted-ink)]">{state.ok}</span>
           ) : null}
         </p>
       </div>
       <button
         type="submit"
         disabled={pending}
-        className="rounded-[10px] bg-govuk-black px-4.5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60 dark:bg-white dark:text-black"
+        className="border border-[#17152f] bg-[var(--yellow)] px-4 py-2.5 text-sm font-semibold text-[#17152f] focus-visible:outline-2 focus-visible:outline-offset-2 enabled:hover:shadow-[2px_2px_var(--offset)] disabled:opacity-60"
       >
         {pending ? "Saving..." : "Save"}
       </button>

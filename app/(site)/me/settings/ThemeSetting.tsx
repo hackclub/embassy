@@ -19,7 +19,7 @@ export default function ThemeSetting() {
     <div
       role="radiogroup"
       aria-label="Theme"
-      className="inline-flex rounded-[10px] border border-black/12 bg-black/[0.035] p-0.5 dark:border-white/15 dark:bg-white/[0.06]"
+      className="inline-flex max-w-full flex-wrap gap-0.5 border border-[var(--line)] bg-[var(--paper)] p-0.5"
     >
       {options.map((option) => {
         const selected = preference === option.value;
@@ -30,10 +30,10 @@ export default function ThemeSetting() {
             role="radio"
             aria-checked={selected}
             onClick={() => setThemePreference(option.value)}
-            className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue motion-reduce:transition-none ${
+            className={`border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none sm:px-4 ${
               selected
-                ? "bg-white text-govuk-black shadow-sm dark:bg-white/15 dark:text-white"
-                : "text-govuk-text-muted hover:text-govuk-black dark:hover:text-white"
+                ? "border-[#17152f] bg-[var(--yellow)] text-[#17152f]"
+                : "border-transparent text-[var(--muted-ink)] hover:bg-[var(--lavender)] hover:text-[var(--ink)]"
             }`}
           >
             {option.label}
