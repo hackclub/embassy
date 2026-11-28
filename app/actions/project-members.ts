@@ -90,6 +90,10 @@ export async function joinProjectAction(
       await tx.projectMember.create({
         data: { projectId: project.id, userId: user.id, role: "COLLABORATOR" },
       });
+      const joiner = await tx.user.findUnique({
+        where: { id: user.id },
+        select: { displayName: true },
+      });
       await auditLog(
         {
           entityType: "Project",
@@ -98,7 +102,7 @@ export async function joinProjectAction(
           actor: user.id,
           actorType: "RECIPIENT",
           afterValue: { projectId: project.id, title: project.title },
-          description: `${user.name ?? user.id} joined the project team`,
+          description: `${joiner?.displayName ?? user.id} joined the project team`,
         },
         tx,
       );

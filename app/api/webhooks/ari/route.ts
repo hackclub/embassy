@@ -555,12 +555,26 @@ const handler = async (request: Request): Promise<Response> => {
 
   const bounded = new Request(request, { body: raw as unknown as BodyInit });
 
-  return Ari.webhooks.createHandler({
+  let reachedHandler = false;
+  const response = await Ari.webhooks.createHandler({
     secret,
     async on_event(event, context) {
+      reachedHandler = true;
       return deliver(event, context.delivery_id);
     },
   })(bounded);
+
+  if (!reachedHandler && response.status === 400) {
+    ariWebhookLog.warn(
+      {
+        hasSignature: request.headers.has("x-ari-signature"),
+        hasTimestamp: request.headers.has("x-ari-timestamp"),
+        hasDeliveryId: request.headers.has("x-ari-delivery-id"),
+      },
+      "rejected an ari webhook that failed verification",
+    );
+  }
+  return response;
 };
 
 export const POST = handler;

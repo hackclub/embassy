@@ -8,6 +8,11 @@ import {
   verifyMcpTokenHash,
 } from "@/lib/mcp/tokens";
 import type { McpScope } from "@/lib/mcp/shared";
+import {
+  auditRefreshReplay,
+  auditTokenIssued,
+  auditTokenRevoked,
+} from "./audit";
 import { findClient, touchClient, type RegisteredClient } from "./clients";
 import { canonicalResource, isAllowedResource } from "./config";
 import { OAuthError } from "./http";
@@ -178,8 +183,8 @@ export async function exchangeAuthorizationCode(input: {
   const tokens = await prepareTokens();
   const familyId = crypto.randomUUID();
 
-  await prisma.$transaction(async (tx) => {
-    const claimed = await tx.mcpOAuthCode.updateMany({
+  const accessTokenId = await prisma.$transaction(async (transaction) => {
+    const claimed = await transaction.mcpOAuthCode.updateMany({
       where: { id: record.id, usedAt: null },
       data: { usedAt: new Date() },
     });
@@ -189,7 +194,7 @@ export async function exchangeAuthorizationCode(input: {
         "The authorization code was already used.",
       );
     }
-    await tx.mcpToken.create({
+    const accessToken = await transaction.mcpToken.create({
       data: {
         userId: record.userId,
         name: tokenName(client.name),
@@ -201,8 +206,9 @@ export async function exchangeAuthorizationCode(input: {
         oauthClientId: record.clientId,
         expiresAt: tokens.accessExpiresAt,
       },
+      select: { id: true },
     });
-    await tx.mcpOAuthRefreshToken.create({
+    await transaction.mcpOAuthRefreshToken.create({
       data: {
         tokenHash: tokens.refreshHash,
         clientId: record.clientId,
@@ -213,8 +219,18 @@ export async function exchangeAuthorizationCode(input: {
         familyId,
       },
     });
+    return accessToken.id;
   });
 
+  await auditTokenIssued({
+    tokenId: accessTokenId,
+    userId: record.userId,
+    clientId: record.clientId,
+    scopes,
+    resource,
+    grantType: "authorization_code",
+    familyId,
+  });
   await touchClient(client.clientId);
   return tokenResponse(tokens, scopes);
 }
@@ -263,9 +279,16 @@ export async function exchangeRefreshToken(input: {
   if (record.revokedAt) {
     // A rotated token presented again means someone else holds a copy; kill
     // every still-active token in the family so the theft cannot be replayed.
-    await prisma.mcpOAuthRefreshToken.updateMany({
+    const revoked = await prisma.mcpOAuthRefreshToken.updateMany({
       where: { familyId: record.familyId, revokedAt: null },
       data: { revokedAt: new Date() },
+    });
+    await auditRefreshReplay({
+      userId: record.userId,
+      clientId: record.clientId,
+      familyId: record.familyId,
+      revokedCount: revoked.count,
+      requestClientId: input.clientId,
     });
     throw new OAuthError(
       "invalid_grant",
@@ -317,8 +340,8 @@ export async function exchangeRefreshToken(input: {
     record.createdAt,
   );
 
-  await prisma.$transaction(async (tx) => {
-    const claimed = await tx.mcpOAuthRefreshToken.updateMany({
+  const accessTokenId = await prisma.$transaction(async (transaction) => {
+    const claimed = await transaction.mcpOAuthRefreshToken.updateMany({
       where: { id: record.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
@@ -328,7 +351,7 @@ export async function exchangeRefreshToken(input: {
         "The refresh token was already used.",
       );
     }
-    await tx.mcpToken.create({
+    const accessToken = await transaction.mcpToken.create({
       data: {
         userId: record.userId,
         name: tokenName(client.name),
@@ -340,8 +363,9 @@ export async function exchangeRefreshToken(input: {
         oauthClientId: record.clientId,
         expiresAt: tokens.accessExpiresAt,
       },
+      select: { id: true },
     });
-    await tx.mcpOAuthRefreshToken.create({
+    await transaction.mcpOAuthRefreshToken.create({
       data: {
         tokenHash: tokens.refreshHash,
         clientId: record.clientId,
@@ -352,8 +376,18 @@ export async function exchangeRefreshToken(input: {
         familyId: record.familyId,
       },
     });
+    return accessToken.id;
   });
 
+  await auditTokenIssued({
+    tokenId: accessTokenId,
+    userId: record.userId,
+    clientId: record.clientId,
+    scopes,
+    resource,
+    grantType: "refresh_token",
+    familyId: record.familyId,
+  });
   await touchClient(client.clientId);
   return tokenResponse(tokens, scopes);
 }
@@ -373,19 +407,42 @@ export async function revokeOAuthToken(
   clientId: string,
 ): Promise<void> {
   if (token.startsWith("mcp_rt_")) {
-    await prisma.mcpOAuthRefreshToken.updateMany({
-      where: { tokenHash: hashOpaqueToken(token), clientId, revokedAt: null },
+    const hash = hashOpaqueToken(token);
+    const row = await prisma.mcpOAuthRefreshToken.findUnique({
+      where: { tokenHash: hash },
+      select: { id: true, userId: true, clientId: true, revokedAt: true },
+    });
+    const result = await prisma.mcpOAuthRefreshToken.updateMany({
+      where: { tokenHash: hash, clientId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (row && result.count > 0) {
+      await auditTokenRevoked({
+        entityType: "McpOAuthRefreshToken",
+        entityId: row.id,
+        userId: row.userId,
+        clientId,
+        kind: "refresh_token",
+      });
+    }
     return;
   }
   if (!isMcpTokenShaped(token)) return;
   const record = await findTokenByPrefix(tokenPrefix(token));
   if (!record || record.oauthClientId !== clientId) return;
   if (!(await verifyMcpTokenHash(token, record.tokenHash))) return;
-  await prisma.mcpToken.updateMany({
+  const result = await prisma.mcpToken.updateMany({
     where: { id: record.id, revokedAt: null },
     data: { revokedAt: new Date() },
   });
   await revokeOAuthRefreshTokens(record.userId, clientId);
+  if (result.count > 0) {
+    await auditTokenRevoked({
+      entityType: "McpToken",
+      entityId: record.id,
+      userId: record.userId,
+      clientId,
+      kind: "access_token",
+    });
+  }
 }

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getCurrentUser } from "@/lib/org";
+import { getActiveUser } from "@/lib/active-user";
 import { prisma } from "@/lib/prisma";
 import {
   exchangeCodeForToken,
@@ -29,7 +29,7 @@ async function reject(
 }
 
 export async function GET(request: NextRequest) {
-  const user = await getCurrentUser();
+  const user = await getActiveUser();
   if (!user) {
     return NextResponse.redirect(
       new URL("/api/auth/signin?callbackUrl=%2Fme", getBaseUrl())

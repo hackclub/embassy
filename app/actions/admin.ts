@@ -208,10 +208,15 @@ export async function setRoleAction(
     }
   }
 
-  await prisma.user.update({
-    where: { id: target.id },
-    data: { role: newRole },
-  });
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: target.id },
+      data: { role: newRole },
+    }),
+    ...(hasRole(newRole, "ORGANIZER")
+      ? []
+      : [prisma.organizerYSWSMembership.deleteMany({ where: { userId: target.id } })]),
+  ]);
 
   await auditLog({
     entityType: "User",

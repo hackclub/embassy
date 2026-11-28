@@ -1,3 +1,4 @@
+import { csvCell } from "@/lib/csv";
 import { prisma } from "@/lib/prisma";
 
 export const GRANT_INVITE_MESSAGE = "Hack Club Embassy fullfillment grant";
@@ -57,10 +58,6 @@ export class GrantExportError extends Error {
     this.name = "GrantExportError";
     this.issues = issues;
   }
-}
-
-function csvCell(value: string): string {
-  return /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 }
 
 function toCsvRows(rows: GrantExportRow[]): string[] {

@@ -1005,7 +1005,7 @@ export async function pushFinalSubmission(
           hackatimeSourceUid: true,
           unifiedAirtableRecordId: true,
           unifiedSentAt: true,
-          user: { select: { displayName: true, name: true } },
+          user: { select: { displayName: true } },
         },
       })
     : [];
@@ -1195,7 +1195,7 @@ export async function pushFinalSubmission(
     additionalJustification: submission.ariAdditionalJustification,
     teammates: teamRows.map((teammate) => ({
       name:
-        teammate.user.displayName?.trim() || teammate.user.name?.trim() || "an unnamed teammate",
+        teammate.user.displayName?.trim() || "an unnamed teammate",
       approvedHours: teammate.ariApprovedHours ?? teammate.hackatimeHours,
       hackatimeUid: teammate.hackatimeSourceUid,
       recordId: teammate.unifiedAirtableRecordId,

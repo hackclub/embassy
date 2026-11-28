@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/org";
+import { getActiveUser } from "@/lib/active-user";
 import { getBaseUrl, unlinkUser } from "@/lib/hackatime";
 import { isSameOrigin } from "@/lib/same-origin";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     return createRateLimitResponse(rl, "Too many requests. Try again in a few minutes.");
   }
 
-  const user = await getCurrentUser();
+  const user = await getActiveUser();
   if (!user) {
     return NextResponse.redirect(
       new URL("/api/auth/signin?callbackUrl=%2Fme", getBaseUrl())

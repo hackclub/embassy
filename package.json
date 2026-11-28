@@ -45,7 +45,7 @@
     "ioredis": "^6.0.0",
     "lucide-react": "^1.61.0",
     "motion": "^14.6.0",
-    "next": "16.4.2",
+    "next": "16.4.6",
     "next-auth": "^5.0.0-beta.32",
     "node-emoji": "^2.2.0",
     "pg": "^8.23.1",
@@ -72,7 +72,7 @@
     "@types/react-dom": "^19",
     "@types/three": "^0.186.0",
     "eslint": "^10.13.0",
-    "eslint-config-next": "16.4.2",
+    "eslint-config-next": "16.4.6",
     "shadcn": "^4.22.1",
     "tailwindcss": "^4",
     "typescript": "^6.0.3"
@@ -81,7 +81,7 @@
     "mysql2": "^3.24.4",
     "deepmerge-ts": "^8.0.2",
     "brace-expansion": "^5.0.12",
-    "fast-uri": "^3.1.8",
+    "fast-uri": "^3.1.9",
     "effect": "^3.22.1"
   }
 }

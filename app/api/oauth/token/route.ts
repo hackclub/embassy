@@ -82,6 +82,15 @@ export async function POST(request: Request): Promise<Response> {
     );
   } catch (err) {
     if (err instanceof OAuthError) {
+      logger.warn(
+        {
+          errorCode: err.code,
+          status: err.status,
+          clientId,
+          grantType: params.grant_type
+        },
+        "mcp_oauth_token_rejected"
+      );
       return oauthError(err.code, err.message, err.status);
     }
     logger.error(

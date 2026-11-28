@@ -173,6 +173,8 @@ export const verifyYSWSAccess = cache(async (
     };
   }
 
+  if (!hasRole(user.role, "ORGANIZER")) return null;
+
   const membership = await prisma.organizerYSWSMembership.findFirst({
     where: { userId, yswsId },
     include: {

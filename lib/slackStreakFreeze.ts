@@ -18,9 +18,9 @@ export const streakFreezeDeps: StreakFreezeLookupDeps = {
 	findUser: async (slackId) => {
 		const user = await prisma.user.findUnique({
 			where: { slackId },
-			select: { id: true, displayName: true, name: true }
+			select: { id: true, displayName: true }
 		});
-		return user ? { id: user.id, name: user.displayName ?? user.name } : null;
+		return user ? { id: user.id, name: user.displayName } : null;
 	},
 	freezeCount: streakFreezeCount
 };

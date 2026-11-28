@@ -9,7 +9,7 @@ const baseRow = {
   demoUrl: null,
   githubUrl: null,
   track: "software",
-  user: { name: "Ada Lovelace", displayName: null },
+  user: { displayName: null },
   submissions: [],
 };
 
@@ -26,6 +26,10 @@ describe("toExploreProject", () => {
     expect(project.votes).toBe(8);
   });
 
+  test("falls back to a generic label without a display name", () => {
+    expect(toExploreProject(baseRow).author).toBe("a maker");
+  });
+
   test("leaves hours empty when nothing was recorded", () => {
     const project = toExploreProject(baseRow);
     expect(project.hours).toBeNull();
@@ -36,7 +40,7 @@ describe("toExploreProject", () => {
     const project = toExploreProject({
       ...baseRow,
       track: "art",
-      user: { name: "Ada Lovelace", displayName: "ada" },
+      user: { displayName: "ada" },
     });
     expect(project.author).toBe("ada");
     expect(project.track).toBe("software");

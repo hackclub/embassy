@@ -63,6 +63,7 @@ const db = {
     delete: memberDelete,
   },
   submission: { findFirst: submissionFindFirst },
+  user: { findUnique: mock(async () => ({ displayName: "Alice" })) },
   $queryRaw: rawQuery,
 };
 
@@ -141,6 +142,10 @@ describe("joinProjectAction", () => {
       expect.objectContaining({
         data: expect.objectContaining({ role: "COLLABORATOR" }),
       }),
+    );
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({ description: "Alice joined the project team" }),
+      expect.anything(),
     );
   });
 

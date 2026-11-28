@@ -95,6 +95,14 @@ describe("buildGrantCsv", () => {
     expect(csv).toContain("maker@example.com,5000,watch!,");
   });
 
+  test("neutralizes formula-leading cells", async () => {
+    findMany.mockImplementation(async () => [
+      grantOrder({ item: { name: "=SUM(A1) ($10 grant)", grantAmountCents: 1000 } }),
+    ]);
+    const { csv } = await service.buildGrantCsv();
+    expect(csv).toContain("maker@example.com,1000,'=SUM(A1),");
+  });
+
   test("keeps different purposes apart for the same email", async () => {
     findMany.mockImplementation(async () => [
       grantOrder({ id: "watch-1", item: { name: "watch! ($10 grant)", grantAmountCents: 1000 } }),

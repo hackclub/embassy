@@ -34,7 +34,6 @@ type ShipProject = { id: string; hackatimeProjects: string[]; track: string };
 type Member = {
   userId: string;
   user: {
-    name: string | null;
     displayName: string | null;
     email: string | null;
     slackId: string | null;
@@ -42,7 +41,7 @@ type Member = {
 };
 
 export function memberName(user: Member["user"]): string {
-  return user.displayName?.trim() || user.name?.trim() || "an unnamed teammate";
+  return user.displayName?.trim() || "an unnamed teammate";
 }
 
 export function teammateFailure(
@@ -155,7 +154,7 @@ export async function prepareShippers(
     select: {
       userId: true,
       user: {
-        select: { name: true, displayName: true, email: true, slackId: true },
+        select: { displayName: true, email: true, slackId: true },
       },
     },
     orderBy: { userId: "asc" },
@@ -268,7 +267,7 @@ export async function ariCollaboratorsFor(
       hackatimeSourceUid: true,
       hackatimeSourceProjects: true,
       user: {
-        select: { email: true, displayName: true, name: true, slackId: true },
+        select: { email: true, displayName: true, slackId: true },
       },
     },
   });

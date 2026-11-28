@@ -77,13 +77,13 @@ export async function assertRosterShippingReady(
 ): Promise<void> {
   const members = await tx.projectMember.findMany({
     where: { projectId },
-    include: { user: { select: { name: true, displayName: true } } },
+    include: { user: { select: { displayName: true } } },
   });
   const missing: string[] = [];
   for (const member of members) {
     if (!(await memberHasEvidence(tx, member.projectId, member.userId))) {
       missing.push(
-        member.user.displayName ?? member.user.name ?? "an unnamed member",
+        member.user.displayName?.trim() || "an unnamed member",
       );
     }
   }

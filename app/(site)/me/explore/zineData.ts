@@ -29,7 +29,7 @@ export async function listExploreZines(limit = 30): Promise<ExploreZine[]> {
       zineUrl: true,
       demoUrl: true,
       githubUrl: true,
-      user: { select: { name: true, displayName: true } },
+      user: { select: { displayName: true } },
     },
   });
   const zines: ExploreZine[] = [];
@@ -40,7 +40,7 @@ export async function listExploreZines(limit = 30): Promise<ExploreZine[]> {
       id: row.id,
       zineUrl,
       title: row.title,
-      author: row.user.displayName ?? row.user.name ?? "a maker",
+      author: row.user.displayName?.trim() || "a maker",
       href: httpOnly(row.demoUrl) ?? httpOnly(row.githubUrl),
     });
   }

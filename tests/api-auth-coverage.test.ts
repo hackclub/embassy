@@ -6,6 +6,7 @@ const apiRoot = join(import.meta.dir, "..", "app", "api");
 
 const authMarkers = [
   "getCurrentUser",
+  "getActiveUser",
   "createHandler",
   "getServerSession",
   "timingSafeEqual",

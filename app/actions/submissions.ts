@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Prisma, Submission } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/org";
+import { getActiveUser } from "@/lib/active-user";
 import logger from "@/lib/logger";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import {
@@ -99,7 +99,7 @@ export async function submitProjectAction(
   _prev: SubmitFormState,
   formData: FormData,
 ): Promise<SubmitFormState> {
-  const user = await getCurrentUser();
+  const user = await getActiveUser();
   if (!user) redirect(SIGNIN_URL);
 
   if (!submissionsOpen())
@@ -455,7 +455,7 @@ export async function retryAriSendAction(
   _prev: SubmitFormState,
   formData: FormData,
 ): Promise<SubmitFormState> {
-  const user = await getCurrentUser();
+  const user = await getActiveUser();
   if (!user) redirect(SIGNIN_URL);
   if (!isAriEnabled())
     return reportSubmitFailure("Ari review is not enabled.", {

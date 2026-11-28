@@ -157,6 +157,15 @@ for (const [name, action] of [["details", submitRecipientDetailsAction], ["token
       assert.deepEqual(accessCalls, [["actor-1", "ysws-1"]]);
     });
   }
+  await check(`${name} rejects participants before any access lookup`, async () => {
+    access = { yswsId: "ysws-1", orgId: order.orgId };
+    role = "PARTICIPANT";
+    accessCalls.length = 0;
+    assert.ok((await action(undefined, form()))?.error);
+    assert.equal(accessCalls.length, 0);
+    assert.equal(tokens, 0);
+    role = "ORGANIZER";
+  });
   await check(`${name} rejects an inconsistent order org`, async () => {
     order.orgId = "other-org";
     assert.ok((await action(undefined, form()))?.error);

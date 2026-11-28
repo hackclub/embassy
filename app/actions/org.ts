@@ -287,6 +287,9 @@ export async function submitRecipientDetailsAction(
 ): Promise<SubmitRecipientDetailsState> {
   const user = await getCurrentUserWithRole();
   if (!user) return { error: "You must be signed in." };
+  if (!hasRole(user.role, "ORGANIZER")) {
+    return { error: "Only organizers can manage passport orders." };
+  }
 
   const orderId = formData.get("orderId");
   if (typeof orderId !== "string" || !orderId) return { error: "Missing order ID." };
@@ -379,6 +382,9 @@ export async function regenerateTrackingTokenAction(
 ): Promise<RegenerateTrackingTokenState> {
   const user = await getCurrentUserWithRole();
   if (!user) return { error: "You must be signed in." };
+  if (!hasRole(user.role, "ORGANIZER")) {
+    return { error: "Only organizers can manage passport orders." };
+  }
 
   const tokenQuota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.keyRotation);
   if (!tokenQuota.allowed) return { error: "Too many attempts. Try again later." };

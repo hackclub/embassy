@@ -20,6 +20,7 @@ const REDACT_PATHS = [
   "recipientTokenHash", "*.recipientTokenHash",
   "hackatimeTokenEncrypted", "*.hackatimeTokenEncrypted",
   "firstName", "*.firstName", "lastName", "*.lastName",
+  "user.name", "*.user.name",
 ];
 
 const logger = pino({

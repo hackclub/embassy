@@ -16,7 +16,7 @@ mock.module("@/lib/org", () => ({
 const auditLog = mock<(params: unknown) => Promise<undefined>>(
   async () => undefined,
 );
-mock.module("@/lib/audit", () => ({ auditLog }));
+mock.module("@/lib/audit", () => ({ auditLog, auditLogSafe: auditLog }));
 
 let tokenRecord: Row | null = null;
 

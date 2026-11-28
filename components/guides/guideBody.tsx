@@ -5,7 +5,7 @@ import { headingId } from '@/lib/guides';
 
 function safeHref(href: string | undefined): string | null {
 	if (!href) return null;
-	if (href.startsWith('/') || href.startsWith('#')) return href;
+	if ((href.startsWith('/') && !href.startsWith('//')) || href.startsWith('#')) return href;
 	try {
 		const parsed = new URL(href);
 		return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;

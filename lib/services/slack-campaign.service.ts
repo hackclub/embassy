@@ -193,7 +193,7 @@ export async function audienceView(options?: { fresh?: boolean }): Promise<Audie
     sampleIds.length > 0
       ? prisma.user.findMany({
           where: { id: { in: sampleIds } },
-          select: { id: true, displayName: true, name: true, createdAt: true },
+          select: { id: true, displayName: true, createdAt: true },
         })
       : [],
     sampleIds.length > 0
@@ -221,7 +221,7 @@ export async function audienceView(options?: { fresh?: boolean }): Promise<Audie
     if (!first) continue;
     const user = users.find((u) => u.id === first.id);
     const name = user
-      ? user.displayName?.trim() || user.name?.split(/\s+/)[0] || "this user"
+      ? user.displayName?.trim() || "this user"
       : "this user";
     samples[segment] = {
       id: first.id,
@@ -237,7 +237,7 @@ export async function audienceView(options?: { fresh?: boolean }): Promise<Audie
     samples.ALL = {
       id: everyone.id,
       name: user
-        ? user.displayName?.trim() || user.name?.split(/\s+/)[0] || "this user"
+        ? user.displayName?.trim() || "this user"
         : "this user",
       projectTitle: projectTitleByUser.get(everyone.id) ?? null,
       daysSinceSignup: daysBetween(everyone.createdAt, new Date()),
@@ -321,7 +321,6 @@ async function loadRecipientContext(userId: string): Promise<RecipientContext | 
         slackDmConsent: true,
         slackUnreachableAt: true,
         displayName: true,
-        name: true,
         createdAt: true,
       },
     }),
@@ -343,7 +342,7 @@ async function loadRecipientContext(userId: string): Promise<RecipientContext | 
     slackDmConsent: user.slackDmConsent,
     slackUnreachableAt: user.slackUnreachableAt,
     name:
-      user.displayName?.trim() || user.name?.split(/\s+/)[0] || "friend",
+      user.displayName?.trim() || "friend",
     projectTitle: row.projectTitle,
     projectCount: row.projectCount,
     daysSinceSignup: daysBetween(user.createdAt, new Date()),

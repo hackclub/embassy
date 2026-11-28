@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getCurrentUser } from "@/lib/org";
+import { getActiveUser } from "@/lib/active-user";
 import {
   bindStateToUser,
   buildAuthorizeUrl,
@@ -11,7 +11,7 @@ import {
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
-  const user = await getCurrentUser();
+  const user = await getActiveUser();
   if (!user) {
     return NextResponse.redirect(
       new URL("/api/auth/signin?callbackUrl=%2Fme", getBaseUrl())

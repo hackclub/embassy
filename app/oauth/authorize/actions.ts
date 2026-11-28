@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { auditLogSafe } from "@/lib/audit";
 import { signInPageUrl } from "@/lib/auth-url";
 import { hasRole, getCurrentUserWithRole } from "@/lib/org";
 import { createAuthorizationCode } from "@/lib/mcp/oauth/codes";
@@ -71,6 +72,19 @@ export async function decideOAuthAction(
   }
 
   const code = await createAuthorizationCode(user.id, validation.request);
+  await auditLogSafe({
+    entityType: "McpOAuthClient",
+    entityId: validation.request.clientId,
+    action: "MCP_OAUTH_CONSENT_APPROVED",
+    actor: user.id,
+    actorType: "ADMIN",
+    afterValue: {
+      clientId: validation.request.clientId,
+      resource: validation.request.resource,
+      scopes: validation.request.scopes
+    },
+    description: "Approved OAuth consent for an MCP client"
+  });
   redirect(
     redirectWithCode(
       validation.request.redirectUri,

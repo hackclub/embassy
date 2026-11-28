@@ -29,6 +29,14 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const registered = await registerClient(body as Record<string, unknown>);
+    logger.info(
+      {
+        clientId: registered.client_id,
+        clientName: registered.client_name,
+        redirectUriCount: registered.redirect_uris.length
+      },
+      "mcp_oauth_client_registered"
+    );
     return oauthCorsJson(registered, 201);
   } catch (err) {
     if (err instanceof OAuthError) {

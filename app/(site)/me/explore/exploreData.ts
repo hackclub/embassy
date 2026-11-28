@@ -23,7 +23,7 @@ type ExploreRow = {
   demoUrl: string | null;
   githubUrl: string | null;
   track: string;
-  user: { name: string | null; displayName: string | null };
+  user: { displayName: string | null };
   submissions: { hackatimeHours: number | null; _count: { votes: number } }[];
 };
 
@@ -43,7 +43,7 @@ export function toExploreProject(row: ExploreRow): ExploreProject {
     demoUrl: httpOnly(row.demoUrl),
     githubUrl: httpOnly(row.githubUrl),
     track: normalizeProjectTrack(row.track),
-    author: row.user.displayName ?? row.user.name ?? "a maker",
+    author: row.user.displayName?.trim() || "a maker",
     hours: hours == null ? null : Math.round(hours * 10) / 10,
     votes: row.submissions.reduce(
       (sum, submission) => sum + submission._count.votes,
@@ -92,7 +92,7 @@ export async function listExploreProjects(
       demoUrl: true,
       githubUrl: true,
       track: true,
-      user: { select: { name: true, displayName: true } },
+      user: { select: { displayName: true } },
       submissions: {
         where: { status: { in: [...shippedStatuses] } },
         orderBy: { createdAt: "desc" },
