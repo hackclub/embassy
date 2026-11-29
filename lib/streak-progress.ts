@@ -1,5 +1,7 @@
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 
+export const streakWindowLabel = "resets at midnight UTC";
+
 export type StreakDayView = {
   dateLabel: string;
   timeLeftLabel: string;
@@ -16,6 +18,15 @@ function formatDuration(totalSeconds: number): string {
   return `${hours}h ${minutes}m`;
 }
 
+export function secondsUntilUtcMidnight(now: Date): number {
+  const nextMidnight = new Date(now);
+  nextMidnight.setUTCHours(24, 0, 0, 0);
+  return Math.max(
+    0,
+    Math.floor((nextMidnight.getTime() - now.getTime()) / 1000),
+  );
+}
+
 export function streakDaysLabel(days: number): string {
   const wholeDays = Number.isFinite(days) ? Math.max(0, Math.floor(days)) : 0;
   return `${wholeDays} ${wholeDays === 1 ? "day" : "days"}`;
@@ -29,12 +40,6 @@ export function streakDayView(
   const done = Number.isFinite(doneSeconds)
     ? Math.max(0, Math.floor(doneSeconds))
     : 0;
-  const nextMidnight = new Date(now);
-  nextMidnight.setUTCHours(24, 0, 0, 0);
-  const timeLeft = Math.max(
-    0,
-    Math.floor((nextMidnight.getTime() - now.getTime()) / 1000),
-  );
   return {
     dateLabel: now.toLocaleDateString("en-GB", {
       weekday: "short",
@@ -42,7 +47,7 @@ export function streakDayView(
       month: "short",
       timeZone: "UTC",
     }),
-    timeLeftLabel: formatDuration(timeLeft),
+    timeLeftLabel: formatDuration(secondsUntilUtcMidnight(now)),
     doneLabel: formatDuration(done),
     remainingLabel: formatDuration(Math.max(0, targetSeconds - done)),
     pct: Math.min(100, Math.round((done / targetSeconds) * 100)),

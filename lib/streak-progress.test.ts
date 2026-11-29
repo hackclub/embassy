@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 import {
+  secondsUntilUtcMidnight,
   streakDayView,
   streakDaysLabel,
+  streakWindowLabel,
 } from "./streak-progress";
 
 const hour = STREAK_DAY_SECONDS;
@@ -66,6 +68,45 @@ describe("streak day view", () => {
     const oneMinuteLater = streakDayView(0, new Date("2026-03-15T12:01:00Z"));
     expect(first.timeLeftLabel).toBe("12h");
     expect(oneMinuteLater.timeLeftLabel).toBe("11h 59m");
+  });
+});
+
+describe("seconds until utc midnight", () => {
+  it("rolls over at the utc day boundary", () => {
+    expect(secondsUntilUtcMidnight(new Date("2026-03-15T23:59:59Z"))).toBe(1);
+    expect(secondsUntilUtcMidnight(new Date("2026-03-16T00:00:00Z"))).toBe(
+      86400,
+    );
+  });
+
+  it("ignores the local offset of the instant", () => {
+    const lateInTokyo = new Date("2026-03-15T23:30:00+09:00");
+    expect(secondsUntilUtcMidnight(lateInTokyo)).toBe(9.5 * 3600);
+    const earlyInLosAngeles = new Date("2026-03-15T20:00:00-08:00");
+    expect(secondsUntilUtcMidnight(earlyInLosAngeles)).toBe(20 * 3600);
+  });
+
+  it("handles month, year and leap day edges", () => {
+    expect(secondsUntilUtcMidnight(new Date("2026-12-31T23:00:00Z"))).toBe(3600);
+    expect(secondsUntilUtcMidnight(new Date("2028-02-28T12:00:00Z"))).toBe(
+      12 * 3600,
+    );
+    expect(secondsUntilUtcMidnight(new Date("2028-02-29T18:00:00Z"))).toBe(
+      6 * 3600,
+    );
+  });
+
+  it("is not shifted by daylight saving changes", () => {
+    expect(secondsUntilUtcMidnight(new Date("2026-03-08T12:00:00Z"))).toBe(
+      12 * 3600,
+    );
+    expect(secondsUntilUtcMidnight(new Date("2026-11-01T12:00:00Z"))).toBe(
+      12 * 3600,
+    );
+  });
+
+  it("names the window it counts", () => {
+    expect(streakWindowLabel).toBe("resets at midnight UTC");
   });
 });
 

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { BellIcon, BellOffIcon } from "lucide-react";
-import { streakDayView } from "@/lib/streak-progress";
+import { streakDayView, streakWindowLabel } from "@/lib/streak-progress";
 import "./streakCard.css";
 
 type StreakPollTick = {
@@ -173,7 +173,7 @@ export default function StreakBarCard({
         <div className="streak-card__row">
           <span>Daily streak · {view.dateLabel}</span>
           <span className="streak-card__right">
-            {view.timeLeftLabel} left
+            <span title={streakWindowLabel}>{view.timeLeftLabel} left</span>
             <button
               type="button"
               aria-label={reminderLabel}
@@ -213,6 +213,7 @@ export default function StreakBarCard({
           </span>
           <span>{goalMet ? "Goal met" : `${view.remainingLabel} to go`}</span>
         </div>
+        <p className="streak-card__note">{streakWindowLabel}</p>
         {!tick.hasClaims && (
           <p className="streak-card__note" data-tone="alert">
             add your hackatime projects to a project so your time counts
