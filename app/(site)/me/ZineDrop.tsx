@@ -1,23 +1,43 @@
 "use client";
 
 import { useId, useState } from "react";
+import { removeZineAction } from "@/app/actions/projectZine";
 import { uploadImageFile } from "./uploadImage";
 
 const acceptedTypes = "image/png,image/jpeg,image/webp,image/gif,image/avif";
 
 export default function ZineDrop({
   url,
+  projectId,
   editable,
   onChange,
+  onRemoved,
 }: {
   url: string | null;
+  projectId: string;
   editable: boolean;
   onChange: (url: string | null) => void;
+  onRemoved: () => void;
 }) {
   const inputId = useId();
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setError(null);
+    setRemoving(true);
+    try {
+      const result = await removeZineAction(projectId);
+      if (result.error) setError(result.error);
+      else onRemoved();
+    } catch {
+      setError("Couldn't remove the zine. Try again.");
+    } finally {
+      setRemoving(false);
+    }
+  }
 
   async function upload(file: File) {
     setError(null);
@@ -97,6 +117,16 @@ export default function ZineDrop({
           }}
         />
       </label>
+      {url && (
+        <button
+          type="button"
+          onClick={() => void remove()}
+          disabled={removing || uploading}
+          className="mt-3 text-sm font-semibold text-govuk-red underline disabled:opacity-60"
+        >
+          {removing ? "Removing…" : "Remove zine"}
+        </button>
+      )}
       {error && (
         <p role="alert" className="pt-3 text-sm font-semibold text-govuk-red">
           {error}

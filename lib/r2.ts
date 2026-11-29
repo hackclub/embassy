@@ -1,10 +1,11 @@
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import {
   normalizeImage,
   isUploadPrefix,
   type UploadPrefix,
 } from "./image-upload";
 import { imagePublicBase } from "./r2-public-url";
+import { isUploadedZineUrl } from "./zine";
 
 export { MAX_IMAGE_BYTES } from "./image-upload";
 
@@ -82,4 +83,14 @@ export async function storeImageUpload(input: {
     IfNoneMatch: "*",
   }), { abortSignal: AbortSignal.timeout(15_000) });
   return `${config.publicUrl.replace(/\/$/, "")}/${key}`;
+}
+
+export async function deleteZineUpload(publicUrl: string, ownerId: string): Promise<boolean> {
+  const config = getR2Config();
+  if (!config || !isUploadedZineUrl(publicUrl, ownerId, config.publicUrl)) return false;
+  const key = publicUrl.trim().slice(config.publicUrl.replace(/\/+$/, "").length + 1);
+  await r2Client(config).send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }), {
+    abortSignal: AbortSignal.timeout(15_000),
+  });
+  return true;
 }

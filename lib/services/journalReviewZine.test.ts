@@ -1,12 +1,19 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 
 type Row = Record<string, unknown>;
 
 let submission: Row;
 let project: Row;
 let credits: Array<{ amount: number; submissionId: string }>;
+let treeResponse: () => Response;
+const realFetch = globalThis.fetch;
+const zineImage = "https://cdn.example.test/zines/u1/0123456789abcdef0123456789abcdef.webp";
+const repoUrl = "https://github.com/maker/lamp";
+const treeWith = (...paths: string[]) => () =>
+  Response.json({ tree: paths.map((path) => ({ path, type: "blob" })), truncated: false });
 
 const db = {
+  project: { findUnique: async () => ({ ...project }) },
   submission: {
     findFirst: async () => ({
       id: "s1",
@@ -57,10 +64,16 @@ const approval = {
   deflationReason: "trimmed",
 };
 
+afterAll(() => {
+  globalThis.fetch = realFetch;
+});
+
 beforeEach(() => {
+  treeResponse = treeWith("zine.pdf");
+  globalThis.fetch = (async () => treeResponse()) as unknown as typeof fetch;
   process.env.R2_PUBLIC_URL = "https://cdn.example.test";
   submission = { status: "SUBMITTED", creditsAwarded: null, zineBonus: false };
-  project = { zineUrl: null, userId: "u1" };
+  project = { zineUrl: null, userId: "u1", githubUrl: repoUrl };
   credits = [];
 });
 
@@ -74,7 +87,7 @@ describe("journal review zine bonus", () => {
   });
 
   test("pays 11 stamps an hour with a zine and snapshots it", async () => {
-    project = { zineUrl: "https://cdn.example.test/zines/u1/0123456789abcdef0123456789abcdef.webp", userId: "u1" };
+    project = { zineUrl: zineImage, userId: "u1", githubUrl: repoUrl };
     await decideJournalReview("admin", "s1", approval);
     expect(submission.creditsAwarded).toBe(44);
     expect(submission.zineBonus).toBe(true);
@@ -82,19 +95,44 @@ describe("journal review zine bonus", () => {
   });
 
   test("a blank zine url does not count", async () => {
-    project = { zineUrl: "  ", userId: "u1" };
+    project = { zineUrl: "  ", userId: "u1", githubUrl: repoUrl };
     await decideJournalReview("admin", "s1", approval);
     expect(submission.creditsAwarded).toBe(40);
   });
 
   test("a second decision pays nothing and leaves the snapshot alone", async () => {
-    project = { zineUrl: "https://cdn.example.test/zines/u1/0123456789abcdef0123456789abcdef.webp", userId: "u1" };
+    project = { zineUrl: zineImage, userId: "u1", githubUrl: repoUrl };
     await decideJournalReview("admin", "s1", approval);
-    project = { zineUrl: null, userId: "u1" };
+    project = { zineUrl: null, userId: "u1", githubUrl: repoUrl };
     const again = await decideJournalReview("admin", "s1", approval);
     expect(again.ok).toBe(false);
     expect(credits).toHaveLength(1);
     expect(submission.creditsAwarded).toBe(44);
     expect(submission.zineBonus).toBe(true);
+  });
+
+  test("approves without the bonus when the repo has no zine.pdf", async () => {
+    project = { zineUrl: zineImage, userId: "u1", githubUrl: repoUrl };
+    treeResponse = treeWith("README.md", "docs/zine.txt");
+    const result = await decideJournalReview("admin", "s1", approval);
+    expect(result.ok).toBe(true);
+    expect(submission.creditsAwarded).toBe(40);
+    expect(submission.zineBonus).toBe(false);
+  });
+
+  test("refuses to approve while github cannot be reached, so nothing is paid", async () => {
+    project = { zineUrl: zineImage, userId: "u1", githubUrl: repoUrl };
+    treeResponse = () => new Response("down", { status: 503 });
+    const result = await decideJournalReview("admin", "s1", approval);
+    expect(result.ok).toBe(false);
+    expect(submission.status).toBe("SUBMITTED");
+    expect(credits).toEqual([]);
+  });
+
+  test("a project without a zine never needs github", async () => {
+    treeResponse = () => new Response("down", { status: 503 });
+    const result = await decideJournalReview("admin", "s1", approval);
+    expect(result.ok).toBe(true);
+    expect(submission.creditsAwarded).toBe(40);
   });
 });

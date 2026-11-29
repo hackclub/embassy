@@ -20,6 +20,7 @@ import { addCredits } from "@/lib/services/credits.service";
 import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { projectHasZine } from "@/lib/zine";
+import { zineBonusAllowed, zineRepoVerdict, type ZineRepoVerdict } from "@/lib/zineRepo";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
 import { isAwaitingReview } from "@/lib/submission-status";
@@ -109,6 +110,19 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
     });
   }
 
+  let zineRepo: ZineRepoVerdict = "notNeeded";
+  if (event.event === "review.approved") {
+    const approved = await prisma.submission.findUnique({
+      where: { id: event.external_id }, select: { projectId: true },
+    });
+    zineRepo = await zineRepoVerdict(prisma, approved?.projectId ?? null);
+    if (zineRepo === "unavailable") {
+      notApplied(true, "warn", "could not check the zine in the repo, so the approval was not applied", {
+        event: event.event, ariId: event.id, deliveryId, externalId: event.external_id,
+      });
+    }
+  }
+
   return prisma.$transaction(async (tx) => {
     const receipt = await tx.ariWebhookDelivery.createMany({
       data: [{ deliveryId }], skipDuplicates: true,
@@ -143,12 +157,12 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
       });
     }
 
-    const audits = [await applyEvent(tx, event, submission, deliveryId, null)];
+    const audits = [await applyEvent(tx, event, submission, deliveryId, null, zineRepo)];
     for (const teammate of teammates) {
       const row = await tx.submission.findUnique({ where: { id: teammate.id } });
       if (!row) continue;
       try {
-        audits.push(await applyEvent(tx, event, row, deliveryId, teammate.user));
+        audits.push(await applyEvent(tx, event, row, deliveryId, teammate.user, zineRepo));
       } catch (error) {
         if (!(error instanceof DeliveryNotApplied)) throw error;
         ariWebhookLog.warn(
@@ -168,6 +182,7 @@ async function applyEvent(
   submission: Submission,
   deliveryId: string,
   teammate: TeammateIdentity | null,
+  zineRepo: ZineRepoVerdict,
 ): Promise<AuditPayload | null> {
     const sync = teammate
       ? { ariLastSyncAt: new Date() }
@@ -306,7 +321,7 @@ async function applyEvent(
         const creditedHours = approvedHours ?? recordedHours;
         const overCreditCeiling =
           Number.isFinite(creditedHours) && creditedHours > MAX_REVIEWABLE_HOURS;
-        const zineBonus = await projectHasZine(tx, submission.projectId);
+        const zineBonus = zineBonusAllowed(await projectHasZine(tx, submission.projectId), zineRepo);
         const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
         if (overCreditCeiling) {
           ariWebhookLog.warn(

@@ -162,7 +162,9 @@ export default function ProjectDetail({
           />
           <ZineDrop
             url={zineUrl}
+            projectId={project.id}
             editable={!locked}
+            onRemoved={() => setZineUrl(null)}
             onChange={(url) => {
               flushSync(() => setZineUrl(url));
               sheetRef.current?.querySelector("form")?.requestSubmit();

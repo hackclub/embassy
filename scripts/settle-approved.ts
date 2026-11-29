@@ -8,6 +8,7 @@ import { addCredits } from "../lib/services/credits.service";
 import { auditLog } from "../lib/audit";
 import { creditsForHours } from "../lib/helpers";
 import { projectHasZine } from "../lib/zine";
+import { zineBonusAllowed, zineRepoVerdict } from "../lib/zineRepo";
 import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
@@ -41,7 +42,13 @@ if (live.phase !== "reviewed" || decision !== "approved") {
 
 const journalRow = await prisma.submission.findUnique({
   where: { id: submissionId },
-  select: { journalHours: true, journalUrl: true, journalMarkdown: true, journalFetchedAt: true },
+  select: {
+    projectId: true,
+    journalHours: true,
+    journalUrl: true,
+    journalMarkdown: true,
+    journalFetchedAt: true,
+  },
 });
 const approvedHours = approvedHoursFrom(live as unknown as AriReviewWithSeconds, {
   payableProgramHours: journalRow ? journalProgramMinutes(journalRow) / 60 : 0,
@@ -53,6 +60,13 @@ if (approvedHours == null) {
       "that has been through Ari is cumulative rather than per-ship. Escalate to Ari (#hq-ari) " +
       "instead of settling it here.",
   );
+  await prisma.$disconnect();
+  process.exit(1);
+}
+
+const zineRepo = await zineRepoVerdict(prisma, journalRow?.projectId ?? null);
+if (zineRepo === "unavailable") {
+  console.error("Refusing: GitHub could not be reached to check zine.pdf. Nothing was settled; rerun in a moment.");
   await prisma.$disconnect();
   process.exit(1);
 }
@@ -79,7 +93,7 @@ const settled = await prisma.$transaction(
     }
     await assertSubmissionCanBeAwarded(tx, submission);
     const creditedHours = approvedHours ?? 0;
-    const zineBonus = await projectHasZine(tx, submission.projectId);
+    const zineBonus = zineBonusAllowed(await projectHasZine(tx, submission.projectId), zineRepo);
     const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
     await tx.submission.update({
       where: { id: submission.id },

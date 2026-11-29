@@ -28,13 +28,19 @@ function parseRepo(
   return { owner, repo };
 }
 
+function githubHeaders(): Record<string, string> {
+  const token = process.env.GITHUB_TOKEN?.trim();
+  return {
+    accept: "application/vnd.github+json",
+    "user-agent": "hackclub-embassy",
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 async function ghFetch<T>(url: string): Promise<T | null> {
   try {
     const res = await fetch(url, {
-      headers: {
-        accept: "application/vnd.github+json",
-        "user-agent": "hackclub-embassy",
-      },
+      headers: githubHeaders(),
       cache: "no-store",
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
@@ -119,4 +125,52 @@ export async function getRepoMeta(
     inflight.set(key, pending);
   }
   return pending;
+}
+
+export type RepoFileLookup = "found" | "missing" | "unavailable" | "inaccessible";
+
+type TreePayload = { tree?: unknown; truncated?: unknown };
+
+// unavailable = worth retrying (network, rate limit, 5xx); inaccessible = retrying won't help
+export async function findRepoFile(
+  githubUrl: string | null | undefined,
+  fileName: string,
+): Promise<RepoFileLookup> {
+  const parsed = githubUrl ? parseRepo(githubUrl) : null;
+  if (!parsed) return "inaccessible";
+  const wanted = fileName.toLowerCase();
+
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}/git/trees/HEAD?recursive=1`,
+      {
+        headers: githubHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      },
+    );
+  } catch {
+    return "unavailable";
+  }
+
+  if (res.status === 429 || res.status >= 500) return "unavailable";
+  if (res.status === 403) {
+    return res.headers.get("x-ratelimit-remaining") === "0" ? "unavailable" : "inaccessible";
+  }
+  if (!res.ok) return "inaccessible";
+
+  let payload: TreePayload;
+  try {
+    payload = (await res.json()) as TreePayload;
+  } catch {
+    return "unavailable";
+  }
+  const entries = Array.isArray(payload.tree) ? payload.tree : [];
+  const found = entries.some((entry) => {
+    const { path, type } = entry as { path?: unknown; type?: unknown };
+    return type === "blob" && typeof path === "string" && path.split("/").pop()?.toLowerCase() === wanted;
+  });
+  if (found) return "found";
+  return payload.truncated ? "inaccessible" : "missing";
 }
