@@ -36,6 +36,7 @@ import { normalizeVisitorId, visitCookie } from "@/lib/visits";
 import { itemNeedsShipping } from "@/lib/phone-number";
 import { hasAcceptedShopTerms } from "@/lib/shop-terms";
 import { isUploadedZineUrl } from "@/lib/zine";
+import { formText, stripNul } from "@/lib/strip-nul";
 import {
   resolveShippingPhone,
   saveUserPhoneNumber,
@@ -55,7 +56,7 @@ const logger = createLogger({ component: "actions-me" });
 
 function optionalString(value: FormDataEntryValue | null): string | undefined {
   if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
+  const trimmed = stripNul(value).trim();
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
@@ -228,7 +229,7 @@ function omitHackatimeProjects<T extends { hackatimeProjects: string[] }>(
 async function createProjectData(formData: FormData) {
   const hackatime = readHackatimeProjects(formData);
   const parsed = projectSchema.safeParse({
-    title: formData.get("title"),
+    title: formText(formData.get("title")),
     description: optionalString(formData.get("description")),
     githubUrl: optionalString(formData.get("githubUrl")),
     demoUrl: optionalString(formData.get("demoUrl")),

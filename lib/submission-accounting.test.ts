@@ -27,6 +27,7 @@ const people: Record<string, Row> = {
   },
 };
 let linkedUserIds: Set<string>;
+let createFailure: Error | null = null;
 let secondsPerHackatimeProject: number;
 
 function matches(row: Row, where: Row = {}): boolean {
@@ -161,6 +162,7 @@ function client() {
       count: async ({ where }: Row) =>
         submissions.filter((s) => matches(s, where)).length,
       create: async ({ data }: Row) => {
+        if (createFailure) throw createFailure;
         const row = {
           id: `s${++nextId}`,
           status: "SUBMITTED",
@@ -395,6 +397,7 @@ function seed(overrides: Row = {}) {
   });
 }
 beforeEach(() => {
+  createFailure = null;
   submissions = [];
   journalFetch = { ok: true, markdown: "Day 1: soldered the charger, 2h." };
   deliveries = new Set();
@@ -458,6 +461,31 @@ describe("submission accounting (isolated)", () => {
     const result = await submit("p1");
     expect(result?.error).toBeUndefined();
     expect(submissions).toHaveLength(2);
+  });
+  test("nul characters in the note, description and journal are stripped before the insert", async () => {
+    projects[0]!.track = "hardware";
+    projects[0]!.journalUrl = "https://github.com/you/lamp/blob/main/journal.md";
+    journalFetch = { ok: true, markdown: "Day 1\u0000: soldered it." };
+    const form = new FormData();
+    form.set("projectId", "p1");
+    form.set("noteForReviewer", "pasted\u0000 note");
+    form.set("description", "Fixture\u0000 text");
+    const result = await submitProjectAction(undefined, form);
+    expect(result?.error).toBeUndefined();
+    const row = submissions[0]!;
+    expect(row.noteForReviewer).toBe("pasted note");
+    expect(row.journalMarkdown).toBe("Day 1: soldered it.");
+    expect(projects[0]!.description).toBe("Fixture text");
+    expect(JSON.stringify(submissions)).not.toContain("\\u0000");
+  });
+  test("a postgres invalid text error becomes a clear message", async () => {
+    createFailure = Object.assign(new Error("boom"), {
+      code: "P2039",
+      meta: { driverAdapterError: { cause: { originalCode: "22021" } } },
+    });
+    const result = await submit("p1");
+    expect(result?.error).toContain("character we can't save");
+    expect(submissions).toHaveLength(0);
   });
   test("a team submit creates a row for every member, led by the submitter", async () => {
     projects[0]!.members.push({ id: "pm-mate", projectId: "p1", userId: "mate", role: "MEMBER" });

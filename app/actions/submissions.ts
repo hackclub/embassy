@@ -35,6 +35,12 @@ import { isAriEnabled, sendSubmissionToAri } from "@/lib/ari";
 import { findDoubleDip } from "@/lib/double-dip";
 import { httpUrlSchema } from "@/lib/http-url";
 import { captureSubmissionError } from "@/lib/sentry";
+import {
+  formText,
+  invalidTextMessage,
+  isInvalidTextEncodingError,
+  stripNul,
+} from "@/lib/strip-nul";
 
 const journalMaxHours = 500;
 
@@ -107,14 +113,14 @@ export async function submitProjectAction(
 
   const parsed = submitSchema.safeParse({
     projectId: formData.get("projectId"),
-    noteForReviewer: (formData.get("noteForReviewer") as string) || undefined,
-    description: (formData.get("description") as string) || undefined,
-    githubUrl: (formData.get("githubUrl") as string) || undefined,
-    demoUrl: (formData.get("demoUrl") as string) || undefined,
-    journalUrl: (formData.get("journalUrl") as string) || undefined,
-    journalHours: (formData.get("journalHours") as string)?.trim() || undefined,
-    thumbnailUrl: (formData.get("thumbnailUrl") as string) || undefined,
-    aiDeclaration: (formData.get("aiDeclaration") as string) || undefined,
+    noteForReviewer: formText(formData.get("noteForReviewer")) || undefined,
+    description: formText(formData.get("description")) || undefined,
+    githubUrl: formText(formData.get("githubUrl")) || undefined,
+    demoUrl: formText(formData.get("demoUrl")) || undefined,
+    journalUrl: formText(formData.get("journalUrl")) || undefined,
+    journalHours: formText(formData.get("journalHours"))?.trim() || undefined,
+    thumbnailUrl: formText(formData.get("thumbnailUrl")) || undefined,
+    aiDeclaration: formText(formData.get("aiDeclaration")) || undefined,
   });
   if (!parsed.success) {
     return reportSubmitFailure(
@@ -226,7 +232,7 @@ export async function submitProjectAction(
     journalSnapshot = {
       journalHours: journalHours === undefined ? null : Math.round(journalHours * 100) / 100,
       journalUrl: project.journalUrl,
-      journalMarkdown: journal.markdown,
+      journalMarkdown: stripNul(journal.markdown),
       journalFetchedAt: new Date(),
     };
   }
@@ -352,8 +358,8 @@ export async function submitProjectAction(
                   userId: shipper.userId,
                   orgId: membership?.orgId ?? null,
                   projectId: current.id,
-                  title: current.title,
-                  description: current.description,
+                  title: stripNul(current.title),
+                  description: stripNul(current.description),
                   url: current.githubUrl ?? current.demoUrl,
                   noteForReviewer: shipper.isSubmitter
                     ? parsed.data.noteForReviewer
@@ -384,7 +390,9 @@ export async function submitProjectAction(
     const prismaMsg = prismaErrorMessage(code as string | undefined);
     const message = isKnown
       ? error.message
-      : prismaMsg
+      : isInvalidTextEncodingError(error)
+        ? invalidTextMessage
+        : prismaMsg
         ? prismaMsg
         : `Couldn't save your submission. Try again. (${op ?? "unknown"})`;
     // Log the full error (code + op + stack) so database failures are diagnosable
