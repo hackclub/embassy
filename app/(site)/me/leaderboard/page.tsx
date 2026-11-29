@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { unstable_cache } from "next/cache";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { getLinkedAccount } from "@/lib/hackatime";
@@ -11,6 +12,7 @@ import { LEADERBOARD_TAG } from "@/lib/constants";
 import { avatarProxyUrl } from "@/lib/avatar";
 import LeaderboardAvatar from "./LeaderboardAvatar";
 import BuyFreezeButton from "./BuyFreezeButton";
+import TodayProgress from "./TodayProgress";
 import {
   STREAK_FREEZE_COST,
   activeFreezeSet,
@@ -116,6 +118,12 @@ export default async function LeaderboardPage() {
       </MeHeader>
 
       <MeNav />
+
+      {linked && (
+        <Suspense fallback={null}>
+          <TodayProgress userId={user.id} accessToken={linked.accessToken} />
+        </Suspense>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
         {entries.length === 0 ? (
