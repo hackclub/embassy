@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { getZineBonusEnabled } from "@/lib/appSettings";
 import { findRepoFile, type RepoFileLookup } from "@/lib/github";
 import { imagePublicBase } from "@/lib/r2-public-url";
 import { isUploadedZineUrl } from "@/lib/zine";
@@ -29,4 +30,12 @@ export async function zineRepoVerdict(
 
 export function zineBonusAllowed(hasUploadedZine: boolean, verdict: ZineRepoVerdict): boolean {
   return hasUploadedZine && verdict === "found";
+}
+
+export async function zineBonusVerdict(
+  client: ProjectReader & Pick<Prisma.TransactionClient, "appSetting">,
+  projectId: string | null,
+): Promise<ZineRepoVerdict> {
+  if (!(await getZineBonusEnabled(client))) return "notNeeded";
+  return zineRepoVerdict(client, projectId);
 }

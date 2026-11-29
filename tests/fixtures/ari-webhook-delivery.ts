@@ -101,6 +101,7 @@ function makeClient() {
         return { count };
       },
     },
+    appSetting: { findUnique: async () => null },
     submission: {
       findUnique: async ({ where, select }: Row) => {
         const row = submissions.find((s) => matches(s, where));

@@ -1251,3 +1251,9 @@ model PageView {
   @@index([visitorId])
   @@index([path])
 }
+
+model AppSetting {
+  id               String   @id @default("default")
+  zineBonusEnabled Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+}

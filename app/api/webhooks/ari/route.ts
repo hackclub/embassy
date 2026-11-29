@@ -20,7 +20,7 @@ import { addCredits } from "@/lib/services/credits.service";
 import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { projectHasZine } from "@/lib/zine";
-import { zineBonusAllowed, zineRepoVerdict, type ZineRepoVerdict } from "@/lib/zineRepo";
+import { zineBonusAllowed, zineBonusVerdict, type ZineRepoVerdict } from "@/lib/zineRepo";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
 import { isAwaitingReview } from "@/lib/submission-status";
@@ -115,7 +115,7 @@ async function handleEvent(event: AriWebhookEvent, deliveryId: string): Promise<
     const approved = await prisma.submission.findUnique({
       where: { id: event.external_id }, select: { projectId: true },
     });
-    zineRepo = await zineRepoVerdict(prisma, approved?.projectId ?? null);
+    zineRepo = await zineBonusVerdict(prisma, approved?.projectId ?? null);
     if (zineRepo === "unavailable") {
       notApplied(true, "warn", "could not check the zine in the repo, so the approval was not applied", {
         event: event.event, ariId: event.id, deliveryId, externalId: event.external_id,

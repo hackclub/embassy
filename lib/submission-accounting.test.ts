@@ -80,6 +80,7 @@ function materialize(row: Row | undefined): Row | null {
 }
 function client() {
   return {
+    appSetting: { findUnique: async () => null },
     project: {
       findFirst: async ({ where }: Row) =>
         projects.find((p) => matches(p, where)) ?? null,

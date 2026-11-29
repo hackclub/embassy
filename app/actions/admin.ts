@@ -6,6 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { generateApiKeyWithHash, getCurrentUserWithRole, hasPIIAccess, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
+import { getZineBonusEnabled, setZineBonusEnabled } from "@/lib/appSettings";
 import { auditLog } from "@/lib/audit";
 import { isBypassUser } from "@/lib/bypass";
 import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
@@ -469,4 +470,30 @@ export async function processEmailQueueAction(): Promise<AdminFormState> {
     return { ok: "Email queue is empty." };
   }
   return { ok: `Email queue: ${sent} sent, ${failed} failed.` };
+}
+
+export async function setZineBonusEnabledAction(
+  _prev: AdminFormState,
+  formData: FormData
+): Promise<AdminFormState> {
+  const actor = await getCurrentUserWithRole();
+  if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
+  if (!hasRole(actor.role, "ADMIN")) {
+    return { error: "Admins and superadmins can change this setting." };
+  }
+  const enabled = formData.get("enabled") === "true";
+  const before = await getZineBonusEnabled();
+  await setZineBonusEnabled(enabled);
+  await auditLog({
+    entityType: "AppSetting",
+    entityId: "default",
+    action: "ZINE_BONUS_SETTING_CHANGED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { zineBonusEnabled: before },
+    afterValue: { zineBonusEnabled: enabled },
+    description: enabled ? "Turned zine bonus payouts on" : "Turned zine bonus payouts off",
+  });
+  revalidatePath("/admin");
+  return { ok: enabled ? "Zine bonus payouts are on." : "Zine bonus payouts are off." };
 }

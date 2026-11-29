@@ -8,7 +8,7 @@ import { addCredits } from "../lib/services/credits.service";
 import { auditLog } from "../lib/audit";
 import { creditsForHours } from "../lib/helpers";
 import { projectHasZine } from "../lib/zine";
-import { zineBonusAllowed, zineRepoVerdict } from "../lib/zineRepo";
+import { zineBonusAllowed, zineBonusVerdict } from "../lib/zineRepo";
 import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
@@ -64,7 +64,7 @@ if (approvedHours == null) {
   process.exit(1);
 }
 
-const zineRepo = await zineRepoVerdict(prisma, journalRow?.projectId ?? null);
+const zineRepo = await zineBonusVerdict(prisma, journalRow?.projectId ?? null);
 if (zineRepo === "unavailable") {
   console.error("Refusing: GitHub could not be reached to check zine.pdf. Nothing was settled; rerun in a moment.");
   await prisma.$disconnect();

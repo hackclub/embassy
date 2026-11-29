@@ -2,7 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { auditLog } from '@/lib/audit';
 import { creditsForHours } from '@/lib/helpers';
 import { projectHasZine } from '@/lib/zine';
-import { zineBonusAllowed, zineRepoVerdict, type ZineRepoVerdict } from '@/lib/zineRepo';
+import { zineBonusAllowed, zineBonusVerdict, type ZineRepoVerdict } from '@/lib/zineRepo';
 import {
 	acceptedReason,
 	formatHours,
@@ -197,7 +197,7 @@ export async function decideJournalReview(
 
 	let zineRepo: ZineRepoVerdict = 'notNeeded';
 	if (decision.kind === 'approve') {
-		zineRepo = await zineRepoVerdict(prisma, submission.projectId);
+		zineRepo = await zineBonusVerdict(prisma, submission.projectId);
 		if (zineRepo === 'unavailable') {
 			return {
 				ok: false,

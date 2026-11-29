@@ -6,6 +6,8 @@ let submission: Row;
 let project: Row;
 let credits: Array<{ amount: number; submissionId: string }>;
 let treeResponse: () => Response;
+let bonusEnabled: boolean;
+let treeFetches: number;
 const realFetch = globalThis.fetch;
 const zineImage = "https://cdn.example.test/zines/u1/0123456789abcdef0123456789abcdef.webp";
 const repoUrl = "https://github.com/maker/lamp";
@@ -13,6 +15,7 @@ const treeWith = (...paths: string[]) => () =>
   Response.json({ tree: paths.map((path) => ({ path, type: "blob" })), truncated: false });
 
 const db = {
+  appSetting: { findUnique: async () => ({ zineBonusEnabled: bonusEnabled }) },
   project: { findUnique: async () => ({ ...project }) },
   submission: {
     findFirst: async () => ({
@@ -70,11 +73,16 @@ afterAll(() => {
 
 beforeEach(() => {
   treeResponse = treeWith("zine.pdf");
-  globalThis.fetch = (async () => treeResponse()) as unknown as typeof fetch;
+  globalThis.fetch = (async () => {
+    treeFetches += 1;
+    return treeResponse();
+  }) as unknown as typeof fetch;
   process.env.R2_PUBLIC_URL = "https://cdn.example.test";
   submission = { status: "SUBMITTED", creditsAwarded: null, zineBonus: false };
   project = { zineUrl: null, userId: "u1", githubUrl: repoUrl };
   credits = [];
+  bonusEnabled = true;
+  treeFetches = 0;
 });
 
 describe("journal review zine bonus", () => {
@@ -134,5 +142,16 @@ describe("journal review zine bonus", () => {
     const result = await decideJournalReview("admin", "s1", approval);
     expect(result.ok).toBe(true);
     expect(submission.creditsAwarded).toBe(40);
+  });
+
+  test("pays the base rate and skips github when the bonus is switched off", async () => {
+    project = { zineUrl: zineImage, userId: "u1", githubUrl: repoUrl };
+    bonusEnabled = false;
+    treeResponse = () => new Response("down", { status: 503 });
+    const result = await decideJournalReview("admin", "s1", approval);
+    expect(result.ok).toBe(true);
+    expect(submission.creditsAwarded).toBe(40);
+    expect(submission.zineBonus).toBe(false);
+    expect(treeFetches).toBe(0);
   });
 });

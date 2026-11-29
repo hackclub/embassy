@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getZineBonusEnabled } from "@/lib/appSettings";
 import { requireAdminPage } from "@/lib/guards";
 import { hasPIIAccess, orgScopeForActor, orgScopeWhere } from "@/lib/org";
 import { isAirtableConfigured } from "@/lib/airtable";
@@ -10,6 +11,7 @@ import AirtableMirrorPanel from "./AirtableMirrorPanel";
 import AttentionPanel from "./AttentionPanel";
 import EmailQueuePanel from "./EmailQueuePanel";
 import UnifiedRetryPanel from "./UnifiedRetryPanel";
+import ZineBonusPanel from "./ZineBonusPanel";
 
 export default async function AdminPage() {
   const user = await requireAdminPage();
@@ -25,6 +27,7 @@ export default async function AdminPage() {
     recentOrders,
     attentionInput,
     pendingUnifiedCount,
+    zineBonusEnabled,
   ] = await Promise.all([
     prisma.org.count(),
     prisma.passportOrder.count({ where: orgScopeWhere(scope) }),
@@ -45,6 +48,7 @@ export default async function AdminPage() {
     }),
     loadAttentionInput({ superadmin: canViewPII }),
     prisma.submission.count({ where: PENDING_UNIFIED_WHERE }),
+    getZineBonusEnabled(),
   ]);
 
   const recentOrdersRows = recentOrders.map((o) => ({
@@ -72,6 +76,7 @@ export default async function AdminPage() {
       <div className="space-y-4">
         <AirtableMirrorPanel configured={isAirtableConfigured()} />
         <EmailQueuePanel />
+        <ZineBonusPanel enabled={zineBonusEnabled} />
       </div>
     </div>
   );
