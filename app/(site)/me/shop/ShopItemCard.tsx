@@ -247,6 +247,8 @@ export default function ShopItemCard({
               alt=""
               width={600}
               height={450}
+              sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+              decoding="async"
               draggable={false}
               unoptimized={selfHosted}
               className="absolute inset-0 size-full select-none object-contain p-4 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"

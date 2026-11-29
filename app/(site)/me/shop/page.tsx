@@ -161,24 +161,27 @@ export default async function ShopPage({
       }),
     ]);
 
-  const address = await makerAddress(addressRow);
   const termsAccepted = hasAcceptedShopTerms(addressRow?.shopTermsVersion);
-  const phoneNumber = addressRow?.phoneNumber
-    ? (await decryptPIIFields(addressRow, ["phoneNumber"] as const)).phoneNumber
-    : null;
+  const [address, phoneNumber, countryOpen, orders] = await Promise.all([
+    makerAddress(addressRow),
+    addressRow?.phoneNumber
+      ? decryptPIIFields(addressRow, ["phoneNumber"] as const).then(
+          (open) => open.phoneNumber,
+        )
+      : null,
+    addressRow?.addressCountry
+      ? decryptPIIFields(addressRow, ["addressCountry"] as const)
+      : null,
+    Promise.all(
+      orderRows.map(async (o) => ({
+        ...o,
+        trackHref: await revealRecipientToken(o.recipientToken),
+      })),
+    ),
+  ]);
 
-  const orders = await Promise.all(
-    orderRows.map(async (o) => ({
-      ...o,
-      trackHref: await revealRecipientToken(o.recipientToken),
-    })),
-  );
-
-  const makerRegion = addressRow?.addressCountry
-    ? regionForCountry(
-        (await decryptPIIFields(addressRow, ["addressCountry"] as const))
-          .addressCountry,
-      )
+  const makerRegion = countryOpen
+    ? regionForCountry(countryOpen.addressCountry)
     : null;
   const shopItems = items.flatMap((item) => {
     const resolution = resolveItemPrice(item.price, item.regionPrices, makerRegion);
