@@ -15,7 +15,7 @@ export default function ShopCategoryNav({
   return (
     <nav
       aria-label="Shop categories"
-      className="min-[1440px]:absolute min-[1440px]:inset-y-0 min-[1440px]:right-full min-[1440px]:mr-5 min-[1440px]:w-32 2xl:mr-8 2xl:w-40"
+      className="min-w-0 min-[1440px]:absolute min-[1440px]:inset-y-0 min-[1440px]:right-full min-[1440px]:mr-5 min-[1440px]:w-32 min-[1700px]:mr-8 min-[1700px]:w-40"
     >
       <ul
         role="list"
