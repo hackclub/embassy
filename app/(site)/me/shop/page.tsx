@@ -256,7 +256,7 @@ export default async function ShopPage({
           </p>
         </section>
       ) : (
-        <div className="relative grid gap-6">
+        <div className="relative grid grid-cols-1 gap-6">
           <ShopCategoryNav categories={categories} activeSlug={activeSlug} />
           {visibleItems.length === 0 ? (
             <p className="text-sm text-govuk-text-muted">

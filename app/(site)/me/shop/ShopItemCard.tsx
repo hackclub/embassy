@@ -165,13 +165,13 @@ export function ShopItemDialogBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="font-polysans text-xl font-medium text-govuk-black dark:text-white">
+        <DialogTitle className="break-words font-polysans text-xl font-medium text-govuk-black dark:text-white">
           {item.name}
         </DialogTitle>
       </DialogHeader>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="flex w-full flex-col gap-3">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="flex w-full min-w-0 flex-col gap-3">
           <StickerImage
             name={item.name}
             imageUrl={item.imageUrl}
@@ -179,7 +179,7 @@ export function ShopItemDialogBody({
             selfHosted={selfHosted}
           />
           {item.description && (
-            <p className="text-sm leading-relaxed text-govuk-black dark:text-white/80">
+            <p className="break-words text-sm leading-relaxed text-govuk-black dark:text-white/80">
               {item.description}
             </p>
           )}
@@ -188,7 +188,7 @@ export function ShopItemDialogBody({
             <ItemBadges item={item} />
           </div>
         </div>
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <BuyItemForm
             itemId={item.id}
             itemName={item.name}
@@ -231,7 +231,7 @@ export default function ShopItemCard({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
-        className={`${slickPanelClass} group flex h-full w-full cursor-pointer select-none flex-col overflow-hidden text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)]`}
+        className={`${slickPanelClass} group flex h-full w-full min-w-0 cursor-pointer select-none flex-col overflow-hidden text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)]`}
         aria-label={`${item.isPinned ? "Pinned: " : ""}${item.name}, ${
           item.price === null
             ? "price shown after Hack Club Auth"
@@ -257,8 +257,8 @@ export default function ShopItemCard({
             </span>
           )}
         </span>
-        <span className="flex flex-1 flex-col gap-2 px-3.5 py-3">
-          <span className="font-polysans text-base font-medium leading-tight">
+        <span className="flex min-w-0 flex-1 flex-col gap-2 px-3.5 py-3">
+          <span className="break-words font-polysans text-base font-medium leading-tight">
             {item.name}
           </span>
           <span className="flex flex-wrap items-center gap-2">
@@ -266,7 +266,7 @@ export default function ShopItemCard({
             {item.isPinned && <span className={slickPillClass}>Pinned</span>}
           </span>
           {blocker.visible && (
-            <span className="text-xs text-govuk-text-muted">
+            <span className="break-words text-xs text-govuk-text-muted">
               {blocker.visible}
             </span>
           )}
