@@ -1,6 +1,7 @@
 import Header from "../components/Header";
 import HeaderHeightProbe from "../components/HeaderHeightProbe";
 import Footer from "../components/Footer";
+import CornerLinks from "../components/CornerLinks";
 import SiteHeaderGate from "../components/SiteHeaderGate";
 import SiteMain from "../components/SiteMain";
 import PassportLogoIntro from "../components/PassportLogoIntro";
@@ -25,6 +26,7 @@ export default function SiteLayout({
       </SiteHeaderGate>
       <SiteMain>{children}</SiteMain>
       <Footer />
+      <CornerLinks />
       <PassportLogoIntro />
     </>
   );

@@ -4,12 +4,13 @@ import { usePathname } from "next/navigation";
 import { isGuidesPath } from "./chromelessPaths";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import MadeWith from "./MadeWith";
+import { fulfillmentBountyHref, privacyHref, termsHref } from "./legalLinks";
 
 const helpLinks: { label: string; href: string; external?: boolean }[] = [
   { label: "Contact us", href: "mailto:passports@hackclub.com" },
   {
     label: "Fulfillment bounty",
-    href: "https://forms.hackclub.com/bounty",
+    href: fulfillmentBountyHref,
     external: true,
   },
 ];
@@ -17,12 +18,12 @@ const helpLinks: { label: string; href: string; external?: boolean }[] = [
 const legalLinks: { label: string; href: string; external?: boolean }[] = [
   {
     label: "Terms",
-    href: "https://hackclub.com/privacy-and-terms#hack-club-standard-terms-and-conditions",
+    href: termsHref,
     external: true,
   },
   {
     label: "Privacy",
-    href: "https://hackclub.com/privacy-and-terms#hack-club-privacy-notice",
+    href: privacyHref,
     external: true,
   },
 ];
