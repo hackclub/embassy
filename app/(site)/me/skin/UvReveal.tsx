@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useCursorEffectEnabled } from "@/lib/pixel/cursorEffectPreference";
 
 export type UvInk = {
   image: string;
@@ -27,10 +28,11 @@ export default function UvReveal({
   children?: React.ReactNode;
 }) {
   const layerRef = useRef<HTMLDivElement>(null);
+  const cursorEffectEnabled = useCursorEffectEnabled();
 
   useEffect(() => {
     const layer = layerRef.current;
-    if (!layer || !window.matchMedia("(hover: hover)").matches) return;
+    if (!layer || !cursorEffectEnabled || !window.matchMedia("(hover: hover)").matches) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const target = { left: 0, top: 0 };
     const current = { left: 0, top: 0 };
@@ -75,8 +77,9 @@ export default function UvReveal({
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       if (frame) cancelAnimationFrame(frame);
+      layer.style.opacity = "0";
     };
-  }, [radius]);
+  }, [radius, cursorEffectEnabled]);
 
   const mask = `radial-gradient(circle ${radius}px at var(--uvX, -999px) var(--uvY, -999px), #000 0%, rgba(0, 0, 0, 0.75) 25%, rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0.1) 80%, transparent 100%)`;
 

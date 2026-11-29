@@ -3,6 +3,7 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import MeNav from "../MeNav";
 import AccountSummary from "./AccountSummary";
+import CursorEffectSwitch from "./CursorEffectSwitch";
 import GrantEmailForm from "./GrantEmailForm";
 import SettingRow from "./SettingRow";
 import SettingsSection from "./SettingsSection";
@@ -68,6 +69,12 @@ export default async function SettingsPage() {
           description="Choose how Embassy looks on this device."
         >
           <ThemeSetting />
+          <SettingRow
+            title="Cursor effect"
+            description="The pixel trail that follows your cursor."
+          >
+            <CursorEffectSwitch />
+          </SettingRow>
         </SettingsSection>
         <SettingsSection title="Notifications">
           <SettingRow
