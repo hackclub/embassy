@@ -1,8 +1,8 @@
 export type ShipRow = {
+  id: string;
   status: string;
   projectId: string | null;
   ariApprovedHours: number | null;
-  journalHours: number | null;
   hackatimeHours: number | null;
   creditsAwarded: number | null;
 };
@@ -18,16 +18,17 @@ export function summariseShips(rows: ShipRow[]): ShipStats {
   const shipped = rows.filter(
     (row) => row.status !== "DRAFT" && row.status !== "REJECTED",
   );
-  const approved = shipped.filter((row) => row.status === "ACCEPTED");
-  // approved ships count reviewed hours; pending ones count what was claimed
-  const hours = shipped.reduce(
-    (sum, row) =>
-      sum +
-      (row.ariApprovedHours ?? row.journalHours ?? row.hackatimeHours ?? 0),
+  const approvedById = new Map<string, ShipRow>();
+  for (const row of shipped) {
+    if (row.status === "ACCEPTED") approvedById.set(row.id, row);
+  }
+  const approved = [...approvedById.values()];
+  const hours = approved.reduce(
+    (sum, row) => sum + (row.ariApprovedHours ?? row.hackatimeHours ?? 0),
     0,
   );
   const projectKeys = new Set(
-    shipped.map((row, rowIndex) => row.projectId ?? `loose-${rowIndex}`),
+    shipped.map((row) => row.projectId ?? `loose-${row.id}`),
   );
   return {
     hours: Math.round(hours * 10) / 10,

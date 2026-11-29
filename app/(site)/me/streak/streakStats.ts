@@ -40,10 +40,10 @@ export async function loadStreakStats(userId: string): Promise<StreakStats> {
     prisma.submission.findMany({
       where: { userId, status: { notIn: ["DRAFT", "REJECTED"] } },
       select: {
+        id: true,
         status: true,
         projectId: true,
         ariApprovedHours: true,
-        journalHours: true,
         hackatimeHours: true,
         creditsAwarded: true,
       },
