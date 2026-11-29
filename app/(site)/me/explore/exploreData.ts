@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { isHttpUrl } from "@/lib/avatar";
 import { normalizeProjectTrack, type ProjectTrack } from "@/lib/project-track";
+import { authorName, slackNamesFor } from "./slackAuthors";
 
 export type ExploreProject = {
   id: string;
@@ -23,7 +24,7 @@ type ExploreRow = {
   demoUrl: string | null;
   githubUrl: string | null;
   track: string;
-  user: { displayName: string | null };
+  user: { displayName: string | null; slackId: string | null };
   submissions: { hackatimeHours: number | null; _count: { votes: number } }[];
 };
 
@@ -33,7 +34,10 @@ function httpOnly(url: string | null): string | null {
 
 export const shippedStatuses = ["SUBMITTED", "ACCEPTED"] as const;
 
-export function toExploreProject(row: ExploreRow): ExploreProject {
+export function toExploreProject(
+  row: ExploreRow,
+  slackNames: Map<string, string> = new Map(),
+): ExploreProject {
   const hours = row.submissions[0]?.hackatimeHours ?? null;
   return {
     id: row.id,
@@ -43,7 +47,7 @@ export function toExploreProject(row: ExploreRow): ExploreProject {
     demoUrl: httpOnly(row.demoUrl),
     githubUrl: httpOnly(row.githubUrl),
     track: normalizeProjectTrack(row.track),
-    author: row.user.displayName?.trim() || "a maker",
+    author: authorName(row.user, slackNames),
     hours: hours == null ? null : Math.round(hours * 10) / 10,
     votes: row.submissions.reduce(
       (sum, submission) => sum + submission._count.votes,
@@ -63,11 +67,12 @@ export type ExplorePage = {
 export function toExplorePage(
   rows: ExploreRow[],
   pageSize: number,
+  slackNames: Map<string, string> = new Map(),
 ): ExplorePage {
   const hasMore = rows.length > pageSize;
   const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
   return {
-    projects: pageRows.map(toExploreProject),
+    projects: pageRows.map((row) => toExploreProject(row, slackNames)),
     nextCursor: hasMore ? (pageRows.at(-1)?.id ?? null) : null,
   };
 }
@@ -92,7 +97,7 @@ export async function listExploreProjects(
       demoUrl: true,
       githubUrl: true,
       track: true,
-      user: { select: { displayName: true } },
+      user: { select: { displayName: true, slackId: true } },
       submissions: {
         where: { status: { in: [...shippedStatuses] } },
         orderBy: { createdAt: "desc" },
@@ -100,5 +105,8 @@ export async function listExploreProjects(
       },
     },
   });
-  return toExplorePage(rows, pageSize);
+  const slackNames = await slackNamesFor(
+    rows.slice(0, pageSize).map((row) => row.user.slackId),
+  );
+  return toExplorePage(rows, pageSize, slackNames);
 }

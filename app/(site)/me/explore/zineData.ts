@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { isHttpUrl } from "@/lib/avatar";
 import { shippedStatuses } from "./exploreData";
+import { authorName, slackNamesFor } from "./slackAuthors";
 
 export type ExploreZine = {
   id: string;
@@ -29,9 +30,10 @@ export async function listExploreZines(limit = 30): Promise<ExploreZine[]> {
       zineUrl: true,
       demoUrl: true,
       githubUrl: true,
-      user: { select: { displayName: true } },
+      user: { select: { displayName: true, slackId: true } },
     },
   });
+  const slackNames = await slackNamesFor(rows.map((row) => row.user.slackId));
   const zines: ExploreZine[] = [];
   for (const row of rows) {
     const zineUrl = httpOnly(row.zineUrl);
@@ -40,7 +42,7 @@ export async function listExploreZines(limit = 30): Promise<ExploreZine[]> {
       id: row.id,
       zineUrl,
       title: row.title,
-      author: row.user.displayName?.trim() || "a maker",
+      author: authorName(row.user, slackNames),
       href: httpOnly(row.demoUrl) ?? httpOnly(row.githubUrl),
     });
   }

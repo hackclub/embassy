@@ -1,5 +1,6 @@
 import Eyebrow from "../Eyebrow";
 import type { ExploreZine } from "./zineData";
+import ZineScroller from "./ZineScroller";
 
 const coverClass =
   "block aspect-[3/4] overflow-hidden rounded-xl border border-black/10 bg-black/[0.04] shadow-[0_1px_4px_rgba(0,0,0,0.08)] transition-[transform,box-shadow] duration-200 group-hover:-translate-y-1 group-hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 dark:border-white/10 dark:bg-white/[0.04]";
@@ -50,11 +51,11 @@ export default function ZineShelf({ zines }: { zines: ExploreZine[] }) {
   return (
     <section className="mb-10 min-w-0">
       <Eyebrow>zines</Eyebrow>
-      <div className="-mx-1 flex max-w-full snap-x snap-mandatory scroll-px-1 gap-5 overflow-x-auto overscroll-x-contain px-1 pt-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ZineScroller>
         {zines.map((zine) => (
           <ZineCover key={zine.id} zine={zine} />
         ))}
-      </div>
+      </ZineScroller>
     </section>
   );
 }

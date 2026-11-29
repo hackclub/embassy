@@ -9,7 +9,7 @@ const baseRow = {
   demoUrl: null,
   githubUrl: null,
   track: "software",
-  user: { displayName: null },
+  user: { displayName: null, slackId: null },
   submissions: [],
 };
 
@@ -40,7 +40,7 @@ describe("toExploreProject", () => {
     const project = toExploreProject({
       ...baseRow,
       track: "art",
-      user: { displayName: "ada" },
+      user: { displayName: "ada", slackId: null },
     });
     expect(project.author).toBe("ada");
     expect(project.track).toBe("software");
@@ -77,5 +77,25 @@ describe("toExplorePage", () => {
     const page = toExplorePage(rows, 3);
     expect(page.projects).toHaveLength(3);
     expect(page.nextCursor).toBeNull();
+  });
+});
+
+describe("toExploreProject author", () => {
+  const slackNames = new Map([["U123", "ada lovelace"]]);
+
+  test("prefers the slack display name over the stored name", () => {
+    const project = toExploreProject(
+      { ...baseRow, user: { displayName: "ada", slackId: "U123" } },
+      slackNames,
+    );
+    expect(project.author).toBe("ada lovelace");
+  });
+
+  test("falls back to the stored name when slack has none", () => {
+    const project = toExploreProject(
+      { ...baseRow, user: { displayName: "ada", slackId: "U999" } },
+      slackNames,
+    );
+    expect(project.author).toBe("ada");
   });
 });
