@@ -12,7 +12,7 @@ export default function SettingRow({
       <div>
         <p className="text-sm font-medium">{title}</p>
         {description ? (
-          <p className="text-sm text-[var(--muted-ink)]">{description}</p>
+          <p className="text-sm text-govuk-text-muted">{description}</p>
         ) : null}
       </div>
       {children}

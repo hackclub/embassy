@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import theme from "@/app/embassyTheme.module.css";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -72,12 +71,10 @@ export default function BuyFreezeButton({
         >
           <span aria-hidden="true">❄️</span> Buy freeze
         </DialogTrigger>
-        <DialogContent className={`${theme.palette} ${theme.panel} ${theme.freeze}`}>
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle className={`${theme.heading} pr-8 text-2xl leading-tight`}>
-              Buy a streak freeze
-            </DialogTitle>
-            <DialogDescription className="leading-relaxed text-[var(--muted-ink)]">
+            <DialogTitle>Buy a streak freeze</DialogTitle>
+            <DialogDescription>
               One freeze covers a missed day and keeps your streak alive. It
               costs {cost} stamps, and you have {balance}.
             </DialogDescription>
@@ -96,7 +93,7 @@ export default function BuyFreezeButton({
               </Button>
             </DialogFooter>
             {state.error && (
-              <p role="alert" className="mt-3 text-sm text-govuk-red">
+              <p role="alert" className="mt-2 text-[11px] text-govuk-red">
                 {state.error}
               </p>
             )}

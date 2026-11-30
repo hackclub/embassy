@@ -2,7 +2,6 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import SignInButton from "@/components/auth/sign-in-button";
-import theme from "@/app/embassyTheme.module.css";
 import { prisma } from "@/lib/prisma";
 import {
   getCurrentUserWithRole,
@@ -52,10 +51,10 @@ export default async function AdminLayout({
 
   if (!user) {
     return (
-      <div className={`${theme.admin} ${theme.paper} grid min-h-svh place-items-center p-6`}>
+      <div className="grid min-h-svh place-items-center bg-muted/40 p-6">
         <Card className="w-full max-w-sm">
           <CardHeader>
-            <CardTitle className={`${theme.heading} text-2xl`}>Embassy</CardTitle>
+            <CardTitle className="text-2xl">Embassy</CardTitle>
             <CardDescription>
               Sign in with Hack Club to manage organizers, orders and the
               shop. Project review happens in Ari.
@@ -80,10 +79,10 @@ export default async function AdminLayout({
 
   if (!hasRole(user.role, "ADMIN")) {
     return (
-      <div className={`${theme.admin} ${theme.paper} grid min-h-svh place-items-center p-6`}>
+      <div className="grid min-h-svh place-items-center bg-muted/40 p-6">
         <Card className="w-full max-w-sm">
           <CardHeader>
-            <CardTitle className={`${theme.heading} text-2xl`}>Admin access required</CardTitle>
+            <CardTitle>Admin access required</CardTitle>
             <CardDescription>
               You&apos;re signed in as <strong>{selfLabel}</strong> (
               {ROLE_LABEL[user.role]}). Ask a superadmin for access.
@@ -113,17 +112,17 @@ export default async function AdminLayout({
 
   return (
     <ToastProvider>
-      <SidebarProvider className={`${theme.admin} ${theme.paper}`}>
+      <SidebarProvider>
       <Sidebar collapsible="icon">
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link href="/admin" />}>
-                <div className={`${theme.adminBadge} flex aspect-square size-8 items-center justify-center`}>
-                  <span className={`${theme.heading} text-lg leading-none`}>E</span>
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-govuk-black text-govuk-white">
+                  <span className="font-hc text-sm leading-none">E</span>
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className={`${theme.heading} text-lg text-foreground`}>
+                  <span className="text-base font-semibold text-govuk-black">
                     Embassy
                   </span>
                   <span className="text-xs text-muted-foreground">

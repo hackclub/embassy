@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import theme from '@/app/embassyTheme.module.css';
 import { notFound } from 'next/navigation';
 import GuideBody from '@/components/guides/guideBody';
 import { findGuide, guideHeadings, guides, readGuideBody, type Guide } from '@/lib/guides';
-import { ClockIcon } from '../../me/cardFinish';
+import { ClockIcon, slickPanelClass, slickPillClass } from '../../me/cardFinish';
 
 export async function generateMetadata({
 	params
@@ -21,18 +20,18 @@ export async function generateMetadata({
 }
 
 const cardHover =
-	'transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue';
+	'transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)]';
 
 function NeighbourCard({ guide, direction }: { guide: Guide; direction: 'previous' | 'next' }) {
 	const isNext = direction === 'next';
 	return (
 		<Link
 			href={`/guides/${guide.slug}`}
-			className={`${theme.panel} ${theme.guideLink} ${cardHover} flex flex-col gap-1 p-5 no-underline ${
+			className={`${slickPanelClass} ${cardHover} flex flex-col gap-1 p-5 no-underline ${
 				isNext ? 'sm:col-start-2 sm:text-right' : ''
 			}`}
 		>
-			<span className="text-xs font-medium text-[var(--muted-ink)]">
+			<span className="text-xs font-medium text-govuk-text-muted">
 				{isNext ? 'next →' : '← previous'}
 			</span>
 			<span className="font-semibold leading-snug">{guide.title}</span>
@@ -53,29 +52,29 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 
 	return (
 		<article className="relative z-10 mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
-			<Link href="/guides" className={`${theme.tag} inline-block no-underline`}>
+			<Link href="/guides" className={`${slickPillClass} inline-block no-underline`}>
 				← all guides
 			</Link>
 
 			<header className="mt-6 mb-8 max-w-3xl">
 				<div className="flex flex-wrap items-center gap-2 font-polysans">
-					<span className={`${theme.tag} tabular-nums`}>
+					<span className={`${slickPillClass} tabular-nums`}>
 						guide {index + 1} of {guides.length}
 					</span>
-					<span className={`${theme.tag} inline-flex items-center gap-1.5 tabular-nums`}>
+					<span className={`${slickPillClass} inline-flex items-center gap-1.5 tabular-nums`}>
 						<ClockIcon />
 						{guide.minutes} min
 					</span>
 				</div>
-				<h1 className={`${theme.heading} mt-4 text-3xl leading-[0.95] sm:text-5xl`}>
+				<h1 className="font-pixel-hackers noselect mt-4 text-3xl leading-[0.95] text-govuk-black sm:text-5xl">
 					{guide.title}
 				</h1>
-				<p className="mt-4 font-polysans text-[var(--muted-ink)]">{guide.description}</p>
+				<p className="mt-4 font-polysans text-govuk-text-muted">{guide.description}</p>
 			</header>
 
 			<div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start">
 				<div className="flex min-w-0 flex-col gap-6">
-					<div className={`${theme.panel} p-5 sm:p-10`}>
+					<div className={`${slickPanelClass} p-6 sm:p-10`}>
 						<GuideBody markdown={body} />
 					</div>
 					{(previousGuide || nextGuide) && (
@@ -89,9 +88,9 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 				{headings.length > 1 && (
 					<nav
 						aria-label="On this page"
-						className={`${theme.panel} hidden p-5 lg:sticky lg:top-[calc(var(--site-header-h,80px)+1rem)] lg:block`}
+						className={`${slickPanelClass} hidden p-5 lg:sticky lg:top-6 lg:block`}
 					>
-						<p className="text-xs font-medium tracking-wide text-[var(--muted-ink)] uppercase">
+						<p className="text-xs font-medium tracking-wide text-govuk-text-muted uppercase">
 							on this page
 						</p>
 						<ol role="list" className="mt-3 flex list-none flex-col gap-1 text-sm">
@@ -99,7 +98,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 								<li key={heading.id}>
 									<a
 										href={`#${heading.id}`}
-										className="-mx-2 block px-2 py-1 leading-snug text-[var(--muted-ink)] no-underline transition-colors hover:bg-[var(--lavender)] hover:text-[var(--ink)]"
+										className="-mx-2 block rounded-lg px-2 py-1 leading-snug text-govuk-text-muted no-underline transition-colors hover:bg-black/[0.05] hover:text-govuk-black dark:hover:bg-white/[0.07] dark:hover:text-white"
 									>
 										{heading.text}
 									</a>
@@ -110,14 +109,14 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 				)}
 			</div>
 
-			<footer className="mt-8 max-w-3xl font-polysans text-sm leading-6 text-[var(--muted-ink)]">
+			<footer className="mt-8 max-w-3xl font-polysans text-sm leading-6 text-govuk-text-muted">
 				<p>
 					{guide.credit} Adapted for Embassy from the{' '}
 					<a
 						href="https://guides.horizons.hackclub.com"
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-[var(--ink)] underline underline-offset-4"
+						className="text-govuk-black underline underline-offset-4 dark:text-white"
 					>
 						Horizons Guides
 					</a>{' '}

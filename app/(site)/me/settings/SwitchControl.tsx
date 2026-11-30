@@ -1,5 +1,5 @@
 const trackClass =
-  "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 motion-reduce:transition-none";
+  "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-black/10 transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue disabled:opacity-50 motion-reduce:transition-none dark:border-white/15";
 
 export default function SwitchControl({
   checked,
@@ -22,11 +22,11 @@ export default function SwitchControl({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`${trackClass} ${checked ? "border-[#17152f] bg-[var(--yellow)]" : "border-[var(--line)] bg-[var(--lavender)]"}`}
+      className={`${trackClass} ${checked ? "bg-govuk-black dark:bg-white" : "bg-black/15 dark:bg-white/15"}`}
     >
       <span
         aria-hidden="true"
-        className={`inline-block size-4.5 rounded-full transition-transform motion-reduce:transition-none ${checked ? "translate-x-5.5 bg-[#17152f]" : "translate-x-0.5 bg-[var(--ink)]"}`}
+        className={`inline-block size-4.5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none dark:bg-[#1c1c1f] ${checked ? "translate-x-5.5" : "translate-x-0.5"} ${checked ? "dark:bg-[#1c1c1f]" : "dark:bg-white"}`}
       />
     </button>
   );

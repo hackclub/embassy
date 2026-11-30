@@ -92,7 +92,7 @@ export default function AdminOverviewClient({
       <div className="ml-1 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 sm:ml-2">
         {statCards.map((card) => (
           <Card key={card.label} className="gap-0 py-4">
-            <CardHeader>
+            <CardHeader className="p-0">
               <CardDescription>{card.label}</CardDescription>
               <CardTitle className="text-3xl font-semibold tabular-nums">
                 <Link
