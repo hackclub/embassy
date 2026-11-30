@@ -150,24 +150,6 @@
   white-space: nowrap;
 }
 
-.boarding-submitted {
-  padding: 14px 16px;
-  border: 2px solid var(--ticket-accent);
-  border-radius: 3px;
-  background: rgba(107, 93, 74, 0.06);
-}
-.boarding-submitted .boarding-notif-head {
-  color: var(--ticket-accent);
-}
-.boarding-submitted-body {
-  margin-top: 6px;
-  font-family: var(--font-polysans), sans-serif;
-  font-size: 1rem;
-  line-height: 1.6;
-  color: var(--ticket-text);
-  overflow-wrap: anywhere;
-}
-
 .boarding-notifs {
   display: flex;
   flex-direction: column;
@@ -587,7 +569,6 @@
 .dark .boarding-review-next {
   border-top-color: rgba(240, 232, 214, 0.25);
 }
-.dark .boarding-submitted,
 .dark .boarding-review-note {
   background: rgba(240, 232, 214, 0.05);
 }

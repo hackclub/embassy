@@ -6,6 +6,7 @@ import { submissionsOpen } from "@/lib/submissions-open";
 import { loadProjectCards } from "../../loadProjectCards";
 import MeNav from "../../MeNav";
 import ProjectDetail from "../../ProjectDetail";
+import { ToastProvider } from "@/components/console/toaster";
 
 export default async function ProjectPage({
   params,
@@ -43,11 +44,13 @@ export default async function ProjectPage({
       >
         <span aria-hidden="true">←</span> projects
       </Link>
-      <ProjectDetail
-        project={project}
-        submissionsOpen={submissionsOpen()}
-        missingHcaDetails={missingHcaDetails}
-      />
+      <ToastProvider>
+        <ProjectDetail
+          project={project}
+          submissionsOpen={submissionsOpen()}
+          missingHcaDetails={missingHcaDetails}
+        />
+      </ToastProvider>
     </>
   );
 }
