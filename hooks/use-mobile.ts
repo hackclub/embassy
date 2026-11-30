@@ -1,17 +1,20 @@
-import { useSyncExternalStore } from "react"
+import * as React from "react"
 
-const mobileQuery = "(max-width: 767px)"
-
-function subscribe(onChange: () => void) {
-  const media = window.matchMedia(mobileQuery)
-  media.addEventListener("change", onChange)
-  return () => media.removeEventListener("change", onChange)
-}
-
-function isMobile() {
-  return window.matchMedia(mobileQuery).matches
-}
+const MOBILE_BREAKPOINT = 768
 
 export function useIsMobile() {
-  return useSyncExternalStore(subscribe, isMobile, () => false)
+  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(
+    typeof window === "undefined" ? undefined : window.innerWidth < MOBILE_BREAKPOINT,
+  )
+
+  React.useEffect(() => {
+    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
+    const onChange = () => {
+      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
+    }
+    mql.addEventListener("change", onChange)
+    return () => mql.removeEventListener("change", onChange)
+  }, [])
+
+  return !!isMobile
 }

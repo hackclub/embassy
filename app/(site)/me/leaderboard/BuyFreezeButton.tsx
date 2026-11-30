@@ -71,20 +71,26 @@ export default function BuyFreezeButton({
         >
           <span aria-hidden="true">❄️</span> Buy freeze
         </DialogTrigger>
-        <DialogContent>
+        <DialogContent className="rounded-2xl border-black/10 bg-white/95 font-polysans text-govuk-black dark:border-white/10 dark:bg-[#1c1c1f]/95 dark:text-white">
           <DialogHeader>
-            <DialogTitle>Buy a streak freeze</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="font-pixel-hackers text-2xl leading-tight text-govuk-black dark:text-white">
+              Buy a streak freeze
+            </DialogTitle>
+            <DialogDescription className="font-polysans text-sm leading-relaxed text-govuk-text-muted">
               One freeze covers a missed day and keeps your streak alive. It
               costs {cost} stamps, and you have {balance}.
             </DialogDescription>
           </DialogHeader>
           <form action={action}>
-            <DialogFooter>
+            <DialogFooter className="gap-2">
               <DialogClose render={<Button variant="outline" type="button" />}>
                 Cancel
               </DialogClose>
-              <Button type="submit" disabled={pending || !affordable}>
+              <Button
+                type="submit"
+                disabled={pending || !affordable}
+                className="rounded-lg bg-govuk-black font-polysans text-white hover:opacity-85 dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
+              >
                 {pending
                   ? "Buying…"
                   : affordable
