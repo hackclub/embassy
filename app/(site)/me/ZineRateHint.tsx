@@ -15,7 +15,7 @@ export default function ZineRateHint({
       ? `paid at the zine rate: ${zineCreditsPerHour} stamps/h`
       : `paid at ${CREDITS_PER_HOUR} stamps/h`;
   } else if (hasZine) {
-    text = `your zine earns ${zineCreditsPerHour} stamps/h when this is approved`;
+    text = `earns ${zineCreditsPerHour} stamps/h if your reviewer accepts the zine`;
   } else {
     text = `add a zine to earn ${zineCreditsPerHour} stamps/h instead of ${CREDITS_PER_HOUR}`;
   }

@@ -7,8 +7,7 @@ import { isAwaitingReview } from "../lib/submission-status";
 import { addCredits } from "../lib/services/credits.service";
 import { auditLog } from "../lib/audit";
 import { creditsForHours } from "../lib/helpers";
-import { projectHasZine } from "../lib/zine";
-import { zineBonusAllowed, zineBonusVerdict } from "../lib/zineRepo";
+import { getZineBonusEnabled } from "../lib/appSettings";
 import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
@@ -19,8 +18,10 @@ import {
 } from "../lib/ari-review-fields";
 
 const submissionId = process.argv[2];
+// ari's status endpoint omits review fields, so valid_zine is passed by hand
+const validZine = process.argv.includes("--valid-zine");
 if (!submissionId) {
-  console.error("usage: bun run settle:approved <submissionId>");
+  console.error("usage: bun run settle:approved <submissionId> [--valid-zine]");
   process.exit(1);
 }
 
@@ -64,13 +65,6 @@ if (approvedHours == null) {
   process.exit(1);
 }
 
-const zineRepo = await zineBonusVerdict(prisma, journalRow?.projectId ?? null);
-if (zineRepo === "unavailable") {
-  console.error("Refusing: GitHub could not be reached to check zine.pdf. Nothing was settled; rerun in a moment.");
-  await prisma.$disconnect();
-  process.exit(1);
-}
-
 const settled = await prisma.$transaction(
   async (tx) => {
     const before = await tx.submission.findUnique({
@@ -93,7 +87,7 @@ const settled = await prisma.$transaction(
     }
     await assertSubmissionCanBeAwarded(tx, submission);
     const creditedHours = approvedHours ?? 0;
-    const zineBonus = zineBonusAllowed(await projectHasZine(tx, submission.projectId), zineRepo);
+    const zineBonus = validZine && (await getZineBonusEnabled(tx));
     const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
     await tx.submission.update({
       where: { id: submission.id },

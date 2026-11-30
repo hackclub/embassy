@@ -1109,6 +1109,7 @@ export async function decideJournalReviewAction(
     deflationReason: text("deflationReason"),
     noteToMaker: text("noteToMaker"),
     teammateHours,
+    validZine: formData.get("validZine") === "on",
   });
 
   revalidatePath("/admin/journals");

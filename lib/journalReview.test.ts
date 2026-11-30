@@ -22,9 +22,17 @@ describe('parseJournalDecision', () => {
 				technicalFeatures: approval.technicalFeatures,
 				deflationReason: null,
 				noteToMaker: null,
-				teammateHours: { teammateOne: 0 }
+				teammateHours: { teammateOne: 0 },
+				validZine: false
 			}
 		});
+	});
+
+	test('carries the valid zine tick only when it is exactly true', () => {
+		const ticked = parseJournalDecision({ ...approval, validZine: true }, context);
+		expect(ticked.ok && ticked.decision.kind === 'approve' && ticked.decision.validZine).toBe(true);
+		const unticked = parseJournalDecision(approval, context);
+		expect(unticked.ok && unticked.decision.kind === 'approve' && unticked.decision.validZine).toBe(false);
 	});
 
 	test('never approves more than the maker reported', () => {

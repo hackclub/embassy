@@ -187,8 +187,8 @@ describe("the zine bonus on approval", () => {
   const branch = source.slice(source.indexOf('case "review.approved"'), source.indexOf('case "review.changes"'));
   const settleSource = readFileSync(join(ROUTE_DIR, "..", "..", "..", "..", "scripts", "settle-approved.ts"), "utf8");
 
-  it("reads the zine inside the transaction and prices the credits with it", () => {
-    expect(branch).toContain("projectHasZine(tx, submission.projectId)");
+  it("pays the zine rate only when the reviewer ticked valid_zine and payouts are on", () => {
+    expect(branch).toContain("reviewMarksValidZine(event.review.fields) && (await getZineBonusEnabled(tx))");
     expect(branch).toContain("creditsForHours(creditedHours, { hasZine: zineBonus })");
   });
 
@@ -197,7 +197,7 @@ describe("the zine bonus on approval", () => {
   });
 
   it("keeps the settle script on the same rule", () => {
-    expect(settleSource).toContain("projectHasZine(tx, submission.projectId)");
+    expect(settleSource).toContain("const zineBonus = validZine && (await getZineBonusEnabled(tx));");
     expect(settleSource).toContain("creditsForHours(creditedHours, { hasZine: zineBonus })");
     expect(settleSource).toContain("zineBonus: zineBonus && credits > 0");
   });

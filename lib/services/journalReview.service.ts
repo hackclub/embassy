@@ -1,8 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { auditLog } from '@/lib/audit';
 import { creditsForHours } from '@/lib/helpers';
-import { projectHasZine } from '@/lib/zine';
-import { zineBonusAllowed, zineBonusVerdict, type ZineRepoVerdict } from '@/lib/zineRepo';
+import { getZineBonusEnabled } from '@/lib/appSettings';
 import {
 	acceptedReason,
 	formatHours,
@@ -71,14 +70,13 @@ async function refuse(actorId: string, rows: ReviewRows, decision: JournalRefusa
 async function approve(
 	actorId: string,
 	rows: ReviewRows,
-	decision: JournalApproval,
-	zineRepo: ZineRepoVerdict
+	decision: JournalApproval
 ): Promise<PaidRow[]> {
 	return prisma.$transaction(
 		async (tx) => {
 			await lockTeam(tx, rows);
 			const paid: PaidRow[] = [];
-			const hasZine = zineBonusAllowed(await projectHasZine(tx, rows.projectId), zineRepo);
+			const hasZine = decision.validZine && (await getZineBonusEnabled(tx));
 			for (const { id } of [rows.lead, ...rows.teammates]) {
 				const isLead = id === rows.lead.id;
 				const row = await tx.submission.findUnique({ where: { id } });
@@ -195,20 +193,9 @@ export async function decideJournalReview(
 	};
 	const title = submission.project?.title ?? submission.title;
 
-	let zineRepo: ZineRepoVerdict = 'notNeeded';
-	if (decision.kind === 'approve') {
-		zineRepo = await zineBonusVerdict(prisma, submission.projectId);
-		if (zineRepo === 'unavailable') {
-			return {
-				ok: false,
-				error: 'GitHub could not be reached to check the zine in the repo. Nothing was approved or paid. Try again in a moment.'
-			};
-		}
-	}
-
 	let paid: PaidRow[] = [];
 	try {
-		if (decision.kind === 'approve') paid = await approve(actorId, rows, decision, zineRepo);
+		if (decision.kind === 'approve') paid = await approve(actorId, rows, decision);
 		else await refuse(actorId, rows, decision);
 	} catch (error) {
 		if (error instanceof DecisionConflict) {

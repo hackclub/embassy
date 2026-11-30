@@ -22,7 +22,7 @@ export default function ZineBonusPanel({ enabled }: { enabled: boolean }) {
         <CardTitle>Zine bonus payouts</CardTitle>
         <CardDescription>
           {enabled
-            ? "On: approved ships with a zine in the repo earn the extra stamps per hour."
+            ? "On: approved ships the reviewer marks as a valid zine earn the extra stamps per hour."
             : "Off: approvals pay the base rate only, even with a zine."}
         </CardDescription>
         <CardAction>
