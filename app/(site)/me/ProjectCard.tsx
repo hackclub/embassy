@@ -54,15 +54,6 @@ export function formatTrackedHours(hours: number | null): string | null {
   return minutes === 0 ? `${whole}h` : `${whole}h ${minutes}m`;
 }
 
-export function SubmitReceipt({ ok }: { ok: string }) {
-  return (
-    <div className="boarding-submitted" data-tone="good">
-      <p className="boarding-notif-head">Submitted</p>
-      <p className="boarding-submitted-body">{ok}</p>
-    </div>
-  );
-}
-
 export default function ProjectCard({
   project,
   justCreated = false,

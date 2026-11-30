@@ -42,6 +42,7 @@ export type JournalApproval = {
 	deflationReason: string | null;
 	noteToMaker: string | null;
 	teammateHours: Record<string, number>;
+	validZine: boolean;
 };
 
 export type JournalRefusal = { kind: 'changes' | 'reject'; noteToMaker: string };
@@ -56,6 +57,7 @@ export type JournalDecisionInput = {
 	deflationReason?: string;
 	noteToMaker?: string;
 	teammateHours?: Record<string, string>;
+	validZine?: boolean;
 };
 
 export type JournalDecisionResult =
@@ -149,7 +151,8 @@ export function parseJournalDecision(
 			technicalFeatures,
 			deflationReason: deflated ? deflationReason : null,
 			noteToMaker: noteToMaker || null,
-			teammateHours
+			teammateHours,
+			validZine: input.validZine === true
 		}
 	};
 }

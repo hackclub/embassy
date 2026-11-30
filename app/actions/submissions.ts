@@ -34,7 +34,6 @@ import {
 import { isAriEnabled, sendSubmissionToAri } from "@/lib/ari";
 import { findDoubleDip } from "@/lib/double-dip";
 import { httpUrlSchema } from "@/lib/http-url";
-import { zineRepoMissingMessage, zineRepoVerdict } from "@/lib/zineRepo";
 import { captureSubmissionError } from "@/lib/sentry";
 import {
   formText,
@@ -196,14 +195,6 @@ export async function submitProjectAction(
   ].filter(Boolean);
   if (missing.length > 0) {
     return reportSubmitFailure(`Add ${missing.join(", ")} before submitting.`, {
-      userId: user.id,
-      projectId: project.id,
-    });
-  }
-
-  const zineRepo = await zineRepoVerdict(prisma, project.id);
-  if (zineRepo === "missing") {
-    return reportSubmitFailure(zineRepoMissingMessage, {
       userId: user.id,
       projectId: project.id,
     });

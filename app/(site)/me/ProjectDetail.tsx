@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import CollaboratorsPanel from "./CollaboratorsPanel";
 import ProjectForm from "./ProjectForm";
 import type { ProjectCardData } from "./ProjectCard";
-import ShipDialog, { useShipProject } from "./ShipDialog";
+import { useShipProject } from "./useShipProject";
 import ThumbnailBand from "./ThumbnailBand";
 import ZineDrop from "./ZineDrop";
 import ZineRateHint from "./ZineRateHint";
 import { deleteProjectAction } from "@/app/actions/me";
+import { useToast } from "@/components/console/toaster";
 import { slickPanelClass as panelClass } from "./cardFinish";
 import "./projectSheet.css";
 
@@ -31,8 +32,8 @@ export default function ProjectDetail({
   missingHcaDetails?: boolean;
 }) {
   const router = useRouter();
-  const ship = useShipProject(project);
-  const [shipOpen, setShipOpen] = useState(false);
+  const ship = useShipProject(project.id);
+  const { toast } = useToast();
   const [thumbnailUrl, setThumbnailUrl] = useState(project.thumbnailUrl);
   const [zineUrl, setZineUrl] = useState(project.zineUrl);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -46,6 +47,26 @@ export default function ProjectDetail({
   const status = project.submissionStatus
     ? statusCopy[project.submissionStatus]
     : null;
+  const isHardware = project.track === "hardware";
+
+  async function shipIt() {
+    const result = await ship.submit();
+    if (result.error) {
+      toast({
+        title: "Couldn't ship",
+        description: result.error,
+        tone: "danger",
+      });
+      return;
+    }
+    toast({
+      title: "Shipped",
+      description: missingHcaDetails
+        ? `${result.ok ?? ""} Add your address and birthday from Hack Club Auth so it can be paid out.`.trim()
+        : result.ok,
+    });
+    router.refresh();
+  }
 
   return (
     <>
@@ -54,17 +75,33 @@ export default function ProjectDetail({
           {project.title}
         </h1>
         {canShip && (
-          <button
-            type="button"
-            onClick={() => {
-              ship.reset();
-              setShipOpen(true);
-            }}
-            disabled={ship.pending}
-            className="rounded-xl bg-govuk-black px-5 py-3 font-polysans text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue disabled:opacity-50 dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
-          >
-            {ship.pending ? "Shipping…" : "Ship it"}
-          </button>
+          <div className="flex flex-wrap items-end gap-3">
+            {isHardware && (
+              <label className="flex flex-col gap-1 text-xs text-govuk-text-muted">
+                {project.hackatimeProjects.length === 0
+                  ? "hours from your journal"
+                  : "journal hours Hackatime missed"}
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step={0.25}
+                  placeholder="6.5"
+                  value={ship.journalHours}
+                  onChange={(event) => ship.setJournalHours(event.target.value)}
+                  className="w-28 rounded-xl border border-black/15 bg-transparent px-3 py-2.5 text-sm text-govuk-black dark:border-white/20"
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={shipIt}
+              disabled={ship.pending}
+              className="rounded-xl bg-govuk-black px-5 py-3 font-polysans text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue disabled:opacity-50 dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
+            >
+              {ship.pending ? "Shipping…" : "Ship it"}
+            </button>
+          </div>
         )}
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -152,9 +189,6 @@ export default function ProjectDetail({
         </section>
 
         <div className="flex flex-col gap-6 lg:sticky lg:top-24">
-          <p className="sr-only" role="status">
-            {ship.spoken}
-          </p>
           <ZineRateHint
             hasZine={Boolean(zineUrl)}
             approved={project.submissionStatus === "ACCEPTED"}
@@ -180,23 +214,6 @@ export default function ProjectDetail({
             </div>
           </aside>
         </div>
-
-        <ShipDialog
-          project={project}
-          ship={ship}
-          missingHcaDetails={missingHcaDetails}
-          open={shipOpen}
-          onClose={() => {
-            setShipOpen(false);
-            if (ship.ok) router.refresh();
-          }}
-          onEditProject={() => {
-            setShipOpen(false);
-            document
-              .querySelector<HTMLInputElement>('input[name="title"]')
-              ?.focus();
-          }}
-        />
       </div>
     </>
   );

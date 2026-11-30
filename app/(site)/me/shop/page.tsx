@@ -9,6 +9,7 @@ import type { StatusVariant } from "@/app/components/status-variant";
 import { mapOrderStateToVariant } from "@/app/components/status-variant";
 import { Badge } from "@/components/ui/badge";
 import ShopItemCard, { type ShopItem } from "./ShopItemCard";
+import ShopGrid from "./ShopGrid";
 import { isSelfHostedImageUrl } from "@/lib/r2-public-url";
 import { hackatimeLinkBanner } from "@/lib/hackatime-link-messages";
 import type { MakerAddress } from "./BuyItemForm";
@@ -266,7 +267,7 @@ export default async function ShopPage({
               nothing in this category yet
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <ShopGrid key={activeSlug ?? "all"}>
               {visibleItems.map(({ item, price }) => {
                 const card: ShopItem = {
                   id: item.id,
@@ -296,7 +297,7 @@ export default async function ShopPage({
                   />
                 );
               })}
-            </div>
+            </ShopGrid>
           )}
         </div>
       )}

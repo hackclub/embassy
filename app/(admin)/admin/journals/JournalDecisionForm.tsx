@@ -125,6 +125,16 @@ export default function JournalDecisionForm({
 						/>
 					</Field>
 
+					<label className="flex items-start gap-2 text-sm">
+						<input type="checkbox" name="validZine" className="mt-0.5 size-4 accent-govuk-black" />
+						<span>
+							Valid zine
+							<span className="block text-xs text-muted-foreground">
+								Only tick if the project has a valid, good zine. Pays the zine rate.
+							</span>
+						</span>
+					</label>
+
 					{teammates.length > 0 && (
 						<fieldset className="space-y-2 border-t border-govuk-border pt-3">
 							<legend className="text-sm font-medium">Teammate hours</legend>
