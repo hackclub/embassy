@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
+import { ShieldOffIcon } from "lucide-react";
 import PageHeader from "@/components/console/page-header";
+import EmptyState from "@/components/console/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { revokeAllSessionsAction } from "./revokeSessions.server";
@@ -37,17 +39,23 @@ export default function RevokeSessionsPanel({
     return (
       <>
         <PageHeader title="Sessions" backHref="/admin" backLabel="Back to overview" />
-        <Card>
-          <CardHeader>
-            <CardTitle>Not available to this account</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              Signing out every maker on the platform is limited to one named account.
-              This account is not it.
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={ShieldOffIcon}
+          title="Not available to this account"
+          description={
+            <>
+              Signing out every maker on the platform is limited to one named account, set with{" "}
+              <code className="font-mono text-xs">MASS_SIGNOUT_ALLOWED_EMAIL</code>. This account is
+              not it, or the variable is blank.
+            </>
+          }
+        >
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+            <li>The named operator opens this page and types the confirmation phrase.</li>
+            <li>The session epoch moves forward and every existing session stops being valid.</li>
+            <li>Everyone, including the operator, signs in again on their next request.</li>
+          </ol>
+        </EmptyState>
       </>
     );
   }
@@ -61,7 +69,7 @@ export default function RevokeSessionsPanel({
         backLabel="Back to overview"
       />
 
-      <div className="grid max-w-3xl gap-6">
+      <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Current state</CardTitle>

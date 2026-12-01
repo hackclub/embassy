@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import BannerFields, { type BannerRow } from "./BannerFields";
+import HomePreviewCard from "./HomePreviewCard";
 import PinProjectButton from "./PinProjectButton";
 
 export type PinnedProjectRow = {
@@ -43,61 +44,69 @@ export default function HomeAdminClient({
         description="Banners and pinned projects that every maker sees on their home tab."
       />
 
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Banners</h2>
-        {banners.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No banners yet. Add the first one below.
-          </p>
-        )}
-        {banners.map((banner) => (
-          <BannerEditor key={banner.id} banner={banner} />
-        ))}
-        <NewBannerForm />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Pinned projects</h2>
-        {pinnedProjects.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nothing pinned. Open a project from{" "}
-            <Link href="/admin/projects" className="underline underline-offset-4">
-              Projects
-            </Link>{" "}
-            and choose Pin to home.
-          </p>
-        ) : (
-          <ul role="list" className="space-y-3">
-            {pinnedProjects.map((project) => (
-              <li key={project.id}>
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/admin/projects/${project.id}`}
-                        className="underline underline-offset-4"
-                      >
-                        {project.title}
-                      </Link>
-                      <span className="text-sm font-normal text-muted-foreground">
-                        by {project.makerName ?? "a maker"}
-                      </span>
-                      {project.isFlagged && (
-                        <StatusPill tone="warning">
-                          Flagged, hidden from home
-                        </StatusPill>
-                      )}
-                    </CardTitle>
-                    <CardAction>
-                      <PinProjectButton projectId={project.id} isPinned />
-                    </CardAction>
-                  </CardHeader>
-                </Card>
-              </li>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="space-y-8">
+          <section className="space-y-4">
+            <h2 className="text-lg font-semibold">Banners</h2>
+            {banners.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No banners yet. Add the first one below.
+              </p>
+            )}
+            {banners.map((banner) => (
+              <BannerEditor key={banner.id} banner={banner} />
             ))}
-          </ul>
-        )}
-      </section>
+            <NewBannerForm />
+          </section>
+
+          <section className="space-y-4">
+            <h2 className="text-lg font-semibold">Pinned projects</h2>
+            {pinnedProjects.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nothing pinned. Open a project from{" "}
+                <Link
+                  href="/admin/projects"
+                  className="underline underline-offset-4"
+                >
+                  Projects
+                </Link>{" "}
+                and choose Pin to home.
+              </p>
+            ) : (
+              <ul role="list" className="space-y-3">
+                {pinnedProjects.map((project) => (
+                  <li key={project.id}>
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/admin/projects/${project.id}`}
+                            className="underline underline-offset-4"
+                          >
+                            {project.title}
+                          </Link>
+                          <span className="text-sm font-normal text-muted-foreground">
+                            by {project.makerName ?? "a maker"}
+                          </span>
+                          {project.isFlagged && (
+                            <StatusPill tone="warning">
+                              Flagged, hidden from home
+                            </StatusPill>
+                          )}
+                        </CardTitle>
+                        <CardAction>
+                          <PinProjectButton projectId={project.id} isPinned />
+                        </CardAction>
+                      </CardHeader>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+        <HomePreviewCard banners={banners} pinnedProjects={pinnedProjects} />
+      </div>
     </div>
   );
 }

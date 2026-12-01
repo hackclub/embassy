@@ -4,7 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
 import { segmentLabels, type CampaignAudience } from "@/lib/slack-campaigns";
 import { Button } from "@/components/ui/button";
+import { AlertTriangleIcon, MegaphoneIcon, SendIcon, ZapIcon } from "lucide-react";
 import PageHeader from "@/components/console/page-header";
+import MetricTile from "@/components/console/MetricTile";
+import OutreachOffState from "../OutreachOffState";
 import CampaignListClient from "./CampaignListClient";
 
 export const dynamic = "force-dynamic";
@@ -94,12 +97,31 @@ export default async function CampaignsPage() {
         }
       />
       {!enabled ? (
-        <p className="text-sm text-muted-foreground">
-          Slack outreach is off — set FEATURE_SLACK_OUTREACH=true to build
-          campaigns.
-        </p>
+        <OutreachOffState what="build campaigns" />
       ) : (
-        <CampaignListClient initialRows={rows} />
+        <>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <MetricTile label="Campaigns" value={rows.length} icon={MegaphoneIcon} />
+            <MetricTile
+              label="Active"
+              value={rows.filter((row) => row.status === "ACTIVE").length}
+              icon={ZapIcon}
+              tone="success"
+            />
+            <MetricTile
+              label="DMs sent"
+              value={rows.reduce((total, row) => total + row.deliverSent, 0)}
+              icon={SendIcon}
+            />
+            <MetricTile
+              label="Failed or unreachable"
+              value={rows.reduce((total, row) => total + row.deliverFailed + row.deliverUnreachable, 0)}
+              icon={AlertTriangleIcon}
+              tone={rows.some((row) => row.deliverFailed + row.deliverUnreachable > 0) ? "warning" : "default"}
+            />
+          </div>
+          <CampaignListClient initialRows={rows} />
+        </>
       )}
     </div>
   );

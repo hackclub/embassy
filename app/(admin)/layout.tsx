@@ -21,6 +21,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
+import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -32,6 +33,7 @@ import {
 import { preferredName } from "@/lib/user-name";
 import AdminNav from "./admin-nav";
 import AdminCommand from "./admin-command";
+import AdminHeaderActions from "./AdminHeaderActions";
 import UserMenu from "@/components/console/user-menu";
 import SegmentBreadcrumb from "@/components/console/segment-breadcrumb";
 import { ToastProvider } from "@/components/console/toaster";
@@ -112,17 +114,18 @@ export default async function AdminLayout({
 
   return (
     <ToastProvider>
+      <div data-console="admin" className="contents">
       <SidebarProvider>
       <Sidebar collapsible="icon">
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link href="/admin" />}>
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-govuk-black text-govuk-white">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <span className="font-hc text-sm leading-none">E</span>
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="text-base font-semibold text-govuk-black">
+                  <span className="text-sm font-semibold">
                     Embassy
                   </span>
                   <span className="text-xs text-muted-foreground">
@@ -134,11 +137,15 @@ export default async function AdminLayout({
           </SidebarMenu>
         </SidebarHeader>
         <SidebarContent>
-          <AdminCommand canAudit={hasRole(user.role, "SUPERADMIN")} />
-          <AdminNav
-            canAudit={hasRole(user.role, "SUPERADMIN")}
-            pendingFulfillments={pendingFulfillments}
-          />
+          <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
+            <AdminCommand canAudit={hasRole(user.role, "SUPERADMIN")} />
+          </div>
+          <Suspense>
+            <AdminNav
+              canAudit={hasRole(user.role, "SUPERADMIN")}
+              pendingFulfillments={pendingFulfillments}
+            />
+          </Suspense>
         </SidebarContent>
         <SidebarFooter>
           <UserMenu
@@ -151,29 +158,21 @@ export default async function AdminLayout({
       </Sidebar>
 
       <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-govuk-border bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur-md">
           <SidebarTrigger className="-ml-1" />
           <Separator
             orientation="vertical"
             className="!h-4 data-[orientation=vertical]:h-4"
           />
           <SegmentBreadcrumb />
-          <div className="ml-auto flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              render={<Link href="/" />}
-              className="text-muted-foreground"
-            >
-              View site
-            </Button>
-          </div>
+          <AdminHeaderActions />
         </header>
-        <div className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
+        <div className="mx-auto w-full max-w-[90rem] min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:px-8 lg:pb-24">
           {children}
         </div>
       </SidebarInset>
     </SidebarProvider>
+      </div>
     </ToastProvider>
   );
 }

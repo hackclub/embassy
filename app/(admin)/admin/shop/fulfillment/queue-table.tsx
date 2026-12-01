@@ -212,15 +212,14 @@ export default function QueueTable({
                 direction={sort.direction}
                 onClick={() => toggleSort("item")}
               />
-              <TableHead className="h-9 text-right">
-                <SortableHead
-                  label="Credits"
-                  active={sort.key === "creditsSpent"}
-                  direction={sort.direction}
-                  onClick={() => toggleSort("creditsSpent")}
-                  align="right"
-                />
-              </TableHead>
+              <SortableHead
+                label="Credits"
+                active={sort.key === "creditsSpent"}
+                direction={sort.direction}
+                onClick={() => toggleSort("creditsSpent")}
+                align="right"
+                className="text-right"
+              />
               <SortableHead
                 label="Age"
                 active={sort.key === "age"}

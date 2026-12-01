@@ -1,23 +1,22 @@
 import { prisma } from "@/lib/prisma";
-import { getZineBonusEnabled } from "@/lib/appSettings";
 import { requireAdminPage } from "@/lib/guards";
+import { isJournalReviewEnabled, journalReviewTabWhere } from "@/lib/journalReview";
 import { hasPIIAccess, orgScopeForActor, orgScopeWhere } from "@/lib/org";
-import { isAirtableConfigured } from "@/lib/airtable";
-import { isUnifiedEnabled, PENDING_UNIFIED_WHERE } from "@/lib/unified";
+import { PENDING_UNIFIED_WHERE } from "@/lib/unified";
+import { loadAnalytics } from "@/lib/services/analytics.service";
 import { loadAttentionInput } from "@/lib/services/admin-attention-panel.query";
 import { detectAttention } from "@/lib/services/admin-attention-panel";
+import TrendCard from "./analytics/trendCard";
 import AdminOverviewClient from "./AdminOverviewClient";
-import AirtableMirrorPanel from "./AirtableMirrorPanel";
 import AttentionPanel from "./AttentionPanel";
-import EmailQueuePanel from "./EmailQueuePanel";
-import UnifiedRetryPanel from "./UnifiedRetryPanel";
-import ZineBonusPanel from "./ZineBonusPanel";
+import WorkQueuesCard, { type WorkQueue } from "./WorkQueuesCard";
 
 export default async function AdminPage() {
   const user = await requireAdminPage();
 
   const canViewPII = hasPIIAccess(user.role);
   const scope = await orgScopeForActor(user);
+  const journalReviewEnabled = isJournalReviewEnabled();
 
   const [
     orgCount,
@@ -26,8 +25,12 @@ export default async function AdminPage() {
     userCount,
     recentOrders,
     attentionInput,
+    pendingFulfillmentCount,
+    awaitingDetailsCount,
+    flaggedProjectCount,
     pendingUnifiedCount,
-    zineBonusEnabled,
+    journalsToReviewCount,
+    analytics,
   ] = await Promise.all([
     prisma.org.count(),
     prisma.passportOrder.count({ where: orgScopeWhere(scope) }),
@@ -47,8 +50,16 @@ export default async function AdminPage() {
       },
     }),
     loadAttentionInput({ superadmin: canViewPII }),
+    prisma.shopOrder.count({ where: { status: "PENDING" } }),
+    prisma.passportOrder.count({
+      where: { ...orgScopeWhere(scope), currentState: "AWAITING_RECIPIENT_DETAILS" },
+    }),
+    prisma.project.count({ where: { flaggedAt: { not: null } } }),
     prisma.submission.count({ where: PENDING_UNIFIED_WHERE }),
-    getZineBonusEnabled(),
+    journalReviewEnabled
+      ? prisma.submission.count({ where: journalReviewTabWhere("toReview") })
+      : Promise.resolve(0),
+    loadAnalytics(scope),
   ]);
 
   const recentOrdersRows = recentOrders.map((o) => ({
@@ -60,24 +71,50 @@ export default async function AdminPage() {
     createdAt: o.createdAt.toISOString(),
   }));
 
-  const attention = detectAttention(attentionInput);
+  const queues: WorkQueue[] = [
+    ...(journalReviewEnabled
+      ? [
+          {
+            label: "Journals to review",
+            hint: "submitted and waiting for a decision",
+            count: journalsToReviewCount,
+            href: "/admin/journals",
+          },
+        ]
+      : []),
+    {
+      label: "Prizes to ship",
+      hint: "shop orders not yet delivered",
+      count: pendingFulfillmentCount,
+      href: "/admin/shop/fulfillment",
+    },
+    {
+      label: "Passports awaiting details",
+      hint: "recipient has not filled in the form",
+      count: awaitingDetailsCount,
+      href: "/admin/orders",
+    },
+    {
+      label: "Flagged projects",
+      hint: "marked for a second look",
+      count: flaggedProjectCount,
+      href: "/admin/projects?flagged=1",
+    },
+    {
+      label: "Waiting for Unified",
+      hint: "approved but not handed off yet",
+      count: pendingUnifiedCount,
+      href: "/admin/operations",
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      <AdminOverviewClient
-        stats={{ orgCount, orderCount, organizerCount, userCount }}
-        recentOrders={recentOrdersRows}
-      />
-      <AttentionPanel result={attention} />
-      <UnifiedRetryPanel
-        pending={pendingUnifiedCount}
-        configured={isUnifiedEnabled()}
-      />
-      <div className="space-y-4">
-        <AirtableMirrorPanel configured={isAirtableConfigured()} />
-        <EmailQueuePanel />
-        <ZineBonusPanel enabled={zineBonusEnabled} />
-      </div>
-    </div>
+    <AdminOverviewClient
+      stats={{ orgCount, orderCount, organizerCount, userCount, pendingFulfillmentCount }}
+      recentOrders={recentOrdersRows}
+      trend={<TrendCard series={analytics.series} windowDays={analytics.windowDays} />}
+      queues={<WorkQueuesCard queues={queues} />}
+      attention={<AttentionPanel result={detectAttention(attentionInput)} />}
+    />
   );
 }

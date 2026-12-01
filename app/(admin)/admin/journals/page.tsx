@@ -10,9 +10,11 @@ import {
 	journalReviewTabWhere,
 	type JournalReviewTab
 } from '@/lib/journalReview';
+import { BookOpenCheckIcon, ClockIcon, FlagIcon, InboxIcon, UsersIcon } from 'lucide-react';
 import PageHeader from '@/components/console/page-header';
+import EmptyState from '@/components/console/EmptyState';
+import MetricTile from '@/components/console/MetricTile';
 import { StatusPill } from '@/components/console/status-pill';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 import {
 	Table,
@@ -93,13 +95,47 @@ export default async function JournalReviewsPage({
 				description="Hardware shipped on a journal alone, with no Hackatime. Approve the hours here; an approval pays the credits and hands the project to Unified."
 			/>
 
+			<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+				<MetricTile
+					label="To review"
+					value={countByTab.toReview}
+					icon={InboxIcon}
+					tone={countByTab.toReview > 0 ? 'warning' : 'default'}
+				/>
+				<MetricTile label="Decided" value={countByTab.decided} icon={BookOpenCheckIcon} />
+				<MetricTile
+					label="Hours reported in view"
+					value={formatHours(rows.reduce((total, row) => total + (row.journalHours ?? 0), 0))}
+					hint={`${rows.length} shown`}
+					icon={ClockIcon}
+				/>
+				<MetricTile
+					label="Team ships in view"
+					value={rows.filter((row) => row._count.teammates > 0).length}
+					hint={`${rows.filter((row) => row.project?.flaggedAt).length} flagged`}
+					icon={rows.some((row) => row.project?.flaggedAt) ? FlagIcon : UsersIcon}
+				/>
+			</div>
+
 			{!reviewOn && (
-				<Alert>
-					<AlertDescription>
-						Journal review is off (FEATURE_JOURNAL_REVIEW). While it is off, journal-only ships go
-						to Ari as before and decisions here are disabled.
-					</AlertDescription>
-				</Alert>
+				<EmptyState
+					className="py-8"
+					icon={BookOpenCheckIcon}
+					title="Journal review is off"
+					description={
+						<>
+							Set <code className="font-mono text-xs">FEATURE_JOURNAL_REVIEW=true</code> to turn it
+							on. While it is off, journal-only ships go to Ari as before and decisions here are
+							disabled.
+						</>
+					}
+				>
+					<ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+						<li>A maker ships hardware on a journal alone, with no Hackatime.</li>
+						<li>A reviewer approves the hours here, and an approval pays the credits.</li>
+						<li>The approved project is handed to Unified.</li>
+					</ol>
+				</EmptyState>
 			)}
 
 			<nav aria-label="Review stage" className="flex flex-wrap gap-2 border-b border-govuk-border">
