@@ -76,11 +76,9 @@ export default function ProjectDetail({
         </h1>
         {canShip && (
           <div className="flex flex-wrap items-end gap-3">
-            {isHardware && (
+            {isHardware && project.hackatimeProjects.length === 0 && (
               <label className="flex flex-col gap-1 text-xs text-govuk-text-muted">
-                {project.hackatimeProjects.length === 0
-                  ? "hours from your journal"
-                  : "journal hours Hackatime missed"}
+                hours from your journal
                 <input
                   type="number"
                   inputMode="decimal"
