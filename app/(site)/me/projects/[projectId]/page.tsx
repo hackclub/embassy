@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { submissionsOpen } from "@/lib/submissions-open";
+import { projectTrackIsHardware } from "@/lib/project-track";
+import { shipsJournalOnly } from "@/lib/team-submission";
 import { loadProjectCards } from "../../loadProjectCards";
 import MeNav from "../../MeNav";
 import ProjectDetail from "../../ProjectDetail";
@@ -19,6 +21,9 @@ export default async function ProjectPage({
   const { projectId } = await params;
   const [project] = await loadProjectCards(user.id, projectId);
   if (!project) notFound();
+
+  const journalOnly =
+    projectTrackIsHardware(project.track) && (await shipsJournalOnly(project, user.id));
 
   const hcaRow = await prisma.user.findUnique({
     where: { id: user.id },
@@ -49,6 +54,7 @@ export default async function ProjectPage({
           project={project}
           submissionsOpen={submissionsOpen()}
           missingHcaDetails={missingHcaDetails}
+          journalOnly={journalOnly}
         />
       </ToastProvider>
     </>

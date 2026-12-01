@@ -314,3 +314,13 @@ export function withOwnerCollaborator(
     ),
   ];
 }
+
+// mirrors prepareOne's waived path so the ship bar only asks journal-only shippers for hours
+export async function shipsJournalOnly(
+  project: { id: string; hackatimeProjects: string[] },
+  userId: string,
+): Promise<boolean> {
+  const sourceProjects = await shipperHackatimeProjects(prisma, project, userId);
+  if (sourceProjects.length === 0) return true;
+  return (await getLinkedAccount(userId)) === null;
+}

@@ -26,10 +26,12 @@ export default function ProjectDetail({
   project,
   submissionsOpen,
   missingHcaDetails = false,
+  journalOnly = false,
 }: {
   project: ProjectCardData;
   submissionsOpen: boolean;
   missingHcaDetails?: boolean;
+  journalOnly?: boolean;
 }) {
   const router = useRouter();
   const ship = useShipProject(project.id);
@@ -47,7 +49,6 @@ export default function ProjectDetail({
   const status = project.submissionStatus
     ? statusCopy[project.submissionStatus]
     : null;
-  const isHardware = project.track === "hardware";
 
   async function shipIt() {
     const result = await ship.submit();
@@ -76,7 +77,7 @@ export default function ProjectDetail({
         </h1>
         {canShip && (
           <div className="flex flex-wrap items-end gap-3">
-            {isHardware && project.hackatimeProjects.length === 0 && (
+            {journalOnly && (
               <label className="flex flex-col gap-1 text-xs text-govuk-text-muted">
                 hours from your journal
                 <input
