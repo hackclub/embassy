@@ -82,6 +82,7 @@
     "deepmerge-ts": "^8.0.2",
     "brace-expansion": "^5.0.12",
     "fast-uri": "^3.1.9",
-    "effect": "^3.22.1"
+    "effect": "^3.22.1",
+    "cross-spawn": "^7.1.2"
   }
 }
