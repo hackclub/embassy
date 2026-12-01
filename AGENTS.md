@@ -43,6 +43,13 @@ If you notice you are losing track of facts from earlier in the conversation, sa
 - Never commit internal hostnames, Slack channel or user ids, staff email addresses, thresholds, or prompts to this repository. Configuration defaults point at localhost or are empty.
 - Every optional integration degrades gracefully when its environment variable is blank. Update `.env.example` when configuration changes.
 
+### 5. Names in the browser
+
+- Never send a user's Hack Club Auth name (`User.name`) or preferred name (`User.displayName`) to the browser for anyone below SUPERADMIN. This covers props, client components, API/JSON responses and page markup, on the participant site and in the admin panel.
+- Everyone else sees the Slack display name (see `app/(site)/me/explore/slackAuthors.ts`, `lib/slack-avatar.ts`). Fall back to a neutral label, never to the real name or email.
+- Superadmins (`hasPIIAccess`) may see and search by the real name in the admin panel. Fulfillment (shipping, card grants, exports) and the Unified submission flow use it too.
+- Do not fetch the name and hide it later. Select it in Prisma only when the viewer is a superadmin, so it never reaches another viewer's client component.
+
 ### 6. Small files
 
 No React or TypeScript file over about 400 lines unless a comment at the top says why.modules and markup into components.
