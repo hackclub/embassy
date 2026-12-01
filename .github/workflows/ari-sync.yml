@@ -55,6 +55,7 @@ jobs:
         run: bun run ari:sync
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AUTH_URL: ${{ vars.AUTH_URL }}
           FEATURE_ARI: "true"
           ARI_PROGRAM_ID: ${{ secrets.ARI_PROGRAM_ID }}
           ARI_SIGNING_SECRET: ${{ secrets.ARI_SIGNING_SECRET }}

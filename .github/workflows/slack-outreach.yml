@@ -17,6 +17,9 @@ concurrency:
 jobs:
   drain:
     runs-on: ubuntu-latest
+    # the drain's own deadlines total ~13 minutes; without a cap one hung run
+    # holds the concurrency group for 6 hours and every later run is cancelled
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
