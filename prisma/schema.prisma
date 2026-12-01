@@ -1,0 +1,1259 @@
+generator client {
+  provider      = "prisma-client"
+  output        = "../generated/prisma"
+  binaryTargets = ["native"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PARTICIPANT
+  ORGANIZER
+  ADMIN
+  SUPERADMIN
+}
+
+enum SlackDmConsent {
+  ALLOWED
+  DENIED
+}
+
+enum SlackOutreachStatus {
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+  UNREACHABLE
+  SKIPPED
+}
+
+enum SlackOutreachRunStatus {
+  RUNNING
+  PAUSED
+  DONE
+  CANCELLED
+}
+
+enum SlackCampaignSegment {
+  ALL
+  NEVER_STARTED
+  PROJECT_NO_JOURNAL
+  JOURNALING_NO_SHIP
+  SHIPPED
+  REJECTED
+  LAPSED
+}
+
+enum SlackCampaignStatus {
+  DRAFT
+  ACTIVE
+  CANCELLED
+  COMPLETED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+}
+
+enum OrderTransition {
+  AWAITING_RECIPIENT_DETAILS
+  RECIPIENT_DETAILS_RECEIVED
+  DRAFTING
+  DRAFT_READY
+  SENT_TO_HQ
+  RECEIVED_FROM_HQ
+  SHIPPING
+  DELIVERED
+  CANCELLED
+  ERROR
+}
+
+enum EventType {
+  ORDER_CREATED
+  STATUS_CHANGED
+  RECIPIENT_DETAILS_SUBMITTED
+  RECIPIENT_DETAILS_UPDATED
+  PASSPORT_VERSION_CREATED
+  PASSPORT_VERSION_PROMOTED
+  SHIPMENT_CREATED
+  SHIPMENT_UPDATED
+  EMAIL_SENT
+  EMAIL_FAILED
+  API_KEY_REGENERATED
+  ROLE_CHANGED
+  ORDER_CANCELLED
+}
+
+enum ActorType {
+  ORGANIZER
+  ADMIN
+  SYSTEM
+  RECIPIENT
+  API
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  FRAUD_REVIEW
+  REJECTED
+  ACCEPTED
+}
+
+model User {
+  id              String                  @id @default(cuid())
+  name            String?
+  displayName     String?
+  discoverySource String?
+  discoveryDetail String?
+  email           String?                 @unique
+  grantEmail      String?
+  hackatimeClaims ProjectHackatimeClaim[]
+  emailVerified   DateTime?
+  image           String?
+  slackId         String?                 @unique
+  hcaId           String?                 @unique
+  role            Role                    @default(PARTICIPANT)
+
+  slackDmConsent         SlackDmConsent @default(ALLOWED)
+  slackDmConsentAt       DateTime?
+  slackDmConsentSource   String?
+  slackChannelJoinedAt   DateTime?
+  slackUnreachableAt     DateTime?
+  slackUnreachableReason String?
+
+  hackatimeUid            String?   @unique
+  hackatimeLinkedAt       DateTime?
+  hackatimeTokenEncrypted String?
+  hackatimeGithubUsername String?
+
+  streakRemindersEnabled Boolean @default(false)
+
+  shopTermsVersion    Int?
+  shopTermsAcceptedAt DateTime?
+
+  creditsBalance Int @default(0)
+
+  bannedAt     DateTime?
+  bannedReason String?
+  bannedById   String?
+
+  // Relations
+  streakFreezes    StreakFreeze[]
+  userStamps       UserStamps?
+
+  firstName          String?
+  lastName           String?
+  birthdate          DateTime?
+  addressLine1       String?
+  addressLine2       String?
+  addressCity        String?
+  addressState       String?
+  addressPostal      String?
+  addressCountry     String?
+  phoneNumber        String?
+  verificationStatus String?
+  yswsEligible       Boolean?
+
+  accounts        Account[]
+  sessions        Session[]
+  orgs            OrgMember[]
+  organizerYSWSes OrganizerYSWSMembership[]
+
+  createdOrders       PassportOrder[]     @relation("CreatedOrders")
+  receivedOrders      PassportOrder[]     @relation("RecipientOrders")
+  reviewedSubmissions Submission[]        @relation("ReviewedSubmissions")
+  raffleDrawsCreated  RaffleDraw[]        @relation("RaffleDrawsCreated")
+  raffleDrawsWon      RaffleDraw[]        @relation("RaffleDrawsWon")
+  creditTransactions  CreditTransaction[]
+  shopOrders          ShopOrder[]         @relation("ShopOrders")
+  fulfilledShopOrders ShopOrder[]         @relation("FulfilledShopOrders")
+  cancelledShopOrders ShopOrder[]         @relation("CancelledShopOrders")
+
+  submissions        Submission[]
+  votes              Vote[]
+  projects           Project[]
+  flaggedProjects    Project[]               @relation("ProjectFlaggedBy")
+  memberProjects     ProjectMember[]
+  journalEntries     JournalEntry[]
+  hackatimeDays      HackatimeDay[]
+  slackOutreach      SlackOutreach?
+  slackChannelInvites SlackChannelInvite[]
+  createdCampaigns   SlackCampaign[]         @relation("SlackCampaignsCreated")
+  campaignDeliveries SlackCampaignDelivery[]
+  directDms          SlackDirectDm[]
+
+  streakCelebrations    StreakCelebration[]
+  streakReminders       StreakReminder[]
+  mcpTokens             McpToken[]
+  mcpOAuthCodes         McpOAuthCode[]
+  mcpOAuthRefreshTokens McpOAuthRefreshToken[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([role])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String @id @default(cuid())
+  sessionToken String @unique
+  userId       String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model McpToken {
+  id            String    @id @default(cuid())
+  userId        String
+  name          String
+  tokenHash     String
+  tokenPrefix   String    @unique
+  tokenDisplay  String
+  scopes        String[]  @default(["admin:read"])
+  audience      String?
+  oauthClientId String?
+  expiresAt     DateTime?
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([oauthClientId])
+}
+
+model McpOAuthClient {
+  id           String    @id @default(cuid())
+  clientId     String    @unique
+  name         String
+  redirectUris String[]
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  codes         McpOAuthCode[]
+  refreshTokens McpOAuthRefreshToken[]
+}
+
+model McpOAuthCode {
+  id            String    @id @default(cuid())
+  codeHash      String    @unique
+  clientId      String
+  userId        String
+  redirectUri   String
+  codeChallenge String
+  scopes        String[]  @default(["admin:read"])
+  resource      String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  client McpOAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+}
+
+model McpOAuthRefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  clientId  String
+  userId    String
+  scopes    String[]  @default(["admin:read"])
+  resource  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  familyId  String
+
+  client McpOAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Org {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  description String?
+  color       String?
+  members     OrgMember[]
+
+  ysws            YSWS[]                    @relation("OrgYSWS")
+  orders          PassportOrder[]
+  organizerYSWSes OrganizerYSWSMembership[]
+  submissions     Submission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OrganizerYSWSMembership {
+  id     String  @id @default(cuid())
+  orgId  String
+  userId String
+  yswsId String
+  role   OrgRole @default(ORGANIZER)
+
+  org  Org  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ysws YSWS @relation(fields: [yswsId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId, yswsId])
+  @@index([userId])
+  @@index([yswsId])
+}
+
+model YSWS {
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  apiKeyHash      String?   @unique
+  apiKeyPrefix    String?   @unique
+  apiKeyDisplay   String?
+  apiKeyExpiresAt DateTime?
+  apiKeyScopes    String[]  @default(["orders:read", "orders:write"])
+  apiKeyLastUsed  DateTime?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  org                  Org                       @relation("OrgYSWS", fields: [orgId], references: [id], onDelete: Cascade)
+  orgId                String
+  organizerMemberships OrganizerYSWSMembership[]
+  orders               PassportOrder[]
+
+  @@index([apiKeyPrefix])
+}
+
+enum OrgRole {
+  OWNER
+  ORGANIZER
+}
+
+enum ProjectMemberRole {
+  OWNER
+  COLLABORATOR
+}
+
+model OrgMember {
+  id     String  @id @default(cuid())
+  orgId  String
+  userId String
+  role   OrgRole @default(ORGANIZER)
+
+  org  Org  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+  @@index([userId])
+}
+
+model PassportOrder {
+  id              String          @id @default(cuid())
+  orgId           String
+  yswsId          String
+  totalQuantity   Int
+  currentState    OrderTransition @default(AWAITING_RECIPIENT_DETAILS)
+  status          OrderStatus     @default(PENDING)
+  note            String?
+  createdByUserId String?
+  recipientUserId String?
+  createdFrom     String
+
+  shopOrderId String?
+
+  recipientName           String?
+  recipientEmail          String?
+  recipientToken          String?
+  recipientTokenHash      String?   @unique
+  recipientTokenExpiresAt DateTime?
+  archivedAt              DateTime?
+
+  org        Org                 @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  ysws       YSWS                @relation(fields: [yswsId], references: [id], onDelete: Cascade)
+  user       User?               @relation("CreatedOrders", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  recipient  User?               @relation("RecipientOrders", fields: [recipientUserId], references: [id], onDelete: SetNull)
+  recipients PassportRecipient[]
+  versions   PassportVersion[]
+  shipments  Shipment[]
+  events     OrderEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orgId])
+  @@index([yswsId])
+  @@index([createdByUserId])
+  @@index([recipientUserId])
+  @@index([shopOrderId])
+  @@index([recipientEmail])
+  @@index([archivedAt])
+  @@index([orgId, currentState])
+  @@index([yswsId, currentState])
+  @@index([recipientEmail, archivedAt])
+  @@index([createdAt])
+}
+
+model PassportRecipient {
+  id               String    @id @default(cuid())
+  orderId          String
+  email            String
+  name             String?
+  userId           String?
+  addressLine1     String?
+  addressLine2     String?
+  city             String?
+  stateProvince    String?
+  postalCode       String?
+  country          String?
+  dateOfBirth      DateTime?
+  emergencyContact String?
+  photoUrl         String?
+
+  order PassportOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orderId, email])
+  @@index([orderId])
+  @@index([email])
+}
+
+model PassportVersion {
+  id        String   @id @default(cuid())
+  orderId   String
+  version   Int
+  data      Json?
+  createdBy String
+  createdAt DateTime @default(now())
+
+  order PassportOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([orderId, version])
+}
+
+model Shipment {
+  id             String    @id @default(cuid())
+  orderId        String
+  trackingNumber String?
+  carrier        String?
+  status         String?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  recipientEmail String?
+  note           String?
+
+  order PassportOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+}
+
+model OrderEvent {
+  id            String           @id @default(cuid())
+  orderId       String
+  eventType     EventType
+  status        OrderStatus?
+  previousState OrderTransition?
+  newState      OrderTransition
+  actor         String
+  actorType     ActorType
+  description   String?
+  metadata      Json?
+  createdAt     DateTime         @default(now())
+
+  order PassportOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([createdAt])
+  @@index([eventType, createdAt])
+}
+
+model AuditLog {
+  id          String    @id @default(cuid())
+  entityType  String
+  entityId    String
+  action      String
+  actor       String
+  actorType   ActorType
+  beforeValue Json?
+  afterValue  Json?
+  ipAddress   String?
+  userAgent   String?
+  requestId   String?
+  description String?
+  createdAt   DateTime  @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([createdAt])
+}
+
+model EmailDelivery {
+  id             String    @id @default(cuid())
+  orderId        String?
+  recipientEmail String
+  eventType      EventType
+  status         String
+  attempts       Int       @default(0)
+  lastAttemptAt  DateTime?
+  sentAt         DateTime?
+  errorMessage   String?
+  createdAt      DateTime  @default(now())
+
+  @@unique([orderId, eventType])
+  @@index([recipientEmail])
+  @@index([eventType])
+  @@index([createdAt])
+  @@index([status, createdAt])
+}
+
+model ProjectMember {
+  id        String            @id @default(cuid())
+  projectId String
+  userId    String
+  role      ProjectMemberRole @default(COLLABORATOR)
+  joinedAt  DateTime          @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+}
+
+model ProjectHackatimeClaim {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String
+  name      String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([projectId])
+}
+
+model Submission {
+  id          String           @id @default(cuid())
+  userId      String
+  orgId       String?
+  title       String
+  description String?
+  url         String?
+  image       String?
+  status      SubmissionStatus @default(SUBMITTED)
+  votes       Vote[]
+
+  aiUseDeclaration String?
+  aiUsed           Boolean?
+  noteForReviewer  String?
+
+  // snapshot at ship time so later journal edits cannot change what was reviewed
+  journalHours     Float?
+  journalUrl       String?
+  journalMarkdown  String?
+  journalFetchedAt DateTime?
+
+  projectId String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Org? @relation(fields: [orgId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewReason String?
+
+  ariSubmissionId String?   @unique
+  ariPhase        String?
+  ariDecision     String?
+  ariLastSyncAt   DateTime?
+  ariSendError    String?
+
+  ariApprovedHours Float?
+
+  ariTechnicalFeatures String?
+  ariHackatimeProjects String?
+  ariDeflationReason  String?
+  ariHoursReasoning   String?
+  ariAdditionalJustification String?
+
+  ariFraudVerdict    String?
+  ariFraudTrustScore Float?
+  ariFraudChecks     Json?
+  ariFraudCheckedAt  DateTime?
+
+  unifiedAirtableRecordId String?
+  unifiedError            String?
+  unifiedSentAt           DateTime?
+  unifiedClaimedAt        DateTime?
+
+  reviewer           User?               @relation("ReviewedSubmissions", fields: [reviewedById], references: [id], onDelete: SetNull)
+  creditTransactions CreditTransaction[]
+
+  hackatimeSourceUid       String?
+  hackatimeSourceProjects  String[] @default([])
+  hackatimeSourceStartDate String?
+  hackatimeHours           Float?
+  journalEvidence          Json?
+  creditsAwarded           Int?
+  zineBonus                Boolean  @default(false)
+  project                  Project? @relation(fields: [projectId], references: [id])
+  hackatimeWaived          Boolean  @default(false)
+
+  teamLeadSubmissionId String?
+  teamLead             Submission?  @relation("TeamSubmissions", fields: [teamLeadSubmissionId], references: [id], onDelete: SetNull)
+  teammates            Submission[] @relation("TeamSubmissions")
+
+  @@index([userId])
+  @@index([orgId])
+  @@index([projectId])
+  @@index([teamLeadSubmissionId])
+  @@index([ariFraudVerdict])
+  @@index([hackatimeSourceUid])
+  @@index([hackatimeSourceProjects], type: Gin)
+  @@index([userId, status])
+}
+
+model Vote {
+  id           String @id @default(cuid())
+  submissionId String
+  userId       String
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([submissionId, userId])
+  @@index([userId])
+}
+
+model Project {
+  id                String                  @id @default(cuid())
+  userId            String
+  title             String
+  description       String?
+  githubUrl         String?
+  demoUrl           String?
+  journalUrl        String?
+  hackatimeProjects String[]                @default([])
+  hackatimeClaims   ProjectHackatimeClaim[]
+  unclaimedSeconds  Int                     @default(0)
+  track             String                  @default("software")
+  aiDeclaration     String?
+  thumbnailUrl      String?
+  zineUrl           String?
+
+  journalSourceUid       String?
+  journalSourceProject   String?
+  journalSourceStartDate String?
+
+  flaggedAt     DateTime?
+  flaggedReason String?
+  flaggedById   String?
+  flaggedBy     User?     @relation("ProjectFlaggedBy", fields: [flaggedById], references: [id], onDelete: SetNull)
+
+  doubleDipYsws      String?
+  doubleDipMatchedOn String?
+  doubleDipCheckedAt DateTime?
+
+  inviteCode          String?   @unique
+  inviteCodeRotatedAt DateTime?
+
+  // one per create form, so repeated submits return the same project
+  createKey String?
+
+  pinnedAt DateTime?
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  members        ProjectMember[]
+  journalEntries JournalEntry[]
+
+  submissions Submission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, createKey])
+  @@index([userId])
+  @@index([flaggedAt])
+  @@index([pinnedAt])
+  @@index([hackatimeProjects], type: Gin)
+}
+
+enum HomeBannerTone {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+model HomeBanner {
+  id        String         @id @default(cuid())
+  title     String
+  body      String?
+  tone      HomeBannerTone @default(INFO)
+  linkUrl   String?
+  linkLabel String?
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([isActive])
+}
+
+model RaffleDraw {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdById String
+  createdBy   User   @relation("RaffleDrawsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+
+  entries      Json
+  totalTickets Int
+
+  winnerId      String?
+  winner        User?   @relation("RaffleDrawsWon", fields: [winnerId], references: [id], onDelete: SetNull)
+  winnerName    String
+  winnerTickets Int
+  winningTicket Int
+
+  publishedAt DateTime?
+
+  @@index([publishedAt])
+}
+
+model JournalEntry {
+  id              String   @id @default(cuid())
+  userId          String
+  title           String
+  content         String
+  entryDate       DateTime
+  projectId       String?
+  imageUrls       String[] @default([])
+  capturedSeconds Int?
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project         Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([projectId])
+  @@index([entryDate])
+}
+
+model HackatimeDay {
+  id           String   @id @default(cuid())
+  userId       String
+  hackatimeUid String
+  day          String
+  seconds      Int
+  syncedAt     DateTime @default(now()) @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([day])
+  @@index([hackatimeUid])
+}
+
+enum CreditTransactionType {
+  EARNED
+  SPENT
+  ADJUSTED
+  REFUNDED
+}
+
+model CreditTransaction {
+  id           String                @id @default(cuid())
+  userId       String
+  amount       Int
+  type         CreditTransactionType
+  submissionId String?
+  shopOrderId  String?
+  description  String?
+  createdAt    DateTime              @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  shopOrder  ShopOrder?  @relation(fields: [shopOrderId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([submissionId])
+  @@index([shopOrderId])
+}
+
+model ShopItem {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  imageUrl    String?
+  price       Int
+  category    String?
+  stock       Int?
+  maxPerUser  Int         @default(-1)
+  isActive    Boolean     @default(true)
+  isPinned    Boolean     @default(false)
+  grantAmountCents Int?
+  costCents        Int?
+  sourcingUrl      String?
+  sourcingNotes    String?
+  separateQueue    Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  shopOrders  ShopOrder[]
+  regionPrices ShopItemRegionPrice[]
+}
+
+model ShopItemRegionPrice {
+  id         String   @id @default(cuid())
+  shopItemId String
+  shopItem   ShopItem @relation(fields: [shopItemId], references: [id], onDelete: Cascade)
+  region     String
+  price      Int?
+  hidden     Boolean  @default(false)
+  costCents  Int?
+
+  @@unique([shopItemId, region])
+}
+
+enum ShopOrderStatus {
+  PENDING
+  FULFILLED
+  CANCELLED
+}
+
+enum ShopFulfillmentMethod {
+  SHIPPED
+  GRANT
+}
+
+model ShopOrder {
+  id              String          @id @default(cuid())
+  userId          String
+  itemId          String
+  quantity        Int             @default(1)
+  creditsSpent    Int
+  status          ShopOrderStatus @default(PENDING)
+  note            String?
+  fulfillmentNote String?
+  fulfilledAt     DateTime?
+  fulfillmentMethod ShopFulfillmentMethod?
+  actualCostCents Int?
+  fallbackGrantCents Int?
+  fallbackGrantReason String?
+  region          String?
+  unitCostCents   Int?
+  fulfilledById   String?
+  cancelledAt     DateTime?
+  cancelledById   String?
+  batchId         String?
+  visitorId       String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  user               User                @relation("ShopOrders", fields: [userId], references: [id], onDelete: Cascade)
+  item               ShopItem            @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  fulfilledBy        User?               @relation("FulfilledShopOrders", fields: [fulfilledById], references: [id], onDelete: SetNull)
+  cancelledBy        User?               @relation("CancelledShopOrders", fields: [cancelledById], references: [id], onDelete: SetNull)
+  creditTransactions CreditTransaction[]
+  batch              OrderBatch?         @relation(fields: [batchId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([userId])
+  @@index([itemId])
+  @@index([status])
+  @@index([batchId])
+  @@index([visitorId])
+}
+
+model OrderBatch {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime
+
+  shopOrders     ShopOrder[]
+  passportOrders OrderBatchPassport[]
+
+  @@map("OrderBatch")
+}
+
+model OrderBatchPassport {
+  batchId String
+  orderId String
+
+  batch OrderBatch @relation(fields: [batchId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([batchId, orderId])
+  @@index([orderId])
+  @@map("OrderBatchPassport")
+}
+
+model AriWebhookDelivery {
+  deliveryId String   @id
+  receivedAt DateTime @default(now())
+}
+
+model WaitlistSignup {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model SlackOutreach {
+  id            String              @id @default(cuid())
+  userId        String              @unique
+  runId         String?
+  clientMsgId   String              @unique @default(uuid())
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
+  errorCode     String?
+  messageTs     String?
+  channelId     String?
+  createdAt     DateTime            @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+
+  user User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  run  SlackOutreachRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([runId, status])
+  @@index([status, createdAt])
+}
+
+model SlackChannelInvite {
+  id            String              @id @default(cuid())
+  userId        String
+  channelId     String              @default("")
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
+  errorCode     String?
+  createdAt     DateTime            @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channelId])
+  @@index([status, createdAt])
+}
+
+model SlackChannelInviteIgnore {
+  id        String   @id @default(cuid())
+  slackId   String   @unique
+  createdAt DateTime @default(now())
+}
+
+model SlackChannelLeave {
+  id        String   @id @default(cuid())
+  slackId   String
+  channelId String
+  createdAt DateTime @default(now())
+
+  @@unique([slackId, channelId])
+}
+
+model SlackAiEvent {
+  id        String   @id
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model SlackOutreachRun {
+  id                String                 @id @default(cuid())
+  startedByUserId   String
+  status            SlackOutreachRunStatus @default(RUNNING)
+  cancelRequestedAt DateTime?
+  createdAt         DateTime               @default(now())
+  finishedAt        DateTime?
+
+  outreaches SlackOutreach[]
+
+  @@index([createdAt])
+}
+
+model SlackCampaign {
+  id                String                 @id @default(cuid())
+  name              String
+  message           String
+  blocks            Json?
+  segment           SlackCampaignSegment   @default(ALL)
+  segments          SlackCampaignSegment[] @default([ALL])
+  status            SlackCampaignStatus    @default(DRAFT)
+  cancelRequestedAt DateTime?
+  createdById       String
+  createdAt         DateTime               @default(now())
+  startedAt         DateTime?
+  finishedAt        DateTime?
+
+  createdBy  User                    @relation("SlackCampaignsCreated", fields: [createdById], references: [id])
+  deliveries SlackCampaignDelivery[]
+
+  @@index([status, createdAt])
+}
+
+model SlackCampaignDelivery {
+  id            String              @id @default(cuid())
+  campaignId    String
+  userId        String
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
+  errorCode     String?
+  messageTs     String?
+  channelId     String?
+  skipReason    String?
+  createdAt     DateTime            @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+
+  campaign SlackCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, userId])
+  @@index([campaignId, status])
+  @@index([status, createdAt])
+}
+
+model SlackDirectDm {
+  id            String              @id @default(cuid())
+  userId        String?
+  slackId       String
+  message       String
+  blocks        Json?
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
+  errorCode     String?
+  channelId     String?
+  messageTs     String?
+  skipReason    String?
+  createdById   String?
+  createdAt     DateTime            @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([slackId, createdAt])
+}
+
+model SlackChannelPost {
+  id            String              @id @default(cuid())
+  channelId     String
+  message       String
+  blocks        Json?
+  status        SlackOutreachStatus @default(QUEUED)
+  attempts      Int                 @default(0)
+  errorCode     String?
+  messageTs     String?
+  skipReason    String?
+  createdById   String?
+  createdAt     DateTime            @default(now())
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+
+  @@index([status, createdAt])
+  @@index([channelId, createdAt])
+}
+
+model StreakCelebration {
+  id        String              @id @default(cuid())
+  userId    String
+  day       String
+  streak    Int
+  status    SlackOutreachStatus @default(QUEUED)
+  channelId String?
+  messageTs String?
+  errorCode String?
+  sentAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([day])
+}
+
+model StreakFreeze {
+  id        String              @id @default(cuid())
+  userId    String
+  day       String
+  type      String        @default("purchased") // "free" | "purchased"
+  isAutoApplied Boolean       @default(false)
+  stampsCost  Int           @default(0) // 0 for free, 3 for purchased
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([day])
+}
+
+model UserStamps {
+  id        String              @id @default(cuid())
+  userId    String      @unique
+  balance   Int           @default(0) // stamp balance
+  updatedAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model StreakReminder {
+  id        String              @id @default(cuid())
+  userId    String
+  day       String
+  status    SlackOutreachStatus @default(QUEUED)
+  messageTs String?
+  errorCode String?
+  sentAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@index([day])
+}
+
+model StreakLeaderboardPost {
+  id        String   @id @default(cuid())
+  day       String
+  channelId String
+  messageTs String?
+  sentAt    DateTime @default(now())
+
+  @@unique([day])
+}
+
+enum BudgetEntrySource {
+  HCB
+  MANUAL
+}
+
+enum BudgetCategory {
+  INCOME
+  FULFILLMENT
+  EXTERNAL
+  FINE
+  TRANSFER
+  OTHER
+}
+
+model BudgetEntry {
+  id               String            @id @default(cuid())
+  source           BudgetEntrySource
+  hcbTransactionId String?           @unique
+  amountCents      Int
+  memo             String
+  category         BudgetCategory    @default(OTHER)
+  categoryLocked   Boolean           @default(false)
+  occurredOn       DateTime          @db.Date
+  pending          Boolean           @default(false)
+  receiptMissing   Boolean           @default(false)
+  hcbUrl           String?
+  note             String?
+  createdById      String?
+  excludedAt       DateTime?
+  excludedById     String?
+  excludeReason    String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([occurredOn])
+  @@index([category])
+}
+
+model BudgetOrderExclusion {
+  shopOrderId  String   @id
+  reason       String?
+  excludedById String
+  createdAt    DateTime @default(now())
+}
+
+model BudgetSyncState {
+  id                  String    @id @default("default")
+  hcbSyncedAt         DateTime?
+  hcbBalanceCents     Int?
+  hcbTotalRaisedCents Int?
+  hcbError            String?
+  airtableHours       Float?
+  airtableRecords     Int?
+  airtableSyncedAt    DateTime?
+  airtableError       String?
+  updatedAt           DateTime  @updatedAt
+}
+
+model BudgetReminderPost {
+  day      String   @id
+  postedAt DateTime @default(now())
+}
+
+model PageView {
+  id        String   @id @default(cuid())
+  visitorId String
+  userId    String?
+  path      String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([visitorId])
+  @@index([path])
+}
+
+model AppSetting {
+  id               String   @id @default("default")
+  zineBonusEnabled Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+}

@@ -1,0 +1,83 @@
+export const STREAK_DAY_SECONDS = 3600;
+
+export function dayKeyUTC(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export function recentDayKeys(now: Date, n: number): string[] {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(now);
+    d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() - i);
+    return dayKeyUTC(d);
+  });
+}
+
+function shiftDayKey(dayKey: string, byDays: number): string {
+  const d = new Date(`${dayKey}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + byDays);
+  return dayKeyUTC(d);
+}
+
+export function qualifyingDays(
+  secondsByDay: ReadonlyMap<string, number>,
+  threshold: number = STREAK_DAY_SECONDS,
+): Set<string> {
+  const out = new Set<string>();
+  for (const [day, seconds] of secondsByDay) {
+    if (Number.isFinite(seconds) && seconds >= threshold) out.add(day);
+  }
+  return out;
+}
+
+export function currentStreak(
+  qualifying: ReadonlySet<string>,
+  todayKey: string,
+  frozenDays?: ReadonlySet<string>,
+): number {
+  let cursor = qualifying.has(todayKey) ? todayKey : shiftDayKey(todayKey, -1);
+  let streak = 0;
+  while (qualifying.has(cursor) || frozenDays?.has(cursor)) {
+    // a frozen day keeps the run alive without adding to it
+    if (!frozenDays?.has(cursor)) streak++;
+    cursor = shiftDayKey(cursor, -1);
+  }
+  return streak;
+}
+
+export function longestStreak(qualifying: ReadonlySet<string>): number {
+  const days = [...qualifying].sort();
+  let best = 0;
+  let run = 0;
+  let prev: string | null = null;
+  for (const day of days) {
+    run = prev !== null && shiftDayKey(prev, 1) === day ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = day;
+  }
+  return best;
+}
+
+export type StreakSummary = {
+  current: number;
+  longest: number;
+  totalDays: number;
+  totalSeconds: number;
+};
+
+export function summariseStreak(
+  secondsByDay: ReadonlyMap<string, number>,
+  todayKey: string,
+  threshold: number = STREAK_DAY_SECONDS,
+  frozenDays?: ReadonlySet<string>,
+): StreakSummary {
+  const qualifying = qualifyingDays(secondsByDay, threshold);
+  let totalSeconds = 0;
+  for (const day of qualifying) totalSeconds += secondsByDay.get(day) ?? 0;
+  return {
+    current: currentStreak(qualifying, todayKey, frozenDays),
+    longest: longestStreak(qualifying),
+    totalDays: qualifying.size,
+    totalSeconds,
+  };
+}

@@ -1,0 +1,101 @@
+
+
+.mi-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mi-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--govuk-grey-2);
+}
+
+.mi-row:last-child {
+  border-bottom: 1px solid var(--govuk-grey-2);
+}
+
+.mi-project {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--govuk-grey-4);
+  overflow-wrap: anywhere;
+}
+
+.mi-label {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--govuk-black);
+}
+
+.mi-summary {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--govuk-black);
+}
+
+.mi-feedback {
+  margin: 4px 0 0;
+  padding: 12px;
+  border-left: 3px solid var(--govuk-grey-4);
+  background: var(--govuk-white);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--govuk-black);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mi-detail {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--govuk-grey-4);
+  overflow-wrap: anywhere;
+}
+
+.mi-next {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--govuk-black);
+}
+
+.mi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.mi-button {
+  min-height: 44px;
+  border-radius: 4px;
+}
+
+.mi-button:focus-visible {
+  outline: 3px solid var(--govuk-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--govuk-black);
+}
+
+.mi-noaction {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--govuk-grey-4);
+}
+
+.mi-empty {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--govuk-black);
+}

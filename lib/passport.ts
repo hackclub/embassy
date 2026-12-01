@@ -1,0 +1,53 @@
+import { prisma } from "@/lib/prisma";
+import { redis } from "@/lib/redis";
+import { getLinkedAccount, fetchTrackedTime } from "@/lib/hackatime";
+
+export const PASSPORT_REQUIRED_HOURS = 7;
+
+const CACHE_TTL_SECONDS = 120;
+
+export async function getPassportHours(
+  userId: string,
+): Promise<{ linked: boolean; hours: number | null }> {
+  const cacheKey = `hackatime:passport:${userId}`;
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached !== null) {
+      const n = Number(cached);
+      if (Number.isFinite(n)) return { linked: true, hours: n };
+    }
+  } catch {
+  }
+
+  const linked = await getLinkedAccount(userId);
+  if (!linked) return { linked: false, hours: null };
+
+  const rows = await prisma.project.findMany({
+    where: { userId },
+    select: { hackatimeProjects: true },
+  });
+  const names = [
+    ...new Set(rows.flatMap((r) => r.hackatimeProjects.map((n) => n.trim())).filter(Boolean)),
+  ];
+
+  if (names.length === 0) {
+    try {
+      await redis.set(cacheKey, "0", "EX", CACHE_TTL_SECONDS);
+    } catch {
+    }
+    return { linked: true, hours: 0 };
+  }
+
+  const totals = await fetchTrackedTime(linked.accessToken, names);
+  if (!totals) return { linked: true, hours: null };
+
+  let seconds = 0;
+  for (const name of names) seconds += totals.get(name) ?? 0;
+  const hours = Math.floor((seconds / 3600) * 100) / 100;
+
+  try {
+    await redis.set(cacheKey, String(hours), "EX", CACHE_TTL_SECONDS);
+  } catch {
+  }
+  return { linked: true, hours };
+}

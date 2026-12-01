@@ -1,0 +1,203 @@
+import { prisma } from "@/lib/prisma";
+import { auditLog } from "@/lib/audit";
+import { isSuperadminEmail } from "@/lib/superadmins";
+import { lockSubmissionUser } from "@/lib/submission-accounting";
+import { adjustCredits } from "@/lib/services/credits.service";
+import logger from "@/lib/logger";
+
+export class BanError extends Error {}
+
+export interface BanActor {
+  id: string;
+}
+
+export interface BanSummary {
+  creditsRevoked: number;
+  shopOrdersCancelled: number;
+  passportOrdersCancelled: number;
+  projectsFlagged: number;
+  submissionsToWithdraw: string[];
+}
+
+const finalOrderStates = ["DELIVERED", "CANCELLED", "ERROR"] as const;
+
+function projectFlagReason(reason: string): string {
+  return `Account banned: ${reason}`;
+}
+
+export async function banUser(input: {
+  actor: BanActor;
+  targetId: string;
+  reason: string;
+}): Promise<BanSummary> {
+  const { actor, targetId } = input;
+  const reason = input.reason.trim();
+  if (!reason) throw new BanError("Give a reason for the ban.");
+  if (actor.id === targetId) throw new BanError("You cannot ban yourself.");
+
+  const summary = await prisma.$transaction(async (transaction) => {
+    await lockSubmissionUser(transaction, targetId);
+    const target = await transaction.user.findUnique({
+      where: { id: targetId },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        bannedAt: true,
+        creditsBalance: true,
+      },
+    });
+    if (!target) throw new BanError("That user no longer exists.");
+    if (target.bannedAt) throw new BanError("That user is already banned.");
+    if (target.role === "SUPERADMIN" || isSuperadminEmail(target.email)) {
+      throw new BanError("Superadmins cannot be banned. Change their role first.");
+    }
+
+    const now = new Date();
+    await transaction.user.update({
+      where: { id: targetId },
+      data: { bannedAt: now, bannedReason: reason, bannedById: actor.id },
+    });
+
+    const creditsRevoked = target.creditsBalance;
+    if (creditsRevoked > 0) {
+      await adjustCredits(
+        targetId,
+        -creditsRevoked,
+        projectFlagReason(reason),
+        transaction,
+      );
+    }
+
+    // no refund: the balance is zeroed above, so cancelled orders stay unpaid
+    const pendingShopOrders = await transaction.shopOrder.findMany({
+      where: { userId: targetId, status: "PENDING" },
+      select: { id: true, itemId: true, quantity: true },
+    });
+    for (const order of pendingShopOrders) {
+      await transaction.shopOrder.update({
+        where: { id: order.id },
+        data: {
+          status: "CANCELLED",
+          cancelledAt: now,
+          cancelledById: actor.id,
+          fulfillmentNote: "Cancelled: account banned.",
+        },
+      });
+      await transaction.shopItem.updateMany({
+        where: { id: order.itemId, stock: { not: null } },
+        data: { stock: { increment: order.quantity } },
+      });
+    }
+
+    const passportOrders = await transaction.passportOrder.updateMany({
+      where: {
+        currentState: { notIn: [...finalOrderStates] },
+        OR: [
+          { createdByUserId: targetId },
+          { recipientUserId: targetId },
+          { shopOrderId: { in: pendingShopOrders.map((order) => order.id) } },
+        ],
+      },
+      data: { currentState: "CANCELLED", note: "Cancelled: account banned." },
+    });
+
+    const flagged = await transaction.project.updateMany({
+      where: { userId: targetId, flaggedAt: null },
+      data: {
+        flaggedAt: now,
+        flaggedReason: projectFlagReason(reason),
+        flaggedById: actor.id,
+      },
+    });
+
+    // tokens: the jwt callback rejects the browser session, these cover API access
+    await transaction.mcpToken.updateMany({
+      where: { userId: targetId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    await transaction.mcpOAuthRefreshToken.updateMany({
+      where: { userId: targetId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    await transaction.session.deleteMany({ where: { userId: targetId } });
+
+    const forwarded = await transaction.submission.findMany({
+      where: { userId: targetId, ariSubmissionId: { not: null } },
+      select: { id: true },
+    });
+
+    const result: BanSummary = {
+      creditsRevoked,
+      shopOrdersCancelled: pendingShopOrders.length,
+      passportOrdersCancelled: passportOrders.count,
+      projectsFlagged: flagged.count,
+      submissionsToWithdraw: forwarded.map((submission) => submission.id),
+    };
+
+    await auditLog(
+      {
+        entityType: "User",
+        entityId: targetId,
+        action: "USER_BANNED",
+        actor: actor.id,
+        actorType: "ADMIN",
+        afterValue: {
+          reason,
+          creditsRevoked: result.creditsRevoked,
+          shopOrdersCancelled: result.shopOrdersCancelled,
+          passportOrdersCancelled: result.passportOrdersCancelled,
+          projectsFlagged: result.projectsFlagged,
+        },
+        description: `Banned user: ${reason}`,
+      },
+      transaction,
+    );
+
+    return result;
+  });
+
+  await withdrawFromAri(summary.submissionsToWithdraw);
+  return summary;
+}
+
+async function withdrawFromAri(submissionIds: string[]): Promise<void> {
+  if (submissionIds.length === 0) return;
+  const { withdrawSubmissionFromAri } = await import("@/lib/ari");
+  for (const submissionId of submissionIds) {
+    try {
+      await withdrawSubmissionFromAri(submissionId);
+    } catch (err) {
+      logger.warn(
+        { submissionId, err: err instanceof Error ? err.message : String(err) },
+        "ban_ari_withdraw_failed",
+      );
+    }
+  }
+}
+
+// lifts access only; revoked credits, cancelled orders and project flags stay for manual review
+export async function unbanUser(input: {
+  actor: BanActor;
+  targetId: string;
+}): Promise<void> {
+  const target = await prisma.user.findUnique({
+    where: { id: input.targetId },
+    select: { bannedAt: true },
+  });
+  if (!target) throw new BanError("That user no longer exists.");
+  if (!target.bannedAt) throw new BanError("That user is not banned.");
+
+  await prisma.user.update({
+    where: { id: input.targetId },
+    data: { bannedAt: null, bannedReason: null, bannedById: null },
+  });
+  await auditLog({
+    entityType: "User",
+    entityId: input.targetId,
+    action: "USER_UNBANNED",
+    actor: input.actor.id,
+    actorType: "ADMIN",
+    description: "Lifted ban. Credits, orders and project flags were not restored.",
+  });
+}

@@ -1,0 +1,397 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowRightIcon,
+  BanIcon,
+  MegaphoneIcon,
+  RotateCcwIcon,
+  SendIcon,
+  UserCheckIcon,
+} from "lucide-react";
+import PageHeader from "@/components/console/page-header";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  cancelSlackOutreachAction,
+  queueSlackOutreachAction,
+  requeueSlackOutreachAction,
+  resendToMeAction,
+  runSlackOutreachBatchAction,
+} from "@/app/actions/slack-outreach";
+import type { AudienceFunnel } from "@/lib/services/slack-campaign.service";
+import type {
+  ChannelInviteStats,
+  InviteIgnore,
+} from "@/lib/services/slack-channel-invite.service";
+import AudienceFunnelCard from "./AudienceFunnelCard";
+import CampaignsCard, { type SegmentView } from "./CampaignsCard";
+import ChannelInvitesCard from "./ChannelInvitesCard";
+import SendMessageCard, {
+  type ChannelPostView,
+  type DirectDmView,
+} from "./SendMessageCard";
+
+type Counts = {
+  eligible: number;
+  retryable: number;
+  allowed: number;
+  denied: number;
+  queued: number;
+  sent: number;
+  failed: number;
+  unreachable: number;
+  skipped: number;
+};
+
+type Props = {
+  enabled: boolean;
+  allowlistState: "restricted" | "noneAllowed" | "open";
+  allowlistCount: number;
+  counts: Counts;
+  segments: SegmentView[];
+  campaignsActive: number;
+  funnel: AudienceFunnel | null;
+  channelInvites: {
+    enabled: boolean;
+    channelId: string;
+    stats: ChannelInviteStats;
+    ignores: InviteIgnore[];
+  };
+  defaultChannelId: string;
+  directDms: DirectDmView[];
+  channelPosts: ChannelPostView[];
+  previewText: string;
+  latestRun: { status: string; createdAtLabel: string } | null;
+};
+
+type Mode = "idle" | "queue" | "requeue" | "resend" | "send";
+
+export default function SlackHubClient({
+  enabled,
+  allowlistState,
+  allowlistCount,
+  counts,
+  segments,
+  campaignsActive,
+  funnel,
+  channelInvites,
+  defaultChannelId,
+  directDms,
+  channelPosts,
+  previewText,
+  latestRun,
+}: Props) {
+  const router = useRouter();
+  const stopped = useRef(false);
+  const [mode, setMode] = useState<Mode>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const busy = mode !== "idle";
+
+  useEffect(() => {
+    return () => {
+      stopped.current = true;
+    };
+  }, []);
+
+  async function queue() {
+    setMode("queue");
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await queueSlackOutreachAction();
+      if (result.error) setError(result.error);
+      else
+        setMessage(
+          `Queued ${result.queued ?? 0}. ${result.skipped ?? 0} were already queued or ineligible.`,
+        );
+      router.refresh();
+    } catch {
+      setError("The queue request failed. Try again.");
+    } finally {
+      setMode("idle");
+    }
+  }
+
+  async function sendNow() {
+    if (busy) return;
+    setMode("send");
+    setError(null);
+    setMessage(null);
+    stopped.current = false;
+    try {
+      const result = await runSlackOutreachBatchAction({ resume: true });
+      if (stopped.current) return;
+      if (result.error) setError(result.error);
+      else if (result.stopped) setMessage("Stopped. Resume any time.");
+      else if ((result.sent ?? 0) === 0 && (result.remaining ?? 0) > 0)
+        setMessage(
+          `Claimed nothing; ${result.remaining} still queued. If attempts are exhausted, use Retry.`,
+        );
+      else
+        setMessage(
+          `Sent ${result.sent ?? 0} now. ${result.remaining ?? 0} left — the server continues on its own.`,
+        );
+      router.refresh();
+    } catch {
+      setError("The send request failed. Try again.");
+    } finally {
+      setMode("idle");
+    }
+  }
+
+  async function resendToMe() {
+    setMode("resend");
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await resendToMeAction();
+      if (result.error) setError(result.error);
+      else
+        setMessage(
+          result.sent ? "Sent one DM to your Slack account." : "Nothing was sent; check the counts.",
+        );
+      router.refresh();
+    } catch {
+      setError("The resend request failed. Try again.");
+    } finally {
+      setMode("idle");
+    }
+  }
+
+  async function requeue() {
+    setMode("requeue");
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await requeueSlackOutreachAction();
+      if (result.error) setError(result.error);
+      else setMessage(`Requeued ${result.requeued ?? 0}.`);
+      router.refresh();
+    } catch {
+      setError("The retry request failed. Try again.");
+    } finally {
+      setMode("idle");
+    }
+  }
+
+  async function stop() {
+    stopped.current = true;
+    setError(null);
+    try {
+      const result = await cancelSlackOutreachAction();
+      if ("error" in result) setError(result.error);
+      else setMessage("Stopped. Resume any time.");
+      router.refresh();
+    } catch {
+      setError("The stop request failed. Try again.");
+    }
+  }
+
+  const allowlistCopy =
+    allowlistState === "restricted"
+      ? {
+          title: "Allowlist restricts sends",
+          description: `Only ${allowlistCount} allowlisted Slack account${
+            allowlistCount === 1 ? "" : "s"
+          } receive DMs. Everyone else is skipped.`,
+        }
+      : allowlistState === "noneAllowed"
+        ? {
+            title: "No one can receive DMs",
+            description:
+              "SLACK_OUTREACH_ALLOWED_SLACK_IDS is empty, and this environment only messages allowlisted IDs. Every row will be skipped.",
+          }
+        : {
+            title: "Allowlist off",
+            description: "Every eligible user can receive a DM.",
+          };
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title="Slack DMs"
+        description="The welcome DM, plus personalized campaigns. The server sends on a 15-minute cron — closing this tab never stops a send. Opt-outs are final, except review results."
+      />
+
+      {!enabled ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Off</CardTitle>
+            <CardDescription>
+              Set FEATURE_SLACK_OUTREACH=true, SLACK_BOT_TOKEN,
+              SLACK_SIGNING_SECRET and SLACK_UPDATES_CHANNEL_ID to enable.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                  <UserCheckIcon className="size-4" />
+                  Welcome DM
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-hc text-3xl">{counts.sent}</span>
+                  <span className="text-sm text-muted-foreground">sent</span>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {counts.queued} waiting · {counts.failed} failed ·{" "}
+                  {counts.unreachable} unreachable
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                  <UserCheckIcon className="size-4" />
+                  Consent
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-hc text-3xl">{counts.eligible}</span>
+                  <span className="text-sm text-muted-foreground">can be messaged</span>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {counts.denied} opted out · never DM them
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                  <MegaphoneIcon className="size-4" />
+                  Campaigns
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-hc text-3xl">{campaignsActive}</span>
+                  <span className="text-sm text-muted-foreground">sending now</span>
+                </div>
+                <Button
+                  variant="link"
+                  className="mt-1 h-auto p-0 text-sm"
+                  render={<Link href="/admin/slack/campaigns" />}
+                >
+                  Open the campaign dashboard
+                  <ArrowRightIcon className="size-4" />
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          <AudienceFunnelCard funnel={funnel} />
+
+          <ChannelInvitesCard {...channelInvites} />
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Welcome DM</CardTitle>
+                <CardDescription>
+                  {allowlistCopy.title}: {allowlistCopy.description}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                  <Row label="Queued" value={counts.queued} />
+                  <Row label="Sent" value={counts.sent} />
+                  <Row label="Failed" value={counts.failed} />
+                  <Row label="Unreachable" value={counts.unreachable} />
+                  <Row label="Skipped" value={counts.skipped} />
+                  <Row label="Opted out" value={counts.denied} />
+                </div>
+                <Separator />
+                {latestRun && (
+                  <p className="text-xs text-muted-foreground">
+                    Last run: {latestRun.status.toLowerCase()} ·{" "}
+                    {latestRun.createdAtLabel}
+                  </p>
+                )}
+                {error && (
+                  <p role="alert" className="text-destructive text-sm">
+                    {error}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={queue} disabled={busy}>
+                    {mode === "queue" ? "Queueing…" : "Sync sign-ups"}
+                  </Button>
+                  {counts.retryable > 0 && (
+                    <Button onClick={requeue} disabled={busy} variant="outline">
+                      <RotateCcwIcon className="size-4" />
+                      {mode === "requeue"
+                        ? "Retrying…"
+                        : `Retry failed or stalled (${counts.retryable})`}
+                    </Button>
+                  )}
+                  <Button onClick={resendToMe} disabled={busy} variant="outline">
+                    {mode === "resend" ? "Sending…" : "Resend to me"}
+                  </Button>
+                  <Button onClick={sendNow} disabled={busy} variant="secondary">
+                    <SendIcon className="size-4" />
+                    {mode === "send" ? "Sending…" : `Send now (${counts.queued})`}
+                  </Button>
+                  <Button
+                    onClick={stop}
+                    disabled={mode !== "send"}
+                    variant="outline"
+                    className="text-destructive"
+                  >
+                    <BanIcon className="size-4" />
+                    Stop
+                  </Button>
+                </div>
+                <p role="status" aria-live="polite" className="min-h-5 text-sm">
+                  {message}
+                </p>
+                <div className="rounded-lg border bg-muted/30 p-3">
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Preview
+                  </p>
+                  <p className="whitespace-pre-line text-sm">{previewText}</p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <CampaignsCard segments={segments} />
+          </div>
+
+          <SendMessageCard
+            defaultChannelId={defaultChannelId}
+            directDms={directDms}
+            channelPosts={channelPosts}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span>{label}</span>
+      <span className="font-mono">{value}</span>
+    </div>
+  );
+}

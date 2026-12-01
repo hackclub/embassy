@@ -1,0 +1,60 @@
+import {
+  readImageBody,
+  isUploadPrefix,
+  type UploadPrefix,
+} from "./image-upload";
+import { getBaseUrl } from "./hackatime";
+import { isSameOrigin } from "./same-origin";
+
+type Quota = { allowed: boolean; degraded?: boolean; resetTime?: number };
+export type UploadDependencies = {
+  getUser(): Promise<{ id: string } | null>;
+  isEnabled(): boolean;
+  checkIp(request: Request): Promise<Quota>;
+  checkUser(userId: string): Promise<Quota>;
+  store(input: { userId: string; prefix: UploadPrefix; body: Buffer }): Promise<string>;
+};
+
+function error(message: string, status: number) {
+  return Response.json({ error: message }, { status });
+}
+function quotaResponse(quota: Quota): Response | null {
+  if (quota.degraded) return error("Image uploads are temporarily unavailable.", 503);
+  if (quota.allowed) return null;
+  return Response.json({ error: "Upload limit reached. Try again later." }, {
+    status: 429,
+    headers: { "Retry-After": String(Math.max(1, Math.ceil(((quota.resetTime ?? Date.now() + 60_000) - Date.now()) / 1000))) },
+  });
+}
+
+export async function handleImageUpload(request: Request, deps: UploadDependencies): Promise<Response> {
+  if (!isSameOrigin(request, getBaseUrl())) {
+    return error("Cross-origin uploads are not allowed.", 403);
+  }
+  const user = await deps.getUser();
+  if (!user) return error("Unauthorized", 401);
+  if (!deps.isEnabled()) return error("Image uploads are not configured.", 503);
+  const prefix = request.headers.get("x-upload-prefix");
+  if (request.headers.get("content-type") !== "application/octet-stream" || !isUploadPrefix(prefix)) {
+    return error("Invalid upload request.", 400);
+  }
+  try {
+    const ipDenied = quotaResponse(await deps.checkIp(request));
+    if (ipDenied) return ipDenied;
+    const userDenied = quotaResponse(await deps.checkUser(user.id));
+    if (userDenied) return userDenied;
+  } catch {
+    return error("Image uploads are temporarily unavailable.", 503);
+  }
+  try {
+    const body = await readImageBody(request);
+    const publicUrl = await deps.store({ userId: user.id, prefix, body });
+    return Response.json({ publicUrl });
+  } catch (cause) {
+    const code = cause instanceof Error ? cause.message : "";
+    if (code === "IMAGE_TOO_LARGE") return error("Image is too large (maximum 5 MB).", 413);
+    if (code === "INVALID_IMAGE") return error("Use a valid PNG, JPEG, WebP, GIF or AVIF image of at most 20 megapixels.", 400);
+    if (code === "UPLOAD_TIMEOUT") return error("Upload timed out. Try again.", 408);
+    return error("Upload failed. Try again.", 500);
+  }
+}

@@ -1,0 +1,22 @@
+-- The reviewer's own justification, as Ari sends it on the review event.
+--
+-- `AriReviewJustification.technical_features` is what the Unified base's
+-- `Justification - Specific Technical Features` column is for. The base's
+-- automation concatenates that column unguarded, so an empty one arrives at
+-- Unified as a dangling `[SPECIFIC TECHNICAL FEATURES]` heading under the
+-- Hackatime lines. We generated our own text for that column before, from data
+-- that is not a reviewer's words, which is what the other four comparable
+-- programs all avoid.
+--
+-- `hackatime_projects` is the reviewer's own reading of which Hackatime
+-- projects back the award. The base's field description asks for one date range
+-- per project and we only ever recorded a single start date, so the reviewer's
+-- string is preferred over ours in lib/unified.ts. Its exact format is not
+-- documented anywhere we can read; it is stored verbatim.
+--
+-- Both nullable on purpose. Deliveries that arrive without a justification, and
+-- every row approved before this migration, leave them null. lib/unified.ts
+-- refuses to push in that case rather than inventing prose, which means Ari has
+-- to be sending these for the handoff to work at all.
+ALTER TABLE "Submission" ADD COLUMN "ariTechnicalFeatures" TEXT;
+ALTER TABLE "Submission" ADD COLUMN "ariHackatimeProjects" TEXT;

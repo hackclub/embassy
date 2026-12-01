@@ -1,0 +1,43 @@
+name: Slack Outreach Drain
+
+# Sends queued consent DMs and campaign deliveries as a server-side job, so
+# sending never depends on an admin's browser being open.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slack-outreach-drain
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Generate Prisma client
+        run: bunx prisma generate
+        env:
+          DATABASE_URL: "postgresql://placeholder:5432/placeholder"
+
+      - name: Drain Slack outreach
+        run: bun run slack:drain
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          FEATURE_SLACK_OUTREACH: "true"
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_UPDATES_CHANNEL_ID: ${{ secrets.SLACK_UPDATES_CHANNEL_ID }}
+          SLACK_CHANNEL_INVITE_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_INVITE_CHANNEL_ID }}
+          SLACK_OUTREACH_ALLOWED_SLACK_IDS: ${{ vars.SLACK_OUTREACH_ALLOWED_SLACK_IDS }}

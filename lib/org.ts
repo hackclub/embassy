@@ -1,0 +1,231 @@
+import { auth } from "@/auth";
+import { cache } from "react";
+import { prisma } from "@/lib/prisma";
+import type { Role, OrgRole } from "../generated/prisma/client";
+import { auditLog } from "./audit";
+import { isAuthBypassEnabled, bypassRole, isBypassUser, BYPASS_USER } from "./bypass";
+import { setSentryUserContext, captureAPIError } from "./sentry";
+import logger from "./logger";
+import { isSuperadminEmail } from "./superadmins";
+import { hash, verify } from "@node-rs/argon2";
+
+export type { Role, OrgRole };
+
+export const ROLE_RANK: Record<Role, number> = {
+  PARTICIPANT: 0,
+  ORGANIZER: 1,
+  ADMIN: 2,
+  SUPERADMIN: 3,
+};
+
+declare const piiAccessBrand: unique symbol;
+
+export type PIIAccess = boolean & { readonly [piiAccessBrand]: true };
+
+export function hasPIIAccess(role: Role): PIIAccess {
+  return hasRole(role, "SUPERADMIN") as PIIAccess;
+}
+
+declare const piiValueBrand: unique symbol;
+
+export type PIIValue = string & { readonly [piiValueBrand]: true };
+
+export function piiValueFor(
+  role: Role,
+  value: string | null | undefined,
+): PIIValue | null {
+  if (!hasPIIAccess(role)) return null;
+  return value == null ? null : (value as PIIValue);
+}
+
+export async function orgScopeForActor(actor: {
+  id: string;
+  role: Role;
+}): Promise<string[] | null> {
+  if (hasRole(actor.role, "SUPERADMIN") || isBypassUser(actor.id)) return null;
+  const memberships = await prisma.orgMember.findMany({
+    where: { userId: actor.id },
+    select: { orgId: true },
+  });
+  return memberships.map((m) => m.orgId);
+}
+
+export function orgScopeWhere(
+  scope: string[] | null,
+  column = "orgId",
+): Record<string, unknown> {
+  if (scope === null) return {};
+  return { [column]: { in: scope } };
+}
+
+export const REDACTED = "withheld";
+
+export function redactForRole(
+  value: PIIValue | string | null | undefined,
+  canView: PIIAccess,
+): string | null {
+  if (canView) return value ?? null;
+  return value === null || value === undefined ? null : REDACTED;
+}
+
+export const ROLE_LABEL: Record<Role, string> = {
+  PARTICIPANT: "Participant",
+  ORGANIZER: "Organizer",
+  ADMIN: "Admin",
+  SUPERADMIN: "Superadmin",
+};
+
+export function hasRole(role: Role, minRole: Role): boolean {
+  return ROLE_RANK[role] >= ROLE_RANK[minRole];
+}
+
+export { isSuperadminEmail, superadminEmailList } from "./superadmins";
+
+function isLocalDeployment(): boolean {
+  const configured = (process.env.AUTH_URL ?? "").trim();
+  if (!configured) return false;
+  try {
+    const hostname = new URL(configured).hostname.toLowerCase();
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "0.0.0.0"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function getCurrentUserImpl() {
+  let session;
+  try {
+    session = await auth();
+  } catch (err) {
+    logger.error(
+      { err: err instanceof Error ? err.message : String(err) },
+      "auth_session_resolution_failed",
+    );
+    try {
+      captureAPIError(err instanceof Error ? err : new Error(String(err)), {
+        endpoint: "auth/session",
+        method: "SESSION",
+      });
+    } catch {
+    }
+    session = null;
+  }
+  if (session?.user?.id) return session.user;
+
+  if (isAuthBypassEnabled() && isLocalDeployment()) {
+    return { ...BYPASS_USER, role: bypassRole() };
+  }
+
+  return null;
+}
+
+export const getCurrentUser = cache(getCurrentUserImpl);
+
+const superadminEscalationAudited = new Set<string>();
+
+async function getCurrentUserWithRoleImpl(): Promise<
+  (NonNullable<Awaited<ReturnType<typeof getCurrentUser>>> & { role: Role }) | null
+> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { role: true, bannedAt: true },
+  });
+  if (!dbUser || dbUser.bannedAt) return null;
+
+  let role = dbUser.role;
+
+  setSentryUserContext({ id: user.id, role });
+
+  const email = user.email?.toLowerCase().trim();
+  if (isSuperadminEmail(email) && role === "PARTICIPANT") {
+    if (!superadminEscalationAudited.has(user.id)) {
+      superadminEscalationAudited.add(user.id);
+      logger.warn(
+        { userId: user.id },
+        "SUPERADMIN_EMAILS granting SUPERADMIN via env var (DB role: PARTICIPANT)",
+      );
+      await auditLog({
+        entityType: "User",
+        entityId: user.id,
+        action: "ROLE_ESCALATED_VIA_ENV",
+        actor: user.id,
+        actorType: "SYSTEM",
+        beforeValue: { role },
+        afterValue: { role: "SUPERADMIN", source: "SUPERADMIN_EMAILS" },
+        description: `SUPERADMIN granted via SUPERADMIN_EMAILS env var for ${email}`,
+      });
+    }
+    role = "SUPERADMIN";
+  }
+
+  return { ...user, role };
+}
+
+export const getCurrentUserWithRole = cache(getCurrentUserWithRoleImpl);
+
+export async function isOrgMember(userId: string, orgId: string): Promise<boolean> {
+  const membership = await prisma.orgMember.findUnique({
+    where: { orgId_userId: { orgId, userId } },
+  });
+  return membership !== null;
+}
+
+export const API_KEY_PREFIX_LEN = 8;
+
+function randomApiKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return (
+    "wom_" +
+    Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
+  );
+}
+
+export async function generateApiKeyHash(key: string): Promise<string> {
+  return hash(key, {
+    memoryCost: 19456,
+    timeCost: 2,
+    outputLen: 32,
+    parallelism: 1,
+  });
+}
+
+export async function verifyApiKeyHash(plainKey: string, keyHash: string): Promise<boolean> {
+  return verify(keyHash, plainKey);
+}
+
+export interface GeneratedApiKey {
+  key: string;
+  hash: string;
+  prefix: string;
+  display: string;
+  expiresAt: Date | null;
+  scopes: string[];
+}
+
+export async function generateApiKeyWithExpiry(
+  scopes: string[] = ["orders:read", "orders:write"],
+  expiresInDays: number = 365
+): Promise<GeneratedApiKey> {
+  const key = randomApiKey();
+  return {
+    key,
+    hash: await generateApiKeyHash(key),
+    prefix: key.slice(0, API_KEY_PREFIX_LEN),
+    display: key.slice(-4),
+    expiresAt: new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000),
+    scopes,
+  };
+}
+
+export async function generateApiKeyWithHash(): Promise<GeneratedApiKey> {
+  return generateApiKeyWithExpiry();
+}
+

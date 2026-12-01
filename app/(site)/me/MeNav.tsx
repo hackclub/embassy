@@ -1,0 +1,33 @@
+import { prisma } from "@/lib/prisma";
+import { getCurrentUserWithRole } from "@/lib/org";
+import Link from "next/link";
+import { avatarProxyUrl, resolveAvatarSource } from "@/lib/avatar";
+import MeTabs from "./MeTabs";
+import LeaderboardAvatar from "./leaderboard/LeaderboardAvatar";
+
+export default async function MeNav() {
+  const user = await getCurrentUserWithRole();
+  const profile = user
+    ? await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { image: true, slackId: true, name: true, displayName: true },
+      })
+    : null;
+
+  const avatarSource = profile ? resolveAvatarSource(profile) : null;
+
+  const avatar = user ? (
+    <Link
+      href="/me/settings"
+      aria-label="Settings"
+      className="rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
+    >
+      <LeaderboardAvatar
+        name={profile?.displayName ?? profile?.name ?? ""}
+        src={avatarSource ? avatarProxyUrl(profile?.slackId ?? user.id, avatarSource) : null}
+      />
+    </Link>
+  ) : null;
+
+  return <MeTabs tone="cream" trailing={avatar} />;
+}

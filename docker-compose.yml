@@ -1,0 +1,210 @@
+# ---------------------------------------------------------------------------
+# KNOWN LIMITATION, the app and the migration runner share one Postgres role.
+#
+# Today `whoami` is simultaneously the database owner, the role that applies
+# migrations (via `migrate deploy` in the app container's command), and the
+# role the running server uses for every query. That means a compromise of the
+# web process yields DDL rights: it can drop or rewrite tables and its own
+# migration history, not just read/write rows.
+#
+# Intended split: a migration-owner role that owns the schema, and a
+# least-privilege role that the server uses (DML only, no CREATE/DROP/ALTER on
+# the public schema, no rights on the migration bookkeeping tables).
+#
+# The exact SQL to create that split (run once, as the existing `whoami`
+# owner/superuser, BEFORE first `migrate deploy` on a fresh database):
+#
+#   -- Migration owner: owns the schema and runs `prisma migrate deploy`.
+#   CREATE ROLE whoami_migrator LOGIN PASSWORD :'migrator_password';
+#
+#   -- Least-privilege role used by the running server.
+#   CREATE ROLE whoami_app LOGIN PASSWORD :'app_password';
+#
+#   -- Drop the public schema's implicit create rights; both roles get explicit
+#   -- grants instead. (public USAGE itself is retained so objects can be read.)
+#   REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+#   REVOKE ALL ON SCHEMA public FROM PUBLIC;
+#   GRANT USAGE ON SCHEMA public TO whoami_migrator, whoami_app;
+#
+#   -- whoami_migrator owns every object migrations create.
+#   ALTER DEFAULT PRIVILEGES FOR ROLE whoami_migrator IN SCHEMA public
+#     GRANT ALL ON TABLES TO whoami_migrator;
+#   ALTER DEFAULT PRIVILEGES FOR ROLE whoami_migrator IN SCHEMA public
+#     GRANT ALL ON SEQUENCES TO whoami_migrator;
+#
+#   -- whoami_app gets row access only, never DDL.
+#   GRANT USAGE, SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public
+#     TO whoami_app;
+#   GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO whoami_app;
+#   ALTER DEFAULT PRIVILEGES FOR ROLE whoami_migrator IN SCHEMA public
+#     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO whoami_app;
+#   ALTER DEFAULT PRIVILEGES FOR ROLE whoami_migrator IN SCHEMA public
+#     GRANT USAGE, SELECT ON SEQUENCES TO whoami_app;
+#
+#   -- Keep the migration runner out of the app's reach: the app must not be
+#   -- able to rewrite schema history.
+#   REVOKE ALL ON TABLE _prisma_migrations FROM whoami_app;
+#
+# After the split, the app service needs two URLs and a bootstrap step:
+#   MIGRATE_DATABASE_URL=postgresql://whoami_migrator:...@postgres:5432/whoami
+#   DATABASE_URL=postgresql://whoami_app:...@postgres:5432/whoami
+# and its command becomes:
+#   migrate deploy (as whoami_migrator) && exec bun server.js (as whoami_app)
+#
+# WHY THIS IS NOT IMPLEMENTED HERE YET (deliberate, not an oversight):
+#   1. The GRANTs above must run AFTER `migrate deploy`, because they target
+#      tables that do not exist yet on a fresh database. Compose has no hook
+#      that runs "after the app container's first migrate", so wiring this in
+#      safely needs a real init/migration step (a separate one-shot service, or
+#      an image that ships postgresql-client), not a half-applied change here.
+#   2. The runtime image is oven/bun:-alpine with no psql, so the app container
+#      cannot run the GRANT bootstrap itself without adding a client package.
+#   3. Half of the split (roles created, URLs switched, no GRANTs) would give a
+#      false sense of least privilege while still failing migrations loudly.
+# Tracked as a follow-up; until then, treat app-tier RCE as schema-owner RCE.
+# ---------------------------------------------------------------------------
+
+services:
+  postgres:
+    # Digest-pinned: `postgres:16-alpine` is a floating tag, so the database
+    # engine a deployment runs can change with no diff in this repo. Update
+    # deliberately (dependabot's docker ecosystem tracks this file).
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    container_name: whoami-postgres
+    environment:
+      POSTGRES_USER: whoami
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD to a URL-safe random secret}
+      POSTGRES_DB: whoami
+      PGDATA: /var/lib/postgresql/data/pgdata
+    expose:
+      - "5432"
+    ports:
+      - "127.0.0.1:5566:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U whoami -d whoami"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - whoami-network
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+        reservations:
+          cpus: "0.10"
+          memory: 128M
+
+  redis:
+    # Digest-pinned for the same reason as postgres above (no floating tags).
+    image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
+    container_name: whoami-redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD to a URL-safe random secret}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 192mb --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis-data:/data
+    expose:
+      - "6379"
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - whoami-network
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+        reservations:
+          cpus: "0.05"
+          memory: 64M
+
+  whoami:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+    container_name: whoami-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      DATABASE_URL: postgresql://whoami:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@whoami-postgres:5432/whoami?schema=public
+      AUTH_URL: ${APP_BASE_URL:-http://localhost:3000}
+      LANDING_CTA_MODE: ${LANDING_CTA_MODE:-login}
+      # Behind the fronting Caddy proxy → trust the appended XFF hop for
+      # client-IP (rate limiting + audit). Off elsewhere so XFF can't be spoofed.
+      TRUST_PROXY: "true"
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (openssl rand -base64 32)}
+      AUTH_HCA_CLIENT_ID: ${AUTH_HCA_CLIENT_ID:-}
+      AUTH_HCA_CLIENT_SECRET: ${AUTH_HCA_CLIENT_SECRET:-}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?set PII_ENCRYPTION_KEY (openssl rand -base64 32)}
+      AUTH_HACKATIME_CLIENT_ID: ${AUTH_HACKATIME_CLIENT_ID:-}
+      AUTH_HACKATIME_CLIENT_SECRET: ${AUTH_HACKATIME_CLIENT_SECRET:-}
+      SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@whoami-redis:6379
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      FEATURE_AIRTABLE: ${FEATURE_AIRTABLE:-false}
+      AIRTABLE_API_KEY: ${AIRTABLE_API_KEY:-}
+      AIRTABLE_BASE_ID: ${AIRTABLE_BASE_ID:-}
+      AIRTABLE_MIRROR_PII: ${AIRTABLE_MIRROR_PII:-false}
+      FEATURE_ARI: ${FEATURE_ARI:-false}
+      ARI_PROGRAM_ID: ${ARI_PROGRAM_ID:-}
+      ARI_SIGNING_SECRET: ${ARI_SIGNING_SECRET:-}
+      ARI_WEBHOOK_SECRET: ${ARI_WEBHOOK_SECRET:-}
+      FEATURE_UNIFIED: ${FEATURE_UNIFIED:-false}
+      UNIFIED_AIRTABLE_API_KEY: ${UNIFIED_AIRTABLE_API_KEY:-}
+      UNIFIED_AIRTABLE_BASE_ID: ${UNIFIED_AIRTABLE_BASE_ID:-}
+      UNIFIED_SUBMISSIONS_TABLE_ID: ${UNIFIED_SUBMISSIONS_TABLE_ID:-}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+    command: >
+      sh -c "bun node_modules/prisma/build/index.js migrate deploy &&
+        exec bun server.js"
+    ports:
+      # Localhost only, expose via the fronting proxy (Caddy), never 0.0.0.0.
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+    networks:
+      - whoami-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+
+volumes:
+  postgres-data:
+  redis-data:
+
+networks:
+  whoami-network:
+    driver: bridge

@@ -1,0 +1,219 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
+import CollaboratorsPanel from "./CollaboratorsPanel";
+import ProjectForm from "./ProjectForm";
+import type { ProjectCardData } from "./ProjectCard";
+import { useShipProject } from "./useShipProject";
+import ThumbnailBand from "./ThumbnailBand";
+import ZineDrop from "./ZineDrop";
+import ZineRateHint from "./ZineRateHint";
+import { deleteProjectAction } from "@/app/actions/me";
+import { useToast } from "@/components/console/toaster";
+import { slickPanelClass as panelClass } from "./cardFinish";
+import "./projectSheet.css";
+
+const statusCopy: Record<string, string> = {
+  SUBMITTED: "in review",
+  FRAUD_REVIEW: "in review",
+  ACCEPTED: "approved",
+  REJECTED: "changes requested",
+};
+
+export default function ProjectDetail({
+  project,
+  submissionsOpen,
+  missingHcaDetails = false,
+  journalOnly = false,
+}: {
+  project: ProjectCardData;
+  submissionsOpen: boolean;
+  missingHcaDetails?: boolean;
+  journalOnly?: boolean;
+}) {
+  const router = useRouter();
+  const ship = useShipProject(project.id);
+  const { toast } = useToast();
+  const [thumbnailUrl, setThumbnailUrl] = useState(project.thumbnailUrl);
+  const [zineUrl, setZineUrl] = useState(project.zineUrl);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const locked =
+    project.submissionStatus === "SUBMITTED" ||
+    project.submissionStatus === "ACCEPTED" ||
+    project.submissionStatus === "FRAUD_REVIEW";
+  const canShip = !locked && submissionsOpen;
+  const status = project.submissionStatus
+    ? statusCopy[project.submissionStatus]
+    : null;
+
+  async function shipIt() {
+    const result = await ship.submit();
+    if (result.error) {
+      toast({
+        title: "Couldn't ship",
+        description: result.error,
+        tone: "danger",
+      });
+      return;
+    }
+    toast({
+      title: "Shipped",
+      description: missingHcaDetails
+        ? `${result.ok ?? ""} Add your address and birthday from Hack Club Auth so it can be paid out.`.trim()
+        : result.ok,
+    });
+    router.refresh();
+  }
+
+  return (
+    <>
+      <div className="mb-6 mt-3 flex flex-wrap items-end justify-between gap-4">
+        <h1 className="font-pixel-hackers text-4xl leading-[0.95] text-govuk-black sm:text-5xl">
+          {project.title}
+        </h1>
+        {canShip && (
+          <div className="flex flex-wrap items-end gap-3">
+            {journalOnly && (
+              <label className="flex flex-col gap-1 text-xs text-govuk-text-muted">
+                hours from your journal
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step={0.25}
+                  placeholder="6.5"
+                  value={ship.journalHours}
+                  onChange={(event) => ship.setJournalHours(event.target.value)}
+                  className="w-28 rounded-xl border border-black/15 bg-transparent px-3 py-2.5 text-sm text-govuk-black dark:border-white/20"
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={shipIt}
+              disabled={ship.pending}
+              className="rounded-xl bg-govuk-black px-5 py-3 font-polysans text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue disabled:opacity-50 dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
+            >
+              {ship.pending ? "Shipping…" : "Ship it"}
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section
+          aria-label="Project details"
+          className={`${panelClass} overflow-hidden`}
+        >
+          <ThumbnailBand
+            url={thumbnailUrl}
+            editable={!locked}
+            onChange={(url) => {
+              // render the hidden field first so the save carries the new url
+              flushSync(() => setThumbnailUrl(url));
+              sheetRef.current?.querySelector("form")?.requestSubmit();
+            }}
+          />
+          <div ref={sheetRef} className="project-sheet p-5 sm:p-7">
+            {project.reviewReason && (
+              <p className="mb-5 rounded-xl bg-black/[0.04] px-4 py-3 text-sm dark:bg-white/[0.05]">
+                {project.reviewReason}
+              </p>
+            )}
+            {locked ? (
+              <div className="space-y-3">
+                <p className="text-sm text-govuk-text-muted">
+                  This project is {status ?? "in review"}, so it can&apos;t be
+                  edited right now.
+                </p>
+                {(project.description ?? project.github?.description) && (
+                  <p>{project.description ?? project.github?.description}</p>
+                )}
+              </div>
+            ) : (
+              <ProjectForm
+                projectId={project.id}
+                modern
+                defaultValues={{
+                  title: project.title,
+                  description: project.description ?? undefined,
+                  githubUrl: project.githubUrl ?? undefined,
+                  demoUrl: project.demoUrl ?? undefined,
+                  journalUrl: project.journalUrl ?? undefined,
+                  hackatimeProjects: project.hackatimeProjects,
+                  aiDeclaration: project.aiDeclaration ?? undefined,
+                  thumbnailUrl: project.thumbnailUrl,
+                  track: project.track,
+                }}
+                thumbnailUrl={thumbnailUrl}
+                zineUrl={zineUrl}
+                onSuccess={() => router.refresh()}
+              />
+            )}
+            {project.viewerIsOwner && !locked && (
+              <form
+                className="mt-6 border-t border-black/10 pt-4 dark:border-white/10"
+                action={async (formData) => {
+                  if (!window.confirm(`Delete "${project.title}"?`)) return;
+                  setDeleteError(null);
+                  const result = await deleteProjectAction(formData);
+                  if (result?.error) {
+                    setDeleteError(result.error);
+                    return;
+                  }
+                  router.push("/me/projects");
+                }}
+              >
+                <input type="hidden" name="projectId" value={project.id} />
+                <button
+                  type="submit"
+                  className="text-sm text-govuk-red underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
+                >
+                  Delete project
+                </button>
+                {deleteError && (
+                  <p
+                    role="alert"
+                    className="mt-2 text-sm font-bold text-govuk-red"
+                  >
+                    {deleteError}
+                  </p>
+                )}
+              </form>
+            )}
+          </div>
+        </section>
+
+        <div className="flex flex-col gap-6 lg:sticky lg:top-24">
+          <ZineRateHint
+            hasZine={Boolean(zineUrl)}
+            approved={project.submissionStatus === "ACCEPTED"}
+            zineBonus={Boolean(project.zineBonus)}
+          />
+          <ZineDrop
+            url={zineUrl}
+            projectId={project.id}
+            editable={!locked}
+            onRemoved={() => setZineUrl(null)}
+            onChange={(url) => {
+              flushSync(() => setZineUrl(url));
+              sheetRef.current?.querySelector("form")?.requestSubmit();
+            }}
+          />
+          <aside aria-label="Team" className={`${panelClass} p-6`}>
+            <div className="project-sheet">
+              <CollaboratorsPanel
+                projectId={project.id}
+                members={project.members ?? []}
+                viewerIsOwner={Boolean(project.viewerIsOwner)}
+              />
+            </div>
+          </aside>
+        </div>
+      </div>
+    </>
+  );
+}
