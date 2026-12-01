@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { PlusIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckCircle2Icon, ClockIcon, PackageIcon, PlusIcon } from "lucide-react";
 import PageHeader from "@/components/console/page-header";
 import DataTable from "@/components/console/data-table";
 import FilterBar from "@/components/console/filter-bar";
@@ -11,7 +11,9 @@ import {
   mapOrderStateToVariant,
   mapFulfillmentStatusToVariant,
 } from "@/components/console/status-variant";
+import MetricTile from "@/components/console/MetricTile";
 import { Button } from "@/components/ui/button";
+import BreakdownCard from "@/components/console/BreakdownCard";
 
 type OrderRow = {
   id: string;
@@ -111,10 +113,12 @@ export default function AdminOrdersClient({
   initialOrders,
   initialYswses,
   canViewPII,
+  initialNow,
 }: {
   initialOrders: OrderRow[];
   initialYswses: { id: string; name: string }[];
   canViewPII: boolean;
+  initialNow: string;
 }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -173,6 +177,29 @@ export default function AdminOrdersClient({
     setNeedsAttentionFilter(false);
   };
 
+  const summary = useMemo(() => {
+    const weekAgo = new Date(initialNow).getTime() - 7 * 24 * 60 * 60 * 1000;
+    const counts = new Map<string, number>();
+    let thisWeek = 0;
+    for (const o of initialOrders) {
+      counts.set(o.currentState, (counts.get(o.currentState) ?? 0) + 1);
+      if (new Date(o.createdAt).getTime() >= weekAgo) thisWeek += 1;
+    }
+    const items = STATE_OPTIONS.map((s) => ({
+      key: s.value,
+      label: s.label,
+      count: counts.get(s.value) ?? 0,
+    })).filter((s) => s.count > 0);
+    const needsAttention = NEEDS_ATTENTION_STATES.reduce((n, s) => n + (counts.get(s) ?? 0), 0);
+    return {
+      thisWeek,
+      items,
+      needsAttention,
+      delivered: counts.get("DELIVERED") ?? 0,
+      errors: counts.get("ERROR") ?? 0,
+    };
+  }, [initialOrders, initialNow]);
+
   const stateSelectOptions = [
     { value: "needs-attention", label: "Needs attention" },
     ...STATE_OPTIONS,
@@ -191,58 +218,91 @@ export default function AdminOrdersClient({
         }
       />
 
-      <FilterBar
-        filters={[
-          {
-            key: "search",
-            label: "Search",
-            type: "search",
-            placeholder: canViewPII ? "Name, email, order ID" : "Email or order ID",
-          },
-          {
-            key: "status",
-            label: "State",
-            type: "select",
-            options: stateSelectOptions,
-          },
-          {
-            key: "ysws",
-            label: "YSWS",
-            type: "select",
-            options: initialYswses.map((y) => ({ value: y.id, label: y.name })),
-          },
-          {
-            key: "fulfillment",
-            label: "Fulfillment",
-            type: "select",
-            options: [
-              { value: "PENDING", label: "Pending" },
-              { value: "CONFIRMED", label: "Confirmed" },
-              { value: "SHIPPED", label: "Shipped" },
-            ],
-          },
-        ]}
-        values={{
-          search,
-          status: needsAttentionFilter ? "needs-attention" : statusFilter,
-          ysws: yswsFilter,
-          fulfillment: fulfillmentFilter,
-        }}
-        onChange={handleFilterChange}
-        onClear={handleClearFilters}
-        hasActiveFilters={hasActiveFilters}
-      />
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <MetricTile label="Total orders" value={initialOrders.length} icon={PackageIcon} />
+        <MetricTile
+          label="Created this week"
+          value={summary.thisWeek}
+          hint="last 7 days"
+          icon={ClockIcon}
+        />
+        <MetricTile
+          label="Needs attention"
+          value={summary.needsAttention}
+          hint={summary.errors > 0 ? `${summary.errors} in error` : "details, drafting or error"}
+          icon={AlertTriangleIcon}
+          tone={summary.errors > 0 ? "danger" : summary.needsAttention > 0 ? "warning" : "default"}
+        />
+        <MetricTile
+          label="Delivered"
+          value={summary.delivered}
+          icon={CheckCircle2Icon}
+          tone="success"
+        />
+      </div>
 
-      <DataTable
-        columns={COLUMNS}
-        data={filteredOrders}
-        rowKey="id"
-        emptyMessage="No orders found."
-        showPagination
-        pageSize={50}
-        initialSortKey="createdAt"
-        initialSortDirection="desc"
-      />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-4">
+          <FilterBar
+            filters={[
+              {
+                key: "search",
+                label: "Search",
+                type: "search",
+                placeholder: canViewPII ? "Name, email, order ID" : "Email or order ID",
+              },
+              {
+                key: "status",
+                label: "State",
+                type: "select",
+                options: stateSelectOptions,
+              },
+              {
+                key: "ysws",
+                label: "YSWS",
+                type: "select",
+                options: initialYswses.map((y) => ({ value: y.id, label: y.name })),
+              },
+              {
+                key: "fulfillment",
+                label: "Fulfillment",
+                type: "select",
+                options: [
+                  { value: "PENDING", label: "Pending" },
+                  { value: "CONFIRMED", label: "Confirmed" },
+                  { value: "SHIPPED", label: "Shipped" },
+                ],
+              },
+            ]}
+            values={{
+              search,
+              status: needsAttentionFilter ? "needs-attention" : statusFilter,
+              ysws: yswsFilter,
+              fulfillment: fulfillmentFilter,
+            }}
+            onChange={handleFilterChange}
+            onClear={handleClearFilters}
+            hasActiveFilters={hasActiveFilters}
+          />
+
+          <DataTable
+            columns={COLUMNS}
+            data={filteredOrders}
+            rowKey="id"
+            emptyMessage="No orders found."
+            showPagination
+            pageSize={50}
+            initialSortKey="createdAt"
+            initialSortDirection="desc"
+          />
+        </div>
+        <BreakdownCard
+          title="Orders by state"
+          description="Across every order you can see."
+          items={summary.items}
+          emptyLabel="No orders yet."
+        />
+      </div>
     </>
   );
 }

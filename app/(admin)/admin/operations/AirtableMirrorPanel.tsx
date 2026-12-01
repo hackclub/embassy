@@ -8,6 +8,7 @@ import {
   Card,
   CardAction,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -27,6 +28,11 @@ export default function AirtableMirrorPanel({
     <Card>
       <CardHeader>
         <CardTitle>Airtable mirror</CardTitle>
+        <CardDescription>
+          {configured
+            ? "Push the latest program data into the Airtable base."
+            : "Not configured. Set FEATURE_AIRTABLE with an API key and base id to turn it on."}
+        </CardDescription>
         <CardAction>
           <form action={formAction}>
             <Button

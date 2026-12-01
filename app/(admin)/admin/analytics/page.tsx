@@ -8,7 +8,9 @@ import { describeShopConversion } from "@/lib/services/trafficSnapshot";
 import PageHeader from "@/components/console/page-header";
 import { Button } from "@/components/ui/button";
 import StatTiles from "./statTiles";
-import TrendCard from "./trendCard";
+import CompareChart from "./compareChart";
+import WeekCompareCard from "./weekCompareCard";
+import WeekdayCard from "./weekdayCard";
 import FunnelCard from "./funnelCard";
 import BreakdownCard from "./breakdownCard";
 import ReviewCard from "./reviewCard";
@@ -35,42 +37,59 @@ export default async function AdminAnalyticsPage() {
 					</Button>
 				}
 			/>
-			<RowsCard
-				title="Traffic"
-				description={`Page views recorded by the visit beacon over the last ${
-					traffic.windowDays
-				} days.`}
-				rows={[
-					{
-						label: "People visiting",
-						value: formatCount(traffic.visitorsInWindow),
-						hint: `${formatCount(traffic.visitorsRecently)} in the last ${traffic.recentDays} days`
-					},
-					{
-						label: "Page views",
-						value: formatCount(traffic.viewsInWindow),
-						hint: `${formatCount(traffic.viewsRecently)} in the last ${traffic.recentDays} days`
-					},
-					{
-						label: "Shop views",
-						value: formatCount(traffic.shopViews),
-						hint: `${formatCount(traffic.shopVisitors)} people opened the shop`
-					},
-					{
-						label: "Shop orders",
-						value: formatCount(traffic.ordersFromShop),
-						hint: `${formatCount(traffic.fulfilledFromShop)} already sent to them`
-					}
-				]}
+			<StatTiles snapshot={snapshot} />
+			<CompareChart
+				title="Program activity compared"
+				series={snapshot.series}
+				windowDays={snapshot.windowDays}
 			/>
 			<div className="grid gap-4 lg:grid-cols-2">
-				<TrendCard
+				<WeekCompareCard series={snapshot.series} />
+				<WeekdayCard series={snapshot.series} windowDays={snapshot.windowDays} />
+			</div>
+			<div className="grid gap-4 lg:grid-cols-2">
+				<FunnelCard steps={snapshot.funnel} />
+				<ReviewCard snapshot={snapshot} />
+			</div>
+			<div className="grid gap-4 lg:grid-cols-2">
+				<RowsCard
+					title="Traffic"
+					description={`Page views recorded by the visit beacon over the last ${
+						traffic.windowDays
+					} days.`}
+					rows={[
+						{
+							label: "People visiting",
+							value: formatCount(traffic.visitorsInWindow),
+							hint: `${formatCount(traffic.visitorsRecently)} in the last ${traffic.recentDays} days`
+						},
+						{
+							label: "Page views",
+							value: formatCount(traffic.viewsInWindow),
+							hint: `${formatCount(traffic.viewsRecently)} in the last ${traffic.recentDays} days`
+						},
+						{
+							label: "Shop views",
+							value: formatCount(traffic.shopViews),
+							hint: `${formatCount(traffic.shopVisitors)} people opened the shop`
+						},
+						{
+							label: "Shop orders",
+							value: formatCount(traffic.ordersFromShop),
+							hint: `${formatCount(traffic.fulfilledFromShop)} already sent to them`
+						}
+					]}
+				/>
+				<CompareChart
+					title="Visits"
 					series={[
 						{ key: "views", label: "Page views", points: traffic.series.views },
 						{ key: "visitors", label: "Visitors", points: traffic.series.visitors }
 					]}
 					windowDays={traffic.windowDays}
 				/>
+			</div>
+			<div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3 lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-3">
 				<FunnelCard
 					steps={traffic.funnel}
 					title="Site to shop to shipped"
@@ -78,14 +97,6 @@ export default async function AdminAnalyticsPage() {
 						traffic
 					)} Each bar is a share of everyone who visited, the right column is the drop from the step above.`}
 				/>
-			</div>
-			<StatTiles snapshot={snapshot} />
-			<TrendCard series={snapshot.series} windowDays={snapshot.windowDays} />
-			<div className="grid gap-4 lg:grid-cols-2">
-				<FunnelCard steps={snapshot.funnel} />
-				<ReviewCard snapshot={snapshot} />
-			</div>
-			<div className="grid gap-4 lg:grid-cols-2">
 				<BreakdownCard
 					title="Most visited pages"
 					description="Where the page views land. Paths, not people."

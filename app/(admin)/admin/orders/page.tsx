@@ -47,6 +47,7 @@ export default async function AdminOrdersPage() {
       initialOrders={orderRows}
       initialYswses={yswses}
       canViewPII={canViewPII}
+      initialNow={new Date().toISOString()}
     />
   );
 }

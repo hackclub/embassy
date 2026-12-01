@@ -85,6 +85,7 @@ describe("admin order read scoping", () => {
     expect(orderPages.map((p) => p.route).sort()).toEqual([
       "/admin",
       "/admin/batches",
+      "/admin/create-order",
       "/admin/orders",
       "/admin/orders/[id]",
       "/admin/orders/[id]/edit",

@@ -503,6 +503,6 @@ export async function setZineBonusEnabledAction(
     afterValue: { zineBonusEnabled: enabled },
     description: enabled ? "Turned zine bonus payouts on" : "Turned zine bonus payouts off",
   });
-  revalidatePath("/admin");
+  revalidatePath("/admin/operations");
   return { ok: enabled ? "Zine bonus payouts are on." : "Zine bonus payouts are off." };
 }

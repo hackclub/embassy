@@ -55,5 +55,5 @@ export default async function AdminActivityPage() {
     requestId: l.requestId,
   }));
 
-  return <AdminActivityClient initialEvents={eventRows} />;
+  return <AdminActivityClient initialEvents={eventRows} initialNow={new Date().toISOString()} />;
 }

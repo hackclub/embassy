@@ -12,6 +12,7 @@ import {
   UserCheckIcon,
 } from "lucide-react";
 import PageHeader from "@/components/console/page-header";
+import OutreachOffState from "./OutreachOffState";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -226,15 +227,7 @@ export default function SlackHubClient({
       />
 
       {!enabled ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Off</CardTitle>
-            <CardDescription>
-              Set FEATURE_SLACK_OUTREACH=true, SLACK_BOT_TOKEN,
-              SLACK_SIGNING_SECRET and SLACK_UPDATES_CHANNEL_ID to enable.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <OutreachOffState what="enable welcome DMs and campaigns" />
       ) : (
         <>
           <div className="grid gap-4 lg:grid-cols-3">

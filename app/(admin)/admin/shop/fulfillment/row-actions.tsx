@@ -42,6 +42,7 @@ export default function RowActions({
       <Button
         type="button"
         size="sm"
+        variant="outline"
         onClick={(e) => {
           e.stopPropagation();
           onOpenDetail?.(order);

@@ -18,6 +18,7 @@ import { mapOrderStateToVariant } from "@/components/console/status-variant";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import BatchesSummary from "./BatchesSummary";
 import { ORDER_TRANSITIONS } from "@/lib/constants";
 
 type BatchRow = { id: string; name: string; orderCount: number };
@@ -338,6 +339,8 @@ export default function BatchesClient({
         title="Batches"
         description={`Group passport orders into named batches, then move a whole batch through a state or export its recipients. ${batches.length} batch${batches.length === 1 ? "" : "es"}.`}
       />
+
+      <BatchesSummary batches={batches} orderCount={orders.length} />
 
       <Card>
         <CardContent className="flex flex-wrap items-end gap-2 pt-6">

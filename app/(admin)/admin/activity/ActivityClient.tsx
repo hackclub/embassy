@@ -6,6 +6,7 @@ import PageHeader from "@/components/console/page-header";
 import DataTable from "@/components/console/data-table";
 import FilterBar from "@/components/console/filter-bar";
 import { Badge } from "@/components/ui/badge";
+import { ActivityBreakdown, ActivityTiles, summarizeActivity } from "./ActivitySummary";
 import {
   Dialog,
   DialogContent,
@@ -73,8 +74,10 @@ const ENTITY_HREF: Record<string, (id: string) => string> = {
 
 export default function AdminActivityClient({
   initialEvents,
+  initialNow,
 }: {
   initialEvents: AuditRow[];
+  initialNow: string;
 }) {
   const [search, setSearch] = useState("");
   const [actionFilter, setActionFilter] = useState("");
@@ -109,6 +112,10 @@ export default function AdminActivityClient({
   }, [initialEvents, search, actionFilter, actorTypeFilter]);
 
   const hasActiveFilters = Boolean(search || actionFilter || actorTypeFilter);
+  const summary = useMemo(
+    () => summarizeActivity(initialEvents, initialNow),
+    [initialEvents, initialNow],
+  );
 
   return (
     <>
@@ -117,147 +124,154 @@ export default function AdminActivityClient({
         description="Every administrative and system action, newest first."
       />
 
-      <FilterBar
-        filters={[
-          {
-            key: "search",
-            label: "Search",
-            type: "search",
-            placeholder: "Entity, actor, description…",
-          },
-          {
-            key: "action",
-            label: "Action",
-            type: "select",
-            options: actions.map((a) => ({ value: a, label: a.replace(/_/g, " ") })),
-          },
-          {
-            key: "actorType",
-            label: "Actor type",
-            type: "select",
-            options: actorTypes.map((t) => ({ value: t, label: t })),
-          },
-        ]}
-        values={{ search, action: actionFilter, actorType: actorTypeFilter }}
-        onChange={(values) => {
-          if (values.search !== undefined) setSearch(values.search);
-          if (values.action !== undefined) setActionFilter(values.action);
-          if (values.actorType !== undefined) setActorTypeFilter(values.actorType);
-        }}
-        onClear={() => {
-          setSearch("");
-          setActionFilter("");
-          setActorTypeFilter("");
-        }}
-        hasActiveFilters={hasActiveFilters}
-      />
+      <ActivityTiles summary={summary} />
 
-      <DataTable
-        columns={[
-          {
-            key: "createdAt",
-            header: "When",
-            sortable: true,
-            className: "whitespace-nowrap",
-            render: (e: AuditRow) => datetimeLabel(e.createdAt),
-          },
-          {
-            key: "action",
-            header: "Action",
-            sortable: true,
-            render: (e: AuditRow) => (
-              <Badge
-                variant="secondary"
-                className="font-normal normal-case tracking-normal"
-              >
-                {e.action.replace(/_/g, " ").toLowerCase()}
-              </Badge>
-            ),
-          },
-          {
-            key: "entityId",
-            header: "Entity",
-            sortable: true,
-            getSortValue: (e: AuditRow) => `${e.entityType} ${e.entityId}`,
-            render: (e: AuditRow) => {
-              const href = ENTITY_HREF[e.entityType]?.(e.entityId);
-              const label = (
-                <>
-                  <span className="text-muted-foreground">
-                    {e.entityType}{" "}
-                  </span>
-                  <span className="font-mono">{e.entityId.slice(0, 8)}…</span>
-                </>
-              );
-              return href ? (
-                <Link
-                  href={href}
-                  className="text-sm underline-offset-4 hover:underline"
-                >
-                  {label}
-                </Link>
-              ) : (
-                <span className="text-sm">{label}</span>
-              );
-            },
-          },
-          {
-            key: "actorName",
-            header: "Actor",
-            sortable: true,
-            render: (e: AuditRow) => (
-              <>
-                <span className="font-medium">{e.actorName}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {e.actorType ?? "Not set"}
-                </span>
-              </>
-            ),
-          },
-          {
-            key: "amount",
-            header: "Amount",
-            sortable: true,
-            getSortValue: (e: AuditRow) => creditAward(e)?.amount ?? 0,
-            render: (e: AuditRow) => {
-              const award = creditAward(e);
-              if (!award) {
-                return <span className="text-muted-foreground">n/a</span>;
-              }
-              return (
-                <span className="font-medium tabular-nums">
-                  {award.amount} credits
-                  {award.after !== undefined && (
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      balance {award.before ?? 0} to {award.after}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-4">
+          <FilterBar
+            filters={[
+              {
+                key: "search",
+                label: "Search",
+                type: "search",
+                placeholder: "Entity, actor, description…",
+              },
+              {
+                key: "action",
+                label: "Action",
+                type: "select",
+                options: actions.map((a) => ({ value: a, label: a.replace(/_/g, " ") })),
+              },
+              {
+                key: "actorType",
+                label: "Actor type",
+                type: "select",
+                options: actorTypes.map((t) => ({ value: t, label: t })),
+              },
+            ]}
+            values={{ search, action: actionFilter, actorType: actorTypeFilter }}
+            onChange={(values) => {
+              if (values.search !== undefined) setSearch(values.search);
+              if (values.action !== undefined) setActionFilter(values.action);
+              if (values.actorType !== undefined) setActorTypeFilter(values.actorType);
+            }}
+            onClear={() => {
+              setSearch("");
+              setActionFilter("");
+              setActorTypeFilter("");
+            }}
+            hasActiveFilters={hasActiveFilters}
+          />
+
+          <DataTable
+            columns={[
+              {
+                key: "createdAt",
+                header: "When",
+                sortable: true,
+                className: "whitespace-nowrap",
+                render: (e: AuditRow) => datetimeLabel(e.createdAt),
+              },
+              {
+                key: "action",
+                header: "Action",
+                sortable: true,
+                render: (e: AuditRow) => (
+                  <Badge
+                    variant="secondary"
+                    className="font-normal normal-case tracking-normal"
+                  >
+                    {e.action.replace(/_/g, " ").toLowerCase()}
+                  </Badge>
+                ),
+              },
+              {
+                key: "entityId",
+                header: "Entity",
+                sortable: true,
+                getSortValue: (e: AuditRow) => `${e.entityType} ${e.entityId}`,
+                render: (e: AuditRow) => {
+                  const href = ENTITY_HREF[e.entityType]?.(e.entityId);
+                  const label = (
+                    <>
+                      <span className="text-muted-foreground">
+                        {e.entityType}{" "}
+                      </span>
+                      <span className="font-mono">{e.entityId.slice(0, 8)}…</span>
+                    </>
+                  );
+                  return href ? (
+                    <Link
+                      href={href}
+                      className="text-sm underline-offset-4 hover:underline"
+                    >
+                      {label}
+                    </Link>
+                  ) : (
+                    <span className="text-sm">{label}</span>
+                  );
+                },
+              },
+              {
+                key: "actorName",
+                header: "Actor",
+                sortable: true,
+                render: (e: AuditRow) => (
+                  <>
+                    <span className="font-medium">{e.actorName}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {e.actorType ?? "Not set"}
                     </span>
-                  )}
-                </span>
-              );
-            },
-          },
-          {
-            key: "description",
-            header: "Details",
-            render: (e: AuditRow) => (
-              <button
-                type="button"
-                onClick={() => setOpen(e)}
-                className="line-clamp-2 w-full text-left text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-              >
-                {e.description ?? "Not set"}
-              </button>
-            ),
-          },
-        ]}
-        data={filteredEvents}
-        rowKey="id"
-        emptyMessage="No actions recorded yet."
-        showPagination
-        pageSize={50}
-        initialSortKey="createdAt"
-        initialSortDirection="desc"
-      />
+                  </>
+                ),
+              },
+              {
+                key: "amount",
+                header: "Amount",
+                sortable: true,
+                getSortValue: (e: AuditRow) => creditAward(e)?.amount ?? 0,
+                render: (e: AuditRow) => {
+                  const award = creditAward(e);
+                  if (!award) {
+                    return <span className="text-muted-foreground">n/a</span>;
+                  }
+                  return (
+                    <span className="font-medium tabular-nums">
+                      {award.amount} credits
+                      {award.after !== undefined && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          balance {award.before ?? 0} to {award.after}
+                        </span>
+                      )}
+                    </span>
+                  );
+                },
+              },
+              {
+                key: "description",
+                header: "Details",
+                render: (e: AuditRow) => (
+                  <button
+                    type="button"
+                    onClick={() => setOpen(e)}
+                    className="line-clamp-2 w-full text-left text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    {e.description ?? "Not set"}
+                  </button>
+                ),
+              },
+            ]}
+            data={filteredEvents}
+            rowKey="id"
+            emptyMessage="No actions recorded yet."
+            showPagination
+            pageSize={50}
+            initialSortKey="createdAt"
+            initialSortDirection="desc"
+          />
+        </div>
+        <ActivityBreakdown summary={summary} />
+      </div>
 
       <Dialog open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
         <DialogContent className="sm:max-w-2xl">
