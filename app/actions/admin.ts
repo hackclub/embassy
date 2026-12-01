@@ -416,9 +416,6 @@ export async function adjustCreditsAction(
       );
     });
   } catch (e) {
-    if ((e as { code?: string } | null)?.code === "INSUFFICIENT_CREDITS") {
-      return { error: "That would take the balance below zero." };
-    }
     logger.error(
       { err: e instanceof Error ? e.message : String(e), userId: target.id, amount },
       "credit_adjustment_failed",

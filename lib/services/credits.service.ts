@@ -161,18 +161,12 @@ export async function adjustCredits(
     throw new Error("amount must be a non-zero integer");
   }
   const run = async (t: Prisma.TransactionClient) => {
-    const updated = await t.user.updateMany({
-      where: {
-        id: userId,
-        ...(amount < 0 ? { creditsBalance: { gte: -amount } } : {}),
-      },
+    // admin adjustments may take a balance negative; spendCredits still guards purchases
+    const user = await t.user.update({
+      where: { id: userId },
       data: { creditsBalance: { increment: amount } },
+      select: { creditsBalance: true },
     });
-    if (updated.count === 0) {
-      const err = new Error("Cannot adjust below zero") as Error & { code?: string };
-      err.code = "INSUFFICIENT_CREDITS";
-      throw err;
-    }
     await t.creditTransaction.create({
       data: {
         userId,
@@ -180,10 +174,6 @@ export async function adjustCredits(
         type: "ADJUSTED",
         description: description ?? null,
       },
-    });
-    const user = await t.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { creditsBalance: true },
     });
     return user.creditsBalance;
   };
