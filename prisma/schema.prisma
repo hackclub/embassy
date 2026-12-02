@@ -618,6 +618,10 @@ model Submission {
   ariLastSyncAt   DateTime?
   ariSendError    String?
 
+  thesisSentAt    DateTime?
+  thesisError     String?
+  thesisRemovedAt DateTime?
+
   ariApprovedHours Float?
 
   ariTechnicalFeatures String?

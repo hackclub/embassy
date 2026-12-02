@@ -294,6 +294,9 @@ mock.module("@/lib/ari", () => ({
   sendSubmissionToAri: async () => ({ ok: true, ariId: "ari-1" }),
   withdrawSubmissionFromAri: async () => {},
 }));
+mock.module("@/lib/thesis", () => ({
+  withdrawSubmissionFromThesis: async () => {},
+}));
 let audits: Row[] = [];
 mock.module("@/lib/audit", () => ({
   auditLog: async (params: Row) => {

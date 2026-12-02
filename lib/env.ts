@@ -144,6 +144,10 @@ const envSchema = z.object({
   ARI_PROGRAM_ID: z.string().optional(),
   ARI_SIGNING_SECRET: externalCredential("ARI_SIGNING_SECRET").optional(),
   ARI_WEBHOOK_SECRET: externalCredential("ARI_WEBHOOK_SECRET").optional(),
+  FEATURE_THESIS: z.string().default("false"),
+  THESIS_URL: z.string().optional(),
+  THESIS_PROGRAM_ID: z.string().optional(),
+  THESIS_SIGNING_SECRET: externalCredential("THESIS_SIGNING_SECRET").optional(),
   FEATURE_JOURNAL_REVIEW: z.string().default("false"),
 
   FEATURE_UNIFIED: z.string().default("false"),
