@@ -4,6 +4,8 @@ import { prisma } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { lockSubmissionUser } from "../lib/submission-accounting";
 import { getAriClient, isAriEnabled, sendSubmissionToAri } from "../lib/ari";
+import { isThesisEnabled } from "../lib/thesis";
+import { removeSettledFromThesis, syncThesisForPhase } from "../lib/thesis-sync";
 import { awaitingReviewStatuses, isAwaitingReview } from "../lib/submission-status";
 import {
   markFraudReviewFromAri,
@@ -92,6 +94,9 @@ const open = await prisma.submission.findMany({
     ariPhase: true,
     ariDecision: true,
     creditsAwarded: true,
+    thesisSentAt: true,
+    thesisError: true,
+    thesisRemovedAt: true,
   },
   orderBy: [{ ariLastSyncAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
   take: batch,
@@ -104,6 +109,8 @@ let checked = 0;
 let awaitingApproval = 0;
 let healed = 0;
 let checkFailures = 0;
+let thesisRetried = 0;
+let thesisRemoved = 0;
 
 function openTeammatesOf(leadId: string) {
   return {
@@ -140,6 +147,10 @@ for (const submission of open) {
   if (checked % 10 === 1) console.log(`ari sync: checking ${checked}/${open.length}`);
   try {
     const status = await client.ships.status({ external_id: submission.id });
+
+    const thesisAction = await syncThesisForPhase(submission, status.phase);
+    if (thesisAction === "removed") thesisRemoved++;
+    if (thesisAction === "retried") thesisRetried++;
 
     if (shouldMarkFraudReview(status.phase, submission.status, submission.creditsAwarded)) {
       const marked = await markFraudReviewFromAri(submission.id);
@@ -256,11 +267,16 @@ for (const submission of open) {
   }
 }
 
+thesisRemoved += await removeSettledFromThesis(batch);
+
 if (awaitingApproval > 0) {
   console.warn(
     `ari sync: ${awaitingApproval} ship(s) approved in Ari but not settled here. ` +
       `Check the webhook endpoint is publicly reachable: it carries the credit award.`,
   );
+}
+if (isThesisEnabled()) {
+  console.log(`ari sync: thesis retried ${thesisRetried}, removed ${thesisRemoved}`);
 }
 console.log(
   `ari sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}, marked rejected ${decided}, marked fraud review ${fraudMarked}, reopened ${healed}, failed ${resendFailures + checkFailures}`,

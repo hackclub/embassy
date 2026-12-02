@@ -117,6 +117,9 @@ export default async function AdminProjectDetailPage({
           ariPhase: true,
           ariDecision: true,
           ariSendError: true,
+          thesisSentAt: true,
+          thesisError: true,
+          thesisRemovedAt: true,
           ariFraudVerdict: true,
           ariFraudTrustScore: true,
           ariFraudChecks: true,
@@ -311,6 +314,16 @@ export default async function AdminProjectDetailPage({
                           {s.hackatimeSourceStartDate
                             ? ` (since ${s.hackatimeSourceStartDate})`
                             : ""}
+                        </p>
+                      )}
+                      {(s.thesisSentAt || s.thesisError) && (
+                        <p className="text-muted-foreground text-xs">
+                          Thesis:{" "}
+                          {s.thesisRemovedAt
+                            ? "removed"
+                            : s.thesisSentAt
+                              ? "sent"
+                              : `not sent (${s.thesisError})`}
                         </p>
                       )}
                       {s.ariSendError && (

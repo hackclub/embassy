@@ -1,6 +1,12 @@
 // one file because every ship, update and team send has to agree on the same ari contract
 import { Ari, AriApiError } from "@hackclub/ari";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  isThesisEnabled,
+  mirrorSubmissionToThesis,
+  withdrawSubmissionFromThesis,
+} from "@/lib/thesis";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
 import {
@@ -114,138 +120,51 @@ function describeSendFailure(error: unknown): string {
     : "Couldn't send to Ari.";
 }
 
-export async function sendSubmissionToAri(
-  submissionId: string,
-): Promise<AriSendResult> {
-  const client = getAriClient();
-  if (!client) return { ok: false, error: "Ari is not configured." };
-
-  const submission = await prisma.submission.findUnique({
-    where: { id: submissionId },
-    include: {
-      user: {
+const ariSubmissionInclude = {
+  user: {
+    select: {
+      email: true,
+      displayName: true,
+      slackId: true,
+      hackatimeUid: true,
+    },
+  },
+  project: {
+    select: {
+      title: true,
+      description: true,
+      githubUrl: true,
+      demoUrl: true,
+      journalUrl: true,
+      hackatimeProjects: true,
+      thumbnailUrl: true,
+      track: true,
+      aiDeclaration: true,
+      flaggedAt: true,
+      flaggedReason: true,
+      _count: { select: { members: true } },
+      journalEntries: {
+        orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
+        take: ARI_JOURNAL_QUERY_WINDOW,
         select: {
-          email: true,
-          displayName: true,
-          slackId: true,
-          hackatimeUid: true,
-        },
-      },
-      project: {
-        select: {
+          id: true,
+          userId: true,
+          projectId: true,
           title: true,
-          description: true,
-          githubUrl: true,
-          demoUrl: true,
-          journalUrl: true,
-          hackatimeProjects: true,
-          thumbnailUrl: true,
-          track: true,
-          aiDeclaration: true,
-          flaggedAt: true,
-          flaggedReason: true,
-          _count: { select: { members: true } },
-          journalEntries: {
-            orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
-            take: ARI_JOURNAL_QUERY_WINDOW,
-            select: {
-              id: true,
-              userId: true,
-              projectId: true,
-              title: true,
-              content: true,
-              entryDate: true,
-              capturedSeconds: true,
-            },
-          },
+          content: true,
+          entryDate: true,
+          capturedSeconds: true,
         },
       },
     },
-  });
-  if (!submission) return { ok: false, error: "Submission not found." };
-  if (submission.teamLeadSubmissionId) {
-    return sendSubmissionToAri(submission.teamLeadSubmissionId);
-  }
+  },
+} satisfies Prisma.SubmissionInclude;
 
-  // a ship with no hackatime is reviewed on embassy, so it never reaches ari
-  if (
-    isJournalReviewEnabled() &&
-    (await prisma.submission.count({
-      where: { id: submission.id, ...journalReviewScope },
-    })) > 0
-  ) {
-    return { ok: true, ariId: null, journalReview: true };
-  }
+type AriSubmission = Prisma.SubmissionGetPayload<{ include: typeof ariSubmissionInclude }>;
 
-  if (submission.project?.flaggedAt) {
-    return {
-      ok: false,
-      error:
-        "Held for admin review. This project is flagged and has not been forwarded.",
-    };
-  }
-
-  const isUpdate = Boolean(submission.ariSubmissionId);
-  const decided =
-    submission.ariPhase != null && !PENDING_PHASES.has(submission.ariPhase);
-  if (
-    isUpdate &&
-    decided &&
-    submission.ariPhase !== "withdrawn" &&
-    submission.ariPhase !== "reverted"
-  ) {
-    return {
-      ok: false,
-      error: "Ari has already finished reviewing this project.",
-    };
-  }
-  if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) {
-    return { ok: false, error: "This submission is no longer pending." };
-  }
-
-  let update = isUpdate;
-  if (isUpdate) {
-    let gone = false;
-    try {
-      const live = await client.ships.status({ external_id: submission.id });
-      if (live.phase === "withdrawn" || live.phase === "reverted") gone = true;
-    } catch (e) {
-      if (
-        e instanceof AriApiError &&
-        (e.code === "not_found" || e.code === "not_queued")
-      )
-        gone = true;
-    }
-    if (gone) {
-      await prisma.submission.updateMany({
-        where: { id: submission.id, status: "SUBMITTED" },
-        data: {
-          ariSubmissionId: null,
-          ariPhase: null,
-          ariDecision: null,
-          ariSendError: null,
-          ariLastSyncAt: new Date(),
-        },
-      });
-      update = false;
-    }
-  }
-
-  const owned = {
-    id: submission.id,
-    status: "SUBMITTED" as const,
-    ...(update ? {} : { ariSubmissionId: null }),
-  };
-
-  const fail = async (error: string): Promise<AriSendResult> => {
-    await prisma.submission.updateMany({
-      where: owned,
-      data: { ariSendError: error },
-    });
-    return { ok: false, error };
-  };
-
+async function buildAriPayload(submission: AriSubmission, update: boolean) {
   const { user, project } = submission;
+  const fail = (error: string) => ({ ok: false as const, error });
   if (!user.email || !user.slackId) {
     return fail("Link your Slack account and email before submitting.");
   }
@@ -415,6 +334,110 @@ export async function sendSubmissionToAri(
     },
     ...(update ? { is_update: true, update_message: UPDATE_MESSAGE } : {}),
   };
+  return { ok: true as const, payload };
+}
+
+export type AriPayload = Extract<
+  Awaited<ReturnType<typeof buildAriPayload>>,
+  { ok: true }
+>["payload"];
+
+export async function sendSubmissionToAri(
+  submissionId: string,
+): Promise<AriSendResult> {
+  const client = getAriClient();
+  if (!client) return { ok: false, error: "Ari is not configured." };
+
+  const submission = await prisma.submission.findUnique({
+    where: { id: submissionId },
+    include: ariSubmissionInclude,
+  });
+  if (!submission) return { ok: false, error: "Submission not found." };
+  if (submission.teamLeadSubmissionId) {
+    return sendSubmissionToAri(submission.teamLeadSubmissionId);
+  }
+
+  // a ship with no hackatime is reviewed on embassy, so it never reaches ari
+  if (
+    isJournalReviewEnabled() &&
+    (await prisma.submission.count({
+      where: { id: submission.id, ...journalReviewScope },
+    })) > 0
+  ) {
+    return { ok: true, ariId: null, journalReview: true };
+  }
+
+  if (submission.project?.flaggedAt) {
+    return {
+      ok: false,
+      error:
+        "Held for admin review. This project is flagged and has not been forwarded.",
+    };
+  }
+
+  const isUpdate = Boolean(submission.ariSubmissionId);
+  const decided =
+    submission.ariPhase != null && !PENDING_PHASES.has(submission.ariPhase);
+  if (
+    isUpdate &&
+    decided &&
+    submission.ariPhase !== "withdrawn" &&
+    submission.ariPhase !== "reverted"
+  ) {
+    return {
+      ok: false,
+      error: "Ari has already finished reviewing this project.",
+    };
+  }
+  if (submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) {
+    return { ok: false, error: "This submission is no longer pending." };
+  }
+
+  let update = isUpdate;
+  if (isUpdate) {
+    let gone = false;
+    try {
+      const live = await client.ships.status({ external_id: submission.id });
+      if (live.phase === "withdrawn" || live.phase === "reverted") gone = true;
+    } catch (e) {
+      if (
+        e instanceof AriApiError &&
+        (e.code === "not_found" || e.code === "not_queued")
+      )
+        gone = true;
+    }
+    if (gone) {
+      await prisma.submission.updateMany({
+        where: { id: submission.id, status: "SUBMITTED" },
+        data: {
+          ariSubmissionId: null,
+          ariPhase: null,
+          ariDecision: null,
+          ariSendError: null,
+          ariLastSyncAt: new Date(),
+        },
+      });
+      update = false;
+    }
+  }
+
+  const owned = {
+    id: submission.id,
+    status: "SUBMITTED" as const,
+    ...(update ? {} : { ariSubmissionId: null }),
+  };
+
+  const fail = async (error: string): Promise<AriSendResult> => {
+    await prisma.submission.updateMany({
+      where: owned,
+      data: { ariSendError: error },
+    });
+    return { ok: false, error };
+  };
+
+  const built = await buildAriPayload(submission, update);
+  if (!built.ok) return fail(built.error);
+  const payload = built.payload;
 
   if (update) {
     try {
@@ -428,13 +451,14 @@ export async function sendSubmissionToAri(
 
   try {
     let result: Awaited<ReturnType<typeof client.ships.create>>;
+    let accepted: AriPayload = payload;
     try {
       result = await client.ships.create(payload);
     } catch (e) {
       if (!isJournalRejection(e)) throw e;
       const { journals: _omitted, ...rest } = payload;
       void _omitted;
-      result = await client.ships.create({
+      accepted = {
         ...rest,
         evidence: ARI_EVIDENCE_BASE,
         meta: {
@@ -446,7 +470,8 @@ export async function sendSubmissionToAri(
             .filter((part): part is string => Boolean(part))
             .join(" "),
         },
-      });
+      };
+      result = await client.ships.create(accepted);
     }
 
     const created = await client.ships
@@ -461,6 +486,7 @@ export async function sendSubmissionToAri(
         ariSendError: null,
       },
     });
+    await mirrorSubmissionToThesis(submission.id, accepted);
     return {
       ok: true,
       ariId: result.id,
@@ -487,6 +513,7 @@ export async function sendSubmissionToAri(
             "Ari is still holding the earlier version of this project, so the update was not sent. Try again in a moment.",
           );
         }
+        await mirrorSubmissionToThesis(submission.id, payload);
         return { ok: true, ariId: status.id };
       } catch {
         return fail(
@@ -498,15 +525,34 @@ export async function sendSubmissionToAri(
   }
 }
 
+// thesis is withdrawn even when ari refuses, so a ban never leaves a copy behind
 export async function withdrawSubmissionFromAri(
   externalId: string,
 ): Promise<void> {
-  const client = getAriClient();
-  if (!client) return;
   try {
-    await client.ships.withdraw(externalId);
-  } catch (e) {
-    if (e instanceof AriApiError && e.code === "not_queued") return;
-    throw e;
+    const client = getAriClient();
+    if (!client) return;
+    try {
+      await client.ships.withdraw(externalId);
+    } catch (e) {
+      if (e instanceof AriApiError && e.code === "not_queued") return;
+      throw e;
+    }
+  } finally {
+    await withdrawSubmissionFromThesis(externalId);
   }
+}
+
+// rebuilds the ari-shaped payload for a ship ari already holds and sends it to thesis only
+export async function retryThesisMirror(submissionId: string): Promise<boolean> {
+  if (!isThesisEnabled()) return false;
+  const submission = await prisma.submission.findUnique({
+    where: { id: submissionId },
+    include: ariSubmissionInclude,
+  });
+  if (!submission || submission.teamLeadSubmissionId) return false;
+  const built = await buildAriPayload(submission, false);
+  if (!built.ok) return false;
+  await mirrorSubmissionToThesis(submission.id, built.payload);
+  return true;
 }

@@ -23,6 +23,7 @@ import { getZineBonusEnabled } from "@/lib/appSettings";
 import { reviewMarksValidZine } from "@/lib/validZine";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
+import { withdrawSubmissionFromThesis } from "@/lib/thesis";
 import { isAwaitingReview } from "@/lib/submission-status";
 import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
@@ -473,6 +474,7 @@ async function applyEvent(
 }
 
 async function deliver(event: AriWebhookEvent, deliveryId: string): Promise<Response> {
+  if (event.event === "review.approved") await withdrawSubmissionFromThesis(event.external_id);
   let audits: AuditPayload[];
   try {
     audits = await handleEvent(event, deliveryId);
