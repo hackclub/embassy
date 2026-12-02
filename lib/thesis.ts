@@ -91,9 +91,10 @@ export async function withdrawSubmissionFromThesis(submissionId: string): Promis
   try {
     const row = await prisma.submission.findUnique({
       where: { id: submissionId },
-      select: { thesisSentAt: true, thesisRemovedAt: true },
+      select: { thesisSentAt: true, thesisError: true, thesisRemovedAt: true },
     });
-    if (!row?.thesisSentAt || row.thesisRemovedAt) return;
+    // a failed send may still have reached thesis, so it is withdrawn too
+    if (!row || (!row.thesisSentAt && !row.thesisError) || row.thesisRemovedAt) return;
     try {
       await client.ships.withdraw(submissionId);
     } catch (error) {

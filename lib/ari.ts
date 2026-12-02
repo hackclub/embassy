@@ -551,6 +551,19 @@ export async function retryThesisMirror(submissionId: string): Promise<boolean> 
     include: ariSubmissionInclude,
   });
   if (!submission || submission.teamLeadSubmissionId) return false;
+  // same holds as sendSubmissionToAri: a flagged, banned or settled ship never goes back
+  if (submission.project?.flaggedAt || submission.status !== "SUBMITTED" || submission.creditsAwarded !== null) {
+    return false;
+  }
+  if (
+    isJournalReviewEnabled() &&
+    (await prisma.submission.count({ where: { id: submission.id, ...journalReviewScope } })) > 0
+  ) {
+    return false;
+  }
+  if ((await prisma.user.count({ where: { id: submission.userId, bannedAt: { not: null } } })) > 0) {
+    return false;
+  }
   const built = await buildAriPayload(submission, false);
   if (!built.ok) return false;
   await mirrorSubmissionToThesis(submission.id, built.payload);

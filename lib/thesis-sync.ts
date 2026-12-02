@@ -30,9 +30,18 @@ export async function removeSettledFromThesis(limit: number): Promise<number> {
   if (!isThesisEnabled()) return 0;
   const lingering = await prisma.submission.findMany({
     where: {
-      thesisSentAt: { not: null },
       thesisRemovedAt: null,
-      OR: [{ status: "ACCEPTED" }, { ariPhase: { in: [...thesisRemovalPhases] } }],
+      AND: [
+        { OR: [{ thesisSentAt: { not: null } }, { thesisError: { not: null } }] },
+        {
+          OR: [
+            { status: { in: ["ACCEPTED", "REJECTED"] } },
+            { ariPhase: { in: [...thesisRemovalPhases, "withdrawn"] } },
+            { project: { flaggedAt: { not: null } } },
+            { user: { bannedAt: { not: null } } },
+          ],
+        },
+      ],
     },
     select: { id: true },
     take: limit,

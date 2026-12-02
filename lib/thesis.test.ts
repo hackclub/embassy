@@ -6,6 +6,8 @@ let thesisCreateError: { code?: string; message: string } | null = null;
 let thesisWithdrawError: { code: string } | null = null;
 let ariWithdrawError: { code: string } | null = null;
 let ariPhase = "processing";
+let userBanned = false;
+let sweepWhere: Record<string, unknown> | undefined;
 
 class AriApiError extends Error {
   code?: string;
@@ -39,12 +41,13 @@ type Args = { where?: Record<string, unknown>; data?: Record<string, unknown> };
 mock.module("@/lib/prisma", () => ({
   prisma: {
     submission: {
-      findMany: async () => [],
+      findMany: async ({ where }: Args) => { sweepWhere = where; return []; },
       count: async () => 0,
       findUnique: async () => structuredClone(row),
       update: async ({ data }: Args) => Object.assign(row, data),
       updateMany: async ({ data }: Args) => { Object.assign(row, data); return { count: 1 }; },
     },
+    user: { count: async () => (userBanned ? 1 : 0) },
   },
 }));
 mock.module("@hackclub/ari", () => ({
@@ -92,7 +95,10 @@ const sentTo = (target: "ari" | "thesis", method: string) =>
 beforeEach(() => {
   calls = []; thesisCreateError = null; thesisWithdrawError = null; ariWithdrawError = null;
   ariPhase = "processing";
+  userBanned = false;
+  (row.project as Record<string, unknown>).flaggedAt = null;
   Object.assign(row, {
+    creditsAwarded: null,
     status: "SUBMITTED", ariSubmissionId: null, ariPhase: null, ariSendError: null,
     thesisSentAt: null, thesisError: null, thesisRemovedAt: null,
   });
@@ -186,4 +192,39 @@ test("the hourly sync keeps ships still in review and retries failed sends", asy
 
 test("removeSettledFromThesis tolerates an empty queue", async () => {
   expect(await removeSettledFromThesis(10)).toBe(0);
+});
+
+test("a retry never sends a flagged, banned or settled ship back to thesis", async () => {
+  const failed = { id: "s1", thesisSentAt: null, thesisError: "Thesis rejected this ship", thesisRemovedAt: null };
+  Object.assign(row, { ariSubmissionId: "ari-1", thesisError: failed.thesisError });
+  (row.project as Record<string, unknown>).flaggedAt = new Date();
+  expect(await syncThesisForPhase(failed, "review")).toBeNull();
+  (row.project as Record<string, unknown>).flaggedAt = null;
+  userBanned = true;
+  expect(await syncThesisForPhase(failed, "review")).toBeNull();
+  userBanned = false;
+  row.status = "ACCEPTED";
+  expect(await syncThesisForPhase(failed, "review")).toBeNull();
+  expect(sentTo("thesis", "create")).toHaveLength(0);
+});
+
+test("a send that failed is still withdrawn, since it may have reached thesis", async () => {
+  row.thesisError = "Couldn't reach Thesis.";
+  thesisWithdrawError = { code: "not_found" };
+  await withdrawSubmissionFromAri("s1");
+  expect(sentTo("thesis", "withdraw")).toHaveLength(1);
+  expect(row.thesisRemovedAt).toBeInstanceOf(Date);
+});
+
+test("a ship never attempted is not withdrawn from thesis", async () => {
+  await withdrawSubmissionFromAri("s1");
+  expect(sentTo("thesis", "withdraw")).toHaveLength(0);
+});
+
+test("the sweep also covers rejected, withdrawn, flagged and banned ships and failed sends", async () => {
+  await removeSettledFromThesis(10);
+  const text = JSON.stringify(sweepWhere);
+  for (const part of ["REJECTED", "withdrawn", "flaggedAt", "bannedAt", "thesisError"]) {
+    expect(text).toContain(part);
+  }
 });
