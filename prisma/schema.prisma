@@ -133,6 +133,8 @@ model User {
 
   streakRemindersEnabled Boolean @default(false)
 
+  onboardingDismissedAt DateTime?
+
   shopTermsVersion    Int?
   shopTermsAcceptedAt DateTime?
 

@@ -3,6 +3,8 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { pickGreeting } from "@/lib/pixel/greeting";
 import MeNav from "./MeNav";
 import HomeCards from "./HomeCards";
+import OnboardingChecklist from "./OnboardingChecklist";
+import { Suspense } from "react";
 
 export default async function MeHome() {
   const user = await getCurrentUserWithRole();
@@ -24,6 +26,9 @@ export default async function MeHome() {
       </header>
 
       <MeNav />
+      <Suspense fallback={null}>
+        <OnboardingChecklist userId={user.id} />
+      </Suspense>
       <HomeCards userId={user.id} />
     </>
   );
