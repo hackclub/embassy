@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { saveProjectDraft, type ProjectDraft } from "./projectDraft";
 import { normalizeProjectTrack, type ProjectTrack } from "@/lib/project-track";
 import PendingLabel from "./PendingLabel";
+import TrackToggle from "./TrackToggle";
 import { journalUrlHint } from "@/lib/journal-url";
 import {
   createProjectAction,
@@ -202,22 +203,13 @@ export default function ProjectForm({
       />
 
       <div className={modern ? "gl-field" : undefined}>
-        <label
-          className={labelCls}
-          htmlFor={`project-track-${projectId ?? "new"}`}
-        >
-          Project type
-        </label>
-        <select
-          id={`project-track-${projectId ?? "new"}`}
+        <TrackToggle
           name="track"
           value={track}
-          onChange={(event) => setTrack(event.target.value as ProjectTrack)}
-          className={textCls}
-        >
-          <option value="software">Software</option>
-          <option value="hardware">Hardware</option>
-        </select>
+          onChange={setTrack}
+          modern={modern}
+          labelClass={labelCls}
+        />
       </div>
 
       <div className={modern ? "gl-field" : undefined}>
