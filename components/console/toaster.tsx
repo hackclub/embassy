@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 
 type ToastTone = "success" | "danger";
 
+type ToastLook = "console" | "site";
+
 export type ToastInput = {
   title: string;
   description?: string;
@@ -39,8 +41,16 @@ type ToastContextValue = {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const AUTO_DISMISS_MS = 5000;
+// errors on the participant site stay longer so newcomers can read them
+const siteDangerDismissMs = 9000;
 
-export function ToastProvider({ children }: { children: React.ReactNode }) {
+export function ToastProvider({
+  children,
+  look = "console",
+}: {
+  children: React.ReactNode;
+  look?: ToastLook;
+}) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -70,10 +80,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       ]);
       timers.current.set(
         id,
-        setTimeout(() => dismiss(id), AUTO_DISMISS_MS),
+        setTimeout(
+          () => dismiss(id),
+          look === "site" && input.tone === "danger"
+            ? siteDangerDismissMs
+            : AUTO_DISMISS_MS,
+        ),
       );
     },
-    [dismiss],
+    [dismiss, look],
   );
 
   useEffect(() => {
@@ -89,7 +104,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <ToastViewport toasts={toasts} onDismiss={dismiss} />
+      {look === "site" ? (
+        <SiteToastViewport toasts={toasts} onDismiss={dismiss} />
+      ) : (
+        <ToastViewport toasts={toasts} onDismiss={dismiss} />
+      )}
     </ToastContext.Provider>
   );
 }
@@ -159,6 +178,66 @@ function ToastViewport({
           </button>
         </div>
       ))}
+    </div>
+  );
+}
+
+function SiteToastViewport({
+  toasts,
+  onDismiss,
+}: {
+  toasts: Toast[];
+  onDismiss: (id: number) => void;
+}) {
+  return (
+    <div
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-3 px-4 pb-12 sm:items-end sm:px-6"
+    >
+      {toasts.map((toast) => {
+        const danger = toast.tone === "danger";
+        return (
+          <div
+            key={toast.id}
+            role={danger ? "alert" : "status"}
+            className="pointer-events-auto flex w-full max-w-sm animate-in items-start gap-2.5 rounded-xl border border-black/10 bg-white px-3.5 py-3 font-polysans text-govuk-black shadow-lg shadow-black/10 fade-in slide-in-from-bottom-2 duration-150 motion-reduce:animate-none dark:border-white/10 dark:bg-[#1c1c1c] dark:text-white dark:shadow-black/40"
+          >
+            {danger ? (
+              <AlertCircleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-govuk-red" />
+            ) : (
+              <CheckCircle2Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-govuk-green dark:text-[#3fbf86]" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium leading-5">{toast.title}</p>
+              {toast.description && (
+                <p className="mt-0.5 text-sm leading-snug text-black/60 dark:text-white/60">
+                  {toast.description}
+                </p>
+              )}
+              {toast.undoLabel && toast.onUndo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.onUndo?.();
+                    onDismiss(toast.id);
+                  }}
+                  className="mt-2 rounded-lg bg-govuk-black px-3 py-1 text-xs font-medium text-white hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
+                >
+                  {toast.undoLabel}
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onDismiss(toast.id)}
+              className="-mr-1 -mt-0.5 shrink-0 rounded-md p-1 text-black/50 transition-colors hover:bg-black/5 hover:text-black focus-visible:outline-3 focus-visible:outline-govuk-blue dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white"
+              aria-label="Dismiss notification"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

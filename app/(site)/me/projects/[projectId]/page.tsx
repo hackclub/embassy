@@ -49,7 +49,7 @@ export default async function ProjectPage({
       >
         <span aria-hidden="true">←</span> projects
       </Link>
-      <ToastProvider>
+      <ToastProvider look="site">
         <ProjectDetail
           project={project}
           submissionsOpen={submissionsOpen()}
