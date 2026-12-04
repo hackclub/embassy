@@ -32,6 +32,13 @@ import {
   teammateAlreadyCovered,
 } from "@/lib/team-submission";
 import { isAriEnabled, sendSubmissionToAri } from "@/lib/ari";
+import {
+  newSecondsSince,
+  permanentlyRejectedMessage,
+  progressAttestationMissing,
+  reshipBaselineHours,
+  shortOfReshipProgress,
+} from "@/lib/reship";
 import { findDoubleDip } from "@/lib/double-dip";
 import { httpUrlSchema } from "@/lib/http-url";
 import { captureSubmissionError } from "@/lib/sentry";
@@ -169,6 +176,7 @@ export async function submitProjectAction(
       hackatimeProjects: true,
       thumbnailUrl: true,
       track: true,
+      permanentlyRejectedAt: true,
     },
   });
   if (!project)
@@ -176,6 +184,22 @@ export async function submitProjectAction(
       userId: user.id,
       projectId: parsed.data.projectId,
     });
+  if (project.permanentlyRejectedAt) {
+    return reportSubmitFailure(permanentlyRejectedMessage, {
+      userId: user.id,
+      projectId: project.id,
+    });
+  }
+  const progressAttested = formData.get("progressAttested") === "true";
+  if (
+    !progressAttested &&
+    (await reshipBaselineHours(prisma, project.id, user.id)) !== null
+  ) {
+    return reportSubmitFailure(progressAttestationMissing, {
+      userId: user.id,
+      projectId: project.id,
+    });
+  }
 
   const ariOn = isAriEnabled();
   const isProduction = process.env.NODE_ENV === "production";
@@ -306,6 +330,9 @@ export async function submitProjectAction(
               "Your project or Hackatime link changed. Refresh and submit again.",
             );
           }
+          if (current.permanentlyRejectedAt) {
+            throw new SubmissionAccountingError(permanentlyRejectedMessage);
+          }
           if (
             !current.description ||
             !current.githubUrl ||
@@ -331,11 +358,27 @@ export async function submitProjectAction(
             ) {
               continue;
             }
+            const baselineHours =
+              shipper.isSubmitter && progressAttested
+                ? await withOp("reshipBaseline", () =>
+                    reshipBaselineHours(tx, current.id, shipper.userId),
+                  )
+                : null;
             await withOp("assertShipperReady", () =>
               assertShipperReady(tx, current, shipper, (source) =>
-                assertSubmissionCanBeCreated(tx, shipper.userId, current.id, source),
+                assertSubmissionCanBeCreated(tx, shipper.userId, current.id, source, {
+                  reship: baselineHours !== null,
+                }),
               ),
             );
+            const newSeconds =
+              baselineHours === null
+                ? shipper.trackedSeconds
+                : newSecondsSince(shipper.trackedSeconds, baselineHours);
+            if (baselineHours !== null && shipper.source) {
+              const shortfall = shortOfReshipProgress(newSeconds);
+              if (shortfall) throw new SubmissionAccountingError(shortfall);
+            }
             const membership = await withOp("findOrgMember", () =>
               tx.orgMember.findFirst({
                 where: { userId: shipper.userId },
@@ -365,8 +408,14 @@ export async function submitProjectAction(
                     ? parsed.data.noteForReviewer
                     : undefined,
                   hackatimeHours: shipper.source
-                    ? Math.round((shipper.trackedSeconds / 3600) * 100) / 100
+                    ? Math.round((newSeconds / 3600) * 100) / 100
                     : null,
+                  ...(baselineHours === null
+                    ? {}
+                    : {
+                        reshipBaselineHours: baselineHours,
+                        progressAttestedAt: new Date(),
+                      }),
                   ...(shipper.source ?? {}),
                   hackatimeWaived: !shipper.source,
                   ...(shipper.isSubmitter && journalSnapshot ? journalSnapshot : {}),

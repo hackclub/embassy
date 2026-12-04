@@ -25,6 +25,16 @@ export default async function ProjectPage({
   const journalOnly =
     projectTrackIsHardware(project.track) && (await shipsJournalOnly(project, user.id));
 
+  const shipHistory = await prisma.project.findUnique({
+    where: { id: project.id },
+    select: {
+      permanentlyRejectedAt: true,
+      permanentlyRejectedReason: true,
+      submissions: { where: { status: "ACCEPTED" }, select: { userId: true } },
+    },
+  });
+  const approvedShippers = (shipHistory?.submissions ?? []).map((row) => row.userId);
+
   const hcaRow = await prisma.user.findUnique({
     where: { id: user.id },
     select: {
@@ -55,6 +65,10 @@ export default async function ProjectPage({
           submissionsOpen={submissionsOpen()}
           missingHcaDetails={missingHcaDetails}
           journalOnly={journalOnly}
+          projectHasApprovedShip={approvedShippers.length > 0}
+          viewerHasApprovedShip={approvedShippers.includes(user.id)}
+          permanentlyRejected={Boolean(shipHistory?.permanentlyRejectedAt)}
+          permanentlyRejectedReason={shipHistory?.permanentlyRejectedReason ?? null}
         />
       </ToastProvider>
     </>

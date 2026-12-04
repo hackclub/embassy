@@ -11,6 +11,7 @@ const offlineError = "Couldn't submit. Check your connection and try again.";
 export function useShipProject(projectId: string) {
   const [pending, setPending] = useState(false);
   const [journalHours, setJournalHours] = useState("");
+  const [progressAttested, setProgressAttested] = useState(false);
 
   async function submit(): Promise<NonNullable<SubmitFormState>> {
     setPending(true);
@@ -19,6 +20,7 @@ export function useShipProject(projectId: string) {
       formData.set("projectId", projectId);
       const hours = journalHours.trim();
       if (hours) formData.set("journalHours", hours);
+      if (progressAttested) formData.set("progressAttested", "true");
       return (await submitProjectAction(undefined, formData)) ?? {};
     } catch {
       return { error: offlineError };
@@ -27,5 +29,12 @@ export function useShipProject(projectId: string) {
     }
   }
 
-  return { pending, journalHours, setJournalHours, submit };
+  return {
+    pending,
+    journalHours,
+    setJournalHours,
+    progressAttested,
+    setProgressAttested,
+    submit,
+  };
 }

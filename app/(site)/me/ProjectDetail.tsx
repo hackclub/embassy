@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import CollaboratorsPanel from "./CollaboratorsPanel";
 import ProjectForm from "./ProjectForm";
+import ReshipConsent from "./ReshipConsent";
 import type { ProjectCardData } from "./ProjectCard";
 import { useShipProject } from "./useShipProject";
 import ThumbnailBand from "./ThumbnailBand";
@@ -27,11 +28,19 @@ export default function ProjectDetail({
   submissionsOpen,
   missingHcaDetails = false,
   journalOnly = false,
+  projectHasApprovedShip = false,
+  viewerHasApprovedShip = false,
+  permanentlyRejected = false,
+  permanentlyRejectedReason = null,
 }: {
   project: ProjectCardData;
   submissionsOpen: boolean;
   missingHcaDetails?: boolean;
   journalOnly?: boolean;
+  projectHasApprovedShip?: boolean;
+  viewerHasApprovedShip?: boolean;
+  permanentlyRejected?: boolean;
+  permanentlyRejectedReason?: string | null;
 }) {
   const router = useRouter();
   const ship = useShipProject(project.id);
@@ -41,11 +50,18 @@ export default function ProjectDetail({
   const sheetRef = useRef<HTMLDivElement>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const locked =
+  const inReview =
     project.submissionStatus === "SUBMITTED" ||
-    project.submissionStatus === "ACCEPTED" ||
     project.submissionStatus === "FRAUD_REVIEW";
-  const canShip = !locked && submissionsOpen;
+  const approved = project.submissionStatus === "ACCEPTED";
+  const locked = inReview || approved || projectHasApprovedShip || permanentlyRejected;
+  // an approved project opens again only for someone with their own approved ship
+  const canShip =
+    submissionsOpen &&
+    !permanentlyRejected &&
+    !inReview &&
+    (!approved || viewerHasApprovedShip);
+  const shipsAgain = canShip && viewerHasApprovedShip;
   const status = project.submissionStatus
     ? statusCopy[project.submissionStatus]
     : null;
@@ -92,13 +108,19 @@ export default function ProjectDetail({
                 />
               </label>
             )}
+            {shipsAgain && (
+              <ReshipConsent
+                checked={ship.progressAttested}
+                onChange={ship.setProgressAttested}
+              />
+            )}
             <button
               type="button"
               onClick={shipIt}
-              disabled={ship.pending}
+              disabled={ship.pending || (shipsAgain && !ship.progressAttested)}
               className="rounded-xl bg-govuk-black px-5 py-3 font-polysans text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue disabled:opacity-50 dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
             >
-              {ship.pending ? "Shipping…" : "Ship it"}
+              {ship.pending ? "Shipping…" : shipsAgain ? "Ship again" : "Ship it"}
             </button>
           </div>
         )}
@@ -118,7 +140,17 @@ export default function ProjectDetail({
             }}
           />
           <div ref={sheetRef} className="project-sheet p-5 sm:p-7">
-            {project.reviewReason && (
+            {permanentlyRejected && (
+              <p
+                role="alert"
+                className="mb-5 rounded-xl bg-govuk-red/10 px-4 py-3 text-sm text-govuk-red"
+              >
+                This project was permanently rejected and can&apos;t be shipped
+                again.
+                {permanentlyRejectedReason ? ` ${permanentlyRejectedReason}` : ""}
+              </p>
+            )}
+            {project.reviewReason && !permanentlyRejected && (
               <p className="mb-5 rounded-xl bg-black/[0.04] px-4 py-3 text-sm dark:bg-white/[0.05]">
                 {project.reviewReason}
               </p>
@@ -126,8 +158,13 @@ export default function ProjectDetail({
             {locked ? (
               <div className="space-y-3">
                 <p className="text-sm text-govuk-text-muted">
-                  This project is {status ?? "in review"}, so it can&apos;t be
-                  edited right now.
+                  {permanentlyRejected
+                    ? "Its details are locked."
+                    : inReview || !projectHasApprovedShip
+                      ? `This project is ${status ?? "in review"}, so it can't be edited right now.`
+                      : shipsAgain
+                        ? "This project has an approved ship, so its details are locked. Kept building? Tick the box above and ship again: you're paid for the new hours only."
+                        : "This project has an approved ship, so its details are locked."}
                 </p>
                 {(project.description ?? project.github?.description) && (
                   <p>{project.description ?? project.github?.description}</p>

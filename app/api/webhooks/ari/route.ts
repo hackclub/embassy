@@ -21,6 +21,7 @@ import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { getZineBonusEnabled } from "@/lib/appSettings";
 import { reviewMarksValidZine } from "@/lib/validZine";
+import { capToReshipHours } from "@/lib/reship";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { isAriEnabled } from "@/lib/ari";
 import { isAwaitingReview } from "@/lib/submission-status";
@@ -272,9 +273,12 @@ async function applyEvent(
         }
 
         const recordedHours = submission.hackatimeHours ?? 0;
-        const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
-          payableProgramHours: journalProgramMinutes(submission) / 60,
-        });
+        const approvedHours = capToReshipHours(
+          approvedHoursFrom(review as AriReviewWithSeconds, {
+            payableProgramHours: journalProgramMinutes(submission) / 60,
+          }),
+          submission,
+        );
 
         if (approvedHours == null && (submission.ariSubmissionId || teammate)) {
           ariWebhookLog.warn(

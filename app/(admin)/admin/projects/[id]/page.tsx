@@ -13,6 +13,7 @@ import type { AriStoredFraudCheck } from "@/lib/ari-review-fields";
 import PageHeader from "@/components/console/page-header";
 import ProjectDetailForms from "./ProjectDetailForms";
 import TeamCard from "./TeamCard";
+import PermanentRejectionCard from "./PermanentRejectionCard";
 import PinProjectButton from "../../home/PinProjectButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -477,6 +478,11 @@ export default async function AdminProjectDetailPage({
               project.doubleDipCheckedAt?.toISOString() ?? null
             }
             memberSubmissions={memberSubmissions}
+          />
+          <PermanentRejectionCard
+            projectId={project.id}
+            rejectedAt={project.permanentlyRejectedAt?.toISOString() ?? null}
+            rejectedReason={project.permanentlyRejectedReason}
           />
 
           <TeamCard projectId={project.id} members={rosterMembers} />

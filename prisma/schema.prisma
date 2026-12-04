@@ -649,6 +649,11 @@ model Submission {
   project                  Project? @relation(fields: [projectId], references: [id])
   hackatimeWaived          Boolean  @default(false)
 
+  // set only on a ship after an approved one: hours earlier ships already covered,
+  // and when the maker confirmed significant progress
+  reshipBaselineHours Float?
+  progressAttestedAt  DateTime?
+
   teamLeadSubmissionId String?
   teamLead             Submission?  @relation("TeamSubmissions", fields: [teamLeadSubmissionId], references: [id], onDelete: SetNull)
   teammates            Submission[] @relation("TeamSubmissions")
@@ -701,6 +706,9 @@ model Project {
   flaggedReason String?
   flaggedById   String?
   flaggedBy     User?     @relation("ProjectFlaggedBy", fields: [flaggedById], references: [id], onDelete: SetNull)
+
+  permanentlyRejectedAt     DateTime?
+  permanentlyRejectedReason String?
 
   doubleDipYsws      String?
   doubleDipMatchedOn String?
