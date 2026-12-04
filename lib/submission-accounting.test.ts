@@ -987,6 +987,28 @@ describe("shipping an approved project again", () => {
     expect(submissions[1]!.creditsAwarded).toBe(10);
     expect(balance).toBe(30);
   });
+  test("an old attempt of an approved project cannot ride the reship exemption", async () => {
+    approvedShip();
+    balance = 20;
+    seed({ id: "s2", status: "REJECTED", ariSubmissionId: "ari-1" });
+    await event("review.requeued", "old-requeue", "s2");
+    expect(submissions[1]!.status).toBe("REJECTED");
+    await event("review.approved", "old-approval", "s2", { approved_hours: 2 });
+    expect(submissions[1]!.creditsAwarded ?? null).toBeNull();
+    expect(balance).toBe(20);
+  });
+  test("ari cannot approve or reopen a ship of a permanently rejected project", async () => {
+    approvedShip();
+    balance = 20;
+    seed({ id: "s2", hackatimeHours: 3, reshipBaselineHours: 2 });
+    projects[0]!.permanentlyRejectedAt = new Date();
+    await event("review.approved", "late-approval", "s2", { approved_hours: 3 });
+    expect(submissions[1]!.status).toBe("REJECTED");
+    expect(submissions[1]!.creditsAwarded ?? null).toBeNull();
+    await event("review.requeued", "late-requeue", "s2");
+    expect(submissions[1]!.status).toBe("REJECTED");
+    expect(balance).toBe(20);
+  });
   test("the same source approved on another project still quarantines a reship", async () => {
     approvedShip({ projectId: "p2" });
     balance = 20;
