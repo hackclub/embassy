@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { isUniqueViolation } from "@/lib/db-retry";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { isProjectOwner } from "@/lib/membership";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
@@ -210,12 +211,6 @@ async function releaseHackatimeNames(
   await tx.$executeRaw`
     DELETE FROM "ProjectHackatimeClaim" WHERE "projectId" = ${projectId} AND "userId" = ${userId}
   `;
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  if (typeof err !== "object" || err === null) return false;
-  const code = (err as { code?: unknown }).code;
-  return code === "23505" || code === "P2002";
 }
 
 function omitHackatimeProjects<T extends { hackatimeProjects: string[] }>(

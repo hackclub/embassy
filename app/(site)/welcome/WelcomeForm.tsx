@@ -14,12 +14,27 @@ import {
   type DiscoverySource,
 } from "@/lib/constants";
 
-function Form({ next }: { next: string }) {
+type WelcomeFormProps = {
+  next: string;
+  invitedBy: string | null;
+  canEnterReferralCode: boolean;
+  suggestedReferralCode: string | null;
+};
+
+function Form({
+  next,
+  invitedBy,
+  canEnterReferralCode,
+  suggestedReferralCode,
+}: WelcomeFormProps) {
   const [state, formAction, pending] = useActionState<
     DiscoveryFormState,
     FormData
   >(saveDiscoveryAction, undefined);
-  const [source, setSource] = useState<DiscoverySource | null>(null);
+  const [source, setSource] = useState<DiscoverySource | null>(
+    invitedBy ? "friend" : null,
+  );
+  const [referralCode, setReferralCode] = useState(suggestedReferralCode ?? "");
   const [advancing, setAdvancing] = useState(false);
   const { update } = useSession();
   const router = useRouter();
@@ -37,6 +52,11 @@ function Form({ next }: { next: string }) {
 
   return (
     <form action={formAction} className="mt-8 space-y-3" noValidate>
+      {invitedBy && (
+        <p className="font-inconsolata text-base font-bold text-pix-purple">
+          {invitedBy} invited you. Welcome aboard!
+        </p>
+      )}
       <div role="radiogroup" aria-label="How did you discover Embassy?">
         {DISCOVERY_SOURCES.map((option) => {
           const checked = source === option;
@@ -87,6 +107,30 @@ function Form({ next }: { next: string }) {
         </div>
       )}
 
+      {source === "friend" && canEnterReferralCode && (
+        <div>
+          <label
+            htmlFor="referral-code"
+            className="font-inconsolata text-sm font-bold uppercase tracking-wide"
+          >
+            Friend&apos;s referral code (optional)
+          </label>
+          <input
+            id="referral-code"
+            name="referralCode"
+            type="text"
+            maxLength={200}
+            value={referralCode}
+            onChange={(event) => setReferralCode(event.target.value)}
+            placeholder="e.g. k7m2xq9p"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="mt-1 w-full border-2 border-pix-ink/20 bg-white px-4 py-3 font-inconsolata text-base focus:border-pix-purple focus:outline-none"
+          />
+        </div>
+      )}
+
       {state?.error && (
         <p role="alert" className="text-sm font-bold text-pix-magenta">
           {state.error}
@@ -104,10 +148,10 @@ function Form({ next }: { next: string }) {
   );
 }
 
-export default function WelcomeForm({ next }: { next: string }) {
+export default function WelcomeForm(props: WelcomeFormProps) {
   return (
     <SessionProvider>
-      <Form next={next} />
+      <Form {...props} />
     </SessionProvider>
   );
 }

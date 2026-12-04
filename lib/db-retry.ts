@@ -18,6 +18,12 @@ export function isTransientDbError(error: unknown): boolean {
   return typeof message === "string" && transientMessage.test(message);
 }
 
+export function isUniqueViolation(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  return code === "23505" || code === "P2002";
+}
+
 export type DbRetryOptions = {
   attempts?: number;
   baseDelayMs?: number;

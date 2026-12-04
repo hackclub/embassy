@@ -1,7 +1,14 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { safeNext } from "@/lib/safe-next";
+import { fetchSlackDisplayName } from "@/lib/slack-avatar";
+import {
+  canStillBeReferred,
+  normalizeReferralCode,
+  referralCookieName,
+} from "@/lib/referrals";
 import WelcomeForm from "./WelcomeForm";
 
 export default async function WelcomePage({
@@ -14,9 +21,23 @@ export default async function WelcomePage({
   const next = safeNext((await searchParams).next);
   const row = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { discoverySource: true },
+    select: {
+      discoverySource: true,
+      createdAt: true,
+      referredBy: { select: { referrer: { select: { slackId: true } } } },
+    },
   });
   if (row?.discoverySource) redirect(next);
+
+  const invitedBy = row?.referredBy
+    ? ((await fetchSlackDisplayName(row.referredBy.referrer.slackId)) ?? "A friend")
+    : null;
+  const canEnterReferralCode = row
+    ? !row.referredBy && canStillBeReferred(row.createdAt)
+    : false;
+  const suggestedReferralCode = canEnterReferralCode
+    ? normalizeReferralCode((await cookies()).get(referralCookieName)?.value)
+    : null;
 
   return (
     <section className="relative isolate overflow-hidden bg-govuk-grey-1">
@@ -25,7 +46,12 @@ export default async function WelcomePage({
         <h1 className="font-pixel-hackers text-2xl leading-none text-govuk-black sm:text-3xl">
           How did you discover Embassy?
         </h1>
-        <WelcomeForm next={next} />
+        <WelcomeForm
+          next={next}
+          invitedBy={invitedBy}
+          canEnterReferralCode={canEnterReferralCode}
+          suggestedReferralCode={suggestedReferralCode}
+        />
       </div>
     </section>
   );

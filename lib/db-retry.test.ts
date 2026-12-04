@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { isTransientDbError, isRetryableOperation, withDbRetry } from "./db-retry";
+import {
+  isTransientDbError,
+  isRetryableOperation,
+  isUniqueViolation,
+  withDbRetry,
+} from "./db-retry";
 
 describe("isTransientDbError", () => {
   it("recognises the prisma codes for a database that went away", () => {
@@ -85,5 +90,19 @@ describe("isRetryableOperation", () => {
     expect(isRetryableOperation("create")).toBe(false);
     expect(isRetryableOperation("update")).toBe(false);
     expect(isRetryableOperation("deleteMany")).toBe(false);
+  });
+});
+
+describe("isUniqueViolation", () => {
+  it("recognises prisma and postgres unique violations", () => {
+    expect(isUniqueViolation({ code: "P2002" })).toBe(true);
+    expect(isUniqueViolation({ code: "23505" })).toBe(true);
+  });
+
+  it("ignores other errors and non-objects", () => {
+    expect(isUniqueViolation({ code: "P2025" })).toBe(false);
+    expect(isUniqueViolation(new Error("boom"))).toBe(false);
+    expect(isUniqueViolation(null)).toBe(false);
+    expect(isUniqueViolation("P2002")).toBe(false);
   });
 });

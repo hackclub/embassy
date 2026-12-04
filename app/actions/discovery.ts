@@ -9,11 +9,17 @@ import {
   DISCOVERY_DETAIL_MAX_LENGTH,
   DISCOVERY_SOURCES,
 } from "@/lib/constants";
+import { attachFailureMessage, attachReferral } from "@/lib/referrals";
 
 const discoverySchema = z
   .object({
     source: z.enum(DISCOVERY_SOURCES, "Pick one option."),
     detail: z.string().trim().max(DISCOVERY_DETAIL_MAX_LENGTH).optional(),
+    referralCode: z
+      .string()
+      .trim()
+      .max(200, "That referral code is too long.")
+      .optional(),
   })
   .superRefine((value, ctx) => {
     if (value.source === "other" && !value.detail) {
@@ -36,9 +42,30 @@ export async function saveDiscoveryAction(
   const parsed = discoverySchema.safeParse({
     source: formData.get("source"),
     detail: formData.get("detail") || undefined,
+    referralCode: formData.get("referralCode") || undefined,
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Pick one option." };
+  }
+  // codes are only taken during onboarding, before the user has a link anyone could have used
+  const current = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { discoverySource: true },
+  });
+  const alreadyWelcomed = Boolean(current?.discoverySource);
+  if (
+    parsed.data.source === "friend" &&
+    parsed.data.referralCode &&
+    !alreadyWelcomed
+  ) {
+    const referral = await attachReferral({
+      referredUserId: user.id,
+      code: parsed.data.referralCode,
+    });
+    const referralError = referral.attached
+      ? null
+      : attachFailureMessage(referral.reason);
+    if (referralError) return { error: referralError };
   }
   await prisma.user.update({
     where: { id: user.id },
