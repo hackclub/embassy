@@ -16,7 +16,9 @@ import type { MakerAddress } from "./BuyItemForm";
 import { stamps } from "./stamps";
 import { resolveItemPrice } from "@/lib/shop-pricing";
 import { regionForCountry, shopRegionLabels } from "@/lib/shop-regions";
-import HcaDetailsPrompt from "../HcaDetailsPrompt";
+import HcaDetailsPrompt, { hcaNoAddressText } from "../HcaDetailsPrompt";
+import { hcaAddressPortalUrl, wasHcaFetched } from "@/lib/hca-scopes";
+import { getBaseUrl } from "@/lib/base-url";
 import { slickPanelClass, slickPillClass } from "../cardFinish";
 import MeNav from "../MeNav";
 import MeHeader from "../MeHeader";
@@ -104,12 +106,12 @@ export const dynamic = "force-dynamic";
 export default async function ShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ hackatime?: string; category?: string }>;
+  searchParams: Promise<{ hackatime?: string; category?: string; hca?: string }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const { hackatime, category } = await searchParams;
+  const { hackatime, category, hca } = await searchParams;
   const banner = hackatimeLinkBanner(hackatime);
 
   const [items, balance, orderRows, ownedByItem, addressRow] =
@@ -208,6 +210,11 @@ export default async function ShopPage({
     ? `/me/shop?category=${encodeURIComponent(activeSlug)}`
     : "/me/shop";
 
+  const addAddressHref =
+    wasHcaFetched(hca) && !address
+      ? hcaAddressPortalUrl(`${getBaseUrl()}${shopPath}`)
+      : null;
+
   const hasActiveOrder = orders.some(
     (order) => !ACTIVE_STATES.includes(order.currentState),
   );
@@ -236,9 +243,10 @@ export default async function ShopPage({
       )}
 
       {!termsAccepted ? null : makerRegion === null ? (
-        <HcaDetailsPrompt redirectTo={shopPath}>
-          Prices depend on where you live. Fetch your address from Hack Club
-          Auth to see what each item costs.
+        <HcaDetailsPrompt redirectTo={shopPath} addAddressHref={addAddressHref}>
+          {addAddressHref
+            ? hcaNoAddressText
+            : "Prices depend on where you live. Fetch your address from Hack Club Auth to see what each item costs."}
         </HcaDetailsPrompt>
       ) : (
         <p className="mb-4">
@@ -293,6 +301,7 @@ export default async function ShopPage({
                     balance={balance}
                     address={address}
                     phoneNumber={phoneNumber}
+                    addAddressHref={addAddressHref}
                     selfHosted={isSelfHostedImageUrl(item.imageUrl)}
                   />
                 );
