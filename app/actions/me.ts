@@ -449,12 +449,6 @@ export async function deleteProjectAction(
       where: { projectId: existing.id },
       select: { id: true },
     });
-    if (linked) {
-      return {
-        error:
-          "This project has submissions and can't be deleted. Contact an organizer if it needs to be retracted.",
-      } as const;
-    }
 
     const measured = await tx.journalEntry.findFirst({
       where: { projectId: existing.id, capturedSeconds: { gt: 0 } },
