@@ -16,6 +16,7 @@ import {
   approvedHoursFrom,
   type AriReviewWithSeconds,
 } from "../lib/ari-review-fields";
+import { capToReshipHours } from "../lib/reship";
 
 const submissionId = process.argv[2];
 // ari's status endpoint omits review fields, so valid_zine is passed by hand
@@ -86,7 +87,7 @@ const settled = await prisma.$transaction(
       throw new Error(`Submission is ${submission.status}, not awaiting review.`);
     }
     await assertSubmissionCanBeAwarded(tx, submission);
-    const creditedHours = approvedHours ?? 0;
+    const creditedHours = capToReshipHours(approvedHours, submission);
     const zineBonus = validZine && (await getZineBonusEnabled(tx));
     const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
     await tx.submission.update({
@@ -100,7 +101,7 @@ const settled = await prisma.$transaction(
         reviewedById: null,
         reviewedAt: new Date(),
         reviewReason: "Shipped! Your project's been approved. Nice one.",
-        ariApprovedHours: approvedHours,
+        ariApprovedHours: creditedHours,
         ariPhase: "reviewed",
         ariDecision: "approved",
       },

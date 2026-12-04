@@ -17,6 +17,7 @@ import {
 } from "@/lib/rate-limit";
 import { sendSubmissionToAri, withdrawSubmissionFromAri } from "@/lib/ari";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
+import { awaitingReviewStatuses } from "@/lib/submission-status";
 import {
   isUnifiedEnabled,
   PENDING_UNIFIED_WHERE,
@@ -1118,4 +1119,163 @@ export async function decideJournalReviewAction(
   revalidatePath("/admin");
   revalidatePath("/me/projects");
   return result.ok ? { ok: result.message } : { error: result.error };
+}
+
+const permanentRejectSchema = z.object({
+  id: z.string().min(1),
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Say why, the maker sees this.")
+    .max(500, "Reason is too long"),
+});
+
+export async function permanentlyRejectProjectAction(
+  _prev: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  let actor;
+  try {
+    actor = await requireAdmin();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Not allowed." };
+  }
+  const parsed = permanentRejectSchema.safeParse({
+    id: formData.get("id"),
+    reason: formData.get("reason") ?? "",
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid project." };
+  }
+
+  const project = await prisma.project.findUnique({
+    where: { id: parsed.data.id },
+    select: { id: true, title: true, permanentlyRejectedAt: true },
+  });
+  if (!project) return { error: "That project no longer exists." };
+  if (project.permanentlyRejectedAt) {
+    return { error: "That project is already permanently rejected." };
+  }
+
+  // paid ships keep their credits; only ships still waiting are closed
+  const waiting = await prisma.submission.findMany({
+    where: {
+      projectId: project.id,
+      status: { in: [...awaitingReviewStatuses] },
+      creditsAwarded: null,
+    },
+    select: { id: true, status: true, ariSubmissionId: true },
+  });
+  const rejectedAt = new Date();
+  await prisma.$transaction([
+    prisma.project.update({
+      where: { id: project.id },
+      data: {
+        permanentlyRejectedAt: rejectedAt,
+        permanentlyRejectedReason: parsed.data.reason,
+      },
+    }),
+    ...waiting.map((submission) =>
+      prisma.submission.update({
+        where: { id: submission.id },
+        data: {
+          status: "REJECTED",
+          reviewedAt: rejectedAt,
+          reviewedById: actor.id,
+          reviewReason: parsed.data.reason,
+          ariDecision: null,
+          ariSendError: null,
+        },
+      }),
+    ),
+  ]);
+
+  const withdrawFailures: string[] = [];
+  for (const submission of waiting) {
+    if (!submission.ariSubmissionId) continue;
+    try {
+      await withdrawSubmissionFromAri(submission.id);
+    } catch {
+      withdrawFailures.push(submission.id);
+    }
+  }
+
+  await auditLog({
+    entityType: "Project",
+    entityId: project.id,
+    action: "PROJECT_PERMANENTLY_REJECTED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    afterValue: {
+      reason: parsed.data.reason,
+      rejectedSubmissions: waiting.map((submission) => submission.id),
+      withdrawFailures,
+    },
+    description: `Permanently rejected project "${project.title}": ${parsed.data.reason}`,
+  });
+
+  revalidatePath("/admin/projects");
+  revalidatePath(`/admin/projects/${project.id}`);
+  revalidatePath("/admin");
+  for (const submission of waiting) await notifyMakerOfReview(submission.id);
+
+  if (withdrawFailures.length > 0) {
+    return {
+      error: `Permanently rejected "${project.title}", but ${withdrawFailures.length} submission${withdrawFailures.length === 1 ? "" : "s"} could not be withdrawn from Ari. Withdraw them in Ari by hand.`,
+    };
+  }
+  return {
+    ok: `Permanently rejected "${project.title}".${waiting.length > 0 ? ` Closed ${waiting.length} waiting submission${waiting.length === 1 ? "" : "s"}.` : ""}`,
+  };
+}
+
+export async function liftPermanentRejectionAction(
+  _prev: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  let actor;
+  try {
+    actor = await requireAdmin();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Not allowed." };
+  }
+  const parsed = idSchema.safeParse({ id: formData.get("id") });
+  if (!parsed.success) return { error: "Invalid project." };
+
+  const project = await prisma.project.findUnique({
+    where: { id: parsed.data.id },
+    select: {
+      id: true,
+      title: true,
+      permanentlyRejectedAt: true,
+      permanentlyRejectedReason: true,
+    },
+  });
+  if (!project) return { error: "That project no longer exists." };
+  if (!project.permanentlyRejectedAt) {
+    return { error: "That project is not permanently rejected." };
+  }
+
+  await prisma.project.update({
+    where: { id: project.id },
+    data: { permanentlyRejectedAt: null, permanentlyRejectedReason: null },
+  });
+
+  await auditLog({
+    entityType: "Project",
+    entityId: project.id,
+    action: "PROJECT_PERMANENT_REJECTION_LIFTED",
+    actor: actor.id,
+    actorType: "ADMIN",
+    beforeValue: { reason: project.permanentlyRejectedReason },
+    afterValue: { permanentlyRejected: false },
+    description: `Lifted the permanent rejection on project "${project.title}"`,
+  });
+
+  revalidatePath("/admin/projects");
+  revalidatePath(`/admin/projects/${project.id}`);
+  revalidatePath("/admin");
+  return {
+    ok: `Lifted the permanent rejection on "${project.title}". It can be shipped again.`,
+  };
 }

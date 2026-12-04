@@ -25,7 +25,7 @@ export async function assertSubmissionSourceAvailable(
   tx: Prisma.TransactionClient,
   userId: string,
   source: AccountingSource,
-  excludeSubmissionId?: string,
+  ignore: { submissionId?: string; projectId?: string | null } = {},
 ) {
   const names = [
     ...new Set(source.hackatimeSourceProjects.filter(Boolean)),
@@ -39,12 +39,24 @@ export async function assertSubmissionSourceAvailable(
     const key = JSON.stringify([source.hackatimeSourceUid, name]);
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
   }
-  const notExcluded = excludeSubmissionId
-    ? { id: { not: excludeSubmissionId } }
+  const notExcluded = ignore.submissionId
+    ? { id: { not: ignore.submissionId } }
+    : {};
+  // earlier ships of the same project hold this time already; a reship is paid
+  // only for hours past them
+  const otherProjects = ignore.projectId
+    ? {
+        AND: [
+          {
+            OR: [{ projectId: null }, { projectId: { not: ignore.projectId } }],
+          },
+        ],
+      }
     : {};
   const overlap = await tx.submission.findFirst({
     where: {
       ...notExcluded,
+      ...otherProjects,
       hackatimeSourceUid: source.hackatimeSourceUid,
       hackatimeSourceProjects: { hasSome: names },
       OR: [
@@ -89,8 +101,9 @@ export async function assertSubmissionCanBeCreated(
   userId: string,
   projectId: string,
   source: AccountingSource | null,
+  options: { reship?: boolean } = {},
 ) {
-  const existing = await tx.submission.findFirst({
+  const existing = await tx.submission.findMany({
     where: {
       projectId,
       userId,
@@ -98,12 +111,12 @@ export async function assertSubmissionCanBeCreated(
     },
     select: { status: true },
   });
-  if (existing)
-    throw new SubmissionAccountingError(
-      existing.status === "ACCEPTED"
-        ? "This project was already accepted."
-        : "This project is already under review.",
-    );
+  if (existing.some((row) => row.status !== "ACCEPTED")) {
+    throw new SubmissionAccountingError("This project is already under review.");
+  }
+  if (existing.length > 0 && !options.reship) {
+    throw new SubmissionAccountingError("This project was already accepted.");
+  }
   const pendingCount = await tx.submission.count({
     where: { userId, status: { in: [...awaitingReviewStatuses] } },
   });
@@ -113,7 +126,7 @@ export async function assertSubmissionCanBeCreated(
     );
   }
   // null only for hardware shipped without hackatime; the reviewer sets its hours
-  if (source) await assertSubmissionSourceAvailable(tx, userId, source);
+  if (source) await assertSubmissionSourceAvailable(tx, userId, source, { projectId });
 }
 
 export async function assertSubmissionCanBeAwarded(
@@ -143,7 +156,7 @@ export async function assertSubmissionCanBeAwarded(
       hackatimeSourceProjects,
       hackatimeSourceStartDate,
     },
-    submission.id,
+    { submissionId: submission.id, projectId: submission.projectId },
   );
 }
 

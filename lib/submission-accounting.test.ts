@@ -899,3 +899,100 @@ describe("submission accounting (isolated)", () => {
     ).toBeUndefined();
   });
 });
+
+describe("shipping an approved project again", () => {
+  function shipAgain(projectId: string) {
+    const form = new FormData();
+    form.set("projectId", projectId);
+    form.set("progressAttested", "true");
+    return submitProjectAction(undefined, form);
+  }
+  function approvedShip(overrides: Row = {}) {
+    seed({ status: "ACCEPTED", creditsAwarded: 20, ariApprovedHours: 2, ...overrides });
+  }
+
+  test("without the progress tick it is refused", async () => {
+    approvedShip();
+    secondsPerHackatimeProject = 18000;
+    const result = await submit("p1");
+    expect(result?.error).toContain("Tick the box");
+    expect(submissions).toHaveLength(1);
+  });
+  test("the tick alone is not enough without two new hours", async () => {
+    approvedShip();
+    secondsPerHackatimeProject = 14399;
+    const result = await shipAgain("p1");
+    expect(result?.error).toContain("at least 2 new hours");
+    expect(result?.error).toContain("1h 59m");
+    expect(submissions).toHaveLength(1);
+  });
+  test("with the tick and new hours it records only the new hours", async () => {
+    approvedShip();
+    secondsPerHackatimeProject = 18000;
+    const result = await shipAgain("p1");
+    expect(result?.error).toBeUndefined();
+    expect(submissions).toHaveLength(2);
+    const reship = submissions[1]!;
+    expect(reship.status).toBe("SUBMITTED");
+    expect(reship.hackatimeHours).toBe(3);
+    expect(reship.reshipBaselineHours).toBe(2);
+    expect(reship.progressAttestedAt).toBeInstanceOf(Date);
+  });
+  test("a first ship never carries a baseline, ticked or not", async () => {
+    const result = await shipAgain("p1");
+    expect(result?.error).toBeUndefined();
+    expect(submissions[0]!.reshipBaselineHours).toBeUndefined();
+    expect(submissions[0]!.progressAttestedAt).toBeUndefined();
+    expect(submissions[0]!.hackatimeHours).toBe(2);
+  });
+  test("a second ship cannot start while one is still in review", async () => {
+    approvedShip();
+    seed({ id: "s2", reshipBaselineHours: 2, hackatimeHours: 3 });
+    secondsPerHackatimeProject = 36000;
+    const result = await shipAgain("p1");
+    expect(result?.error).toBe("This project is already under review.");
+    expect(submissions).toHaveLength(2);
+  });
+  test("the baseline grows with every approved ship", async () => {
+    approvedShip();
+    approvedShip({ id: "s2", hackatimeHours: 3, ariApprovedHours: 3, reshipBaselineHours: 2 });
+    secondsPerHackatimeProject = 21600;
+    expect((await shipAgain("p1"))?.error).toContain("at least 2 new hours");
+    secondsPerHackatimeProject = 27000;
+    expect((await shipAgain("p1"))?.error).toBeUndefined();
+    expect(submissions[2]!.hackatimeHours).toBe(2.5);
+    expect(submissions[2]!.reshipBaselineHours).toBe(5);
+  });
+  test("a permanently rejected project cannot be shipped", async () => {
+    projects[0]!.permanentlyRejectedAt = new Date();
+    const result = await shipAgain("p1");
+    expect(result?.error).toContain("permanently rejected");
+    expect(submissions).toHaveLength(0);
+  });
+  test("approval pays the new hours even when ari reports the whole total", async () => {
+    approvedShip();
+    balance = 20;
+    seed({ id: "s2", hackatimeHours: 3, reshipBaselineHours: 2 });
+    await event("review.approved", "reship-approval", "s2", { approved_hours: 5 });
+    expect(submissions[1]!.status).toBe("ACCEPTED");
+    expect(submissions[1]!.ariApprovedHours).toBe(3);
+    expect(submissions[1]!.creditsAwarded).toBe(30);
+    expect(balance).toBe(50);
+  });
+  test("approval keeps a reviewer's lower figure", async () => {
+    approvedShip();
+    balance = 20;
+    seed({ id: "s2", hackatimeHours: 3, reshipBaselineHours: 2 });
+    await event("review.approved", "reship-approval", "s2", { approved_hours: 1 });
+    expect(submissions[1]!.creditsAwarded).toBe(10);
+    expect(balance).toBe(30);
+  });
+  test("the same source approved on another project still quarantines a reship", async () => {
+    approvedShip({ projectId: "p2" });
+    balance = 20;
+    seed({ id: "s2", hackatimeHours: 3, reshipBaselineHours: 2 });
+    await event("review.approved", "reship-approval", "s2", { approved_hours: 3 });
+    expect(submissions[1]!.status).toBe("REJECTED");
+    expect(balance).toBe(20);
+  });
+});
