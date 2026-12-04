@@ -778,6 +778,51 @@ test("a hardware ship with neither hackatime nor a journal is refused before Air
   expect(created).toBe(0);
 });
 
+describe("shipping an approved project again", () => {
+  test("a second ship gets its own record, justified as an update to the first", async () => {
+    submissions.push(
+      acceptedRow({
+        id: "s0",
+        unifiedAirtableRecordId: "recFIRST",
+        unifiedSentAt: new Date("2026-10-01T00:00:00Z"),
+      }),
+      acceptedRow({
+        hackatimeHours: 3,
+        ariApprovedHours: 3,
+        creditsAwarded: 30,
+        reshipBaselineHours: 2,
+      }),
+    );
+    doubleDipMatches = [
+      {
+        ysws: "Embassy",
+        matchedOn: "code_url",
+        approvedAt: Date.parse("2026-10-05T00:00:00Z") / 1000,
+      },
+    ];
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(true);
+    const fields = calls.find((call) => call.method === "POST")?.body.records[0].fields;
+    const duplicate = fields["Optional - Override Duplicate Justification"];
+    expect(duplicate).toContain("Update to earlier work");
+    expect(duplicate).toContain("record recFIRST");
+    expect(duplicate).toContain("covering 2 hours");
+    expect(duplicate).toContain("only the 3 new hours");
+    expect(duplicate).not.toContain("Team project");
+    expect(fields["Optional - Override Hours Spent"]).toBe(3);
+  });
+
+  test("a first ship carries no duplicate justification", async () => {
+    submissions.push(acceptedRow());
+    const result = await pushFinalSubmission("s1");
+    expect(result.ok).toBe(true);
+    const fields = calls.find((call) => call.method === "POST")?.body.records[0].fields;
+    expect(fields["Optional - Override Duplicate Justification"]).toBeUndefined();
+  });
+});
+
 describe("team projects", () => {
   const teammateRow = () =>
     acceptedRow({

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { auditLog } from '@/lib/audit';
 import { creditsForHours } from '@/lib/helpers';
+import { capToReshipHours } from '@/lib/reship';
 import { getZineBonusEnabled } from '@/lib/appSettings';
 import {
 	acceptedReason,
@@ -86,7 +87,10 @@ async function approve(
 				}
 				await assertSubmissionCanBeAwarded(tx, row);
 
-				const approvedHours = isLead ? decision.approvedHours : (decision.teammateHours[id] ?? 0);
+				const approvedHours = capToReshipHours(
+					isLead ? decision.approvedHours : (decision.teammateHours[id] ?? 0),
+					row
+				);
 				const credits = creditsForHours(approvedHours, { hasZine });
 				await tx.submission.update({
 					where: { id },

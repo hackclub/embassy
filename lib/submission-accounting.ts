@@ -25,7 +25,7 @@ export async function assertSubmissionSourceAvailable(
   tx: Prisma.TransactionClient,
   userId: string,
   source: AccountingSource,
-  excludeSubmissionId?: string,
+  ignore: { submissionId?: string; reshipOfProjectId?: string | null } = {},
 ) {
   const names = [
     ...new Set(source.hackatimeSourceProjects.filter(Boolean)),
@@ -39,12 +39,28 @@ export async function assertSubmissionSourceAvailable(
     const key = JSON.stringify([source.hackatimeSourceUid, name]);
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
   }
-  const notExcluded = excludeSubmissionId
-    ? { id: { not: excludeSubmissionId } }
+  const notExcluded = ignore.submissionId
+    ? { id: { not: ignore.submissionId } }
+    : {};
+  // a reship is paid only for hours past the project's approved ships, so those
+  // alone may share its source
+  const notOwnBaseline = ignore.reshipOfProjectId
+    ? {
+        AND: [
+          {
+            OR: [
+              { projectId: null },
+              { projectId: { not: ignore.reshipOfProjectId } },
+              { status: { not: "ACCEPTED" as const } },
+            ],
+          },
+        ],
+      }
     : {};
   const overlap = await tx.submission.findFirst({
     where: {
       ...notExcluded,
+      ...notOwnBaseline,
       hackatimeSourceUid: source.hackatimeSourceUid,
       hackatimeSourceProjects: { hasSome: names },
       OR: [
@@ -89,8 +105,9 @@ export async function assertSubmissionCanBeCreated(
   userId: string,
   projectId: string,
   source: AccountingSource | null,
+  options: { reship?: boolean } = {},
 ) {
-  const existing = await tx.submission.findFirst({
+  const existing = await tx.submission.findMany({
     where: {
       projectId,
       userId,
@@ -98,12 +115,12 @@ export async function assertSubmissionCanBeCreated(
     },
     select: { status: true },
   });
-  if (existing)
-    throw new SubmissionAccountingError(
-      existing.status === "ACCEPTED"
-        ? "This project was already accepted."
-        : "This project is already under review.",
-    );
+  if (existing.some((row) => row.status !== "ACCEPTED")) {
+    throw new SubmissionAccountingError("This project is already under review.");
+  }
+  if (existing.length > 0 && !options.reship) {
+    throw new SubmissionAccountingError("This project was already accepted.");
+  }
   const pendingCount = await tx.submission.count({
     where: { userId, status: { in: [...awaitingReviewStatuses] } },
   });
@@ -113,13 +130,31 @@ export async function assertSubmissionCanBeCreated(
     );
   }
   // null only for hardware shipped without hackatime; the reviewer sets its hours
-  if (source) await assertSubmissionSourceAvailable(tx, userId, source);
+  if (source) {
+    await assertSubmissionSourceAvailable(
+      tx,
+      userId,
+      source,
+      options.reship ? { reshipOfProjectId: projectId } : {},
+    );
+  }
 }
 
 export async function assertSubmissionCanBeAwarded(
   tx: Prisma.TransactionClient,
   submission: Submission,
 ) {
+  if (submission.projectId) {
+    const project = await tx.project.findUnique({
+      where: { id: submission.projectId },
+      select: { permanentlyRejectedAt: true },
+    });
+    if (project?.permanentlyRejectedAt) {
+      throw new SubmissionAccountingError(
+        "This project was permanently rejected, so nothing more can be awarded for it.",
+      );
+    }
+  }
   if (submission.hackatimeWaived) return;
   const {
     hackatimeSourceUid,
@@ -143,7 +178,12 @@ export async function assertSubmissionCanBeAwarded(
       hackatimeSourceProjects,
       hackatimeSourceStartDate,
     },
-    submission.id,
+    {
+      submissionId: submission.id,
+      ...(submission.reshipBaselineHours != null
+        ? { reshipOfProjectId: submission.projectId }
+        : {}),
+    },
   );
 }
 

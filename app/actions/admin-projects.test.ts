@@ -632,3 +632,108 @@ describe("pushPendingUnifiedBatchAction", () => {
     expect(submissionFindMany).not.toHaveBeenCalled();
   });
 });
+
+describe("permanent rejection", () => {
+  const projectRow = (permanentlyRejectedAt: Date | null) =>
+    ({
+      id: "p1",
+      title: "Team App",
+      userId: "u1",
+      permanentlyRejectedAt,
+      permanentlyRejectedReason: permanentlyRejectedAt ? "No new work." : null,
+    }) as { id: string; title: string; userId: string };
+
+  beforeEach(() => {
+    admin.mockImplementation(async () => ({ id: "admin-1", role: "ADMIN" }));
+    project.mockImplementation(async () => projectRow(null));
+    projectUpdate.mockClear();
+    submissionUpdate.mockClear();
+    submissionFindMany.mockImplementation(async () => []);
+    withdrawSubmissionFromAri.mockClear();
+    withdrawSubmissionFromAri.mockImplementation(async () => undefined);
+    audit.mockClear();
+  });
+
+  const reject = (reason: string) =>
+    actions.permanentlyRejectProjectAction(undefined, form({ id: "p1", reason }));
+
+  it("needs a reason the maker can read", async () => {
+    const result = await reject("   ");
+    expect(result?.error).toBeTruthy();
+    expect(projectUpdate).not.toHaveBeenCalled();
+  });
+
+  it("is refused below admin", async () => {
+    admin.mockImplementation(async () => ({ id: "rev-1", role: "REVIEWER" }));
+    const result = await reject("No new work since the last ship.");
+    expect(result?.error).toBeTruthy();
+    expect(projectUpdate).not.toHaveBeenCalled();
+  });
+
+  it("locks the project and closes ships still waiting", async () => {
+    submissionFindMany.mockImplementation(async () => [
+      { id: "s2", status: "SUBMITTED", ariSubmissionId: "ari-2" },
+      { id: "s3", status: "FRAUD_REVIEW", ariSubmissionId: null },
+    ]);
+    const result = await reject("No new work since the last ship.");
+    expect(result?.ok).toContain("Closed 2 waiting submissions");
+    expect(projectUpdate.mock.calls[0]?.[0]).toMatchObject({
+      where: { id: "p1" },
+      data: { permanentlyRejectedReason: "No new work since the last ship." },
+    });
+    expect(submissionFindMany.mock.calls[0]?.[0]).toMatchObject({
+      where: { projectId: "p1", creditsAwarded: null },
+    });
+    expect(submissionUpdate.mock.calls.map((call) => call[0])).toMatchObject([
+      { where: { id: "s2" }, data: { status: "REJECTED", reviewedById: "admin-1" } },
+      { where: { id: "s3" }, data: { status: "REJECTED" } },
+    ]);
+    expect(withdrawSubmissionFromAri.mock.calls).toEqual([["s2"]]);
+    expect(audit.mock.calls[0]?.[0]).toMatchObject({
+      action: "PROJECT_PERMANENTLY_REJECTED",
+    });
+  });
+
+  it("still locks the project when ari cannot be reached", async () => {
+    submissionFindMany.mockImplementation(async () => [
+      { id: "s2", status: "SUBMITTED", ariSubmissionId: "ari-2" },
+    ]);
+    withdrawSubmissionFromAri.mockImplementation(async () => {
+      throw new Error("ari down");
+    });
+    const result = await reject("No new work since the last ship.");
+    expect(result?.error).toContain("could not be withdrawn");
+    expect(projectUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("cannot be applied twice", async () => {
+    project.mockImplementation(async () => projectRow(new Date()));
+    const result = await reject("No new work since the last ship.");
+    expect(result?.error).toContain("already permanently rejected");
+    expect(projectUpdate).not.toHaveBeenCalled();
+  });
+
+  it("can be lifted, which clears the reason", async () => {
+    project.mockImplementation(async () => projectRow(new Date()));
+    const result = await actions.liftPermanentRejectionAction(
+      undefined,
+      form({ id: "p1" }),
+    );
+    expect(result?.ok).toContain("Lifted");
+    expect(projectUpdate.mock.calls[0]?.[0]).toMatchObject({
+      data: { permanentlyRejectedAt: null, permanentlyRejectedReason: null },
+    });
+    expect(audit.mock.calls[0]?.[0]).toMatchObject({
+      action: "PROJECT_PERMANENT_REJECTION_LIFTED",
+    });
+  });
+
+  it("has nothing to lift on a project that was never rejected", async () => {
+    const result = await actions.liftPermanentRejectionAction(
+      undefined,
+      form({ id: "p1" }),
+    );
+    expect(result?.error).toContain("not permanently rejected");
+    expect(projectUpdate).not.toHaveBeenCalled();
+  });
+});

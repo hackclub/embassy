@@ -22,6 +22,7 @@ import {
 } from "./project-track";
 import { ariCollaboratorsFor, withOwnerCollaborator } from "./team-submission";
 import { isJournalReviewEnabled, journalReviewScope } from "./journalReview";
+import { reshipReviewerNote } from "./reship";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
 
@@ -260,6 +261,7 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
   );
   const isShared = collaborators.length > 0;
 
+  const reshipNote = reshipReviewerNote(submission);
   const payload = {
     external_id: submission.id,
     title: submission.title,
@@ -307,6 +309,7 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
         ? { ai_declaration: project.aiDeclaration.slice(0, 500) }
         : {}),
       ...(journalNote ? { journals_note: journalNote } : {}),
+      ...(reshipNote ? { reship_note: reshipNote.slice(0, 500) } : {}),
       ...(projectTrackIsHardware(project.track) && project.journalUrl
         ? { journal_url: project.journalUrl }
         : {}),
@@ -332,7 +335,11 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
           }
         : {}),
     },
-    ...(update ? { is_update: true, update_message: UPDATE_MESSAGE } : {}),
+    ...(update
+      ? { is_update: true, update_message: UPDATE_MESSAGE }
+      : reshipNote
+        ? { is_update: true, update_message: reshipNote.slice(0, 500) }
+        : {}),
   };
   return { ok: true as const, payload };
 }

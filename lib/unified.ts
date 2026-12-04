@@ -258,6 +258,8 @@ export interface UnifiedFinalInput {
   hoursReasoning: string | null;
   additionalJustification: string | null;
   teammates?: UnifiedTeammate[];
+  reshipBaselineHours?: number | null;
+  earlierRecordIds?: string[];
 }
 
 export type UnifiedTeammate = {
@@ -455,6 +457,25 @@ export function formatDuplicateJustification(input: {
     `approves only the ${formatHours(input.approvedHours)} hours${own}. Teammate records: ` +
     `${teammateList(input.teammates)}. Each record covers a different person's hours, so no ` +
     `work is counted twice.`
+  );
+}
+
+export function formatReshipJustification(input: {
+  makerName: string;
+  approvedHours: number;
+  baselineHours: number;
+  earlierRecordIds: string[];
+}): string {
+  const earlier =
+    input.earlierRecordIds.length > 0
+      ? ` (${input.earlierRecordIds.length === 1 ? "record" : "records"} ${input.earlierRecordIds.join(", ")})`
+      : "";
+  return (
+    `Update to earlier work: this project was already approved for ${input.makerName} and has ` +
+    `an earlier record with the same Code URL${earlier} covering ${formatHours(input.baselineHours)} ` +
+    `hours. The maker kept building, confirmed significant progress and shipped it again, and ` +
+    `it was reviewed again. This record approves only the ${formatHours(input.approvedHours)} ` +
+    `new hours tracked since the earlier approval, so no work is counted twice.`
   );
 }
 
@@ -737,13 +758,26 @@ export function buildUnifiedFields(
   }
   const teammates = input.teammates ?? [];
   const makerName = `${input.firstName ?? ""} ${input.lastName ?? ""}`.trim();
-  if (teammates.length > 0) {
-    fields["Optional - Override Duplicate Justification"] = formatDuplicateJustification({
-      makerName,
-      approvedHours: input.approvedHours!,
-      hackatimeUid: input.hackatimeUid,
-      teammates,
-    });
+  const duplicateReasons = [
+    input.reshipBaselineHours != null
+      ? formatReshipJustification({
+          makerName,
+          approvedHours: input.approvedHours!,
+          baselineHours: input.reshipBaselineHours,
+          earlierRecordIds: input.earlierRecordIds ?? [],
+        })
+      : null,
+    teammates.length > 0
+      ? formatDuplicateJustification({
+          makerName,
+          approvedHours: input.approvedHours!,
+          hackatimeUid: input.hackatimeUid,
+          teammates,
+        })
+      : null,
+  ].filter((reason) => reason !== null);
+  if (duplicateReasons.length > 0) {
+    fields["Optional - Override Duplicate Justification"] = duplicateReasons.join("\n\n");
   }
   fields["Optional - Override Hours Spent"] = Math.round(input.approvedHours! * 100) / 100;
   fields["Optional - Override Hours Spent Justification"] = formatOverrideHoursJustification({
@@ -1012,7 +1046,7 @@ export async function pushFinalSubmission(
   const projectRows = submission.projectId
     ? await prisma.submission.findMany({
         where: { projectId: submission.projectId },
-        select: { unifiedAirtableRecordId: true, unifiedSentAt: true }
+        select: { id: true, userId: true, unifiedAirtableRecordId: true, unifiedSentAt: true },
       })
     : [];
   // the code url is shared by the whole project, so an embassy entry for it is
@@ -1193,6 +1227,10 @@ export async function pushFinalSubmission(
     ageOverrideJustification: ageOverride,
     hoursReasoning: submission.ariHoursReasoning,
     additionalJustification: submission.ariAdditionalJustification,
+    reshipBaselineHours: submission.reshipBaselineHours,
+    earlierRecordIds: projectRows
+      .filter((row) => row.userId === submission.userId && row.id !== submission.id)
+      .flatMap((row) => (row.unifiedAirtableRecordId ? [row.unifiedAirtableRecordId] : [])),
     teammates: teamRows.map((teammate) => ({
       name:
         teammate.user.displayName?.trim() || "an unnamed teammate",
