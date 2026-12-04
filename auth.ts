@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import type { NextRequest } from "next/server";
+import { cookies } from "next/headers";
 import type { Adapter, AdapterUser, AdapterAccount } from "@auth/core/adapters";
 import type { OIDCConfig } from "@auth/core/providers/oauth";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +17,7 @@ import {
   enqueueChannelInvite,
   sendChannelInviteNow,
 } from "@/lib/services/slack-channel-invite.service";
+import { attachReferral, referralCookieName } from "@/lib/referrals";
 
 // Auth.js's Prisma adapter does not support Prisma 7, so implement the contract directly.
 function EmbassyPrismaAdapter(): Adapter {
@@ -685,6 +687,19 @@ const authResult = NextAuth({
           );
         }
       }
+      if (isNewUser && user.id) {
+        try {
+          await attachReferralOnSignUp(user.id);
+        } catch (error) {
+          authLogger.warn(
+            {
+              userId: user.id,
+              err: error instanceof Error ? error.message : String(error),
+            },
+            "referral_attach_failed",
+          );
+        }
+      }
       if (user.id) {
         try {
           await queueConsentDmOnSignIn(user.id);
@@ -739,6 +754,26 @@ async function queueConsentDmOnSignIn(userId: string): Promise<void> {
     data: [{ userId }],
     skipDuplicates: true,
   });
+}
+
+async function attachReferralOnSignUp(userId: string): Promise<void> {
+  const cookieStore = await cookies();
+  const code = cookieStore.get(referralCookieName)?.value;
+  if (!code) return;
+  const result = await attachReferral({ referredUserId: userId, code });
+  authLogger.info(
+    {
+      userId,
+      attached: result.attached,
+      reason: result.attached ? undefined : result.reason,
+    },
+    "referral_attach",
+  );
+  if (!result.attached) return;
+  // best effort: a leftover cookie only prefills the welcome form, which skips referred users
+  try {
+    cookieStore.delete(referralCookieName);
+  } catch {}
 }
 
 async function logAuthHandlerFailure(

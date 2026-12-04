@@ -138,6 +138,10 @@ model User {
 
   creditsBalance Int @default(0)
 
+  referralCode  String?    @unique
+  referralsMade Referral[] @relation("referralsMade")
+  referredBy    Referral?  @relation("referredBy")
+
   bannedAt     DateTime?
   bannedReason String?
   bannedById   String?
@@ -954,6 +958,18 @@ model OrderBatchPassport {
 model AriWebhookDelivery {
   deliveryId String   @id
   receivedAt DateTime @default(now())
+}
+
+model Referral {
+  id             String   @id @default(cuid())
+  referrerId     String
+  referredUserId String   @unique
+  createdAt      DateTime @default(now())
+
+  referrer     User @relation("referralsMade", fields: [referrerId], references: [id], onDelete: Cascade)
+  referredUser User @relation("referredBy", fields: [referredUserId], references: [id], onDelete: Cascade)
+
+  @@index([referrerId, createdAt])
 }
 
 model WaitlistSignup {

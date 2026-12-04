@@ -11,6 +11,7 @@ const TABS = [
   { href: "/me/shop", label: "Shop" },
   { href: "/me/orders", label: "Orders" },
   { href: "/me/leaderboard", label: "Leaderboard" },
+  { href: "/me/referrals", label: "Refer" },
 ];
 
 const persisted: { index: number; left: number; width: number } = {

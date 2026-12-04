@@ -35,6 +35,8 @@ const publicPaths = [
   "/submit",
   "/migrating",
   "/vote",
+  "/r",
+  "/invite",
   "/track",
   "/recipient",
   "/logout",
