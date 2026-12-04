@@ -52,6 +52,7 @@ export async function assertSubmissionSourceAvailable(
               { projectId: null },
               { projectId: { not: ignore.reshipOfProjectId } },
               { status: { not: "ACCEPTED" as const } },
+              { userId: { not: userId } },
             ],
           },
         ],

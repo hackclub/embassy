@@ -1009,6 +1009,15 @@ describe("shipping an approved project again", () => {
     expect(submissions[1]!.status).toBe("REJECTED");
     expect(balance).toBe(20);
   });
+  test("someone else's approved ship on the same source still quarantines a reship", async () => {
+    approvedShip();
+    approvedShip({ id: "other", userId: "mate" });
+    balance = 20;
+    seed({ id: "s2", hackatimeHours: 3, reshipBaselineHours: 2 });
+    await event("review.approved", "reship-approval", "s2", { approved_hours: 3 });
+    expect(submissions[2]!.status).toBe("REJECTED");
+    expect(balance).toBe(20);
+  });
   test("the same source approved on another project still quarantines a reship", async () => {
     approvedShip({ projectId: "p2" });
     balance = 20;
