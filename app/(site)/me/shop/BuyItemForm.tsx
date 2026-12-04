@@ -6,7 +6,7 @@ import { useActionState, useId, useState } from "react";
 import { buyShopItemAction, type ShopFormState } from "@/app/actions/me";
 import { Button } from "@/components/ui/button";
 import PendingLabel from "../PendingLabel";
-import HcaDetailsPrompt from "../HcaDetailsPrompt";
+import HcaDetailsPrompt, { hcaNoAddressText } from "../HcaDetailsPrompt";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,6 +37,7 @@ interface BuyItemFormProps {
   hasActiveOrder?: boolean;
   address?: MakerAddress | null;
   phoneNumber?: string | null;
+  addAddressHref?: string | null;
 }
 
 export function addressLines(
@@ -76,9 +77,10 @@ export function HcaAddress({ address }: { address?: MakerAddress | null }) {
           {lines.length === 0 ? (
             <p className="text-sm text-govuk-text-muted dark:text-white/60">
               There is no address on your Hack Club account yet, so we have
-              nowhere to post this. Add one to your Hack Club account and sign
-              in again and it will show up here. If you are buying a passport we
-              will email you a link to confirm where it ships.
+              nowhere to post this. Add one to your Hack Club account, then
+              fetch it from Hack Club Auth and it will show up here. If you are
+              buying a passport we will email you a link to confirm where it
+              ships.
             </p>
           ) : (
             <>
@@ -122,6 +124,7 @@ export default function BuyItemForm({
   hasActiveOrder = false,
   address = null,
   phoneNumber = null,
+  addAddressHref = null,
 }: BuyItemFormProps) {
   const [state, action, pending] = useActionState<ShopFormState, FormData>(
     buyShopItemAction,
@@ -189,7 +192,17 @@ export default function BuyItemForm({
         </div>
       )}
 
-      {!hasPrice && (
+      {addAddressHref && (!hasPrice || missingHcaDetails) && (
+        <HcaDetailsPrompt
+          redirectTo={shopPath}
+          insideForm
+          addAddressHref={addAddressHref}
+        >
+          {hcaNoAddressText}
+        </HcaDetailsPrompt>
+      )}
+
+      {!addAddressHref && !hasPrice && (
         <HcaDetailsPrompt redirectTo={shopPath} insideForm>
           Prices depend on where you live. Fetch your address from Hack Club
           Auth to see the price and order this.
@@ -198,7 +211,7 @@ export default function BuyItemForm({
 
       <HcaAddress address={address} />
 
-      {missingHcaDetails && (
+      {!addAddressHref && missingHcaDetails && (
         <HcaDetailsPrompt redirectTo={shopPath} insideForm>
           We need your address and phone number to post this. Fetch them from
           your Hack Club Auth account, or type your phone number below.

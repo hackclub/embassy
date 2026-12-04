@@ -153,12 +153,14 @@ export function ShopItemDialogBody({
   balance,
   address,
   phoneNumber,
+  addAddressHref = null,
   selfHosted = false,
 }: {
   item: ShopItem;
   balance: number;
   address: MakerAddress | null;
   phoneNumber: string | null;
+  addAddressHref?: string | null;
   selfHosted?: boolean;
 }) {
   const blocker = buyBlocker({ item, balance });
@@ -203,6 +205,7 @@ export function ShopItemDialogBody({
             hasActiveOrder={item.hasActiveOrder}
             address={address}
             phoneNumber={phoneNumber}
+            addAddressHref={addAddressHref}
           />
         </div>
       </div>
@@ -215,12 +218,14 @@ export default function ShopItemCard({
   balance,
   address,
   phoneNumber,
+  addAddressHref = null,
   selfHosted = false,
 }: {
   item: ShopItem;
   balance: number;
   address: MakerAddress | null;
   phoneNumber: string | null;
+  addAddressHref?: string | null;
   selfHosted?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -281,6 +286,7 @@ export default function ShopItemCard({
           balance={balance}
           address={address}
           phoneNumber={phoneNumber}
+          addAddressHref={addAddressHref}
           selfHosted={selfHosted}
         />
       </DialogContent>

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { auth, hcaExtendedScopes, signIn } from "@/auth";
-import { safeRedirectPath } from "@/lib/hca-scopes";
+import { markHcaFetched, safeRedirectPath } from "@/lib/hca-scopes";
 
 export async function connectHcaDetails(formData: FormData): Promise<void> {
   const redirectTo = safeRedirectPath(formData.get("redirectTo"));
@@ -10,6 +10,10 @@ export async function connectHcaDetails(formData: FormData): Promise<void> {
   if (!session?.user) {
     redirect(`/api/auth/signin?callbackUrl=${encodeURIComponent(redirectTo)}`);
   }
-  // signIn throws a redirect to Hack Club Auth, so let it propagate
-  await signIn("hackclub", { redirectTo }, { scope: hcaExtendedScopes() });
+  // hca leaves out claims it has no value for, so the marker lets the page say nothing came back
+  await signIn(
+    "hackclub",
+    { redirectTo: markHcaFetched(redirectTo) },
+    { scope: hcaExtendedScopes() },
+  );
 }
