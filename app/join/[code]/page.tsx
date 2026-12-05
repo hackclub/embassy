@@ -21,7 +21,7 @@ export default async function JoinProjectPage({
   const user = await getCurrentUserWithRole();
 
   const project = await prisma.project.findUnique({
-    where: { inviteCode: hashInviteCode(code) },
+    where: { inviteCode: hashInviteCode(code), deletedAt: null },
     select: { title: true },
   });
 

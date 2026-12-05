@@ -134,6 +134,7 @@ async function assertHackatimeNamesUnclaimed(
   const siblings = await prisma.project.findMany({
     where: {
       userId,
+      deletedAt: null,
       ...(excludeProjectId ? { id: { not: excludeProjectId } } : {}),
       hackatimeProjects: { isEmpty: false },
     },
@@ -347,6 +348,7 @@ export async function updateProjectAction(
   const existing = await prisma.project.findFirst({
     where: {
       id: projectId,
+      deletedAt: null,
       OR: [{ userId: user.id }, { members: { some: { userId: user.id } } }],
     },
     select: {
@@ -440,21 +442,10 @@ export async function deleteProjectAction(
     await lockSubmissionUser(tx, user.id);
 
     const existing = await tx.project.findFirst({
-      where: { id: projectId, userId: user.id },
+      where: { id: projectId, userId: user.id, deletedAt: null },
       select: { id: true },
     });
     if (!existing) return { error: "Project not found." } as const;
-
-    const linked = await tx.submission.findFirst({
-      where: { projectId: existing.id },
-      select: { id: true },
-    });
-    if (linked) {
-      return {
-        error:
-          "This project has submissions and can't be deleted. Contact an organizer if it needs to be retracted.",
-      } as const;
-    }
 
     const measured = await tx.journalEntry.findFirst({
       where: { projectId: existing.id, capturedSeconds: { gt: 0 } },
@@ -467,7 +458,12 @@ export async function deleteProjectAction(
       } as const;
     }
 
-    await tx.project.delete({ where: { id: existing.id } });
+    // the row stays for admins; the claims go so these names can back a new project
+    await tx.projectHackatimeClaim.deleteMany({ where: { projectId: existing.id } });
+    await tx.project.update({
+      where: { id: existing.id },
+      data: { deletedAt: new Date() },
+    });
 
     return { ok: "Project deleted." } as const;
   });

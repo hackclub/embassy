@@ -69,7 +69,7 @@ export async function joinProjectAction(
 
   const hashed = hashInviteCode(code);
   const project = await prisma.project.findUnique({
-    where: { inviteCode: hashed },
+    where: { inviteCode: hashed, deletedAt: null },
     select: { id: true, title: true, userId: true },
   });
   if (!project) return { error: "That invite link isn't valid anymore." };
@@ -128,7 +128,7 @@ export async function leaveProjectAction(
   if (!projectId) return { error: "Missing project." };
 
   const membership = await prisma.projectMember.findUnique({
-    where: { projectId_userId: { projectId, userId: user.id } },
+    where: { projectId_userId: { projectId, userId: user.id }, project: { deletedAt: null } },
     select: { id: true, role: true },
   });
   if (!membership) return { ok: "You're not on that project." };

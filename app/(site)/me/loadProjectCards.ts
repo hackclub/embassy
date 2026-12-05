@@ -14,6 +14,7 @@ export async function loadProjectCards(
   const projects = await prisma.project.findMany({
     where: {
       ...(projectId ? { id: projectId } : {}),
+      deletedAt: null,
       OR: [{ userId }, { members: { some: { userId } } }],
     },
     orderBy: { updatedAt: "desc" },

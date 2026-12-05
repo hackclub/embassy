@@ -19,6 +19,7 @@ export async function listExploreZines(limit = 30): Promise<ExploreZine[]> {
   const rows = await prisma.project.findMany({
     where: {
       flaggedAt: null,
+      deletedAt: null,
       zineUrl: { not: null },
       submissions: { some: { status: { in: [...shippedStatuses] } } },
     },
