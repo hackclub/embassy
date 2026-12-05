@@ -84,6 +84,7 @@ export async function listExploreProjects(
   const rows = await prisma.project.findMany({
     where: {
       flaggedAt: null,
+      deletedAt: null,
       submissions: { some: { status: { in: [...shippedStatuses] } } },
     },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],

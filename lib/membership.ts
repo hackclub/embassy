@@ -42,7 +42,7 @@ export async function requireProjectMember(
   userId: string,
 ): Promise<ProjectMemberRow> {
   const member = await prisma.projectMember.findUnique({
-    where: { projectId_userId: { projectId, userId } },
+    where: { projectId_userId: { projectId, userId }, project: { deletedAt: null } },
   });
   if (!member)
     throw new ProjectMembershipError("You aren't a member of this project.");

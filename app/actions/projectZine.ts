@@ -17,6 +17,7 @@ export async function removeZineAction(projectId: string): Promise<RemoveZineRes
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
+      deletedAt: null,
       OR: [{ userId: user.id }, { members: { some: { userId: user.id } } }],
     },
     select: {

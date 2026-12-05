@@ -718,6 +718,9 @@ model Project {
   permanentlyRejectedAt     DateTime?
   permanentlyRejectedReason String?
 
+  // set when the owner deletes it; participants stop seeing it, admins still do
+  deletedAt DateTime?
+
   doubleDipYsws      String?
   doubleDipMatchedOn String?
   doubleDipCheckedAt DateTime?

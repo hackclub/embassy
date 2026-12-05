@@ -155,6 +155,7 @@ export async function submitProjectAction(
     await prisma.project.updateMany({
       where: {
         id: parsed.data.projectId,
+        deletedAt: null,
         members: { some: { userId: user.id } },
       },
       data: shipUpdates,
@@ -164,6 +165,7 @@ export async function submitProjectAction(
   const project = await prisma.project.findFirst({
     where: {
       id: parsed.data.projectId,
+      deletedAt: null,
       members: { some: { userId: user.id } },
     },
     select: {
@@ -321,6 +323,7 @@ export async function submitProjectAction(
             tx.project.findFirst({
               where: {
                 id: project.id,
+                deletedAt: null,
                 members: { some: { userId: user.id } },
               },
             }),

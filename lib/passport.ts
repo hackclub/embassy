@@ -23,7 +23,7 @@ export async function getPassportHours(
   if (!linked) return { linked: false, hours: null };
 
   const rows = await prisma.project.findMany({
-    where: { userId },
+    where: { userId, deletedAt: null },
     select: { hackatimeProjects: true },
   });
   const names = [

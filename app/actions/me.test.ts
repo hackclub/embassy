@@ -10,9 +10,17 @@ mock.module("next/navigation", () => ({
     throw new Error("redirect");
   },
 }));
+mock.module("next/cache", () => ({ revalidatePath: () => {} }));
 
-type StoredProject = { id: string; userId: string; createKey?: string };
+type StoredProject = {
+  id: string;
+  userId: string;
+  createKey?: string;
+  deletedAt?: Date | null;
+};
 const projects: StoredProject[] = [];
+const claims: { projectId: string; name: string }[] = [];
+const measuredProjectIds = new Set<string>();
 
 const findCreated = (where: { userId_createKey: { userId: string; createKey: string } }) =>
   projects.find(
@@ -32,9 +40,41 @@ const projectCreate = mock(async (args: { data: { userId: string; createKey?: st
   return { id: row.id };
 });
 
+type ProjectWhere = { id: string; userId?: string; deletedAt?: null };
+
+const findProject = (where: ProjectWhere) =>
+  projects.find(
+    (row) =>
+      row.id === where.id &&
+      (where.userId === undefined || row.userId === where.userId) &&
+      (where.deletedAt !== null || !row.deletedAt)
+  ) ?? null;
+
 const transactionClient = {
-  project: { create: projectCreate },
-  projectMember: { create: async () => ({}) }
+  $queryRaw: async () => [],
+  project: {
+    create: projectCreate,
+    findFirst: async (args: { where: ProjectWhere }) => findProject(args.where),
+    update: async (args: { where: { id: string }; data: { deletedAt: Date } }) => {
+      const row = projects.find((project) => project.id === args.where.id);
+      if (!row) throw new Error("missing project");
+      row.deletedAt = args.data.deletedAt;
+      return row;
+    }
+  },
+  projectMember: { create: async () => ({}) },
+  journalEntry: {
+    findFirst: async (args: { where: { projectId: string } }) =>
+      measuredProjectIds.has(args.where.projectId) ? { id: "j1" } : null
+  },
+  projectHackatimeClaim: {
+    deleteMany: async (args: { where: { projectId: string } }) => {
+      const kept = claims.filter((claim) => claim.projectId !== args.where.projectId);
+      const count = claims.length - kept.length;
+      claims.splice(0, claims.length, ...kept);
+      return { count };
+    }
+  }
 };
 
 mock.module("@/lib/prisma", () => ({
@@ -45,7 +85,7 @@ mock.module("@/lib/prisma", () => ({
   }
 }));
 
-const { createProjectAction } = await import("./me");
+const { createProjectAction, deleteProjectAction } = await import("./me");
 
 function projectForm(createKey?: string) {
   const formData = new FormData();
@@ -60,6 +100,8 @@ const secondKey = "9b8d3f10-2c55-4a77-8e0a-5d6c7b1e3f42";
 
 beforeEach(() => {
   projects.length = 0;
+  claims.length = 0;
+  measuredProjectIds.clear();
   projectCreate.mockClear();
 });
 
@@ -93,5 +135,62 @@ describe("createProjectAction", () => {
     await createProjectAction(undefined, projectForm());
 
     expect(projects.map((row) => row.id)).toEqual(["p1", "p2", "p3"]);
+  });
+});
+
+
+function deleteForm(projectId: string) {
+  const formData = new FormData();
+  formData.set("projectId", projectId);
+  return formData;
+}
+
+describe("deleteProjectAction", () => {
+  beforeEach(() => {
+    projects.push({ id: "p1", userId: "u1" }, { id: "p2", userId: "u1" });
+    claims.push({ projectId: "p1", name: "weather" }, { projectId: "p2", name: "radio" });
+  });
+
+  it("hides the project but keeps the row", async () => {
+    const result = await deleteProjectAction(deleteForm("p1"));
+
+    expect(result).toEqual({ ok: "Project deleted." });
+    expect(projects.map((row) => row.id)).toEqual(["p1", "p2"]);
+    expect(projects[0]?.deletedAt).toBeInstanceOf(Date);
+    expect(projects[1]?.deletedAt).toBeUndefined();
+  });
+
+  it("frees only the deleted project's hackatime names", async () => {
+    await deleteProjectAction(deleteForm("p1"));
+
+    expect(claims).toEqual([{ projectId: "p2", name: "radio" }]);
+  });
+
+  it("treats an already deleted project as missing", async () => {
+    await deleteProjectAction(deleteForm("p1"));
+    const firstDeletedAt = projects[0]?.deletedAt;
+    const again = await deleteProjectAction(deleteForm("p1"));
+
+    expect(again).toEqual({ error: "Project not found." });
+    expect(projects[0]?.deletedAt).toBe(firstDeletedAt);
+  });
+
+  it("will not delete someone else's project", async () => {
+    projects.push({ id: "p3", userId: "u2" });
+
+    const result = await deleteProjectAction(deleteForm("p3"));
+
+    expect(result).toEqual({ error: "Project not found." });
+    expect(projects[2]?.deletedAt).toBeUndefined();
+  });
+
+  it("keeps a project that already claimed hackatime time", async () => {
+    measuredProjectIds.add("p1");
+
+    const result = await deleteProjectAction(deleteForm("p1"));
+
+    expect(result?.error).toMatch(/already claimed Hackatime time/);
+    expect(projects[0]?.deletedAt).toBeUndefined();
+    expect(claims).toHaveLength(2);
   });
 });
