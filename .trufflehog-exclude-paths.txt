@@ -10,6 +10,12 @@
 # exclusion to it specifically, e.g.:
 #   docker-compose\.example\.ya?ml$
 
+# .gitleaks.toml holds gitleaks allowlist regexes and keywords, i.e. strings
+# that are *shaped* like credentials by design. Scanning it produces a stream of
+# unverifiable matches that train reviewers to ignore scanner output.
+\.gitleaks\.toml$
+
 # lib/pg-url.test.ts builds postgres URLs with placeholder credentials on a
-# fake host to exercise connection-string parsing; unverifiable matches by design.
+# fake host to exercise connection-string parsing. Same rationale as the
+# .gitleaks.toml entry above: unverifiable matches by design.
 lib/pg-url\.test\.ts$
