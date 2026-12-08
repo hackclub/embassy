@@ -627,6 +627,7 @@ model Submission {
   thesisRemovedAt DateTime?
 
   ariApprovedHours Float?
+  ariReportedHours Float?
 
   ariTechnicalFeatures String?
   ariHackatimeProjects String?

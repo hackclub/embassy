@@ -9,6 +9,7 @@ import EmailQueuePanel from "./EmailQueuePanel";
 import ProblemsCard from "./ProblemsCard";
 import UnifiedRetryPanel from "./UnifiedRetryPanel";
 import ZineBonusPanel from "./ZineBonusPanel";
+import AriHitRateTiles from "./AriHitRateTiles";
 import { loadOperationsStatus } from "./operationsStatus";
 
 function lastPushLabel(iso: string | null): string {
@@ -64,6 +65,8 @@ export default async function AdminOperationsPage() {
           icon={SparklesIcon}
         />
       </div>
+
+      <AriHitRateTiles recent={status.ariHitRate.recent} allTime={status.ariHitRate.allTime} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_28rem]">
         <section className="space-y-3">

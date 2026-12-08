@@ -14,6 +14,7 @@ import {
 } from "../lib/submission-accounting";
 import {
   approvedHoursFrom,
+  deflatedClaimedHours,
   type AriReviewWithSeconds,
 } from "../lib/ari-review-fields";
 import { capToReshipHours } from "../lib/reship";
@@ -46,15 +47,22 @@ const journalRow = await prisma.submission.findUnique({
   where: { id: submissionId },
   select: {
     projectId: true,
+    hackatimeHours: true,
     journalHours: true,
     journalUrl: true,
     journalMarkdown: true,
     journalFetchedAt: true,
   },
 });
-const approvedHours = approvedHoursFrom(live as unknown as AriReviewWithSeconds, {
-  payableProgramHours: journalRow ? journalProgramMinutes(journalRow) / 60 : 0,
+const payableProgramHours = journalRow ? journalProgramMinutes(journalRow) / 60 : 0;
+const ariReportedHours = approvedHoursFrom(live as unknown as AriReviewWithSeconds, {
+  payableProgramHours,
 });
+const approvedHours = deflatedClaimedHours(
+  live as unknown as AriReviewWithSeconds,
+  journalRow?.hackatimeHours,
+  { payableProgramHours },
+);
 if (approvedHours == null) {
   console.error(
     "Refusing: Ari approved but sent no hours figure (no approved_hours/approved_minutes). " +
@@ -102,6 +110,7 @@ const settled = await prisma.$transaction(
         reviewedAt: new Date(),
         reviewReason: "Shipped! Your project's been approved. Nice one.",
         ariApprovedHours: creditedHours,
+        ariReportedHours: ariReportedHours ?? null,
         ariPhase: "reviewed",
         ariDecision: "approved",
       },

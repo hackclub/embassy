@@ -137,3 +137,48 @@ export function fraudRecord(fraud: {
     ariFraudChecks: sanitizedFraudChecks(checks),
   };
 }
+
+type BreakdownBuckets = {
+  hackatime?: number | null;
+  journals?: number | null;
+  lapse?: number | null;
+  program?: number | null;
+} | null | undefined;
+
+function bucketTotal(buckets: BreakdownBuckets): number {
+  if (!buckets) return 0;
+  return [buckets.hackatime, buckets.journals, buckets.lapse, buckets.program].reduce<number>(
+    (total, value) => total + (typeof value === "number" && value > 0 ? value : 0),
+    0,
+  );
+}
+
+type DeflationReview = Parameters<typeof approvedHoursFrom>[0];
+
+// ari adds lapse time on top of hackatime without removing the overlap, so its absolute
+// hours can exceed what the maker claimed. only its deflation ratio is trusted.
+export function deflatedClaimedHours(
+  review: DeflationReview,
+  claimedHours: number | null | undefined,
+  options: { payableProgramHours?: number | null } = {},
+): number | undefined {
+  const reportedHours = approvedHoursFrom(review, options);
+  if (reportedHours === undefined) return undefined;
+  if (claimedHours == null || !Number.isFinite(claimedHours) || claimedHours <= 0) {
+    return reportedHours;
+  }
+
+  const rawApprovedHours =
+    review.approved_seconds != null
+      ? review.approved_seconds / 3600
+      : review.approved_minutes != null
+        ? review.approved_minutes / 60
+        : (review.approved_hours ?? 0);
+  const verifiedSeconds =
+    bucketTotal(review.seconds_breakdown) || bucketTotal(review.minutes_breakdown) * 60;
+  if (verifiedSeconds <= 0) return Math.min(claimedHours, reportedHours);
+
+  const deflationRatio = Math.min(1, rawApprovedHours / (verifiedSeconds / 3600));
+  // also capped by what ari reported, so a breakdown that is already post-deflation cannot overpay
+  return Math.min(claimedHours * deflationRatio, reportedHours);
+}

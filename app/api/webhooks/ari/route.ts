@@ -10,6 +10,7 @@ import { journalProgramMinutes } from "@/lib/ari-journals";
 import type { Prisma, Submission } from "@/generated/prisma/client";
 import {
   approvedHoursFrom,
+  deflatedClaimedHours,
   fraudRecord,
   reviewerJustification,
   type AriReviewWithSeconds,
@@ -274,9 +275,13 @@ async function applyEvent(
         }
 
         const recordedHours = submission.hackatimeHours ?? 0;
+        const payableProgramHours = journalProgramMinutes(submission) / 60;
+        const ariReportedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
+          payableProgramHours,
+        });
         const approvedHours = capToReshipHours(
-          approvedHoursFrom(review as AriReviewWithSeconds, {
-            payableProgramHours: journalProgramMinutes(submission) / 60,
+          deflatedClaimedHours(review as AriReviewWithSeconds, submission.hackatimeHours, {
+            payableProgramHours,
           }),
           submission,
         );
@@ -347,6 +352,7 @@ async function applyEvent(
           reviewedById: null, reviewedAt: new Date(),
           reviewReason,
           ariApprovedHours: approvedHours ?? null,
+          ariReportedHours: ariReportedHours ?? null,
           ariPhase: "reviewed", ariDecision: "approved",
         } });
         if (credits > 0) await addCredits({

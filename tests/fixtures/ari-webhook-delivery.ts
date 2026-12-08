@@ -242,7 +242,7 @@ function seed(overrides: Row = {}): Submission {
     title: "Fixture",
     status: "SUBMITTED",
     creditsAwarded: null,
-    hackatimeHours: 2,
+    hackatimeHours: 4,
     hackatimeSourceUid: MAKER.hackatimeUid,
     hackatimeSourceProjects: ["source-1"],
     hackatimeSourceStartDate: "2026-09-01",
@@ -511,6 +511,19 @@ await check("a delivery for a submission that does not exist is acked and never 
   assert.match(entry!.message, /nothing to apply/);
 });
 
+await check("an approval never pays more than the maker claimed when ari adds lapse on top", async () => {
+  const row = seed({ hackatimeHours: 7.5 });
+  const response = await approved("inflated", {
+    approved_seconds: 31490,
+    minutes_breakdown: { hackatime: 83, journals: 0, lapse: 442, program: 0 },
+  });
+
+  assert.equal(response.status, 204);
+  assert.equal(row.status, "ACCEPTED");
+  assert.ok(Math.abs((row.ariApprovedHours as number) - 7.5) < 0.05);
+  assert.ok(Math.abs((row.ariReportedHours as number) - 31490 / 3600) < 1e-9);
+});
+
 await check("an approval for a settled submission is surfaced and acked", async () => {
   seed({ status: "ACCEPTED", creditsAwarded: 40 });
   balance = 40;
@@ -539,7 +552,7 @@ await check("an approval with no hours figure is refused, warned about and acked
 });
 
 await check("an approval over the credit ceiling pays nothing and says so", async () => {
-  const row = seed();
+  const row = seed({ hackatimeHours: 99999 });
   const response = await approved("over-ceiling", { approved_hours: 99999 });
 
   assert.equal(response.status, 204);

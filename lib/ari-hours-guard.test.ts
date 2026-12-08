@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { approvedHoursFrom } from "./ari-review-fields";
+import { approvedHoursFrom, deflatedClaimedHours } from "./ari-review-fields";
 import { journalProgramMinutes } from "./ari-journals";
 
 describe("approvedHoursFrom", () => {
@@ -158,5 +158,54 @@ describe("journalProgramMinutes", () => {
         { payableProgramHours: journalProgramMinutes({ ...snapshot, journalMarkdown: null }) / 60 },
       ),
     ).toBe(2);
+  });
+});
+
+describe("deflatedClaimedHours", () => {
+  test("does not pay ari's inflated lapse plus hackatime total over the claimed hours", () => {
+    expect(
+      deflatedClaimedHours(
+        { approved_seconds: 31490, minutes_breakdown: { hackatime: 83, journals: 0, lapse: 442, program: 0 } },
+        7.73,
+      ),
+    ).toBeCloseTo(7.73, 1);
+  });
+
+  test("applies ari's deflation ratio to the claimed hours", () => {
+    expect(
+      deflatedClaimedHours(
+        { approved_seconds: 8 * 3600, minutes_breakdown: { hackatime: 600, journals: 0, lapse: 0, program: 0 } },
+        9,
+      ),
+    ).toBeCloseTo(7.2, 5);
+  });
+
+  test("reads the seconds breakdown when it is present", () => {
+    expect(
+      deflatedClaimedHours(
+        { approved_seconds: 4 * 3600, seconds_breakdown: { hackatime: 8 * 3600 } },
+        6,
+      ),
+    ).toBeCloseTo(3, 5);
+  });
+
+  test("falls back to the smaller of claimed and reported without a breakdown", () => {
+    expect(deflatedClaimedHours({ approved_hours: 9 }, 5)).toBe(5);
+    expect(deflatedClaimedHours({ approved_hours: 3 }, 5)).toBe(3);
+  });
+
+  test("keeps the reported hours when nothing was claimed", () => {
+    expect(deflatedClaimedHours({ approved_hours: 6 }, null)).toBe(6);
+    expect(deflatedClaimedHours({ approved_hours: 6 }, 0)).toBe(6);
+  });
+
+  test("never exceeds the claimed hours or what ari reported", () => {
+    const breakdown = { hackatime: 120, journals: 0, lapse: 0, program: 0 };
+    expect(deflatedClaimedHours({ approved_minutes: 240, minutes_breakdown: breakdown }, 3)).toBe(3);
+    expect(deflatedClaimedHours({ approved_minutes: 120, minutes_breakdown: breakdown }, 10)).toBe(2);
+  });
+
+  test("has no figure when ari sent no hours", () => {
+    expect(deflatedClaimedHours({}, 5)).toBeUndefined();
   });
 });

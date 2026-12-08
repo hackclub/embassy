@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getZineBonusEnabled } from "@/lib/appSettings";
 import { PENDING_UNIFIED_WHERE } from "@/lib/unified";
+import { loadAriHitRate } from "./ariHitRate";
 
 const recentProblemLimit = 6;
 
@@ -18,6 +19,7 @@ export async function loadOperationsStatus() {
     unifiedErrors,
     emailFailures,
     zineBonusEnabled,
+    ariHitRate,
   ] = await Promise.all([
     prisma.submission.count({ where: PENDING_UNIFIED_WHERE }),
     prisma.submission.count({ where: { unifiedError: { not: null } } }),
@@ -42,6 +44,7 @@ export async function loadOperationsStatus() {
       select: { id: true, eventType: true, attempts: true, lastAttemptAt: true, createdAt: true },
     }),
     getZineBonusEnabled(),
+    loadAriHitRate(),
   ]);
 
   return {
@@ -52,6 +55,7 @@ export async function loadOperationsStatus() {
     },
     email: { pending: emailPending, failed: emailFailed, sentToday: emailSentToday },
     zineBonusEnabled,
+    ariHitRate,
     problems: [
       ...unifiedErrors.map((submission) => ({
         id: `unified-${submission.id}`,
