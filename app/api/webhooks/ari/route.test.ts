@@ -185,7 +185,7 @@ describe("reviewerJustification", () => {
 
 describe("the zine bonus on approval", () => {
   const branch = source.slice(source.indexOf('case "review.approved"'), source.indexOf('case "review.changes"'));
-  const settleSource = readFileSync(join(ROUTE_DIR, "..", "..", "..", "..", "scripts", "settle-approved.ts"), "utf8");
+  const settleSource = readFileSync(join(ROUTE_DIR, "..", "..", "..", "..", "lib", "services", "settleApproved.service.ts"), "utf8");
 
   it("pays the zine rate only when the reviewer ticked valid_zine and payouts are on", () => {
     expect(branch).toContain("reviewMarksValidZine(event.review.fields) && (await getZineBonusEnabled(tx))");

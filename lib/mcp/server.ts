@@ -10,6 +10,7 @@ import {
   registerShopCategoryWriteTools,
 } from "./shop-category-tools";
 import { registerShopPricingReadTools, registerShopPricingWriteTools } from "./shop-pricing-tools";
+import { registerReinstateTools } from "./reinstate-tools";
 import { registerWriteTools } from "./write-tools";
 
 export function buildMcpServer(actor: McpActor): McpServer {
@@ -29,6 +30,7 @@ export function buildMcpServer(actor: McpActor): McpServer {
     registerShopCostWriteTools(server, actor);
     registerShopCategoryWriteTools(server, actor);
     registerBudgetWriteTools(server, actor);
+    registerReinstateTools(server, actor);
   }
 
   return server;

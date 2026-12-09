@@ -1,0 +1,153 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+
+type Row = Record<string, unknown>;
+
+let stored: Row;
+let liveStatus: Row;
+const updateSubmission = mock<(args: unknown) => Promise<unknown>>(
+  async () => ({}),
+);
+const addCredits = mock<(args: unknown, tx?: unknown) => Promise<unknown>>(
+  async () => ({}),
+);
+const auditLog = mock<(params: unknown) => Promise<undefined>>(
+  async () => undefined,
+);
+const pushFinalSubmission = mock<(id: string) => Promise<unknown>>(
+  async () => ({ ok: true }),
+);
+
+const tx = {
+  submission: {
+    findUnique: async () => stored,
+    update: updateSubmission,
+  },
+};
+mock.module("@/lib/prisma", () => ({
+  prisma: {
+    submission: { findUnique: async () => ({ ...stored, journalHours: null }) },
+    $transaction: async (callback: (client: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+  },
+}));
+mock.module("@/lib/ari", () => ({
+  getAriClient: () => ({ ships: { status: async () => liveStatus } }),
+}));
+mock.module("@/lib/services/credits.service", () => ({ addCredits }));
+mock.module("@/lib/audit", () => ({ auditLog }));
+mock.module("@/lib/appSettings", () => ({
+  getZineBonusEnabled: async () => false,
+}));
+mock.module("@/lib/submission-accounting", () => ({
+  lockSubmissionUser: async () => undefined,
+  assertSubmissionCanBeAwarded: async () => undefined,
+}));
+mock.module("@/lib/unified", () => ({ pushFinalSubmission }));
+
+const { settleApproved } = await import("./settleApproved.service");
+
+const actor = { id: "ari", actorType: "SYSTEM" as const };
+const doubleDipRejection: Row = {
+  id: "sub-1",
+  userId: "maker",
+  title: "Thing",
+  status: "REJECTED",
+  creditsAwarded: null,
+  reviewReason: "Double-dip: this project already appears elsewhere.",
+  hackatimeHours: 10,
+  reshipBaselineHours: null,
+  hackatimeWaived: false,
+};
+
+beforeEach(() => {
+  for (const fn of [
+    updateSubmission,
+    addCredits,
+    auditLog,
+    pushFinalSubmission,
+  ])
+    fn.mockClear();
+  liveStatus = {
+    id: "ari-1",
+    phase: "reviewed",
+    decision: "approved",
+    approved_hours: 5,
+  };
+  stored = { ...doubleDipRejection };
+});
+
+describe("settleApproved", () => {
+  test("refuses a rejected submission without the reinstate flag", async () => {
+    await expect(
+      settleApproved({
+        submissionId: "sub-1",
+        validZine: false,
+        allowDoubleDipReinstate: false,
+        actor,
+      }),
+    ).rejects.toThrow("Submission is REJECTED, not awaiting review.");
+    expect(updateSubmission).not.toHaveBeenCalled();
+    expect(addCredits).not.toHaveBeenCalled();
+    expect(pushFinalSubmission).not.toHaveBeenCalled();
+  });
+
+  test("refuses when Ari has not approved", async () => {
+    liveStatus = { id: "ari-1", phase: "reviewed", decision: "rejected" };
+    await expect(
+      settleApproved({
+        submissionId: "sub-1",
+        validZine: false,
+        allowDoubleDipReinstate: true,
+        actor,
+      }),
+    ).rejects.toThrow("Refusing: Ari reports");
+    expect(updateSubmission).not.toHaveBeenCalled();
+  });
+
+  test("reinstating settles a double-dip rejection, credits, audits and pushes", async () => {
+    const result = await settleApproved({
+      submissionId: "sub-1",
+      validZine: false,
+      allowDoubleDipReinstate: true,
+      actor: { id: "admin-1", actorType: "ADMIN" },
+    });
+
+    expect(result).toMatchObject({
+      already: false,
+      id: "sub-1",
+      credits: expect.any(Number),
+    });
+    const data = (updateSubmission.mock.calls[0]?.[0] as { data: Row }).data;
+    expect(data).toMatchObject({
+      status: "ACCEPTED",
+      ariApprovedHours: 5,
+      unifiedError: null,
+    });
+    expect(addCredits).toHaveBeenCalledTimes(1);
+    expect(auditLog).toHaveBeenCalledTimes(1);
+    expect(pushFinalSubmission).toHaveBeenCalledWith("sub-1");
+  });
+
+  test("the reinstate flag does not accept other rejections or credited rows", async () => {
+    stored = { ...doubleDipRejection, reviewReason: "Not enough hours." };
+    await expect(
+      settleApproved({
+        submissionId: "sub-1",
+        validZine: false,
+        allowDoubleDipReinstate: true,
+        actor,
+      }),
+    ).rejects.toThrow("not awaiting review");
+
+    stored = { ...doubleDipRejection, creditsAwarded: 3 };
+    const result = await settleApproved({
+      submissionId: "sub-1",
+      validZine: false,
+      allowDoubleDipReinstate: true,
+      actor,
+    });
+    expect(result).toEqual({ already: true });
+    expect(updateSubmission).not.toHaveBeenCalled();
+    expect(pushFinalSubmission).not.toHaveBeenCalled();
+  });
+});
