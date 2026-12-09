@@ -72,7 +72,8 @@ describe("trackingStartDay and latestApprovedAt", () => {
 
   it("uses the latest approval and ignores missing dates", () => {
     const match = { ysws: null, codeUrl: null, demoUrl: null, matchedOn: "code_url" as const };
-    expect(latestApprovedAt([{ ...match, approvedAt: 10 }, { ...match, approvedAt: 30 }, { ...match, approvedAt: null }])).toBe(30);
+    expect(latestApprovedAt([{ ...match, approvedAt: 10 }, { ...match, approvedAt: 30 }])).toBe(30);
+    expect(latestApprovedAt([{ ...match, approvedAt: 30 }, { ...match, approvedAt: null }])).toBeNull();
     expect(latestApprovedAt([{ ...match, approvedAt: null }])).toBeNull();
   });
 });

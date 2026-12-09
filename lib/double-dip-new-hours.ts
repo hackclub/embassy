@@ -15,10 +15,10 @@ export type DoubleDipVerdict =
   | { allowed: false; error: string };
 
 export function latestApprovedAt(matches: DoubleDipMatch[]): number | null {
-  const stamps = matches.flatMap((match) =>
-    match.approvedAt != null && Number.isFinite(match.approvedAt) ? [match.approvedAt] : [],
-  );
-  return stamps.length > 0 ? Math.max(...stamps) : null;
+  const stamps = matches.map((match) => match.approvedAt);
+  if (stamps.length === 0) return null;
+  if (stamps.some((stamp) => stamp == null || !Number.isFinite(stamp))) return null;
+  return Math.max(...(stamps as number[]));
 }
 
 // hackatime filters by whole days, so counting starts the day after the other
