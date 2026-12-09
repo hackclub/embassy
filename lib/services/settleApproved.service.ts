@@ -71,6 +71,7 @@ export async function settleApproved(
     select: {
       projectId: true,
       hackatimeHours: true,
+      ariApprovedHours: true,
       journalHours: true,
       journalUrl: true,
       journalMarkdown: true,
@@ -86,11 +87,14 @@ export async function settleApproved(
       payableProgramHours,
     },
   );
-  const approvedHours = deflatedClaimedHours(
+  const liveHours = deflatedClaimedHours(
     live as unknown as AriReviewWithSeconds,
     journalRow?.hackatimeHours,
     { payableProgramHours },
   );
+  // ari status omits review fields; a reinstated rejection keeps the hours ari sent when it approved
+  const approvedHours =
+    liveHours ?? (allowDoubleDipReinstate ? (journalRow?.ariApprovedHours ?? null) : null);
   if (approvedHours == null) {
     throw new SettleApprovedError(
       "Refusing: Ari approved but sent no hours figure (no approved_hours/approved_minutes). " +
@@ -143,7 +147,7 @@ export async function settleApproved(
           reviewedAt: new Date(),
           reviewReason: "Shipped! Your project's been approved. Nice one.",
           ariApprovedHours: creditedHours,
-          ariReportedHours: ariReportedHours ?? null,
+          ariReportedHours: ariReportedHours ?? submission.ariReportedHours ?? null,
           ariPhase: "reviewed",
           ariDecision: "approved",
           ...(reinstating ? { unifiedError: null } : {}),

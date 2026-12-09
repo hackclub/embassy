@@ -128,6 +128,28 @@ describe("settleApproved", () => {
     expect(pushFinalSubmission).toHaveBeenCalledWith("sub-1");
   });
 
+  test("reinstating falls back to the stored ari hours when the live status has none", async () => {
+    liveStatus = { id: "ari-1", phase: "reviewed", decision: "approved" };
+    stored = { ...doubleDipRejection, ariApprovedHours: 7, ariReportedHours: 8 };
+    await settleApproved({
+      submissionId: "sub-1",
+      validZine: false,
+      allowDoubleDipReinstate: true,
+      actor,
+    });
+    const data = (updateSubmission.mock.calls[0]?.[0] as { data: Row }).data;
+    expect(data).toMatchObject({ ariApprovedHours: 7, ariReportedHours: 8 });
+  });
+
+  test("without the reinstate flag a missing live hours figure still refuses", async () => {
+    liveStatus = { id: "ari-1", phase: "reviewed", decision: "approved" };
+    stored = { ...doubleDipRejection, status: "SUBMITTED", ariApprovedHours: 7 };
+    await expect(
+      settleApproved({ submissionId: "sub-1", validZine: false, allowDoubleDipReinstate: false, actor }),
+    ).rejects.toThrow("sent no hours figure");
+    expect(updateSubmission).not.toHaveBeenCalled();
+  });
+
   test("the reinstate flag does not accept other rejections or credited rows", async () => {
     stored = { ...doubleDipRejection, reviewReason: "Not enough hours." };
     await expect(
