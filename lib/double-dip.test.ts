@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { normaliseRepoUrl, toEntries } from "./double-dip";
+import { latestApprovedAt, trackingStartDay } from "./double-dip-new-hours";
 
 describe("normaliseRepoUrl", () => {
   it("treats the same repo as identical across cosmetic differences", () => {
@@ -62,5 +63,16 @@ describe("toEntries", () => {
   it("returns empty for a non-array payload", () => {
     expect(toEntries(null)).toEqual([]);
     expect(toEntries({ error: "nope" })).toEqual([]);
+  });
+});
+describe("trackingStartDay and latestApprovedAt", () => {
+  it("counts from the day after the approval", () => {
+    expect(trackingStartDay(Date.parse("2026-10-05T23:59:00Z") / 1000)).toBe("2026-10-06");
+  });
+
+  it("uses the latest approval and ignores missing dates", () => {
+    const match = { ysws: null, codeUrl: null, demoUrl: null, matchedOn: "code_url" as const };
+    expect(latestApprovedAt([{ ...match, approvedAt: 10 }, { ...match, approvedAt: 30 }, { ...match, approvedAt: null }])).toBe(30);
+    expect(latestApprovedAt([{ ...match, approvedAt: null }])).toBeNull();
   });
 });

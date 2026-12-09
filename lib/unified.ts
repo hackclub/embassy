@@ -8,6 +8,7 @@ import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
 import { splitPreferredName } from "@/lib/split-preferred-name";
 import { isPubliclyRoutableHost } from "@/lib/public-host";
 import { findDoubleDip, isEmbassyEntry, type DoubleDipMatch } from "@/lib/double-dip";
+import { judgeDoubleDip } from "@/lib/double-dip-new-hours";
 import { auditLog } from "@/lib/audit";
 import { projectTrackIsHardware } from "@/lib/project-track";
 import {
@@ -253,6 +254,7 @@ export interface UnifiedFinalInput {
   deflationReason: string | null;
   doubleDipYsws: string | null;
   doubleDipMatchedOn: string | null;
+  doubleDipJustification?: string | null;
   yswsEligible: boolean | null;
   ageOverrideJustification: string | null;
   hoursReasoning: string | null;
@@ -695,7 +697,7 @@ export function buildUnifiedFields(
     };
   }
 
-  if (input.doubleDipYsws) {
+  if (input.doubleDipYsws && isBlank(input.doubleDipJustification)) {
     return {
       ok: false,
       error:
@@ -775,6 +777,7 @@ export function buildUnifiedFields(
           teammates,
         })
       : null,
+    input.doubleDipJustification ?? null,
   ].filter((reason) => reason !== null);
   if (duplicateReasons.length > 0) {
     fields["Optional - Override Duplicate Justification"] = duplicateReasons.join("\n\n");
@@ -883,12 +886,13 @@ export const PENDING_UNIFIED_WHERE = {
 async function rejectDoubleDip(
   submissionId: string,
   dip: DoubleDipMatch,
+  requirement: string,
 ): Promise<string> {
   const ysws = dip.ysws ?? "another YSWS";
   const matchedOn = dip.matchedOn === "demo_url" ? "demo URL" : "code URL";
   const error =
     `Double-dip: this project's ${matchedOn} already appears in an approved ${ysws} ` +
-    `submission, so it cannot also be claimed here. Its credits were reversed and ` +
+    `submission, so it cannot also be claimed here. ${requirement} Its credits were reversed and ` +
     `it was not pushed to Unified.`;
 
   await prisma.$transaction(
@@ -1056,18 +1060,29 @@ export async function pushFinalSubmission(
     projectRows.some((row) => row.unifiedAirtableRecordId || row.unifiedSentAt);
   const isOwnRecord = (match: DoubleDipMatch): boolean =>
     ownRecordExists && isEmbassyEntry(match.ysws);
-  const [dip] = await findDoubleDip({
-    codeUrl: submission.project?.githubUrl ?? null,
-    demoUrl: submission.project?.demoUrl ?? null,
-  });
-  if (dip && !isOwnRecord(dip)) {
-    try {
-      return { ok: false, error: await rejectDoubleDip(submissionId, dip) };
-    } catch (e) {
-      return fail(
-        `Double-dip: this project already appears in an approved ${dip.ysws ?? "another YSWS"} ` +
-          `submission, but the rejection could not be recorded (${e instanceof Error ? e.message : "unknown error"}). No Unified push was attempted.`,
-      );
+  const foreignDips = (
+    await findDoubleDip({
+      codeUrl: submission.project?.githubUrl ?? null,
+      demoUrl: submission.project?.demoUrl ?? null,
+    })
+  ).filter((match) => !isOwnRecord(match));
+  const [dip] = foreignDips;
+  let doubleDipJustification: string | null = null;
+  let newHoursCap: number | null = null;
+  if (dip) {
+    const verdict = await judgeDoubleDip(submission, foreignDips);
+    if (verdict.allowed) {
+      doubleDipJustification = verdict.justification;
+      newHoursCap = verdict.newHours;
+    } else {
+      try {
+        return { ok: false, error: await rejectDoubleDip(submissionId, dip, verdict.error) };
+      } catch (e) {
+        return fail(
+          `Double-dip: this project already appears in an approved ${dip.ysws ?? "another YSWS"} ` +
+            `submission, but the rejection could not be recorded (${e instanceof Error ? e.message : "unknown error"}). No Unified push was attempted.`,
+        );
+      }
     }
   }
 
@@ -1183,6 +1198,19 @@ export async function pushFinalSubmission(
     maker.lastName,
   );
 
+  const reviewedHours = submission.ariApprovedHours ?? submission.hackatimeHours;
+  const cappedHours =
+    newHoursCap !== null && reviewedHours != null && reviewedHours > newHoursCap
+      ? {
+          approvedHours: newHoursCap,
+          deflationReason: [
+            submission.ariDeflationReason,
+            `Hours capped at the ${newHoursCap} hours of new tracked time since the earlier submission.`,
+          ]
+            .filter((part) => !isBlank(part))
+            .join(" "),
+        }
+      : { approvedHours: reviewedHours, deflationReason: submission.ariDeflationReason };
   const input = {
     email: submission.user.email,
     firstName: nameParts?.firstName ?? maker.firstName,
@@ -1216,13 +1244,14 @@ export async function pushFinalSubmission(
     aiDeclaration: submission.project?.aiDeclaration ?? null,
     // ari never records an embassy reviewer, so one being set means the admin panel decided
     reviewedOnEmbassy: submission.reviewedById != null,
-    approvedHours: submission.ariApprovedHours ?? submission.hackatimeHours,
-    deflationReason: submission.ariDeflationReason,
+    approvedHours: cappedHours.approvedHours,
+    deflationReason: cappedHours.deflationReason,
     doubleDipYsws:
       ownRecordExists && isEmbassyEntry(submission.project?.doubleDipYsws ?? null)
         ? null
         : (submission.project?.doubleDipYsws ?? null),
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,
+    doubleDipJustification,
     yswsEligible: submission.user.yswsEligible,
     ageOverrideJustification: ageOverride,
     hoursReasoning: submission.ariHoursReasoning,

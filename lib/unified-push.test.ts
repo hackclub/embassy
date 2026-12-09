@@ -596,6 +596,96 @@ describe("revert then re-approve", () => {
   });
 });
 
+describe("a project submitted elsewhere needs 4 new tracked hours", () => {
+  const approvedAt = Date.parse("2026-10-05T12:00:00Z") / 1000;
+
+  function trackedHours(hours: number) {
+    hackatimeRanges = {
+      projects: [
+        {
+          name: "source-1",
+          total_seconds: hours * 3600,
+          first_heartbeat: "2026-07-20T09:00:00Z",
+          last_heartbeat: "2026-07-22T23:59:00Z",
+        },
+      ],
+    };
+  }
+
+  test("4 new hours pass with a justification and cap the shipped hours", async () => {
+    submissions.push(acceptedRow({ hackatimeHours: 10, ariApprovedHours: 10 }));
+    doubleDipMatches = [{ ysws: "Macondo", matchedOn: "code_url", approvedAt }];
+    trackedHours(4.5);
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(true);
+    const fields = calls.find((call) => call.method === "POST")?.body.records[0].fields;
+    expect(fields["Optional - Override Duplicate Justification"]).toContain(
+      "Update to earlier Macondo project: 4.5h new tracked time since 2026-10-05",
+    );
+    expect(fields["Optional - Override Hours Spent"]).toBe(4.5);
+    expect(row().status).toBe("ACCEPTED");
+  });
+
+  test("the latest of several matches sets the starting point", async () => {
+    submissions.push(acceptedRow());
+    doubleDipMatches = [
+      { ysws: "Macondo", matchedOn: "code_url", approvedAt },
+      { ysws: "Sleepover", matchedOn: "demo_url", approvedAt: approvedAt + 86_400 * 10 },
+    ];
+    trackedHours(5);
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(true);
+    const fields = calls.find((call) => call.method === "POST")?.body.records[0].fields;
+    expect(fields["Optional - Override Duplicate Justification"]).toContain("since 2026-10-15");
+  });
+
+  test("under 4 new hours still rejects and says what is needed", async () => {
+    submissions.push(acceptedRow());
+    doubleDipMatches = [{ ysws: "Macondo", matchedOn: "code_url", approvedAt }];
+    trackedHours(3.9);
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("at least 4 hours of new tracked Hackatime time");
+    expect(result.error).toContain("Only 3.9 new hours");
+    expect(created).toBe(0);
+    expect(row().status).toBe("REJECTED");
+    expect(row().creditsAwarded).toBeNull();
+  });
+
+  test("a match with no approval date rejects", async () => {
+    submissions.push(acceptedRow());
+    doubleDipMatches = [{ ysws: "Macondo", matchedOn: "code_url", approvedAt: null }];
+    trackedHours(40);
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("no approval date");
+    expect(row().status).toBe("REJECTED");
+  });
+
+  test("a Hackatime read failure rejects", async () => {
+    submissions.push(acceptedRow());
+    doubleDipMatches = [{ ysws: "Macondo", matchedOn: "code_url", approvedAt }];
+    hackatimeToken = null;
+
+    const result = await pushFinalSubmission("s1");
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("could not be read from Hackatime");
+    expect(created).toBe(0);
+  });
+});
+
 describe("neither a private repository nor a duplicate may reach Unified", () => {
   test("a Code URL that is not publicly readable blocks the push", async () => {
     submissions.push(acceptedRow());
