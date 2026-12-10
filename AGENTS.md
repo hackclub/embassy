@@ -101,3 +101,11 @@ Existing wire fields are never removed or repurposed without a deprecation; new 
 ## Handoff
 
 Summarize behaviour changed, migrations or configuration required, and the exact validation commands run. Call out skipped checks and why.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

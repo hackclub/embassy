@@ -1256,6 +1256,40 @@ details[open] .faq-answer {
   display: none;
 }
 
+.me-admin-btn {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border: 2px solid var(--govuk-black);
+  border-radius: 0.625rem;
+  background-color: var(--govuk-yellow);
+  background-image: url("/caution-tape.svg");
+  background-size: 14px 14px;
+  transition: background-position 300ms linear;
+}
+.me-admin-btn:hover,
+.me-admin-btn:focus-visible {
+  background-position: 14px 0;
+  text-decoration: none;
+}
+.me-admin-btn:focus-visible {
+  outline: 2px solid var(--color-pix-yellow);
+  outline-offset: 3px;
+}
+.me-admin-btn__label {
+  display: block;
+  font-family: var(--font-pixel-hackers), monospace;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--govuk-black);
+  background: var(--govuk-yellow);
+  border-radius: calc(0.625rem - 3px);
+  padding: 0.125rem 0.625rem;
+}
+.dark .me-admin-btn {
+  border-color: #f3f2f1;
+}
+
 .me-tabs .pix-tab:focus-visible {
   outline: 2px solid var(--color-pix-yellow);
   outline-offset: 2px;

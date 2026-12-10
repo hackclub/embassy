@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserWithRole } from "@/lib/org";
+import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import Link from "next/link";
 import { avatarProxyUrl, resolveAvatarSource } from "@/lib/avatar";
 import MeTabs from "./MeTabs";
@@ -16,6 +16,13 @@ export default async function MeNav() {
 
   const avatarSource = profile ? resolveAvatarSource(profile) : null;
 
+  const adminLink =
+    user && hasRole(user.role, "ADMIN") ? (
+      <Link href="/admin" aria-label="Admin panel" className="me-admin-btn">
+        <span className="me-admin-btn__label">admin</span>
+      </Link>
+    ) : null;
+
   const avatar = user ? (
     <Link
       href="/me/settings"
@@ -29,5 +36,5 @@ export default async function MeNav() {
     </Link>
   ) : null;
 
-  return <MeTabs tone="cream" trailing={avatar} />;
+  return <MeTabs tone="cream" trailing={<>{adminLink}{avatar}</>} />;
 }
