@@ -12,27 +12,34 @@ import PassportLaunch from "./passport/PassportLaunch";
 import ReviewNotices, { EmptyNotices } from "./ReviewNotices";
 import StreakCard from "./StreakCard";
 import StreakColumn from "./streak/StreakColumn";
+import TtyCard from "./TtyCard";
+
+const showTtyCard = true;
 
 export default function HomeCards({ userId }: { userId: string }) {
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_220px] lg:grid-rows-[auto_minmax(15rem,1fr)]">
-      <PassportLaunch className={`${cardClass} pr-28`}>
-        <MetalFinish layers={passportMetal} />
-        <h2 className="font-pixel-hackers text-xl leading-tight">
-          Wondering how to get your passport?
-        </h2>
-        <p className="mt-2 text-sm">
-          click on me for a thorough guide on how to get your passport and what
-          the passport does (and tastes) exactly!
-        </p>
-        <Image
-          src="/afd.png"
-          alt=""
-          width={90}
-          height={90}
-          className="pointer-events-none absolute -top-2 right-4 h-[90px] w-auto rotate-6"
-        />
-      </PassportLaunch>
+      {showTtyCard ? (
+        <TtyCard />
+      ) : (
+        <PassportLaunch className={`${cardClass} pr-28`}>
+          <MetalFinish layers={passportMetal} />
+          <h2 className="font-pixel-hackers text-xl leading-tight">
+            Wondering how to get your passport?
+          </h2>
+          <p className="mt-2 text-sm">
+            click on me for a thorough guide on how to get your passport and
+            what the passport does (and tastes) exactly!
+          </p>
+          <Image
+            src="/afd.png"
+            alt=""
+            width={90}
+            height={90}
+            className="pointer-events-none absolute -top-2 right-4 h-[90px] w-auto rotate-6"
+          />
+        </PassportLaunch>
+      )}
 
       <div className="grid min-w-0 gap-6 sm:grid-cols-[minmax(13rem,1fr)_2fr]">
         <Link href="/guides" className={cardClass}>
