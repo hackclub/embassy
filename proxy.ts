@@ -39,7 +39,6 @@ const publicPaths = [
   "/invite",
   "/track",
   "/recipient",
-  "/wrapped/share",
   "/logout",
   "/_next",
   "/favicon.ico",
