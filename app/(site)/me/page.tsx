@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { pickGreeting } from "@/lib/pixel/greeting";
@@ -24,6 +25,21 @@ export default async function MeHome() {
       </header>
 
       <MeNav />
+
+      <Link
+        href="/wrapped"
+        className="relative mt-6 flex items-center justify-between gap-3 overflow-hidden rounded-3xl bg-gradient-to-br from-pink-700 to-orange-700 px-6 py-4 font-sans text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-8 -top-10 size-32 rounded-full bg-white/25 blur-2xl"
+        />
+        <span className="relative text-2xl font-black leading-tight tracking-tight">
+          your 2026 wrapped
+        </span>
+        <span className="relative text-sm font-bold">take a look</span>
+      </Link>
+
       <HomeCards userId={user.id} />
     </>
   );
