@@ -59,7 +59,6 @@ const nextConfig: NextConfig = {
   deploymentId: process.env.NEXT_DEPLOYMENT_ID || `build-${Date.now()}`,
   outputFileTracingIncludes: {
     "/guides/**": ["./content/guides/**"],
-    "/wrapped/share/**": ["./app/fonts/openRundeBold.woff", "./app/fonts/antonRegular.ttf"],
   },
   poweredByHeader: false,
   experimental: {
