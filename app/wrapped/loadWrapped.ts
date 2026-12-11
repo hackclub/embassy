@@ -39,7 +39,7 @@ export async function loadWrapped(userId: string): Promise<WrappedStats> {
           ariApprovedHours: true,
           hackatimeHours: true,
           creditsAwarded: true,
-          project: { select: { title: true } },
+          project: { select: { title: true, deletedAt: true } },
         },
       }),
       prisma.project.count({ where: { userId, deletedAt: null } }),
@@ -61,7 +61,11 @@ export async function loadWrapped(userId: string): Promise<WrappedStats> {
 
   return summariseWrapped({
     days,
-    ships: ships.map(({ project, ...ship }) => ({ ...ship, projectTitle: project?.title ?? null })),
+    // a deleted project keeps its approved hours but its title stays off the public share page
+    ships: ships.map(({ project, ...ship }) => ({
+      ...ship,
+      projectTitle: project && !project.deletedAt ? project.title : null
+    })),
     projectsStarted,
     journalEntries,
     stampsEarned: earned._sum.amount ?? 0,
