@@ -22,6 +22,7 @@ import {
   startIdempotent,
 } from "./idempotency";
 import type { AdminContext, AdminModule } from "./module";
+import { canonicalQuery } from "./signing";
 import { adminModules } from "./modules";
 import { assertKnownMethod, resolveRoute } from "./router";
 import {
@@ -109,7 +110,10 @@ async function runRoute(
 
   let result: AdminResult;
   try {
-    const query = parseQuery(route.query, new URL(request.url).searchParams);
+    const query = parseQuery(
+      route.query,
+      new URLSearchParams(canonicalQuery(verified.rawQuery)),
+    );
     const input = parseJsonBody(verified.body);
     if (!route.body && Object.keys(input).length > 0)
       throw invalid("This route takes no body.", "body");

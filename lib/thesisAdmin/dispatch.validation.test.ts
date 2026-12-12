@@ -253,3 +253,12 @@ describe("capabilities", () => {
     ).toEqual([]);
   });
 });
+
+describe("query parsing matches the signed bytes", () => {
+  test("a plus is a literal plus, not a space", async () => {
+    const response = await call(
+      signedRequest({ path: `${base}/widgets`, query: "q=a+b" }),
+    );
+    expect(await response.json()).toMatchObject({ data: [{ q: "a+b" }] });
+  });
+});
