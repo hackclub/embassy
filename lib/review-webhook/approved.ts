@@ -189,7 +189,7 @@ export async function applyApproved(
         `plausible number of hours), and this submission has ` +
         `been through ${label}, so its Hackatime total is cumulative rather than ` +
         `per-ship and cannot stand in. Nothing was credited and the ` +
-        `submission is still awaiting review. This is a ${label} data problem, not ` +
+        `submission is still awaiting review. This is a data problem on the ${label} side, not ` +
         `a problem with the maker's project: escalate it to ${label} ` +
         `rather than editing anything on our side.`,
       afterValue: { ...read, recordedHours, approvedHours: null },

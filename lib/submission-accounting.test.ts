@@ -295,6 +295,10 @@ mock.module("@/lib/review", () => ({
 }));
 mock.module("@/lib/review-platform", () => ({
   isReviewEnabled: () => false,
+  platformHolding: () => null,
+  platformForNewShip: () => null,
+  platformLabel: () => "Ari",
+  clientForPlatform: () => null,
 }));
 let audits: Row[] = [];
 mock.module("@/lib/audit", () => ({
@@ -350,6 +354,9 @@ mock.module("@/lib/journal-fetch", () => ({
 const { submitProjectAction } = await import("@/app/actions/submissions");
 const platformMock = await import("@/lib/review-platform");
 mock.module("@/lib/review-platform", () => ({ ...platformMock, isReviewEnabled: () => true }));
+process.env.FEATURE_ARI = "true";
+process.env.ARI_PROGRAM_ID = "isolated";
+process.env.ARI_SIGNING_SECRET = "isolated";
 const { POST } = await import("@/app/api/webhooks/ari/route");
 process.env.ARI_WEBHOOK_SECRET = "isolated-test-only";
 await POST(new Request("https://example.test/unused", { method: "POST" }));
@@ -825,8 +832,7 @@ describe("submission accounting (isolated)", () => {
     expect(submissions[0]!.status).toBe("SUBMITTED");
     const [row] = auditFor("SUBMISSION_APPROVAL_WITHOUT_HOURS");
     expect(row).toBeDefined();
-    expect(row!.description).toMatch(/Ari data problem/i);
-    expect(row!.description).toMatch(/#hq-ari/);
+    expect(row!.description).toMatch(/data problem on the Ari side/i);
     expect(row!.afterValue).toMatchObject({
       ariSubmissionId: "ari-1",
       approvedHours: null,

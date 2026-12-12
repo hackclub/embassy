@@ -523,15 +523,40 @@ export async function withdrawSubmissionFromReview(
 ): Promise<void> {
   const row = await prisma.submission.findUnique({
     where: { id: externalId },
-    select: { reviewPlatform: true, ariSubmissionId: true },
+    select: {
+      reviewPlatform: true,
+      ariSubmissionId: true,
+      thesisSentAt: true,
+      thesisRemovedAt: true,
+    },
   });
   const platform = (row ? platformHolding(row) : null) ?? platformForNewShip();
-  const client = platform ? clientForPlatform(platform) : null;
+  try {
+    const client = platform ? clientForPlatform(platform) : null;
+    if (!client) return;
+    await client.ships.withdraw(externalId);
+  } catch (e) {
+    if (!(e instanceof AriApiError && e.code === "not_queued")) throw e;
+  } finally {
+    // a ship that lives in ari may still have the old shadow copy in thesis
+    if (row?.thesisSentAt && !row.thesisRemovedAt && platform !== "thesis") {
+      await removeLegacyThesisCopy(externalId);
+    }
+  }
+}
+
+async function removeLegacyThesisCopy(externalId: string): Promise<void> {
+  const client = clientForPlatform("thesis");
   if (!client) return;
   try {
     await client.ships.withdraw(externalId);
   } catch (e) {
-    if (e instanceof AriApiError && e.code === "not_queued") return;
-    throw e;
+    if (!(e instanceof AriApiError && (e.code === "not_queued" || e.code === "not_found"))) {
+      return;
+    }
   }
+  await prisma.submission.updateMany({
+    where: { id: externalId },
+    data: { thesisRemovedAt: new Date() },
+  });
 }
