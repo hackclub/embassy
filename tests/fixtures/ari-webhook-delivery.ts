@@ -566,14 +566,17 @@ await check("a requeue writes a phase the maker can still resend from", async ()
   assert.deepEqual(auditActions(), ["SUBMISSION_REQUEUED"]);
 });
 
-await check("a revert still writes the reverted phase and reverses credits", async () => {
+await check("a revert reverses credits and leaves changes requested, so the maker can ship again", async () => {
   seed({ status: "ACCEPTED", creditsAwarded: 40, ariSubmissionId: ARI_ID });
   balance = 40;
 
   const response = await sendReset("revert", "review.reverted");
   assert.equal(response.status, 204);
-  assert.equal(submissions[0]!.ariPhase, "reverted");
-  assert.equal(submissions[0]!.status, "SUBMITTED");
+  assert.equal(submissions[0]!.ariPhase, "reviewed");
+  assert.equal(submissions[0]!.ariDecision, "changes");
+  assert.equal(submissions[0]!.status, "REJECTED");
+  assert.ok(submissions[0]!.reviewedAt instanceof Date);
+  assert.ok(submissions[0]!.reviewReason);
   assert.equal(balance, 0);
   assert.deepEqual(ledger.map((row) => row.amount), [-40]);
   assert.deepEqual(auditActions(), ["SUBMISSION_REQUEUED"]);

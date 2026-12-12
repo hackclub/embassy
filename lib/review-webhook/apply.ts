@@ -19,6 +19,7 @@ import {
   notApplied,
   rejectedWithoutNote,
   resetPhase,
+  revertedReason,
   reviewFor,
   type AuditPayload,
   type EventContext,
@@ -123,6 +124,7 @@ export async function applyEvent(
     case "review.reverted":
     case "review.requeued": {
       const reset = resetPhase(event.event);
+      const reopened = event.event === "review.requeued";
       let quarantineReason: string | null = null;
       try {
         await assertSubmissionCanBeAwarded(tx, submission);
@@ -135,13 +137,13 @@ export async function applyEvent(
         where: { id: submission.id },
         data: {
           ...sync,
-          status: quarantineReason ? "REJECTED" : "SUBMITTED",
+          status: quarantineReason || !reopened ? "REJECTED" : "SUBMITTED",
           reviewedById: null,
-          reviewedAt: quarantineReason ? new Date() : null,
-          reviewReason: quarantineReason,
+          reviewedAt: quarantineReason || !reopened ? new Date() : null,
+          reviewReason: quarantineReason ?? (reopened ? null : revertedReason),
           creditsAwarded: null,
           ariPhase: reset.phase,
-          ariDecision: null,
+          ariDecision: reopened ? null : "changes",
         },
       });
       return {
@@ -151,7 +153,7 @@ export async function applyEvent(
           : "SUBMISSION_REQUEUED",
         description: quarantineReason
           ? `${label} ${reset.detail} submission "${submission.title}"; ${quarantineReason}`
-          : `${label} ${reset.detail} submission "${submission.title}"`,
+          : `${label} ${reset.detail} submission "${submission.title}"${reopened ? "" : ", changes requested"}`,
         afterValue: {
           ...delivered,
           ariPhase: reset.phase,

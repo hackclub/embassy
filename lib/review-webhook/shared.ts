@@ -14,6 +14,9 @@ export const changesWithoutNote =
 export const rejectedWithoutNote =
   "Not approved: the reviewer didn't leave a note. You can change whatever you want and send it again, or ask us about it.";
 
+export const revertedReason =
+  "The approval was taken back in review. Fix whatever you want and send the project again as a new ship.";
+
 export type ReviewSource = {
   platform: ReviewPlatform;
   actor: "ari" | "thesis";
@@ -73,7 +76,7 @@ export function resetPhase(event: "review.reverted" | "review.requeued"): {
   detail: string;
 } {
   if (event === "review.reverted")
-    return { phase: "reverted", detail: "reverted" };
+    return { phase: "reviewed", detail: "reverted" };
   return { phase: "review", detail: "requeued" };
 }
 

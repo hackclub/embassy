@@ -69,7 +69,7 @@ describe("ari webhook hygiene", () => {
     for (const phase of written) expect(phases.has(phase)).toBe(true);
   });
 
-  it("maps a requeue to a phase the maker may resend from, and a revert to ari's own word", () => {
+  it("maps a requeue to a phase the maker may resend from, and a revert to a finished review", () => {
     const mapping = source.slice(
       source.indexOf("function resetPhase"),
       source.indexOf("async function handleEvent"),
@@ -78,7 +78,7 @@ describe("ari webhook hygiene", () => {
       [...mapping.matchAll(/return \{ phase: "([a-z_]+)"/g)].map(
         (match) => match[1],
       ),
-    ).toEqual(["reverted", "review"]);
+    ).toEqual(["reviewed", "review"]);
     expect(mapping).toContain('"review.requeued"');
     expect(ARI_PENDING_PHASES.has("review")).toBe(true);
     expect(ARI_PENDING_PHASES.has("requeued")).toBe(false);

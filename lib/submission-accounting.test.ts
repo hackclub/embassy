@@ -736,11 +736,18 @@ describe("submission accounting (isolated)", () => {
     expect(submissions[0]!.reviewReason).toMatch(/source verified/i);
     expect(balance).toBe(0);
   });
-  test("approval after a completed reset earns only the new net award", async () => {
+  test("a revert leaves changes requested and the new ship earns the new net award", async () => {
     seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: "ari-1" });
     balance = 20;
     await event("review.reverted", "reset-a");
-    await event("review.approved", "approval-b", "s1", { approved_hours: 2 });
+    expect(submissions[0]!.status).toBe("REJECTED");
+    expect(submissions[0]!.ariDecision).toBe("changes");
+    await event("review.approved", "late-approval", "s1", { approved_hours: 2 });
+    expect(submissions[0]!.status).toBe("REJECTED");
+    expect(balance).toBe(0);
+    seed({ id: "s2", projectId: "p1" });
+    await event("review.approved", "approval-b", "s2", { approved_hours: 2 });
+    expect(submissions[1]!.status).toBe("ACCEPTED");
     expect(balance).toBe(20);
     expect(ledger.map((entry) => entry.amount)).toEqual([-20, 20]);
   });
