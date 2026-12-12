@@ -2,7 +2,7 @@ import { emailHash } from "@/lib/audit";
 
 const emailPattern = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
 const sensitiveKey =
-  /email|name|phone|address|birth|token|secret|password|^ip|useragent/i;
+  /email|name|phone|address|birth|token|secret|password|^ip|useragent|city|country|postal|zip|state|recipient|note|emergency/i;
 
 export function scrubText(text: string): string {
   return text.replace(emailPattern, (match) => emailHash(match));

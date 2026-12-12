@@ -53,7 +53,8 @@ export async function serializeActivity(
   return rows.map((row) => {
     const subject = subjectUserId(row);
     const details: Record<string, unknown> = {};
-    if (row.description) details.description = scrubText(row.description);
+    if (pii && row.description)
+      details.description = scrubText(row.description);
     if (row.beforeValue != null) details.before = scrubValue(row.beforeValue);
     if (row.afterValue != null) details.after = scrubValue(row.afterValue);
     return {

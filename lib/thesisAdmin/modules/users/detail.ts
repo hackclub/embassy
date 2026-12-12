@@ -8,6 +8,7 @@ import {
   type PersonRow,
 } from "../../person";
 import { auditSelect, serializeActivity } from "../activity/serialize";
+import { scrubText } from "../activity/scrub";
 import { peopleById } from "../shared/people";
 import { balanceSummary, revertShortfall } from "./balance";
 import {
@@ -46,7 +47,8 @@ async function loadBans(userId: string, pii: boolean) {
       const after = entry.afterValue as { reason?: unknown } | null;
       bans.push({
         id: entry.id,
-        reason: typeof after?.reason === "string" ? after.reason : "",
+        reason:
+          typeof after?.reason === "string" ? scrubText(after.reason) : "",
         by: actor,
         at: entry.createdAt.toISOString(),
         lifted_at: null,
@@ -172,7 +174,11 @@ export async function loadUserSummaryRow(
   return row;
 }
 
-export async function userDetail(userId: string, pii: boolean) {
+export async function userDetail(
+  userId: string,
+  pii: boolean,
+  includeActivity: boolean,
+) {
   const row = await loadUserSummaryRow(userId, pii);
   const extra = await prisma.user.findUnique({
     where: { id: userId },
@@ -195,7 +201,9 @@ export async function userDetail(userId: string, pii: boolean) {
         pii,
       ),
       prisma.auditLog.findMany({
-        where: { entityType: "User", entityId: userId },
+        where: includeActivity
+          ? { entityType: "User", entityId: userId }
+          : { id: "none" },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: listLimit,
         select: auditSelect,

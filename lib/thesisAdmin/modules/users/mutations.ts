@@ -4,7 +4,7 @@ import {
   adjustUserCredits,
   CreditAdjustmentError,
 } from "@/lib/services/creditAdjustment.service";
-import { invalid, notFound } from "../../errors";
+import { conflict, invalid, notFound } from "../../errors";
 import type { AdminContext } from "../../module";
 import { apiServiceActor } from "../../serviceActor";
 import { created, ok } from "../../types";
@@ -13,6 +13,22 @@ import { balanceSummary } from "./balance";
 import { loadUserSummaryRow } from "./detail";
 import { ledgerSelect, serializeLedger } from "./ledger";
 import { serializeUserHeader } from "./serialize";
+
+// an actor without an account cannot be matched by id, so match their slack id or email
+async function assertNotSelfByIdentity(context: AdminContext, userId: string) {
+  const { claims } = context;
+  if (claims.role === "superadmin") return;
+  const resolved = await context.actor();
+  if (resolved.userId) return;
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { slackId: true, email: true },
+  });
+  const sameSlack =
+    claims.actorSlackId !== "" && target?.slackId === claims.actorSlackId;
+  const sameEmail = target?.email?.toLowerCase() === claims.actor.toLowerCase();
+  if (sameSlack || sameEmail) throw conflict("You cannot act on yourself.");
+}
 
 async function userAnswer(userId: string, pii: boolean) {
   const row = await loadUserSummaryRow(userId, pii);
@@ -27,6 +43,7 @@ export async function banHandler(
   if (body.expiresAt) {
     throw invalid("Embassy bans do not expire.", "expires_at");
   }
+  await assertNotSelfByIdentity(context, userId);
   const actor = await apiServiceActor(context);
   try {
     await banUser({ actor, targetId: userId, reason: body.reason });
@@ -57,6 +74,7 @@ export async function adjustBalanceHandler(
 ) {
   const { claims, params, body } = context;
   const userId = params.id as string;
+  await assertNotSelfByIdentity(context, userId);
   const actor = await apiServiceActor(context);
   let result;
   try {

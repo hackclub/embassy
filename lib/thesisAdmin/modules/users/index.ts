@@ -37,7 +37,13 @@ export const usersModule = defineModule({
       pattern: "/users/:id",
       action: "get",
       handler: async ({ claims, params }) =>
-        ok(await userDetail(params.id as string, claims.pii)),
+        ok(
+          await userDetail(
+            params.id as string,
+            claims.pii,
+            claims.role === "superadmin",
+          ),
+        ),
     }),
     defineRoute({
       method: "POST",
