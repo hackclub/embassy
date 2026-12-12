@@ -1,0 +1,58 @@
+{
+	"schema": "admin-api-v1#/$defs/overview",
+	"description": "overview tiles",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/overview",
+		"query": "range=7d"
+	},
+	"body": {
+		"range": "7d",
+		"generated_at": "2026-12-12T18:00:00Z",
+		"metrics": [
+			{
+				"key": "signups",
+				"label": "Signups",
+				"value": 120,
+				"previous": 90,
+				"unit": "count",
+				"change": {
+					"kind": "up",
+					"pct": 33.3
+				}
+			},
+			{
+				"key": "spent",
+				"label": "Shells spent",
+				"value": 640.5,
+				"previous": null,
+				"unit": "currency",
+				"change": {
+					"kind": "new",
+					"pct": null
+				}
+			}
+		],
+		"queues": {
+			"orders": 4,
+			"unified_failed": 1
+		},
+		"attention": [
+			{
+				"key": "orders",
+				"label": "Orders waiting over 3 days",
+				"count": 2,
+				"since": "2026-12-08T00:00:00Z",
+				"severity": "urgent",
+				"href": "orders?status=pending"
+			}
+		],
+		"trend": [
+			{
+				"day": "2026-12-11",
+				"signups": 18,
+				"shipped": 4
+			}
+		]
+	}
+}

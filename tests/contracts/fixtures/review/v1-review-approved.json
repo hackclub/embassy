@@ -1,0 +1,62 @@
+{
+	"schema": "review-webhook-v1",
+	"description": "what a contract 1 endpoint receives on final approval; unchanged from Ari",
+	"body": {
+		"event": "review.approved",
+		"decision": "approved",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"maker": {
+			"email": "maker@example.com",
+			"name": "Maker Example",
+			"slack_id": "U0MAKER01"
+		},
+		"ship": {
+			"title": "Pocket synth",
+			"description": "A tiny synth in the browser.",
+			"track": "software",
+			"thumbnail_url": "https://cdn.example.com/thumb.png",
+			"authors": [
+				{
+					"email": "maker@example.com",
+					"name": "Maker Example"
+				}
+			],
+			"repo_url": "https://github.com/example/pocket-synth",
+			"demo_url": "https://example.github.io/pocket-synth",
+			"hackatime_projects": [
+				"pocket-synth"
+			]
+		},
+		"review": {
+			"note_to_maker": "Great work, approved for 7 hours.",
+			"reviewer": {
+				"email": "reviewer3@example.com",
+				"slack_id": "U0REVIEW3"
+			},
+			"audit_note": "",
+			"approved_minutes": 420,
+			"approved_hours": 7,
+			"approved_seconds": 25200,
+			"minutes_breakdown": {
+				"hackatime": 420,
+				"journals": 0,
+				"lapse": 0,
+				"program": 0
+			},
+			"seconds_breakdown": {
+				"hackatime": 25200,
+				"journals": 0,
+				"lapse": 0,
+				"program": 0
+			},
+			"fields": [],
+			"justification": {
+				"hackatime_projects": "pocket-synth 12/1/2026-12/12/2026",
+				"hackatime_user_id": "4242",
+				"technical_features": "Web Audio oscillator graph with a custom envelope generator; MIDI input over WebMIDI; preset storage in IndexedDB.",
+				"deflation_reason": "Removed 1.5h of time spent on an abandoned landing page that is not part of the shipped project."
+			}
+		}
+	}
+}

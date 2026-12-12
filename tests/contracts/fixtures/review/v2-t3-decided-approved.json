@@ -1,0 +1,46 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "T3 found the justification clean",
+	"body": {
+		"event": "t3.decided",
+		"payload_version": 2,
+		"sequence": 6,
+		"occurred_at": "2026-12-12T16:00:00Z",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship_version": 1,
+		"ship_phase": "reviewed",
+		"stage": "final",
+		"actor": {
+			"email": "reviewer3@example.com",
+			"slack_id": "U0REVIEW3",
+			"name": "Reviewer 3"
+		},
+		"t3": {
+			"stage": "t3",
+			"decision": "approved",
+			"permanent": false,
+			"reviewer": {
+				"email": "reviewer3@example.com",
+				"slack_id": "U0REVIEW3",
+				"name": "Reviewer 3"
+			},
+			"decided_at": "2026-12-12T16:00:00Z",
+			"verdict": "clean",
+			"spot_checks": [
+				{
+					"criterion": 1,
+					"result": "pass",
+					"note": ""
+				},
+				{
+					"criterion": 4,
+					"result": "pass",
+					"note": ""
+				}
+			],
+			"rules": [],
+			"internal_note": ""
+		}
+	}
+}

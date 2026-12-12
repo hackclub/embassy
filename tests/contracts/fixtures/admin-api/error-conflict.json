@@ -1,0 +1,14 @@
+{
+	"schema": "admin-api-v1#/$defs/error",
+	"description": "a state conflict",
+	"request": {
+		"method": "POST",
+		"path": "/api/thesis/v1/users/U0123ABCD/ban"
+	},
+	"body": {
+		"error": {
+			"code": "conflict",
+			"message": "This person is already banned."
+		}
+	}
+}

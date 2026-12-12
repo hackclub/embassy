@@ -1,0 +1,78 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "T2 approved 7h of 8.5h tracked; the ship moves to T3",
+	"body": {
+		"event": "t2.decided",
+		"payload_version": 2,
+		"sequence": 5,
+		"occurred_at": "2026-12-12T15:00:00Z",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship_version": 1,
+		"ship_phase": "second_pass",
+		"stage": "t3",
+		"actor": {
+			"email": "reviewer2@example.com",
+			"slack_id": "U0REVIEW2",
+			"name": "Reviewer 2"
+		},
+		"t2": {
+			"stage": "t2",
+			"decision": "approved",
+			"permanent": false,
+			"reviewer": {
+				"email": "reviewer2@example.com",
+				"slack_id": "U0REVIEW2",
+				"name": "Reviewer 2"
+			},
+			"decided_at": "2026-12-12T15:00:00Z",
+			"hours": {
+				"tracked_seconds": 30600,
+				"approved_seconds": 25200,
+				"seconds_breakdown": {
+					"hackatime": 25200,
+					"journals": 0,
+					"lapse": 0,
+					"program": 0
+				},
+				"ai_seconds": 0,
+				"ai_over_third_justified": false
+			},
+			"justification": {
+				"hackatime": {
+					"user_id": "4242",
+					"projects": [
+						{
+							"name": "pocket-synth",
+							"from": "2026-12-01",
+							"to": "2026-12-12",
+							"seconds": 30600
+						}
+					]
+				},
+				"lapse_links": [],
+				"alternate_tracking": [],
+				"technical_features": [
+					"Web Audio oscillator graph with a custom envelope generator",
+					"MIDI input over WebMIDI",
+					"preset storage in IndexedDB"
+				],
+				"deflation_reason": "Removed 1.5h of time spent on an abandoned landing page that is not part of the shipped project.",
+				"ai_justification": "",
+				"duplicate_justification": "",
+				"update_justification": "",
+				"age_justification": "",
+				"additional": []
+			},
+			"handbook": {
+				"hackatime_projects": "pocket-synth 12/1/2026-12/12/2026",
+				"hackatime_user_id": "4242",
+				"technical_features": "Web Audio oscillator graph with a custom envelope generator; MIDI input over WebMIDI; preset storage in IndexedDB.",
+				"deflation_reason": "Removed 1.5h of time spent on an abandoned landing page that is not part of the shipped project."
+			},
+			"rules": [],
+			"note_to_maker": "",
+			"internal_note": ""
+		}
+	}
+}

@@ -1,0 +1,46 @@
+{
+	"schema": "admin-api-v1#/$defs/shopItem",
+	"description": "TTY prize with a regional price override",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/shop/items/12"
+	},
+	"body": {
+		"id": "12",
+		"slug": "raspberry-pi-5",
+		"name": "Raspberry Pi 5",
+		"description": "8 GB board.",
+		"image_url": "https://cdn.hackclub.com/pi5.png",
+		"category": "hardware",
+		"price": {
+			"amount": "80.00",
+			"unit": "shells"
+		},
+		"value_cents": 8000,
+		"cost_cents": null,
+		"regions": [
+			{
+				"region": "in",
+				"available": true,
+				"price": {
+					"amount": "95.00",
+					"unit": "shells"
+				}
+			},
+			{
+				"region": "other",
+				"available": false,
+				"price": null
+			}
+		],
+		"stock": null,
+		"max_per_order": 1,
+		"person_limit": 1,
+		"physical": true,
+		"active": true,
+		"pinned": false,
+		"sort": 10,
+		"created_at": "2026-11-01T00:00:00Z",
+		"updated_at": "2026-12-01T00:00:00Z"
+	}
+}

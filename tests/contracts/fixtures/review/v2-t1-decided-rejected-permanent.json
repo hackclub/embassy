@@ -1,0 +1,43 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "T1 rejected the project permanently",
+	"body": {
+		"event": "t1.decided",
+		"payload_version": 2,
+		"sequence": 2,
+		"occurred_at": "2026-12-12T12:00:00Z",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship_version": 1,
+		"ship_phase": "reviewed",
+		"stage": null,
+		"actor": {
+			"email": "reviewer1@example.com",
+			"slack_id": "U0REVIEW1",
+			"name": "Reviewer 1"
+		},
+		"t1": {
+			"stage": "t1",
+			"decision": "rejected",
+			"permanent": true,
+			"reviewer": {
+				"email": "reviewer1@example.com",
+				"slack_id": "U0REVIEW1",
+				"name": "Reviewer 1"
+			},
+			"decided_at": "2026-12-12T12:00:00Z",
+			"checklist": [
+				{
+					"key": "original_work",
+					"label": "Project is the maker's own work",
+					"result": "fail",
+					"note": "Fork of an existing synth with only the title changed.",
+					"waiver": null
+				}
+			],
+			"findings_waived": [],
+			"note_to_maker": "This project is a fork of another synth with only the title changed, so it cannot be shipped.",
+			"internal_note": ""
+		}
+	}
+}

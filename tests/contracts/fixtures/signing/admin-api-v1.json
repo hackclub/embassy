@@ -1,0 +1,95 @@
+{
+	"description": "admin API v1 request signing vectors; see signing.md",
+	"secret": "tas_test_8m2kQ9vXr4LwYc1Nf7Hb0sJd",
+	"vectors": [
+		{
+			"name": "get without query",
+			"request": {
+				"timestamp": 1765540800,
+				"keyId": "k2026a",
+				"actor": "reviewer@example.com",
+				"actorSlackId": "U0123ABCD",
+				"role": "admin",
+				"pii": false,
+				"nonce": "n0nce-AAAAAAAAAAAAAAAAAA",
+				"method": "GET",
+				"path": "/api/thesis/v1/capabilities",
+				"query": ""
+			},
+			"expected_message": "v1\n1765540800\nn0nce-AAAAAAAAAAAAAAAAAA\nGET\n/api/thesis/v1/capabilities\n\nk2026a\nreviewer@example.com\nU0123ABCD\nadmin\n0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"expected_signature": "v1=d138b3eee7f5db92ec136fed811f1c93db49d6ead7a2e6c675ceeffa5d891219"
+		},
+		{
+			"name": "get with unsorted and encoded query",
+			"request": {
+				"timestamp": 1765540800,
+				"keyId": "k2026a",
+				"actor": "reviewer@example.com",
+				"actorSlackId": "U0123ABCD",
+				"role": "admin",
+				"pii": false,
+				"nonce": "n0nce-BBBBBBBBBBBBBBBBBB",
+				"method": "GET",
+				"path": "/api/thesis/v1/users",
+				"query": "q=ada%20l&limit=50&status=banned&status=active&cursor=eyJpZCI6IjEyIn0%3D&flag"
+			},
+			"expected_message": "v1\n1765540800\nn0nce-BBBBBBBBBBBBBBBBBB\nGET\n/api/thesis/v1/users\ncursor=eyJpZCI6IjEyIn0%3D&flag=&limit=50&q=ada%20l&status=active&status=banned\nk2026a\nreviewer@example.com\nU0123ABCD\nadmin\n0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"expected_signature": "v1=95536fed96685640b43c8f9569cb9b722417fbdec070e733b92bf1a0e3666bbd"
+		},
+		{
+			"name": "superadmin get with pii",
+			"request": {
+				"timestamp": 1765540800,
+				"keyId": "k2026a",
+				"actor": "owner@example.com",
+				"actorSlackId": "U0OWNER01",
+				"role": "superadmin",
+				"pii": true,
+				"nonce": "n0nce-CCCCCCCCCCCCCCCCCC",
+				"method": "GET",
+				"path": "/api/thesis/v1/users/u_42",
+				"query": ""
+			},
+			"expected_message": "v1\n1765540800\nn0nce-CCCCCCCCCCCCCCCCCC\nGET\n/api/thesis/v1/users/u_42\n\nk2026a\nowner@example.com\nU0OWNER01\nsuperadmin\n1\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"expected_signature": "v1=34f4e1fbe54cce971c98af3c9134e1956cb47e85177b1913a1d49ef307c47287"
+		},
+		{
+			"name": "post with body and idempotency key",
+			"request": {
+				"timestamp": 1765540800,
+				"keyId": "k2026a",
+				"actor": "reviewer@example.com",
+				"actorSlackId": "U0123ABCD",
+				"role": "admin",
+				"pii": false,
+				"nonce": "n0nce-DDDDDDDDDDDDDDDDDD",
+				"method": "POST",
+				"path": "/api/thesis/v1/users/u_42/ban",
+				"query": "",
+				"idempotencyKey": "idem-7f3c2b1a",
+				"body": "{\"reason\":\"alt account\",\"expires_at\":null}"
+			},
+			"expected_message": "v1\n1765540800\nn0nce-DDDDDDDDDDDDDDDDDD\nPOST\n/api/thesis/v1/users/u_42/ban\n\nk2026a\nreviewer@example.com\nU0123ABCD\nadmin\n0\nidem-7f3c2b1a\n84cc89708e387c772ab972645063accd60b9eec7533e5f167682a27b6d277daa",
+			"expected_signature": "v1=5de536fdfb1605478e851a9d3547b07b8292840d09b79364327d2618ce08856e"
+		},
+		{
+			"name": "system patch with unicode body",
+			"request": {
+				"timestamp": 1765540800,
+				"keyId": "k2026a",
+				"actor": "system",
+				"actorSlackId": "",
+				"role": "system",
+				"pii": false,
+				"nonce": "n0nce-EEEEEEEEEEEEEEEEEE",
+				"method": "patch",
+				"path": "/api/thesis/v1/shop/items/item_9",
+				"query": "dry_run=1",
+				"idempotencyKey": "idem-0001",
+				"body": "{\"name\":\"Café sticker ✨\",\"price\":{\"amount\":12}}"
+			},
+			"expected_message": "v1\n1765540800\nn0nce-EEEEEEEEEEEEEEEEEE\nPATCH\n/api/thesis/v1/shop/items/item_9\ndry_run=1\nk2026a\nsystem\n\nsystem\n0\nidem-0001\n116178a899b2afb4b6bad121f34d39d6120f9890819f0d652715d76b377ef3ee",
+			"expected_signature": "v1=3be9536b56b91c719d9d5918aeb33936363f95548cf3a168d4667819a1fd5d68"
+		}
+	]
+}

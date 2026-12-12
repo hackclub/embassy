@@ -1,0 +1,14 @@
+{
+	"$id": "review-status-v1",
+	"description": "GET /api/ingest/:programId/status (v1, what @hackclub/ari 0.1.1 parses)",
+	"type": "object",
+	"required": ["id", "external_id", "version", "phase", "decision"],
+	"properties": {
+		"id": { "type": "string" },
+		"external_id": { "type": "string" },
+		"version": { "type": "integer" },
+		"phase": { "$ref": "review-common.schema.json#/$defs/phase" },
+		"decision": { "enum": ["approved", "changes", "rejected", null] }
+	},
+	"additionalProperties": false
+}

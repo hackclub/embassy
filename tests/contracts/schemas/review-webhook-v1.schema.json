@@ -1,0 +1,21 @@
+{
+	"$id": "review-webhook-v1",
+	"description": "body a contract 1 endpoint receives; exactly the Ari shape, no v2 keys",
+	"type": "object",
+	"required": ["event", "id", "external_id"],
+	"properties": {
+		"event": { "enum": ["review.approved", "review.changes", "review.rejected", "review.reverted", "review.requeued", "review.fraud", "ship.updated"] },
+		"decision": { "enum": ["approved", "changes", "rejected", null] },
+		"id": { "type": "string" },
+		"external_id": { "type": "string" },
+		"priority": { "type": "boolean" },
+		"maker": { "$ref": "review-common.schema.json#/$defs/v1Maker" },
+		"ship": { "$ref": "review-common.schema.json#/$defs/v1Ship" },
+		"collaborators": { "type": "array" },
+		"review": { "$ref": "review-common.schema.json#/$defs/v1Review" },
+		"fraud": { "type": "object", "required": ["verdict", "checks"], "properties": { "verdict": { "enum": ["passed", "failed"] }, "checks": { "type": "array" } }, "additionalProperties": false },
+		"edited_by": { "anyOf": [{ "type": "null" }, { "type": "object" }] },
+		"changes": { "type": "array" }
+	},
+	"additionalProperties": false
+}

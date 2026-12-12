@@ -1,0 +1,66 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "T1 passed; the ship moves to fraud review",
+	"body": {
+		"event": "t1.decided",
+		"payload_version": 2,
+		"sequence": 2,
+		"occurred_at": "2026-12-12T12:00:00Z",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship_version": 1,
+		"ship_phase": "fraud_review",
+		"stage": "fraud",
+		"actor": {
+			"email": "reviewer1@example.com",
+			"slack_id": "U0REVIEW1",
+			"name": "Reviewer 1"
+		},
+		"t1": {
+			"stage": "t1",
+			"decision": "approved",
+			"permanent": false,
+			"reviewer": {
+				"email": "reviewer1@example.com",
+				"slack_id": "U0REVIEW1",
+				"name": "Reviewer 1"
+			},
+			"decided_at": "2026-12-12T12:00:00Z",
+			"checklist": [
+				{
+					"key": "repo_public",
+					"label": "Repository is public",
+					"result": "pass",
+					"note": "",
+					"waiver": null
+				},
+				{
+					"key": "demo_playable",
+					"label": "Demo is playable without building from source",
+					"result": "pass",
+					"note": "",
+					"waiver": null
+				},
+				{
+					"key": "readme",
+					"label": "README explains the project",
+					"result": "waived",
+					"note": "",
+					"waiver": {
+						"reason": "README is in the docs folder and is complete.",
+						"by": "reviewer1@example.com"
+					}
+				}
+			],
+			"findings_waived": [
+				{
+					"rule_id": "repo.no_readme",
+					"reason": "README is in the docs folder and is complete.",
+					"by": "reviewer1@example.com"
+				}
+			],
+			"note_to_maker": "",
+			"internal_note": ""
+		}
+	}
+}

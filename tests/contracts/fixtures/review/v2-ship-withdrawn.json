@@ -1,0 +1,16 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "the program withdrew the ship",
+	"body": {
+		"event": "ship.withdrawn",
+		"payload_version": 2,
+		"sequence": 2,
+		"occurred_at": "2026-12-12T12:00:00Z",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship_version": 1,
+		"ship_phase": "withdrawn",
+		"stage": null,
+		"actor": null
+	}
+}

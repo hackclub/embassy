@@ -1,0 +1,249 @@
+{
+	"$id": "admin-api-v1",
+	"description": "program admin API v1 response shapes; use with a pointer, e.g. admin-api-v1#/$defs/capabilities",
+	"$defs": {
+		"time": { "type": "string", "format": "date-time" },
+		"optionalTime": { "type": ["string", "null"], "format": "date-time" },
+		"id": { "type": "string", "minLength": 1 },
+		"error": {
+			"type": "object",
+			"required": ["error"],
+			"properties": {
+				"error": {
+					"type": "object",
+					"required": ["code", "message"],
+					"properties": {
+						"code": { "enum": ["invalid", "unauthorized", "bad_signature", "stale_timestamp", "replayed", "forbidden", "not_found", "conflict", "idempotency_conflict", "in_progress", "unsupported", "rate_limited", "internal"] },
+						"message": { "type": "string" },
+						"field": { "type": "string" },
+						"details": { "type": "object" }
+					},
+					"additionalProperties": false
+				}
+			},
+			"additionalProperties": false
+		},
+		"currencyAmount": {
+			"type": "object",
+			"required": ["amount", "unit"],
+			"properties": {
+				"amount": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$" },
+				"unit": { "type": "string" }
+			},
+			"additionalProperties": false
+		},
+		"pii": {
+			"type": "object",
+			"properties": {
+				"name": { "type": ["string", "null"] },
+				"preferred_name": { "type": ["string", "null"] },
+				"email": { "type": ["string", "null"] },
+				"phone": { "type": ["string", "null"] },
+				"age_years": { "type": ["integer", "null"] },
+				"address": {
+					"anyOf": [
+						{ "type": "null" },
+						{ "type": "object", "properties": { "line1": { "type": ["string", "null"] }, "line2": { "type": ["string", "null"] }, "city": { "type": ["string", "null"] }, "state": { "type": ["string", "null"] }, "postal_code": { "type": ["string", "null"] }, "country": { "type": ["string", "null"] } }, "additionalProperties": false }
+					]
+				}
+			},
+			"additionalProperties": false
+		},
+		"person": {
+			"type": "object",
+			"required": ["id", "slack_id", "display_name"],
+			"properties": {
+				"id": { "$ref": "#/$defs/id" },
+				"slack_id": { "type": ["string", "null"] },
+				"display_name": { "type": "string" },
+				"avatar_url": { "type": ["string", "null"] },
+				"pii": { "$ref": "#/$defs/pii" }
+			},
+			"additionalProperties": false
+		},
+		"page": {
+			"type": "object",
+			"required": ["data", "next_cursor"],
+			"properties": {
+				"data": { "type": "array" },
+				"next_cursor": { "type": ["string", "null"] },
+				"total": { "type": ["integer", "null"], "minimum": 0 }
+			},
+			"additionalProperties": false
+		},
+		"capabilities": {
+			"type": "object",
+			"required": ["program", "name", "contract_version", "currency", "regions", "pii_fields", "modules"],
+			"properties": {
+				"program": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+				"name": { "type": "string" },
+				"contract_version": { "type": "string", "pattern": "^1\\.[0-9]+$" },
+				"currency": {
+					"type": "object",
+					"required": ["unit", "label", "precision", "usd_per_unit_cents"],
+					"properties": { "unit": { "type": "string" }, "label": { "type": "string" }, "precision": { "type": "integer", "minimum": 0, "maximum": 4 }, "usd_per_unit_cents": { "type": "number", "minimum": 0 } },
+					"additionalProperties": false
+				},
+				"regions": { "type": "array", "items": { "type": "object", "required": ["code", "label"], "properties": { "code": { "type": "string" }, "label": { "type": "string" } }, "additionalProperties": false } },
+				"pii_fields": { "type": "array", "items": { "enum": ["name", "preferred_name", "email", "phone", "address", "age_years"] } },
+				"modules": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": ["key", "actions"],
+						"properties": {
+							"key": { "type": "string", "pattern": "^[a-z_]+$" },
+							"actions": { "type": "array", "items": { "type": "string", "pattern": "^[a-z_]+$" } },
+							"superadmin": { "type": "array", "items": { "type": "string" } },
+							"statuses": { "type": "array", "items": { "type": "string" } },
+							"queues": { "type": "array", "items": { "type": "string" } }
+						},
+						"additionalProperties": false
+					}
+				}
+			},
+			"additionalProperties": false
+		},
+		"balance": {
+			"type": "object",
+			"required": ["earned", "adjustments", "spent", "reserved", "available"],
+			"properties": {
+				"earned": { "$ref": "#/$defs/currencyAmount" },
+				"adjustments": { "$ref": "#/$defs/currencyAmount" },
+				"spent": { "$ref": "#/$defs/currencyAmount" },
+				"reserved": { "$ref": "#/$defs/currencyAmount" },
+				"available": { "$ref": "#/$defs/currencyAmount" }
+			},
+			"additionalProperties": false
+		},
+		"userSummary": {
+						"type": "object",
+			"required": ["id", "slack_id", "display_name", "joined_at", "banned", "open_flags", "projects", "approved_hours", "balance", "roles"],
+			"properties": {
+				"id": { "$ref": "#/$defs/id" }, "slack_id": { "type": ["string", "null"] }, "display_name": { "type": "string" }, "avatar_url": { "type": ["string", "null"] }, "pii": { "$ref": "#/$defs/pii" },
+				"joined_at": { "$ref": "#/$defs/time" },
+				"banned": { "type": "boolean" },
+				"open_flags": { "type": "integer", "minimum": 0 },
+				"projects": { "type": "integer", "minimum": 0 },
+				"approved_hours": { "type": "number", "minimum": 0 },
+				"balance": { "$ref": "#/$defs/currencyAmount" },
+				"roles": { "type": "array", "items": { "type": "string" } }
+			},
+			"additionalProperties": false
+		},
+		"userList": {
+			"allOf": [{ "$ref": "#/$defs/page" }],
+			"properties": { "data": { "type": "array", "items": { "$ref": "#/$defs/userSummary" } } }
+		},
+		"ledgerEntry": {
+			"type": "object",
+			"required": ["id", "amount", "kind", "reason", "by", "at"],
+			"properties": {
+				"id": { "$ref": "#/$defs/id" },
+				"amount": { "$ref": "#/$defs/currencyAmount" },
+				"kind": { "type": "string" },
+				"reason": { "type": "string" },
+				"by": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/person" }] },
+				"ref": { "type": ["string", "null"] },
+				"at": { "$ref": "#/$defs/time" }
+			},
+			"additionalProperties": false
+		},
+		"userDetail": {
+			"type": "object",
+			"required": ["user", "balance", "bans", "flags", "projects", "orders", "referrals", "activity"],
+			"properties": {
+				"user": {
+										"type": "object",
+					"required": ["id", "slack_id", "display_name", "joined_at", "banned", "roles"],
+					"properties": { "id": { "$ref": "#/$defs/id" }, "slack_id": { "type": ["string", "null"] }, "display_name": { "type": "string" }, "avatar_url": { "type": ["string", "null"] }, "pii": { "$ref": "#/$defs/pii" }, "joined_at": { "$ref": "#/$defs/time" }, "banned": { "type": "boolean" }, "roles": { "type": "array", "items": { "type": "string" } } },
+					"additionalProperties": false
+				},
+				"balance": { "$ref": "#/$defs/balance" },
+				"bans": { "type": "array", "items": { "type": "object", "required": ["id", "reason", "by", "at", "lifted_at"], "properties": { "id": true, "reason": { "type": "string" }, "by": true, "at": { "$ref": "#/$defs/time" }, "lifted_at": { "$ref": "#/$defs/optionalTime" }, "lifted_by": true } } },
+				"flags": { "type": "array", "items": { "type": "object", "required": ["id", "note", "by", "at"] } },
+				"projects": { "type": "array" },
+				"orders": { "type": "array" },
+				"referrals": { "anyOf": [{ "type": "null" }, { "type": "object" }] },
+				"activity": { "type": "array" }
+			},
+			"additionalProperties": false
+		},
+		"balanceAdjusted": {
+			"type": "object",
+			"required": ["adjustment", "balance"],
+			"properties": { "adjustment": { "$ref": "#/$defs/ledgerEntry" }, "balance": { "$ref": "#/$defs/balance" } },
+			"additionalProperties": false
+		},
+		"regionPrice": {
+			"type": "object",
+			"required": ["region", "available", "price"],
+			"properties": { "region": { "type": "string" }, "available": { "type": "boolean" }, "price": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/currencyAmount" }] }, "cost_cents": { "type": ["integer", "null"] } },
+			"additionalProperties": false
+		},
+		"shopItem": {
+			"type": "object",
+			"required": ["id", "slug", "name", "description", "image_url", "category", "price", "cost_cents", "regions", "stock", "max_per_order", "person_limit", "physical", "active", "pinned", "sort", "created_at", "updated_at"],
+			"properties": {
+				"id": { "$ref": "#/$defs/id" },
+				"slug": { "type": ["string", "null"] },
+				"name": { "type": "string" },
+				"description": { "type": "string" },
+				"image_url": { "type": ["string", "null"] },
+				"category": { "type": ["string", "null"] },
+				"price": { "$ref": "#/$defs/currencyAmount" },
+				"value_cents": { "type": ["integer", "null"] },
+				"cost_cents": { "type": ["integer", "null"] },
+				"regions": { "type": "array", "items": { "$ref": "#/$defs/regionPrice" } },
+				"stock": { "type": ["integer", "null"] },
+				"max_per_order": { "type": ["integer", "null"] },
+				"person_limit": { "type": ["integer", "null"] },
+				"physical": { "type": "boolean" },
+				"active": { "type": "boolean" },
+				"pinned": { "type": "boolean" },
+				"sort": { "type": "integer" },
+				"extra": { "type": "object" },
+				"created_at": { "$ref": "#/$defs/time" },
+				"updated_at": { "$ref": "#/$defs/time" }
+			},
+			"additionalProperties": false
+		},
+		"orderSummary": {
+			"type": "object",
+			"required": ["id", "item", "quantity", "cost", "value_cents", "region", "status", "status_note", "user", "created_at", "updated_at", "has_fulfilment_note"],
+			"properties": {
+				"id": { "$ref": "#/$defs/id" },
+				"item": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } }, "additionalProperties": false },
+				"quantity": { "type": "integer", "minimum": 1 },
+				"cost": { "$ref": "#/$defs/currencyAmount" },
+				"value_cents": { "type": ["integer", "null"] },
+				"region": { "type": ["string", "null"] },
+				"status": { "enum": ["pending", "fulfilled", "rejected", "cancelled", "refunded"] },
+				"status_note": { "type": "string" },
+				"queue": { "type": ["string", "null"] },
+				"user": { "$ref": "#/$defs/person" },
+				"created_at": { "$ref": "#/$defs/time" },
+				"updated_at": { "$ref": "#/$defs/time" },
+				"has_fulfilment_note": { "type": "boolean" }
+			},
+			"additionalProperties": false
+		},
+		"orderList": {
+			"allOf": [{ "$ref": "#/$defs/page" }],
+			"properties": { "data": { "type": "array", "items": { "$ref": "#/$defs/orderSummary" } } }
+		},
+		"overview": {
+			"type": "object",
+			"required": ["range", "generated_at", "metrics", "queues", "attention", "trend"],
+			"properties": {
+				"range": { "enum": ["7d", "30d"] },
+				"generated_at": { "$ref": "#/$defs/time" },
+				"metrics": { "type": "array", "items": { "type": "object", "required": ["key", "label", "value", "previous", "unit", "change"], "properties": { "key": { "type": "string" }, "label": { "type": "string" }, "value": { "type": "number" }, "previous": { "type": ["number", "null"] }, "unit": { "enum": ["count", "hours", "currency", "usd_cents"] }, "change": { "type": "object", "required": ["kind"], "properties": { "kind": { "enum": ["new", "flat", "up", "down"] }, "pct": { "type": ["number", "null"] } }, "additionalProperties": false } }, "additionalProperties": false } },
+				"queues": { "type": "object", "additionalProperties": { "type": "integer" } },
+				"attention": { "type": "array", "items": { "type": "object", "required": ["key", "label", "count", "severity", "href"], "properties": { "key": { "type": "string" }, "label": { "type": "string" }, "count": { "type": "integer" }, "since": { "$ref": "#/$defs/optionalTime" }, "severity": { "enum": ["urgent", "watch"] }, "href": { "type": "string", "pattern": "^[a-z_]+(\\?.*)?$" } }, "additionalProperties": false } },
+				"trend": { "type": "array", "items": { "type": "object", "required": ["day"], "properties": { "day": { "type": "string", "format": "date" } }, "additionalProperties": { "type": "number" } } }
+			},
+			"additionalProperties": false
+		}
+	}
+}

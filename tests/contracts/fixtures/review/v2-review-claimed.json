@@ -1,0 +1,24 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "a T1 reviewer claimed the ship",
+	"body": {
+		"event": "review.claimed",
+		"payload_version": 2,
+		"sequence": 1,
+		"occurred_at": "2026-12-12T11:00:00Z",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship_version": 1,
+		"ship_phase": "review",
+		"stage": "t1",
+		"actor": {
+			"email": "reviewer1@example.com",
+			"slack_id": "U0REVIEW1",
+			"name": "Reviewer 1"
+		},
+		"claim": {
+			"stage": "t1",
+			"expires_at": "2026-12-12T11:30:00Z"
+		}
+	}
+}

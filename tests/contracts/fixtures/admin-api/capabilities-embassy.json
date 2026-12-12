@@ -1,0 +1,285 @@
+{
+	"schema": "admin-api-v1#/$defs/capabilities",
+	"description": "Embassy declares its modules",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/capabilities"
+	},
+	"body": {
+		"program": "embassy",
+		"name": "Embassy",
+		"contract_version": "1.0",
+		"currency": {
+			"unit": "stamps",
+			"label": "stamps",
+			"precision": 0,
+			"usd_per_unit_cents": 45
+		},
+		"regions": [
+			{
+				"code": "us",
+				"label": "United States"
+			},
+			{
+				"code": "ca",
+				"label": "Canada"
+			},
+			{
+				"code": "gb",
+				"label": "United Kingdom"
+			},
+			{
+				"code": "eu",
+				"label": "European Union"
+			},
+			{
+				"code": "in",
+				"label": "India"
+			},
+			{
+				"code": "au",
+				"label": "Australia"
+			},
+			{
+				"code": "other",
+				"label": "Everywhere else"
+			}
+		],
+		"pii_fields": [
+			"name",
+			"preferred_name",
+			"email",
+			"phone",
+			"address"
+		],
+		"modules": [
+			{
+				"key": "overview",
+				"actions": [
+					"get"
+				]
+			},
+			{
+				"key": "users",
+				"actions": [
+					"list",
+					"get",
+					"ban",
+					"unban",
+					"adjust_balance",
+					"ledger"
+				],
+				"superadmin": [
+					"ban",
+					"unban"
+				]
+			},
+			{
+				"key": "projects",
+				"actions": [
+					"list",
+					"get",
+					"flag",
+					"unflag",
+					"permanent_rejection",
+					"submissions",
+					"resend",
+					"unified_push",
+					"revert",
+					"status"
+				],
+				"statuses": [
+					"draft",
+					"submitted",
+					"fraud_review",
+					"rejected",
+					"accepted"
+				]
+			},
+			{
+				"key": "shop",
+				"actions": [
+					"list",
+					"get",
+					"create",
+					"update",
+					"delete",
+					"active",
+					"pinned",
+					"stock",
+					"regions",
+					"prices_bulk",
+					"categories"
+				],
+				"superadmin": [
+					"delete"
+				]
+			},
+			{
+				"key": "orders",
+				"actions": [
+					"list",
+					"get",
+					"fulfil",
+					"fulfil_bulk",
+					"ship",
+					"grant",
+					"reopen",
+					"refund",
+					"grants_export"
+				],
+				"superadmin": [
+					"refund",
+					"grants_export"
+				],
+				"queues": [
+					"manual",
+					"grants",
+					"passports"
+				]
+			},
+			{
+				"key": "budget",
+				"actions": [
+					"entries",
+					"categorize",
+					"exclude",
+					"delete",
+					"exclude_order",
+					"sync"
+				],
+				"superadmin": [
+					"entries",
+					"categorize",
+					"exclude",
+					"delete",
+					"exclude_order",
+					"sync"
+				]
+			},
+			{
+				"key": "journals",
+				"actions": [
+					"list",
+					"get",
+					"decide"
+				]
+			},
+			{
+				"key": "passports",
+				"actions": [
+					"list",
+					"get",
+					"update",
+					"state",
+					"shipments",
+					"create",
+					"batches"
+				],
+				"superadmin": [
+					"create"
+				]
+			},
+			{
+				"key": "organizers",
+				"actions": [
+					"list",
+					"create",
+					"yswses"
+				],
+				"superadmin": [
+					"create"
+				]
+			},
+			{
+				"key": "raffle",
+				"actions": [
+					"get",
+					"draw",
+					"publish",
+					"discard"
+				],
+				"superadmin": [
+					"discard"
+				]
+			},
+			{
+				"key": "home",
+				"actions": [
+					"get",
+					"banners",
+					"pin"
+				]
+			},
+			{
+				"key": "messaging",
+				"actions": [
+					"get",
+					"outreach",
+					"campaigns",
+					"dm",
+					"channel_post",
+					"channel_invites"
+				]
+			},
+			{
+				"key": "operations",
+				"actions": [
+					"get",
+					"unified_push",
+					"email_queue",
+					"airtable_sync"
+				]
+			},
+			{
+				"key": "analytics",
+				"actions": [
+					"get"
+				]
+			},
+			{
+				"key": "activity",
+				"actions": [
+					"list"
+				],
+				"superadmin": [
+					"list"
+				]
+			},
+			{
+				"key": "team",
+				"actions": [
+					"list",
+					"update"
+				],
+				"superadmin": [
+					"list",
+					"update"
+				]
+			},
+			{
+				"key": "settings",
+				"actions": [
+					"get",
+					"update"
+				]
+			},
+			{
+				"key": "sessions",
+				"actions": [
+					"revoke_all"
+				],
+				"superadmin": [
+					"revoke_all"
+				]
+			},
+			{
+				"key": "mcp_tokens",
+				"actions": [
+					"list",
+					"revoke"
+				]
+			}
+		]
+	}
+}

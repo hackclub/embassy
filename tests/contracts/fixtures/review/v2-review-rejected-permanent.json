@@ -1,0 +1,81 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "the v1 rejection that follows a permanent T1 reject",
+	"body": {
+		"event": "review.rejected",
+		"payload_version": 2,
+		"sequence": 3,
+		"occurred_at": "2026-12-12T13:00:00Z",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship_version": 1,
+		"ship_phase": "reviewed",
+		"stage": null,
+		"actor": {
+			"email": "reviewer1@example.com",
+			"slack_id": "U0REVIEW1",
+			"name": "Reviewer 1"
+		},
+		"decision": "rejected",
+		"maker": {
+			"email": "maker@example.com",
+			"name": "Maker Example",
+			"slack_id": "U0MAKER01"
+		},
+		"ship": {
+			"title": "Pocket synth",
+			"description": "A tiny synth in the browser.",
+			"track": "software",
+			"thumbnail_url": "https://cdn.example.com/thumb.png",
+			"authors": [
+				{
+					"email": "maker@example.com",
+					"name": "Maker Example"
+				}
+			],
+			"repo_url": "https://github.com/example/pocket-synth",
+			"demo_url": "https://example.github.io/pocket-synth",
+			"hackatime_projects": [
+				"pocket-synth"
+			]
+		},
+		"review": {
+			"note_to_maker": "This project is a fork of another synth with only the title changed, so it cannot be shipped.",
+			"reviewer": {
+				"email": "reviewer1@example.com",
+				"slack_id": "U0REVIEW1"
+			},
+			"audit_note": ""
+		},
+		"stages": [
+			{
+				"stage": "t1",
+				"decision": "rejected",
+				"permanent": true,
+				"reviewer": {
+					"email": "reviewer1@example.com",
+					"slack_id": "U0REVIEW1",
+					"name": "Reviewer 1"
+				},
+				"decided_at": "2026-12-12T12:00:00Z",
+				"checklist": [
+					{
+						"key": "original_work",
+						"label": "Project is the maker's own work",
+						"result": "fail",
+						"note": "Fork of an existing synth with only the title changed.",
+						"waiver": null
+					}
+				],
+				"findings_waived": [],
+				"note_to_maker": "This project is a fork of another synth with only the title changed, so it cannot be shipped.",
+				"internal_note": ""
+			}
+		],
+		"rejection": {
+			"reason": "review",
+			"permanent": true,
+			"stage": "t1"
+		}
+	}
+}

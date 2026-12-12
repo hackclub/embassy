@@ -1,0 +1,26 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "ship sent to Robert",
+	"body": {
+		"event": "fraud.sent",
+		"payload_version": 2,
+		"sequence": 3,
+		"occurred_at": "2026-12-12T13:00:00Z",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship_version": 1,
+		"ship_phase": "fraud_review",
+		"stage": "fraud",
+		"actor": null,
+		"fraud": {
+			"stage": "fraud",
+			"state": "sent",
+			"score": null,
+			"verdict": null,
+			"note": "",
+			"sent_at": "2026-12-12T13:00:00Z",
+			"scored_at": null,
+			"scored_by": null
+		}
+	}
+}

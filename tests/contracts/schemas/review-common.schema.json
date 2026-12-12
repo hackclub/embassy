@@ -1,0 +1,231 @@
+{
+	"$id": "review-common",
+	"description": "shared definitions for review contract v2",
+	"$defs": {
+		"time": { "type": "string", "format": "date-time" },
+		"date": { "type": ["string", "null"], "format": "date" },
+		"seconds": { "type": "integer", "minimum": 0 },
+		"stageName": { "enum": ["t1", "fraud", "t2", "t3", "final"] },
+		"phase": { "enum": ["processing", "fraud_review", "review", "under_review", "second_pass", "reviewed", "withdrawn", "reverted"] },
+		"person": {
+			"type": "object",
+			"required": ["email", "slack_id", "name"],
+			"properties": {
+				"email": { "type": "string" },
+				"slack_id": { "type": ["string", "null"] },
+				"name": { "type": "string" }
+			},
+			"additionalProperties": false
+		},
+		"actor": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/person" }] },
+		"breakdown": {
+			"type": "object",
+			"required": ["hackatime", "journals", "lapse", "program"],
+			"properties": {
+				"hackatime": { "type": "integer", "minimum": 0 },
+				"journals": { "type": "integer", "minimum": 0 },
+				"lapse": { "type": "integer", "minimum": 0 },
+				"program": { "type": "integer", "minimum": 0 }
+			},
+			"additionalProperties": false
+		},
+		"handbook": {
+			"type": "object",
+			"properties": {
+				"hackatime_projects": { "type": "string" },
+				"hackatime_user_id": { "type": "string" },
+				"lapse_links": { "type": "string" },
+				"technical_features": { "type": "string" },
+				"deflation_reason": { "type": "string" },
+				"time_evidence": { "type": "string" },
+				"supporting_evidence": { "type": "string" },
+				"hours_reasoning": { "type": "string" },
+				"additional_justification": { "type": "string" },
+				"unified_db_record": { "type": "string" }
+			},
+			"additionalProperties": false
+		},
+		"ruleState": {
+			"type": "object",
+			"required": ["rule_id", "severity", "state"],
+			"properties": {
+				"rule_id": { "type": "string" },
+				"severity": { "enum": ["blocker", "warning", "hint"] },
+				"state": { "enum": ["open", "waived"] },
+				"reason": { "type": "string" }
+			},
+			"additionalProperties": false
+		},
+		"t1": {
+			"type": "object",
+			"required": ["stage", "decision", "permanent", "reviewer", "decided_at", "checklist", "findings_waived", "note_to_maker", "internal_note"],
+			"properties": {
+				"stage": { "const": "t1" },
+				"decision": { "enum": ["approved", "changes", "rejected"] },
+				"permanent": { "type": "boolean" },
+				"reviewer": { "$ref": "#/$defs/person" },
+				"decided_at": { "$ref": "#/$defs/time" },
+				"checklist": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": ["key", "label", "result", "note", "waiver"],
+						"properties": {
+							"key": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+							"label": { "type": "string" },
+							"result": { "enum": ["pass", "fail", "na", "waived"] },
+							"note": { "type": "string" },
+							"waiver": {
+								"anyOf": [
+									{ "type": "null" },
+									{ "type": "object", "required": ["reason", "by"], "properties": { "reason": { "type": "string", "minLength": 1 }, "by": { "type": "string" } }, "additionalProperties": false }
+								]
+							}
+						},
+						"additionalProperties": false
+					}
+				},
+				"findings_waived": {
+					"type": "array",
+					"items": { "type": "object", "required": ["rule_id", "reason", "by"], "properties": { "rule_id": { "type": "string" }, "reason": { "type": "string", "minLength": 1 }, "by": { "type": "string" } }, "additionalProperties": false }
+				},
+				"note_to_maker": { "type": "string" },
+				"internal_note": { "type": "string" }
+			},
+			"additionalProperties": false
+		},
+		"fraud": {
+			"type": "object",
+			"required": ["stage", "state", "score", "verdict", "note", "sent_at", "scored_at", "scored_by"],
+			"properties": {
+				"stage": { "const": "fraud" },
+				"state": { "enum": ["sent", "scored", "failed", "skipped"] },
+				"score": { "type": ["integer", "null"], "minimum": 1, "maximum": 10 },
+				"verdict": { "enum": ["passed", "failed", null] },
+				"note": { "type": "string" },
+				"sent_at": { "type": ["string", "null"], "format": "date-time" },
+				"scored_at": { "type": ["string", "null"], "format": "date-time" },
+				"scored_by": { "type": ["string", "null"] }
+			},
+			"additionalProperties": false
+		},
+		"t2": {
+			"type": "object",
+			"required": ["stage", "decision", "permanent", "reviewer", "decided_at", "hours", "justification", "handbook", "rules", "note_to_maker", "internal_note"],
+			"properties": {
+				"stage": { "const": "t2" },
+				"decision": { "enum": ["approved", "changes", "rejected", "returned"] },
+				"permanent": { "type": "boolean" },
+				"reviewer": { "$ref": "#/$defs/person" },
+				"decided_at": { "$ref": "#/$defs/time" },
+				"hours": {
+					"type": "object",
+					"required": ["tracked_seconds", "approved_seconds", "seconds_breakdown", "ai_seconds", "ai_over_third_justified"],
+					"properties": {
+						"tracked_seconds": { "$ref": "#/$defs/seconds" },
+						"approved_seconds": { "$ref": "#/$defs/seconds" },
+						"seconds_breakdown": { "$ref": "#/$defs/breakdown" },
+						"ai_seconds": { "$ref": "#/$defs/seconds" },
+						"ai_over_third_justified": { "type": "boolean" }
+					},
+					"additionalProperties": false
+				},
+				"justification": {
+					"type": "object",
+					"required": ["hackatime", "lapse_links", "alternate_tracking", "technical_features", "deflation_reason", "ai_justification", "duplicate_justification", "update_justification", "age_justification", "additional"],
+					"properties": {
+						"hackatime": {
+							"type": "object",
+							"required": ["user_id", "projects"],
+							"properties": {
+								"user_id": { "type": ["string", "null"] },
+								"projects": {
+									"type": "array",
+									"items": { "type": "object", "required": ["name", "from", "to", "seconds"], "properties": { "name": { "type": "string" }, "from": { "$ref": "#/$defs/date" }, "to": { "$ref": "#/$defs/date" }, "seconds": { "type": ["integer", "null"], "minimum": 0 } }, "additionalProperties": false }
+								}
+							},
+							"additionalProperties": false
+						},
+						"lapse_links": { "type": "array", "items": { "type": "string" } },
+						"alternate_tracking": {
+							"type": "array",
+							"items": { "type": "object", "required": ["kind", "url", "note"], "properties": { "kind": { "enum": ["journal", "devlog", "video", "other"] }, "url": { "type": ["string", "null"] }, "note": { "type": "string" } }, "additionalProperties": false }
+						},
+						"technical_features": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+						"deflation_reason": { "type": "string" },
+						"ai_justification": { "type": "string" },
+						"duplicate_justification": { "type": "string" },
+						"update_justification": { "type": "string" },
+						"age_justification": { "type": "string" },
+						"additional": { "type": "array", "items": { "type": "string" } }
+					},
+					"additionalProperties": false
+				},
+				"handbook": { "$ref": "#/$defs/handbook" },
+				"rules": { "type": "array", "items": { "$ref": "#/$defs/ruleState" } },
+				"note_to_maker": { "type": "string" },
+				"internal_note": { "type": "string" }
+			},
+			"additionalProperties": false
+		},
+		"t3": {
+			"type": "object",
+			"required": ["stage", "decision", "permanent", "reviewer", "decided_at", "verdict", "spot_checks", "rules", "internal_note"],
+			"properties": {
+				"stage": { "const": "t3" },
+				"decision": { "enum": ["approved", "returned", "rejected"] },
+				"permanent": { "type": "boolean" },
+				"reviewer": { "$ref": "#/$defs/person" },
+				"decided_at": { "$ref": "#/$defs/time" },
+				"verdict": { "enum": ["clean", "fixed", "returned"] },
+				"spot_checks": {
+					"type": "array",
+					"items": { "type": "object", "required": ["criterion", "result", "note"], "properties": { "criterion": { "type": "integer", "minimum": 1 }, "result": { "enum": ["pass", "fail", "na"] }, "note": { "type": "string" } }, "additionalProperties": false }
+				},
+				"rules": { "type": "array", "items": { "$ref": "#/$defs/ruleState" } },
+				"internal_note": { "type": "string" }
+			},
+			"additionalProperties": false
+		},
+		"stageBlock": { "oneOf": [{ "$ref": "#/$defs/t1" }, { "$ref": "#/$defs/fraud" }, { "$ref": "#/$defs/t2" }, { "$ref": "#/$defs/t3" }] },
+		"stages": { "type": "array", "items": { "$ref": "#/$defs/stageBlock" } },
+		"v1Review": {
+			"type": "object",
+			"required": ["note_to_maker", "reviewer"],
+			"properties": {
+				"note_to_maker": { "type": "string" },
+				"reviewer": { "anyOf": [{ "type": "null" }, { "type": "object", "required": ["email", "slack_id"], "properties": { "email": { "type": "string" }, "slack_id": { "type": ["string", "null"] } }, "additionalProperties": false }] },
+				"audit_note": { "type": "string" },
+				"approved_minutes": { "type": "integer", "minimum": 0 },
+				"approved_hours": { "type": "number", "minimum": 0 },
+				"approved_seconds": { "type": "integer", "minimum": 0 },
+				"minutes_breakdown": { "$ref": "#/$defs/breakdown" },
+				"seconds_breakdown": { "$ref": "#/$defs/breakdown" },
+				"fields": { "type": "array" },
+				"justification": { "$ref": "#/$defs/handbook" }
+			},
+			"additionalProperties": false
+		},
+		"v1Ship": {
+			"type": "object",
+			"required": ["title", "description", "track", "thumbnail_url", "authors", "repo_url", "demo_url", "hackatime_projects"],
+			"properties": {
+				"title": { "type": "string" },
+				"description": { "type": ["string", "null"] },
+				"track": { "enum": ["software", "hardware"] },
+				"thumbnail_url": { "type": ["string", "null"] },
+				"authors": { "type": "array", "items": { "type": "object", "required": ["email", "name"], "properties": { "email": { "type": "string" }, "name": { "type": "string" } }, "additionalProperties": false } },
+				"repo_url": { "type": "string" },
+				"demo_url": { "type": ["string", "null"] },
+				"hackatime_projects": { "type": "array", "items": { "type": "string" } }
+			},
+			"additionalProperties": false
+		},
+		"v1Maker": {
+			"type": "object",
+			"required": ["email", "name", "slack_id"],
+			"properties": { "email": { "type": "string" }, "name": { "type": "string" }, "slack_id": { "type": ["string", "null"] } },
+			"additionalProperties": false
+		}
+	}
+}

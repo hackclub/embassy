@@ -1,0 +1,41 @@
+{
+	"schema": "admin-api-v1#/$defs/orderList",
+	"description": "pending orders, oldest first; user is a person without pii",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/orders",
+		"query": "status=pending"
+	},
+	"body": {
+		"data": [
+			{
+				"id": "301",
+				"item": {
+					"id": "12",
+					"name": "Raspberry Pi 5"
+				},
+				"quantity": 1,
+				"cost": {
+					"amount": "80.00",
+					"unit": "shells"
+				},
+				"value_cents": 8000,
+				"region": "us",
+				"status": "pending",
+				"status_note": "",
+				"queue": null,
+				"user": {
+					"id": "U0123ABCD",
+					"slack_id": "U0123ABCD",
+					"display_name": "ada",
+					"avatar_url": null
+				},
+				"created_at": "2026-12-10T10:00:00Z",
+				"updated_at": "2026-12-10T10:00:00Z",
+				"has_fulfilment_note": false
+			}
+		],
+		"next_cursor": null,
+		"total": 1
+	}
+}

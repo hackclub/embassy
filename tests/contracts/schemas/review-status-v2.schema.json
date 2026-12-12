@@ -1,0 +1,28 @@
+{
+	"$id": "review-status-v2",
+	"description": "GET /api/ingest/:programId/status?v=2",
+	"type": "object",
+	"required": ["id", "external_id", "version", "phase", "decision", "payload_version", "sequence", "stage", "permanent", "updated_at", "claim", "review", "stages", "fraud"],
+	"properties": {
+		"id": { "type": "string", "pattern": "^TH-[0-9]+$" },
+		"external_id": { "type": "string" },
+		"version": { "type": "integer", "minimum": 1 },
+		"phase": { "$ref": "review-common.schema.json#/$defs/phase" },
+		"decision": { "enum": ["approved", "changes", "rejected", null] },
+		"payload_version": { "const": 2 },
+		"sequence": { "type": "integer", "minimum": 0 },
+		"stage": { "enum": ["t1", "fraud", "t2", "t3", "final", null] },
+		"permanent": { "type": "boolean" },
+		"updated_at": { "type": "string", "format": "date-time" },
+		"claim": {
+			"anyOf": [
+				{ "type": "null" },
+				{ "type": "object", "required": ["stage", "expires_at"], "properties": { "stage": { "enum": ["t1", "t2", "t3"] }, "expires_at": { "type": "string", "format": "date-time" } }, "additionalProperties": false }
+			]
+		},
+		"review": { "anyOf": [{ "type": "null" }, { "$ref": "review-common.schema.json#/$defs/v1Review" }] },
+		"stages": { "$ref": "review-common.schema.json#/$defs/stages" },
+		"fraud": { "anyOf": [{ "type": "null" }, { "$ref": "review-common.schema.json#/$defs/fraud" }] }
+	},
+	"additionalProperties": false
+}

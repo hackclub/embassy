@@ -1,0 +1,15 @@
+{
+	"schema": "admin-api-v1#/$defs/error",
+	"description": "validation failure",
+	"request": {
+		"method": "POST",
+		"path": "/api/thesis/v1/users/U0123ABCD/flags"
+	},
+	"body": {
+		"error": {
+			"code": "invalid",
+			"message": "Note must be 3 to 500 characters.",
+			"field": "note"
+		}
+	}
+}

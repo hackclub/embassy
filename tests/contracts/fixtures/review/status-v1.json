@@ -1,0 +1,11 @@
+{
+	"schema": "review-status-v1",
+	"description": "v1 status, what the 0.1.1 client parses",
+	"body": {
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"version": 1,
+		"phase": "second_pass",
+		"decision": null
+	}
+}

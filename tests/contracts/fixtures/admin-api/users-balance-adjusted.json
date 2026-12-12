@@ -1,0 +1,56 @@
+{
+	"schema": "admin-api-v1#/$defs/balanceAdjusted",
+	"description": "Embassy stamp adjustment",
+	"request": {
+		"method": "POST",
+		"path": "/api/thesis/v1/users/cm4user0001/balance",
+		"headers": {
+			"idempotency-key": "idem-7f3c2b1a"
+		},
+		"body": {
+			"amount": "-20",
+			"reason": "double-counted ship",
+			"kind": "correction"
+		}
+	},
+	"body": {
+		"adjustment": {
+			"id": "cm4tx0009",
+			"amount": {
+				"amount": "-20",
+				"unit": "stamps"
+			},
+			"kind": "adjusted",
+			"reason": "double-counted ship",
+			"by": {
+				"id": "cm4staff01",
+				"slack_id": "U0STAFF01",
+				"display_name": "staffer"
+			},
+			"ref": null,
+			"at": "2026-12-12T18:00:00Z"
+		},
+		"balance": {
+			"earned": {
+				"amount": "120",
+				"unit": "stamps"
+			},
+			"adjustments": {
+				"amount": "-20",
+				"unit": "stamps"
+			},
+			"spent": {
+				"amount": "40",
+				"unit": "stamps"
+			},
+			"reserved": {
+				"amount": "0",
+				"unit": "stamps"
+			},
+			"available": {
+				"amount": "60",
+				"unit": "stamps"
+			}
+		}
+	}
+}

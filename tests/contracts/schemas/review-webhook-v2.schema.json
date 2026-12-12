@@ -1,0 +1,88 @@
+{
+	"$id": "review-webhook-v2",
+	"description": "body of a webhook delivered to a contract 2 endpoint",
+	"type": "object",
+	"required": ["event", "payload_version", "sequence", "occurred_at", "id", "external_id", "ship_version", "ship_phase", "stage", "actor"],
+	"properties": {
+		"event": {
+			"enum": ["review.claimed", "review.released", "t1.decided", "fraud.sent", "fraud.scored", "t2.decided", "t3.decided", "ship.withdrawn", "review.approved", "review.changes", "review.rejected", "review.fraud", "review.reverted", "review.requeued", "ship.updated"]
+		},
+		"payload_version": { "const": 2 },
+		"sequence": { "type": "integer", "minimum": 1 },
+		"occurred_at": { "type": "string", "format": "date-time" },
+		"id": { "type": "string", "pattern": "^TH-[0-9]+$" },
+		"external_id": { "type": "string", "minLength": 1 },
+		"ship_version": { "type": "integer", "minimum": 1 },
+		"ship_phase": { "$ref": "review-common.schema.json#/$defs/phase" },
+		"stage": { "enum": ["t1", "fraud", "t2", "t3", "final", null] },
+		"actor": { "$ref": "review-common.schema.json#/$defs/actor" },
+		"decision": { "enum": ["approved", "changes", "rejected", null] },
+		"priority": { "type": "boolean" },
+		"maker": { "$ref": "review-common.schema.json#/$defs/v1Maker" },
+		"ship": { "$ref": "review-common.schema.json#/$defs/v1Ship" },
+		"collaborators": { "type": "array" },
+		"review": { "$ref": "review-common.schema.json#/$defs/v1Review" },
+		"edited_by": { "anyOf": [{ "type": "null" }, { "type": "object" }] },
+		"changes": { "type": "array" },
+		"claim": {
+			"type": "object",
+			"required": ["stage"],
+			"properties": {
+				"stage": { "enum": ["t1", "t2", "t3"] },
+				"expires_at": { "type": "string", "format": "date-time" },
+				"reason": { "enum": ["released", "expired", "taken_over"] }
+			},
+			"additionalProperties": false
+		},
+		"t1": { "$ref": "review-common.schema.json#/$defs/t1" },
+		"t2": { "$ref": "review-common.schema.json#/$defs/t2" },
+		"t3": { "$ref": "review-common.schema.json#/$defs/t3" },
+		"fraud": {
+			"anyOf": [
+				{ "$ref": "review-common.schema.json#/$defs/fraud" },
+				{
+					"type": "object",
+					"required": ["verdict", "checks"],
+					"properties": {
+						"verdict": { "enum": ["passed", "failed"] },
+						"checks": { "type": "array" },
+						"stage": { "const": "fraud" },
+						"state": { "enum": ["sent", "scored", "failed", "skipped"] },
+						"score": { "type": ["integer", "null"], "minimum": 1, "maximum": 10 },
+						"note": { "type": "string" },
+						"sent_at": { "type": ["string", "null"], "format": "date-time" },
+						"scored_at": { "type": ["string", "null"], "format": "date-time" },
+						"scored_by": { "type": ["string", "null"] }
+					},
+					"additionalProperties": false
+				}
+			]
+		},
+		"stages": { "$ref": "review-common.schema.json#/$defs/stages" },
+		"permanent": { "type": "boolean" },
+		"returned_from": { "enum": ["t1", "t2", "t3"] },
+		"rejection": {
+			"type": "object",
+			"required": ["reason", "permanent", "stage"],
+			"properties": {
+				"reason": { "enum": ["review", "fraud"] },
+				"permanent": { "type": "boolean" },
+				"stage": { "enum": ["t1", "fraud", "t2", "t3"] }
+			},
+			"additionalProperties": false
+		}
+	},
+	"additionalProperties": false,
+	"allOf": [
+		{ "if": { "properties": { "event": { "enum": ["review.claimed", "review.released"] } } }, "then": { "required": ["claim"] } },
+		{ "if": { "properties": { "event": { "const": "t1.decided" } } }, "then": { "required": ["t1"] } },
+		{ "if": { "properties": { "event": { "const": "t2.decided" } } }, "then": { "required": ["t2"] } },
+		{ "if": { "properties": { "event": { "const": "t3.decided" } } }, "then": { "required": ["t3"] } },
+		{ "if": { "properties": { "event": { "enum": ["fraud.sent", "fraud.scored", "review.fraud"] } } }, "then": { "required": ["fraud"] } },
+		{ "if": { "properties": { "event": { "enum": ["review.approved", "review.changes", "review.rejected", "review.reverted", "review.requeued", "review.fraud"] } } }, "then": { "required": ["decision", "maker", "ship", "review", "stages"] } },
+		{ "if": { "properties": { "event": { "const": "review.approved" } } }, "then": { "required": ["permanent"], "properties": { "decision": { "const": "approved" }, "permanent": { "const": false } } } },
+		{ "if": { "properties": { "event": { "const": "review.changes" } } }, "then": { "required": ["returned_from"], "properties": { "decision": { "const": "changes" } } } },
+		{ "if": { "properties": { "event": { "const": "review.rejected" } } }, "then": { "required": ["rejection"], "properties": { "decision": { "const": "rejected" } } } },
+		{ "if": { "properties": { "event": { "const": "ship.updated" } } }, "then": { "required": ["ship", "edited_by", "changes"] } }
+	]
+}

@@ -1,0 +1,51 @@
+{
+	"schema": "admin-api-v1#/$defs/userDetail",
+	"description": "the same user for an admin: the pii key is absent",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/users/U0123ABCD",
+		"headers": {
+			"x-thesis-role": "admin",
+			"x-thesis-pii": "0"
+		}
+	},
+	"body": {
+		"user": {
+			"id": "U0123ABCD",
+			"slack_id": "U0123ABCD",
+			"display_name": "ada",
+			"avatar_url": null,
+			"joined_at": "2026-11-02T09:00:00Z",
+			"banned": false,
+			"roles": []
+		},
+		"balance": {
+			"earned": {
+				"amount": "37.50",
+				"unit": "shells"
+			},
+			"adjustments": {
+				"amount": "0",
+				"unit": "shells"
+			},
+			"spent": {
+				"amount": "0",
+				"unit": "shells"
+			},
+			"reserved": {
+				"amount": "0",
+				"unit": "shells"
+			},
+			"available": {
+				"amount": "37.50",
+				"unit": "shells"
+			}
+		},
+		"bans": [],
+		"flags": [],
+		"projects": [],
+		"orders": [],
+		"referrals": null,
+		"activity": []
+	}
+}

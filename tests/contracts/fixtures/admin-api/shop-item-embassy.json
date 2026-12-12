@@ -1,0 +1,45 @@
+{
+	"schema": "admin-api-v1#/$defs/shopItem",
+	"description": "Embassy item with stock, cost and a grant amount",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/shop/items/cm4item01"
+	},
+	"body": {
+		"id": "cm4item01",
+		"slug": null,
+		"name": "Sticker pack",
+		"description": "Ten stickers.",
+		"image_url": "https://cdn.example.com/stickers.png",
+		"category": "stickers",
+		"price": {
+			"amount": "10",
+			"unit": "stamps"
+		},
+		"value_cents": null,
+		"cost_cents": 300,
+		"regions": [
+			{
+				"region": "us",
+				"available": true,
+				"price": null,
+				"cost_cents": 300
+			}
+		],
+		"stock": 42,
+		"max_per_order": -1,
+		"person_limit": null,
+		"physical": true,
+		"active": true,
+		"pinned": true,
+		"sort": 0,
+		"extra": {
+			"grant_cents": null,
+			"sourcing_url": null,
+			"sourcing_notes": "",
+			"separate_queue": false
+		},
+		"created_at": "2026-10-01T00:00:00Z",
+		"updated_at": "2026-12-01T00:00:00Z"
+	}
+}

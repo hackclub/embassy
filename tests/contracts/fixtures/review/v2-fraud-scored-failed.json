@@ -1,0 +1,26 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "Robert scored 3: final fraud reject follows",
+	"body": {
+		"event": "fraud.scored",
+		"payload_version": 2,
+		"sequence": 4,
+		"occurred_at": "2026-12-12T14:00:00Z",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship_version": 1,
+		"ship_phase": "reviewed",
+		"stage": null,
+		"actor": null,
+		"fraud": {
+			"stage": "fraud",
+			"state": "scored",
+			"score": 3,
+			"verdict": "failed",
+			"note": "Time does not match the commit history.",
+			"sent_at": "2026-12-12T13:00:00Z",
+			"scored_at": "2026-12-12T14:00:00Z",
+			"scored_by": "Fraud reviewer"
+		}
+	}
+}

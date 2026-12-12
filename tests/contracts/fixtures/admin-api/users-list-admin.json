@@ -1,0 +1,35 @@
+{
+	"schema": "admin-api-v1#/$defs/userList",
+	"description": "an admin lists users: no personal data at all",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/users",
+		"query": "status=active&limit=2",
+		"headers": {
+			"x-thesis-role": "admin",
+			"x-thesis-pii": "0"
+		}
+	},
+	"body": {
+		"data": [
+			{
+				"id": "U0123ABCD",
+				"slack_id": "U0123ABCD",
+				"display_name": "ada",
+				"avatar_url": null,
+				"joined_at": "2026-11-02T09:00:00Z",
+				"banned": false,
+				"open_flags": 0,
+				"projects": 2,
+				"approved_hours": 7.5,
+				"balance": {
+					"amount": "37.50",
+					"unit": "shells"
+				},
+				"roles": []
+			}
+		],
+		"next_cursor": "b2Zmc2V0OjI",
+		"total": 812
+	}
+}

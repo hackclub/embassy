@@ -1,0 +1,89 @@
+{
+	"schema": "review-status-v2",
+	"description": "v2 status while T2 holds a claim",
+	"body": {
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"version": 1,
+		"phase": "under_review",
+		"decision": null,
+		"payload_version": 2,
+		"sequence": 4,
+		"stage": "t2",
+		"permanent": false,
+		"updated_at": "2026-12-12T14:00:00Z",
+		"claim": {
+			"stage": "t2",
+			"expires_at": "2026-12-12T14:30:00Z"
+		},
+		"review": null,
+		"stages": [
+			{
+				"stage": "t1",
+				"decision": "approved",
+				"permanent": false,
+				"reviewer": {
+					"email": "reviewer1@example.com",
+					"slack_id": "U0REVIEW1",
+					"name": "Reviewer 1"
+				},
+				"decided_at": "2026-12-12T12:00:00Z",
+				"checklist": [
+					{
+						"key": "repo_public",
+						"label": "Repository is public",
+						"result": "pass",
+						"note": "",
+						"waiver": null
+					},
+					{
+						"key": "demo_playable",
+						"label": "Demo is playable without building from source",
+						"result": "pass",
+						"note": "",
+						"waiver": null
+					},
+					{
+						"key": "readme",
+						"label": "README explains the project",
+						"result": "waived",
+						"note": "",
+						"waiver": {
+							"reason": "README is in the docs folder and is complete.",
+							"by": "reviewer1@example.com"
+						}
+					}
+				],
+				"findings_waived": [
+					{
+						"rule_id": "repo.no_readme",
+						"reason": "README is in the docs folder and is complete.",
+						"by": "reviewer1@example.com"
+					}
+				],
+				"note_to_maker": "",
+				"internal_note": ""
+			},
+			{
+				"stage": "fraud",
+				"state": "scored",
+				"score": 8,
+				"verdict": "passed",
+				"note": "Commit history matches Hackatime.",
+				"sent_at": "2026-12-12T13:00:00Z",
+				"scored_at": "2026-12-12T14:00:00Z",
+				"scored_by": "Fraud reviewer"
+			}
+		],
+		"fraud": {
+			"stage": "fraud",
+			"state": "scored",
+			"score": 8,
+			"verdict": "passed",
+			"note": "Commit history matches Hackatime.",
+			"sent_at": "2026-12-12T13:00:00Z",
+			"scored_at": "2026-12-12T14:00:00Z",
+			"scored_by": "Fraud reviewer"
+		}
+	}
+}

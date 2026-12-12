@@ -1,0 +1,191 @@
+{
+	"schema": "admin-api-v1#/$defs/capabilities",
+	"description": "TTY declares its modules",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/capabilities"
+	},
+	"body": {
+		"program": "tty",
+		"name": "TTY",
+		"contract_version": "1.0",
+		"currency": {
+			"unit": "shells",
+			"label": "shells",
+			"precision": 2,
+			"usd_per_unit_cents": 100
+		},
+		"regions": [
+			{
+				"code": "us",
+				"label": "United States"
+			},
+			{
+				"code": "ca",
+				"label": "Canada"
+			},
+			{
+				"code": "gb",
+				"label": "United Kingdom"
+			},
+			{
+				"code": "eu",
+				"label": "European Union"
+			},
+			{
+				"code": "in",
+				"label": "India"
+			},
+			{
+				"code": "au",
+				"label": "Australia"
+			},
+			{
+				"code": "other",
+				"label": "Everywhere else"
+			}
+		],
+		"pii_fields": [
+			"name",
+			"email",
+			"phone",
+			"address",
+			"age_years"
+		],
+		"modules": [
+			{
+				"key": "overview",
+				"actions": [
+					"get"
+				]
+			},
+			{
+				"key": "users",
+				"actions": [
+					"list",
+					"get",
+					"ban",
+					"unban",
+					"flag",
+					"unflag",
+					"adjust_balance",
+					"ledger"
+				]
+			},
+			{
+				"key": "projects",
+				"actions": [
+					"list",
+					"get",
+					"allow_reship"
+				],
+				"statuses": [
+					"building",
+					"submitted",
+					"changes",
+					"approved",
+					"rejected"
+				]
+			},
+			{
+				"key": "shop",
+				"actions": [
+					"list",
+					"get",
+					"create",
+					"update",
+					"archive",
+					"regions",
+					"reorder",
+					"settings"
+				],
+				"superadmin": [
+					"settings"
+				]
+			},
+			{
+				"key": "orders",
+				"actions": [
+					"list",
+					"get",
+					"fulfil",
+					"reject",
+					"cancel",
+					"reopen",
+					"fulfilment"
+				],
+				"superadmin": [
+					"fulfilment"
+				]
+			},
+			{
+				"key": "referrals",
+				"actions": [
+					"list",
+					"get"
+				]
+			},
+			{
+				"key": "challenges",
+				"actions": [
+					"list",
+					"create",
+					"update"
+				],
+				"superadmin": [
+					"create",
+					"update"
+				]
+			},
+			{
+				"key": "analytics",
+				"actions": [
+					"get"
+				]
+			},
+			{
+				"key": "unified",
+				"actions": [
+					"list",
+					"retry"
+				]
+			},
+			{
+				"key": "activity",
+				"actions": [
+					"list"
+				]
+			},
+			{
+				"key": "team",
+				"actions": [
+					"list",
+					"update",
+					"remove"
+				],
+				"superadmin": [
+					"list",
+					"update",
+					"remove"
+				]
+			},
+			{
+				"key": "settings",
+				"actions": [
+					"get",
+					"update"
+				],
+				"superadmin": [
+					"update"
+				]
+			},
+			{
+				"key": "mcp_tokens",
+				"actions": [
+					"list",
+					"revoke"
+				]
+			}
+		]
+	}
+}
