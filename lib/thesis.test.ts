@@ -34,9 +34,13 @@ test("every request is re-signed with a fresh timestamp", async () => {
   for (const [index, headers] of seen.entries()) {
     const timestamp = 1790000000 + index;
     expect(headers.get("x-ari-timestamp")).toBe(String(timestamp));
-    expect(headers.get("x-ari-signature")).toBe(signThesisBody(secret, timestamp, body));
+    expect(headers.get("x-ari-signature")).toBe(
+      signThesisBody(secret, timestamp, body),
+    );
   }
-  expect(seen[0]!.get("x-ari-signature")).not.toBe(seen[1]!.get("x-ari-signature"));
+  expect(seen[0]!.get("x-ari-signature")).not.toBe(
+    seen[1]!.get("x-ari-signature"),
+  );
 });
 
 test("a bearer status read is left untouched", async () => {

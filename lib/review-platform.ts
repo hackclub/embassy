@@ -13,7 +13,6 @@ export function isReviewEnabled(): boolean {
   return isThesisEnabled() || isAriEnabled();
 }
 
-// new ships only ever go to thesis once it is configured
 export function platformForNewShip(): ReviewPlatform | null {
   if (isThesisEnabled()) return "thesis";
   if (isAriEnabled()) return "ari";

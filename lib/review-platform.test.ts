@@ -23,7 +23,13 @@ test("thesis needs its webhook secret before it takes new ships", () => {
 });
 
 test("a row from before the cutover is held by ari, a blank one by nobody", () => {
-  expect(platformHolding({ reviewPlatform: null, ariSubmissionId: "ari-1" })).toBe("ari");
-  expect(platformHolding({ reviewPlatform: null, ariSubmissionId: null })).toBeNull();
-  expect(platformHolding({ reviewPlatform: "thesis", ariSubmissionId: "TH-1" })).toBe("thesis");
+  expect(
+    platformHolding({ reviewPlatform: null, ariSubmissionId: "ari-1" }),
+  ).toBe("ari");
+  expect(
+    platformHolding({ reviewPlatform: null, ariSubmissionId: null }),
+  ).toBeNull();
+  expect(
+    platformHolding({ reviewPlatform: "thesis", ariSubmissionId: "TH-1" }),
+  ).toBe("thesis");
 });

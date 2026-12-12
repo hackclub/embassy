@@ -23,7 +23,12 @@ const row = {
   ariPhase: null as string | null,
   ariDecision: null as string | null,
   ariSendError: null as string | null,
-  user: { email: "maker@example.test", displayName: "Maker", slackId: "U_TEST", hackatimeUid: "new-uid" },
+  user: {
+    email: "maker@example.test",
+    displayName: "Maker",
+    slackId: "U_TEST",
+    hackatimeUid: "new-uid",
+  },
   project: {
     title: "Renamed",
     description: "Changed",
@@ -42,7 +47,13 @@ const db = {
   submission: {
     findMany: async () => [],
     findUnique: async () => structuredClone(row),
-    updateMany: async ({ where, data }: { where: { status?: string }; data: Partial<typeof row> }) => {
+    updateMany: async ({
+      where,
+      data,
+    }: {
+      where: { status?: string };
+      data: Partial<typeof row>;
+    }) => {
       if (where.status && where.status !== row.status) return { count: 0 };
       Object.assign(row, data);
       return { count: 1 };
@@ -64,7 +75,10 @@ mock.module("@hackclub/ari", () => ({
       this.ships = {
         create: async () => {
           calls.push({ platform, op: "create" });
-          return { id: platform === "thesis" ? "TH-1" : "ari-1", status: "accepted" };
+          return {
+            id: platform === "thesis" ? "TH-1" : "ari-1",
+            status: "accepted",
+          };
         },
         withdraw: async () => {
           calls.push({ platform, op: "withdraw" });
@@ -83,7 +97,9 @@ mock.module("@hackclub/ari", () => ({
 }));
 
 const isolatedModule = "./review?isolated=send";
-const { sendSubmissionToReview } = (await import(isolatedModule)) as typeof import("./review");
+const { sendSubmissionToReview } = (await import(
+  isolatedModule
+)) as typeof import("./review");
 
 function configure(thesis: boolean, ari: boolean): void {
   process.env.FEATURE_THESIS = thesis ? "true" : "false";
@@ -137,7 +153,11 @@ test("nothing is sent when neither platform is configured", async () => {
 
 test("an open ship still in ari is withdrawn there and restarted in thesis", async () => {
   configure(true, true);
-  Object.assign(row, { ariSubmissionId: "ari-9", reviewPlatform: null, ariPhase: "review" });
+  Object.assign(row, {
+    ariSubmissionId: "ari-9",
+    reviewPlatform: null,
+    ariPhase: "review",
+  });
   const result = await sendSubmissionToReview("s1");
   expect(result.ok).toBe(true);
   expect(calls).toEqual([
