@@ -27,9 +27,9 @@ if echo "$hdrs" | grep -qiE '^x-powered-by:'; then
 fi
 
 echo "→ /admin must not be reachable anonymously"
-admin_code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 "$BASE/admin/users" || true)
+admin_code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 "$BASE/admin" || true)
 if [[ "$admin_code" == "200" ]]; then
-  fail "/admin/users returned 200 without a session (ADMIN_BYPASS on? anonymous superadmin)"
+  fail "/admin returned 200 without a session (ADMIN_BYPASS on? anonymous superadmin)"
 else
   echo "  ok (HTTP $admin_code)"
 fi

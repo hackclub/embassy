@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { requireAdminPage } from "@/lib/guards";
-import { isJournalReviewEnabled, journalReviewTabWhere } from "@/lib/journalReview";
+import {
+  isJournalReviewEnabled,
+  journalReviewTabWhere,
+} from "@/lib/journalReview";
 import { hasPIIAccess, orgScopeForActor, orgScopeWhere } from "@/lib/org";
 import { PENDING_UNIFIED_WHERE } from "@/lib/unified";
-import { loadAnalytics } from "@/lib/services/analytics.service";
 import { loadAttentionInput } from "@/lib/services/admin-attention-panel.query";
 import { detectAttention } from "@/lib/services/admin-attention-panel";
-import TrendCard from "./analytics/trendCard";
 import AdminOverviewClient from "./AdminOverviewClient";
 import AttentionPanel from "./AttentionPanel";
 import WorkQueuesCard, { type WorkQueue } from "./WorkQueuesCard";
@@ -15,8 +16,8 @@ export default async function AdminPage() {
   const user = await requireAdminPage();
 
   const canViewPII = hasPIIAccess(user.role);
-  const scope = await orgScopeForActor(user);
   const journalReviewEnabled = isJournalReviewEnabled();
+  const scope = await orgScopeForActor(user);
 
   const [
     orgCount,
@@ -25,12 +26,9 @@ export default async function AdminPage() {
     userCount,
     recentOrders,
     attentionInput,
-    pendingFulfillmentCount,
     awaitingDetailsCount,
-    flaggedProjectCount,
     pendingUnifiedCount,
     journalsToReviewCount,
-    analytics,
   ] = await Promise.all([
     prisma.org.count(),
     prisma.passportOrder.count({ where: orgScopeWhere(scope) }),
@@ -50,16 +48,16 @@ export default async function AdminPage() {
       },
     }),
     loadAttentionInput({ superadmin: canViewPII }),
-    prisma.shopOrder.count({ where: { status: "PENDING" } }),
     prisma.passportOrder.count({
-      where: { ...orgScopeWhere(scope), currentState: "AWAITING_RECIPIENT_DETAILS" },
+      where: {
+        ...orgScopeWhere(scope),
+        currentState: "AWAITING_RECIPIENT_DETAILS",
+      },
     }),
-    prisma.project.count({ where: { flaggedAt: { not: null } } }),
     prisma.submission.count({ where: PENDING_UNIFIED_WHERE }),
     journalReviewEnabled
       ? prisma.submission.count({ where: journalReviewTabWhere("toReview") })
       : Promise.resolve(0),
-    loadAnalytics(scope),
   ]);
 
   const recentOrdersRows = recentOrders.map((o) => ({
@@ -83,22 +81,10 @@ export default async function AdminPage() {
         ]
       : []),
     {
-      label: "Prizes to ship",
-      hint: "shop orders not yet delivered",
-      count: pendingFulfillmentCount,
-      href: "/admin/shop/fulfillment",
-    },
-    {
       label: "Passports awaiting details",
       hint: "recipient has not filled in the form",
       count: awaitingDetailsCount,
       href: "/admin/orders",
-    },
-    {
-      label: "Flagged projects",
-      hint: "marked for a second look",
-      count: flaggedProjectCount,
-      href: "/admin/projects?flagged=1",
     },
     {
       label: "Waiting for Unified",
@@ -110,9 +96,8 @@ export default async function AdminPage() {
 
   return (
     <AdminOverviewClient
-      stats={{ orgCount, orderCount, organizerCount, userCount, pendingFulfillmentCount }}
+      stats={{ orgCount, orderCount, organizerCount, userCount }}
       recentOrders={recentOrdersRows}
-      trend={<TrendCard series={analytics.series} windowDays={analytics.windowDays} />}
       queues={<WorkQueuesCard queues={queues} />}
       attention={<AttentionPanel result={detectAttention(attentionInput)} />}
     />

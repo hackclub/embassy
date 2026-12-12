@@ -4,33 +4,45 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import logger from "@/lib/logger";
 import { nameSelectFor, slackNamesFor, viewerName } from "@/lib/viewerNames";
-import { generateApiKeyWithHash, getCurrentUserWithRole, hasPIIAccess, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
+import {
+  generateApiKeyWithHash,
+  getCurrentUserWithRole,
+  hasPIIAccess,
+  hasRole,
+  isOrgMember,
+  isSuperadminEmail,
+} from "@/lib/org";
 import { auditLog } from "@/lib/audit";
 import { isBypassUser } from "@/lib/bypass";
 import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
-import { adjustUserCredits, CreditAdjustmentError } from "@/lib/services/creditAdjustment.service";
-import { changeUserRole, RoleChangeError } from "@/lib/services/roleChange.service";
 import { adminServiceActor } from "@/lib/services/serviceActor";
 import { changeZineBonusEnabled } from "@/lib/services/zineBonusSetting.service";
-import { deliverOrderEmail, processEmailQueue } from "@/lib/services/email.service";
+import {
+  deliverOrderEmail,
+  processEmailQueue,
+} from "@/lib/services/email.service";
 import { isAirtableConfigured } from "@/lib/airtable";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { syncAllToAirtable } from "@/lib/airtable-sync";
 import { captureAPIError } from "@/lib/sentry";
-import { MAX_CREDIT_ADJUSTMENT } from "@/lib/constants";
-import type { Role } from "../../generated/prisma/client";
 
 const addOrganizerSchema = z.object({
   email: z.string().trim().email("Enter a valid email"),
-  orgName: z.string().trim().min(2, "Org name is too short").max(60, "Org name is too long"),
+  orgName: z
+    .string()
+    .trim()
+    .min(2, "Org name is too short")
+    .max(60, "Org name is too long"),
   orgSlug: z
     .string()
     .trim()
     .min(2, "Slug is too short")
     .max(40, "Slug is too long")
-    .regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers and dashes"),
+    .regex(
+      /^[a-z0-9-]+$/,
+      "Slug can only contain lowercase letters, numbers and dashes",
+    ),
   description: z.string().trim().max(300).optional(),
 });
 
@@ -38,7 +50,7 @@ export type AdminFormState = { error?: string; ok?: string } | undefined;
 
 export async function addOrganizerAction(
   _prev: AdminFormState,
-  formData: FormData
+  formData: FormData,
 ): Promise<AdminFormState> {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
@@ -60,7 +72,10 @@ export async function addOrganizerAction(
     where: { email: parsed.data.email.toLowerCase() },
   });
   if (!user) {
-    return { error: "No account found with that email. Ask them to sign in once first." };
+    return {
+      error:
+        "No account found with that email. Ask them to sign in once first.",
+    };
   }
 
   const slug = parsed.data.orgSlug;
@@ -74,7 +89,9 @@ export async function addOrganizerAction(
       if (existingOrg) {
         if (actor.role !== "SUPERADMIN" && !isSuperadminEmail(actor.email)) {
           const membership = await tx.orgMember.findUnique({
-            where: { orgId_userId: { orgId: existingOrg.id, userId: actor.id } },
+            where: {
+              orgId_userId: { orgId: existingOrg.id, userId: actor.id },
+            },
             select: { role: true },
           });
           if (!membership || membership.role !== "OWNER") {
@@ -128,7 +145,9 @@ export async function addOrganizerAction(
         where: { id: user.id },
         select: { role: true, email: true },
       });
-      const isSuperadmin = currentUser?.email ? isSuperadminEmail(currentUser.email) : false;
+      const isSuperadmin = currentUser?.email
+        ? isSuperadminEmail(currentUser.email)
+        : false;
       const currentRole = currentUser?.role;
       if (currentRole === "PARTICIPANT" && !isSuperadmin) {
         await tx.user.update({
@@ -138,10 +157,17 @@ export async function addOrganizerAction(
       }
     });
   } catch (e) {
-    if (e instanceof Error && "code" in e && (e as { code: string }).code === "P2002") {
+    if (
+      e instanceof Error &&
+      "code" in e &&
+      (e as { code: string }).code === "P2002"
+    ) {
       return { error: "That slug is already taken." };
     }
-    if (e instanceof Error && e.message.startsWith("You can only add organizers")) {
+    if (
+      e instanceof Error &&
+      e.message.startsWith("You can only add organizers")
+    ) {
       return { error: e.message };
     }
     return { error: "Something went wrong registering this organizer." };
@@ -162,55 +188,20 @@ export async function addOrganizerAction(
   };
 }
 
-const setRoleSchema = z.object({
-  email: z.string().trim().email("Enter a valid email"),
-  role: z.enum(["PARTICIPANT", "ORGANIZER", "ADMIN", "SUPERADMIN"]),
-});
-
-export async function setRoleAction(
-  _prev: AdminFormState,
-  formData: FormData
-): Promise<AdminFormState> {
-  const actor = await getCurrentUserWithRole();
-  if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
-  if (!hasRole(actor.role, "SUPERADMIN")) {
-    return { error: "Only superadmins can change roles." };
-  }
-
-  const parsed = setRoleSchema.safeParse({
-    email: formData.get("email"),
-    role: formData.get("role"),
-  });
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid details." };
-  }
-
-  try {
-    const change = await changeUserRole({
-      actor: adminServiceActor(actor.id),
-      actorEmail: actor.email ?? null,
-      target: { email: parsed.data.email },
-      role: parsed.data.role as Role,
-    });
-    revalidatePath("/admin");
-    revalidatePath(`/admin/users/${change.userId}`);
-    return { ok: `Set ${parsed.data.email} to ${change.role}.` };
-  } catch (error) {
-    if (error instanceof RoleChangeError) return { error: error.message };
-    throw error;
-  }
-}
-
 const issuePassportSchema = z.object({
   orgId: z.string().min(1, "Choose an org"),
-  recipientName: z.string().trim().min(2, "Enter the recipient's name").max(80, "Name is too long"),
+  recipientName: z
+    .string()
+    .trim()
+    .min(2, "Enter the recipient's name")
+    .max(80, "Name is too long"),
   recipientEmail: z.string().trim().email("Enter a valid email"),
   note: z.string().trim().max(300, "Note is too long").optional(),
 });
 
 export async function issuePassportAdminAction(
   _prev: AdminFormState,
-  formData: FormData
+  formData: FormData,
 ): Promise<AdminFormState> {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
@@ -306,99 +297,23 @@ export async function issuePassportAdminAction(
   };
 }
 
-const adjustCreditsSchema = z.object({
-  userId: z.string().min(1, "Missing user"),
-  amount: z
-    .string()
-    .trim()
-    .regex(/^-?\d+$/, "Enter a whole number (positive to add, negative to remove)")
-    .transform(Number)
-    .refine(
-      (n) => Math.abs(n) <= MAX_CREDIT_ADJUSTMENT,
-      `Adjustments are capped at ${MAX_CREDIT_ADJUSTMENT} credits`
-    ),
-  description: z
-    .string()
-    .trim()
-    .min(2, "Add a short note for the credit history")
-    .max(200, "Note is too long"),
-});
-
-export async function adjustCreditsAction(
-  _prev: AdminFormState,
-  formData: FormData
-): Promise<AdminFormState> {
-  const actor = await getCurrentUserWithRole();
-  if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
-  if (!hasRole(actor.role, "ADMIN")) {
-    return { error: "Admins and superadmins can adjust credits." };
-  }
-
-  const creditsQuota = await rateLimitIdentifier(`user:${actor.id}`, RATE_LIMITS.adminWrite);
-  if (!creditsQuota.allowed) return { error: "Too many attempts. Try again later." };
-
-  const parsed = adjustCreditsSchema.safeParse({
-    userId: formData.get("userId"),
-    amount: formData.get("amount"),
-    description: formData.get("description"),
-  });
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid details." };
-  }
-
-  const canViewNames = hasPIIAccess(actor.role);
-  const target = await prisma.user.findUnique({
-    where: { id: parsed.data.userId },
-    select: { id: true, ...nameSelectFor(canViewNames) },
-  });
-  if (!target) return { error: "No account found with that id." };
-
-  const { amount } = parsed.data;
-  if (amount === 0) return { error: "Amount cannot be zero." };
-
-  try {
-    await adjustUserCredits({
-      actor: adminServiceActor(actor.id),
-      actorIsSuperadmin: hasRole(actor.role, "SUPERADMIN"),
-      targetId: target.id,
-      amount,
-      reason: parsed.data.description,
-    });
-  } catch (e) {
-    if (e instanceof CreditAdjustmentError && e.kind === "conflict") {
-      return { error: e.message };
-    }
-    logger.error(
-      { err: e instanceof Error ? e.message : String(e), userId: target.id, amount },
-      "credit_adjustment_failed",
-    );
-    return { error: "Something went wrong adjusting credits." };
-  }
-
-  revalidatePath(`/admin/users/${target.id}`);
-  revalidatePath("/admin/activity");
-  const sign = amount > 0 ? "+" : "";
-  const targetLabel = viewerName(
-    target,
-    await slackNamesFor([target.slackId]),
-    canViewNames,
-    "that account",
-  );
-  return {
-    ok: `${sign}${amount} credits applied to ${targetLabel}.`,
-  };
-}
-
 export async function syncAirtableAction(): Promise<AdminFormState> {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
   if (!hasRole(actor.role, "ADMIN")) {
     return { error: "Admins and superadmins can sync Airtable." };
   }
-  const syncQuota = await rateLimitIdentifier(`user:${actor.id}`, RATE_LIMITS.adminWrite);
-  if (!syncQuota.allowed) return { error: "Too many attempts. Try again later." };
+  const syncQuota = await rateLimitIdentifier(
+    `user:${actor.id}`,
+    RATE_LIMITS.adminWrite,
+  );
+  if (!syncQuota.allowed)
+    return { error: "Too many attempts. Try again later." };
   if (!isAirtableConfigured()) {
-    return { error: "Airtable is not configured (FEATURE_AIRTABLE/AIRTABLE_API_KEY/AIRTABLE_BASE_ID)." };
+    return {
+      error:
+        "Airtable is not configured (FEATURE_AIRTABLE/AIRTABLE_API_KEY/AIRTABLE_BASE_ID).",
+    };
   }
 
   const results = await syncAllToAirtable();
@@ -410,13 +325,18 @@ export async function syncAirtableAction(): Promise<AdminFormState> {
     });
   }
 
-  const changed = results.reduce((sum, r) => sum + r.created + r.updated + r.deleted, 0);
+  const changed = results.reduce(
+    (sum, r) => sum + r.created + r.updated + r.deleted,
+    0,
+  );
   if (failed.length > 0) {
     return {
       error: `Synced ${results.length - failed.length}/${results.length} tables, then ${failed.length} failed (${failed[0]?.error}).`,
     };
   }
-  return { ok: `Mirrored ${results.length} tables to Airtable (${changed} rows changed).` };
+  return {
+    ok: `Mirrored ${results.length} tables to Airtable (${changed} rows changed).`,
+  };
 }
 
 export async function processEmailQueueAction(): Promise<AdminFormState> {
@@ -426,7 +346,9 @@ export async function processEmailQueueAction(): Promise<AdminFormState> {
     return { error: "Admins and superadmins can run the email queue." };
   }
   if ((process.env.FEATURE_EMAIL ?? "false") !== "true") {
-    return { error: "Email sending is disabled (FEATURE_EMAIL=true to enable)." };
+    return {
+      error: "Email sending is disabled (FEATURE_EMAIL=true to enable).",
+    };
   }
   const { sent, failed } = await processEmailQueue();
   if (sent === 0 && failed === 0) {
@@ -437,7 +359,7 @@ export async function processEmailQueueAction(): Promise<AdminFormState> {
 
 export async function setZineBonusEnabledAction(
   _prev: AdminFormState,
-  formData: FormData
+  formData: FormData,
 ): Promise<AdminFormState> {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
@@ -447,5 +369,7 @@ export async function setZineBonusEnabledAction(
   const enabled = formData.get("enabled") === "true";
   await changeZineBonusEnabled({ actor: adminServiceActor(actor.id), enabled });
   revalidatePath("/admin/operations");
-  return { ok: enabled ? "Zine bonus payouts are on." : "Zine bonus payouts are off." };
+  return {
+    ok: enabled ? "Zine bonus payouts are on." : "Zine bonus payouts are off.",
+  };
 }

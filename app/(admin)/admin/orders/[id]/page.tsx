@@ -165,12 +165,7 @@ export default async function AdminOrderDetailPage({
                   {
                     label: "Created by",
                     value: order.user ? (
-                      <Link
-                        href={`/admin/users/${order.user.id}`}
-                        className="underline-offset-4 hover:underline"
-                      >
-                        {viewerName(order.user, slackNames, canViewPII)}
-                      </Link>
+                      viewerName(order.user, slackNames, canViewPII)
                     ) : (
                       "Not set"
                     ),
@@ -273,22 +268,6 @@ export default async function AdminOrderDetailPage({
                 items={[
                   { label: "Name", value: recipientNameForDisplay ?? "Not set" },
                   { label: "Email", value: order.recipientEmail ?? "Not set" },
-                  ...(order.recipientUserId
-                    ? [
-                        {
-                          label: "Linked account",
-                          value: (
-                            <Link
-                              href={`/admin/users/${order.recipientUserId}`}
-                              className="underline-offset-4 hover:underline"
-                            >
-                              View user profile
-                            </Link>
-                          ),
-                          wide: true,
-                        },
-                      ]
-                    : []),
                 ]}
               />
             </CardContent>

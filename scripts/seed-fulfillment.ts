@@ -227,7 +227,7 @@ async function main() {
   console.log(`  ${pending} pending, ${fulfilled} fulfilled, ${cancelled} cancelled`);
   console.log(`  ${outstanding._sum.creditsSpent ?? 0} credits outstanding`);
   console.log(`  ${users.length} buyers, ${items.length} items`);
-  console.log("\nOpen /admin/shop/fulfillment to work the queue.");
+  console.log("\nOpen the fulfillment queue in Thesis.");
 }
 
 main()

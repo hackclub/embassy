@@ -1,7 +1,6 @@
 import { requireAdminPage } from "@/lib/guards";
 import { hasPIIAccess } from "@/lib/org";
 import { nameSelectFor, slackNamesFor, viewerName } from "@/lib/viewerNames";
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 import {
@@ -124,12 +123,6 @@ export default async function RafflePage() {
                       <p className="text-lg font-bold">
                         {review.draw.winnerName}
                       </p>
-                      <Link
-                        href={`/admin/users/${review.winner.id}`}
-                        className="text-sm underline underline-offset-4"
-                      >
-                        Open maker in Users &amp; roles
-                      </Link>
                     </div>
                     <dl className="mt-3 grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
                       <div className="flex justify-between gap-4">

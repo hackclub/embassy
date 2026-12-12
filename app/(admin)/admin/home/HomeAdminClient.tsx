@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import Link from "next/link";
 import { PlusIcon, TrashIcon } from "lucide-react";
 import {
   deleteHomeBannerAction,
@@ -63,14 +62,7 @@ export default function HomeAdminClient({
             <h2 className="text-lg font-semibold">Pinned projects</h2>
             {pinnedProjects.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Nothing pinned. Open a project from{" "}
-                <Link
-                  href="/admin/projects"
-                  className="underline underline-offset-4"
-                >
-                  Projects
-                </Link>{" "}
-                and choose Pin to home.
+                Nothing pinned.
               </p>
             ) : (
               <ul role="list" className="space-y-3">
@@ -79,12 +71,7 @@ export default function HomeAdminClient({
                     <Card>
                       <CardHeader>
                         <CardTitle className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/admin/projects/${project.id}`}
-                            className="underline underline-offset-4"
-                          >
-                            {project.title}
-                          </Link>
+                          <span>{project.title}</span>
                           <span className="text-sm font-normal text-muted-foreground">
                             by {project.makerName ?? "a maker"}
                           </span>

@@ -1,4 +1,4 @@
-import { performMassSignOut } from "@/app/(admin)/admin/sessions/revokeSessions";
+import { performMassSignOut } from "@/lib/services/revokeSessions";
 import { invalid } from "../../errors";
 import { defineModule, defineRoute } from "../../module";
 import { forbidden } from "../../errors";

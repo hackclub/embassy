@@ -129,12 +129,7 @@ export default function AdminOrganizersClient({
                 sortable: true,
                 getSortValue: (m: OrganizerRow) => m.user.name,
                 render: (m: OrganizerRow) => (
-                  <Link
-                    href={`/admin/users/${m.user.id}`}
-                    className="font-medium underline-offset-4 hover:underline"
-                  >
-                    {m.user.name}
-                  </Link>
+                  <span className="font-medium">{m.user.name}</span>
                 ),
               },
               {

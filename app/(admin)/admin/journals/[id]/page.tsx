@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdminPage } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
@@ -148,16 +147,6 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 								</Fact>
 								<Fact label="Shipped">{submission.createdAt.toLocaleString('en-GB')}</Fact>
 								<Fact label="AI declaration">{project?.aiDeclaration ?? 'None given'}</Fact>
-								{project && (
-									<Fact label="Admin record">
-										<Link
-											href={`/admin/projects/${project.id}`}
-											className="text-govuk-blue underline underline-offset-2"
-										>
-											Open project
-										</Link>
-									</Fact>
-								)}
 							</dl>
 							{project?.flaggedAt && (
 								<p className="mt-3 text-sm text-destructive">

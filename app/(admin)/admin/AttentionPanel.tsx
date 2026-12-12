@@ -1,4 +1,3 @@
-import Link from "next/link";
 import StatusBadge from "@/components/console/status-badge";
 import {
   Card,
@@ -29,26 +28,28 @@ function FindingRow({ finding }: { finding: AttentionFinding }) {
           <span className="text-sm font-medium">{finding.label}</span>
           <StatusBadge
             variant={finding.severity === "urgent" ? "error" : "default"}
-            label={finding.severity === "urgent" ? "Needs a person" : "Worth knowing"}
+            label={
+              finding.severity === "urgent" ? "Needs a person" : "Worth knowing"
+            }
           />
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{finding.detail}</p>
       </div>
-      <Link
-        href={finding.href}
-        className="inline-flex min-h-11 shrink-0 items-center self-start text-sm font-medium underline underline-offset-4 hover:no-underline"
-      >
-        {finding.linkLabel}
-      </Link>
     </li>
   );
 }
 
-export default function AttentionPanel({ result }: { result: AttentionPanelResult }) {
+export default function AttentionPanel({
+  result,
+}: {
+  result: AttentionPanelResult;
+}) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{result.allClear ? "All clear" : "Needs attention"}</CardTitle>
+        <CardTitle>
+          {result.allClear ? "All clear" : "Needs attention"}
+        </CardTitle>
         <CardDescription>{result.headline}</CardDescription>
       </CardHeader>
       <CardContent>

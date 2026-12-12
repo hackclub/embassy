@@ -62,7 +62,7 @@ export async function loadOperationsStatus() {
         kind: "Unified" as const,
         title: submission.title,
         detail: submission.unifiedError ?? "",
-        href: submission.projectId ? `/admin/projects/${submission.projectId}` : null,
+        href: null,
         at: submission.updatedAt.toISOString(),
       })),
       ...emailFailures.map((delivery) => ({

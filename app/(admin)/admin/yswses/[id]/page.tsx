@@ -178,12 +178,7 @@ export default async function AdminYSWSDetailPage({
                       key: "user",
                       header: "Organizer",
                       render: (m: (typeof organizerRows)[number]) => (
-                        <Link
-                          href={`/admin/users/${m.user.id}`}
-                          className="font-medium underline-offset-4 hover:underline"
-                        >
-                          {m.user.name}
-                        </Link>
+                        <span className="font-medium">{m.user.name}</span>
                       ),
                     },
                     {

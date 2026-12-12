@@ -2,13 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  FlagIcon,
-  PackageCheckIcon,
-  PackageIcon,
-  UsersIcon,
-  UsersRoundIcon,
-} from "lucide-react";
+import { FlagIcon, PackageIcon, UsersIcon, UsersRoundIcon } from "lucide-react";
 import DataTable from "@/components/console/data-table";
 import MetricTile, { type MetricTone } from "@/components/console/MetricTile";
 import FilterBar from "@/components/console/filter-bar";
@@ -49,7 +43,6 @@ function dateLabel(d: string) {
 export default function AdminOverviewClient({
   stats,
   recentOrders,
-  trend,
   queues,
   attention,
 }: {
@@ -58,10 +51,8 @@ export default function AdminOverviewClient({
     orderCount: number;
     organizerCount: number;
     userCount: number;
-    pendingFulfillmentCount: number;
   };
   recentOrders: OrderRow[];
-  trend: React.ReactNode;
   queues: React.ReactNode;
   attention: React.ReactNode;
 }) {
@@ -86,21 +77,29 @@ export default function AdminOverviewClient({
   const tiles: {
     label: string;
     value: number;
-    href: string;
+    href?: string;
     icon: React.ComponentType<{ className?: string }>;
     tone?: MetricTone;
   }[] = [
     {
-      label: "Waiting to ship",
-      value: stats.pendingFulfillmentCount,
-      href: "/admin/shop/fulfillment",
-      icon: PackageCheckIcon,
-      tone: stats.pendingFulfillmentCount > 0 ? "warning" : "default",
+      label: "Passport orders",
+      value: stats.orderCount,
+      href: "/admin/orders",
+      icon: PackageIcon,
     },
-    { label: "Passport orders", value: stats.orderCount, href: "/admin/orders", icon: PackageIcon },
-    { label: "Organizers", value: stats.organizerCount, href: "/admin/organizers", icon: UsersRoundIcon },
-    { label: "YSWS organisations", value: stats.orgCount, href: "/admin/yswses", icon: FlagIcon },
-    { label: "Registered users", value: stats.userCount, href: "/admin/users", icon: UsersIcon },
+    {
+      label: "Organizers",
+      value: stats.organizerCount,
+      href: "/admin/organizers",
+      icon: UsersRoundIcon,
+    },
+    {
+      label: "YSWS organisations",
+      value: stats.orgCount,
+      href: "/admin/yswses",
+      icon: FlagIcon,
+    },
+    { label: "Registered users", value: stats.userCount, icon: UsersIcon },
   ];
 
   return (
@@ -125,7 +124,6 @@ export default function AdminOverviewClient({
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="order-2 min-w-0 space-y-6 xl:order-1">
-          {trend}
           <DataTable
             toolbar={
               <div className="flex w-full flex-wrap items-center gap-2">
@@ -206,7 +204,9 @@ export default function AdminOverviewClient({
                 header: "State",
                 sortable: true,
                 render: (o: OrderRow) => (
-                  <StatusBadge variant={mapOrderStateToVariant(o.currentState)} />
+                  <StatusBadge
+                    variant={mapOrderStateToVariant(o.currentState)}
+                  />
                 ),
               },
             ]}

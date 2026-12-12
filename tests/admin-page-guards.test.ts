@@ -45,22 +45,9 @@ describe("admin page guards", () => {
     });
   }
 
-  test("role management and the audit log are SUPERADMIN only", () => {
-    const byRoute = new Map(PAGES.map((p) => [p.route, guardOf(p.source)]));
-    expect(byRoute.get("/admin/roles")).toBe("SUPERADMIN");
-    expect(byRoute.get("/admin/activity")).toBe("SUPERADMIN");
-    expect(byRoute.get("/admin/budget")).toBe("SUPERADMIN");
-  });
-
-  test("SUPERADMIN gates are deliberate and do not creep", () => {
+  test("no admin page is SUPERADMIN only any more", () => {
     const superadminPages = PAGES.filter((p) => guardOf(p.source) === "SUPERADMIN");
-    expect(superadminPages.map((p) => p.route).sort()).toEqual([
-      "/admin/activity",
-      "/admin/budget",
-      "/admin/grants",
-      "/admin/roles",
-      "/admin/sessions",
-    ]);
+    expect(superadminPages.map((p) => p.route)).toEqual([]);
   });
 
   test("the guard runs before the first query in the page body", () => {

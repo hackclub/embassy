@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { callSlack } from "@/lib/slack-api";
-import { getBaseUrl } from "@/lib/base-url";
 import { dayKeyUTC } from "@/lib/daily-streak";
 import { buildBudgetReminderMessage } from "@/lib/budgetReminder";
 import { loadBudgetOverview } from "./budget.service";
@@ -25,7 +24,7 @@ export async function buildCurrentBudgetReminder(now = new Date()) {
     missingReceipts: live.filter((entry) => entry.receiptMissing && entry.amountCents < 0).length,
     uncategorized: live.filter((entry) => entry.category === "OTHER").length,
     newSinceYesterday: live.filter((entry) => entry.createdAt >= yesterday).length,
-    pageUrl: `${getBaseUrl()}/admin/budget`,
+    pageUrl: null,
   });
 }
 

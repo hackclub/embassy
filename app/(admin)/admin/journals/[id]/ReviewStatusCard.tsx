@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { Submission } from '@/generated/prisma/client';
 import { formatHours } from '@/lib/journalReview';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -102,18 +101,6 @@ export default function ReviewStatusCard({
 						</dl>
 						{submission.unifiedError && (
 							<p className="text-sm text-destructive">{submission.unifiedError}</p>
-						)}
-						{!submission.unifiedAirtableRecordId && submission.projectId && (
-							<p className="text-sm">
-								Retry the push from the{' '}
-								<Link
-									href={`/admin/projects/${submission.projectId}`}
-									className="text-govuk-blue underline underline-offset-2"
-								>
-									project page
-								</Link>
-								. The credits are already paid either way.
-							</p>
 						)}
 					</CardContent>
 				</Card>
