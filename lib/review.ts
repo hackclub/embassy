@@ -279,6 +279,7 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
     ...(journals.length > 0 ? { journals } : {}),
     shipped_at: submission.createdAt,
     meta: {
+      ...(submission.projectId ? { project_id: submission.projectId } : {}),
       ...(submission.noteForReviewer
         ? { note_for_reviewer: submission.noteForReviewer.slice(0, 500) }
         : {}),

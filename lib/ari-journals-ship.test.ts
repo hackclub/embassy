@@ -133,6 +133,11 @@ test("a ship with no journals sends no journals key and keeps commits only", asy
   expect(sent[0]?.evidence).toEqual(["commits"]);
 });
 
+test("the ship names the embassy project so thesis can read its revert shortfall", async () => {
+  expect((await sendSubmissionToReview("s1")).ok).toBe(true);
+  expect((sent[0]?.meta as Record<string, unknown>).project_id).toBe("proj-1");
+});
+
 test("journals reach Ari as zero-minute evidence, with devlog claimed because journals were sent", async () => {
   row.project.journalEntries = [journal()];
   expect((await sendSubmissionToReview("s1")).ok).toBe(true);
