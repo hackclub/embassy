@@ -25,6 +25,7 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
         reviewReason: true,
         ariApprovedHours: true,
         hackatimeHours: true,
+        project: { select: { permanentlyRejectedAt: true } },
         user: {
           select: {
             slackId: true,
@@ -65,6 +66,8 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
       note: submission.reviewReason,
       approvedHours: submission.ariApprovedHours,
       recordedHours: submission.hackatimeHours,
+      permanentlyRejected:
+        submission.status === "REJECTED" && Boolean(submission.project?.permanentlyRejectedAt),
       dashboardUrl: `${getBaseUrl()}/me`,
     });
 

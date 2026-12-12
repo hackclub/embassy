@@ -97,10 +97,10 @@ process.env.ARI_PROGRAM_ID = "isolated";
 process.env.ARI_SIGNING_SECRET = "isolated";
 process.env.ARI_WEBHOOK_SECRET = "isolated";
 
-const isolatedAriModule = "./ari?isolated=fresh";
-const { sendSubmissionToAri } = (await import(
+const isolatedAriModule = "./review?isolated=fresh";
+const { sendSubmissionToReview } = (await import(
   isolatedAriModule
-)) as typeof import("./ari");
+)) as typeof import("./review");
 
 function journal(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -128,14 +128,14 @@ beforeEach(() => {
 });
 
 test("a ship with no journals sends no journals key and keeps commits only", async () => {
-  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect((await sendSubmissionToReview("s1")).ok).toBe(true);
   expect(sent[0]).not.toHaveProperty("journals");
   expect(sent[0]?.evidence).toEqual(["commits"]);
 });
 
 test("journals reach Ari as zero-minute evidence, with devlog claimed because journals were sent", async () => {
   row.project.journalEntries = [journal()];
-  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect((await sendSubmissionToReview("s1")).ok).toBe(true);
   expect(sent[0]?.evidence).toEqual(["commits", "devlog"]);
   const journals = sent[0]?.journals as Array<Record<string, unknown>>;
   expect(journals).toHaveLength(1);
@@ -150,7 +150,7 @@ test("journals reach Ari as zero-minute evidence, with devlog claimed because jo
 
 test("an entry with no capturedSeconds is still sent as zero-minute evidence", async () => {
   row.project.journalEntries = [journal({ capturedSeconds: null })];
-  expect((await sendSubmissionToAri("s1")).ok).toBe(true);
+  expect((await sendSubmissionToReview("s1")).ok).toBe(true);
   expect(sent[0]?.evidence).toEqual(["commits", "devlog"]);
   const journals = sent[0]?.journals as Array<Record<string, unknown>>;
   expect(journals).toHaveLength(1);
@@ -162,7 +162,7 @@ test("another project's entries never ride along on this ship", async () => {
     journal({ id: "mine" }),
     journal({ id: "theirs", projectId: "proj-2", content: "Someone else's work." }),
   ];
-  await sendSubmissionToAri("s1");
+  await sendSubmissionToReview("s1");
   const journals = sent[0]?.journals as Array<Record<string, unknown>>;
   expect(journals).toHaveLength(1);
   expect(JSON.stringify(journals)).not.toContain("Someone else");
@@ -176,7 +176,7 @@ test("another user's entry on this project is not sent", async () => {
     journal({ id: "mine" }),
     journal({ id: "theirs", userId: "someone-else", content: "Not the maker's words." }),
   ];
-  await sendSubmissionToAri("s1");
+  await sendSubmissionToReview("s1");
   const journals = sent[0]?.journals as Array<Record<string, unknown>>;
   expect(journals).toHaveLength(1);
   expect(JSON.stringify(journals)).not.toContain("Not the maker");
@@ -188,7 +188,7 @@ test("another user's entry on this project is not sent", async () => {
 test("an Ari journals rejection costs the journals, not the ship", async () => {
   row.project.journalEntries = [journal()];
   rejectOn = { field: "journals[3].minutes", code: "invalid_payload", status: 422 };
-  const result = await sendSubmissionToAri("s1");
+  const result = await sendSubmissionToReview("s1");
 
   expect(result).toEqual({ ok: true, ariId: "ari-1", updated: false, duplicate: false });
   expect(sent).toHaveLength(2);
@@ -207,7 +207,7 @@ test("a rejection on a field we did not add still fails the ship", async () => {
   row.project.journalEntries = [journal()];
   rejectOn = { field: "hackatime_projects", code: "invalid_payload", status: 422 };
 
-  const result = await sendSubmissionToAri("s1");
+  const result = await sendSubmissionToReview("s1");
   expect(result.ok).toBe(false);
   expect(sent).toHaveLength(1);
   expect(row.ariSendError).toContain("hackatime_projects");
@@ -218,7 +218,7 @@ test("a rejection on a field we did not add still fails the ship", async () => {
 test("a journals 422 is not retried a second time without journals", async () => {
   row.project.journalEntries = [journal()];
   rejectOn = { field: "journals", code: "invalid_payload", status: 422 };
-  const result = await sendSubmissionToAri("s1");
+  const result = await sendSubmissionToReview("s1");
   expect(sent).toHaveLength(2);
   expect(result.ok).toBe(true);
 });
@@ -230,7 +230,7 @@ test("the payload carries no journal entry from another maker or project", async
     journal({ id: "c", projectId: "proj-1", userId: "other" }),
     journal({ id: "d", projectId: null, userId: "maker" }),
   ];
-  await sendSubmissionToAri("s1");
+  await sendSubmissionToReview("s1");
   const journals = sent[0]?.journals as Array<{ text: string }>;
   expect(journals).toHaveLength(1);
   expect(journals[0]?.text).toContain("Shipped the parser");

@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { journalProgramMinutes } from "@/lib/ari-journals";
-import { getAriClient } from "@/lib/ari";
+import {
+  clientForPlatform,
+  platformForNewShip,
+  platformHolding,
+  platformLabel,
+} from "@/lib/review-platform";
 import { isAwaitingReview } from "@/lib/submission-status";
 import { addCredits } from "@/lib/services/credits.service";
 import { auditLog } from "@/lib/audit";
@@ -55,14 +60,22 @@ export async function settleApproved(
   input: SettleApprovedInput,
 ): Promise<SettleApprovedResult> {
   const { submissionId, validZine, allowDoubleDipReinstate, actor } = input;
-  const client = getAriClient();
-  if (!client) throw new SettleApprovedError("Ari is not configured.");
+  const holder = await prisma.submission.findUnique({
+    where: { id: submissionId },
+    select: { reviewPlatform: true, ariSubmissionId: true },
+  });
+  const platform = (holder ? platformHolding(holder) : null) ?? platformForNewShip();
+  const client = platform ? clientForPlatform(platform) : null;
+  if (!client || !platform) {
+    throw new SettleApprovedError("The review platform holding this ship is not configured.");
+  }
+  const label = platformLabel(platform);
 
   const live = await client.ships.status({ external_id: submissionId });
   const decision = (live as unknown as Record<string, unknown>).decision;
   if (live.phase !== "reviewed" || decision !== "approved") {
     throw new SettleApprovedError(
-      `Refusing: Ari reports phase=${live.phase} decision=${String(decision)} (need reviewed/approved).`,
+      `Refusing: ${label} reports phase=${live.phase} decision=${String(decision)} (need reviewed/approved).`,
     );
   }
 
@@ -92,14 +105,14 @@ export async function settleApproved(
     journalRow?.hackatimeHours,
     { payableProgramHours },
   );
-  // ari status omits review fields; a reinstated rejection keeps the hours ari sent when it approved
+  // review status omits review fields; a reinstated rejection keeps the hours ari sent when it approved
   const approvedHours =
     liveHours ?? (allowDoubleDipReinstate ? (journalRow?.ariApprovedHours ?? null) : null);
   if (approvedHours == null) {
     throw new SettleApprovedError(
-      "Refusing: Ari approved but sent no hours figure (no approved_hours/approved_minutes). " +
-        "This script credits Ari's number, never our tracked Hackatime total, because a total " +
-        "that has been through Ari is cumulative rather than per-ship. Escalate to Ari (#hq-ari) " +
+      `Refusing: ${label} approved but sent no hours figure (no approved_hours/approved_minutes). ` +
+        `This script credits ${label}'s number, never our tracked Hackatime total, because a total ` +
+        `that has been through review is cumulative rather than per-ship. Escalate to ${label} ` +
         "instead of settling it here.",
     );
   }
@@ -139,6 +152,7 @@ export async function settleApproved(
         where: { id: submission.id },
         data: {
           ariSubmissionId: live.id,
+          reviewPlatform: platform,
           ariLastSyncAt: new Date(),
           status: "ACCEPTED",
           creditsAwarded: credits,
@@ -184,7 +198,7 @@ export async function settleApproved(
         ariId: live.id,
         via: "settle:approved",
       },
-      description: `Ari approved submission "${settled.title}"`,
+      description: `${label} approved submission "${settled.title}"`,
     });
   } catch (error) {
     console.warn(

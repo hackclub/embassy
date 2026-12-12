@@ -31,7 +31,8 @@ import {
   prepareShippers,
   teammateAlreadyCovered,
 } from "@/lib/team-submission";
-import { isAriEnabled, sendSubmissionToAri } from "@/lib/ari";
+import { sendSubmissionToReview } from "@/lib/review";
+import { isReviewEnabled } from "@/lib/review-platform";
 import {
   newSecondsSince,
   permanentlyRejectedMessage,
@@ -203,7 +204,7 @@ export async function submitProjectAction(
     });
   }
 
-  const ariOn = isAriEnabled();
+  const reviewOn = isReviewEnabled();
   const isProduction = process.env.NODE_ENV === "production";
   const hardware = projectTrackIsHardware(project.track);
 
@@ -217,7 +218,7 @@ export async function submitProjectAction(
       : project.demoUrl
         ? null
         : "a demo URL",
-    ariOn && isProduction && !project.thumbnailUrl ? "a thumbnail image" : null,
+    reviewOn && isProduction && !project.thumbnailUrl ? "a thumbnail image" : null,
   ].filter(Boolean);
   if (missing.length > 0) {
     return reportSubmitFailure(`Add ${missing.join(", ")} before submitting.`, {
@@ -340,7 +341,7 @@ export async function submitProjectAction(
             !current.description ||
             !current.githubUrl ||
             (hardware ? !isGithubJournalUrl(current.journalUrl) : !current.demoUrl) ||
-            (ariOn && isProduction && !current.thumbnailUrl)
+            (reviewOn && isProduction && !current.thumbnailUrl)
           ) {
             throw new SubmissionAccountingError(
               "Complete your project and profile before submitting.",
@@ -465,7 +466,7 @@ export async function submitProjectAction(
     );
   }
 
-  if (ariOn) {
+  if (reviewOn) {
     const held = submission.projectId
       ? await prisma.project.findUnique({
           where: { id: submission.projectId },
@@ -478,7 +479,7 @@ export async function submitProjectAction(
         ok: "Submitted and queued. An admin is reviewing this project, so it hasn't been forwarded for review yet.",
       };
     }
-    const sent = await sendSubmissionToAri(submission.id);
+    const sent = await sendSubmissionToReview(submission.id);
     if (!sent.ok) {
       logger.warn(
         {
@@ -505,7 +506,7 @@ export async function submitProjectAction(
   revalidatePath("/me/projects");
   revalidatePath("/me/leaderboard");
   return {
-    ok: ariOn
+    ok: reviewOn
       ? "Submitted. Your project is out for review."
       : "Submitted. Your project is now in the gallery.",
   };
@@ -517,8 +518,8 @@ export async function retryAriSendAction(
 ): Promise<SubmitFormState> {
   const user = await getActiveUser();
   if (!user) redirect(SIGNIN_URL);
-  if (!isAriEnabled())
-    return reportSubmitFailure("Ari review is not enabled.", {
+  if (!isReviewEnabled())
+    return reportSubmitFailure("Review is not enabled.", {
       userId: user.id,
     });
 
@@ -545,7 +546,7 @@ export async function retryAriSendAction(
       projectId,
     });
 
-  const sent = await sendSubmissionToAri(submission.id);
+  const sent = await sendSubmissionToReview(submission.id);
   revalidatePath("/me/projects");
   if (!sent.ok) {
     logger.warn(

@@ -289,13 +289,12 @@ mock.module("@/lib/hackatime", () => ({
     archived: [] as string[],
   }),
 }));
-mock.module("@/lib/ari", () => ({
-  isAriEnabled: () => false,
-  sendSubmissionToAri: async () => ({ ok: true, ariId: "ari-1" }),
-  withdrawSubmissionFromAri: async () => {},
+mock.module("@/lib/review", () => ({
+  sendSubmissionToReview: async () => ({ ok: true, ariId: "ari-1" }),
+  withdrawSubmissionFromReview: async () => {},
 }));
-mock.module("@/lib/thesis", () => ({
-  withdrawSubmissionFromThesis: async () => {},
+mock.module("@/lib/review-platform", () => ({
+  isReviewEnabled: () => false,
 }));
 let audits: Row[] = [];
 mock.module("@/lib/audit", () => ({
@@ -349,12 +348,12 @@ mock.module("@/lib/journal-fetch", () => ({
   fetchJournal: async () => journalFetch,
 }));
 const { submitProjectAction } = await import("@/app/actions/submissions");
-const ariMock = await import("@/lib/ari");
-mock.module("@/lib/ari", () => ({ ...ariMock, isAriEnabled: () => true }));
+const platformMock = await import("@/lib/review-platform");
+mock.module("@/lib/review-platform", () => ({ ...platformMock, isReviewEnabled: () => true }));
 const { POST } = await import("@/app/api/webhooks/ari/route");
 process.env.ARI_WEBHOOK_SECRET = "isolated-test-only";
 await POST(new Request("https://example.test/unused", { method: "POST" }));
-mock.module("@/lib/ari", () => ariMock);
+mock.module("@/lib/review-platform", () => platformMock);
 
 function submitHardware(projectId: string, journalHours: string) {
   const form = new FormData();

@@ -181,6 +181,11 @@ export const RATE_LIMITS = {
     maxRequests: 120,
     keyPrefix: "ari-webhook",
   },
+  thesisWebhook: {
+    windowMs: 60 * 1000,
+    maxRequests: 120,
+    keyPrefix: "thesis-webhook",
+  },
   feedbackRead: {
     windowMs: 60 * 1000,
     maxRequests: 30,

@@ -149,6 +149,7 @@ const envSchema = z.object({
   THESIS_PROGRAM_ID: z.string().optional(),
   THESIS_SIGNING_SECRET: externalCredential("THESIS_SIGNING_SECRET").optional(),
   THESIS_ADMIN_SECRETS: z.string().optional(),
+  THESIS_WEBHOOK_SECRET: externalCredential("THESIS_WEBHOOK_SECRET").optional(),
   FEATURE_JOURNAL_REVIEW: z.string().default("false"),
 
   FEATURE_UNIFIED: z.string().default("false"),
@@ -265,22 +266,43 @@ export function validateEnv(): EnvValidation {
       `SUPERADMIN_EMAILS holds example address(es) (${exampleSuperadmins.join(", ")}); anyone controlling that address becomes SUPERADMIN. Replace with real owner address(es).`,
     );
   }
-  if (flagOn(process.env.FEATURE_ARI)) {
-    for (const key of ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET"] as const) {
-      if (!process.env[key]) issues.push(`FEATURE_ARI=true but ${key} is missing.`);
+  if (flagOn(process.env.FEATURE_THESIS)) {
+    for (const key of [
+      "THESIS_URL",
+      "THESIS_PROGRAM_ID",
+      "THESIS_SIGNING_SECRET",
+      "THESIS_WEBHOOK_SECRET",
+    ] as const) {
+      if (!process.env[key]) issues.push(`FEATURE_THESIS=true but ${key} is missing.`);
     }
+    if (
+      process.env.THESIS_SIGNING_SECRET &&
+      process.env.THESIS_SIGNING_SECRET === process.env.THESIS_WEBHOOK_SECRET
+    ) {
+      issues.push(
+        "THESIS_SIGNING_SECRET and THESIS_WEBHOOK_SECRET are the same value. Rotate them to two distinct secrets.",
+      );
+    }
+  }
+  if (flagOn(process.env.FEATURE_ARI) || flagOn(process.env.FEATURE_THESIS)) {
+    const reviewFlag = flagOn(process.env.FEATURE_THESIS) ? "FEATURE_THESIS" : "FEATURE_ARI";
     for (const key of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"] as const) {
-      if (!process.env[key]) issues.push(`FEATURE_ARI=true but ${key} is missing (R2 hosts thumbnails).`);
+      if (!process.env[key]) issues.push(`${reviewFlag}=true but ${key} is missing (R2 hosts thumbnails).`);
     }
     const publicBase = imagePublicBase();
     if (!publicBase) {
-      warnings.push("FEATURE_ARI=true but no public image base: set R2_PUBLIC_URL or AUTH_URL.");
+      warnings.push(`${reviewFlag}=true but no public image base: set R2_PUBLIC_URL or AUTH_URL.`);
     } else if (isLoopbackUrl(publicBase)) {
       warnings.push(
         isProduction
-          ? "The public image base points at loopback; Ari cannot fetch thumbnails from it in production."
-          : "The public image base points at loopback. Fine for local dev, but Ari cannot fetch thumbnails from it.",
+          ? "The public image base points at loopback; the review platform cannot fetch thumbnails from it in production."
+          : "The public image base points at loopback. Fine for local dev, but the review platform cannot fetch thumbnails from it.",
       );
+    }
+  }
+  if (flagOn(process.env.FEATURE_ARI)) {
+    for (const key of ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET"] as const) {
+      if (!process.env[key]) issues.push(`FEATURE_ARI=true but ${key} is missing.`);
     }
     if (
       process.env.ARI_SIGNING_SECRET &&

@@ -31,6 +31,19 @@ function submission(user: Record<string, unknown>) {
   };
 }
 
+describe("permanent rejection DM", () => {
+  it("tells the maker the project cannot be reshipped", async () => {
+    sendReviewDm.mockClear();
+    findUnique.mockImplementation(async () => ({
+      ...submission({ slackDmConsent: "ALLOWED" }),
+      status: "REJECTED",
+      project: { permanentlyRejectedAt: new Date() },
+    }));
+    await notifyMakerOfReview("sub_1");
+    expect((sendReviewDm.mock.calls as unknown[][])[0]?.[0]).toMatchObject({ permanentlyRejected: true });
+  });
+});
+
 describe("notifyMakerOfReview consent", () => {
   beforeEach(() => {
     findUnique.mockClear();

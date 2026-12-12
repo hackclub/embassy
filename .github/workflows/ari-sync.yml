@@ -24,7 +24,7 @@ jobs:
     # out `schedule:`, and da695dc, a landing-page commit, put it back with no
     # reference to 8de683b, which is exactly what a comment cannot survive and a
     # config flag can. The cron stays in place; only the job is gated.
-    if: ${{ vars.FEATURE_ARI == 'true' }}
+    if: ${{ vars.FEATURE_ARI == 'true' || vars.FEATURE_THESIS == 'true' }}
     steps:
       # SHA-pinned: tags are mutable, so a floating @v4 can change under us
       # without a diff. Comment records the version for humans + dependabot.
@@ -56,7 +56,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           AUTH_URL: ${{ vars.AUTH_URL }}
-          FEATURE_ARI: "true"
+          FEATURE_ARI: ${{ vars.FEATURE_ARI }}
+          FEATURE_THESIS: ${{ vars.FEATURE_THESIS }}
+          THESIS_URL: ${{ vars.THESIS_URL }}
+          THESIS_PROGRAM_ID: ${{ secrets.THESIS_PROGRAM_ID }}
+          THESIS_SIGNING_SECRET: ${{ secrets.THESIS_SIGNING_SECRET }}
+          THESIS_WEBHOOK_SECRET: ${{ secrets.THESIS_WEBHOOK_SECRET }}
           ARI_PROGRAM_ID: ${{ secrets.ARI_PROGRAM_ID }}
           ARI_SIGNING_SECRET: ${{ secrets.ARI_SIGNING_SECRET }}
           ARI_WEBHOOK_SECRET: ${{ secrets.ARI_WEBHOOK_SECRET }}

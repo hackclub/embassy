@@ -622,6 +622,12 @@ model Submission {
   ariLastSyncAt   DateTime?
   ariSendError    String?
 
+  // thesis or ari; null on a row from before the cutover means ari when ariSubmissionId is set
+  reviewPlatform  String?
+  // highest webhook sequence applied for this ship
+  reviewSequence  Int?
+
+  // legacy shadow-mirror state, no longer written
   thesisSentAt    DateTime?
   thesisError     String?
   thesisRemovedAt DateTime?

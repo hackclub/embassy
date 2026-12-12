@@ -3,9 +3,15 @@
 import { prisma } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { lockSubmissionUser } from "../lib/submission-accounting";
-import { getAriClient, isAriEnabled, sendSubmissionToAri } from "../lib/ari";
+import { sendSubmissionToReview } from "../lib/review";
+import { isAriEnabled } from "../lib/ari-client";
 import { isThesisEnabled } from "../lib/thesis";
-import { removeSettledFromThesis, syncThesisForPhase } from "../lib/thesis-sync";
+import {
+  clientForPlatform,
+  isReviewEnabled,
+  platformHolding,
+  platformLabel,
+} from "../lib/review-platform";
 import { awaitingReviewStatuses, isAwaitingReview } from "../lib/submission-status";
 import {
   markFraudReviewFromAri,
@@ -13,28 +19,28 @@ import {
 } from "../lib/services/ari-fraud-sync.service";
 import { notifyMakerOfFraudReview } from "../lib/services/review-notify.service";
 
-const ariFeatureOn = (process.env.FEATURE_ARI ?? "").trim().toLowerCase() === "true";
+const featureOn = (name: string) => (process.env[name] ?? "").trim().toLowerCase() === "true";
 
-if (!ariFeatureOn) {
-  console.log("ari sync: FEATURE_ARI off, nothing to do");
+if (!featureOn("FEATURE_ARI") && !featureOn("FEATURE_THESIS")) {
+  console.log("review sync: no review platform switched on, nothing to do");
   await prisma.$disconnect();
   process.exit(0);
 }
 
-const missing = ["ARI_PROGRAM_ID", "ARI_SIGNING_SECRET", "ARI_WEBHOOK_SECRET"].filter(
-  (name) => !(process.env[name] ?? "").trim(),
-);
-if (missing.length > 0 || !isAriEnabled()) {
+const misconfigured = [
+  featureOn("FEATURE_THESIS") && !isThesisEnabled() ? "Thesis" : null,
+  featureOn("FEATURE_ARI") && !isAriEnabled() ? "Ari" : null,
+].filter((name): name is string => name !== null);
+if (misconfigured.length > 0 || !isReviewEnabled()) {
   console.error(
-    `ari sync: FEATURE_ARI is on but ${missing.join(", ") || "the Ari credentials"} ` +
-      `not configured. This job exists to correct dropped Ari deliveries; without ` +
+    `review sync: ${misconfigured.join(" and ") || "the review platform"} is switched on but its ` +
+      `credentials are not configured. This job exists to correct dropped deliveries; without ` +
       `credentials it can do nothing, so failing instead of reporting green.`,
   );
   await prisma.$disconnect();
   process.exit(1);
 }
 
-const client = getAriClient()!;
 const batch = 100;
 
 const unsent = await prisma.submission.findMany({
@@ -54,7 +60,7 @@ let resendFailures = 0;
 let neverAttempted = 0;
 for (const submission of unsent) {
   try {
-    const result = await sendSubmissionToAri(submission.id);
+    const result = await sendSubmissionToReview(submission.id);
     if (result.ok && result.journalReview) {
       continue;
     } else if (result.ok) {
@@ -62,22 +68,22 @@ for (const submission of unsent) {
       if (submission.ariSendError === null || submission.ariSendError === undefined) {
         neverAttempted++;
       }
-      console.log(`ari sync: resent ${submission.id} as ${result.ariId}`);
+      console.log(`review sync: resent ${submission.id} as ${result.ariId}`);
     } else {
       resendFailures++;
-      console.error(`ari sync: ${submission.id} still unsent: ${result.error}`);
+      console.error(`review sync: ${submission.id} still unsent: ${result.error}`);
     }
   } catch (error) {
     resendFailures++;
     console.error(
-      `ari sync: resend ${submission.id} failed:`,
+      `review sync: resend ${submission.id} failed:`,
       error instanceof Error ? error.message : error,
     );
   }
 }
 if (neverAttempted > 0) {
   console.log(
-    `ari sync: ${neverAttempted} of these had never been sent at all, because Ari was off when they were submitted`,
+    `review sync: ${neverAttempted} of these had never been sent at all, because Ari was off when they were submitted`,
   );
 }
 
@@ -91,12 +97,10 @@ const open = await prisma.submission.findMany({
     title: true,
     status: true,
     ariSubmissionId: true,
+    reviewPlatform: true,
     ariPhase: true,
     ariDecision: true,
     creditsAwarded: true,
-    thesisSentAt: true,
-    thesisError: true,
-    thesisRemovedAt: true,
   },
   orderBy: [{ ariLastSyncAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
   take: batch,
@@ -109,8 +113,6 @@ let checked = 0;
 let awaitingApproval = 0;
 let healed = 0;
 let checkFailures = 0;
-let thesisRetried = 0;
-let thesisRemoved = 0;
 
 function openTeammatesOf(leadId: string) {
   return {
@@ -140,17 +142,21 @@ async function reopenForResend(
     prisma.submission.updateMany({ where: openTeammatesOf(submissionId), data }),
   ]);
   healed++;
-  console.log(`ari sync: ${submissionId} "${title}" ${phase} in Ari, reopened for resend`);
+  console.log(`review sync: ${submissionId} "${title}" ${phase} in Ari, reopened for resend`);
 }
 for (const submission of open) {
   checked++;
-  if (checked % 10 === 1) console.log(`ari sync: checking ${checked}/${open.length}`);
+  if (checked % 10 === 1) console.log(`review sync: checking ${checked}/${open.length}`);
   try {
+    const holder = platformHolding(submission);
+    const client = holder ? clientForPlatform(holder) : null;
+    if (!holder || !client) {
+      console.log(
+        `review sync: ${submission.id} is held by ${holder ? platformLabel(holder) : "no platform"}, which is switched off here; skipped`,
+      );
+      continue;
+    }
     const status = await client.ships.status({ external_id: submission.id });
-
-    const thesisAction = await syncThesisForPhase(submission, status.phase);
-    if (thesisAction === "removed") thesisRemoved++;
-    if (thesisAction === "retried") thesisRetried++;
 
     if (shouldMarkFraudReview(status.phase, submission.status, submission.creditsAwarded)) {
       const marked = await markFraudReviewFromAri(submission.id);
@@ -158,7 +164,7 @@ for (const submission of open) {
         fraudMarked += marked.length;
         for (const submissionId of marked) await notifyMakerOfFraudReview(submissionId);
         console.log(
-          `ari sync: ${submission.id} "${submission.title}" held in Ari fraud review, marked ${marked.length}`,
+          `review sync: ${submission.id} "${submission.title}" held in Ari fraud review, marked ${marked.length}`,
         );
       }
       continue;
@@ -226,16 +232,16 @@ for (const submission of open) {
         if (stillOpen) decided++;
         else {
           console.log(
-            `ari sync: ${submission.id} no longer pending. Webhook already handled it, leaving it alone`,
+            `review sync: ${submission.id} no longer pending. Webhook already handled it, leaving it alone`,
           );
           continue;
         }
         if (changed) {
           updated++;
-          console.log(`ari sync: ${submission.id} ${submission.ariPhase} -> ${status.phase}`);
+          console.log(`review sync: ${submission.id} ${submission.ariPhase} -> ${status.phase}`);
         }
         console.log(
-          `ari sync: ${submission.id} "${submission.title}" rejected by Ari (no webhook arrived)`,
+          `review sync: ${submission.id} "${submission.title}" rejected by Ari (no webhook arrived)`,
         );
         continue;
       }
@@ -245,7 +251,7 @@ for (const submission of open) {
     await prisma.submission.update({ where: { id: submission.id }, data });
     if (changed) {
       updated++;
-      console.log(`ari sync: ${submission.id} ${submission.ariPhase} -> ${status.phase}`);
+      console.log(`review sync: ${submission.id} ${submission.ariPhase} -> ${status.phase}`);
     }
   } catch (error) {
     const code =
@@ -260,32 +266,27 @@ for (const submission of open) {
       continue;
     }
     console.error(
-      `ari sync: ${submission.id} failed:`,
+      `review sync: ${submission.id} failed:`,
       error instanceof Error ? error.message : error,
     );
     checkFailures++;
   }
 }
 
-thesisRemoved += await removeSettledFromThesis(batch);
-
 if (awaitingApproval > 0) {
   console.warn(
-    `ari sync: ${awaitingApproval} ship(s) approved in Ari but not settled here. ` +
+    `review sync: ${awaitingApproval} ship(s) approved in Ari but not settled here. ` +
       `Check the webhook endpoint is publicly reachable: it carries the credit award.`,
   );
 }
-if (isThesisEnabled()) {
-  console.log(`ari sync: thesis retried ${thesisRetried}, removed ${thesisRemoved}`);
-}
 console.log(
-  `ari sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}, marked rejected ${decided}, marked fraud review ${fraudMarked}, reopened ${healed}, failed ${resendFailures + checkFailures}`,
+  `review sync: resent ${resent}/${unsent.length}, checked ${open.length}, updated ${updated}, marked rejected ${decided}, marked fraud review ${fraudMarked}, reopened ${healed}, failed ${resendFailures + checkFailures}`,
 );
 
 const failures = resendFailures + checkFailures;
 if (failures > 0) {
   console.error(
-    `ari sync: ${failures} item(s) failed this run; exiting non-zero. Per-item reasons are above.`,
+    `review sync: ${failures} item(s) failed this run; exiting non-zero. Per-item reasons are above.`,
   );
   process.exitCode = 1;
 }

@@ -30,8 +30,11 @@ mock.module("@/lib/prisma", () => ({
       callback(tx),
   },
 }));
-mock.module("@/lib/ari", () => ({
-  getAriClient: () => ({ ships: { status: async () => liveStatus } }),
+mock.module("@/lib/review-platform", () => ({
+  clientForPlatform: () => ({ ships: { status: async () => liveStatus } }),
+  platformHolding: () => "ari",
+  platformForNewShip: () => "ari",
+  platformLabel: () => "Ari",
 }));
 mock.module("@/lib/services/credits.service", () => ({ addCredits }));
 mock.module("@/lib/audit", () => ({ auditLog }));

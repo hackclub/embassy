@@ -15,7 +15,8 @@ import {
   RATE_LIMITS,
   type RateLimitConfig,
 } from "@/lib/rate-limit";
-import { sendSubmissionToAri, withdrawSubmissionFromAri } from "@/lib/ari";
+import { sendSubmissionToReview, withdrawSubmissionFromReview } from "@/lib/review";
+import { markProjectPermanentlyRejected } from "@/lib/permanent-rejection";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
 import { awaitingReviewStatuses } from "@/lib/submission-status";
 import {
@@ -101,8 +102,8 @@ export async function flagProjectAction(
   const failures: string[] = [];
   for (const submission of forwarded) {
     try {
-      const { withdrawSubmissionFromAri } = await import("@/lib/ari");
-      await withdrawSubmissionFromAri(submission.id);
+      const { withdrawSubmissionFromReview } = await import("@/lib/review");
+      await withdrawSubmissionFromReview(submission.id);
       withdrawn += 1;
     } catch {
       failures.push(submission.id);
@@ -185,7 +186,7 @@ export async function unflagProjectAction(
     select: { id: true },
   });
   if (pending) {
-    const sent = await sendSubmissionToAri(pending.id);
+    const sent = await sendSubmissionToReview(pending.id);
     released = sent.ok
       ? sent.journalReview
         ? " It is back in the journal review queue."
@@ -218,7 +219,7 @@ export async function retryAriSendAction(
   });
   if (!submission) return { error: "That submission no longer exists." };
 
-  const sent = await sendSubmissionToAri(submission.id);
+  const sent = await sendSubmissionToReview(submission.id);
 
   await auditLog({
     entityType: "Submission",
@@ -741,7 +742,7 @@ export async function revertSubmissionToAriAction(
     };
   }
 
-  const sent = await sendSubmissionToAri(existing.id);
+  const sent = await sendSubmissionToReview(existing.id);
 
   // a wrongly-created record for this approval, if any, is removed on request
   const withRecord = reverted.filter((row) => row.unifiedAirtableRecordId);
@@ -895,13 +896,13 @@ export async function sendProjectAsTeamAction(
   for (const row of teammates) {
     if (!row.ariSubmissionId) continue;
     try {
-      await withdrawSubmissionFromAri(row.id);
+      await withdrawSubmissionFromReview(row.id);
     } catch {
       withdrawFailures.push(row.id);
     }
   }
 
-  const sent = await sendSubmissionToAri(lead.id);
+  const sent = await sendSubmissionToReview(lead.id);
 
   await auditLog({
     entityType: "Project",
@@ -1168,13 +1169,7 @@ export async function permanentlyRejectProjectAction(
   });
   const rejectedAt = new Date();
   await prisma.$transaction([
-    prisma.project.update({
-      where: { id: project.id },
-      data: {
-        permanentlyRejectedAt: rejectedAt,
-        permanentlyRejectedReason: parsed.data.reason,
-      },
-    }),
+    markProjectPermanentlyRejected(prisma, project.id, parsed.data.reason, rejectedAt),
     ...waiting.map((submission) =>
       prisma.submission.update({
         where: { id: submission.id },
@@ -1194,7 +1189,7 @@ export async function permanentlyRejectProjectAction(
   for (const submission of waiting) {
     if (!submission.ariSubmissionId) continue;
     try {
-      await withdrawSubmissionFromAri(submission.id);
+      await withdrawSubmissionFromReview(submission.id);
     } catch {
       withdrawFailures.push(submission.id);
     }

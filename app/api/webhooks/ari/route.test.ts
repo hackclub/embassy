@@ -6,21 +6,25 @@ import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
 import { reviewerJustification } from "@/lib/ari-review-fields";
 
 const ROUTE_DIR = join(import.meta.dir);
-const source = readFileSync(join(ROUTE_DIR, "route.ts"), "utf8");
+const MODULE_DIR = join(ROUTE_DIR, "..", "..", "..", "..", "lib", "review-webhook");
+const source = ["shared", "apply", "approved", "stage", "v2", "deliver"]
+  .map((name) => readFileSync(join(MODULE_DIR, `${name}.ts`), "utf8"))
+  .join("\n");
 
 function routeFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...routeFiles(full));
-    else if (entry.endsWith(".ts") && !entry.endsWith(".test.ts")) out.push(full);
+    else if (entry.endsWith(".ts") && !entry.endsWith(".test.ts"))
+      out.push(full);
   }
   return out;
 }
 
 describe("ari webhook hygiene", () => {
   it("writes no diagnostic to the console", () => {
-    for (const file of routeFiles(ROUTE_DIR)) {
+    for (const file of [...routeFiles(ROUTE_DIR), ...routeFiles(MODULE_DIR)]) {
       const hits = readFileSync(file, "utf8")
         .split("\n")
         .filter((line) => /console\.(warn|error|log|info|debug)\(/.test(line));
@@ -29,17 +33,33 @@ describe("ari webhook hygiene", () => {
   });
 
   it("holds no source comment", () => {
-    const hits = source.split("\n").filter((line) => /(^|[^:"'`])\/\//.test(line));
+    const hits = source
+      .split("\n")
+      .filter((line) => /(^|[^:"'`])\/\//.test(line));
     expect(hits).toEqual([]);
   });
 
   it("writes only phases the ari sdk declares", () => {
     const declared = readFileSync(
-      join(import.meta.dir, "..", "..", "..", "..", "node_modules", "@hackclub", "ari", "dist", "types.d.ts"),
+      join(
+        import.meta.dir,
+        "..",
+        "..",
+        "..",
+        "..",
+        "node_modules",
+        "@hackclub",
+        "ari",
+        "dist",
+        "types.d.ts",
+      ),
       "utf8",
     );
-    const union = declared.match(/export type AriShipPhase =([^;]+);/)?.[1] ?? "";
-    const phases = new Set([...union.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]));
+    const union =
+      declared.match(/export type AriShipPhase =([^;]+);/)?.[1] ?? "";
+    const phases = new Set(
+      [...union.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]),
+    );
     expect(phases.size).toBeGreaterThan(0);
 
     const written = new Set(
@@ -54,10 +74,11 @@ describe("ari webhook hygiene", () => {
       source.indexOf("function resetPhase"),
       source.indexOf("async function handleEvent"),
     );
-    expect([...mapping.matchAll(/return \{ phase: "([a-z_]+)"/g)].map((match) => match[1])).toEqual([
-      "reverted",
-      "review",
-    ]);
+    expect(
+      [...mapping.matchAll(/return \{ phase: "([a-z_]+)"/g)].map(
+        (match) => match[1],
+      ),
+    ).toEqual(["reverted", "review"]);
     expect(mapping).toContain('"review.requeued"');
     expect(ARI_PENDING_PHASES.has("review")).toBe(true);
     expect(ARI_PENDING_PHASES.has("requeued")).toBe(false);
@@ -127,12 +148,14 @@ describe("reviewerJustification", () => {
     const stored = reviewerJustification(
       review({
         technical_features: "Raytracer from scratch in C++ with a BVH.",
-        hackatime_projects: "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+        hackatime_projects:
+          "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
       }),
     );
     expect(stored).toEqual({
       ariTechnicalFeatures: "Raytracer from scratch in C++ with a BVH.",
-      ariHackatimeProjects: "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
+      ariHackatimeProjects:
+        "demo 7/20/2026-7/22/2026, demo-2 7/21/2026-7/23/2026",
     });
   });
 
@@ -184,21 +207,46 @@ describe("reviewerJustification", () => {
 });
 
 describe("the zine bonus on approval", () => {
-  const branch = source.slice(source.indexOf('case "review.approved"'), source.indexOf('case "review.changes"'));
-  const settleSource = readFileSync(join(ROUTE_DIR, "..", "..", "..", "..", "lib", "services", "settleApproved.service.ts"), "utf8");
+  const branch = readFileSync(join(MODULE_DIR, "approved.ts"), "utf8").replace(
+    /\s+/g,
+    " ",
+  );
+  const settleSource = readFileSync(
+    join(
+      ROUTE_DIR,
+      "..",
+      "..",
+      "..",
+      "..",
+      "lib",
+      "services",
+      "settleApproved.service.ts",
+    ),
+    "utf8",
+  );
 
   it("pays the zine rate only when the reviewer ticked valid_zine and payouts are on", () => {
-    expect(branch).toContain("reviewMarksValidZine(event.review.fields) && (await getZineBonusEnabled(tx))");
-    expect(branch).toContain("creditsForHours(creditedHours, { hasZine: zineBonus })");
+    expect(branch).toContain(
+      "reviewMarksValidZine(event.review.fields) && (await getZineBonusEnabled(tx))",
+    );
+    expect(branch).toContain(
+      "creditsForHours(creditedHours, { hasZine: zineBonus })",
+    );
   });
 
   it("snapshots the rate on the same update that records the credits", () => {
-    expect(branch).toContain("creditsAwarded: credits, zineBonus: zineBonus && credits > 0");
+    expect(branch).toContain(
+      "creditsAwarded: credits, zineBonus: zineBonus && credits > 0, reviewedById: null",
+    );
   });
 
   it("keeps the settle script on the same rule", () => {
-    expect(settleSource).toContain("const zineBonus = validZine && (await getZineBonusEnabled(tx));");
-    expect(settleSource).toContain("creditsForHours(creditedHours, { hasZine: zineBonus })");
+    expect(settleSource).toContain(
+      "const zineBonus = validZine && (await getZineBonusEnabled(tx));",
+    );
+    expect(settleSource).toContain(
+      "creditsForHours(creditedHours, { hasZine: zineBonus })",
+    );
     expect(settleSource).toContain("zineBonus: zineBonus && credits > 0");
   });
 });

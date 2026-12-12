@@ -42,7 +42,6 @@ let audits: Row[] = [];
 let logs: Logged[] = [];
 let pushes: string[] = [];
 let consoleLines: string[] = [];
-let thesisWithdrawals: string[] = [];
 
 const realWarn = console.warn;
 const realError = console.error;
@@ -206,15 +205,6 @@ mock.module("@/lib/rate-limit", () => ({
   getRateLimitHeaders: () => ({}),
   createRateLimitResponse: () => new Response("slow down", { status: 429 }),
   RATE_LIMITS: { ariWebhook: { windowMs: 60000, maxRequests: 120, keyPrefix: "ari" } },
-}));
-mock.module("@/lib/ari", () => ({
-  isAriEnabled: () => true,
-  getAriClient: () => null,
-  sendSubmissionToAri: async () => ({ ok: false, error: "not configured" }),
-  withdrawSubmissionFromAri: async () => {},
-}));
-mock.module("@/lib/thesis", () => ({
-  withdrawSubmissionFromThesis: async (id: string) => { thesisWithdrawals.push(id); },
 }));
 mock.module("@/lib/unified", () => ({
   pushFinalSubmission: async (id: string) => { pushes.push(id); },
@@ -380,7 +370,6 @@ function reset(): void {
   logs = [];
   pushes = [];
   consoleLines = [];
-  thesisWithdrawals = [];
 }
 
 function auditActions(): string[] {
@@ -838,14 +827,6 @@ await check("hardware shipped without hackatime is paid the reviewer's hours wit
   assert.equal(lead!.ariApprovedHours, 6);
   assert.equal(lead!.reviewReason, "Lovely board");
   assert.equal(ledger.length, 1);
-});
-
-await check("an ari approval removes the ship from thesis, and other events do not", async () => {
-  seed();
-  await shipUpdated("thesis-updated");
-  assert.deepEqual(thesisWithdrawals, []);
-  await approved("thesis-approved", { approved_hours: 2 });
-  assert.deepEqual(thesisWithdrawals, ["s1"]);
 });
 
 if (failures.length) {

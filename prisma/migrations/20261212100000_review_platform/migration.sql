@@ -1,0 +1,2 @@
+ALTER TABLE "Submission" ADD COLUMN IF NOT EXISTS "reviewPlatform" TEXT;
+ALTER TABLE "Submission" ADD COLUMN IF NOT EXISTS "reviewSequence" INTEGER;

@@ -79,6 +79,7 @@ export interface ReviewDmContent {
   dashboardUrl?: string | null;
   approvedHours?: number | null;
   recordedHours?: number | null;
+  permanentlyRejected?: boolean;
 }
 
 export interface RevertDmContent {
@@ -114,6 +115,16 @@ export function buildReviewDm(input: ReviewDmContent): SlackMessage {
       },
     },
   ];
+
+  if (input.permanentlyRejected) {
+    blocks.push({
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: "*This project can't be shipped again.* The rejection is permanent, so it can't be reshipped.",
+      },
+    });
+  }
 
   if (input.dashboardUrl) {
     blocks.push({

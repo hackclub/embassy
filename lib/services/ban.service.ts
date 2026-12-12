@@ -163,10 +163,10 @@ export async function banUser(input: {
 
 async function withdrawFromAri(submissionIds: string[]): Promise<void> {
   if (submissionIds.length === 0) return;
-  const { withdrawSubmissionFromAri } = await import("@/lib/ari");
+  const { withdrawSubmissionFromReview } = await import("@/lib/review");
   for (const submissionId of submissionIds) {
     try {
-      await withdrawSubmissionFromAri(submissionId);
+      await withdrawSubmissionFromReview(submissionId);
     } catch (err) {
       logger.warn(
         { submissionId, err: err instanceof Error ? err.message : String(err) },

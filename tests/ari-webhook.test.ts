@@ -23,3 +23,7 @@ async function run(fixture: string, done: string): Promise<{ code: number; stder
 test("the ari webhook records only the deliveries it applied, and says so when it cannot", async () => {
   await run("ari-webhook-delivery.ts", "Ari webhook delivery checks passed");
 });
+
+test("the thesis webhook applies every contract fixture and ignores what it should", async () => {
+  await run("thesis-webhook-delivery.ts", "Thesis webhook delivery checks passed");
+});

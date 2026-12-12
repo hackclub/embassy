@@ -18,7 +18,7 @@ mock.module("@/lib/double-dip", () => ({
   ...realDoubleDip,
   findDoubleDip: async () => [],
 }));
-const sendSubmissionToAri = mock<
+const sendSubmissionToReview = mock<
   (id: string) => Promise<{ ok: boolean; error?: string; ariId?: string }>
 >(async () => ({ ok: false, error: "unavailable" }));
 const reverseSubmissionCredits = mock(async () => undefined);
@@ -38,12 +38,12 @@ mock.module("@/lib/unified", () => ({
   removeFromUnified,
   PENDING_UNIFIED_WHERE: {},
 }));
-const withdrawSubmissionFromAri = mock<(id: string) => Promise<void>>(
+const withdrawSubmissionFromReview = mock<(id: string) => Promise<void>>(
   async () => undefined,
 );
-mock.module("@/lib/ari", () => ({
-  sendSubmissionToAri,
-  withdrawSubmissionFromAri,
+mock.module("@/lib/review", () => ({
+  sendSubmissionToReview,
+  withdrawSubmissionFromReview,
 }));
 const realAccounting = await import("@/lib/submission-accounting");
 mock.module("@/lib/submission-accounting", () => ({
@@ -262,10 +262,10 @@ describe("revertSubmissionToAriAction", () => {
     submissionFindUnique.mockClear();
     submissionUpdate.mockClear();
     transaction.mockClear();
-    sendSubmissionToAri.mockClear();
+    sendSubmissionToReview.mockClear();
     reverseSubmissionCredits.mockClear();
     removeFromUnified.mockClear();
-    sendSubmissionToAri.mockImplementation(async () => ({
+    sendSubmissionToReview.mockImplementation(async () => ({
       ok: false,
       error: "unavailable",
     }));
@@ -276,7 +276,7 @@ describe("revertSubmissionToAriAction", () => {
   });
 
   it("reverts an approved submission to SUBMITTED and reverses credits", async () => {
-    sendSubmissionToAri.mockImplementation(async () => ({
+    sendSubmissionToReview.mockImplementation(async () => ({
       ok: true,
       ariId: "ari-9",
     }));
@@ -296,11 +296,11 @@ describe("revertSubmissionToAriAction", () => {
     expect(update.data.creditsAwarded).toBeNull();
     expect(update.data.ariSubmissionId).toBeNull();
     expect(reverseSubmissionCredits).toHaveBeenCalled();
-    expect(sendSubmissionToAri).toHaveBeenCalledWith("s1");
+    expect(sendSubmissionToReview).toHaveBeenCalledWith("s1");
   });
 
   it("skips the credit reversal when the admin already handled credits", async () => {
-    sendSubmissionToAri.mockImplementation(async () => ({
+    sendSubmissionToReview.mockImplementation(async () => ({
       ok: true,
       ariId: "ari-9",
     }));
@@ -313,7 +313,7 @@ describe("revertSubmissionToAriAction", () => {
   });
 
   it("removes the Unified record when asked and one exists", async () => {
-    sendSubmissionToAri.mockImplementation(async () => ({
+    sendSubmissionToReview.mockImplementation(async () => ({
       ok: true,
       ariId: "ari-9",
     }));
@@ -330,7 +330,7 @@ describe("revertSubmissionToAriAction", () => {
   });
 
   it("leaves the Unified record alone when not asked to remove it", async () => {
-    sendSubmissionToAri.mockImplementation(async () => ({
+    sendSubmissionToReview.mockImplementation(async () => ({
       ok: true,
       ariId: "ari-9",
     }));
@@ -352,7 +352,7 @@ describe("revertSubmissionToAriAction", () => {
   });
 
   it("sends the approved teammates on the same ship back with it", async () => {
-    sendSubmissionToAri.mockImplementation(async () => ({
+    sendSubmissionToReview.mockImplementation(async () => ({
       ok: true,
       ariId: "ari-9",
     }));
@@ -390,7 +390,7 @@ describe("revertSubmissionToAriAction", () => {
     expect(result!.ok).toMatch(/1 teammate submission on the same ship/);
     expect(submissionUpdate).toHaveBeenCalledTimes(2);
     expect(reverseSubmissionCredits).toHaveBeenCalledTimes(2);
-    expect(sendSubmissionToAri).toHaveBeenCalledTimes(1);
+    expect(sendSubmissionToReview).toHaveBeenCalledTimes(1);
     expect(audit.mock.calls.map((call) => (call[0] as { entityId: string }).entityId)).toEqual([
       "s1",
       "s2",
@@ -522,10 +522,10 @@ describe("sendProjectAsTeamAction", () => {
   beforeEach(() => {
     submissionUpdate.mockClear();
     submissionUpdateMany.mockClear();
-    sendSubmissionToAri.mockClear();
-    withdrawSubmissionFromAri.mockClear();
+    sendSubmissionToReview.mockClear();
+    withdrawSubmissionFromReview.mockClear();
     audit.mockClear();
-    sendSubmissionToAri.mockImplementation(async () => ({
+    sendSubmissionToReview.mockImplementation(async () => ({
       ok: true,
       ariId: "ari-9",
     }));
@@ -545,8 +545,8 @@ describe("sendProjectAsTeamAction", () => {
     expect(linked.where.id.in).toEqual(["s2"]);
     expect(linked.data.teamLeadSubmissionId).toBe("s1");
     expect(linked.data.ariSubmissionId).toBeNull();
-    expect(withdrawSubmissionFromAri.mock.calls.map((call) => call[0])).toEqual(["s2"]);
-    expect(sendSubmissionToAri.mock.calls.map((call) => call[0])).toEqual(["s1"]);
+    expect(withdrawSubmissionFromReview.mock.calls.map((call) => call[0])).toEqual(["s2"]);
+    expect(sendSubmissionToReview.mock.calls.map((call) => call[0])).toEqual(["s1"]);
   });
 
   it("refuses when fewer than two submissions are awaiting review", async () => {
@@ -557,12 +557,12 @@ describe("sendProjectAsTeamAction", () => {
     );
     expect(result!.error).toMatch(/at least two members/);
     expect(submissionUpdateMany).not.toHaveBeenCalled();
-    expect(sendSubmissionToAri).not.toHaveBeenCalled();
+    expect(sendSubmissionToReview).not.toHaveBeenCalled();
   });
 
   it("reports an earlier review that Ari would not release", async () => {
     submissionFindMany.mockImplementationOnce(async () => separateShips);
-    withdrawSubmissionFromAri.mockImplementationOnce(async () => {
+    withdrawSubmissionFromReview.mockImplementationOnce(async () => {
       throw new Error("ari down");
     });
     const result = await actions.sendProjectAsTeamAction(
@@ -570,7 +570,7 @@ describe("sendProjectAsTeamAction", () => {
       form({ projectId: "p1" }),
     );
     expect(result!.error).toMatch(/could not be withdrawn/);
-    expect(sendSubmissionToAri).toHaveBeenCalledTimes(1);
+    expect(sendSubmissionToReview).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -649,8 +649,8 @@ describe("permanent rejection", () => {
     projectUpdate.mockClear();
     submissionUpdate.mockClear();
     submissionFindMany.mockImplementation(async () => []);
-    withdrawSubmissionFromAri.mockClear();
-    withdrawSubmissionFromAri.mockImplementation(async () => undefined);
+    withdrawSubmissionFromReview.mockClear();
+    withdrawSubmissionFromReview.mockImplementation(async () => undefined);
     audit.mockClear();
   });
 
@@ -688,7 +688,7 @@ describe("permanent rejection", () => {
       { where: { id: "s2" }, data: { status: "REJECTED", reviewedById: "admin-1" } },
       { where: { id: "s3" }, data: { status: "REJECTED" } },
     ]);
-    expect(withdrawSubmissionFromAri.mock.calls).toEqual([["s2"]]);
+    expect(withdrawSubmissionFromReview.mock.calls).toEqual([["s2"]]);
     expect(audit.mock.calls[0]?.[0]).toMatchObject({
       action: "PROJECT_PERMANENTLY_REJECTED",
     });
@@ -698,7 +698,7 @@ describe("permanent rejection", () => {
     submissionFindMany.mockImplementation(async () => [
       { id: "s2", status: "SUBMITTED", ariSubmissionId: "ari-2" },
     ]);
-    withdrawSubmissionFromAri.mockImplementation(async () => {
+    withdrawSubmissionFromReview.mockImplementation(async () => {
       throw new Error("ari down");
     });
     const result = await reject("No new work since the last ship.");

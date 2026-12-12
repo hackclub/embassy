@@ -8,6 +8,7 @@ const authMarkers = [
   "getCurrentUser",
   "getActiveUser",
   "createHandler",
+  "createReviewWebhookHandler",
   "getServerSession",
   "timingSafeEqual",
   "authenticateMcpRequest",
