@@ -151,12 +151,17 @@ export async function spendCredits(
   return user.creditsBalance;
 }
 
-export async function adjustCredits(
+export interface CreditAdjustment {
+  balance: number;
+  transactionId: string;
+}
+
+export async function adjustCreditsWithEntry(
   userId: string,
   amount: number,
   description?: string,
   tx?: Prisma.TransactionClient
-): Promise<number> {
+): Promise<CreditAdjustment> {
   if (!Number.isInteger(amount) || amount === 0) {
     throw new Error("amount must be a non-zero integer");
   }
@@ -167,17 +172,28 @@ export async function adjustCredits(
       data: { creditsBalance: { increment: amount } },
       select: { creditsBalance: true },
     });
-    await t.creditTransaction.create({
+    const entry = await t.creditTransaction.create({
       data: {
         userId,
         amount,
         type: "ADJUSTED",
         description: description ?? null,
       },
+      select: { id: true },
     });
-    return user.creditsBalance;
+    return { balance: user.creditsBalance, transactionId: entry.id };
   };
   return tx ? run(tx) : prisma.$transaction(run);
+}
+
+export async function adjustCredits(
+  userId: string,
+  amount: number,
+  description?: string,
+  tx?: Prisma.TransactionClient
+): Promise<number> {
+  const adjustment = await adjustCreditsWithEntry(userId, amount, description, tx);
+  return adjustment.balance;
 }
 
 export async function getTransactionHistory(

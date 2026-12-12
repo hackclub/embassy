@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { BanError, banUser, unbanUser } from "@/lib/services/ban.service";
+import { adminServiceActor } from "@/lib/services/serviceActor";
 import type { AdminFormState } from "./admin";
 
 const banSchema = z.object({
@@ -46,7 +47,7 @@ export async function banUserAction(
       return { error: parsed.error.issues[0]?.message ?? "Invalid details." };
     }
     const summary = await banUser({
-      actor,
+      actor: adminServiceActor(actor.id),
       targetId: parsed.data.userId,
       reason: parsed.data.reason,
     });
@@ -67,7 +68,7 @@ export async function unbanUserAction(
     const actor = await requireSuperadmin();
     const userId = z.string().min(1).safeParse(formData.get("userId"));
     if (!userId.success) return { error: "Invalid user." };
-    await unbanUser({ actor, targetId: userId.data });
+    await unbanUser({ actor: adminServiceActor(actor.id), targetId: userId.data });
     revalidatePath("/admin/users");
     revalidatePath(`/admin/users/${userId.data}`);
     return { ok: "Ban lifted. Credits, orders and project flags were not restored." };

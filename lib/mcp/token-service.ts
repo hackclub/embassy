@@ -85,12 +85,45 @@ export async function createMcpToken(
   return { id: record.id, name, token: generated.token, scopes, expiresAt };
 }
 
+export type McpTokenErrorKind = "notFound" | "conflict";
+
+export class McpTokenError extends Error {
+  constructor(
+    message: string,
+    readonly kind: McpTokenErrorKind,
+  ) {
+    super(message);
+  }
+}
+
+export interface McpTokenRevoker {
+  userId: string | null;
+  auditActor: string;
+  actorType: "ADMIN" | "API";
+  canRevokeAny: boolean;
+  auditExtra?: Record<string, unknown>;
+}
+
 export async function revokeMcpToken(
   actor: McpTokenActor,
   tokenId: string,
 ): Promise<void> {
   assertAdmin(actor);
+  await revokeMcpTokenAs(
+    {
+      userId: actor.id,
+      auditActor: actor.id,
+      actorType: "ADMIN",
+      canRevokeAny: hasRole(actor.role, "SUPERADMIN"),
+    },
+    tokenId,
+  );
+}
 
+export async function revokeMcpTokenAs(
+  actor: McpTokenRevoker,
+  tokenId: string,
+): Promise<void> {
   const record = await prisma.mcpToken.findUnique({
     where: { id: tokenId },
     select: {
@@ -101,11 +134,13 @@ export async function revokeMcpToken(
       oauthClientId: true,
     },
   });
-  if (!record) throw new Error("That token no longer exists.");
-  if (record.userId !== actor.id && !hasRole(actor.role, "SUPERADMIN")) {
-    throw new Error("You can only revoke your own tokens.");
+  if (!record) throw new McpTokenError("That token no longer exists.", "notFound");
+  if (record.userId !== actor.userId && !actor.canRevokeAny) {
+    throw new McpTokenError("You can only revoke your own tokens.", "notFound");
   }
-  if (record.revokedAt) throw new Error("That token is already revoked.");
+  if (record.revokedAt) {
+    throw new McpTokenError("That token is already revoked.", "conflict");
+  }
 
   await prisma.mcpToken.update({
     where: { id: tokenId },
@@ -120,13 +155,14 @@ export async function revokeMcpToken(
     entityType: "McpToken",
     entityId: tokenId,
     action: "MCP_TOKEN_REVOKED",
-    actor: actor.id,
-    actorType: "ADMIN",
+    actor: actor.auditActor,
+    actorType: actor.actorType,
     beforeValue: {
       name: record.name,
       userId: record.userId,
       oauthClientId: record.oauthClientId,
     },
+    ...(actor.auditExtra ? { afterValue: actor.auditExtra } : {}),
     description: `Revoked MCP token "${record.name}"`,
   });
 }
