@@ -36,7 +36,8 @@
 					"program": 0
 				},
 				"ai_seconds": 0,
-				"ai_over_third_justified": false
+				"ai_over_third_justified": false,
+				"challenge_seconds": 3600
 			},
 			"justification": {
 				"hackatime": {

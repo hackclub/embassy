@@ -15,7 +15,7 @@ request cannot be replayed or pointed at another route.
 | `x-thesis-nonce` | 16 to 64 characters of `[A-Za-z0-9_-]` (Thesis sends 22: base64url of 16 random bytes) |
 | `x-thesis-actor` | lower-cased email of the signed-in Thesis person the call is made for, or `system` for scheduled jobs (budget sync, stats) |
 | `x-thesis-actor-slack-id` | the actor's Slack id when Thesis knows it (from Hack Club Auth), else empty. Programs keyed on Slack ids (TTY) use it for attribution and self-action guards |
-| `x-thesis-role` | `superadmin`, `admin`, `reviewer` or `system` |
+| `x-thesis-role` | `superadmin`, `admin`, `reviewer` or `system`. This is the authorization claim: programs grant access from it alone (`admin-api-v1.md`, Authorization) |
 | `x-thesis-pii` | `1` when the response may carry personal data, else `0`. Thesis sends `1` only for `superadmin` |
 | `idempotency-key` | required on every POST, PUT, PATCH and DELETE; absent (empty in the message) on GET |
 | `x-thesis-signature` | `v1=` followed by 64 lower-case hex characters |
@@ -46,7 +46,8 @@ Canonical query: split the raw query on `&`, drop empty parts, percent-decode ea
 (`+` is a literal plus, not a space), re-encode both with RFC 3986 unreserved characters left
 bare (`A-Z a-z 0-9 - . _ ~`) and everything else as upper-case `%XX` of the UTF-8 bytes, sort by
 name then value (byte order), join as `name=value` with `&`. A parameter with no `=` is
-`name=`. No query is the empty string.
+`name=`. No query is the empty string. A name or value with a malformed percent escape (`%ZZ`)
+is kept as sent and then re-encoded, so `z=%ZZ` becomes `z=%25ZZ`.
 
 Signature: `v1=` + hex(HMAC-SHA256(secret, message)). Compare in constant time.
 

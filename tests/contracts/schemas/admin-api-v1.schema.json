@@ -32,6 +32,22 @@
 			},
 			"additionalProperties": false
 		},
+		"revertShortfall": {
+			"description": "what the available balance lacks to take back the credits of the latest approved submission if it were reverted; null when nothing is short or nothing can be reverted",
+			"anyOf": [{ "type": "null" }, { "$ref": "#/$defs/currencyAmount" }]
+		},
+		"projectDetail": {
+			"type": "object",
+			"required": ["project"],
+			"properties": {
+				"project": {
+					"type": "object",
+					"required": ["id", "title", "owner", "status", "ship_id", "permanently_rejected"],
+					"properties": { "id": { "$ref": "#/$defs/id" }, "title": { "type": "string" }, "owner": { "$ref": "#/$defs/person" }, "status": { "type": "string" }, "ship_id": { "type": ["string", "null"] }, "permanently_rejected": { "type": "boolean" }, "revert_shortfall": { "$ref": "#/$defs/revertShortfall" } }
+				}
+			},
+			"additionalProperties": false
+		},
 		"pii": {
 			"type": "object",
 			"properties": {
@@ -165,7 +181,8 @@
 				"projects": { "type": "array" },
 				"orders": { "type": "array" },
 				"referrals": { "anyOf": [{ "type": "null" }, { "type": "object" }] },
-				"activity": { "type": "array" }
+				"activity": { "type": "array" },
+				"revert_shortfall": { "$ref": "#/$defs/revertShortfall" }
 			},
 			"additionalProperties": false
 		},

@@ -180,6 +180,17 @@ export function validate(schemaName, value) {
 	return collect(value, target.schema, target.rootSchema, "$");
 }
 
+export function validateLines(schemaName, text) {
+	return text.split('\n').flatMap((line, index) => {
+		if (line.trim() === '') return [];
+		try {
+			return validate(schemaName, JSON.parse(line)).map((error) => `line ${index + 1} ${error}`);
+		} catch {
+			return [`line ${index + 1}: invalid json`];
+		}
+	});
+}
+
 function fixtureFiles() {
 	const base = join(root, 'fixtures');
 	return readdirSync(base, { recursive: true })
@@ -221,8 +232,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 	else if (mode === '--vectors') failed = runVectors();
 	else if (mode === '--all' || mode === undefined) failed = runFixtures() + runVectors();
 	else {
-		const value = JSON.parse(readFileSync(file === '-' || !file ? 0 : file, 'utf8'));
-		const errors = validate(mode, value);
+		const text = readFileSync(file === '-' || !file ? 0 : file, 'utf8');
+		const errors = file?.endsWith('.ndjson') ? validateLines(mode, text) : validate(mode, JSON.parse(text));
 		if (errors.length) console.error(errors.join('\n'));
 		failed = errors.length;
 	}

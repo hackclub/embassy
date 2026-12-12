@@ -1,0 +1,27 @@
+{
+	"schema": "admin-api-v1#/$defs/projectDetail",
+	"description": "GET /projects/:id for an approved TTY project whose maker already spent most of the shells; reverting would leave them 4.50 short",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/projects/p_77"
+	},
+	"body": {
+		"project": {
+			"id": "p_77",
+			"title": "Orbit",
+			"owner": {
+				"id": "U0123ABCD",
+				"slack_id": "U0123ABCD",
+				"display_name": "ada",
+				"avatar_url": null
+			},
+			"status": "approved",
+			"ship_id": "TH-12",
+			"permanently_rejected": false,
+			"revert_shortfall": {
+				"amount": "4.50",
+				"unit": "shells"
+			}
+		}
+	}
+}

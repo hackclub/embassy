@@ -1,1 +1,1 @@
-Copied byte for byte from the Thesis repository, docs/contracts at commit b29d976. Refresh it from there; never edit it here.
+Copied byte for byte from the Thesis repository, docs/contracts at commit 2055929. Refresh it from there; never edit it here.

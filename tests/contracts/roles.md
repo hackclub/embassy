@@ -68,6 +68,22 @@ Target:
 | export with personal data (fulfilment, addresses) | yes | no | no |
 | review stages | all | all in workspace | granted stages |
 
+## Thesis is the source of truth
+
+Who is superadmin, admin or reviewer is decided in Thesis only. Programs authorize admin API
+calls from the claims Thesis signs (`signing.md`) and keep no second admin list that must also
+grant access (`admin-api-v1.md`, Authorization):
+
+- the workspace is bound by the signing key (one key per program and workspace);
+- `x-thesis-role` is the role: `superadmin` (also the superadmin flag), `admin`, `reviewer`
+  or `system`;
+- `x-thesis-actor` and `x-thesis-actor-slack-id` name the person for the program's audit log
+  and its self-action guards (nobody bans, refunds, adjusts or reviews themselves), never to grant
+  access.
+
+Adding or removing an admin or reviewer is done in Thesis and takes effect on the next call. A
+program's own role table only gates its own MCP server and pages not yet moved to Thesis.
+
 Programs enforce the personal-data rule themselves too: they only include personal fields when
 the signed request says `x-thesis-role: superadmin` and `x-thesis-pii: 1`, and only select them
 from their database in that case.

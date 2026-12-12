@@ -126,7 +126,8 @@
 						"approved_seconds": { "$ref": "#/$defs/seconds" },
 						"seconds_breakdown": { "$ref": "#/$defs/breakdown" },
 						"ai_seconds": { "$ref": "#/$defs/seconds" },
-						"ai_over_third_justified": { "type": "boolean" }
+						"ai_over_third_justified": { "type": "boolean" },
+						"challenge_seconds": { "$ref": "#/$defs/seconds" }
 					},
 					"additionalProperties": false
 				},

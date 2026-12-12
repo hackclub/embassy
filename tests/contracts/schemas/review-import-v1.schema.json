@@ -1,0 +1,64 @@
+{
+	"$id": "review-import-v1",
+	"description": "one line of the NDJSON body of POST /api/ingest/:programId/import (and the admin upload): one shipped version of one project, already decided",
+	"type": "object",
+	"required": ["external_id", "version", "submitted_at", "ship", "status"],
+	"properties": {
+		"external_id": { "type": "string", "minLength": 1 },
+		"version": { "type": "integer", "minimum": 1 },
+		"submitted_at": { "type": "string", "format": "date-time" },
+		"ship": { "$ref": "review-common.schema.json#/$defs/v1Ship" },
+		"status": { "$ref": "#/$defs/status" }
+	},
+	"additionalProperties": false,
+	"$defs": {
+		"status": {
+			"description": "the status v2 answer without the keys Thesis assigns (id, sequence, claim, payload_version)",
+			"type": "object",
+			"required": ["external_id", "version", "phase", "decision", "stage", "permanent", "updated_at", "review", "stages", "fraud"],
+			"properties": {
+				"external_id": { "type": "string", "minLength": 1 },
+				"version": { "type": "integer", "minimum": 1 },
+				"phase": { "$ref": "review-common.schema.json#/$defs/phase" },
+				"decision": { "enum": ["approved", "changes", "rejected", null] },
+				"stage": { "enum": ["t1", "fraud", "t2", "t3", "final", null] },
+				"permanent": { "type": "boolean" },
+				"updated_at": { "type": "string", "format": "date-time" },
+				"review": { "anyOf": [{ "type": "null" }, { "$ref": "review-common.schema.json#/$defs/v1Review" }] },
+				"stages": { "$ref": "review-common.schema.json#/$defs/stages" },
+				"fraud": { "anyOf": [{ "type": "null" }, { "$ref": "review-common.schema.json#/$defs/fraud" }] }
+			},
+			"additionalProperties": false,
+			"anyOf": [
+				{ "properties": { "decision": { "enum": ["approved", "changes", "rejected"] } } },
+				{ "properties": { "phase": { "enum": ["withdrawn", "reverted"] } } }
+			]
+		},
+		"answer": {
+			"description": "the answer to one import request",
+			"type": "object",
+			"required": ["imported", "skipped", "failed", "errors"],
+			"properties": {
+				"imported": { "type": "integer", "minimum": 0 },
+				"skipped": { "type": "integer", "minimum": 0 },
+				"failed": { "type": "integer", "minimum": 0 },
+				"errors": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": ["line", "error"],
+						"properties": {
+							"line": { "type": "integer", "minimum": 1 },
+							"external_id": { "type": ["string", "null"] },
+							"version": { "type": ["integer", "null"] },
+							"error": { "enum": ["invalid_json", "invalid_record", "not_final", "mismatch", "duplicate_line"] },
+							"field": { "type": ["string", "null"] }
+						},
+						"additionalProperties": false
+					}
+				}
+			},
+			"additionalProperties": false
+		}
+	}
+}

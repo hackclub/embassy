@@ -81,8 +81,8 @@ marks permanent) means this project may never ship again. Thesis refuses a later
 same `external_id` with `409 {error: "permanently_rejected", id}`. The program must also block the
 maker from reshipping that project in its own UI. `review.rejected` without the key, or with
 `permanent: false`, keeps today's meaning (the maker may fix and reship). Fraud rejections are
-`permanent: false` unless the T1/T2 reviewer chose otherwise; whether a fraud reject blocks the
-project is the program's own rule.
+always `permanent: false` (Robert's score decides them, not a Thesis reviewer); whether a fraud
+reject blocks the project is the program's own rule.
 
 ## Stage blocks
 
@@ -121,7 +121,8 @@ with Robert off (T1 approve goes straight to T2).
   "hours": {
     "tracked_seconds": int, "approved_seconds": int,
     "seconds_breakdown": { "hackatime": int, "journals": int, "lapse": int, "program": int },
-    "ai_seconds": int, "ai_over_third_justified": boolean },
+    "ai_seconds": int, "ai_over_third_justified": boolean,
+    "challenge_seconds": int (optional) },
   "justification": {
     "hackatime": { "user_id": "123" | null,
                    "projects": [ { "name": "...", "from": "YYYY-MM-DD" | null, "to": "YYYY-MM-DD" | null, "seconds": int | null } ] },
@@ -141,6 +142,8 @@ with Robert off (T1 approve goes straight to T2).
 `lapse_links`, `technical_features`, `deflation_reason`, `time_evidence`, `supporting_evidence`,
 `hours_reasoning`, `additional_justification`, `unified_db_record`), exactly what v1
 `review.justification` carries, so a program can push it to Unified unchanged.
+`challenge_seconds` is optional: the part of `approved_seconds` that counts toward a program
+challenge (TTY), never more than `approved_seconds`; absent when the program has no challenges.
 `deflation_reason` is required when `approved_seconds < tracked_seconds`. AI time above a third of
 `tracked_seconds` needs `ai_over_third_justified: true` and `ai_justification`.
 
@@ -178,6 +181,55 @@ Answers the five v1 keys (the 0.1.1 client still parses it) plus:
 lower can recover without a manual settle: read status, apply it, store the sequence. Without
 `v=2` the answer is exactly v1. `review` is present once a decision is final (approved, changes
 or rejected) and is the same object the final webhook carried.
+
+## History import
+
+A program moves its past reviews into Thesis once, so the queue, Insights and the maker's history
+start complete. One record per shipped version of a project, NDJSON (one JSON object per line,
+UTF-8, `\n` separated), each line valid against `schemas/review-import-v1.schema.json`:
+
+```
+{ "external_id": "...", "version": 1, "submitted_at": "...",
+  "ship": { ...the v1 ingest payload's ship object... },
+  "status": { ...the status v2 answer without id, sequence, claim and payload_version... } }
+```
+
+- `status.external_id` and `status.version` must equal the line's own, else `mismatch`.
+- Only finished versions: `status.decision` is `approved`, `changes` or `rejected`, or
+  `status.phase` is `withdrawn` or `reverted`. A ship still open in the program is not
+  imported (`not_final`); the program sends it through `POST /api/ingest/:programId` instead.
+- Legacy reviews map onto stage blocks as best they can: a one-step review becomes a `t2` block
+  (or `t1` for a rejection before hours were looked at), no `t3` block, `fraud: null` when
+  there was no fraud review. Reviewer `email` may be the empty string when the program only knows
+  a Slack id. Maker personal data stays out of `ship` (no `maker` block).
+- `status.permanent: true` marks the project permanently rejected in Thesis, as a live
+  permanent rejection does.
+
+Two ways in, same body, same answer:
+
+- `POST /api/ingest/:programId/import`, `content-type: application/x-ndjson`, signed with the
+  program's ingest secret like ship ingest but with `x-ari-timestamp` required (signature over
+  `ts.body`, 300 s). Accepted only while an admin of the program's workspace (or the superadmin)
+  has opened history import in Thesis (Settings, open for 24 hours); otherwise
+  `403 {error: "import_closed"}`. Review off: `404 unknown_program`.
+- `POST /api/programs/:slug/review/import` from a signed-in admin or superadmin (the web
+  upload). Reviewers get 403.
+
+At most 1000 lines and 10 MB per request; larger histories are sent in several requests.
+Idempotent on `(external_id, version)`: a version Thesis already holds, imported or live, is
+counted in `skipped` and left unchanged, so a failed import is simply resent. Each line stands
+alone: a bad line is reported and the rest are imported. A line repeating an earlier line's key in
+the same request is `duplicate_line`. The answer (`review-import-v1#/$defs/answer`):
+
+```
+{ "imported": 2, "skipped": 1, "failed": 1,
+  "errors": [ { "line": 4, "external_id": "...", "version": 1, "error": "not_final", "field": "status.decision" } ] }
+```
+
+`error` is one of `invalid_json`, `invalid_record` (with `field`), `not_final`, `mismatch`,
+`duplicate_line`. Imported versions send no webhooks, are never sent to Robert and run no side
+effects; in Thesis's event log they carry `data.imported = true`. `node validate.mjs
+review-import-v1 history.ndjson` checks a file line by line before sending it.
 
 ## Receiver rules (Embassy, TTY)
 

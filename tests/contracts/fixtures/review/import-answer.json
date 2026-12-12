@@ -1,0 +1,18 @@
+{
+	"schema": "review-import-v1#/$defs/answer",
+	"description": "answer to an import of 4 lines: 2 new, 1 already in Thesis, 1 still open in the program",
+	"body": {
+		"imported": 2,
+		"skipped": 1,
+		"failed": 1,
+		"errors": [
+			{
+				"line": 4,
+				"external_id": "tty-project-120",
+				"version": 1,
+				"error": "not_final",
+				"field": "status.decision"
+			}
+		]
+	}
+}

@@ -1,0 +1,85 @@
+{
+	"schema": "review-import-v1",
+	"description": "one NDJSON line: a legacy TTY ship rejected permanently at T1, no fraud review, no final review object",
+	"body": {
+		"external_id": "tty-project-91",
+		"version": 2,
+		"submitted_at": "2026-11-19T08:00:00Z",
+		"ship": {
+			"title": "Clicker",
+			"description": "A tiny synth in the browser.",
+			"track": "software",
+			"thumbnail_url": "https://cdn.example.com/thumb.png",
+			"authors": [
+				{
+					"email": "maker@example.com",
+					"name": "Maker Example"
+				}
+			],
+			"repo_url": "https://github.com/example/pocket-synth",
+			"demo_url": "https://example.github.io/pocket-synth",
+			"hackatime_projects": [
+				"pocket-synth"
+			]
+		},
+		"status": {
+			"external_id": "tty-project-91",
+			"version": 2,
+			"phase": "reviewed",
+			"decision": "rejected",
+			"stage": "final",
+			"permanent": true,
+			"updated_at": "2026-11-20T15:00:00Z",
+			"review": null,
+			"fraud": null,
+			"stages": [
+				{
+					"stage": "t1",
+					"decision": "rejected",
+					"permanent": true,
+					"reviewer": {
+						"email": "reviewer1@example.com",
+						"slack_id": "U0REVIEW1",
+						"name": "Reviewer 1"
+					},
+					"decided_at": "2026-12-12T12:00:00Z",
+					"checklist": [
+						{
+							"key": "repo_public",
+							"label": "Repository is public",
+							"result": "pass",
+							"note": "",
+							"waiver": null
+						},
+						{
+							"key": "demo_playable",
+							"label": "Demo is playable without building from source",
+							"result": "pass",
+							"note": "",
+							"waiver": null
+						},
+						{
+							"key": "readme",
+							"label": "README explains the project",
+							"result": "waived",
+							"note": "",
+							"waiver": {
+								"reason": "README is in the docs folder and is complete.",
+								"by": "reviewer1@example.com"
+							}
+						}
+					],
+					"findings_waived": [
+						{
+							"rule_id": "repo.no_readme",
+							"reason": "README is in the docs folder and is complete.",
+							"by": "reviewer1@example.com"
+						}
+					],
+					"note_to_maker": "This project was copied from a tutorial without changes.",
+					"internal_note": ""
+				}
+			]
+		}
+	}
+}

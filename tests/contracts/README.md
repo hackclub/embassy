@@ -6,22 +6,24 @@ the three repos.
 
 | File | What it fixes |
 | --- | --- |
-| `review-v2.md` | ship ingest, webhooks and status. v1 (Ari wire format) frozen; v2 adds stage events (`t1.decided`, `fraud.sent`, `fraud.scored`, `t2.decided`, `t3.decided`), claims, `ship.withdrawn`, permanent rejection, `payload_version`, per-ship `sequence`, full `status?v=2` |
+| `review-v2.md` | ship ingest, webhooks and status. v1 (Ari wire format) frozen; v2 adds stage events (`t1.decided`, `fraud.sent`, `fraud.scored`, `t2.decided`, `t3.decided`), claims, `ship.withdrawn`, permanent rejection, `payload_version`, per-ship `sequence`, full `status?v=2`, history import |
 | `admin-api-v1.md` | the program admin API each program exposes and Thesis calls: errors, pagination, idempotency, money, people and personal data, capabilities, the common modules and TTY's modules |
 | `admin-api-v1-embassy.md` | Embassy-only modules (journals, passports, organizers, raffle, home, messaging, operations, sessions) and Embassy's currency, ledger and ban rules |
 | `signing.md` | how Thesis signs admin API requests (HMAC-SHA256, timestamp, nonce, actor, role, personal-data flag, key ids for rotation) |
+| `schemas/review-import-v1.schema.json` | one NDJSON line of a history import and the import answer (`review-v2.md`, History import) |
 | `roles.md` | superadmin, admin, reviewer (T1/T2/T3) in Thesis, mapped onto workspaces, members and grants, with the migration |
 | `schemas/` | JSON Schemas for every shape the fixtures use |
 | `fixtures/review/` | v1 and v2 webhook bodies and status answers |
 | `fixtures/admin-api/` | admin API responses (capabilities for both programs, users with and without personal data, ledger, shop, orders, overview, errors) |
 | `fixtures/signing/admin-api-v1.json` | signing test vectors: request, expected message, expected signature |
-| `validate.mjs` | dependency-free validator and signer (Node 20+ or Bun) |
+| `validate.mjs`, `validate.d.ts` | dependency-free validator and signer (Node 20+ or Bun), with types; `validate.test.mjs` is its own test (`node --test`) |
 
 ## Using it in tests
 
 ```sh
 node docs/contracts/validate.mjs --all            # every fixture against its schema, every signing vector
 node docs/contracts/validate.mjs review-webhook-v2 body.json
+node docs/contracts/validate.mjs review-import-v1 history.ndjson   # every line
 node docs/contracts/validate.mjs 'admin-api-v1#/$defs/userDetail' - < body.json
 ```
 
@@ -33,10 +35,10 @@ expect(validate('review-webhook-v2', payload)).toEqual([]);
 ```
 
 Embassy and TTY copy `docs/contracts/` into their tests (keep the copy byte-identical; note the
-Thesis commit it came from in the copy's README). Thesis's Elixir tests read the JSON fixtures
-directly for decoding and payload tests, check the signer against
-`fixtures/signing/admin-api-v1.json`, and may shell out to `node validate.mjs <schema> <file>`
-to check bodies core produces.
+Thesis commit it came from in the copy's README). Thesis's Elixir tests use
+`Customs.Contracts` (`customs_core/test/support/contracts.ex`): `fixture/1` and
+`signing_vectors/0` read the JSON, and `validate(schema, map)` runs `validate.mjs` on a body core
+produces and returns the error list (`[]` when valid).
 
 Each fixture is `{ "schema": "<schema>[#/$defs/<shape>]", "description", "request"?, "body" }`.
 

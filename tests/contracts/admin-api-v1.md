@@ -95,10 +95,29 @@ Every mutation is attributed in the program's own audit log to the signed actor
 actor to its own user by Slack id, then by email. Where a column needs a real user (Embassy's
 `fulfilledById`, `reviewedById`) and the actor has no account, the program uses a dedicated
 service user and keeps the Thesis actor's email (hashed, as Embassy's audit log does) in the audit
-details. The program never trusts `x-thesis-role` to grant more than its own rules allow for
-that user; it only uses it to narrow (and to decide personal data). Programs keep their
-self-action guards (nobody bans, adjusts, refunds or reviews themselves): they match the actor's
-Slack id or email to their own user.
+details. Programs keep their self-action guards (nobody bans, adjusts, refunds or reviews
+themselves): they match the actor's Slack id or email to their own user.
+
+### Authorization
+
+Thesis is the single source of truth for who is superadmin, admin or reviewer (`roles.md`). A
+program authorizes an admin API call from the signed claims alone and keeps no second admin list
+that must also grant access:
+
+- The workspace is bound by the key: each program has one secret per Thesis workspace, so a
+  request that verifies under `x-thesis-key-id` comes from that program's workspace. There is
+  no separate workspace header.
+- `x-thesis-role` decides: `superadmin` and `admin` may call every module and action the
+  program declares (minus each module's `superadmin` list for `admin`); `reviewer` gets
+  `403 forbidden` on every route except `GET /capabilities`; `system` may call GET routes and
+  nothing else.
+- `x-thesis-pii: 1` is honoured only with `superadmin` (signing check 7).
+- The actor (`x-thesis-actor`, `x-thesis-actor-slack-id`) is for the audit log and the
+  self-action guards, never for granting access. The actor need not have an account or any role
+  in the program.
+- A program's own role table (TTY `roles`, Embassy admin flags) keeps gating only the program's
+  own MCP server and any page that is not yet in Thesis; it never widens or narrows admin API
+  access.
 
 ## Discovery
 
@@ -139,8 +158,13 @@ All need role `admin` or `superadmin` unless stated. Reviewers get `403` on ever
 
 - `GET /users?q=&status=active|banned|flagged&sort=joined|balance|approved_hours&limit=&cursor=`
   -> list of `{ ...person, joined_at, banned, open_flags, projects, approved_hours, balance: currency, roles: [] }`.
+  `roles` is the program's own roles for display only (see Authorization).
   `q` matches Slack id, display name and (superadmin only, `pii=1`) real name and email.
-- `GET /users/:id` -> `{ user: {...person, joined_at, banned, roles}, balance: {earned, adjustments, spent, reserved, available}, bans: [ {id, reason, by: person, at, lifted_at, lifted_by} ], flags: [ {id, note, by, at, cleared_at, cleared_by} ], projects: [project summary], orders: [order summary], referrals: {code, referred_by, referred_count} | null, activity: [activity entry] }`.
+- `GET /users/:id` -> `{ user: {...person, joined_at, banned, roles}, balance: {earned, adjustments, spent, reserved, available}, bans: [ {id, reason, by: person, at, lifted_at, lifted_by} ], flags: [ {id, note, by, at, cleared_at, cleared_by} ], projects: [project summary], orders: [order summary], referrals: {code, referred_by, referred_count} | null, activity: [activity entry], revert_shortfall?: currency | null }`.
+  `revert_shortfall` (optional) is what `available` lacks to take back the credits of the user's latest
+  approved submission if it were reverted, `null` when nothing would be short or nothing can be
+  reverted. Thesis shows it as a warning before a revert; the program still answers 409 if a
+  revert would go below zero and it does not allow that.
 - `POST /users/:id/ban` `{reason: 3..500, expires_at?: time|null}` -> `{user}`. 409 if banned, self, or the program's owner.
 - `POST /users/:id/unban` `{}` -> `{user}`.
 - `POST /users/:id/flags` `{note: 3..500}` -> `{flag}`; `DELETE /users/:id/flags/:flag_id` -> `{flag}` (clears).
@@ -152,7 +176,9 @@ All need role `admin` or `superadmin` unless stated. Reviewers get `403` on ever
 Review decisions happen in Thesis review; these are the moderation actions around them.
 
 - `GET /projects?status=&q=&limit=&cursor=` -> list of `{ id, title, owner: person, status, stage, approved_hours, tracked_hours, code_url, demo_url, screenshot_url, submitted_at, reviewed_at, updated_at, ship_id: "TH-12"|null, permanently_rejected: boolean }`. `status` values are the program's own, listed in `/capabilities` (`modules[].statuses`).
-- `GET /projects/:id` -> `{ project: {...summary, description, hackatime_projects, ai_usage, history: [ {at, kind, detail} ]} }`.
+- `GET /projects/:id` -> `{ project: {...summary, description, hackatime_projects, ai_usage, history: [ {at, kind, detail} ], revert_shortfall?: currency | null} }`.
+  `revert_shortfall` (optional) is the same figure as on the user, for this project's latest approved
+  submission (fixture `project-detail-shortfall.json`).
 - `POST /projects/:id/allow_reship` `{reason}` -> `{project}` (rejected -> changes). Not allowed when `permanently_rejected`.
 - `POST /projects/:id/flag` `{reason}` / `POST /projects/:id/unflag` `{}` -> `{project}` (Embassy: withdraws from / resends to review).
 - `POST /projects/:id/permanent_rejection` `{reason}` / `DELETE /projects/:id/permanent_rejection` -> `{project}`. Thesis also sets this itself through a permanent review rejection (`review-v2.md`); the program keeps one flag for both.

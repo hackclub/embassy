@@ -1,0 +1,217 @@
+{
+	"schema": "review-import-v1",
+	"description": "one NDJSON line of a history import: version 1 of a project, approved through every stage",
+	"body": {
+		"external_id": "sub_9f2c",
+		"version": 1,
+		"submitted_at": "2026-12-01T10:00:00Z",
+		"ship": {
+			"title": "Pocket synth",
+			"description": "A tiny synth in the browser.",
+			"track": "software",
+			"thumbnail_url": "https://cdn.example.com/thumb.png",
+			"authors": [
+				{
+					"email": "maker@example.com",
+					"name": "Maker Example"
+				}
+			],
+			"repo_url": "https://github.com/example/pocket-synth",
+			"demo_url": "https://example.github.io/pocket-synth",
+			"hackatime_projects": [
+				"pocket-synth"
+			]
+		},
+		"status": {
+			"external_id": "sub_9f2c",
+			"version": 1,
+			"phase": "reviewed",
+			"decision": "approved",
+			"stage": "final",
+			"permanent": false,
+			"updated_at": "2026-12-12T16:00:00Z",
+			"review": {
+				"note_to_maker": "Great work, approved for 7 hours.",
+				"reviewer": {
+					"email": "reviewer3@example.com",
+					"slack_id": "U0REVIEW3"
+				},
+				"audit_note": "",
+				"approved_minutes": 420,
+				"approved_hours": 7,
+				"approved_seconds": 25200,
+				"minutes_breakdown": {
+					"hackatime": 420,
+					"journals": 0,
+					"lapse": 0,
+					"program": 0
+				},
+				"seconds_breakdown": {
+					"hackatime": 25200,
+					"journals": 0,
+					"lapse": 0,
+					"program": 0
+				},
+				"fields": [],
+				"justification": {
+					"hackatime_projects": "pocket-synth 12/1/2026-12/12/2026",
+					"hackatime_user_id": "4242",
+					"technical_features": "Web Audio oscillator graph with a custom envelope generator; MIDI input over WebMIDI; preset storage in IndexedDB.",
+					"deflation_reason": "Removed 1.5h of time spent on an abandoned landing page that is not part of the shipped project."
+				}
+			},
+			"stages": [
+				{
+					"stage": "t1",
+					"decision": "approved",
+					"permanent": false,
+					"reviewer": {
+						"email": "reviewer1@example.com",
+						"slack_id": "U0REVIEW1",
+						"name": "Reviewer 1"
+					},
+					"decided_at": "2026-12-12T12:00:00Z",
+					"checklist": [
+						{
+							"key": "repo_public",
+							"label": "Repository is public",
+							"result": "pass",
+							"note": "",
+							"waiver": null
+						},
+						{
+							"key": "demo_playable",
+							"label": "Demo is playable without building from source",
+							"result": "pass",
+							"note": "",
+							"waiver": null
+						},
+						{
+							"key": "readme",
+							"label": "README explains the project",
+							"result": "waived",
+							"note": "",
+							"waiver": {
+								"reason": "README is in the docs folder and is complete.",
+								"by": "reviewer1@example.com"
+							}
+						}
+					],
+					"findings_waived": [
+						{
+							"rule_id": "repo.no_readme",
+							"reason": "README is in the docs folder and is complete.",
+							"by": "reviewer1@example.com"
+						}
+					],
+					"note_to_maker": "",
+					"internal_note": ""
+				},
+				{
+					"stage": "fraud",
+					"state": "scored",
+					"score": 8,
+					"verdict": "passed",
+					"note": "Commit history matches Hackatime.",
+					"sent_at": "2026-12-12T13:00:00Z",
+					"scored_at": "2026-12-12T14:00:00Z",
+					"scored_by": "Fraud reviewer"
+				},
+				{
+					"stage": "t2",
+					"decision": "approved",
+					"permanent": false,
+					"reviewer": {
+						"email": "reviewer2@example.com",
+						"slack_id": "U0REVIEW2",
+						"name": "Reviewer 2"
+					},
+					"decided_at": "2026-12-12T15:00:00Z",
+					"hours": {
+						"tracked_seconds": 30600,
+						"approved_seconds": 25200,
+						"seconds_breakdown": {
+							"hackatime": 25200,
+							"journals": 0,
+							"lapse": 0,
+							"program": 0
+						},
+						"ai_seconds": 0,
+						"ai_over_third_justified": false
+					},
+					"justification": {
+						"hackatime": {
+							"user_id": "4242",
+							"projects": [
+								{
+									"name": "pocket-synth",
+									"from": "2026-12-01",
+									"to": "2026-12-12",
+									"seconds": 30600
+								}
+							]
+						},
+						"lapse_links": [],
+						"alternate_tracking": [],
+						"technical_features": [
+							"Web Audio oscillator graph with a custom envelope generator",
+							"MIDI input over WebMIDI",
+							"preset storage in IndexedDB"
+						],
+						"deflation_reason": "Removed 1.5h of time spent on an abandoned landing page that is not part of the shipped project.",
+						"ai_justification": "",
+						"duplicate_justification": "",
+						"update_justification": "",
+						"age_justification": "",
+						"additional": []
+					},
+					"handbook": {
+						"hackatime_projects": "pocket-synth 12/1/2026-12/12/2026",
+						"hackatime_user_id": "4242",
+						"technical_features": "Web Audio oscillator graph with a custom envelope generator; MIDI input over WebMIDI; preset storage in IndexedDB.",
+						"deflation_reason": "Removed 1.5h of time spent on an abandoned landing page that is not part of the shipped project."
+					},
+					"rules": [],
+					"note_to_maker": "",
+					"internal_note": ""
+				},
+				{
+					"stage": "t3",
+					"decision": "approved",
+					"permanent": false,
+					"reviewer": {
+						"email": "reviewer3@example.com",
+						"slack_id": "U0REVIEW3",
+						"name": "Reviewer 3"
+					},
+					"decided_at": "2026-12-12T16:00:00Z",
+					"verdict": "clean",
+					"spot_checks": [
+						{
+							"criterion": 1,
+							"result": "pass",
+							"note": ""
+						},
+						{
+							"criterion": 4,
+							"result": "pass",
+							"note": ""
+						}
+					],
+					"rules": [],
+					"internal_note": ""
+				}
+			],
+			"fraud": {
+				"stage": "fraud",
+				"state": "scored",
+				"score": 8,
+				"verdict": "passed",
+				"note": "Commit history matches Hackatime.",
+				"sent_at": "2026-12-12T13:00:00Z",
+				"scored_at": "2026-12-12T14:00:00Z",
+				"scored_by": "Fraud reviewer"
+			}
+		}
+	}
+}
