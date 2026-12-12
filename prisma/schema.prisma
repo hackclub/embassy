@@ -1318,6 +1318,9 @@ model ThesisAdminIdempotency {
   method       String
   path         String
   bodyHash     String
+  actor        String                 @default("")
+  role         String                 @default("")
+  pii          Boolean                @default(false)
   state        ThesisIdempotencyState @default(RUNNING)
   status       Int?
   responseBody Json?

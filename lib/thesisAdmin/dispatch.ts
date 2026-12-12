@@ -103,6 +103,9 @@ async function runRoute(
       method,
       path: `${verified.path}${verified.rawQuery ? `?${verified.rawQuery}` : ""}`,
       bodyHash: verified.bodyHash,
+      actor: verified.claims.actor,
+      role: verified.claims.role,
+      pii: verified.claims.pii,
     });
     if (start.kind === "replay") return start.response;
     idempotency = { keyId: verified.claims.keyId, key };

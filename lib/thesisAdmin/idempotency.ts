@@ -34,6 +34,9 @@ export interface IdempotencyRequest {
   method: string;
   path: string;
   bodyHash: string;
+  actor: string;
+  role: string;
+  pii: boolean;
 }
 
 export type IdempotencyStart =
@@ -75,6 +78,9 @@ export async function startIdempotent(
         method: request.method,
         path: request.path,
         bodyHash: request.bodyHash,
+        actor: request.actor,
+        role: request.role,
+        pii: request.pii,
         createdAt: now,
       },
     });
@@ -86,7 +92,10 @@ export async function startIdempotent(
     const same =
       existing.method === request.method &&
       existing.path === request.path &&
-      existing.bodyHash === request.bodyHash;
+      existing.bodyHash === request.bodyHash &&
+      existing.actor === request.actor &&
+      existing.role === request.role &&
+      existing.pii === request.pii;
     if (!same) {
       throw new ApiError(
         "idempotency_conflict",

@@ -154,6 +154,28 @@ describe("idempotency", () => {
     expect(counter.executions).toBe(1);
   });
 
+  test("a replay from another actor, role or pii flag is a conflict", async () => {
+    const asSuper = { role: "superadmin", pii: true } as const;
+    expect((await call(create("idem-bound-001", "abc", asSuper))).status).toBe(
+      201,
+    );
+    const variants = [
+      { actor: "other@example.com", ...asSuper },
+      { role: "admin", pii: false },
+      { role: "superadmin", pii: false },
+    ] as const;
+    for (const variant of variants) {
+      const replay = await call(create("idem-bound-001", "abc", variant));
+      expect(await errorOf(replay)).toMatchObject({
+        status: 409,
+        code: "idempotency_conflict",
+      });
+    }
+    const same = await call(create("idem-bound-001", "abc", asSuper));
+    expect(same.headers.get("idempotent-replayed")).toBe("true");
+    expect(counter.executions).toBe(1);
+  });
+
   test("a key still running is in_progress", async () => {
     store.idempotency.push({
       keyId,
@@ -163,6 +185,9 @@ describe("idempotency", () => {
       bodyHash: hashBody(
         new TextEncoder().encode(JSON.stringify({ name: "abc" })),
       ),
+      actor: "admin@example.com",
+      role: "admin",
+      pii: false,
       state: "RUNNING",
       status: null,
       responseBody: null,

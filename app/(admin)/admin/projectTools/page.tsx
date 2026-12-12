@@ -12,6 +12,7 @@ import {
   SendAsTeamForm,
   type RosterMember,
 } from "./ProjectActions";
+import { userLookupWhere } from "./userLookup";
 
 type SearchParams = Promise<{
   projectQuery?: string;
@@ -33,6 +34,9 @@ export default async function ProjectToolsPage({
   const actor = await requireAdminPage();
   const canViewNames = hasPIIAccess(actor.role);
   const { projectQuery, projectId, userQuery } = await searchParams;
+  const userSearchLabel = canViewNames
+    ? "User id, email or Slack id"
+    : "User id or Slack id";
   const projectTerm = projectQuery?.trim() ?? "";
   const userTerm = userQuery?.trim() ?? "";
 
@@ -73,9 +77,7 @@ export default async function ProjectToolsPage({
 
   const userMatches = userTerm
     ? await prisma.user.findMany({
-        where: {
-          OR: [{ id: userTerm }, { email: userTerm }, { slackId: userTerm }],
-        },
+        where: userLookupWhere(userTerm, canViewNames),
         take: resultLimit,
         select: { id: true, ...nameSelectFor(canViewNames) },
       })
@@ -183,14 +185,14 @@ export default async function ProjectToolsPage({
 
         <Section
           title="Find a user"
-          description="Search by user id, email or Slack id."
+          description={`Search by ${canViewNames ? "user id, email or Slack id" : "user id or Slack id"}.`}
         >
           <form className="flex gap-2" method="get">
             <Input
               name="userQuery"
               defaultValue={userTerm}
-              aria-label="User id, email or Slack id"
-              placeholder="User id, email or Slack id"
+              aria-label={userSearchLabel}
+              placeholder={userSearchLabel}
             />
             <Button type="submit">Search</Button>
           </form>
