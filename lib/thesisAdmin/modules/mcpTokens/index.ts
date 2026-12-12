@@ -64,7 +64,6 @@ export const mcpTokensModule = defineModule({
       handler: async (context) => {
         const { claims, query } = context;
         const window = pageWindow(query);
-        // admins manage their own tokens, superadmins see every token
         const resolved = await context.actor();
         const where =
           claims.role === "superadmin"
