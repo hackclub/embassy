@@ -148,6 +148,7 @@ const envSchema = z.object({
   THESIS_URL: z.string().optional(),
   THESIS_PROGRAM_ID: z.string().optional(),
   THESIS_SIGNING_SECRET: externalCredential("THESIS_SIGNING_SECRET").optional(),
+  THESIS_ADMIN_SECRETS: z.string().optional(),
   FEATURE_JOURNAL_REVIEW: z.string().default("false"),
 
   FEATURE_UNIFIED: z.string().default("false"),

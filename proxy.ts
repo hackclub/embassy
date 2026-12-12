@@ -16,6 +16,7 @@ const publicPaths = [
   "/api/health",
   "/api/v1/queue",
   "/api/v1/budget",
+  "/api/thesis/v1",
   "/api/hackatime/callback",
   "/api/feedback",
   "/api/visits",

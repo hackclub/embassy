@@ -11,7 +11,7 @@ type ActorType = "ORGANIZER" | "ADMIN" | "SYSTEM" | "RECIPIENT" | "API";
 const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 const EMAIL_RE_G = new RegExp(EMAIL_RE.source, "g");
 
-function emailHash(value: string): string {
+export function emailHash(value: string): string {
   return (
     "sha256:" +
     createHash("sha256").update(value.toLowerCase().trim()).digest("hex").slice(0, 16)

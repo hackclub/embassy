@@ -40,6 +40,8 @@ const knownPublic: Record<string, string> = {
     "dynamic client registration is public by design (RFC 7591), rate-limited, and only stores a name plus exact redirect URIs validated by lib/mcp/oauth/clients.ts; it grants no access without an admin approving the consent screen",
   "oauth/token":
     "the token endpoint authenticates the authorization code or rotating refresh token (SHA-256 hash lookup, PKCE, client and resource binding, admin role re-check); public clients have no secret by design",
+  "thesis/v1/[...path]":
+    "signed server-to-server calls from Thesis; lib/thesisAdmin/verify.ts checks the HMAC (constant-time), a 300 second clock window and a database-backed nonce before any routing, and the API answers 404 when THESIS_ADMIN_SECRETS is blank",
   "oauth/revoke":
     "revocation only accepts a matching client_id and token hash, returns 200 for unknown tokens, and can only revoke the caller's own OAuth tokens",
 };
@@ -100,6 +102,14 @@ describe("api auth coverage", () => {
     expect(
       proxySource.includes('"/api/v1/budget"'),
       "proxy.ts must list /api/v1/budget in publicPaths, or Thesis's server-to-server call is redirected to sign-in before the route can check the bearer token",
+    ).toBe(true);
+  });
+
+  test("the thesis admin api is reachable without a session", () => {
+    const proxySource = readFileSync(join(import.meta.dir, "..", "proxy.ts"), "utf8");
+    expect(
+      proxySource.includes('"/api/thesis/v1"'),
+      "proxy.ts must list /api/thesis/v1 in publicPaths, or Thesis's signed calls are redirected to sign-in before the route can verify the signature",
     ).toBe(true);
   });
 

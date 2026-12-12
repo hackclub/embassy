@@ -1289,3 +1289,34 @@ model AppSetting {
   zineBonusEnabled Boolean  @default(true)
   updatedAt        DateTime @updatedAt
 }
+
+model ThesisAdminNonce {
+  id        String   @id @default(cuid())
+  keyId     String
+  nonce     String
+  createdAt DateTime @default(now())
+
+  @@unique([keyId, nonce])
+  @@index([createdAt])
+}
+
+enum ThesisIdempotencyState {
+  RUNNING
+  DONE
+}
+
+model ThesisAdminIdempotency {
+  id           String                 @id @default(cuid())
+  keyId        String
+  key          String
+  method       String
+  path         String
+  bodyHash     String
+  state        ThesisIdempotencyState @default(RUNNING)
+  status       Int?
+  responseBody Json?
+  createdAt    DateTime               @default(now())
+
+  @@unique([keyId, key])
+  @@index([createdAt])
+}
