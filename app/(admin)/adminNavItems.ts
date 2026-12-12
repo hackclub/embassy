@@ -12,6 +12,7 @@ import {
   TrophyIcon,
   UserPlusIcon,
   UsersRoundIcon,
+  WrenchIcon,
 } from "lucide-react";
 
 export type AdminNavLocation = { pathname: string; queue: string | null };
@@ -95,7 +96,10 @@ export const adminNavGroups: AdminNavGroup[] = [
   },
   {
     label: "System",
-    items: [{ href: "/admin/mcp", label: "MCP", icon: PlugIcon }],
+    items: [
+      { href: "/admin/projectTools", label: "Project tools", icon: WrenchIcon },
+      { href: "/admin/mcp", label: "MCP", icon: PlugIcon },
+    ],
   },
 ];
 
