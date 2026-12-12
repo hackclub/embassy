@@ -180,6 +180,24 @@ describe("projects reads", () => {
     expect(validate("admin-api-v1#/$defs/projectDetail", body)).toEqual([]);
   });
 
+  test("history detail is withheld without pii", async () => {
+    const get = async (pii: boolean) =>
+      (await (
+        await call(
+          signedRequest({
+            path: `${base}/projects/${projectId}`,
+            role: pii ? "superadmin" : "admin",
+            pii,
+            ...actorFields,
+          }),
+        )
+      ).json()) as { project: { history: Row[] } };
+    expect((await get(false)).project.history[0]?.detail).toBe("");
+    expect((await get(true)).project.history[0]?.detail).toBe(
+      "Flagged project",
+    );
+  });
+
   test("submissions list answers the contract shape", async () => {
     const response = await call(
       signedRequest({

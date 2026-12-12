@@ -19,28 +19,14 @@ import {
   sendSubmissionToReview,
   withdrawSubmissionFromReview,
 } from "@/lib/review";
-import { markProjectPermanentlyRejected } from "@/lib/permanent-rejection";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
-import { awaitingReviewStatuses } from "@/lib/submission-status";
 import {
   isUnifiedEnabled,
   PENDING_UNIFIED_WHERE,
-  pushFinalSubmission,
   type UnifiedPushResult,
 } from "@/lib/unified";
 import { findDoubleDip } from "@/lib/double-dip";
-import {
-  isAdminSettableStatus,
-  reviewReasonSchema,
-} from "@/lib/services/admin-attention";
-import {
-  notifyMakerOfReview,
-  notifyMakerOfRevert,
-} from "@/lib/services/review-notify.service";
-import {
-  lockSubmissionUser,
-  reverseSubmissionCredits,
-} from "@/lib/submission-accounting";
+import { reviewReasonSchema } from "@/lib/services/admin-attention";
 import { decideJournalReview } from "@/lib/services/journalReview.service";
 import {
   flagProject,
@@ -58,7 +44,6 @@ import {
   type PushableSubmission,
 } from "@/lib/services/adminSubmissions.service";
 import { adminServiceActor } from "@/lib/services/serviceActor";
-import { Prisma } from "@/generated/prisma/client";
 import type { AdminFormState } from "./admin";
 
 async function requireAdmin(limit: RateLimitConfig = RATE_LIMITS.adminWrite) {
@@ -338,34 +323,6 @@ export async function pushPendingUnifiedBatchAction(
     nextCursor: rows[rows.length - 1]?.id ?? null,
     hasMore: rows.length === UNIFIED_RETRY_BATCH_SIZE,
   };
-}
-
-const teamShipSelect = {
-  id: true,
-  title: true,
-  userId: true,
-  status: true,
-  creditsAwarded: true,
-  projectId: true,
-  unifiedAirtableRecordId: true,
-  teamLeadSubmissionId: true,
-} as const;
-
-// a team ships as one ari review, so an admin decision on one row has to reach
-// the rest or the others are stranded behind a lead that already moved
-async function teamShipMates(picked: {
-  id: string;
-  teamLeadSubmissionId?: string | null;
-}) {
-  const leadId = picked.teamLeadSubmissionId ?? picked.id;
-  return prisma.submission.findMany({
-    where: {
-      id: { not: picked.id },
-      OR: [{ id: leadId }, { teamLeadSubmissionId: leadId }],
-    },
-    orderBy: { userId: "asc" },
-    select: teamShipSelect,
-  });
 }
 
 function teammateCount(count: number): string {

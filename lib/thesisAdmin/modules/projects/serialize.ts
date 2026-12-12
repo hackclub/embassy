@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { stampAmount } from "../../currency";
 import { notFound } from "../../errors";
+import { scrubText } from "../activity/scrub";
 import { peopleById } from "../shared/people";
 import { revertShortfall } from "../users/balance";
 
@@ -126,7 +127,7 @@ export async function projectDetail(projectId: string, pii: boolean) {
       history: history.map((entry) => ({
         at: entry.createdAt.toISOString(),
         kind: entry.action.toLowerCase(),
-        detail: entry.description ?? "",
+        detail: pii && entry.description ? scrubText(entry.description) : "",
       })),
       revert_shortfall: await revertShortfall(
         row.userId,
