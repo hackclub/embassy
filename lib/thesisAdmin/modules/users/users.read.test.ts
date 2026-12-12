@@ -13,6 +13,14 @@ const { handleThesisRequest } = await import("../../dispatch");
 const { adminModules } = await import("../index");
 const { resetPruneForTests } = await import("../../prune");
 
+type Row = Record<string, unknown>;
+type JsonBody = Row & {
+  data: Row[];
+  bans: Row[];
+  adjustment: Row;
+  balance: Row;
+};
+
 const base = "/api/thesis/v1";
 const call = (request: Request) => handleThesisRequest(request, adminModules);
 
@@ -49,7 +57,7 @@ beforeEach(() => {
 });
 
 async function json(response: Response) {
-  return (await response.json()) as Record<string, any>;
+  return (await response.json()) as JsonBody;
 }
 
 describe("GET /users", () => {
@@ -90,7 +98,7 @@ describe("GET /users", () => {
     const body = await json(response);
     expect(validate("admin-api-v1#/$defs/userList", body)).toEqual([]);
     expect(body.data).toHaveLength(1);
-    expect(body.data[0].pii).toMatchObject({
+    expect(body.data[0]?.pii).toMatchObject({
       name: "Ada Real Name",
       email: "ada@example.com",
     });
@@ -113,9 +121,7 @@ describe("GET /users", () => {
         signedRequest({ path: `${base}/users`, query: "status=banned" }),
       ),
     );
-    expect(banned.data.map((row: { id: string }) => row.id)).toEqual([
-      "cm4banned1",
-    ]);
+    expect(banned.data.map((row) => row.id)).toEqual(["cm4banned1"]);
     const flagged = await call(
       signedRequest({ path: `${base}/users`, query: "status=flagged" }),
     );

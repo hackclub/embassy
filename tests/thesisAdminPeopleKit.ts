@@ -128,7 +128,6 @@ const userFindUnique = async (args: Args) => {
   world.userSelects.push(args.select);
   const found = world.users.find((row) => matches(row, args.where));
   if (found) return pick(found, args.select);
-  // actor lookups by slack id go to the kit's store
   return kitUser.findUnique?.(args) ?? null;
 };
 

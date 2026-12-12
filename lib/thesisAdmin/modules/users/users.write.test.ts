@@ -14,6 +14,14 @@ const { handleThesisRequest } = await import("../../dispatch");
 const { adminModules } = await import("../index");
 const { resetPruneForTests } = await import("../../prune");
 
+type Row = Record<string, unknown>;
+type JsonBody = Row & {
+  data: Row[];
+  bans: Row[];
+  adjustment: Row;
+  balance: Row;
+};
+
 const base = "/api/thesis/v1";
 const call = (request: Request) => handleThesisRequest(request, adminModules);
 const staffId = "cm4staff0100000000000000";
@@ -172,7 +180,7 @@ describe("POST /users/:id/balance", () => {
   test("adjusts, records who did it and matches the contract", async () => {
     const response = await adjust("-20");
     expect(response.status).toBe(201);
-    const body = (await response.json()) as Record<string, any>;
+    const body = (await response.json()) as JsonBody;
     expect(validate("admin-api-v1#/$defs/balanceAdjusted", body)).toEqual([]);
     expect(body.adjustment).toMatchObject({
       amount: { amount: "-20", unit: "stamps" },

@@ -19,7 +19,6 @@ export async function balanceSummary(userId: string, available: number) {
   };
 }
 
-// what the balance lacks to take back the credits of the latest approved ship
 export async function revertShortfall(userId: string, available: number) {
   const latest = await prisma.submission.findFirst({
     where: { userId, status: "ACCEPTED", creditsAwarded: { gt: 0 } },
