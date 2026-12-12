@@ -19,9 +19,18 @@ export async function balanceSummary(userId: string, available: number) {
   };
 }
 
-export async function revertShortfall(userId: string, available: number) {
+export async function revertShortfall(
+  userId: string,
+  available: number,
+  projectId?: string,
+) {
   const latest = await prisma.submission.findFirst({
-    where: { userId, status: "ACCEPTED", creditsAwarded: { gt: 0 } },
+    where: {
+      userId,
+      status: "ACCEPTED",
+      creditsAwarded: { gt: 0 },
+      ...(projectId ? { projectId } : {}),
+    },
     orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }],
     select: { creditsAwarded: true },
   });
