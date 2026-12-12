@@ -314,7 +314,6 @@ export async function revertSubmission(input: {
 
   const sent = await sendSubmissionToReview(existing.id);
 
-  // a wrongly-created record for this approval, if any, is removed on request
   const withRecord = reverted.filter((row) => row.unifiedAirtableRecordId);
   let removedRecords = 0;
   let unifiedError: string | null = null;

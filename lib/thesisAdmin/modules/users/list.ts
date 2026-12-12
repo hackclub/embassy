@@ -27,7 +27,6 @@ export function userWhere(
           OR: [
             { id: search },
             contains("slackId"),
-            // real names and email are only searchable with pii
             ...(pii
               ? [contains("name"), contains("displayName"), contains("email")]
               : []),
