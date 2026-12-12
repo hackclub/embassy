@@ -3,13 +3,21 @@ import { auditLog } from "@/lib/audit";
 import { isSuperadminEmail } from "@/lib/superadmins";
 import { lockSubmissionUser } from "@/lib/submission-accounting";
 import { adjustCredits } from "@/lib/services/credits.service";
+import { withAuditExtra, type ServiceActor } from "@/lib/services/serviceActor";
 import logger from "@/lib/logger";
 
-export class BanError extends Error {}
+export type BanErrorKind = "conflict" | "notFound";
 
-export interface BanActor {
-  id: string;
+export class BanError extends Error {
+  constructor(
+    message: string,
+    readonly kind: BanErrorKind = "conflict",
+  ) {
+    super(message);
+  }
 }
+
+export type BanActor = ServiceActor;
 
 export interface BanSummary {
   creditsRevoked: number;
@@ -33,7 +41,7 @@ export async function banUser(input: {
   const { actor, targetId } = input;
   const reason = input.reason.trim();
   if (!reason) throw new BanError("Give a reason for the ban.");
-  if (actor.id === targetId) throw new BanError("You cannot ban yourself.");
+  if (actor.userId === targetId) throw new BanError("You cannot ban yourself.");
 
   const summary = await prisma.$transaction(async (transaction) => {
     await lockSubmissionUser(transaction, targetId);
@@ -47,7 +55,7 @@ export async function banUser(input: {
         creditsBalance: true,
       },
     });
-    if (!target) throw new BanError("That user no longer exists.");
+    if (!target) throw new BanError("That user no longer exists.", "notFound");
     if (target.bannedAt) throw new BanError("That user is already banned.");
     if (target.role === "SUPERADMIN" || isSuperadminEmail(target.email)) {
       throw new BanError("Superadmins cannot be banned. Change their role first.");
@@ -56,7 +64,7 @@ export async function banUser(input: {
     const now = new Date();
     await transaction.user.update({
       where: { id: targetId },
-      data: { bannedAt: now, bannedReason: reason, bannedById: actor.id },
+      data: { bannedAt: now, bannedReason: reason, bannedById: actor.userId },
     });
 
     const creditsRevoked = target.creditsBalance;
@@ -80,7 +88,7 @@ export async function banUser(input: {
         data: {
           status: "CANCELLED",
           cancelledAt: now,
-          cancelledById: actor.id,
+          cancelledById: actor.userId,
           fulfillmentNote: "Cancelled: account banned.",
         },
       });
@@ -107,7 +115,7 @@ export async function banUser(input: {
       data: {
         flaggedAt: now,
         flaggedReason: projectFlagReason(reason),
-        flaggedById: actor.id,
+        flaggedById: actor.userId,
       },
     });
 
@@ -140,15 +148,15 @@ export async function banUser(input: {
         entityType: "User",
         entityId: targetId,
         action: "USER_BANNED",
-        actor: actor.id,
-        actorType: "ADMIN",
-        afterValue: {
+        actor: actor.auditActor,
+        actorType: actor.actorType,
+        afterValue: withAuditExtra(actor, {
           reason,
           creditsRevoked: result.creditsRevoked,
           shopOrdersCancelled: result.shopOrdersCancelled,
           passportOrdersCancelled: result.passportOrdersCancelled,
           projectsFlagged: result.projectsFlagged,
-        },
+        }),
         description: `Banned user: ${reason}`,
       },
       transaction,
@@ -185,7 +193,7 @@ export async function unbanUser(input: {
     where: { id: input.targetId },
     select: { bannedAt: true },
   });
-  if (!target) throw new BanError("That user no longer exists.");
+  if (!target) throw new BanError("That user no longer exists.", "notFound");
   if (!target.bannedAt) throw new BanError("That user is not banned.");
 
   await prisma.user.update({
@@ -196,8 +204,9 @@ export async function unbanUser(input: {
     entityType: "User",
     entityId: input.targetId,
     action: "USER_UNBANNED",
-    actor: input.actor.id,
-    actorType: "ADMIN",
+    actor: input.actor.auditActor,
+    actorType: input.actor.actorType,
+    afterValue: input.actor.auditExtra,
     description: "Lifted ban. Credits, orders and project flags were not restored.",
   });
 }

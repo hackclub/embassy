@@ -40,6 +40,7 @@ const adjust = record("adjustCredits", 0);
 mock.module("@/lib/services/credits.service", () => ({ adjustCredits: adjust }));
 
 const { banUser, BanError } = await import("./ban.service");
+const { adminServiceActor } = await import("./serviceActor");
 
 const baseTarget = {
   id: "u2",
@@ -57,31 +58,31 @@ beforeEach(() => {
 describe("banUser", () => {
   it("refuses to ban yourself", async () => {
     await expect(
-      banUser({ actor: { id: "u2" }, targetId: "u2", reason: "fraud" }),
+      banUser({ actor: adminServiceActor("u2"), targetId: "u2", reason: "fraud" }),
     ).rejects.toBeInstanceOf(BanError);
   });
 
   it("requires a reason", async () => {
     await expect(
-      banUser({ actor: { id: "u1" }, targetId: "u2", reason: "  " }),
+      banUser({ actor: adminServiceActor("u1"), targetId: "u2", reason: "  " }),
     ).rejects.toBeInstanceOf(BanError);
   });
 
   it("refuses superadmins and already banned users", async () => {
     targetRow.mockImplementation(async () => ({ ...baseTarget, role: "SUPERADMIN" }));
     await expect(
-      banUser({ actor: { id: "u1" }, targetId: "u2", reason: "fraud" }),
+      banUser({ actor: adminServiceActor("u1"), targetId: "u2", reason: "fraud" }),
     ).rejects.toBeInstanceOf(BanError);
 
     targetRow.mockImplementation(async () => ({ ...baseTarget, bannedAt: new Date() }));
     await expect(
-      banUser({ actor: { id: "u1" }, targetId: "u2", reason: "fraud" }),
+      banUser({ actor: adminServiceActor("u1"), targetId: "u2", reason: "fraud" }),
     ).rejects.toBeInstanceOf(BanError);
   });
 
   it("revokes everything and reports counts", async () => {
     const summary = await banUser({
-      actor: { id: "u1" },
+      actor: adminServiceActor("u1"),
       targetId: "u2",
       reason: "fraud",
     });

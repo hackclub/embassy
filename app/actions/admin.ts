@@ -7,11 +7,13 @@ import { prisma } from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { nameSelectFor, slackNamesFor, viewerName } from "@/lib/viewerNames";
 import { generateApiKeyWithHash, getCurrentUserWithRole, hasPIIAccess, hasRole, isOrgMember, isSuperadminEmail } from "@/lib/org";
-import { getZineBonusEnabled, setZineBonusEnabled } from "@/lib/appSettings";
 import { auditLog } from "@/lib/audit";
 import { isBypassUser } from "@/lib/bypass";
 import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
-import { adjustCredits } from "@/lib/services/credits.service";
+import { adjustUserCredits, CreditAdjustmentError } from "@/lib/services/creditAdjustment.service";
+import { changeUserRole, RoleChangeError } from "@/lib/services/roleChange.service";
+import { adminServiceActor } from "@/lib/services/serviceActor";
+import { changeZineBonusEnabled } from "@/lib/services/zineBonusSetting.service";
 import { deliverOrderEmail, processEmailQueue } from "@/lib/services/email.service";
 import { isAirtableConfigured } from "@/lib/airtable";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
@@ -183,57 +185,20 @@ export async function setRoleAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid details." };
   }
 
-  const target = await prisma.user.findUnique({
-    where: { email: parsed.data.email.toLowerCase() },
-  });
-  if (!target) {
-    return { error: "No account found with that email." };
-  }
-
-  const newRole = parsed.data.role as Role;
-  const previousRole = target.role;
-
-  const actorIsEnvSuper = isSuperadminEmail(actor.email);
-  if (
-    previousRole === "SUPERADMIN" &&
-    newRole !== "SUPERADMIN" &&
-    !isSuperadminEmail(target.email)
-  ) {
-    const otherSupers = await prisma.user.count({
-      where: { role: "SUPERADMIN", id: { not: target.id } },
+  try {
+    const change = await changeUserRole({
+      actor: adminServiceActor(actor.id),
+      actorEmail: actor.email ?? null,
+      target: { email: parsed.data.email },
+      role: parsed.data.role as Role,
     });
-    if (otherSupers === 0 && !actorIsEnvSuper) {
-      return {
-        error:
-          "This is the last superadmin. Promote another account first so admin access isn't lost.",
-      };
-    }
+    revalidatePath("/admin");
+    revalidatePath(`/admin/users/${change.userId}`);
+    return { ok: `Set ${parsed.data.email} to ${change.role}.` };
+  } catch (error) {
+    if (error instanceof RoleChangeError) return { error: error.message };
+    throw error;
   }
-
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: target.id },
-      data: { role: newRole },
-    }),
-    ...(hasRole(newRole, "ORGANIZER")
-      ? []
-      : [prisma.organizerYSWSMembership.deleteMany({ where: { userId: target.id } })]),
-  ]);
-
-  await auditLog({
-    entityType: "User",
-    entityId: target.id,
-    action: "ROLE_CHANGED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    beforeValue: { role: previousRole },
-    afterValue: { role: newRole },
-    description: `Role changed: ${previousRole} → ${newRole} for ${parsed.data.email}`,
-  });
-
-  revalidatePath("/admin");
-  revalidatePath(`/admin/users/${target.id}`);
-  return { ok: `Set ${parsed.data.email} to ${newRole}.` };
 }
 
 const issuePassportSchema = z.object({
@@ -384,38 +349,25 @@ export async function adjustCreditsAction(
   const canViewNames = hasPIIAccess(actor.role);
   const target = await prisma.user.findUnique({
     where: { id: parsed.data.userId },
-    select: { id: true, email: true, ...nameSelectFor(canViewNames) },
+    select: { id: true, ...nameSelectFor(canViewNames) },
   });
   if (!target) return { error: "No account found with that id." };
-
-  // Admins can spend credits themselves, so a self-grant is a conflict of interest.
-  if (target.id === actor.id && !hasRole(actor.role, "SUPERADMIN")) {
-    return { error: "You cannot adjust your own credits. Ask a superadmin." };
-  }
 
   const { amount } = parsed.data;
   if (amount === 0) return { error: "Amount cannot be zero." };
 
-  const sign = amount > 0 ? "+" : "";
-  const note = `${actor.id}: ${parsed.data.description}`;
-
   try {
-    await prisma.$transaction(async (tx) => {
-      await adjustCredits(target.id, amount, note, tx);
-      await auditLog(
-        {
-          entityType: "User",
-          entityId: target.id,
-          action: "CREDITS_ADJUSTED",
-          actor: actor.id,
-          actorType: "ADMIN",
-          afterValue: { amount, reason: parsed.data.description },
-          description: `${sign}${amount} credits to ${target.email}: ${parsed.data.description}`,
-        },
-        tx,
-      );
+    await adjustUserCredits({
+      actor: adminServiceActor(actor.id),
+      actorIsSuperadmin: hasRole(actor.role, "SUPERADMIN"),
+      targetId: target.id,
+      amount,
+      reason: parsed.data.description,
     });
   } catch (e) {
+    if (e instanceof CreditAdjustmentError && e.kind === "conflict") {
+      return { error: e.message };
+    }
     logger.error(
       { err: e instanceof Error ? e.message : String(e), userId: target.id, amount },
       "credit_adjustment_failed",
@@ -425,6 +377,7 @@ export async function adjustCreditsAction(
 
   revalidatePath(`/admin/users/${target.id}`);
   revalidatePath("/admin/activity");
+  const sign = amount > 0 ? "+" : "";
   const targetLabel = viewerName(
     target,
     await slackNamesFor([target.slackId]),
@@ -435,6 +388,7 @@ export async function adjustCreditsAction(
     ok: `${sign}${amount} credits applied to ${targetLabel}.`,
   };
 }
+
 export async function syncAirtableAction(): Promise<AdminFormState> {
   const actor = await getCurrentUserWithRole();
   if (!actor) redirect("/api/auth/signin?callbackUrl=/admin");
@@ -491,18 +445,7 @@ export async function setZineBonusEnabledAction(
     return { error: "Admins and superadmins can change this setting." };
   }
   const enabled = formData.get("enabled") === "true";
-  const before = await getZineBonusEnabled();
-  await setZineBonusEnabled(enabled);
-  await auditLog({
-    entityType: "AppSetting",
-    entityId: "default",
-    action: "ZINE_BONUS_SETTING_CHANGED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    beforeValue: { zineBonusEnabled: before },
-    afterValue: { zineBonusEnabled: enabled },
-    description: enabled ? "Turned zine bonus payouts on" : "Turned zine bonus payouts off",
-  });
+  await changeZineBonusEnabled({ actor: adminServiceActor(actor.id), enabled });
   revalidatePath("/admin/operations");
   return { ok: enabled ? "Zine bonus payouts are on." : "Zine bonus payouts are off." };
 }
