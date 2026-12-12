@@ -15,31 +15,35 @@ import {
   RATE_LIMITS,
   type RateLimitConfig,
 } from "@/lib/rate-limit";
-import { sendSubmissionToReview, withdrawSubmissionFromReview } from "@/lib/review";
-import { markProjectPermanentlyRejected } from "@/lib/permanent-rejection";
+import {
+  sendSubmissionToReview,
+  withdrawSubmissionFromReview,
+} from "@/lib/review";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
-import { awaitingReviewStatuses } from "@/lib/submission-status";
 import {
   isUnifiedEnabled,
   PENDING_UNIFIED_WHERE,
-  pushFinalSubmission,
   type UnifiedPushResult,
 } from "@/lib/unified";
 import { findDoubleDip } from "@/lib/double-dip";
-import {
-  isAdminSettableStatus,
-  reviewReasonSchema,
-} from "@/lib/services/admin-attention";
-import {
-  notifyMakerOfReview,
-  notifyMakerOfRevert,
-} from "@/lib/services/review-notify.service";
-import {
-  lockSubmissionUser,
-  reverseSubmissionCredits,
-} from "@/lib/submission-accounting";
+import { reviewReasonSchema } from "@/lib/services/admin-attention";
 import { decideJournalReview } from "@/lib/services/journalReview.service";
-import { Prisma } from "@/generated/prisma/client";
+import {
+  flagProject,
+  liftPermanentRejection,
+  permanentlyRejectProject,
+  ProjectAdminError,
+  unflagProject,
+} from "@/lib/services/adminProjects.service";
+import {
+  pushOneSubmissionToUnified,
+  pushSubmissionToUnified,
+  resendSubmission,
+  revertSubmission,
+  setSubmissionStatus,
+  type PushableSubmission,
+} from "@/lib/services/adminSubmissions.service";
+import { adminServiceActor } from "@/lib/services/serviceActor";
 import type { AdminFormState } from "./admin";
 
 async function requireAdmin(limit: RateLimitConfig = RATE_LIMITS.adminWrite) {
@@ -51,6 +55,11 @@ async function requireAdmin(limit: RateLimitConfig = RATE_LIMITS.adminWrite) {
   const quota = await rateLimitIdentifier(`user:${actor.id}`, limit);
   if (!quota.allowed) throw new Error("Too many attempts. Try again later.");
   return actor;
+}
+
+function projectFailure(error: unknown): AdminFormState {
+  if (error instanceof ProjectAdminError) return { error: error.message };
+  throw error;
 }
 
 const idSchema = z.object({ id: z.string().min(1) });
@@ -78,64 +87,30 @@ export async function flagProjectAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid project." };
   }
 
-  const project = await prisma.project.findUnique({
-    where: { id: parsed.data.id },
-    select: { id: true, title: true, flaggedAt: true },
-  });
-  if (!project) return { error: "That project no longer exists." };
-  if (project.flaggedAt) return { error: "That project is already flagged." };
-
-  await prisma.project.update({
-    where: { id: project.id },
-    data: {
-      flaggedAt: new Date(),
-      flaggedReason: parsed.data.reason ?? null,
-      flaggedById: actor.id,
-    },
-  });
-
-  const forwarded = await prisma.submission.findMany({
-    where: { projectId: project.id, ariSubmissionId: { not: null } },
-    select: { id: true, ariSubmissionId: true },
-  });
-  let withdrawn = 0;
-  const failures: string[] = [];
-  for (const submission of forwarded) {
-    try {
-      const { withdrawSubmissionFromReview } = await import("@/lib/review");
-      await withdrawSubmissionFromReview(submission.id);
-      withdrawn += 1;
-    } catch {
-      failures.push(submission.id);
-    }
+  let result;
+  try {
+    result = await flagProject({
+      actor: adminServiceActor(actor.id),
+      projectId: parsed.data.id,
+      reason: parsed.data.reason,
+    });
+  } catch (error) {
+    return projectFailure(error);
   }
-
-  await auditLog({
-    entityType: "Project",
-    entityId: project.id,
-    action: "PROJECT_FLAGGED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    afterValue: {
-      flaggedReason: parsed.data.reason ?? null,
-      withdrawn,
-      withdrawFailures: failures,
-    },
-    description: `Flagged project "${project.title}"${parsed.data.reason ? `: ${parsed.data.reason}` : ""}`,
-  });
+  const { title, withdrawn, failures } = result;
 
   revalidatePath("/admin/projects");
-  revalidatePath(`/admin/projects/${project.id}`);
+  revalidatePath(`/admin/projects/${result.projectId}`);
   revalidatePath("/admin");
 
   if (failures.length > 0) {
     return {
-      error: `Flagged "${project.title}", but ${failures.length} submission${failures.length === 1 ? "" : "s"} could not be withdrawn from Ari. The flag still holds them from new forwards. Retry the flag later to retry the withdrawal.`,
+      error: `Flagged "${title}", but ${failures.length} submission${failures.length === 1 ? "" : "s"} could not be withdrawn from Ari. The flag still holds them from new forwards. Retry the flag later to retry the withdrawal.`,
     };
   }
 
   return {
-    ok: `Flagged "${project.title}".${withdrawn > 0 ? ` Withdrew ${withdrawn} submission${withdrawn === 1 ? "" : "s"} from Ari.` : ""}`,
+    ok: `Flagged "${title}".${withdrawn > 0 ? ` Withdrew ${withdrawn} submission${withdrawn === 1 ? "" : "s"} from Ari.` : ""}`,
   };
 }
 
@@ -152,41 +127,18 @@ export async function unflagProjectAction(
   const parsed = idSchema.safeParse({ id: formData.get("id") });
   if (!parsed.success) return { error: "Invalid project." };
 
-  const project = await prisma.project.findUnique({
-    where: { id: parsed.data.id },
-    select: { id: true, title: true, flaggedAt: true },
-  });
-  if (!project) return { error: "That project no longer exists." };
-  if (!project.flaggedAt) return { error: "That project is not flagged." };
-
-  await prisma.project.update({
-    where: { id: project.id },
-    data: { flaggedAt: null, flaggedReason: null, flaggedById: null },
-  });
-
-  await auditLog({
-    entityType: "Project",
-    entityId: project.id,
-    action: "PROJECT_UNFLAGGED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    beforeValue: { flagged: true },
-    afterValue: { flagged: false },
-    description: `Cleared the flag on project "${project.title}"`,
-  });
-
+  let result;
+  try {
+    result = await unflagProject({
+      actor: adminServiceActor(actor.id),
+      projectId: parsed.data.id,
+    });
+  } catch (error) {
+    return projectFailure(error);
+  }
+  const { sent, title } = result;
   let released = "";
-  const pending = await prisma.submission.findFirst({
-    where: {
-      projectId: project.id,
-      status: "SUBMITTED",
-      ariSubmissionId: null,
-    },
-    orderBy: { createdAt: "desc" },
-    select: { id: true },
-  });
-  if (pending) {
-    const sent = await sendSubmissionToReview(pending.id);
+  if (sent) {
     released = sent.ok
       ? sent.journalReview
         ? " It is back in the journal review queue."
@@ -195,9 +147,9 @@ export async function unflagProjectAction(
   }
 
   revalidatePath("/admin/projects");
-  revalidatePath(`/admin/projects/${project.id}`);
+  revalidatePath(`/admin/projects/${result.projectId}`);
   revalidatePath("/admin");
-  return { ok: `Cleared the flag on "${project.title}".${released}` };
+  return { ok: `Cleared the flag on "${title}".${released}` };
 }
 
 export async function retryAriSendAction(
@@ -213,34 +165,16 @@ export async function retryAriSendAction(
   const parsed = idSchema.safeParse({ id: formData.get("submissionId") });
   if (!parsed.success) return { error: "Invalid submission." };
 
-  const submission = await prisma.submission.findUnique({
-    where: { id: parsed.data.id },
-    select: { id: true, title: true, status: true, projectId: true },
-  });
-  if (!submission) return { error: "That submission no longer exists." };
-
-  const sent = await sendSubmissionToReview(submission.id);
-
-  await auditLog({
-    entityType: "Submission",
-    entityId: submission.id,
-    action: "SUBMISSION_ARI_SEND_RETRIED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    beforeValue: { status: submission.status },
-    afterValue: {
-      sent: sent.ok,
-      ariId: sent.ok ? sent.ariId : null,
-      updated: sent.ok ? (sent.updated ?? false) : null,
-      duplicate: sent.ok ? (sent.duplicate ?? false) : null,
-      error: sent.ok ? null : sent.error,
-    },
-    description: sent.ok
-      ? sent.journalReview
-        ? `Submission "${submission.title}" is reviewed on Embassy, so nothing was sent to Ari`
-        : `Re-sent submission "${submission.title}" to Ari`
-      : `Retry of the Ari forward for "${submission.title}" failed: ${sent.error}`,
-  });
+  let result;
+  try {
+    result = await resendSubmission({
+      actor: adminServiceActor(actor.id),
+      submissionId: parsed.data.id,
+    });
+  } catch (error) {
+    return projectFailure(error);
+  }
+  const { sent, submission } = result;
 
   revalidatePath("/admin/projects");
   if (submission.projectId)
@@ -257,43 +191,14 @@ export async function retryAriSendAction(
   };
 }
 
-type PushableSubmission = {
-  id: string;
-  title: string;
-  status: string;
-  projectId: string | null;
-  unifiedAirtableRecordId: string | null;
-};
-
-async function pushUnifiedWithAudit(
+function pushUnifiedWithAudit(
   actorId: string,
   submission: PushableSubmission,
 ): Promise<UnifiedPushResult> {
-  const result = await pushFinalSubmission(submission.id);
-
-  await auditLog({
-    entityType: "Submission",
-    entityId: submission.id,
-    action: "SUBMISSION_UNIFIED_PUSH_RETRIED",
-    actor: actorId,
-    actorType: "ADMIN",
-    beforeValue: {
-      status: submission.status,
-      unifiedAirtableRecordId: submission.unifiedAirtableRecordId,
-    },
-    afterValue: {
-      pushed: result.ok,
-      recordId: result.ok ? result.recordId : null,
-      updated: result.ok ? result.updated : null,
-      replacedRecordId: result.ok ? (result.replacedRecordId ?? null) : null,
-      error: result.ok ? null : result.error,
-    },
-    description: result.ok
-      ? `Pushed submission "${submission.title}" to Unified (record ${result.recordId}${result.updated ? ", updated existing" : ""}${result.replacedRecordId ? `, replacing missing record ${result.replacedRecordId}` : ""})`
-      : `Unified push retry for "${submission.title}" failed: ${result.error}`,
+  return pushSubmissionToUnified({
+    actor: adminServiceActor(actorId),
+    submission,
   });
-
-  return result;
 }
 
 export async function pushToUnifiedAction(
@@ -309,26 +214,16 @@ export async function pushToUnifiedAction(
   const parsed = idSchema.safeParse({ id: formData.get("submissionId") });
   if (!parsed.success) return { error: "Invalid submission." };
 
-  if (!isUnifiedEnabled()) {
-    return {
-      error:
-        "Unified handoff is not configured (FEATURE_UNIFIED / UNIFIED_AIRTABLE_API_KEY / UNIFIED_AIRTABLE_BASE_ID).",
-    };
+  let pushed;
+  try {
+    pushed = await pushOneSubmissionToUnified({
+      actor: adminServiceActor(actor.id),
+      submissionId: parsed.data.id,
+    });
+  } catch (error) {
+    return projectFailure(error);
   }
-
-  const submission = await prisma.submission.findUnique({
-    where: { id: parsed.data.id },
-    select: {
-      id: true,
-      title: true,
-      status: true,
-      projectId: true,
-      unifiedAirtableRecordId: true,
-    },
-  });
-  if (!submission) return { error: "That submission no longer exists." };
-
-  const result = await pushUnifiedWithAudit(actor.id, submission);
+  const { submission, result } = pushed;
 
   revalidatePath("/admin/projects");
   if (submission.projectId)
@@ -360,7 +255,10 @@ export async function pushPendingUnifiedBatchAction(
   try {
     actor = await requireAdmin(RATE_LIMITS.adminBulk);
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Not allowed." };
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Not allowed.",
+    };
   }
 
   if (!isUnifiedEnabled()) {
@@ -404,7 +302,8 @@ export async function pushPendingUnifiedBatchAction(
       failures.push({
         id: row.id,
         title: row.title,
-        error: e instanceof Error ? e.message : "The push stopped unexpectedly.",
+        error:
+          e instanceof Error ? e.message : "The push stopped unexpectedly.",
       });
     }
   }
@@ -424,34 +323,6 @@ export async function pushPendingUnifiedBatchAction(
     nextCursor: rows[rows.length - 1]?.id ?? null,
     hasMore: rows.length === UNIFIED_RETRY_BATCH_SIZE,
   };
-}
-
-const teamShipSelect = {
-  id: true,
-  title: true,
-  userId: true,
-  status: true,
-  creditsAwarded: true,
-  projectId: true,
-  unifiedAirtableRecordId: true,
-  teamLeadSubmissionId: true,
-} as const;
-
-// a team ships as one ari review, so an admin decision on one row has to reach
-// the rest or the others are stranded behind a lead that already moved
-async function teamShipMates(picked: {
-  id: string;
-  teamLeadSubmissionId?: string | null;
-}) {
-  const leadId = picked.teamLeadSubmissionId ?? picked.id;
-  return prisma.submission.findMany({
-    where: {
-      id: { not: picked.id },
-      OR: [{ id: leadId }, { teamLeadSubmissionId: leadId }],
-    },
-    orderBy: { userId: "asc" },
-    select: teamShipSelect,
-  });
 }
 
 function teammateCount(count: number): string {
@@ -484,77 +355,24 @@ export async function setSubmissionStatusAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid status." };
   }
 
-  const existing = await prisma.submission.findUnique({
-    where: { id: parsed.data.submissionId },
-    select: teamShipSelect,
-  });
-  if (!existing) return { error: "That submission no longer exists." };
-  const mates = (await teamShipMates(existing)).filter(
-    (mate) => mate.creditsAwarded === null,
-  );
-  const rows = [existing, ...mates].filter(
-    (row) => row.status !== parsed.data.status,
-  );
-  if (rows.length === 0) {
-    return { error: `Already ${parsed.data.status}.` };
-  }
-  if (existing.creditsAwarded !== null && parsed.data.status !== "ACCEPTED") {
-    return {
-      error:
-        "This submission has already awarded credits. Reversing those is a credits adjustment, not a status change.",
-    };
-  }
-
-  if (!isAdminSettableStatus(parsed.data.status)) {
-    return {
-      error:
-        "ACCEPTED is not a status you can set. Approval has to come from Ari. " +
-        "If Ari has approved it, the webhook will settle it, or run: bun run settle:approved " +
-        `${parsed.data.submissionId}. If Ari has NOT approved it, set it to SUBMITTED or REJECTED.`,
-    };
-  }
-
-  const reviewedAt = new Date();
-  await prisma.$transaction(
-    rows.map((row) =>
-      prisma.submission.update({
-        where: { id: row.id },
-        data: {
-          status: parsed.data.status,
-          reviewedAt,
-          reviewedById: actor.id,
-          reviewReason: parsed.data.reason,
-          ariDecision: null,
-          ariSendError: null,
-        },
-      }),
-    ),
-  );
-
-  for (const row of rows) {
-    await auditLog({
-      entityType: "Submission",
-      entityId: row.id,
-      action: "SUBMISSION_STATUS_CHANGED",
-      actor: actor.id,
-      actorType: "ADMIN",
-      beforeValue: { status: row.status },
-      afterValue: {
-        status: parsed.data.status,
-        reason: parsed.data.reason,
-        ...(row.id === existing.id ? {} : { teamShipOf: existing.id }),
-      },
-      description: `Submission "${row.title}": ${row.status} → ${parsed.data.status}: ${parsed.data.reason}`,
+  let result;
+  try {
+    result = await setSubmissionStatus({
+      actor: adminServiceActor(actor.id),
+      submissionId: parsed.data.submissionId,
+      status: parsed.data.status,
+      reason: parsed.data.reason,
     });
+  } catch (error) {
+    return projectFailure(error);
   }
+  const { existing, changed } = result;
 
   revalidatePath("/admin/projects");
   if (existing.projectId)
     revalidatePath(`/admin/projects/${existing.projectId}`);
-  // best-effort DM; a Slack outage must not fail the committed override.
-  for (const row of rows) await notifyMakerOfReview(row.id);
   return {
-    ok: `"${existing.title}"${teammateCount(rows.length - 1)} is now ${parsed.data.status}.`,
+    ok: `"${existing.title}"${teammateCount(changed - 1)} is now ${parsed.data.status}.`,
   };
 }
 
@@ -659,145 +477,25 @@ export async function revertSubmissionToAriAction(
   const reverseCredits = parsed.data.reverseCredits === "1";
   const removeUnified = parsed.data.removeUnified === "1";
 
-  const existing = await prisma.submission.findUnique({
-    where: { id: parsed.data.submissionId },
-    select: teamShipSelect,
-  });
-  if (!existing) return { error: "That submission no longer exists." };
-  if (existing.status !== "ACCEPTED") {
-    return {
-      error: `Only an approved submission can be sent back for review. This one is ${existing.status}.`,
-    };
-  }
-
-  const candidates = [
-    existing,
-    ...(await teamShipMates(existing)).filter(
-      (mate) => mate.status === "ACCEPTED",
-    ),
-  ];
-  const lockOrder = [...new Set(candidates.map((row) => row.userId))].sort();
-
-  let reverted: typeof candidates = [];
+  let result;
   try {
-    reverted = await prisma.$transaction(
-      async (tx) => {
-        for (const userId of lockOrder) await lockSubmissionUser(tx, userId);
-        const done: typeof candidates = [];
-        for (const candidate of candidates) {
-          const submission = await tx.submission.findUnique({
-            where: { id: candidate.id },
-          });
-          const picked = candidate.id === existing.id;
-          if (!submission) {
-            if (picked) throw new Error("Submission not found.");
-            continue;
-          }
-          if (submission.status !== "ACCEPTED") {
-            if (picked) {
-              throw new Error(
-                `This submission is ${submission.status}, not approved.`,
-              );
-            }
-            continue;
-          }
-          // admin may already have reversed these credits on the balance
-          if (reverseCredits) {
-            await reverseSubmissionCredits(tx, submission, {
-              id: actor.id,
-              actorType: "ADMIN",
-            });
-          }
-          await tx.submission.update({
-            where: { id: submission.id },
-            data: {
-              status: "SUBMITTED",
-              creditsAwarded: null,
-              ariPhase: null,
-              ariDecision: null,
-              ariSubmissionId: null,
-              ariApprovedHours: null,
-              ariFraudVerdict: null,
-              ariFraudTrustScore: null,
-              ariFraudCheckedAt: null,
-              ariFraudChecks: Prisma.JsonNull,
-              reviewedAt: null,
-              reviewedById: null,
-              reviewReason: parsed.data.reason,
-              ariSendError: null,
-            },
-          });
-          done.push(candidate);
-        }
-        return done;
-      },
-      { isolationLevel: "ReadCommitted" },
-    );
-  } catch (e) {
-    return {
-      error:
-        e instanceof Error
-          ? e.message
-          : "Could not revert the submission. Try again.",
-    };
-  }
-
-  const sent = await sendSubmissionToReview(existing.id);
-
-  // a wrongly-created record for this approval, if any, is removed on request
-  const withRecord = reverted.filter((row) => row.unifiedAirtableRecordId);
-  let removedRecords = 0;
-  let unifiedError: string | null = null;
-  for (const row of reverted) {
-    let rowRemoved = false;
-    let rowError: string | null = null;
-    if (removeUnified && row.unifiedAirtableRecordId) {
-      const { removeFromUnified } = await import("@/lib/unified");
-      const result = await removeFromUnified(row.id);
-      rowRemoved = result.ok && result.removed;
-      rowError = result.ok ? null : result.error;
-      if (rowRemoved) removedRecords += 1;
-      unifiedError ??= rowError;
-    }
-
-    await auditLog({
-      entityType: "Submission",
-      entityId: row.id,
-      action: "SUBMISSION_REVERTED_TO_REVIEW",
-      actor: actor.id,
-      actorType: "ADMIN",
-      beforeValue: {
-        status: row.status,
-        creditsAwarded: row.creditsAwarded,
-        unifiedAirtableRecordId: row.unifiedAirtableRecordId,
-      },
-      afterValue: {
-        status: "SUBMITTED",
-        creditsAwarded: null,
-        reason: parsed.data.reason,
-        creditsReversed: reverseCredits,
-        unifiedRemoved: rowRemoved,
-        unifiedRemoveError: rowError,
-        reSent: sent.ok,
-        ariId: sent.ok ? sent.ariId : null,
-        sendError: sent.ok ? null : sent.error,
-        ...(row.id === existing.id ? {} : { teamShipOf: existing.id }),
-      },
-      description: `Reverted submission "${row.title}" to review${
-        reverseCredits ? " and reversed its credits" : " (credits already handled)"
-      }${rowRemoved ? " and removed its Unified record" : ""}`,
+    result = await revertSubmission({
+      actor: adminServiceActor(actor.id),
+      submissionId: parsed.data.submissionId,
+      reason: parsed.data.reason,
+      reverseCredits,
+      removeUnified,
     });
+  } catch (error) {
+    return projectFailure(error);
   }
-  const unifiedRemoved =
-    withRecord.length > 0 && removedRecords === withRecord.length;
+  const { existing, sent, withRecord, removedRecords, unifiedError } = result;
+  const unifiedRemoved = withRecord > 0 && removedRecords === withRecord;
 
   revalidatePath("/admin/projects");
   if (existing.projectId)
     revalidatePath(`/admin/projects/${existing.projectId}`);
   revalidatePath("/me/projects");
-
-  // best-effort DM; a Slack outage must not fail the committed revert.
-  for (const row of reverted) await notifyMakerOfRevert(row.id);
 
   const creditsNote = reverseCredits
     ? "Its credits were reversed."
@@ -805,14 +503,14 @@ export async function revertSubmissionToAriAction(
   let unifiedNote = "";
   if (unifiedRemoved) {
     unifiedNote = " The wrong Unified/Airtable record was removed.";
-  } else if (withRecord.length > 0) {
+  } else if (withRecord > 0) {
     unifiedNote =
       removeUnified && unifiedError
         ? ` Its Unified record could not be removed (${unifiedError}).`
         : " Its Unified/Airtable record was left in place.";
   }
 
-  const team = teammateCount(reverted.length - 1);
+  const team = teammateCount(result.reverted - 1);
   if (!sent.ok) {
     return {
       error:
@@ -1149,78 +847,29 @@ export async function permanentlyRejectProjectAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid project." };
   }
 
-  const project = await prisma.project.findUnique({
-    where: { id: parsed.data.id },
-    select: { id: true, title: true, permanentlyRejectedAt: true },
-  });
-  if (!project) return { error: "That project no longer exists." };
-  if (project.permanentlyRejectedAt) {
-    return { error: "That project is already permanently rejected." };
-  }
-
-  // paid ships keep their credits; only ships still waiting are closed
-  const waiting = await prisma.submission.findMany({
-    where: {
-      projectId: project.id,
-      status: { in: [...awaitingReviewStatuses] },
-      creditsAwarded: null,
-    },
-    select: { id: true, status: true, ariSubmissionId: true },
-  });
-  const rejectedAt = new Date();
-  await prisma.$transaction([
-    markProjectPermanentlyRejected(prisma, project.id, parsed.data.reason, rejectedAt),
-    ...waiting.map((submission) =>
-      prisma.submission.update({
-        where: { id: submission.id },
-        data: {
-          status: "REJECTED",
-          reviewedAt: rejectedAt,
-          reviewedById: actor.id,
-          reviewReason: parsed.data.reason,
-          ariDecision: null,
-          ariSendError: null,
-        },
-      }),
-    ),
-  ]);
-
-  const withdrawFailures: string[] = [];
-  for (const submission of waiting) {
-    if (!submission.ariSubmissionId) continue;
-    try {
-      await withdrawSubmissionFromReview(submission.id);
-    } catch {
-      withdrawFailures.push(submission.id);
-    }
-  }
-
-  await auditLog({
-    entityType: "Project",
-    entityId: project.id,
-    action: "PROJECT_PERMANENTLY_REJECTED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    afterValue: {
+  let result;
+  try {
+    result = await permanentlyRejectProject({
+      actor: adminServiceActor(actor.id),
+      projectId: parsed.data.id,
       reason: parsed.data.reason,
-      rejectedSubmissions: waiting.map((submission) => submission.id),
-      withdrawFailures,
-    },
-    description: `Permanently rejected project "${project.title}": ${parsed.data.reason}`,
-  });
+    });
+  } catch (error) {
+    return projectFailure(error);
+  }
+  const { title, closed, withdrawFailures } = result;
 
   revalidatePath("/admin/projects");
-  revalidatePath(`/admin/projects/${project.id}`);
+  revalidatePath(`/admin/projects/${result.projectId}`);
   revalidatePath("/admin");
-  for (const submission of waiting) await notifyMakerOfReview(submission.id);
 
   if (withdrawFailures.length > 0) {
     return {
-      error: `Permanently rejected "${project.title}", but ${withdrawFailures.length} submission${withdrawFailures.length === 1 ? "" : "s"} could not be withdrawn from Ari. Withdraw them in Ari by hand.`,
+      error: `Permanently rejected "${title}", but ${withdrawFailures.length} submission${withdrawFailures.length === 1 ? "" : "s"} could not be withdrawn from Ari. Withdraw them in Ari by hand.`,
     };
   }
   return {
-    ok: `Permanently rejected "${project.title}".${waiting.length > 0 ? ` Closed ${waiting.length} waiting submission${waiting.length === 1 ? "" : "s"}.` : ""}`,
+    ok: `Permanently rejected "${title}".${closed > 0 ? ` Closed ${closed} waiting submission${closed === 1 ? "" : "s"}.` : ""}`,
   };
 }
 
@@ -1237,40 +886,20 @@ export async function liftPermanentRejectionAction(
   const parsed = idSchema.safeParse({ id: formData.get("id") });
   if (!parsed.success) return { error: "Invalid project." };
 
-  const project = await prisma.project.findUnique({
-    where: { id: parsed.data.id },
-    select: {
-      id: true,
-      title: true,
-      permanentlyRejectedAt: true,
-      permanentlyRejectedReason: true,
-    },
-  });
-  if (!project) return { error: "That project no longer exists." };
-  if (!project.permanentlyRejectedAt) {
-    return { error: "That project is not permanently rejected." };
+  let result;
+  try {
+    result = await liftPermanentRejection({
+      actor: adminServiceActor(actor.id),
+      projectId: parsed.data.id,
+    });
+  } catch (error) {
+    return projectFailure(error);
   }
 
-  await prisma.project.update({
-    where: { id: project.id },
-    data: { permanentlyRejectedAt: null, permanentlyRejectedReason: null },
-  });
-
-  await auditLog({
-    entityType: "Project",
-    entityId: project.id,
-    action: "PROJECT_PERMANENT_REJECTION_LIFTED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    beforeValue: { reason: project.permanentlyRejectedReason },
-    afterValue: { permanentlyRejected: false },
-    description: `Lifted the permanent rejection on project "${project.title}"`,
-  });
-
   revalidatePath("/admin/projects");
-  revalidatePath(`/admin/projects/${project.id}`);
+  revalidatePath(`/admin/projects/${result.projectId}`);
   revalidatePath("/admin");
   return {
-    ok: `Lifted the permanent rejection on "${project.title}". It can be shipped again.`,
+    ok: `Lifted the permanent rejection on "${result.title}". It can be shipped again.`,
   };
 }
