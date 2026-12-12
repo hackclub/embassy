@@ -101,7 +101,7 @@ export interface BulkResult {
 }
 
 export interface FulfillOptions {
-  actorId: string;
+  actorId: string | null;
   note?: string | null;
 }
 
@@ -209,7 +209,7 @@ export interface RefundResult {
 
 export async function refundOrders(
   orderIds: string[],
-  options: { actorId: string },
+  options: { actorId: string | null; auditActor?: string },
 ): Promise<RefundResult> {
   const result: RefundResult = { refunded: [], creditsRefunded: {}, failed: [] };
   const now = new Date();
@@ -217,7 +217,7 @@ export async function refundOrders(
   for (const id of orderIds) {
     try {
       const refund = await refundOrder(id, {
-        id: options.actorId,
+        id: options.auditActor ?? options.actorId ?? "system",
         actorType: "ADMIN",
       });
       result.creditsRefunded[id] = refund.creditsRefunded;

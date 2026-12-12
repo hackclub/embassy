@@ -34,7 +34,7 @@ function uniqueError(): Error {
 
 type Row = Record<string, unknown>;
 
-const db = {
+export const db = {
   thesisAdminNonce: {
     deleteMany: async ({
       where,
@@ -159,6 +159,7 @@ const db = {
 
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 mock.module("@/lib/rate-limit", () => ({
+  RATE_LIMITS: { orders: { limit: 10, windowMs: 60_000 } },
   rateLimitIdentifier: async () => ({
     allowed: true,
     remaining: 1,

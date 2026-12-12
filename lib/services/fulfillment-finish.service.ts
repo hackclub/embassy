@@ -4,7 +4,7 @@ import { FulfillmentError } from "./fulfillment.service";
 
 export async function markOrderShipped(
   orderId: string,
-  options: { actorId: string; actualCostCents: number; note: string | null },
+  options: { actorId: string | null; actualCostCents: number; note: string | null },
 ): Promise<void> {
   const claimed = await prisma.shopOrder.updateMany({
     where: { id: orderId, status: "PENDING" },
