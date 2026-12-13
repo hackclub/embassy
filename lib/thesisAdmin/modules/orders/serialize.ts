@@ -16,18 +16,23 @@ export function orderSelect(pii: boolean) {
     actualCostCents: true,
     fallbackGrantCents: true,
     region: true,
+    proofUrl: true,
+    fulfilledAt: true,
     createdAt: true,
     updatedAt: true,
     item: {
       select: {
         id: true,
         name: true,
+        category: true,
         costCents: true,
         grantAmountCents: true,
         separateQueue: true,
       },
     },
     user: { select: personSelect(pii) },
+    // staff are never sent with personal data, whoever asks
+    fulfilledBy: { select: personSelect(false) },
   } satisfies Prisma.ShopOrderSelect;
 }
 
@@ -54,15 +59,34 @@ const statusNames = {
   CANCELLED: "cancelled",
 } as const;
 
+const methodNames = { SHIPPED: "shipped", GRANT: "grant" } as const;
+
 export async function serializeOrders(rows: readonly OrderRow[], pii: boolean) {
-  const people = await serializePeople(
-    rows.map((row) => row.user),
-    { pii },
+  const [people, staff] = await Promise.all([
+    serializePeople(
+      rows.map((row) => row.user),
+      { pii },
+    ),
+    serializePeople(
+      rows.flatMap((row) => (row.fulfilledBy ? [row.fulfilledBy] : [])),
+      { pii: false },
+    ),
+  ]);
+  const staffById = new Map(staff.map((person) => [person.id, person]));
+  return rows.map((row, index) =>
+    summary(
+      row,
+      people[index] as Person,
+      row.fulfilledBy ? (staffById.get(row.fulfilledBy.id) ?? null) : null,
+    ),
   );
-  return rows.map((row, index) => summary(row, people[index] as Person));
 }
 
-export function summary(row: OrderRow, user: Person) {
+export function summary(
+  row: OrderRow,
+  user: Person,
+  fulfilledBy: Person | null = null,
+) {
   return {
     id: row.id,
     item: { id: row.item.id, name: row.item.name },
@@ -84,5 +108,15 @@ export function summary(row: OrderRow, user: Person) {
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
     has_fulfilment_note: Boolean(row.fulfillmentNote),
+    fulfilled_at:
+      row.status === "FULFILLED" && row.fulfilledAt
+        ? row.fulfilledAt.toISOString()
+        : null,
+    fulfilled_by: row.status === "FULFILLED" ? fulfilledBy : null,
+    category: row.item.category,
+    fulfilment_method: row.fulfillmentMethod
+      ? methodNames[row.fulfillmentMethod]
+      : null,
+    proof_url: row.proofUrl,
   };
 }

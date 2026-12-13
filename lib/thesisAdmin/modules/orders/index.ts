@@ -15,6 +15,8 @@ export const ordersModule = defineModule({
     "refund",
     "grants_export",
     "fulfilment",
+    "window",
+    "proof",
   ],
   superadminActions: ["refund", "grants_export", "fulfilment"],
   queues: ["manual", "grants", "passports"],

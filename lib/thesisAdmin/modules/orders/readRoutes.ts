@@ -4,10 +4,72 @@ import { stampAmount } from "../../currency";
 import { notFound } from "../../errors";
 import { defineRoute } from "../../module";
 import { buildPage, pageFields, pageWindow } from "../../pagination";
-import { personSelect, serializePerson } from "../../person";
+import { personSelect, serializePeople, serializePerson } from "../../person";
 import { ok } from "../../types";
 import { fields, optional } from "../../validation";
 import { orderSelect, queueWhere, serializeOrders } from "./serialize";
+import { buildWindow, windowStart } from "./window";
+
+const maxFulfillers = 20;
+
+async function loadWindow(now: Date, weeks: number, targetDays: number) {
+  const start = windowStart(now, weeks);
+  const [open, placed, fulfilled, byStaff] = await Promise.all([
+    prisma.shopOrder.findMany({
+      where: { status: "PENDING" },
+      select: { createdAt: true },
+    }),
+    prisma.shopOrder.findMany({
+      where: { createdAt: { gte: start } },
+      select: { createdAt: true },
+    }),
+    prisma.shopOrder.findMany({
+      where: { status: "FULFILLED", fulfilledAt: { gte: start } },
+      select: { createdAt: true, fulfilledAt: true },
+    }),
+    prisma.shopOrder.groupBy({
+      by: ["fulfilledById"],
+      where: {
+        status: "FULFILLED",
+        fulfilledAt: { gte: start },
+        fulfilledById: { not: null },
+      },
+      _count: { _all: true },
+    }),
+  ]);
+  const counts = byStaff
+    .flatMap((row) =>
+      row.fulfilledById
+        ? [{ id: row.fulfilledById, fulfilled: row._count._all }]
+        : [],
+    )
+    .sort((left, right) => right.fulfilled - left.fulfilled)
+    .slice(0, maxFulfillers);
+  const staffRows = await prisma.user.findMany({
+    where: { id: { in: counts.map((row) => row.id) } },
+    select: personSelect(false),
+  });
+  const people = await serializePeople(staffRows, { pii: false });
+  const peopleById = new Map(people.map((person) => [person.id, person]));
+  return {
+    ...buildWindow({
+      now,
+      weeks,
+      targetDays,
+      openCreatedAt: open.map((row) => row.createdAt),
+      placedAt: placed.map((row) => row.createdAt),
+      fulfilled: fulfilled.flatMap((row) =>
+        row.fulfilledAt
+          ? [{ createdAt: row.createdAt, fulfilledAt: row.fulfilledAt }]
+          : [],
+      ),
+    }),
+    fulfillers: counts.flatMap((row) => {
+      const user = peopleById.get(row.id);
+      return user ? [{ user, fulfilled: row.fulfilled }] : [];
+    }),
+  };
+}
 
 const statusValues = {
   pending: "PENDING",
@@ -28,6 +90,19 @@ export async function loadOrderSummary(id: string, pii: boolean) {
 export const readRoutes = [
   defineRoute({
     method: "GET",
+    pattern: "/orders/window",
+    action: "window",
+    query: {
+      weeks: optional(fields.integer({ min: 4, max: 52 })),
+      targetDays: optional(fields.integer({ min: 1, max: 365 })),
+    },
+    handler: async ({ query }) =>
+      ok(
+        await loadWindow(new Date(), query.weeks ?? 12, query.targetDays ?? 14),
+      ),
+  }),
+  defineRoute({
+    method: "GET",
     pattern: "/orders",
     action: "list",
     query: {
@@ -37,6 +112,10 @@ export const readRoutes = [
       ),
       queue: optional(fields.oneOf(["manual", "grants", "passports"] as const)),
       q: optional(fields.string({ max: 100 })),
+      item: optional(fields.string({ max: 64 })),
+      category: optional(fields.string({ max: 100 })),
+      region: optional(fields.string({ max: 32 })),
+      minAgeDays: optional(fields.integer({ min: 0, max: 3650 })),
     },
     handler: async ({ query, claims }) => {
       const window = pageWindow(query);
@@ -68,6 +147,16 @@ export const readRoutes = [
         AND: [
           query.status ? { status: statusValues[query.status] } : {},
           query.queue ? queueWhere(query.queue) : {},
+          query.item ? { itemId: query.item } : {},
+          query.category ? { item: { category: query.category } } : {},
+          query.region ? { region: query.region } : {},
+          query.minAgeDays !== undefined
+            ? {
+                createdAt: {
+                  lte: new Date(Date.now() - query.minAgeDays * 86_400_000),
+                },
+              }
+            : {},
           search.length > 0 ? { OR: search } : {},
         ],
       };

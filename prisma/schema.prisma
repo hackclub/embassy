@@ -913,6 +913,7 @@ model ShopOrder {
   status          ShopOrderStatus @default(PENDING)
   note            String?
   fulfillmentNote String?
+  proofUrl        String?
   fulfilledAt     DateTime?
   fulfillmentMethod ShopFulfillmentMethod?
   actualCostCents Int?

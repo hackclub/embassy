@@ -93,13 +93,18 @@ export function grantTotalCents(order: {
     return order.fallbackGrantCents;
   }
   const perUnit = order.item.grantAmountCents;
-  return perUnit === null || perUnit === undefined ? null : perUnit * order.quantity;
+  return perUnit === null || perUnit === undefined
+    ? null
+    : perUnit * order.quantity;
 }
 
-export async function listExportableGrants(): Promise<GrantExportRow[]> {
+export async function listExportableGrants(
+  onlyIds?: readonly string[],
+): Promise<GrantExportRow[]> {
   const orders = await prisma.shopOrder.findMany({
     where: {
       status: "PENDING",
+      ...(onlyIds ? { id: { in: [...onlyIds] } } : {}),
       OR: [
         { item: { grantAmountCents: { not: null } } },
         { fulfillmentMethod: "GRANT", fallbackGrantCents: { not: null } },
@@ -137,8 +142,10 @@ export async function listExportableGrants(): Promise<GrantExportRow[]> {
   return [...grouped.values()];
 }
 
-export async function buildGrantCsv(): Promise<GrantExportOutcome> {
-  const rows = await listExportableGrants();
+export async function buildGrantCsv(
+  onlyIds?: readonly string[],
+): Promise<GrantExportOutcome> {
+  const rows = await listExportableGrants(onlyIds);
   const issues: string[] = [];
   for (const [index, row] of rows.entries()) {
     const where = `Row ${index + 1} (${row.orderIds.join(", ")})`;
