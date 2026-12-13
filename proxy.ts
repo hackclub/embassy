@@ -24,6 +24,7 @@ const publicPaths = [
   "/guides",
   "/api/webhooks/ari",
   "/api/webhooks/thesis",
+  "/api/thesis/hackatime",
   "/api/webhooks/slack/interactivity",
   "/api/webhooks/slack/events",
   "/api/mcp",

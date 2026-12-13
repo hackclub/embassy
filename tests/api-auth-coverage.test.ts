@@ -34,6 +34,8 @@ const knownPublic: Record<string, string> = {
     "Slack signs every request with SLACK_SIGNING_SECRET; lib/slack-interactivity.ts verifies the HMAC and rejects timestamps older than five minutes before any work runs",
   "webhooks/slack/events":
     "Slack signs every request with SLACK_SIGNING_SECRET; the route verifies the HMAC and timestamp before dispatch, answers url_verification, and the handler answers only Slack ids in SLACK_AI_ALLOWED_SLACK_IDS",
+  "thesis/hackatime":
+    "signed by Thesis with THESIS_SIGNING_SECRET; lib/thesis-hackatime.ts checks the HMAC with timingSafeEqual, the five minute window and replays before any lookup, and the route answers 404 when the Thesis env is blank",
   "slack/consent":
     "verified by a signed, single-use consent token; lib/slack-consent-token.ts uses timingSafeEqual to compare the HMAC, and the route also confirms the user exists in the database before writing consent",
   mcp: "OAuth access token or manual bearer token verified by lib/mcp/auth.ts (argon2 hash, audience, revocation, expiry and role checks). It cannot use the session cookie because MCP clients are not browsers; every request re-checks the admin role and is rate-limited per token.",

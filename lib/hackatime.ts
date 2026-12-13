@@ -899,3 +899,19 @@ export async function getProjectHackatimeHours(
     return null;
   }
 }
+
+export type HackatimeDayRead =
+  | { kind: "ok"; seconds: number }
+  | { kind: "expired" }
+  | { kind: "unavailable" };
+
+export async function readProjectDaySeconds(
+  token: string,
+  projectName: string,
+  date: string,
+): Promise<HackatimeDayRead> {
+  const read = await fetchProjectRows(token, dayWindowParams(date));
+  if (read.status === 401 || read.status === 403) return { kind: "expired" };
+  if (!read.ok || read.rows === null) return { kind: "unavailable" };
+  return { kind: "ok", seconds: sumClaimedSeconds(read.rows, [projectName]) };
+}

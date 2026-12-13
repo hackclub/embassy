@@ -1,0 +1,43 @@
+# Thesis hours endpoint
+
+`POST /api/thesis/hackatime` lets Thesis read a maker's own Hackatime time for the projects on a ship. It exists only while the Thesis integration is configured (`FEATURE_THESIS`, `THESIS_URL`, `THESIS_PROGRAM_ID`, `THESIS_SIGNING_SECRET`); otherwise it answers 404.
+
+## Auth
+
+Same scheme as the Ari-shaped webhooks, keyed with `THESIS_SIGNING_SECRET`:
+
+- `x-ari-timestamp`: unix seconds. Anything more than 300 seconds from now is refused.
+- `x-ari-signature`: lowercase hex HMAC-SHA256 of `${timestamp}.${rawBody}`.
+- a signature already seen inside the window is refused as a replay (in memory, per instance).
+
+Every signature, timestamp or replay failure answers `401 {"error":"unauthorized"}`. Bodies over 16 KB answer 413.
+
+## Request
+
+```json
+{
+  "maker": { "hackatime_id": "123", "slack_id": "U0123ABCD", "email": "maker@example.com" },
+  "projects": ["project name"],
+  "start": "2026-09-01",
+  "end": "2026-09-30"
+}
+```
+
+`maker` needs at least one identifier. `projects` takes 1 to 20 names, matched case-insensitively. `start` and `end` are UTC days, end inclusive, at most 400 days apart. Anything else answers `400 {"error":"invalid_request"}` (or `invalid_json`).
+
+## Response
+
+```json
+{
+  "state": "ok",
+  "projects": [
+    { "name": "project name", "seconds": 5400, "days": { "2026-09-02": 5400 }, "ai_seconds": null }
+  ]
+}
+```
+
+`state` is `ok`, `unknown_user`, `not_linked` (no stored Hackatime token) or `token_expired` (Hackatime rejected the stored token; there is no refresh). Non-ok states return `projects: []`. A Hackatime outage answers `502 {"error":"hackatime_unavailable"}`.
+
+Only requested projects and days inside the window are returned. `ai_seconds` is always `null` because no authenticated Hackatime endpoint Embassy uses exposes categories. No names, emails, ids or other projects are ever returned.
+
+Each request reads one Hackatime day window per project per day (at most 8 in flight), using the maker's own stored token.
