@@ -98,6 +98,8 @@ describe("validation and pagination", () => {
     ).toEqual({ limit: 2, offset: 6 });
     expect(buildPage(["a"], window).next_cursor).toBeNull();
     expect(() => pageWindow({ limit: 2, cursor: "not-a-cursor" })).toThrow();
+    const huge = Buffer.from(JSON.stringify({ o: 2 ** 40 })).toString("base64url");
+    expect(() => pageWindow({ limit: 2, cursor: huge })).toThrow();
   });
 });
 

@@ -1,4 +1,5 @@
 import { isThesisEnabled } from "@/lib/thesis";
+import { RATE_LIMITS, createRateLimitResponse, rateLimit } from "@/lib/rate-limit";
 import { BodyTooLargeError, readBodyWithLimit } from "@/lib/http";
 import {
   parseThesisHackatimeRequest,
@@ -15,6 +16,9 @@ function jsonResponse(body: unknown, status: number): Response {
 
 export async function POST(request: Request): Promise<Response> {
   if (!isThesisEnabled()) return new Response(null, { status: 404 });
+
+  const limit = await rateLimit(request, RATE_LIMITS.thesisHackatime);
+  if (!limit.allowed) return createRateLimitResponse(limit);
 
   let raw: Uint8Array;
   try {

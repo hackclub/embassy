@@ -186,6 +186,12 @@ export const RATE_LIMITS = {
     maxRequests: 120,
     keyPrefix: "thesis-webhook",
   },
+  thesisHackatime: {
+    windowMs: 60 * 1000,
+    maxRequests: 600,
+    keyPrefix: "thesis-hackatime",
+    failOpen: true,
+  },
   feedbackRead: {
     windowMs: 60 * 1000,
     maxRequests: 30,

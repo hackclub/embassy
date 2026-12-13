@@ -27,8 +27,14 @@ mock.module("@/lib/prisma", () => ({
 }));
 const redisKeys = new Map<string, { value: string; ttl: number }>();
 let redisFails = false;
+let quotaCount = 0;
 mock.module("@/lib/redis", () => ({
+  getClientIdentifier: () => "test:ip",
   redis: {
+    eval: async () => {
+      if (quotaCount === 0) throw new Error("no quota store in tests");
+      return [quotaCount, 60_000];
+    },
     set: async (key: string, value: string, _ex: "EX", ttl: number) => {
       if (redisFails) throw new Error("connection refused");
       if (redisKeys.has(key)) return null;
@@ -98,6 +104,7 @@ beforeEach(() => {
   delete process.env.REDIS_URL;
   redisKeys.clear();
   redisFails = false;
+  quotaCount = 0;
   storedUser = { id: "maker" };
   linkedAccount = { hackatimeUid: "1", accessToken: "token" };
   windowReader = () => ({ kind: "ok", rows: [] });
@@ -122,6 +129,18 @@ test("a bad signature is refused", async () => {
   const response = await post(goodPayload, { signature: "ab".repeat(32) });
   expect(response.status).toBe(401);
   expect(await response.json()).toEqual({ error: "unauthorized" });
+});
+
+test("a caller over the request quota is refused before any body is read", async () => {
+  quotaCount = 601;
+  expect((await post(goodPayload)).status).toBe(429);
+});
+
+test("a valid signature with trailing garbage is refused", async () => {
+  const body = JSON.stringify(goodPayload);
+  const timestamp = Math.floor(Date.now() / 1000);
+  const response = await post(goodPayload, { signature: `${sign(body, timestamp)}zz`, timestamp });
+  expect(response.status).toBe(401);
 });
 
 test("stale and future timestamps are refused", async () => {

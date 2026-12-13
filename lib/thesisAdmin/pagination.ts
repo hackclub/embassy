@@ -3,6 +3,7 @@ import { fields, optional, type Field } from "./validation";
 
 export const defaultLimit = 50;
 export const maxLimit = 200;
+export const maxOffset = 1_000_000;
 
 export interface PageQuery {
   limit: number | undefined;
@@ -37,7 +38,12 @@ function parseCursor(cursor: string): unknown {
 export function decodeCursor(cursor: string): number {
   const parsed = parseCursor(cursor) as { o?: unknown } | null;
   const offset = parsed?.o;
-  if (typeof offset === "number" && Number.isInteger(offset) && offset >= 0) {
+  if (
+    typeof offset === "number" &&
+    Number.isInteger(offset) &&
+    offset >= 0 &&
+    offset <= maxOffset
+  ) {
     return offset;
   }
   throw invalid("cursor is not valid.", "cursor");
