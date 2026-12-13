@@ -6,6 +6,7 @@ import {
   signedRequest,
   store,
   freshNonce,
+  ipLimit,
 } from "../../tests/thesisAdminKit";
 
 const { call, base, errorOf, counter } =
@@ -53,14 +54,38 @@ describe("signing checks and their order", () => {
     });
   });
 
-  test("an unknown key id is 401 unauthorized", async () => {
-    const response = await call(
+  test("an unknown key id answers exactly like a wrong signature", async () => {
+    const unknown = await call(
       signedRequest({ path: `${base}/capabilities`, keyId: "nokey" }),
     );
-    expect(await errorOf(response)).toMatchObject({
-      status: 401,
-      code: "unauthorized",
+    const wrong = await call(
+      signedRequest({ path: `${base}/capabilities`, secret: "wrong" }),
+    );
+    expect(unknown.status).toBe(401);
+    expect(unknown.status).toBe(wrong.status);
+    expect(await unknown.text()).toBe(await wrong.text());
+    expect(
+      await errorOf(
+        await call(
+          signedRequest({ path: `${base}/capabilities`, keyId: "nokey" }),
+        ),
+      ),
+    ).toMatchObject({
+      code: "bad_signature",
     });
+  });
+
+  test("a caller over the per-ip quota is refused before any signature work", async () => {
+    ipLimit.blocked = true;
+    const response = await call(
+      signedRequest({ path: `${base}/capabilities` }),
+    );
+    expect(await errorOf(response)).toMatchObject({
+      status: 429,
+      code: "rate_limited",
+    });
+    expect(response.headers.get("retry-after")).not.toBeNull();
+    expect(store.nonces).toHaveLength(0);
   });
 
   test("stale timestamps are rejected before the signature is checked", async () => {

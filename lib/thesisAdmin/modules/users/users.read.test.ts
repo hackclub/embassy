@@ -61,6 +61,19 @@ async function json(response: Response) {
 }
 
 describe("GET /users", () => {
+  test("sorting by approved_hours refuses an unbounded match set", async () => {
+    world.users = Array.from({ length: 20_001 }, (_, index) => ({
+      ...ada,
+      id: `cm4bulk${index}`,
+    }));
+    const response = await call(
+      signedRequest({ path: `${base}/users`, query: "sort=approved_hours" }),
+    );
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: { field: string } };
+    expect(body.error.field).toBe("sort");
+  });
+
   test("an admin gets no personal data and the columns are not selected", async () => {
     const response = await call(
       signedRequest({ path: `${base}/users`, query: "limit=5" }),

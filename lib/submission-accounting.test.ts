@@ -981,6 +981,17 @@ describe("shipping an approved project again", () => {
     expect(result?.error).toContain("permanently rejected");
     expect(submissions).toHaveLength(0);
   });
+  test("a refused submit leaves the project fields untouched", async () => {
+    const before = { description: projects[0]!.description, githubUrl: projects[0]!.githubUrl };
+    const form = new FormData();
+    form.set("projectId", "p1");
+    form.set("description", "overwritten while refused");
+    form.set("githubUrl", "https://github.com/someone/else");
+    form.set("progressAttested", "true");
+    projects[0]!.permanentlyRejectedAt = new Date();
+    expect((await submitProjectAction(undefined, form))?.error).toContain("permanently rejected");
+    expect({ description: projects[0]!.description, githubUrl: projects[0]!.githubUrl }).toEqual(before);
+  });
   test("approval pays the new hours even when ari reports the whole total", async () => {
     approvedShip();
     balance = 20;

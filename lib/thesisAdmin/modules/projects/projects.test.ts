@@ -21,6 +21,8 @@ class ProjectAdminError extends Error {
 
 const calls: Array<{ name: string; input: Record<string, unknown> }> = [];
 let failure: ProjectAdminError | null = null;
+let resendResult: unknown = { sent: { ok: true } };
+let pushResult: unknown = { result: { ok: true } };
 const service = (name: string, result: unknown = {}) =>
   mock(async (input: Record<string, unknown>) => {
     calls.push({ name, input });
@@ -36,8 +38,8 @@ mock.module("@/lib/services/adminProjects.service", () => ({
   liftPermanentRejection: service("lift"),
 }));
 mock.module("@/lib/services/adminSubmissions.service", () => ({
-  resendSubmission: service("resend", { sent: { ok: true } }),
-  pushOneSubmissionToUnified: service("push", { result: { ok: true } }),
+  resendSubmission: mock(async () => resendResult),
+  pushOneSubmissionToUnified: mock(async () => pushResult),
   revertSubmission: service("revert"),
   setSubmissionStatus: service("status"),
 }));
@@ -300,5 +302,29 @@ describe("projects writes", () => {
     const push = await mutate("/submissions/sub1/unified_push", {});
     expect(push.status).toBe(200);
     expect(store.audits).toBeDefined();
+  });
+
+  test("a failed resend or unified push never echoes the provider text", async () => {
+    const leak =
+      "Airtable rejected ada@example.com (Ada Real, U0NAMED01, hk_77)";
+    resendResult = { sent: { ok: false, error: leak } };
+    pushResult = { result: { ok: false, error: leak } };
+    for (const path of [
+      "/submissions/sub1/resend",
+      "/submissions/sub1/unified_push",
+    ]) {
+      const response = await mutate(path, {});
+      expect(response.status).toBe(409);
+      const text = await response.text();
+      for (const secretText of [
+        "ada@example.com",
+        "Ada Real",
+        "U0NAMED01",
+        "hk_77",
+      ])
+        expect(text).not.toContain(secretText);
+    }
+    resendResult = { sent: { ok: true } };
+    pushResult = { result: { ok: true } };
   });
 });

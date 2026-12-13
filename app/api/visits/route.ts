@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { BodyTooLargeError, readBodyWithLimit } from "@/lib/http";
+import { RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
 import logger from "@/lib/logger";
 import {
 	normalizeVisitPath,
@@ -12,15 +14,23 @@ import {
 
 export const runtime = "nodejs";
 
+const visitBodyMaxBytes = 512;
+
 function noContent() {
 	return new NextResponse(null, { status: 204 });
 }
 
 export async function POST(request: Request) {
+	const quota = await rateLimit(request, RATE_LIMITS.visits);
+	if (!quota.allowed) return noContent();
+
 	let body: unknown;
 	try {
-		body = await request.json();
-	} catch {
+		body = JSON.parse(
+			new TextDecoder().decode(await readBodyWithLimit(request, visitBodyMaxBytes))
+		);
+	} catch (error) {
+		if (!(error instanceof BodyTooLargeError) && !(error instanceof SyntaxError)) throw error;
 		return noContent();
 	}
 

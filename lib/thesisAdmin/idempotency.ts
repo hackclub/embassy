@@ -4,6 +4,7 @@ import { pruneOccasionally } from "./prune";
 import type { HttpMethod } from "./types";
 
 export const idempotencyTtlMs = 24 * 60 * 60 * 1000;
+export const idempotencyStuckMs = 10 * 60 * 1000;
 
 const keyPattern = /^[A-Za-z0-9_-]{8,128}$/;
 
@@ -63,11 +64,15 @@ export async function startIdempotent(
 ): Promise<IdempotencyStart> {
   const where = { keyId_key: { keyId: request.keyId, key: request.key } };
   const cutoff = new Date(now.getTime() - idempotencyTtlMs);
+  const stuckCutoff = new Date(now.getTime() - idempotencyStuckMs);
   await prisma.thesisAdminIdempotency.deleteMany({
     where: {
       keyId: request.keyId,
       key: request.key,
-      createdAt: { lt: cutoff },
+      OR: [
+        { createdAt: { lt: cutoff } },
+        { state: "RUNNING", createdAt: { lt: stuckCutoff } },
+      ],
     },
   });
   try {
@@ -112,7 +117,12 @@ export async function startIdempotent(
   }
   pruneOccasionally("idempotency", () =>
     prisma.thesisAdminIdempotency.deleteMany({
-      where: { createdAt: { lt: cutoff } },
+      where: {
+        OR: [
+          { createdAt: { lt: cutoff } },
+          { state: "RUNNING", createdAt: { lt: stuckCutoff } },
+        ],
+      },
     }),
   );
   return { kind: "fresh" };

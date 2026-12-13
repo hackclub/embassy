@@ -99,7 +99,8 @@ export async function resendHandler(context: AdminContext) {
   const { sent } = await guarded(() =>
     resendSubmission({ actor, submissionId }),
   );
-  if (!sent.ok) throw conflict(sent.error);
+  if (!sent.ok)
+    throw conflict("The resend failed. Check the submission and try again.");
   return submissionAnswer(submissionId);
 }
 
@@ -109,7 +110,10 @@ export async function unifiedPushHandler(context: AdminContext) {
   const { result } = await guarded(() =>
     pushOneSubmissionToUnified({ actor, submissionId }),
   );
-  if (!result.ok) throw conflict(result.error);
+  if (!result.ok)
+    throw conflict(
+      "The Unified push failed. See unified.error on the submission.",
+    );
   return submissionAnswer(submissionId);
 }
 

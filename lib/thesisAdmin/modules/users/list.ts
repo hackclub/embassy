@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { invalid } from "../../errors";
 import { buildPage, pageWindow, type PageWindow } from "../../pagination";
 import { serializeUserSummaries, userSummarySelect } from "./serialize";
 
@@ -10,6 +11,8 @@ export interface UserListQuery {
   limit: number | undefined;
   cursor: string | undefined;
 }
+
+export const maxApprovedHoursSortRows = 20_000;
 
 export function userWhere(
   query: UserListQuery,
@@ -40,7 +43,11 @@ async function idsByApprovedHours(
   where: Prisma.UserWhereInput,
   window: PageWindow,
 ): Promise<string[]> {
-  const matching = await prisma.user.findMany({ where, select: { id: true } });
+  const matching = await prisma.user.findMany({
+    where,
+    select: { id: true },
+    take: maxApprovedHoursSortRows,
+  });
   const ids = matching.map((row) => row.id);
   if (ids.length === 0) return [];
   const ordered = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -66,6 +73,11 @@ export async function listUsers(query: UserListQuery, pii: boolean) {
 
   let rows;
   if (query.sort === "approved_hours") {
+    if (total > maxApprovedHoursSortRows)
+      throw invalid(
+        "Too many users match to sort by approved_hours. Narrow the search with q or status.",
+        "sort",
+      );
     const ids = await idsByApprovedHours(where, window);
     const found = await prisma.user.findMany({
       where: { id: { in: ids } },

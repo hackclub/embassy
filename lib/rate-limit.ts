@@ -192,12 +192,19 @@ export const RATE_LIMITS = {
     keyPrefix: "thesis-hackatime",
     failOpen: true,
   },
+  thesisAdminIp: {
+    windowMs: 60 * 1000,
+    maxRequests: 600,
+    keyPrefix: "thesis-admin-ip",
+    failOpen: true,
+  },
   feedbackRead: {
     windowMs: 60 * 1000,
     maxRequests: 30,
     keyPrefix: "feedback-read",
   },
-  submit: { windowMs: 60 * 60 * 1000, maxRequests: 10_000, keyPrefix: "submit" },
+  submit: { windowMs: 60 * 60 * 1000, maxRequests: 20, keyPrefix: "submit" },
+  visits: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "visits" },
   shopBuy: { windowMs: 60 * 60 * 1000, maxRequests: 20, keyPrefix: "shop-buy" },
   adminWrite: {
     windowMs: 60 * 60 * 1000,

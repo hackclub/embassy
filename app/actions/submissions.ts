@@ -121,6 +121,15 @@ export async function submitProjectAction(
   if (!submissionsOpen())
     return reportSubmitFailure(SUBMISSIONS_CLOSED_MESSAGE, { userId: user.id });
 
+  const submitQuota = await rateLimitIdentifier(
+    `user:${user.id}`,
+    RATE_LIMITS.submit,
+  );
+  if (!submitQuota.allowed)
+    return reportSubmitFailure("Too many attempts. Try again later.", {
+      userId: user.id,
+    });
+
   const parsed = submitSchema.safeParse({
     projectId: formData.get("projectId"),
     noteForReviewer: formText(formData.get("noteForReviewer")) || undefined,
@@ -154,17 +163,6 @@ export async function submitProjectAction(
     shipUpdates.thumbnailUrl = parsed.data.thumbnailUrl;
   if (parsed.data.aiDeclaration)
     shipUpdates.aiDeclaration = parsed.data.aiDeclaration;
-  if (Object.keys(shipUpdates).length > 0) {
-    await prisma.project.updateMany({
-      where: {
-        id: parsed.data.projectId,
-        deletedAt: null,
-        members: { some: { userId: user.id } },
-      },
-      data: shipUpdates,
-    });
-  }
-
   const project = await prisma.project.findFirst({
     where: {
       id: parsed.data.projectId,
@@ -204,6 +202,18 @@ export async function submitProjectAction(
       userId: user.id,
       projectId: project.id,
     });
+  }
+
+  if (Object.keys(shipUpdates).length > 0) {
+    await prisma.project.updateMany({
+      where: {
+        id: project.id,
+        deletedAt: null,
+        members: { some: { userId: user.id } },
+      },
+      data: shipUpdates,
+    });
+    Object.assign(project, shipUpdates);
   }
 
   const reviewOn = isReviewEnabled();

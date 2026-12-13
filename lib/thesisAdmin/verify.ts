@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readBodyWithLimit, BodyTooLargeError } from "@/lib/http";
 import { ApiError, forbidden, invalid, unauthorized } from "./errors";
 import { claimNonce } from "./nonceStore";
@@ -12,6 +13,8 @@ import { adminRoles, type AdminClaims, type AdminRole } from "./types";
 
 export const maxBodyBytes = 1024 * 1024;
 export const timestampToleranceSeconds = 300;
+
+const unknownKeySecret = randomBytes(32).toString("hex");
 
 export interface VerifiedRequest {
   claims: AdminClaims;
@@ -91,8 +94,10 @@ export async function verifySignedRequest(
   secretsEnv = process.env.THESIS_ADMIN_SECRETS,
 ): Promise<VerifiedRequest> {
   const parsed = parseHeaders(request.headers);
-  const secret = parseSecrets(secretsEnv).get(parsed.keyId);
-  if (!secret) throw unauthorized();
+  // an unknown key id runs the full signature path against a random per-process secret
+  // so it answers and costs the same as a wrong signature, and is refused even if it matched
+  const knownSecret = parseSecrets(secretsEnv).get(parsed.keyId);
+  const secret = knownSecret ?? unknownKeySecret;
   if (
     Math.abs(nowSeconds - Number(parsed.timestamp)) > timestampToleranceSeconds
   ) {
@@ -111,7 +116,8 @@ export async function verifySignedRequest(
     rawQuery: url.search.replace(/^\?/, ""),
     body,
   };
-  if (!signaturesMatch(signRequest(secret, input), parsed.signature)) {
+  const matches = signaturesMatch(signRequest(secret, input), parsed.signature);
+  if (!matches || knownSecret === undefined) {
     throw new ApiError(
       "bad_signature",
       "The request signature does not match.",

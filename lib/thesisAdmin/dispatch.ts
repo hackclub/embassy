@@ -1,5 +1,5 @@
 import logger from "@/lib/logger";
-import { rateLimitIdentifier } from "@/lib/rate-limit";
+import { RATE_LIMITS, rateLimit, rateLimitIdentifier } from "@/lib/rate-limit";
 import {
   assertNotSelf,
   recordAdminAudit,
@@ -33,12 +33,26 @@ import {
 import { parseFields, parseQuery } from "./validation";
 import type { AdminResult } from "./types";
 
-const rateLimit = {
+const keyRateLimit = {
   windowMs: 60_000,
   maxRequests: 1200,
   keyPrefix: "thesis-admin",
   failOpen: true,
 };
+
+function throwIfLimited(limited: {
+  allowed: boolean;
+  resetTime: number;
+}): void {
+  if (limited.allowed) return;
+  const retryAfter = Math.max(
+    1,
+    Math.ceil((limited.resetTime - Date.now()) / 1000),
+  );
+  throw new ApiError("rate_limited", "Too many requests.", undefined, {
+    "retry-after": String(retryAfter),
+  });
+}
 
 function parseJsonBody(body: Uint8Array): Record<string, unknown> {
   if (body.byteLength === 0) return {};
@@ -143,17 +157,11 @@ export async function handleThesisRequest(
 ): Promise<Response> {
   if (!isAdminApiEnabled()) return new Response(null, { status: 404 });
   try {
+    throwIfLimited(await rateLimit(request, RATE_LIMITS.thesisAdminIp));
     const verified = await verifySignedRequest(request);
-    const limited = await rateLimitIdentifier(verified.claims.keyId, rateLimit);
-    if (!limited.allowed) {
-      const retryAfter = Math.max(
-        1,
-        Math.ceil((limited.resetTime - Date.now()) / 1000),
-      );
-      throw new ApiError("rate_limited", "Too many requests.", undefined, {
-        "retry-after": String(retryAfter),
-      });
-    }
+    throwIfLimited(
+      await rateLimitIdentifier(verified.claims.keyId, keyRateLimit),
+    );
     return await runRoute(request, verified, modules);
   } catch (error) {
     if (error instanceof ApiError) return errorResponse(error);

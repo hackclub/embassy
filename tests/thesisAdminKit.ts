@@ -20,7 +20,10 @@ export const store: Store = {
   userSelects: [],
 };
 
+export const ipLimit = { blocked: false };
+
 export function resetStore(): void {
+  ipLimit.blocked = false;
   store.nonces = [];
   store.idempotency = [];
   store.users = [];
@@ -70,12 +73,17 @@ export const db = {
   thesisAdminIdempotency: {
     deleteMany: async ({ where }: { where: Row }) => {
       const before = store.idempotency.length;
+      const olderThan = (row: Row, clause: Row) =>
+        (clause.state === undefined || row.state === clause.state) &&
+        (row.createdAt as Date) < (clause.createdAt as { lt: Date }).lt;
       store.idempotency = store.idempotency.filter((row) => {
+        const age = where.OR
+          ? (where.OR as Row[]).some((clause) => olderThan(row, clause))
+          : where.createdAt === undefined || olderThan(row, where);
         const matches =
           (where.keyId === undefined || row.keyId === where.keyId) &&
           (where.key === undefined || row.key === where.key) &&
-          (where.createdAt === undefined ||
-            (row.createdAt as Date) < (where.createdAt as { lt: Date }).lt);
+          age;
         return !matches;
       });
       return { count: before - store.idempotency.length };
@@ -159,7 +167,16 @@ export const db = {
 
 mock.module("@/lib/prisma", () => ({ prisma: db }));
 mock.module("@/lib/rate-limit", () => ({
-  RATE_LIMITS: { orders: { limit: 10, windowMs: 60_000 } },
+  RATE_LIMITS: {
+    orders: { limit: 10, windowMs: 60_000 },
+    thesisAdminIp: { windowMs: 60_000, maxRequests: 600, keyPrefix: "ip" },
+  },
+  rateLimit: async () => ({
+    allowed: !ipLimit.blocked,
+    remaining: 1,
+    resetTime: Date.now() + 30_000,
+    totalRequests: 1,
+  }),
   rateLimitIdentifier: async () => ({
     allowed: true,
     remaining: 1,

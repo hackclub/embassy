@@ -98,7 +98,9 @@ describe("validation and pagination", () => {
     ).toEqual({ limit: 2, offset: 6 });
     expect(buildPage(["a"], window).next_cursor).toBeNull();
     expect(() => pageWindow({ limit: 2, cursor: "not-a-cursor" })).toThrow();
-    const huge = Buffer.from(JSON.stringify({ o: 2 ** 40 })).toString("base64url");
+    const huge = Buffer.from(JSON.stringify({ o: 2 ** 40 })).toString(
+      "base64url",
+    );
     expect(() => pageWindow({ limit: 2, cursor: huge })).toThrow();
   });
 });
@@ -200,6 +202,34 @@ describe("idempotency", () => {
       code: "in_progress",
     });
     expect(counter.executions).toBe(0);
+  });
+
+  test("a RUNNING row older than ten minutes is reclaimed, a fresh one is not", async () => {
+    const row = (key: string, ageMs: number) => ({
+      keyId,
+      key,
+      method: "POST",
+      path: `${base}/widgets`,
+      bodyHash: hashBody(
+        new TextEncoder().encode(JSON.stringify({ name: "abc" })),
+      ),
+      actor: "admin@example.com",
+      role: "admin",
+      pii: false,
+      state: "RUNNING",
+      status: null,
+      responseBody: null,
+      createdAt: new Date(Date.now() - ageMs),
+    });
+    store.idempotency.push(row("idem-stuck-001", 11 * 60_000));
+    store.idempotency.push(row("idem-young-001", 9 * 60_000));
+    expect((await call(create("idem-stuck-001"))).status).toBe(201);
+    expect(counter.executions).toBe(1);
+    expect(await errorOf(await call(create("idem-young-001")))).toMatchObject({
+      status: 409,
+      code: "in_progress",
+    });
+    expect(counter.executions).toBe(1);
   });
 
   test("keys are scoped to the signing key id", async () => {
