@@ -114,10 +114,12 @@
 					"reopen",
 					"fulfilment",
 					"fulfil_bulk",
-					"window"
+					"window",
+					"grants_export"
 				],
 				"superadmin": [
-					"fulfilment"
+					"fulfilment",
+					"grants_export"
 				]
 			},
 			{

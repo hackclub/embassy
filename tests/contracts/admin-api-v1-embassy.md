@@ -22,7 +22,10 @@ Embassy facts the common modules rely on:
   detail or grant CSV. `POST /orders/:id/ship` and `/grant` keep Embassy's own rules: the grant
   cap is the stamps spent, and queueing or unqueueing a grant writes `SHOP_ORDER_GRANT_QUEUED` or
   `SHOP_ORDER_GRANT_UNQUEUED`; shipping writes `SHOP_ORDER_SHIPPED` and DMs the maker. The grant
-  CSV is exactly what Embassy's `buildGrantCsv` makes;
+  CSV is exactly what Embassy's `buildGrantCsv` makes. The shop routes keep the line: setting
+  `separate_queue`, giving an item the `passport` or `id` category (any case), changing the
+  category of an item on the Embassy side, or a category rename that names or touches such items
+  is `403 forbidden`;
   refund is superadmin only and cancels a linked passport order. Fulfilment (1.1): `fulfilled_by`
   is the staff member Embassy stored in `fulfilledById`, `fulfilment_method` is `shipped` or `grant`,
   `proof_url` is stored on the order, and `POST /grants/export` with `ids` exports only those
