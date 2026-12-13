@@ -1,0 +1,66 @@
+{
+  "actor": {
+    "email": "rev@example.com",
+    "name": "Rev rev@example.com",
+    "slack_id": null
+  },
+  "event": "t1.decided",
+  "external_id": "site-happy",
+  "id": "TH-<id>",
+  "occurred_at": "<timestamp>",
+  "payload_version": 2,
+  "sequence": 1,
+  "ship_phase": "fraud_review",
+  "ship_version": 1,
+  "stage": "fraud",
+  "t1": {
+    "checklist": [
+      {
+        "key": "repo_public",
+        "label": "Repository is public",
+        "note": "",
+        "result": "pass",
+        "waiver": null
+      },
+      {
+        "key": "demo_playable",
+        "label": "Demo is playable without building from source",
+        "note": "",
+        "result": "pass",
+        "waiver": null
+      },
+      {
+        "key": "readme",
+        "label": "README explains the project",
+        "note": "",
+        "result": "pass",
+        "waiver": null
+      },
+      {
+        "key": "matches_description",
+        "label": "Project matches what the maker described",
+        "note": "",
+        "result": "pass",
+        "waiver": null
+      }
+    ],
+    "decided_at": "<timestamp>",
+    "decision": "approved",
+    "findings_waived": [
+      {
+        "by": "rev@example.com",
+        "reason": "Checked by hand.",
+        "rule_id": "code.unreachable"
+      }
+    ],
+    "internal_note": "",
+    "note_to_maker": "",
+    "permanent": false,
+    "reviewer": {
+      "email": "rev@example.com",
+      "name": "Rev rev@example.com",
+      "slack_id": null
+    },
+    "stage": "t1"
+  }
+}

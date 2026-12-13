@@ -1,0 +1,37 @@
+{
+  "decision": null,
+  "event": "review.reverted",
+  "external_id": "site-revert",
+  "id": "TH-<id>",
+  "maker": {
+    "email": "maker@example.com",
+    "name": "Test Maker",
+    "slack_id": "U0TEST"
+  },
+  "review": {
+    "audit_note": "Spot check found copied assets.",
+    "fields": [],
+    "note_to_maker": "We found a problem; please resubmit.",
+    "reviewer": {
+      "email": "rev@example.com",
+      "slack_id": null
+    }
+  },
+  "ship": {
+    "authors": [
+      {
+        "email": "maker@example.com",
+        "name": "Test Maker"
+      }
+    ],
+    "demo_url": "https://orbit.example.com",
+    "description": "A small orbital mechanics toy.",
+    "hackatime_projects": [
+      "orbit"
+    ],
+    "repo_url": "https://github.com/test-maker/orbit",
+    "thumbnail_url": "https://orbit.example.com/orbit.png",
+    "title": "Orbit",
+    "track": "software"
+  }
+}

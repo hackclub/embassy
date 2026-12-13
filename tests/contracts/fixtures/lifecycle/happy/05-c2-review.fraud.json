@@ -1,0 +1,119 @@
+{
+  "actor": null,
+  "decision": null,
+  "event": "review.fraud",
+  "external_id": "site-happy",
+  "fraud": {
+    "checks": [
+      {
+        "email": "maker@example.com",
+        "justification": "Looks real.",
+        "slack_id": "U0TEST",
+        "trust_score": 7
+      }
+    ],
+    "note": "Looks real.",
+    "score": 7,
+    "scored_at": "<timestamp>",
+    "scored_by": "Fraud Desk",
+    "sent_at": "<timestamp>",
+    "stage": "fraud",
+    "state": "scored",
+    "verdict": "passed"
+  },
+  "id": "TH-<id>",
+  "maker": {
+    "email": "maker@example.com",
+    "name": "Test Maker",
+    "slack_id": "U0TEST"
+  },
+  "occurred_at": "<timestamp>",
+  "payload_version": 2,
+  "review": {
+    "note_to_maker": "",
+    "reviewer": null
+  },
+  "sequence": 4,
+  "ship": {
+    "authors": [
+      {
+        "email": "maker@example.com",
+        "name": "Test Maker"
+      }
+    ],
+    "demo_url": "https://orbit.example.com",
+    "description": "A small orbital mechanics toy.",
+    "hackatime_projects": [
+      "orbit"
+    ],
+    "repo_url": "https://github.com/test-maker/orbit",
+    "thumbnail_url": "https://orbit.example.com/orbit.png",
+    "title": "Orbit",
+    "track": "software"
+  },
+  "ship_phase": "under_review",
+  "ship_version": 1,
+  "stage": "t2",
+  "stages": [
+    {
+      "checklist": [
+        {
+          "key": "repo_public",
+          "label": "Repository is public",
+          "note": "",
+          "result": "pass",
+          "waiver": null
+        },
+        {
+          "key": "demo_playable",
+          "label": "Demo is playable without building from source",
+          "note": "",
+          "result": "pass",
+          "waiver": null
+        },
+        {
+          "key": "readme",
+          "label": "README explains the project",
+          "note": "",
+          "result": "pass",
+          "waiver": null
+        },
+        {
+          "key": "matches_description",
+          "label": "Project matches what the maker described",
+          "note": "",
+          "result": "pass",
+          "waiver": null
+        }
+      ],
+      "decided_at": "<timestamp>",
+      "decision": "approved",
+      "findings_waived": [
+        {
+          "by": "rev@example.com",
+          "reason": "Checked by hand.",
+          "rule_id": "code.unreachable"
+        }
+      ],
+      "internal_note": "",
+      "note_to_maker": "",
+      "permanent": false,
+      "reviewer": {
+        "email": "rev@example.com",
+        "name": "Rev rev@example.com",
+        "slack_id": null
+      },
+      "stage": "t1"
+    },
+    {
+      "note": "Looks real.",
+      "score": 7,
+      "scored_at": "<timestamp>",
+      "scored_by": "Fraud Desk",
+      "sent_at": "<timestamp>",
+      "stage": "fraud",
+      "state": "scored",
+      "verdict": "passed"
+    }
+  ]
+}
