@@ -275,6 +275,24 @@ See `admin-api-v1-embassy.md`: `journals`, `passports` (orders, shipments, batch
 campaigns, direct DMs, channel posts), `operations` (Unified queue, email queue, Airtable sync),
 `sessions` (mass sign-out), `mcp_tokens`.
 
+### review_history (programs whose past reviews were decided outside Thesis)
+
+Lets a superadmin pull a program's finished reviews into Thesis, so Compare and Insights start with
+the program's real history. Declared as module `review_history` with action `list`.
+
+- `GET /review-history?limit=&cursor=` -> `{ records: [ review-import-v1 ], next_cursor }`
+  (`admin-api-v1#/$defs/reviewHistoryPage`, fixture `review-history.json`). Role `admin` or
+  `superadmin`; `reviewer` and `system` get `403`. Oldest first, `limit` 1 to 200 (default 50), the
+  cursor opaque as under Pagination, `next_cursor: null` on the last page.
+- Every record is one finished version (`approved`, `changes`, `rejected`, `withdrawn` or
+  `reverted`) exactly as the history import reads it (`review-v2.md`, History import), with the same
+  `external_id` and project fields the program sends at ingest so imported and new ships line up.
+- No personal data, whatever the role: `ship.authors` is `[]`, there is no maker block, and a
+  reviewer is `{ email: "", slack_id, name: <display name> }` where only a Slack id is known.
+- Thesis (`POST /api/programs/:slug/review/import/pull`, superadmin only) pages through the route
+  and imports each page the way the NDJSON import does, so it is idempotent on
+  `(external_id, version)`. It needs no import window and sends nothing to the program.
+
 ### mcp_tokens (both)
 
 Each program keeps its own MCP server, so token management stays per program.

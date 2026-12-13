@@ -87,6 +87,15 @@
 			},
 			"additionalProperties": false
 		},
+		"reviewHistoryPage": {
+			"type": "object",
+			"required": ["records", "next_cursor"],
+			"properties": {
+				"records": { "type": "array", "items": { "$ref": "review-import-v1.schema.json#" } },
+				"next_cursor": { "type": ["string", "null"] }
+			},
+			"additionalProperties": false
+		},
 		"capabilities": {
 			"type": "object",
 			"required": ["program", "name", "contract_version", "currency", "regions", "pii_fields", "modules"],
