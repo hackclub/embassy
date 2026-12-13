@@ -11,7 +11,8 @@ import type { BulkItemUpdate, PriceSnapshot } from "@/lib/shop-bulk-pricing";
 import { isShopRegion, shopRegions } from "@/lib/shop-regions";
 import { stampAmount, stampField } from "../../currency";
 import { forbidden, invalid } from "../../errors";
-import { isEmbassyOnlyCategory } from "../orders/serialize";
+import { prisma } from "@/lib/prisma";
+import { isEmbassyOnlyCategory, isEmbassyOnlyItem } from "../orders/serialize";
 import { defineRoute } from "../../module";
 import { serviceActor, staffActor } from "../../staffActor";
 import { viaServices } from "../../serviceErrors";
@@ -194,9 +195,15 @@ export const pricingRoutes = [
       const key = context.params.key as string;
       if (key === uncategorisedKey)
         throw invalid("Uncategorised items have no category to rename.", "key");
+      // the rename matches case-insensitively, so check the items it would touch, not the key
+      const touched = await prisma.shopItem.findMany({
+        where: { category: { equals: key.trim(), mode: "insensitive" } },
+        select: { separateQueue: true, category: true },
+      });
       if (
         isEmbassyOnlyCategory(key) ||
-        isEmbassyOnlyCategory(context.body.label)
+        isEmbassyOnlyCategory(context.body.label) ||
+        touched.some(isEmbassyOnlyItem)
       )
         throw forbidden(
           "Passport and Hack Club ID items are managed in Embassy only.",

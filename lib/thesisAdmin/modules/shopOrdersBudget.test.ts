@@ -269,9 +269,11 @@ describe("shop", () => {
         idempotencyKey: `guard-key-${(key += 1)}`,
       }),
     ).toBe(403);
+    state.item = { ...itemRow(), category: "Passport", separateQueue: true };
     for (const [from, label] of [
       ["passport", "Travel"],
       ["stickers", "Id"],
+      ["pass%25", "Travel"],
     ]) {
       expect(
         await status({
