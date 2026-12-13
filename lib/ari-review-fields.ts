@@ -10,6 +10,17 @@ export type AriReviewWithSeconds = AriReview & {
   } | null;
 };
 
+function approvedSecondsFrom(review: {
+  approved_seconds?: number | null;
+  approved_minutes?: number | null;
+  approved_hours?: number | null;
+}): number | undefined {
+  if (review.approved_seconds != null) return Math.round(review.approved_seconds);
+  if (review.approved_minutes != null) return Math.round(review.approved_minutes * 60);
+  if (review.approved_hours != null) return Math.round(review.approved_hours * 3600);
+  return undefined;
+}
+
 export function approvedHoursFrom(review: {
   approved_seconds?: number | null;
   approved_minutes?: number | null;
@@ -27,31 +38,22 @@ export function approvedHoursFrom(review: {
     program?: number | null;
   } | null;
 }, options: { payableProgramHours?: number | null } = {}): number | undefined {
-  let hours: number | undefined;
-  if (review.approved_seconds != null) {
-    hours = review.approved_seconds / 3600;
-  } else if (review.approved_minutes != null) {
-    hours = review.approved_minutes / 60;
-  } else if (review.approved_hours != null) {
-    hours = review.approved_hours;
-  } else {
-    return undefined;
-  }
+  const approvedSeconds = approvedSecondsFrom(review);
+  if (approvedSeconds === undefined) return undefined;
 
-  // Subtract program-added hours (debug time, etc.) that should not count toward the award
   const programMinutes = review.minutes_breakdown?.program;
   const programSeconds = review.seconds_breakdown?.program;
-  let programHours = 0;
+  let programTotalSeconds = 0;
   if (typeof programMinutes === "number" && programMinutes > 0) {
-    programHours = programMinutes / 60;
+    programTotalSeconds = Math.round(programMinutes * 60);
   } else if (typeof programSeconds === "number" && programSeconds > 0) {
-    programHours = programSeconds / 3600;
+    programTotalSeconds = Math.round(programSeconds);
   }
   // journal hours ride in the program bucket because ari caps one journal entry at a day
-  const payableHours = Math.max(0, options.payableProgramHours ?? 0);
-  hours -= Math.max(0, programHours - payableHours);
+  const payableSeconds = Math.round(Math.max(0, options.payableProgramHours ?? 0) * 3600);
+  const deductedSeconds = Math.max(0, programTotalSeconds - payableSeconds);
 
-  return hours;
+  return Math.max(0, approvedSeconds - deductedSeconds) / 3600;
 }
 
 export function reviewerJustification(review: AriReview): {
@@ -168,17 +170,12 @@ export function deflatedClaimedHours(
     return reportedHours;
   }
 
-  const rawApprovedHours =
-    review.approved_seconds != null
-      ? review.approved_seconds / 3600
-      : review.approved_minutes != null
-        ? review.approved_minutes / 60
-        : (review.approved_hours ?? 0);
+  const rawApprovedSeconds = approvedSecondsFrom(review) ?? 0;
   const verifiedSeconds =
     bucketTotal(review.seconds_breakdown) || bucketTotal(review.minutes_breakdown) * 60;
   if (verifiedSeconds <= 0) return Math.min(claimedHours, reportedHours);
 
-  const deflationRatio = Math.min(1, rawApprovedHours / (verifiedSeconds / 3600));
+  const deflationRatio = Math.min(1, rawApprovedSeconds / verifiedSeconds);
   // also capped by what ari reported, so a breakdown that is already post-deflation cannot overpay
   return Math.min(claimedHours * deflationRatio, reportedHours);
 }
