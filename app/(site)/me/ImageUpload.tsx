@@ -50,6 +50,13 @@ export default function ImageUpload({
   }
 
   const full = value.length >= max;
+  const describedBy =
+    [
+      description ? `${inputId}-hint` : null,
+      error ? `${inputId}-error` : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   return (
     <div>
@@ -58,7 +65,7 @@ export default function ImageUpload({
         {!description && (
           <>
             {" "}
-            <span className="font-normal normal-case tracking-normal opacity-50">
+            <span className="font-normal normal-case tracking-normal text-govuk-text-muted">
               ({value.length}/{max}{hint ? ` · ${hint}` : ""})
             </span>
           </>
@@ -72,19 +79,19 @@ export default function ImageUpload({
 
       {value.length > 0 && (
         <ul className="mb-3 flex flex-wrap gap-2" role="list">
-          {value.map((url) => (
+          {value.map((url, imageIndex) => (
             <li key={url} className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={url}
-                alt="Uploaded preview"
+                alt={`Uploaded preview ${imageIndex + 1} of ${value.length}`}
                 className="h-20 w-20 border border-govuk-grey-2 object-cover"
               />
               <button
                 type="button"
                 onClick={() => onChange(value.filter((u) => u !== url))}
-                aria-label="Remove image"
-                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center border-2 border-govuk-black bg-govuk-black font-inconsolata text-xs font-bold text-govuk-white"
+                aria-label={`Remove image ${imageIndex + 1} of ${value.length}`}
+                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center border-2 border-govuk-black bg-govuk-black font-inconsolata text-xs font-bold text-govuk-white after:absolute after:-inset-2 after:content-['']"
               >
                 ×
               </button>
@@ -101,7 +108,8 @@ export default function ImageUpload({
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
             disabled={uploading}
-            aria-describedby={description ? `${inputId}-hint` : undefined}
+            aria-describedby={describedBy}
+            aria-invalid={error ? true : undefined}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void uploadFile(file);
@@ -112,14 +120,21 @@ export default function ImageUpload({
             }
           />
           {uploading && (
-            <p className="mt-1 font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-text-muted">
+            <p
+              role="status"
+              className="mt-1 font-inconsolata text-xs font-bold uppercase tracking-[0.12em] text-govuk-text-muted"
+            >
               Uploading…
             </p>
           )}
         </>
       )}
       {error && (
-        <p role="alert" className="mt-1 text-sm font-semibold text-govuk-red">
+        <p
+          role="alert"
+          id={`${inputId}-error`}
+          className="mt-1 text-sm font-semibold text-govuk-red"
+        >
           {error}
         </p>
       )}

@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { exploreRevalidateSeconds, exploreTag } from "@/lib/exploreCache";
 import { isHttpUrl } from "@/lib/avatar";
 import { shippedStatuses } from "./exploreData";
 import { authorName, slackNamesFor } from "./slackAuthors";
@@ -15,7 +17,7 @@ function httpOnly(url: string | null): string | null {
   return url && isHttpUrl(url) ? url : null;
 }
 
-export async function listExploreZines(limit = 30): Promise<ExploreZine[]> {
+async function queryExploreZines(limit: number): Promise<ExploreZine[]> {
   const rows = await prisma.project.findMany({
     where: {
       flaggedAt: null,
@@ -48,4 +50,13 @@ export async function listExploreZines(limit = 30): Promise<ExploreZine[]> {
     });
   }
   return zines;
+}
+
+const cachedExploreZines = unstable_cache(queryExploreZines, ["explore-zines"], {
+  tags: [exploreTag],
+  revalidate: exploreRevalidateSeconds,
+});
+
+export function listExploreZines(limit = 30): Promise<ExploreZine[]> {
+  return cachedExploreZines(limit);
 }

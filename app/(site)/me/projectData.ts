@@ -155,27 +155,35 @@ export async function attachHackatimeHours(
   cards: ProjectCardData[],
   viewerUserId: string,
 ): Promise<ProjectCardData[]> {
-  const cache = new Map<string, number | null>();
-  const hoursFor = async (userId: string, names: string[]) => {
-    if (names.length === 0) return null;
-    const key = `${userId}:${names.join(",")}`;
-    if (cache.has(key)) return cache.get(key);
-    const linked = await getLinkedAccount(userId);
-    if (!linked) return null;
-    const read = await readTrackedTime(
-      linked.accessToken,
-      names,
-      YSWS_START_DATE,
+  const namesByUser = new Map<string, Set<string>>();
+  for (const card of cards) {
+    for (const member of card.members ?? []) {
+      const claimNames = member.claimNames ?? [];
+      if (claimNames.length === 0) continue;
+      const names = namesByUser.get(member.userId) ?? new Set<string>();
+      for (const name of claimNames) names.add(name);
+      namesByUser.set(member.userId, names);
+    }
+  }
+  const secondsByUser = new Map<string, Map<string, number> | null>();
+  await Promise.all(
+    [...namesByUser].map(async ([userId, names]) => {
+      const linked = await getLinkedAccount(userId);
+      if (!linked) {
+        secondsByUser.set(userId, null);
+        return;
+      }
+      const read = await readTrackedTime(linked.accessToken, [...names], YSWS_START_DATE);
+      secondsByUser.set(userId, read.kind === "ok" ? read.seconds : null);
+    }),
+  );
+  const hoursFor = (userId: string, names: string[]) => {
+    const seconds = secondsByUser.get(userId);
+    if (names.length === 0 || !seconds) return null;
+    return (
+      Math.round((names.reduce((sum, name) => sum + (seconds.get(name) ?? 0), 0) / 3600) * 100) /
+      100
     );
-    if (read.kind !== "ok") return null;
-    const hours =
-      Math.round(
-        (names.reduce((sum, name) => sum + (read.seconds.get(name) ?? 0), 0) /
-          3600) *
-          100,
-      ) / 100;
-    cache.set(key, hours);
-    return hours;
   };
 
   return Promise.all(
@@ -183,12 +191,10 @@ export async function attachHackatimeHours(
       const members: NonNullable<ProjectCardData["members"]> = (
         card.members ?? []
       ).map((member) => ({ ...member, hours: null }));
-      await Promise.all(
-        members.map(async (member) => {
-          const hours = await hoursFor(member.userId, member.claimNames ?? []);
-          if (hours != null) member.hours = hours;
-        }),
-      );
+      for (const member of members) {
+        const hours = hoursFor(member.userId, member.claimNames ?? []);
+        if (hours != null) member.hours = hours;
+      }
       const viewerHours =
         members.find((member) => member.userId === viewerUserId)?.hours ?? null;
       const teamHours = members.some((member) => member.hours != null)

@@ -36,26 +36,45 @@ export default function HeaderBehavior() {
     }
 
     if (menuToggle && menu) {
+      const menuElement = menu;
+      const toggleElement = menuToggle;
+
+      function setPageInert(inert: boolean) {
+        document
+          .querySelectorAll<HTMLElement>(
+            "#main-content, footer, nav[aria-label='Legal']",
+          )
+          .forEach((element) => {
+            element.inert = inert;
+          });
+      }
+
       function openMenu() {
-        menu!.classList.add("is-open");
-        menu!.setAttribute("aria-hidden", "false");
-        menuToggle!.setAttribute("aria-expanded", "true");
-        menuToggle!.setAttribute("aria-label", "Close menu");
+        menuElement.classList.add("is-open");
+        menuElement.setAttribute("aria-hidden", "false");
+        toggleElement.setAttribute("aria-expanded", "true");
+        toggleElement.setAttribute("aria-label", "Close menu");
         document.body.classList.add("menu-open");
         document.body.style.overflow = "hidden";
         document.documentElement.style.scrollbarGutter = "stable";
+        setPageInert(true);
+        menuElement.querySelector<HTMLElement>("a[href]")?.focus();
       }
+
       function closeMenu() {
-        menu!.classList.remove("is-open");
-        menu!.setAttribute("aria-hidden", "true");
-        menuToggle!.setAttribute("aria-expanded", "false");
-        menuToggle!.setAttribute("aria-label", "Open menu");
+        const wasOpen = menuElement.classList.contains("is-open");
+        menuElement.classList.remove("is-open");
+        menuElement.setAttribute("aria-hidden", "true");
+        toggleElement.setAttribute("aria-expanded", "false");
+        toggleElement.setAttribute("aria-label", "Open menu");
         document.body.classList.remove("menu-open");
         if (!isBodyScrollLocked()) document.body.style.overflow = "";
         if (!isBodyScrollLocked()) document.documentElement.style.scrollbarGutter = "";
+        setPageInert(false);
+        if (wasOpen) toggleElement.focus();
       }
       function toggleMenu() {
-        if (menu!.classList.contains("is-open")) closeMenu();
+        if (menuElement.classList.contains("is-open")) closeMenu();
         else openMenu();
       }
       const onToggle = () => toggleMenu();
@@ -69,8 +88,28 @@ export default function HeaderBehavior() {
       });
 
       const onKeydown = (e: KeyboardEvent) => {
-        if (e.key === "Escape" && menu.classList.contains("is-open")) {
+        if (!menu.classList.contains("is-open")) return;
+        if (e.key === "Escape") {
           closeMenu();
+          return;
+        }
+        if (e.key !== "Tab") return;
+        const tabStops = [
+          toggleElement,
+          ...Array.from(
+            menuElement.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
+          ),
+        ];
+        if (tabStops.length === 0) return;
+        const firstStop = tabStops[0]!;
+        const lastStop = tabStops[tabStops.length - 1]!;
+        const active = document.activeElement;
+        if (e.shiftKey && active === firstStop) {
+          e.preventDefault();
+          lastStop.focus();
+        } else if (!e.shiftKey && active === lastStop) {
+          e.preventDefault();
+          firstStop.focus();
         }
       };
       document.addEventListener("keydown", onKeydown);

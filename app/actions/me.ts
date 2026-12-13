@@ -10,6 +10,7 @@ import { isUniqueViolation } from "@/lib/db-retry";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { isProjectOwner } from "@/lib/membership";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
+import { expireExplore } from "@/lib/exploreCache";
 import {
   newRecipientToken,
   RECIPIENT_TOKEN_TTL_DAYS,
@@ -469,6 +470,7 @@ export async function deleteProjectAction(
   });
 
   revalidatePath("/me/projects");
+  expireExplore();
   return result;
 }
 

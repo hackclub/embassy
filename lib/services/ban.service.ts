@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { auditLog } from "@/lib/audit";
 import { isSuperadminEmail } from "@/lib/superadmins";
+import { expireExplore } from "@/lib/exploreCache";
 import { lockSubmissionUser } from "@/lib/submission-accounting";
 import { adjustCredits } from "@/lib/services/credits.service";
 import { withAuditExtra, type ServiceActor } from "@/lib/services/serviceActor";
@@ -165,6 +166,7 @@ export async function banUser(input: {
     return result;
   });
 
+  expireExplore();
   await withdrawFromAri(summary.submissionsToWithdraw);
   return summary;
 }

@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { exploreRevalidateSeconds, exploreTag } from "@/lib/exploreCache";
 import { isHttpUrl } from "@/lib/avatar";
 import { normalizeProjectTrack, type ProjectTrack } from "@/lib/project-track";
 import { authorName, slackNamesFor } from "./slackAuthors";
@@ -77,9 +79,9 @@ export function toExplorePage(
   };
 }
 
-export async function listExploreProjects(
-  cursor: string | null = null,
-  pageSize = explorePageSize,
+async function queryExploreProjects(
+  cursor: string | null,
+  pageSize: number,
 ): Promise<ExplorePage> {
   const rows = await prisma.project.findMany({
     where: {
@@ -110,4 +112,16 @@ export async function listExploreProjects(
     rows.slice(0, pageSize).map((row) => row.user.slackId),
   );
   return toExplorePage(rows, pageSize, slackNames);
+}
+
+const cachedExploreProjects = unstable_cache(queryExploreProjects, ["explore-projects"], {
+  tags: [exploreTag],
+  revalidate: exploreRevalidateSeconds,
+});
+
+export function listExploreProjects(
+  cursor: string | null = null,
+  pageSize = explorePageSize,
+): Promise<ExplorePage> {
+  return cachedExploreProjects(cursor, pageSize);
 }

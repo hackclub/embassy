@@ -109,9 +109,14 @@ export default function HackatimeProjectPicker({
 				Hackatime projects
 				{optional && <span className="font-normal opacity-60"> (optional for hardware)</span>}
 			</span>
+			<p role="status" className="sr-only">
+				{status === 'linked' && projects.length > 0
+					? `${projects.length} Hackatime projects loaded`
+					: ''}
+			</p>
 			<input type="hidden" name="hackatimeProjectsReady" value={ready ? '1' : '0'} />
 			{status === 'loading' ? (
-				<p className={modern ? 'gl-empty' : inputClass} aria-busy="true">
+				<p className={modern ? 'gl-empty' : inputClass} role="status" aria-busy="true">
 					Loading hackatime projects...
 				</p>
 			) : ready ? (

@@ -38,7 +38,7 @@ mock.module("@/lib/unified", () => ({
   ...realUnified,
   isUnifiedEnabled: () => false,
 }));
-mock.module("next/cache", () => ({ revalidatePath: () => {} }));
+mock.module("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 const projectFindUnique = mock<
   (args?: unknown) => Promise<Record<string, unknown> | null>

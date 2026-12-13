@@ -18,18 +18,23 @@ mock.module("@/lib/slack-avatar", () => ({
 }));
 
 let secondsByName = new Map<string, number>();
+let linkedLookups = 0;
+let timeReads = 0;
 
 mock.module("@/lib/hackatime", () => ({
-  getLinkedAccount: async (userId: string) => ({
-    accessToken: userId,
-    hackatimeUid: userId,
-  }),
-  readTrackedTime: async (_token: string, names: string[]) => ({
-    kind: "ok" as const,
-    seconds: new Map(names.map((name) => [name, secondsByName.get(name) ?? 0])),
-    missing: [],
-    archived: [],
-  }),
+  getLinkedAccount: async (userId: string) => {
+    linkedLookups += 1;
+    return { accessToken: userId, hackatimeUid: userId };
+  },
+  readTrackedTime: async (_token: string, names: string[]) => {
+    timeReads += 1;
+    return {
+      kind: "ok" as const,
+      seconds: new Map(names.map((name) => [name, secondsByName.get(name) ?? 0])),
+      missing: [],
+      archived: [],
+    };
+  },
 }));
 
 function row(overrides: Partial<ProjectRow> = {}): ProjectRow {
@@ -216,6 +221,69 @@ describe("team tracked hours", () => {
     if (!card) throw new Error("expected a card");
     expect(card.members?.[1]?.hours).toBe(0);
     expect(card.teamHours).toBe(2);
+  });
+});
+
+describe("hours read once per maker", () => {
+  const memberRow = (userId: string) => ({
+    id: `m_${userId}`,
+    userId,
+    role: userId === "u1" ? "OWNER" : "COLLABORATOR",
+    user: { slackId: null },
+  });
+
+  const cardFor = (id: string, claims: { userId: string; name: string }[]) =>
+    toProjectCardData(
+      row({
+        id,
+        hackatimeClaims: claims,
+        members: [...new Set(claims.map((claim) => claim.userId))].map(memberRow),
+      }),
+      "u1",
+    );
+
+  // the per-card reader this replaced, kept to prove the numbers did not move
+  async function hoursPerCard(cards: ReturnType<typeof cardFor>[]) {
+    return cards.map((card) =>
+      (card.members ?? []).map((member) => {
+        const names = member.claimNames ?? [];
+        if (names.length === 0) return null;
+        const seconds = names.reduce((sum, name) => sum + (secondsByName.get(name) ?? 0), 0);
+        return Math.round((seconds / 3600) * 100) / 100;
+      }),
+    );
+  }
+
+  test("six cards for one maker make one lookup and one read with the same hours", async () => {
+    secondsByName = new Map([
+      ["alpha", 3600],
+      ["beta", 5400],
+      ["gamma", 1234],
+      ["delta", 61],
+    ]);
+    const cards = [
+      cardFor("p1", [{ userId: "u1", name: "alpha" }]),
+      cardFor("p2", [{ userId: "u1", name: "beta" }]),
+      cardFor("p3", [
+        { userId: "u1", name: "alpha" },
+        { userId: "u1", name: "gamma" },
+      ]),
+      cardFor("p4", [{ userId: "u1", name: "delta" }]),
+      cardFor("p5", [{ userId: "u1", name: "alpha" }]),
+      cardFor("p6", [
+        { userId: "u1", name: "gamma" },
+        { userId: "u2", name: "beta" },
+      ]),
+    ];
+    const expected = await hoursPerCard(cards);
+    linkedLookups = 0;
+    timeReads = 0;
+    const result = await attachHackatimeHours(cards, "u1");
+    expect(result.map((card) => (card.members ?? []).map((member) => member.hours))).toEqual(
+      expected.map((hours) => hours.map((value) => value ?? null)),
+    );
+    expect(linkedLookups).toBe(2);
+    expect(timeReads).toBe(2);
   });
 });
 

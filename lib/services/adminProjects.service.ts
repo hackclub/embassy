@@ -6,11 +6,11 @@ import {
 } from "@/lib/review";
 import { markProjectPermanentlyRejected } from "@/lib/permanent-rejection";
 import { awaitingReviewStatuses } from "@/lib/submission-status";
+import { expireExplore } from "@/lib/exploreCache";
 import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
 import { withAuditExtra, type ServiceActor } from "@/lib/services/serviceActor";
 
 export type ProjectAdminErrorKind = "invalid" | "conflict" | "notFound";
-
 export class ProjectAdminError extends Error {
   constructor(
     message: string,
@@ -55,6 +55,7 @@ export async function flagProject(input: {
       flaggedById: actor.userId,
     },
   });
+  expireExplore();
 
   const forwarded = await prisma.submission.findMany({
     where: { projectId: project.id, ariSubmissionId: { not: null } },
@@ -100,6 +101,7 @@ export async function unflagProject(input: {
     where: { id: project.id },
     data: { flaggedAt: null, flaggedReason: null, flaggedById: null },
   });
+  expireExplore();
 
   await auditLog({
     entityType: "Project",

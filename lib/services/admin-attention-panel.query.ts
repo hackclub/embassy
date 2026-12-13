@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import type {
   AttentionPanelInput,
@@ -8,6 +9,8 @@ export const ATTENTION_STALE_DAYS = 14;
 const DAY_MS = 86_400_000;
 const SUBMISSION_WINDOW = 500;
 const AUDIT_WINDOW = 200;
+const attentionCacheSeconds = 90;
+export const adminAttentionTag = "admin-attention";
 
 const SUBMISSION_SELECT = {
   id: true,
@@ -41,18 +44,31 @@ async function approvalsWithoutHoursAuditIds(): Promise<string[]> {
   return rows.map((row) => row.entityId);
 }
 
-export async function loadAttentionInput(options: {
+async function countLedgerMismatchedUsers(): Promise<number> {
+  const rows = await prisma.$queryRaw<{ total: number }[]>`
+    SELECT COUNT(*)::int AS "total"
+    FROM "User" u
+    JOIN (
+      SELECT "userId", SUM("amount") AS "movementSum"
+      FROM "CreditTransaction"
+      GROUP BY "userId"
+    ) m ON m."userId" = u."id"
+    WHERE u."creditsBalance" <> m."movementSum"
+  `;
+  return rows[0]?.total ?? 0;
+}
+
+async function buildAttentionInput(options: {
   superadmin: boolean;
-  checkedAt?: Date;
 }): Promise<AttentionPanelInput> {
-  const checkedAt = options.checkedAt ?? new Date();
+  const checkedAt = new Date();
   const staleCutoff = new Date(checkedAt.getTime() - ATTENTION_STALE_DAYS * DAY_MS);
 
   const approvalsWithoutHoursIds = options.superadmin
     ? await approvalsWithoutHoursAuditIds()
     : [];
 
-  const [submissions, unauthorized, movementSums, stranded] = await Promise.all([
+  const [submissions, unauthorized, ledgerMismatchedUsers, stranded] = await Promise.all([
     prisma.submission.findMany({
       where: {
         OR: [
@@ -77,10 +93,7 @@ export async function loadAttentionInput(options: {
           },
         })
       : Promise.resolve(0),
-    prisma.creditTransaction.groupBy({
-      by: ["userId"],
-      _sum: { amount: true },
-    }),
+    countLedgerMismatchedUsers(),
     prisma.user.count({
       where: { creditsBalance: { not: 0 }, creditTransactions: { none: {} } },
     }),
@@ -88,20 +101,14 @@ export async function loadAttentionInput(options: {
 
   const ids = submissions.map((s) => s.id);
 
-  const [accepted, balanceRows] = await Promise.all([
-    prisma.auditLog.findMany({
-      where: {
-        entityType: "Submission",
-        action: "SUBMISSION_ACCEPTED",
-        entityId: { in: ids },
-      },
-      select: { entityId: true, afterValue: true },
-    }),
-    prisma.user.findMany({
-      where: { id: { in: movementSums.map((m) => m.userId) } },
-      select: { id: true, creditsBalance: true },
-    }),
-  ]);
+  const accepted = await prisma.auditLog.findMany({
+    where: {
+      entityType: "Submission",
+      action: "SUBMISSION_ACCEPTED",
+      entityId: { in: ids },
+    },
+    select: { entityId: true, afterValue: true },
+  });
 
   const rows: AttentionSubmission[] = submissions.map((s) => ({
     id: s.id,
@@ -122,11 +129,6 @@ export async function loadAttentionInput(options: {
     unifiedClaimedAt: s.unifiedClaimedAt?.toISOString() ?? null,
   }));
 
-  const balanceById = new Map(balanceRows.map((b) => [b.id, b.creditsBalance]));
-  const ledgerMismatchedUsers = movementSums.filter(
-    (m) => balanceById.get(m.userId) !== (m._sum.amount ?? 0),
-  ).length;
-
   return {
     checkedAt: checkedAt.toISOString(),
     superadmin: options.superadmin,
@@ -143,4 +145,15 @@ export async function loadAttentionInput(options: {
     ledgerMismatchedUsers,
     balancesWithNoMovements: stranded,
   };
+}
+
+const cachedAttentionInput = unstable_cache(buildAttentionInput, ["admin-attention"], {
+  tags: [adminAttentionTag],
+  revalidate: attentionCacheSeconds,
+});
+
+export function loadAttentionInput(options: {
+  superadmin: boolean;
+}): Promise<AttentionPanelInput> {
+  return cachedAttentionInput({ superadmin: options.superadmin });
 }

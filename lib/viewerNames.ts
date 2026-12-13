@@ -6,6 +6,8 @@ export type NamedUser = {
   name?: string | null;
 };
 
+const nameLookupBudgetMs = 1500;
+
 export async function slackNamesFor(
   slackIds: (string | null | undefined)[],
 ): Promise<Map<string, string>> {
@@ -15,7 +17,10 @@ export async function slackNamesFor(
   const names = new Map<string, string>();
   await Promise.all(
     uniqueIds.map(async (slackId) => {
-      const name = await fetchSlackDisplayName(slackId);
+      const name = await Promise.race([
+        fetchSlackDisplayName(slackId),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), nameLookupBudgetMs)),
+      ]);
       if (name) names.set(slackId, name);
     }),
   );

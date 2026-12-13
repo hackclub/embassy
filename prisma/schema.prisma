@@ -533,6 +533,7 @@ model AuditLog {
 
   @@index([entityType, entityId, createdAt])
   @@index([createdAt])
+  @@index([action, createdAt])
 }
 
 model EmailDelivery {
@@ -681,6 +682,7 @@ model Submission {
   @@index([hackatimeSourceUid])
   @@index([hackatimeSourceProjects], type: Gin)
   @@index([userId, status])
+  @@index([status, updatedAt])
 }
 
 model Vote {

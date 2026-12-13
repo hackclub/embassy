@@ -7,7 +7,7 @@ export function slackAvatarUrl(slackId: string | null | undefined): string | nul
   return `${CACHET_BASE}/users/${encodeURIComponent(slackId)}/r`;
 }
 
-const missTtlSeconds = 60;
+const missTtlSeconds = 900;
 
 export async function fetchSlackDisplayName(
   slackId: string | null | undefined,

@@ -59,6 +59,7 @@ export default function HeaderNav({ links }: { links: NavLink[] }) {
         className="mobile-menu fixed inset-0 z-20 bg-black font-inconsolata"
         aria-hidden="true"
         role="dialog"
+        aria-modal="true"
         aria-label="Main menu"
       >
         <NavItems

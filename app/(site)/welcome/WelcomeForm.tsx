@@ -132,7 +132,7 @@ function Form({
       )}
 
       {state?.error && (
-        <p role="alert" className="text-sm font-bold text-pix-magenta">
+        <p role="alert" className="text-sm font-bold text-govuk-red-dark">
           {state.error}
         </p>
       )}

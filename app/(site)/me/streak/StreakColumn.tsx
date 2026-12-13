@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MetalFinish, asideMetal, cardClass, streakMetal } from "../cardFinish";
 import styles from "./streakColumn.module.css";
 import type { StreakStats } from "./streakStats";
@@ -46,13 +46,13 @@ function ShipSummary({ stats }: { stats: StreakStats | null }) {
 function StreakTitle({ count }: { count: number | null }) {
   return (
     <>
-      <p className={`${styles.title} text-4xl leading-none`}>
+      <span className={`${styles.title} block text-4xl leading-none`}>
         {count ?? "…"}
         <span className={styles.unit}>{count === 1 ? " day" : " days"}</span>
-      </p>
-      <p className={`${styles.subtitle} mt-2 text-sm leading-none`}>
+      </span>
+      <span className={`${styles.subtitle} mt-2 block text-sm leading-none`}>
         keep your streak going
-      </p>
+      </span>
     </>
   );
 }
@@ -61,6 +61,7 @@ export default function StreakColumn({ stats }: { stats: StreakStats | null }) {
   const [open, setOpen] = useState(false);
   const [topHeight, setTopHeight] = useState<number | null>(null);
   const compactRef = useRef<HTMLDivElement>(null);
+  const bodyId = useId();
   const count = stats?.current ?? null;
 
   useEffect(() => {
@@ -109,34 +110,40 @@ export default function StreakColumn({ stats }: { stats: StreakStats | null }) {
 
       {stats && (
         <div
-          role="button"
-          tabIndex={0}
-          aria-expanded={open}
-          className={`${cardClass} ${styles.panel} cursor-pointer text-left`}
+          className={`${cardClass} ${styles.panel} text-left`}
           onFocus={() => setOpen(true)}
-          onClick={() => setOpen(true)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              setOpen((wasOpen) => !wasOpen);
-            }
             if (event.key === "Escape") setOpen(false);
           }}
         >
           <MetalFinish layers={streakMetal} />
-          <div className={styles.head}>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            className={`${styles.head} w-full cursor-pointer`}
+            onClick={() => setOpen(true)}
+          >
             <StreakTitle count={count} />
-          </div>
-          <div className={styles.body}>
+          </button>
+          <div id={bodyId} className={styles.body}>
             <ol aria-label="last seven days" className={styles.tray}>
-              {stats.week.map((day, cellIndex) => (
-                <li
-                  key={day.dayKey}
-                  title={`${dayLabel.format(new Date(`${day.dayKey}T00:00:00Z`))}: ${stateLabel[day.state]}`}
-                  className={`${styles.cell} ${day.state === "missed" ? "" : styles[day.state]}`}
-                  style={{ "--cellIndex": cellIndex } as React.CSSProperties}
-                />
-              ))}
+              {stats.week.map((day, cellIndex) => {
+                const dateText = dayLabel.format(
+                  new Date(`${day.dayKey}T00:00:00Z`),
+                );
+                const dayText = `${dateText}: ${stateLabel[day.state]}`;
+                return (
+                  <li
+                    key={day.dayKey}
+                    title={dayText}
+                    className={`${styles.cell} ${day.state === "missed" ? "" : styles[day.state]}`}
+                    style={{ "--cellIndex": cellIndex } as React.CSSProperties}
+                  >
+                    <span className="sr-only">{dayText}</span>
+                  </li>
+                );
+              })}
             </ol>
             <ul className={styles.stats}>
               {statLines.map((line, statIndex) => (

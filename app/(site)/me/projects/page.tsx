@@ -1,6 +1,6 @@
 import { getCurrentUserWithRole } from "@/lib/org";
 import ProjectCard from "../ProjectCard";
-import MakerTour from "../MakerTour";
+import MakerTour from "../MakerTourLazy";
 import MeNav from "../MeNav";
 import MeHeader from "../MeHeader";
 import MeNotice from "../MeNotice";

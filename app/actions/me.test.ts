@@ -10,7 +10,7 @@ mock.module("next/navigation", () => ({
     throw new Error("redirect");
   },
 }));
-mock.module("next/cache", () => ({ revalidatePath: () => {} }));
+mock.module("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 type StoredProject = {
   id: string;
