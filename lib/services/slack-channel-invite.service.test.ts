@@ -627,6 +627,17 @@ describe("sendChannelInviteNow", () => {
     expect(Date.now() - startedAt).toBeLessThan(1000);
   });
 
+  it("claims a row for every configured channel", async () => {
+    process.env.SLACK_CHANNEL_INVITE_CHANNEL_ID = "C123,C456";
+    claimedRows = [
+      { id: "i1", userId: "u1", status: "SENDING", attempts: 1, errorCode: null },
+    ];
+    await sendChannelInviteNow("u1");
+
+    const claimValues = (queryRaw.mock.calls[0] as unknown[]).slice(1);
+    expect(claimValues).toEqual([3, ["C123", "C456"], "u1", "u1", 2]);
+  });
+
   it("leaves a failed invite queued for the manual drain", async () => {
     claimedRows = [
       { id: "i1", userId: "u1", status: "SENDING", attempts: 1, errorCode: null },

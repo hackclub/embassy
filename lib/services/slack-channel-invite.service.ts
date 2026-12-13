@@ -456,7 +456,8 @@ export async function drainChannelInviteBatch(
 export async function sendChannelInviteNow(
   userId: string,
 ): Promise<DrainChannelInviteResult> {
-  return drainChannelInviteBatch(1, userId);
+  // one row per configured channel; claiming just one left the others waiting on the cron
+  return drainChannelInviteBatch(Math.max(inviteChannelIds().length, 1), userId);
 }
 
 export async function drainChannelInvitesBurst(input?: {
