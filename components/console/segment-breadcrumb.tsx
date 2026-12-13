@@ -10,26 +10,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-
-const SECTION_LABELS: Record<string, string> = {
-  admin: "Admin",
-  dashboard: "Dashboard",
-  orders: "Passport orders",
-  shop: "Shop",
-  submissions: "Submissions",
-  yswses: "YSWSes",
-  organizers: "Organizers",
-  users: "Users & roles",
-  activity: "Activity",
-  roles: "Roles",
-  "create-order": "Create passport order",
-  "register-organizer": "Register organizer",
-  fulfillment: "Fulfillment",
-  campaigns: "Campaigns",
-  slack: "Slack DMs",
-  edit: "Edit",
-  state: "Update state",
-};
+import { segmentLabel } from "@/lib/segmentLabel";
 
 export default function SegmentBreadcrumb() {
   const pathname = usePathname() ?? "";
@@ -44,9 +25,7 @@ export default function SegmentBreadcrumb() {
     const isLast = i === segments.length - 1;
     const isId = /^[a-z0-9]{18,}$/.test(segment);
     crumbs.push({
-      label: isId
-        ? `${segment.slice(0, 8)}…`
-        : SECTION_LABELS[segment] ?? segment,
+      label: isId ? `${segment.slice(0, 8)}…` : segmentLabel(segment),
       href: !isLast && !isId ? acc : undefined,
       isId,
     });
