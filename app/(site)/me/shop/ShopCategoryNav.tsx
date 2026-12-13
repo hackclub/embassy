@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ShopCategory } from "./shopCategories";
 
 const rowClass =
-  "flex items-center justify-between gap-3 rounded-lg px-3 py-2 font-polysans text-sm text-govuk-black transition-colors hover:bg-black/[0.04] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:text-white dark:hover:bg-white/[0.06]";
+  "flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 py-2 font-polysans text-sm text-govuk-black transition-colors hover:bg-black/[0.04] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:text-white dark:hover:bg-white/[0.06]";
 const activeClass = "bg-black/[0.06] font-medium dark:bg-white/[0.08]";
 
 export default function ShopCategoryNav({

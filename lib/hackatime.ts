@@ -214,25 +214,33 @@ export async function fetchDayHours(
 
 const IGNORED_PROJECTS = new Set(["<<LAST_PROJECT>>", "Other"]);
 
-export async function fetchProjects(token: string): Promise<string[] | null> {
-  try {
-    const res = await fetchWithTimeout(HACKATIME.projectsUrl, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      projects?: Array<{ name?: unknown; archived?: unknown }>;
-    };
-    if (!Array.isArray(data.projects)) return null;
-    const names = data.projects
-      .filter((p) => !p.archived && typeof p.name === "string")
-      .map((p) => (p.name as string).trim())
-      .filter((n) => n.length > 0 && !IGNORED_PROJECTS.has(n));
-    return [...new Set(names)].sort((a, b) => a.localeCompare(b));
-  } catch {
-    return null;
-  }
+export type HackatimeProjectNamesRead =
+  | { kind: "ok"; projects: string[] }
+  | { kind: "expired" }
+  | { kind: "unavailable" };
+
+export function projectNamesFromRows(rows: HackatimeProjectRow[]): string[] {
+  const names = rows
+    .filter((p) => !p.archived && typeof p.name === "string")
+    .map((p) => (p.name as string).trim())
+    .filter((n) => n.length > 0 && !IGNORED_PROJECTS.has(n));
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
+export function classifyProjectNamesRead(read: {
+  status: number;
+  ok: boolean;
+  rows: HackatimeProjectRow[] | null;
+}): HackatimeProjectNamesRead {
+  if (read.status === 401 || read.status === 403) return { kind: "expired" };
+  if (!read.ok || read.rows === null) return { kind: "unavailable" };
+  return { kind: "ok", projects: projectNamesFromRows(read.rows) };
+}
+
+export async function readProjectNames(
+  token: string,
+): Promise<HackatimeProjectNamesRead> {
+  return classifyProjectNamesRead(await fetchProjectRows(token, {}));
 }
 
 export type HackatimeRead =

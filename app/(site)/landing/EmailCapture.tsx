@@ -33,7 +33,7 @@ export default function EmailCapture() {
           required
           autoComplete="email"
           placeholder="you@hackclub.com"
-          className="min-w-0 flex-1 border-2 border-black bg-white/70 px-4 py-3 font-inconsolata text-sm font-bold text-black placeholder:text-black/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--color-pix-purple)]"
+          className="min-w-0 flex-1 border-2 border-black bg-white/70 px-4 py-3 font-inconsolata text-sm font-bold text-black placeholder:text-black/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--color-pix-purple)]"
         />
         <button
           type="submit"

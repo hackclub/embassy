@@ -62,7 +62,7 @@ export function HcaAddress({ address }: { address?: MakerAddress | null }) {
         onClick={() => setOpen((wasOpen) => !wasOpen)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex w-full items-center justify-between gap-3 rounded-lg text-left text-sm font-medium text-govuk-black focus:outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:text-white"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg text-left text-sm font-medium text-govuk-black focus:outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:text-white"
       >
         <span>Your HCA address</span>
         <span
@@ -151,7 +151,7 @@ export default function BuyItemForm({
         </p>
         <Link
           href={state.trackUrl}
-          className="mt-2 inline-block text-sm font-bold text-govuk-blue underline underline-offset-2 hover:text-govuk-blue-hover"
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-govuk-blue underline underline-offset-2 hover:text-govuk-blue-hover"
         >
           Track <span aria-hidden="true">&rarr;</span>
         </Link>

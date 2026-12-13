@@ -221,7 +221,9 @@ export default function MeTabs({
                 href={tab.href}
                 data-tab={i}
                 aria-current={active ? "page" : undefined}
-                className={`pix-tab${active ? " pix-tab-active" : ""}`}
+                className={`pix-tab flex! min-h-11 items-center${
+                  active ? " pix-tab-active" : ""
+                }`}
                 data-pixel-wash="on"
               >
                 {tab.label}

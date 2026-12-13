@@ -4,6 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { searchHackatimeProjects } from './hackatimeProjectSearch';
 
 const maxProjects = 10;
+const fetchTimeoutMs = 15_000;
+
+type LinkStatus = 'loading' | 'notLinked' | 'unreadable' | 'linked';
 
 export default function HackatimeProjectPicker({
 	modern,
@@ -33,28 +36,48 @@ export default function HackatimeProjectPicker({
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState('');
 	const [projects, setProjects] = useState<string[]>([]);
-	const [loading, setLoading] = useState(true);
-	const [readable, setReadable] = useState(true);
+	const [status, setStatus] = useState<LinkStatus>('loading');
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
 		let cancelled = false;
-		fetch('/api/hackatime/projects')
-			.then((response) => (response.ok ? response.json() : { projects: [] }))
-			.then((data: { projects?: string[]; linked?: boolean; unreadable?: boolean }) => {
-				if (cancelled) return;
-				setProjects(data.projects ?? []);
-				setReadable(!data.unreadable && data.linked !== false);
+		fetch('/api/hackatime/projects', { signal: AbortSignal.timeout(fetchTimeoutMs) })
+			.then((response) => {
+				if (!response.ok) throw new Error('projects request failed');
+				return response.json();
 			})
+			.then(
+				(data: {
+					projects?: string[];
+					linked?: boolean;
+					unreadable?: boolean;
+					expired?: boolean;
+				}) => {
+					if (cancelled) return;
+					if (data.linked === false || data.expired) {
+						setStatus('notLinked');
+						return;
+					}
+					if (data.unreadable) {
+						setStatus('unreadable');
+						return;
+					}
+					setProjects(data.projects ?? []);
+					setStatus('linked');
+				}
+			)
 			.catch(() => {
-				if (!cancelled) setReadable(false);
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
+				if (!cancelled) setStatus('unreadable');
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [attempt]);
+
+	function retry() {
+		setStatus('loading');
+		setAttempt((count) => count + 1);
+	}
 
 	function closePicker() {
 		setOpen(false);
@@ -71,9 +94,13 @@ export default function HackatimeProjectPicker({
 		return () => document.removeEventListener('pointerdown', onPointerDown);
 	}, [open]);
 
-	const options = readable ? [...new Set([...selected, ...projects].filter(Boolean))] : [];
-	const ready = !loading && options.length > 0;
+	const options =
+		status === 'linked' ? [...new Set([...selected, ...projects].filter(Boolean))] : [];
+	const ready = options.length > 0;
 	const atLimit = selected.length >= maxProjects;
+	const linkClass = modern
+		? 'gl-btn-primary self-start no-underline'
+		: 'font-inconsolata text-sm font-bold tracking-wide text-govuk-blue uppercase underline decoration-2 underline-offset-4 hover:text-govuk-blue-hover';
 	const results = open ? searchHackatimeProjects(options, query, projectTitle) : [];
 
 	return (
@@ -83,7 +110,7 @@ export default function HackatimeProjectPicker({
 				{optional && <span className="font-normal opacity-60"> (optional for hardware)</span>}
 			</span>
 			<input type="hidden" name="hackatimeProjectsReady" value={ready ? '1' : '0'} />
-			{loading ? (
+			{status === 'loading' ? (
 				<p className={modern ? 'gl-empty' : inputClass} aria-busy="true">
 					Loading hackatime projects...
 				</p>
@@ -174,19 +201,24 @@ export default function HackatimeProjectPicker({
 					</div>
 					{atLimit && <p className={hintClass}>{maxProjects} selected, which is the maximum.</p>}
 				</>
-			) : (
+			) : status === 'notLinked' ? (
 				<div className="flex flex-col items-start gap-2">
-					<a
-						href="/api/hackatime/authorize"
-						onClick={onLink}
-						className={modern
-							? 'gl-btn-primary self-start no-underline'
-							: 'font-inconsolata text-sm font-bold tracking-wide text-govuk-blue uppercase underline decoration-2 underline-offset-4 hover:text-govuk-blue-hover'}
-					>
+					<a href="/api/hackatime/authorize" onClick={onLink} className={linkClass}>
 						Link Hackatime
 					</a>
-					{readable && selected.length > 0 && (
-						<p className={hintClass}>Re-link Hackatime to pick a project that is on your account.</p>
+				</div>
+			) : (
+				<div className="flex flex-col items-start gap-2" role="status">
+					<p className={hintClass}>
+						{status === 'unreadable'
+							? "Couldn't reach Hackatime right now. Your account is still linked."
+							: 'Your Hackatime account is linked but has no projects yet. Track some time in your editor, then check again.'}
+					</p>
+					<button type="button" onClick={retry} className={linkClass}>
+						{status === 'unreadable' ? 'Try again' : 'Check again'}
+					</button>
+					{status === 'linked' && selected.length > 0 && (
+						<p className={hintClass}>Your selected projects are not on this Hackatime account.</p>
 					)}
 				</div>
 			)}

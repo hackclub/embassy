@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserWithRole } from "@/lib/org";
-import { getLinkedAccount, fetchProjects } from "@/lib/hackatime";
+import { getLinkedAccount, readProjectNames } from "@/lib/hackatime";
 import { redis } from "@/lib/redis";
 import { rateLimit, rateLimitIdentifier, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
@@ -34,18 +34,21 @@ export async function GET(request: Request) {
   } catch {
   }
 
-  const projects = await fetchProjects(linked.accessToken);
-  if (projects) {
-    try {
-      await redis.set(
-        cacheKey,
-        JSON.stringify(projects),
-        "EX",
-        PROJECTS_TTL_SECONDS,
-      );
-    } catch {
-    }
-    return NextResponse.json({ projects, linked: true });
+  const read = await readProjectNames(linked.accessToken);
+  if (read.kind === "expired") {
+    return NextResponse.json({ projects: [], linked: true, expired: true });
   }
-  return NextResponse.json({ projects: [], linked: true, unreadable: true });
+  if (read.kind === "unavailable") {
+    return NextResponse.json({ projects: [], linked: true, unreadable: true });
+  }
+  try {
+    await redis.set(
+      cacheKey,
+      JSON.stringify(read.projects),
+      "EX",
+      PROJECTS_TTL_SECONDS,
+    );
+  } catch {
+  }
+  return NextResponse.json({ projects: read.projects, linked: true });
 }

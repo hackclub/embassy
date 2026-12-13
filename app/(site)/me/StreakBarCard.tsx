@@ -135,16 +135,17 @@ export default function StreakBarCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ enabled: next }),
       });
+      if (!response.ok) throw new Error("request failed");
       const body = (await response.json()) as { enabled?: boolean };
-      if (response.ok && typeof body.enabled === "boolean") {
-        setRemindersEnabled(body.enabled);
-        setNudgeNote(
-          body.enabled
-            ? "reminders on, our slack bot will nudge you if you haven't hit your hour"
-            : "reminders off",
-        );
-      }
+      if (typeof body.enabled !== "boolean") throw new Error("bad response");
+      setRemindersEnabled(body.enabled);
+      setNudgeNote(
+        body.enabled
+          ? "reminders on, our slack bot will nudge you if you haven't hit your hour"
+          : "reminders off",
+      );
     } catch {
+      setNudgeNote("Couldn't save that, try again");
     } finally {
       setSaving(false);
     }

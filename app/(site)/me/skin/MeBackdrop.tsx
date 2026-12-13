@@ -21,7 +21,7 @@ const homePatternDark = [
 
 const homeInks: UvInk[] = [
   {
-    image: "/passportBackground.png",
+    image: "/passportBackground.webp",
     size: "1100px auto",
     opacity: 0.3,
     blend: "multiply",

@@ -10,7 +10,7 @@ export default async function MeNav() {
   const profile = user
     ? await prisma.user.findUnique({
         where: { id: user.id },
-        select: { image: true, slackId: true, name: true, displayName: true },
+        select: { image: true, slackId: true },
       })
     : null;
 
@@ -18,7 +18,11 @@ export default async function MeNav() {
 
   const adminLink =
     user && hasRole(user.role, "ADMIN") ? (
-      <Link href="/admin" aria-label="Admin panel" className="me-admin-btn">
+      <Link
+        href="/admin"
+        aria-label="Admin panel"
+        className="me-admin-btn min-h-11 items-center"
+      >
         <span className="me-admin-btn__label">admin</span>
       </Link>
     ) : null;
@@ -27,10 +31,10 @@ export default async function MeNav() {
     <Link
       href="/me/settings"
       aria-label="Settings"
-      className="rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
+      className="flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
     >
       <LeaderboardAvatar
-        name={profile?.displayName ?? profile?.name ?? ""}
+        name="?"
         src={avatarSource ? avatarProxyUrl(profile?.slackId ?? user.id, avatarSource) : null}
       />
     </Link>

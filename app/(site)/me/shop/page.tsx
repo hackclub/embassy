@@ -333,7 +333,7 @@ export default async function ShopPage({
                 {order.trackHref && (
                   <Link
                     href={`/track/${order.trackHref}`}
-                    className="font-inconsolata text-sm font-bold underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center px-1 font-inconsolata text-sm font-bold underline underline-offset-4"
                   >
                     Track
                   </Link>

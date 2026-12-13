@@ -61,7 +61,7 @@ export default async function ProjectPage({
       <MeNav />
       <Link
         href="/me/projects"
-        className="mt-2 inline-flex items-center gap-1 text-sm text-govuk-text-muted hover:text-govuk-black dark:hover:text-white"
+        className="mt-2 inline-flex min-h-11 items-center gap-1 px-1 text-sm text-govuk-text-muted hover:text-govuk-black dark:hover:text-white"
       >
         <span aria-hidden="true">←</span> projects
       </Link>

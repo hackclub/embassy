@@ -50,7 +50,7 @@ export default function ShopTermsGate() {
           <button
             type="submit"
             disabled={pending}
-            className="justify-self-start rounded-[10px] bg-govuk-black px-4.5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60 dark:bg-white dark:text-black"
+            className="min-h-11 justify-self-start rounded-[10px] bg-govuk-black px-4.5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60 dark:bg-white dark:text-black"
           >
             {pending ? "Saving..." : "Open the shop"}
           </button>
