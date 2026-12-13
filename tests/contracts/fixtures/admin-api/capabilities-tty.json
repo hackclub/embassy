@@ -185,6 +185,12 @@
 					"list",
 					"revoke"
 				]
+			},
+			{
+				"key": "review_history",
+				"actions": [
+					"list"
+				]
 			}
 		]
 	}
