@@ -6,6 +6,7 @@ import { mcpTokensModule } from "./mcpTokens";
 import { ordersModule } from "./orders";
 import { overviewModule } from "./overview";
 import { projectsModule } from "./projects";
+import { reviewHistoryModule } from "./reviewHistory";
 import { sessionsModule } from "./sessions";
 import { settingsModule } from "./settings";
 import { shopModule } from "./shop";
@@ -25,4 +26,5 @@ export const adminModules: readonly AdminModule[] = [
   shopModule,
   ordersModule,
   budgetModule,
+  reviewHistoryModule,
 ];
