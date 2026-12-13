@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import logger from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { getLinkedAccount, readWindowProjectRows, sumClaimedSeconds } from "@/lib/hackatime";
 
@@ -29,13 +30,13 @@ export type ThesisHackatimeResult =
   | { status: 200; body: { state: string; projects: ThesisHackatimeProject[] } }
   | { status: 502; body: { error: "hackatime_unavailable" } };
 
-export function verifyThesisSignature(
+export async function verifyThesisSignature(
   secret: string,
   timestampHeader: string | null,
   signatureHeader: string | null,
   rawBody: string,
   nowMs: number = Date.now()
-): boolean {
+): Promise<boolean> {
   if (!timestampHeader || !signatureHeader || !/^\d+$/.test(timestampHeader)) return false;
   const timestamp = Number(timestampHeader);
   if (!Number.isSafeInteger(timestamp)) return false;
@@ -45,10 +46,25 @@ export function verifyThesisSignature(
   const given = Buffer.from(signatureHeader.trim().toLowerCase(), "hex");
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false;
 
-  for (const [seen, seenAt] of seenSignatures) {
-    if (nowMs - seenAt > signatureWindowSeconds * 2000) seenSignatures.delete(seen);
+  return claimSignature(expected.toString("hex"), nowMs);
+}
+
+// a signature is good for 300 seconds either side of now, so it is remembered for twice that
+const replayTtlSeconds = signatureWindowSeconds * 2;
+
+// two replicas share the redis key; with no REDIS_URL, or when redis errors, this instance remembers it alone
+async function claimSignature(key: string, nowMs: number): Promise<boolean> {
+  if (process.env.REDIS_URL) {
+    try {
+      const { redis } = await import("@/lib/redis");
+      return (await redis.set(`thesis:replay:${key}`, "1", "EX", replayTtlSeconds, "NX")) === "OK";
+    } catch (error) {
+      logger.error({ err: error instanceof Error ? error.message : String(error) }, "thesis_replay_degraded");
+    }
   }
-  const key = expected.toString("hex");
+  for (const [seen, seenAt] of seenSignatures) {
+    if (nowMs - seenAt > replayTtlSeconds * 1000) seenSignatures.delete(seen);
+  }
   if (seenSignatures.has(key)) return false;
   seenSignatures.set(key, nowMs);
   return true;

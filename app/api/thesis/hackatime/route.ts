@@ -25,7 +25,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const rawBody = new TextDecoder().decode(raw);
 
-  const verified = verifyThesisSignature(
+  const verified = await verifyThesisSignature(
     process.env.THESIS_SIGNING_SECRET!,
     request.headers.get("x-ari-timestamp"),
     request.headers.get("x-ari-signature"),

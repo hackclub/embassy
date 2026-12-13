@@ -8,7 +8,7 @@ Same scheme as the Ari-shaped webhooks, keyed with `THESIS_SIGNING_SECRET`:
 
 - `x-ari-timestamp`: unix seconds. Anything more than 300 seconds from now is refused.
 - `x-ari-signature`: lowercase hex HMAC-SHA256 of `${timestamp}.${rawBody}`.
-- a signature already seen inside the window is refused as a replay (in memory, per instance).
+- a signature already seen inside the window is refused as a replay (kept in Redis under `thesis:replay:` for 10 minutes so every instance sees it; in memory per instance when `REDIS_URL` is unset or Redis is down).
 
 Every signature, timestamp or replay failure answers `401 {"error":"unauthorized"}`. Bodies over 16 KB answer 413.
 

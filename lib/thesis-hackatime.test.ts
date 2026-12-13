@@ -25,6 +25,18 @@ mock.module("@/lib/prisma", () => ({
     }
   }
 }));
+const redisKeys = new Map<string, { value: string; ttl: number }>();
+let redisFails = false;
+mock.module("@/lib/redis", () => ({
+  redis: {
+    set: async (key: string, value: string, _ex: "EX", ttl: number) => {
+      if (redisFails) throw new Error("connection refused");
+      if (redisKeys.has(key)) return null;
+      redisKeys.set(key, { value, ttl });
+      return "OK";
+    }
+  }
+}));
 mock.module("@/lib/hackatime", () => ({
   getLinkedAccount: async () => linkedAccount,
   readWindowProjectRows: async (_token: string, start: string, end: string) => {
@@ -83,6 +95,9 @@ async function post(
 beforeEach(() => {
   setEnabled(true);
   resetThesisReplayCache();
+  delete process.env.REDIS_URL;
+  redisKeys.clear();
+  redisFails = false;
   storedUser = { id: "maker" };
   linkedAccount = { hackatimeUid: "1", accessToken: "token" };
   windowReader = () => ({ kind: "ok", rows: [] });
@@ -119,6 +134,38 @@ test("a replayed signature is refused", async () => {
   const timestamp = Math.floor(Date.now() / 1000);
   expect((await post(goodPayload, { timestamp })).status).toBe(200);
   expect((await post(goodPayload, { timestamp })).status).toBe(401);
+});
+
+test("with redis set, a replay is refused even by a replica that never saw the signature", async () => {
+  process.env.REDIS_URL = "redis://localhost:6379";
+  const timestamp = Math.floor(Date.now() / 1000);
+  expect((await post(goodPayload, { timestamp })).status).toBe(200);
+  expect(redisKeys.size).toBe(1);
+  expect([...redisKeys.values()][0]?.ttl).toBe(600);
+  resetThesisReplayCache();
+  expect((await post(goodPayload, { timestamp })).status).toBe(401);
+});
+
+test("with redis set, a different body is still accepted", async () => {
+  process.env.REDIS_URL = "redis://localhost:6379";
+  const timestamp = Math.floor(Date.now() / 1000);
+  expect((await post(goodPayload, { timestamp })).status).toBe(200);
+  expect((await post({ ...goodPayload, projects: ["Beta"] }, { timestamp })).status).toBe(200);
+});
+
+test("a redis outage falls back to this instance memory and still refuses a replay", async () => {
+  process.env.REDIS_URL = "redis://localhost:6379";
+  redisFails = true;
+  const timestamp = Math.floor(Date.now() / 1000);
+  expect((await post(goodPayload, { timestamp })).status).toBe(200);
+  expect((await post(goodPayload, { timestamp })).status).toBe(401);
+});
+
+test("a bad signature never touches redis", async () => {
+  process.env.REDIS_URL = "redis://localhost:6379";
+  const timestamp = Math.floor(Date.now() / 1000);
+  expect((await post(goodPayload, { timestamp, signature: "00".repeat(32) })).status).toBe(401);
+  expect(redisKeys.size).toBe(0);
 });
 
 test("the route looks missing when thesis is disabled", async () => {
