@@ -95,6 +95,19 @@ describe("assertAuthorized", () => {
     }
   });
 
+  test("system never reaches superadmin-only reads", () => {
+    expect(
+      denied(() =>
+        assertAuthorized(claims("system"), target({ superadminOnly: true })),
+      ),
+    ).toBe(true);
+    expect(
+      denied(() =>
+        assertAuthorized(claims("system"), target({ minRole: "superadmin" })),
+      ),
+    ).toBe(true);
+  });
+
   test("pii needs a superadmin", () => {
     expect(
       denied(() => assertAuthorized(claims("admin", true), target())),

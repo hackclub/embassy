@@ -25,6 +25,8 @@ export function assertAuthorized(
     throw forbidden("Personal data is only available to superadmins.");
   }
   if (claims.role === "system") {
+    if (target.superadminOnly || target.minRole === "superadmin")
+      throw forbidden("Only a superadmin can do that.");
     if (target.method === "GET" && target.systemOk) return;
     throw forbidden("The system role can only read.");
   }

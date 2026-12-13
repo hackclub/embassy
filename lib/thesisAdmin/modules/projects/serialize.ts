@@ -66,7 +66,7 @@ export function serializeSubmission(row: SubmissionRow) {
         ? {
             record_id: row.unifiedAirtableRecordId,
             sent_at: row.unifiedSentAt?.toISOString() ?? null,
-            error: row.unifiedError,
+            error: row.unifiedError ? scrubText(row.unifiedError) : null,
           }
         : null,
     created_at: row.createdAt.toISOString(),

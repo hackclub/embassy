@@ -43,8 +43,10 @@ export async function verifyThesisSignature(
   if (Math.abs(nowMs / 1000 - timestamp) > signatureWindowSeconds) return false;
 
   const expected = createHmac("sha256", secret).update(`${timestampHeader}.${rawBody}`).digest();
-  const given = Buffer.from(signatureHeader.trim().toLowerCase(), "hex");
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false;
+  const givenHex = signatureHeader.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(givenHex)) return false;
+  const given = Buffer.from(givenHex, "hex");
+  if (!timingSafeEqual(given, expected)) return false;
 
   return claimSignature(expected.toString("hex"), nowMs);
 }
