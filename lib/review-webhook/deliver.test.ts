@@ -3,6 +3,9 @@ import type { AriWebhookEvent } from "@hackclub/ari";
 import type { ReviewSource } from "./shared";
 
 const applied: string[] = [];
+const audited: string[] = [];
+const notified: string[] = [];
+let heldApproval = false;
 const seenDeliveries = new Set<string>();
 const row = {
   id: "s1",
@@ -36,10 +39,16 @@ mock.module("@/lib/prisma", () => ({
     $transaction: async (run: (client: typeof tx) => unknown) => run(tx),
   },
 }));
-mock.module("@/lib/audit", () => ({ auditLog: async () => {} }));
+mock.module("@/lib/audit", () => ({
+  auditLog: async ({ action }: { action: string }) => {
+    audited.push(action);
+  },
+}));
 mock.module("next/cache", () => ({ revalidatePath: () => {} }));
 mock.module("@/lib/services/review-notify.service", () => ({
-  notifyMakerOfReview: async () => {},
+  notifyMakerOfReview: async (id: string) => {
+    notified.push(id);
+  },
 }));
 mock.module("@/lib/submission-accounting", () => ({
   lockSubmissionUser: async () => {},
@@ -47,7 +56,13 @@ mock.module("@/lib/submission-accounting", () => ({
 mock.module("./apply", () => ({
   applyEvent: async (_tx: unknown, event: { event: string }) => {
     applied.push(event.event);
-    return null;
+    if (!heldApproval) return null;
+    return {
+      id: "s1",
+      action: "SUBMISSION_APPROVAL_HELD",
+      description: "held",
+      afterValue: {},
+    };
   },
 }));
 mock.module("./stage", () => ({
@@ -86,6 +101,9 @@ function deliver(sequence?: number): Promise<Response> {
 
 beforeEach(() => {
   applied.length = 0;
+  audited.length = 0;
+  notified.length = 0;
+  heldApproval = false;
   warnings.length = 0;
   seenDeliveries.clear();
   row.reviewSequence = null;
@@ -117,4 +135,12 @@ test("a sequenced delivery that is not newer is still ignored, and a newer one a
   await deliver(6);
   expect(applied).toEqual(["review.requeued"]);
   expect(row.reviewSequence).toBe(6);
+});
+
+test("a held approval is acked, audited and stores the sequence without messaging the maker", async () => {
+  heldApproval = true;
+  expect((await deliver(7)).status).toBe(204);
+  expect(row.reviewSequence).toBe(7);
+  expect(audited).toEqual(["SUBMISSION_APPROVAL_HELD"]);
+  expect(notified).toEqual([]);
 });

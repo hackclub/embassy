@@ -17,6 +17,7 @@ import { reviewMarksValidZine } from "@/lib/validZine";
 import {
   assertSubmissionCanBeAwarded,
   SubmissionAccountingError,
+  SubmissionHeldError,
 } from "@/lib/submission-accounting";
 import {
   approvedWithoutNote,
@@ -26,14 +27,14 @@ import {
   type AuditPayload,
   type EventContext,
 } from "./shared";
-import { approvedReview } from "./v2";
+import { approvedReview, eventSequence } from "./v2";
 
 export async function applyApproved(
   tx: Prisma.TransactionClient,
   event: Extract<AriKnownWebhookEvent, { event: "review.approved" }>,
   submission: Submission,
   context: EventContext,
-): Promise<AuditPayload> {
+): Promise<AuditPayload | null> {
   const { delivered, sync, teammate, label, log } = context;
   const review = reviewFor(
     approvedReview(event),
@@ -116,6 +117,9 @@ export async function applyApproved(
   try {
     await assertSubmissionCanBeAwarded(tx, submission);
   } catch (error) {
+    if (error instanceof SubmissionHeldError) {
+      return holdApproval(tx, submission, event, context, error.message);
+    }
     if (!(error instanceof SubmissionAccountingError)) throw error;
     quarantineReason = `${label} approved this, but no credits were awarded: ${error.message}`;
   }
@@ -292,6 +296,45 @@ export async function applyApproved(
             unexplainedDeflation,
           }
         : {}),
+    },
+  };
+}
+
+async function holdApproval(
+  tx: Prisma.TransactionClient,
+  submission: Submission,
+  event: Extract<AriKnownWebhookEvent, { event: "review.approved" }>,
+  context: EventContext,
+  reason: string,
+): Promise<AuditPayload | null> {
+  const { delivered, label, log } = context;
+  const earlier = await tx.auditLog.findFirst({
+    where: {
+      entityType: "Submission",
+      entityId: submission.id,
+      action: "SUBMISSION_APPROVAL_HELD",
+      afterValue: { path: ["shipId"], equals: event.id },
+    },
+    select: { id: true },
+  });
+  log.warn(
+    { ...delivered, submissionId: submission.id, reason, alreadyHeld: Boolean(earlier) },
+    "ari approval held: nothing was awarded and the submission keeps its status",
+  );
+  if (earlier) return null;
+  return {
+    id: submission.id,
+    action: "SUBMISSION_APPROVAL_HELD",
+    description:
+      `${label} approved submission "${submission.title}", but it is held: ${reason} ` +
+      `Nothing was credited or pushed and the submission is still awaiting review, ` +
+      `so a later decision can apply once the hold is lifted.`,
+    afterValue: {
+      ...delivered,
+      shipId: event.id,
+      sequence: eventSequence(event),
+      reason,
+      status: submission.status,
     },
   };
 }

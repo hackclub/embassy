@@ -8,6 +8,8 @@ export const ARI_ACTOR: CreditActor = { id: "ari", actorType: "SYSTEM" };
 
 export class SubmissionAccountingError extends Error {}
 
+export class SubmissionHeldError extends SubmissionAccountingError {}
+
 export async function lockSubmissionUser(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -145,11 +147,25 @@ export async function assertSubmissionCanBeAwarded(
   tx: Prisma.TransactionClient,
   submission: Submission,
 ) {
+  const maker = await tx.user.findUnique({
+    where: { id: submission.userId },
+    select: { bannedAt: true },
+  });
+  if (maker?.bannedAt) {
+    throw new SubmissionHeldError(
+      "The maker is banned, so nothing can be awarded for this submission.",
+    );
+  }
   if (submission.projectId) {
     const project = await tx.project.findUnique({
       where: { id: submission.projectId },
-      select: { permanentlyRejectedAt: true },
+      select: { permanentlyRejectedAt: true, flaggedAt: true },
     });
+    if (project?.flaggedAt) {
+      throw new SubmissionHeldError(
+        "The project is flagged, so nothing can be awarded for this submission until the flag is cleared.",
+      );
+    }
     if (project?.permanentlyRejectedAt) {
       throw new SubmissionAccountingError(
         "This project was permanently rejected, so nothing more can be awarded for it.",

@@ -20,7 +20,8 @@ import { isUnifiedEnabled, pushFinalSubmission } from '@/lib/unified';
 import {
 	assertSubmissionCanBeAwarded,
 	lockSubmissionUser,
-	SubmissionAccountingError
+	SubmissionAccountingError,
+	SubmissionHeldError
 } from '@/lib/submission-accounting';
 
 export type JournalReviewResult = { ok: true; message: string } | { ok: false; error: string };
@@ -72,7 +73,7 @@ async function approve(
 	actorId: string,
 	rows: ReviewRows,
 	decision: JournalApproval
-): Promise<PaidRow[]> {
+): Promise<{ paid: PaidRow[]; leadHeld: string | null }> {
 	return prisma.$transaction(
 		async (tx) => {
 			await lockTeam(tx, rows);
@@ -85,7 +86,26 @@ async function approve(
 					if (isLead) throw new DecisionConflict();
 					continue;
 				}
-				await assertSubmissionCanBeAwarded(tx, row);
+				try {
+					await assertSubmissionCanBeAwarded(tx, row);
+				} catch (error) {
+					if (!(error instanceof SubmissionHeldError)) throw error;
+					await auditLog(
+						{
+							entityType: 'Submission',
+							entityId: id,
+							action: 'SUBMISSION_APPROVAL_HELD',
+							actor: actorId,
+							actorType: 'ADMIN',
+							beforeValue: { status: 'SUBMITTED' },
+							afterValue: { status: 'SUBMITTED', source: 'journalReview', reason: error.message },
+							description: `Journal review held ${isLead ? 'submission' : 'a teammate row on submission'} "${row.title}": ${error.message}`
+						},
+						tx
+					);
+					if (isLead) return { paid, leadHeld: error.message };
+					continue;
+				}
 
 				const approvedHours = capToReshipHours(
 					isLead ? decision.approvedHours : (decision.teammateHours[id] ?? 0),
@@ -129,7 +149,7 @@ async function approve(
 				}
 				paid.push({ id, approvedHours, credits, zineBonus: hasZine && credits > 0 });
 			}
-			return paid;
+			return { paid, leadHeld: null };
 		},
 		{ isolationLevel: 'ReadCommitted' }
 	);
@@ -199,8 +219,13 @@ export async function decideJournalReview(
 
 	let paid: PaidRow[] = [];
 	try {
-		if (decision.kind === 'approve') paid = await approve(actorId, rows, decision);
-		else await refuse(actorId, rows, decision);
+		if (decision.kind === 'approve') {
+			const approval = await approve(actorId, rows, decision);
+			if (approval.leadHeld) {
+				return { ok: false, error: `Held, nothing was approved or paid: ${approval.leadHeld}` };
+			}
+			paid = approval.paid;
+		} else await refuse(actorId, rows, decision);
 	} catch (error) {
 		if (error instanceof DecisionConflict) {
 			return { ok: false, error: 'Someone else decided this submission a moment ago. Refresh.' };

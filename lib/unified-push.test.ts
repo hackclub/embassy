@@ -134,7 +134,7 @@ mock.module("@/lib/avatar", () => ({
 const HACKATIME_TOKEN = await encryptPII("maker-token");
 let hackatimeToken: string | null = HACKATIME_TOKEN;
 
-const { pushFinalSubmission } = await import("@/lib/unified");
+const { pushFinalSubmission, PENDING_UNIFIED_WHERE } = await import("@/lib/unified");
 mock.module("@/lib/avatar", () => realAvatar);
 
 const ENV_KEYS = [
@@ -460,6 +460,38 @@ test("a validation failure on the stored record does not create a second one", a
   expect(created).toBe(0);
   expect(row().unifiedAirtableRecordId).toBe("rec9");
   expect(row().unifiedClaimedAt).toBeNull();
+});
+
+describe("held makers never reach Unified", () => {
+  test("a banned maker is refused without a push", async () => {
+    submissions.push(acceptedRow({ user: { ...user, bannedAt: new Date() } }));
+    const result = await pushFinalSubmission("s1");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("banned");
+    expect(calls).toHaveLength(0);
+    expect(row().unifiedSentAt).toBeNull();
+  });
+
+  test("a flagged project is refused without a push", async () => {
+    const base = acceptedRow();
+    submissions.push({ ...base, project: { ...base.project, flaggedAt: new Date() } });
+    const result = await pushFinalSubmission("s1");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("flagged");
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("pending Unified rows", () => {
+  test("held makers and flagged projects are left out of the pending filter", () => {
+    expect(PENDING_UNIFIED_WHERE.user).toEqual({ bannedAt: null });
+    expect(PENDING_UNIFIED_WHERE.OR).toEqual([
+      { projectId: null },
+      { project: { flaggedAt: null } },
+    ]);
+  });
 });
 
 describe("the record only leaves the program once Ari approved it", () => {

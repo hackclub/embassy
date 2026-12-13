@@ -4,6 +4,7 @@ type Row = Record<string, unknown>;
 
 let stored: Row;
 let liveStatus: Row;
+let heldReason: string | null = null;
 const updateSubmission = mock<(args: unknown) => Promise<unknown>>(
   async () => ({}),
 );
@@ -41,9 +42,13 @@ mock.module("@/lib/audit", () => ({ auditLog }));
 mock.module("@/lib/appSettings", () => ({
   getZineBonusEnabled: async () => false,
 }));
+const realAccounting = await import("@/lib/submission-accounting");
 mock.module("@/lib/submission-accounting", () => ({
+  ...realAccounting,
   lockSubmissionUser: async () => undefined,
-  assertSubmissionCanBeAwarded: async () => undefined,
+  assertSubmissionCanBeAwarded: async () => {
+    if (heldReason) throw new realAccounting.SubmissionHeldError(heldReason);
+  },
 }));
 mock.module("@/lib/unified", () => ({ pushFinalSubmission }));
 
@@ -70,6 +75,7 @@ beforeEach(() => {
     pushFinalSubmission,
   ])
     fn.mockClear();
+  heldReason = null;
   liveStatus = {
     id: "ari-1",
     phase: "reviewed",
@@ -174,5 +180,20 @@ describe("settleApproved", () => {
     expect(result).toEqual({ already: true });
     expect(updateSubmission).not.toHaveBeenCalled();
     expect(pushFinalSubmission).not.toHaveBeenCalled();
+  });
+});
+
+describe("settleApproved for held makers", () => {
+  test("a held row keeps its status, pays nothing, pushes nothing and audits the hold", async () => {
+    heldReason = "The maker is banned, so nothing can be awarded.";
+    stored = { ...doubleDipRejection, status: "SUBMITTED" };
+    await expect(
+      settleApproved({ submissionId: "sub-1", validZine: false, allowDoubleDipReinstate: false, actor }),
+    ).rejects.toThrow("Held: The maker is banned");
+    expect(updateSubmission).not.toHaveBeenCalled();
+    expect(addCredits).not.toHaveBeenCalled();
+    expect(pushFinalSubmission).not.toHaveBeenCalled();
+    expect(auditLog).toHaveBeenCalledTimes(1);
+    expect(auditLog.mock.calls[0]?.[0]).toMatchObject({ action: "SUBMISSION_APPROVAL_HELD" });
   });
 });

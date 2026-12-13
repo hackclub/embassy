@@ -7,6 +7,7 @@ import {
   assertSubmissionCanBeAwarded,
   reverseSubmissionCredits,
   SubmissionAccountingError,
+  SubmissionHeldError,
 } from "@/lib/submission-accounting";
 import { applyApproved } from "./approved";
 import {
@@ -135,7 +136,9 @@ export async function applyEvent(
         await assertSubmissionCanBeAwarded(tx, submission);
       } catch (error) {
         if (!(error instanceof SubmissionAccountingError)) throw error;
-        quarantineReason = `${label} reset quarantined; this attempt was not reopened. ${error.message}`;
+        if (!(error instanceof SubmissionHeldError)) {
+          quarantineReason = `${label} reset quarantined; this attempt was not reopened. ${error.message}`;
+        }
       }
       await reverseSubmissionCredits(tx, submission);
       await tx.submission.update({

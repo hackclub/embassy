@@ -14,6 +14,7 @@ import { getZineBonusEnabled } from "@/lib/appSettings";
 import {
   assertSubmissionCanBeAwarded,
   lockSubmissionUser,
+  SubmissionHeldError,
 } from "@/lib/submission-accounting";
 import {
   approvedHoursFrom,
@@ -144,7 +145,25 @@ export async function settleApproved(
           `Submission is ${submission.status}, not awaiting review.`,
         );
       }
-      await assertSubmissionCanBeAwarded(tx, submission);
+      try {
+        await assertSubmissionCanBeAwarded(tx, submission);
+      } catch (error) {
+        if (!(error instanceof SubmissionHeldError)) throw error;
+        await auditLog(
+          {
+            entityType: "Submission",
+            entityId: submission.id,
+            action: "SUBMISSION_APPROVAL_HELD",
+            actor: actor.id,
+            actorType: actor.actorType,
+            beforeValue: { status: submission.status },
+            afterValue: { status: submission.status, reason: error.message, via: "settle:approved" },
+            description: `Settling submission "${submission.title}" was held: ${error.message}`,
+          },
+          tx,
+        );
+        return { heldReason: error.message };
+      }
       const creditedHours = capToReshipHours(approvedHours, submission);
       const zineBonus = validZine && (await getZineBonusEnabled(tx));
       const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
@@ -185,6 +204,11 @@ export async function settleApproved(
   );
 
   if (!settled) return { already: true };
+  if ("heldReason" in settled) {
+    throw new SettleApprovedError(
+      `Held: ${settled.heldReason} Nothing was credited or pushed.`,
+    );
+  }
 
   try {
     await auditLog({

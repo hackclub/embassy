@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { fetchWithTimeout } from "@/lib/http";
@@ -881,7 +882,9 @@ export const PENDING_UNIFIED_WHERE = {
   ariDecision: "approved",
   unifiedSentAt: null,
   unifiedClaimedAt: null,
-} as const;
+  user: { bannedAt: null },
+  OR: [{ projectId: null }, { project: { flaggedAt: null } }],
+} satisfies Prisma.SubmissionWhereInput;
 
 async function rejectDoubleDip(
   submissionId: string,
@@ -1008,6 +1011,7 @@ export async function pushFinalSubmission(
           track: true,
           thumbnailUrl: true,
           aiDeclaration: true,
+          flaggedAt: true,
           doubleDipYsws: true,
           doubleDipMatchedOn: true,
         },
@@ -1017,6 +1021,24 @@ export async function pushFinalSubmission(
   if (!submission) return fail("Submission not found.");
   if (submission.status !== "ACCEPTED") {
     return fail("Only ACCEPTED finals go to the YSWS Project Submission table.");
+  }
+  const heldBecause = submission.user.bannedAt
+    ? "the maker is banned"
+    : submission.project?.flaggedAt
+      ? "the project is flagged"
+      : null;
+  if (heldBecause) {
+    const refusal = `Not pushed to Unified: ${heldBecause}.`;
+    await auditLog({
+      entityType: "Submission",
+      entityId: submission.id,
+      action: "UNIFIED_PUSH_REFUSED",
+      actor: "unified",
+      actorType: "SYSTEM",
+      afterValue: { reason: heldBecause },
+      description: `${refusal} Submission "${submission.title}" stays out of the YSWS Project Submission table.`,
+    });
+    return fail(refusal);
   }
   const maker = await decryptPIIFields(submission.user, USER_PII_FIELDS);
   if (submission.ariPhase !== "reviewed" || submission.ariDecision !== "approved") {
