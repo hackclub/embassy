@@ -533,6 +533,38 @@ for (const [name, phase] of stageFixtures) {
   });
 }
 
+function shipEnteredT1(): Row {
+  const envelope = fixture("v2-review-claimed");
+  delete envelope.claim;
+  delete envelope.actor;
+  return {
+    ...envelope,
+    event: "ship.updated",
+    ship: { title: "Fixture", description: null, track: "other", thumbnail_url: null, authors: [], repo_url: "https://example.test/code", demo_url: null, hackatime_projects: [] },
+    edited_by: null,
+    changes: []
+  };
+}
+
+await check("a v2 ship.updated moves the phase of an open ship and nothing else", async () => {
+  const row = seed({ ariPhase: "processing" });
+  const body = shipEnteredT1();
+  const response = await post("entered-t1", body);
+  assert.equal(response.status, 204);
+  untouched(row);
+  assert.equal(row.ariPhase, "review");
+  assert.ok(row.ariLastSyncAt instanceof Date);
+});
+
+await check("a v2 ship.updated never touches a settled submission's phase", async () => {
+  const row = seed({ status: "ACCEPTED", creditsAwarded: 3, ariPhase: "reviewed" });
+  const body = shipEnteredT1();
+  await post("late-entered-t1", body);
+  assert.equal(row.ariPhase, "reviewed");
+  assert.equal(row.status, "ACCEPTED");
+  assert.equal(row.creditsAwarded, 3);
+});
+
 await check("fraud.scored writes the score and verdict", async () => {
   const row = seed();
   await post("scored", fixture("v2-fraud-scored-failed"));

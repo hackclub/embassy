@@ -1,0 +1,33 @@
+{
+	"schema": "review-webhook-v2",
+	"description": "the ship finished gathering and entered T1 (contract 2 only; contract 1 endpoints get nothing)",
+	"body": {
+		"event": "ship.updated",
+		"id": "TH-42",
+		"external_id": "sub_9f2c",
+		"ship": {
+			"title": "Orbit",
+			"description": "A tiny orbit simulator.",
+			"track": "software",
+			"thumbnail_url": "https://example.com/orbit.png",
+			"authors": [
+				{
+					"email": "maker@example.com",
+					"name": "Ada Maker"
+				}
+			],
+			"repo_url": "https://github.com/example/orbit",
+			"demo_url": "https://orbit.example.com",
+			"hackatime_projects": ["orbit"]
+		},
+		"edited_by": null,
+		"changes": [],
+		"payload_version": 2,
+		"sequence": 1,
+		"occurred_at": "2026-12-12T10:05:00Z",
+		"ship_version": 1,
+		"ship_phase": "review",
+		"stage": "t1",
+		"actor": null
+	}
+}

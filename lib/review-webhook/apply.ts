@@ -217,11 +217,21 @@ export async function applyEvent(
         },
       };
     }
-    case "ship.updated":
+    case "ship.updated": {
+      const shipPhase = (event as { ship_phase?: unknown }).ship_phase;
+      const open =
+        isAwaitingReview(submission.status) &&
+        submission.creditsAwarded === null;
       await tx.submission.update({
         where: { id: submission.id },
-        data: { ariLastSyncAt: new Date() },
+        data: {
+          ariLastSyncAt: new Date(),
+          ...(open && typeof shipPhase === "string" && shipPhase.trim()
+            ? { ariPhase: shipPhase.trim().slice(0, 40) }
+            : {}),
+        },
       });
       return null;
+    }
   }
 }
