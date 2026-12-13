@@ -3,7 +3,7 @@ import { centsPerStamp } from "./currency";
 import { defineRoute, type AdminModule, type AdminRoute } from "./module";
 import { ok } from "./types";
 
-export const contractVersion = "1.1";
+export const contractVersion = "1.2";
 
 export const piiFields = [
   "name",
