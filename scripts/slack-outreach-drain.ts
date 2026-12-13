@@ -36,12 +36,11 @@ console.log(
 
 await prisma.$disconnect();
 const featureOff = (error?: string) => error !== undefined && error.startsWith("Slack outreach is off.");
-if (
+const failed =
   (consent.error && !featureOff(consent.error)) ||
   (invites.error && !featureOff(invites.error)) ||
   (campaigns.error && !featureOff(campaigns.error)) ||
   (directDms.error && !featureOff(directDms.error)) ||
-  (channelPosts.error && !featureOff(channelPosts.error))
-) {
-  process.exit(1);
-}
+  (channelPosts.error && !featureOff(channelPosts.error));
+// the shared redis client keeps reconnecting forever when there is no redis, so exit explicitly
+process.exit(failed ? 1 : 0);
