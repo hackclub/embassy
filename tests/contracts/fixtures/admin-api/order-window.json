@@ -1,0 +1,39 @@
+{
+	"schema": "admin-api-v1#/$defs/orderWindow",
+	"description": "the fulfilment window over the last 4 weeks with a 14 day target; fulfillers show Slack display names only",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/orders/window",
+		"query": "target_days=14&weeks=4"
+	},
+	"body": {
+		"generated_at": "2026-12-13T12:00:00Z",
+		"weeks": 4,
+		"target_days": 14,
+		"open": {
+			"count": 9,
+			"oldest_at": "2026-11-20T09:00:00Z",
+			"past_target": 3,
+			"units": 11,
+			"cost": { "amount": "460", "unit": "stamps" },
+			"buckets": [
+				{ "key": "0_3", "min_days": 0, "max_days": 3, "count": 4 },
+				{ "key": "3_7", "min_days": 3, "max_days": 7, "count": 1 },
+				{ "key": "7_14", "min_days": 7, "max_days": 14, "count": 1 },
+				{ "key": "14_30", "min_days": 14, "max_days": 30, "count": 3 },
+				{ "key": "30_plus", "min_days": 30, "max_days": null, "count": 0 }
+			]
+		},
+		"fulfilled": { "count": 41, "median_hours": 52.5, "p90_hours": 300 },
+		"series": [
+			{ "week": "2026-11-23", "placed": 12, "fulfilled": 9 },
+			{ "week": "2026-11-30", "placed": 15, "fulfilled": 14 },
+			{ "week": "2026-12-07", "placed": 10, "fulfilled": 13 },
+			{ "week": "2026-12-14", "placed": 3, "fulfilled": 5 }
+		],
+		"fulfillers": [
+			{ "user": { "id": "U0456EFGH", "slack_id": "U0456EFGH", "display_name": "grace", "avatar_url": null }, "fulfilled": 30 },
+			{ "user": { "id": "U0789IJKL", "slack_id": "U0789IJKL", "display_name": "linus", "avatar_url": null }, "fulfilled": 11 }
+		]
+	}
+}

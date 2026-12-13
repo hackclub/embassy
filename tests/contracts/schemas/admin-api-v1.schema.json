@@ -87,6 +87,15 @@
 			},
 			"additionalProperties": false
 		},
+		"reviewHistoryPage": {
+			"type": "object",
+			"required": ["records", "next_cursor"],
+			"properties": {
+				"records": { "type": "array", "items": { "$ref": "review-import-v1.schema.json#" } },
+				"next_cursor": { "type": ["string", "null"] }
+			},
+			"additionalProperties": false
+		},
 		"capabilities": {
 			"type": "object",
 			"required": ["program", "name", "contract_version", "currency", "regions", "pii_fields", "modules"],
@@ -241,13 +250,111 @@
 				"user": { "$ref": "#/$defs/person" },
 				"created_at": { "$ref": "#/$defs/time" },
 				"updated_at": { "$ref": "#/$defs/time" },
-				"has_fulfilment_note": { "type": "boolean" }
+				"has_fulfilment_note": { "type": "boolean" },
+				"fulfilled_at": { "$ref": "#/$defs/optionalTime" },
+				"fulfilled_by": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/person" }] },
+				"category": { "type": ["string", "null"] },
+				"fulfilment_method": { "enum": ["shipped", "grant", null] },
+				"proof_url": { "type": ["string", "null"], "pattern": "^https://", "maxLength": 500 }
+			},
+			"additionalProperties": false
+		},
+		"orderShip": {
+			"type": "object",
+			"required": ["order"],
+			"properties": {
+				"order": { "$ref": "#/$defs/orderSummary" },
+				"over_internal_cost": { "type": "boolean" }
+			},
+			"additionalProperties": false
+		},
+		"orderFulfilment": {
+			"type": "object",
+			"required": ["order_id", "fulfilment_note", "recipient"],
+			"properties": {
+				"order_id": { "type": "string" },
+				"fulfilment_note": { "type": ["string", "null"] },
+				"recipient": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/pii" }] }
+			},
+			"additionalProperties": false
+		},
+		"orderWindow": {
+			"type": "object",
+			"required": ["generated_at", "weeks", "target_days", "open", "fulfilled", "series", "fulfillers"],
+			"properties": {
+				"generated_at": { "$ref": "#/$defs/time" },
+				"weeks": { "type": "integer", "minimum": 4, "maximum": 52 },
+				"target_days": { "type": "integer", "minimum": 1, "maximum": 365 },
+				"open": {
+					"type": "object",
+					"required": ["count", "oldest_at", "past_target", "buckets"],
+					"properties": {
+						"count": { "type": "integer", "minimum": 0 },
+						"oldest_at": { "$ref": "#/$defs/optionalTime" },
+						"past_target": { "type": "integer", "minimum": 0 },
+						"units": { "type": "integer", "minimum": 0 },
+						"cost": { "$ref": "#/$defs/currencyAmount" },
+						"buckets": { "type": "array", "items": { "type": "object", "required": ["key", "min_days", "max_days", "count"], "properties": { "key": { "enum": ["0_3", "3_7", "7_14", "14_30", "30_plus"] }, "min_days": { "type": "integer", "minimum": 0 }, "max_days": { "type": ["integer", "null"] }, "count": { "type": "integer", "minimum": 0 } }, "additionalProperties": false } }
+					},
+					"additionalProperties": false
+				},
+				"fulfilled": {
+					"type": "object",
+					"required": ["count", "median_hours", "p90_hours"],
+					"properties": { "count": { "type": "integer", "minimum": 0 }, "median_hours": { "type": ["number", "null"], "minimum": 0 }, "p90_hours": { "type": ["number", "null"], "minimum": 0 } },
+					"additionalProperties": false
+				},
+				"series": { "type": "array", "items": { "type": "object", "required": ["week", "placed", "fulfilled"], "properties": { "week": { "type": "string", "format": "date" }, "placed": { "type": "integer", "minimum": 0 }, "fulfilled": { "type": "integer", "minimum": 0 } }, "additionalProperties": false } },
+				"fulfillers": { "type": "array", "items": { "type": "object", "required": ["user", "fulfilled"], "properties": { "user": { "$ref": "#/$defs/person" }, "fulfilled": { "type": "integer", "minimum": 1 } }, "additionalProperties": false } }
+			},
+			"additionalProperties": false
+		},
+		"orderBulkFulfil": {
+			"type": "object",
+			"required": ["fulfilled", "skipped"],
+			"properties": {
+				"fulfilled": { "type": "array", "items": { "type": "string" } },
+				"skipped": { "type": "array", "items": { "type": "object", "required": ["id", "reason"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } }, "additionalProperties": false } }
+			},
+			"additionalProperties": false
+		},
+		"grantExport": {
+			"type": "object",
+			"required": ["csv", "orders"],
+			"properties": {
+				"csv": { "type": "string", "pattern": "^email,amount_cents,purpose," },
+				"orders": { "type": "array", "items": { "type": "string" } }
 			},
 			"additionalProperties": false
 		},
 		"orderList": {
 			"allOf": [{ "$ref": "#/$defs/page" }],
 			"properties": { "data": { "type": "array", "items": { "$ref": "#/$defs/orderSummary" } } }
+		},
+		"unifiedPush": {
+			"type": "object",
+			"required": ["project_id", "project_title", "status", "attempts", "last_error", "airtable_record_id", "next_attempt_at", "sent_at"],
+			"properties": {
+				"project_id": { "type": "string" },
+				"project_title": { "type": ["string", "null"] },
+				"status": { "enum": ["pending", "sending", "sent", "dry_run", "failed", "cancelled"] },
+				"attempts": { "type": "integer", "minimum": 0 },
+				"last_error": { "type": "string" },
+				"airtable_record_id": { "type": ["string", "null"] },
+				"next_attempt_at": { "$ref": "#/$defs/optionalTime" },
+				"sent_at": { "$ref": "#/$defs/optionalTime" }
+			},
+			"additionalProperties": false
+		},
+		"unifiedList": {
+			"allOf": [{ "$ref": "#/$defs/page" }],
+			"properties": { "data": { "type": "array", "items": { "$ref": "#/$defs/unifiedPush" } } }
+		},
+		"unifiedRetry": {
+			"type": "object",
+			"required": ["push"],
+			"properties": { "push": { "$ref": "#/$defs/unifiedPush" } },
+			"additionalProperties": false
 		},
 		"overview": {
 			"type": "object",

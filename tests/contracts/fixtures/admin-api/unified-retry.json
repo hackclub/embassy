@@ -1,0 +1,21 @@
+{
+	"schema": "admin-api-v1#/$defs/unifiedRetry",
+	"description": "a retry puts the push back in the queue; a push that is running answers 409 conflict",
+	"request": {
+		"method": "POST",
+		"path": "/api/thesis/v1/unified/412/retry",
+		"body": {}
+	},
+	"body": {
+		"push": {
+			"project_id": "412",
+			"project_title": "Pocket synth",
+			"status": "pending",
+			"attempts": 0,
+			"last_error": "",
+			"airtable_record_id": null,
+			"next_attempt_at": "2026-12-12T10:00:00Z",
+			"sent_at": null
+		}
+	}
+}

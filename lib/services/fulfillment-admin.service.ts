@@ -214,8 +214,9 @@ function dateStamp(date: Date): string {
 export async function exportGrantsWithAudit(
   actor: FulfillmentActor,
   markFulfilled: boolean,
+  onlyIds?: readonly string[],
 ) {
-  const { csv, orderIds } = await buildGrantCsv();
+  const { csv, orderIds } = await buildGrantCsv(onlyIds);
   let dmQueued = 0;
   if (markFulfilled && orderIds.length > 0) {
     const { fulfilled } = await fulfillOrders(orderIds, {

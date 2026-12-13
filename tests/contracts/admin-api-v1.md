@@ -208,8 +208,70 @@ Review decisions happen in Thesis review; these are the moderation actions aroun
 - `POST /orders/:id/ship` `{actual_cost_cents, note?}` (Embassy: fulfil as shipped, recording the real cost).
 - `POST /orders/:id/grant` `{grant_cents, reason}` / `DELETE /orders/:id/grant` (Embassy: move to or from the HCB card-grant queue).
 - `POST /orders/fulfil` `{ids: [..], note?}` bulk fulfil, answers `{fulfilled: [ids], skipped: [ {id, reason} ]}`.
-- `GET /orders?queue=manual|grants|passports` (Embassy queues; listed in capabilities as `modules[].queues`).
-- `POST /grants/export` `{mark_fulfilled: boolean}` (superadmin, `pii=1`) -> `{csv: "...", orders: [ids]}` (HCB card-grant CSV; a person uploads it to HCB).
+- `GET /orders?queue=manual|grants` (Embassy queues; listed in capabilities as `modules[].queues`). Contract 1.1 drops the `passports` queue: those orders stay in Embassy (see Fulfilment below).
+- `POST /grants/export` `{mark_fulfilled: boolean, ids?: [..]}` (superadmin, `pii=1`) -> `{csv: "...", orders: [ids]}` (HCB card-grant CSV; a person uploads it to HCB). Without `ids` every pending grant order is exported; with `ids` (1 to 100) only those, and an id that is not a pending grant order is left out of the CSV and of `orders`.
+
+#### Fulfilment (contract 1.1, additive)
+
+What the Thesis Fulfillment tab reads. Every key below is optional for a program; Thesis shows
+what it gets.
+
+- Order summaries may carry `fulfilled_at` (time or `null`), `fulfilled_by` (person or `null`, the
+  staff member who fulfilled it; Slack display name only, like every person), `category` (the
+  item's category or `null`), `fulfilment_method` (`"shipped"`, `"grant"` or `null`) and
+  `proof_url` (an `https://` tracking or proof-of-delivery link, or `null`). None of these is
+  personal data: a program must not put an address in `proof_url`.
+- `GET /orders` also takes `item` (item id), `category`, `region` and `min_age_days` (0 to 3650:
+  orders placed at least that many days ago). Unknown values match nothing; they are not errors.
+- `GET /orders/window?weeks=4..52&target_days=1..365` (action `window`, defaults 12 and 14) ->
+  ```json
+  {
+    "generated_at": "2026-12-13T12:00:00Z", "weeks": 12, "target_days": 14,
+    "open": { "count": 9, "oldest_at": "2026-11-20T09:00:00Z", "past_target": 3,
+      "buckets": [ { "key": "0_3", "min_days": 0, "max_days": 3, "count": 4 }, ... ] },
+    "fulfilled": { "count": 41, "median_hours": 52.5, "p90_hours": 300.0 },
+    "series": [ { "week": "2026-09-21", "placed": 5, "fulfilled": 3 }, ... ],
+    "fulfillers": [ { "user": { "id": "...", "slack_id": "U...", "display_name": "ada", "avatar_url": null }, "fulfilled": 12 } ]
+  }
+  ```
+  `open` may also carry `units` (items across the pending orders, quantities summed) and `cost`
+  (a currency amount: what the pending orders cost the makers, in the program's own currency);
+  Thesis shows them as "Prizes to post" and the amount committed, and hides a card it is not sent.
+  `open` counts pending orders now, by age since `created_at`, in the fixed buckets `0_3`,
+  `3_7`, `7_14`, `14_30`, `30_plus` (`min_days` inclusive, `max_days` exclusive, `null` for the
+  last); `past_target` is pending orders older than `target_days`. `fulfilled` covers orders
+  fulfilled inside the range (time from `created_at` to `fulfilled_at`; `null` hours when there
+  are none). `series` has one row per week (Monday, UTC), oldest first, `weeks` rows ending with
+  the current week: orders placed and orders fulfilled that week. `fulfillers` covers the same
+  range, most first, at most 20, and leaves out fulfilments with no recorded person.
+- `POST /orders/:id/fulfil` also takes `proof_url`; `PUT /orders/:id/proof` `{proof_url: string|null}`
+  (action `proof`) sets or clears it on any order -> `{order}`. `proof_url` must be `https://`, at
+  most 500 characters, else `400 invalid`.
+- `POST /orders/fulfil` (bulk) is idempotent per order: an order that is no longer pending lands in
+  `skipped` with a reason, never an error, so a retried bulk call changes nothing twice. Programs
+  run the same side effects as the single fulfil (audit entry, maker DM).
+- `POST /orders/:id/ship` also takes `proof_url` (a tracking link, same rules as above) and may
+  answer `over_internal_cost: true|false` beside `{order}` (`orderShip`): the cost entered is above
+  what the program expected for the buyer's region. It is a warning; the order is shipped either
+  way. Shipping runs the same side effects as fulfilling (audit entry, maker DM).
+- `GET /orders/:id/fulfilment` answers `orderFulfilment` (fixture `order-fulfilment.json`): the
+  recipient's name, phone and shipping address. It is never part of a list, the program logs every
+  read, and Thesis forwards each read to the program and never caches it (its admin read cache
+  skips every `fulfilment` action), so each "Show address" in Thesis is one audited read.
+- `POST /grants/export` is the same CSV for every program: header `email,amount_cents,purpose,
+  instructions,one_time_use,pre_authorization_required,invite_message,merchant_lock,category_lock,
+  keyword_lock,banned_merchants,banned_categories`, rows joined by `\r\n` with no trailing line end,
+  one row per maker email and purpose (amounts summed), a purpose being the item name without a
+  leading dollar amount or a trailing bracket, at most 30 characters, cells starting with `=`, `+`,
+  `-` or `@` prefixed with `'`. A row without a valid email or a positive amount refuses the whole
+  export with `409 conflict` that names the order ids but never the email. TTY (1.1) declares it
+  too: its grant orders are pending orders for prizes that are not physical, the amount is the
+  order's `value_cents`, and the admin's own orders are left out; reading the makers' emails counts
+  against TTY's hourly personal-data limit (one read per maker) and is logged as `identity.read`.
+- An order a program keeps for its own tools (Embassy: passports and Hack Club ID cards) is not an
+  order of this API: it is never listed, counted in `/orders/window`, readable, actionable or put
+  in a grant CSV, and answers `404` like an order that does not exist. A queue for it is not
+  declared and `?queue=` with its name is `400 invalid`.
 
 ### budget
 
@@ -266,7 +328,8 @@ Declared through `/capabilities` only by the program that has them.
 ### unified (TTY)
 
 - `GET /unified?status=&limit=&cursor=` -> list of `{project_id, project_title, status, attempts, last_error, airtable_record_id, next_attempt_at, sent_at}` (never the payload).
-- `POST /unified/:project_id/retry` -> `{push}`.
+- `POST /unified/:project_id/retry` `{}` -> `{push}`; `409 conflict` while a push is running, `404` when the project has no queued push.
+- `status` is one of `pending`, `sending`, `sent`, `dry_run`, `failed`, `cancelled`. Fixtures: `unified-list.json`, `unified-retry.json`.
 
 ### Embassy-only modules
 
@@ -274,6 +337,24 @@ See `admin-api-v1-embassy.md`: `journals`, `passports` (orders, shipments, batch
 (orgs and YSWSes), `raffle`, `home` (banners and pinned projects), `messaging` (Slack outreach,
 campaigns, direct DMs, channel posts), `operations` (Unified queue, email queue, Airtable sync),
 `sessions` (mass sign-out), `mcp_tokens`.
+
+### review_history (programs whose past reviews were decided outside Thesis)
+
+Lets a superadmin pull a program's finished reviews into Thesis, so Compare and Insights start with
+the program's real history. Declared as module `review_history` with action `list`.
+
+- `GET /review-history?limit=&cursor=` -> `{ records: [ review-import-v1 ], next_cursor }`
+  (`admin-api-v1#/$defs/reviewHistoryPage`, fixture `review-history.json`). Role `admin` or
+  `superadmin`; `reviewer` and `system` get `403`. Oldest first, `limit` 1 to 200 (default 50), the
+  cursor opaque as under Pagination, `next_cursor: null` on the last page.
+- Every record is one finished version (`approved`, `changes`, `rejected`, `withdrawn` or
+  `reverted`) exactly as the history import reads it (`review-v2.md`, History import), with the same
+  `external_id` and project fields the program sends at ingest so imported and new ships line up.
+- No personal data, whatever the role: `ship.authors` is `[]`, there is no maker block, and a
+  reviewer is `{ email: "", slack_id, name: <display name> }` where only a Slack id is known.
+- Thesis (`POST /api/programs/:slug/review/import/pull`, superadmin only) pages through the route
+  and imports each page the way the NDJSON import does, so it is idempotent on
+  `(external_id, version)`. It needs no import window and sends nothing to the program.
 
 ### mcp_tokens (both)
 

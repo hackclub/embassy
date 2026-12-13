@@ -20,6 +20,7 @@ import { viaServices } from "../../serviceErrors";
 import { ok } from "../../types";
 import { fields, nullable, optional, type Field } from "../../validation";
 import { loadOrderSummary } from "./readRoutes";
+import { findShopOrder, shopOrderWhere } from "./serialize";
 
 const maxBulk = 100;
 
@@ -42,6 +43,18 @@ function idListField(): Field<string[]> {
   };
 }
 
+function proofUrlField(): Field<string> {
+  return {
+    optional: false,
+    parse: (value, name) => {
+      const url = fields.string({ max: 500 }).parse(value, name);
+      if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(url))
+        throw invalid(`${name} must be an https:// link.`, name);
+      return url;
+    },
+  };
+}
+
 function currencyAmountField(): Field<number> {
   return {
     optional: false,
@@ -56,12 +69,25 @@ function currencyAmountField(): Field<number> {
 }
 
 async function requirePending(id: string) {
-  const order = await prisma.shopOrder.findUnique({
-    where: { id },
-    select: { creditsSpent: true },
-  });
+  const order = await findShopOrder(id, { creditsSpent: true });
   if (!order) throw notFound("That order no longer exists.");
   return order;
+}
+
+async function shopOrderIds(
+  ids: readonly string[] | undefined,
+  status?: "PENDING",
+) {
+  const rows = await prisma.shopOrder.findMany({
+    where: {
+      ...shopOrderWhere,
+      ...(ids ? { id: { in: [...ids] } } : {}),
+      ...(status ? { status } : {}),
+    },
+    select: { id: true },
+  });
+  const found = new Set(rows.map((row) => row.id));
+  return ids ? ids.filter((id) => found.has(id)) : [...found];
 }
 
 async function audit(
@@ -76,7 +102,11 @@ async function audit(
 export const actionRoutes = [
   defineRoute<
     object,
-    { note: string | undefined; fulfilmentNote: string | undefined }
+    {
+      note: string | undefined;
+      fulfilmentNote: string | undefined;
+      proofUrl: string | undefined;
+    }
   >({
     method: "POST",
     pattern: "/orders/:id/fulfil",
@@ -84,6 +114,7 @@ export const actionRoutes = [
     body: {
       note: optional(fields.string({ max: 500 })),
       fulfilmentNote: optional(fields.string({ max: 500 })),
+      proofUrl: optional(proofUrlField()),
     },
     handler: async (context) => {
       const id = context.params.id as string;
@@ -95,7 +126,31 @@ export const actionRoutes = [
       );
       if (result.fulfilled.length === 0)
         throw conflict("That order is not pending.");
+      if (context.body.proofUrl) {
+        await prisma.shopOrder.update({
+          where: { id },
+          data: { proofUrl: context.body.proofUrl },
+        });
+      }
       await audit(context, id, "THESIS_ORDER_FULFILLED");
+      return ok({ order: await loadOrderSummary(id, context.claims.pii) });
+    },
+  }),
+  defineRoute<object, { proofUrl: string | null }>({
+    method: "PUT",
+    pattern: "/orders/:id/proof",
+    action: "proof",
+    body: { proofUrl: nullable(proofUrlField()) },
+    handler: async (context) => {
+      const id = context.params.id as string;
+      await requirePending(id);
+      await prisma.shopOrder.update({
+        where: { id },
+        data: { proofUrl: context.body.proofUrl },
+      });
+      await audit(context, id, "THESIS_ORDER_PROOF_SET", {
+        proof: context.body.proofUrl ? "set" : "cleared",
+      });
       return ok({ order: await loadOrderSummary(id, context.claims.pii) });
     },
   }),
@@ -106,28 +161,42 @@ export const actionRoutes = [
     body: { ids: idListField(), note: optional(fields.string({ max: 500 })) },
     handler: async (context) => {
       const actor = await staffActor(context);
+      const known = await shopOrderIds(context.body.ids);
+      const unknown = context.body.ids.filter((id) => !known.includes(id));
       const result = await viaServices(() =>
-        fulfillWithAudit(actor, context.body.ids, context.body.note ?? null),
+        fulfillWithAudit(actor, known, context.body.note ?? null),
       );
       await audit(context, "bulk", "THESIS_ORDERS_FULFILLED", {
         count: result.fulfilled.length,
       });
       return ok({
         fulfilled: result.fulfilled,
-        skipped: result.skipped.map((id) => ({ id, reason: "Not pending." })),
+        skipped: [
+          ...result.skipped.map((id) => ({ id, reason: "Not pending." })),
+          ...unknown.map((id) => ({ id, reason: "No such order." })),
+        ],
       });
     },
   }),
-  defineRoute<object, { actualCostCents: number; note: string | undefined }>({
+  defineRoute<
+    object,
+    {
+      actualCostCents: number;
+      note: string | undefined;
+      proofUrl: string | undefined;
+    }
+  >({
     method: "POST",
     pattern: "/orders/:id/ship",
     action: "ship",
     body: {
       actualCostCents: fields.integer({ min: 0, max: maxCostCents }),
       note: optional(fields.string({ max: 500 })),
+      proofUrl: optional(proofUrlField()),
     },
     handler: async (context) => {
       const id = context.params.id as string;
+      await requirePending(id);
       const actor = await staffActor(context);
       const result = await viaServices(() =>
         shipWithAudit(actor, id, {
@@ -136,8 +205,17 @@ export const actionRoutes = [
         }),
       );
       if (!result.found) throw notFound("That order no longer exists.");
+      if (context.body.proofUrl) {
+        await prisma.shopOrder.update({
+          where: { id },
+          data: { proofUrl: context.body.proofUrl },
+        });
+      }
       await audit(context, id, "THESIS_ORDER_SHIPPED");
-      return ok({ order: await loadOrderSummary(id, context.claims.pii) });
+      return ok({
+        order: await loadOrderSummary(id, context.claims.pii),
+        over_internal_cost: result.overCost,
+      });
     },
   }),
   defineRoute<object, { grantCents: number; reason: string }>({
@@ -226,9 +304,9 @@ export const actionRoutes = [
       if (!context.claims.pii)
         throw forbidden("Personal data needs x-thesis-pii.");
       const id = context.params.id as string;
-      const row = await prisma.shopOrder.findUnique({
-        where: { id },
-        select: { fulfillmentNote: true, user: { select: personSelect(true) } },
+      const row = await findShopOrder(id, {
+        fulfillmentNote: true,
+        user: { select: personSelect(true) },
       });
       if (!row) throw notFound("That order no longer exists.");
       await audit(context, id, "THESIS_ORDER_FULFILMENT_READ");
@@ -257,20 +335,22 @@ export const actionRoutes = [
       return ok({ order: await loadOrderSummary(id, context.claims.pii) });
     },
   }),
-  defineRoute<object, { markFulfilled: boolean }>({
+  defineRoute<object, { markFulfilled: boolean; ids: string[] | undefined }>({
     method: "POST",
     pattern: "/grants/export",
     action: "grants_export",
     minRole: "superadmin",
-    body: { markFulfilled: fields.boolean() },
+    body: { markFulfilled: fields.boolean(), ids: optional(idListField()) },
     handler: async (context) => {
       if (!context.claims.pii)
         throw forbidden("Personal data needs x-thesis-pii.");
       const actor = await staffActor(context);
+      const ids = await shopOrderIds(context.body.ids, "PENDING");
       try {
         const { csv, orderIds } = await exportGrantsWithAudit(
           actor,
           context.body.markFulfilled,
+          ids,
         );
         await audit(context, "grants", "THESIS_GRANTS_EXPORTED", {
           count: orderIds.length,

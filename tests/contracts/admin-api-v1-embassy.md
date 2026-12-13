@@ -16,8 +16,21 @@ Embassy facts the common modules rely on:
   restores nothing. Embassy has no user flags, so `users` does not declare `flag`/`unflag`.
 - Users have app roles `participant`, `organizer`, `admin`, `superadmin`; `PUT /team/:id`
   `{role}` changes them (superadmin; Embassy keeps its last-superadmin guard).
-- Orders: statuses `pending`, `fulfilled`, `cancelled`; queues `manual`, `grants`, `passports`;
-  refund is superadmin only and cancels a linked passport order.
+- Orders: statuses `pending`, `fulfilled`, `cancelled`; queues `manual`, `grants`. Passport and
+  Hack Club ID orders (items with `separateQueue`, or category `passport` or `id`) are fulfilled in
+  Embassy only and never reach this API: not in any list, count, window, detail, action, user
+  detail or grant CSV. `POST /orders/:id/ship` and `/grant` keep Embassy's own rules: the grant
+  cap is the stamps spent, and queueing or unqueueing a grant writes `SHOP_ORDER_GRANT_QUEUED` or
+  `SHOP_ORDER_GRANT_UNQUEUED`; shipping writes `SHOP_ORDER_SHIPPED` and DMs the maker. The grant
+  CSV is exactly what Embassy's `buildGrantCsv` makes. The shop routes keep the line: setting
+  `separate_queue`, giving an item the `passport` or `id` category (any case), changing the
+  category of an item on the Embassy side, or a category rename that names or touches such items
+  is `403 forbidden`;
+  refund is superadmin only and cancels a linked passport order. Fulfilment (1.1): `fulfilled_by`
+  is the staff member Embassy stored in `fulfilledById`, `fulfilment_method` is `shipped` or `grant`,
+  `proof_url` is stored on the order, and `POST /grants/export` with `ids` exports only those
+  pending grant orders. Fulfilling, bulk or single, queues the same "order fulfilled" Slack DM the
+  old admin page did and writes `SHOP_ORDER_FULFILLED` to the audit log.
 - Shop items: `stock: null` is unlimited; `max_per_order` maps to `maxPerUser`; `cost_cents`,
   `grant_cents`, `sourcing_url`, `sourcing_notes`, `separate_queue` are Embassy extras on the
   item (returned under `extra`). Delete is superadmin only and refused while orders reference
@@ -36,6 +49,10 @@ In-house review of journal-only ships (Hackatime waived). Only declared when
 - `POST /journals/:submission_id/decision` `{ decision: "approve"|"changes"|"reject", approved_hours?, hours_reasoning?, technical_features?, deflation_reason?, note_to_maker?, teammate_hours?: {submission_id: hours}, valid_zine?: boolean }` -> `{ submission, unified_error: string|null }`. Approval awards stamps, DMs the maker and pushes to Unified; a second decision is `409 conflict`.
 
 ## passports
+
+Not declared and not forwarded by Thesis: passports, passport batches and Hack Club ID orders are
+run in Embassy's own admin only. The routes below are kept as a description of Embassy's tools,
+not as part of what Thesis may call.
 
 Passport orders are org-scoped: an admin sees only orgs they belong to; superadmin sees all.
 

@@ -2,15 +2,16 @@
 
 Programs send ships to Thesis and receive signed webhooks back. v1 is the Ari wire format and does
 not change: Embassy's `@hackclub/ari` 0.1.1 client and its webhook route keep working with only the
-base URL changed. v2 adds stage events, the full review on approval, a payload version, a per-ship
+base URL changed, except that its body-only ingest signature needs the program's legacy signing switch
+(see the table). v2 adds stage events, the full review on approval, a payload version, a per-ship
 sequence number and a full status read. Nothing in v1 is removed or repurposed.
 
 ## v1, frozen
 
 | Direction | Route / event | Notes |
 | --- | --- | --- |
-| program -> Thesis | `POST /api/ingest/:programId` | Ari ship payload. `x-ari-signature` = hex HMAC-SHA256 of the body (0.1.1 sends no timestamp) or of `ts.body` with `x-ari-timestamp` (300 s). Answers `{status: "accepted"\|"duplicate", id}`, `409 already_queued`, `422 invalid_payload` with `field`, `401 invalid_signature`, `404 unknown_program` |
-| program -> Thesis | `POST /api/ingest/:programId/withdraw` | `{external_id}` -> `{status: "withdrawn", id}` or `404 not_queued` |
+| program -> Thesis | `POST /api/ingest/:programId` | Ari ship payload. `x-ari-timestamp` (unix seconds) and `x-ari-signature` = hex HMAC-SHA256 of `ts.body`, within 300 s; each signature is accepted once (a replay is `401 invalid_signature`). A body-only signature (what `@hackclub/ari` 0.1.1 sends, no timestamp) is refused unless an admin turned on legacy signing for the program (`programs.ingest_legacy`, Settings). Answers `{status: "accepted"\|"duplicate", id}`, `409 already_queued`, `422 invalid_payload` with `field`, `401 invalid_signature`, `404 unknown_program` |
+| program -> Thesis | `POST /api/ingest/:programId/withdraw` | `{external_id}` -> `{status: "withdrawn", id}` or `404 not_queued`. Signed as ship ingest |
 | program -> Thesis | `GET /api/ingest/:programId/status?id=` or `?external_id=` | `Authorization: Bearer <ingest secret>` (the web relay forwards it to core as `x-ari-authorization`). Answers `{id, external_id, version, phase, decision}` |
 | Thesis -> program | webhook POST | headers `x-ari-timestamp`, `x-ari-delivery-id`, `x-ari-signature` = hex HMAC-SHA256 of `ts.deliveryId.body`. Events: `review.approved`, `review.changes`, `review.rejected`, `review.reverted`, `review.requeued`, `review.fraud`, `ship.updated` |
 
@@ -22,6 +23,11 @@ Constraints the 0.1.1 client puts on us, which v2 respects:
 - Webhook event names outside the seven v1 names reach the handler as
   `{event: "unknown", event_name, payload}`, so new names are safe; extra keys on v1 events pass
   through untouched.
+
+A program that exposes the admin API should put its own project id in the ship's
+`meta.project_id` (string). Thesis uses it to read `GET /projects/:id` from the admin API, for
+example the `revert_shortfall` warning before a reviewer reverts an approval. Without it Thesis
+shows no such warning.
 
 Stage to v1 phase mapping (status and `ship_phase` below): `processing` while evidence is
 gathered; T1 queue -> `review`; fraud (Robert) -> `fraud_review`; T2 -> `under_review`; T3 ->
@@ -154,11 +160,12 @@ challenge (TTY), never more than `approved_seconds`; absent when the program has
   "permanent": boolean, "reviewer": {...}, "decided_at": "...",
   "verdict": "clean" | "fixed" | "returned",
   "spot_checks": [ { "criterion": 1, "result": "pass" | "fail" | "na", "note": "" } ],
-  "rules": [ ...as t2... ], "internal_note": "" }
+  "rules": [ ...as t2... ], "note_to_maker": "", "internal_note": "" }
 ```
 
 `stages` on v1-named events is the list of stage blocks in the order they happened for the
-current ship version (a returned stage appears again when redone).
+current ship version (a returned stage appears again when redone). `note_to_maker` on a `t3` block is optional (older
+receivers never saw it) and set when T3 rejects; it is the note the final `review.rejected` carries.
 
 ## Full status (v2)
 
@@ -204,6 +211,8 @@ UTF-8, `\n` separated), each line valid against `schemas/review-import-v1.schema
   a Slack id. Maker personal data stays out of `ship` (no `maker` block).
 - `status.permanent: true` marks the project permanently rejected in Thesis, as a live
   permanent rejection does.
+
+Thesis builds both routes (thesis-stages owns them); programs only send.
 
 Two ways in, same body, same answer:
 

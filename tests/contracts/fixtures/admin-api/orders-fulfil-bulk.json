@@ -1,0 +1,13 @@
+{
+	"schema": "admin-api-v1#/$defs/orderBulkFulfil",
+	"description": "bulk fulfil; an order that was already handled is skipped, never an error",
+	"request": {
+		"method": "POST",
+		"path": "/api/thesis/v1/orders/fulfil",
+		"body": { "ids": ["301", "302"], "note": "posted together" }
+	},
+	"body": {
+		"fulfilled": ["301"],
+		"skipped": [{ "id": "302", "reason": "Not pending." }]
+	}
+}
