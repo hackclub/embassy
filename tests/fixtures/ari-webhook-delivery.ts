@@ -789,6 +789,118 @@ await check("a teammate ari sent no hours for is held, not paid the maker's hour
   assert.deepEqual(submissionActions(), ["SUBMISSION_ACCEPTED", "SUBMISSION_APPROVAL_WITHOUT_HOURS"]);
 });
 
+await check("a thesis team approval pays a teammate from approved_seconds", async () => {
+  seed();
+  seedTeammate();
+  await approved("team-seconds", { approved_seconds: 7200 }, "s1", [
+    { ...mateEntry, approved_seconds: 10800 },
+  ]);
+
+  const [lead, mate] = submissions;
+  assert.equal(lead!.ariApprovedHours, 2);
+  assert.equal(mate!.ariApprovedHours, 3);
+  assert.equal(mate!.creditsAwarded, 30);
+  assert.deepEqual(ledger.map((row) => row.amount), [20, 30]);
+  assert.deepEqual(submissionActions(), ["SUBMISSION_ACCEPTED", "SUBMISSION_ACCEPTED"]);
+});
+
+await check("a team approval with a valid zine pays every member times eleven", async () => {
+  seed();
+  seedTeammate();
+  await approved(
+    "team-zine",
+    {
+      approved_seconds: 7200,
+      fields: [{ key: "valid_zine", label: "Valid zine", type: "checkbox", value: true }],
+    },
+    "s1",
+    [{ ...mateEntry, approved_seconds: 10800 }],
+  );
+
+  const [lead, mate] = submissions;
+  assert.equal(lead!.creditsAwarded, 22);
+  assert.equal(mate!.creditsAwarded, 33);
+  assert.equal(mate!.zineBonus, true);
+  assert.deepEqual(ledger.map((row) => row.amount), [22, 33]);
+});
+
+await check("replaying a team approval, or sending a second one, never pays anyone twice", async () => {
+  seed();
+  seedTeammate();
+  const collaborators = [{ ...mateEntry, approved_seconds: 10800 }];
+  await approved("team-replay", { approved_seconds: 7200 }, "s1", collaborators);
+  const replay = await approved("team-replay", { approved_seconds: 7200 }, "s1", collaborators);
+  assert.equal(replay.status, 204);
+  await approved("team-replay-again", { approved_seconds: 7200 }, "s1", collaborators);
+
+  assert.deepEqual(ledger.map((row) => row.amount), [20, 30]);
+  assert.equal(balance, 50);
+  assert.deepEqual(submissions.map((row) => row.creditsAwarded), [20, 30]);
+  assert.ok(balance >= 0);
+});
+
+await check("a revert takes back every teammate's credit as well as the lead's", async () => {
+  seed({ status: "ACCEPTED", creditsAwarded: 20, ariSubmissionId: ARI_ID });
+  seedTeammate({ status: "ACCEPTED", creditsAwarded: 30 });
+  balance = 50;
+
+  const response = await sendReset("team-revert", "review.reverted");
+  assert.equal(response.status, 204);
+  const [lead, mate] = submissions;
+  assert.equal(lead!.creditsAwarded, null);
+  assert.equal(mate!.creditsAwarded, null);
+  assert.equal(mate!.status, "REJECTED");
+  assert.equal(balance, 0);
+  assert.deepEqual(ledger.map((row) => row.amount).sort((a, b) => a - b), [-30, -20]);
+  await sendReset("team-revert-again", "review.reverted");
+  assert.equal(balance, 0);
+  assert.ok(balance >= 0);
+});
+
+await check("a collaborator entry without hours holds the teammate, never pays the lead's hours", async () => {
+  seed();
+  seedTeammate();
+  await approved("team-entry-no-hours", { approved_seconds: 7200 }, "s1", [mateEntry]);
+
+  const [lead, mate] = submissions;
+  assert.equal(lead!.status, "ACCEPTED");
+  assert.equal(mate!.status, "SUBMITTED");
+  assert.equal(mate!.creditsAwarded, null);
+  assert.deepEqual(ledger.map((row) => row.userId), [MAKER.id]);
+  assert.deepEqual(submissionActions(), ["SUBMISSION_ACCEPTED", "SUBMISSION_APPROVAL_WITHOUT_HOURS"]);
+});
+
+await check("an explicit zero for a teammate settles at zero credit with no missing-hours audit", async () => {
+  seed();
+  seedTeammate();
+  await approved("team-zero", { approved_seconds: 7200 }, "s1", [
+    { ...mateEntry, approved_seconds: 0 }
+  ]);
+
+  const [lead, mate] = submissions;
+  assert.equal(lead!.creditsAwarded, 20);
+  assert.equal(mate!.status, "ACCEPTED");
+  assert.equal(mate!.creditsAwarded, 0);
+  assert.deepEqual(ledger.map((row) => row.amount), [20]);
+  assert.deepEqual(submissionActions(), ["SUBMISSION_ACCEPTED", "SUBMISSION_ACCEPTED"]);
+  assert.ok(!submissionActions().includes("SUBMISSION_APPROVAL_WITHOUT_HOURS"));
+});
+
+await check("a null seconds figure for a teammate is held like no figure at all", async () => {
+  seed();
+  seedTeammate();
+  await approved("team-null", { approved_seconds: 7200 }, "s1", [
+    { ...mateEntry, approved_seconds: null }
+  ]);
+
+  const [lead, mate] = submissions;
+  assert.equal(lead!.status, "ACCEPTED");
+  assert.equal(mate!.status, "SUBMITTED");
+  assert.equal(mate!.creditsAwarded, null);
+  assert.deepEqual(ledger.map((row) => row.userId), [MAKER.id]);
+  assert.deepEqual(submissionActions(), ["SUBMISSION_ACCEPTED", "SUBMISSION_APPROVAL_WITHOUT_HOURS"]);
+});
+
 await check("changes requested on a team ship reopen every teammate", async () => {
   seed();
   seedTeammate();

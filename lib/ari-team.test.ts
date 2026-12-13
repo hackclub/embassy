@@ -1,7 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import type { AriCollaborator, AriReview } from "@hackclub/ari";
+import type { AriReview } from "@hackclub/ari";
 import { approvedHoursFrom } from "@/lib/ari-review-fields";
-import { findCollaborator, teammateReview } from "@/lib/ari-team";
+import {
+  findCollaborator,
+  teammateReview,
+  type AriCollaborator,
+} from "@/lib/ari-team";
 
 function collaborator(
   overrides: Partial<AriCollaborator> = {},
@@ -70,6 +74,40 @@ describe("teammateReview", () => {
     );
     expect(approvedHoursFrom(review)).toBe(4);
     expect(review.justification?.technical_features).toBe("A rover");
+  });
+
+  it("pays a teammate from approved_seconds and prefers it over minutes", () => {
+    const review = teammateReview(
+      makerReview,
+      collaborator({ approved_seconds: 5400, approved_minutes: 600 }),
+    );
+    expect(approvedHoursFrom(review)).toBe(1.5);
+  });
+
+  it("ignores a nonsense seconds figure and carries no hours", () => {
+    const review = teammateReview(
+      { ...makerReview, approved_seconds: 32400 } as AriReview,
+      collaborator({ approved_seconds: -5 }),
+    );
+    expect(approvedHoursFrom(review)).toBeUndefined();
+  });
+
+  it("treats a null or absent seconds figure as no hours", () => {
+    const leadHours = { ...makerReview, approved_seconds: 32400 } as AriReview;
+    expect(
+      approvedHoursFrom(
+        teammateReview(leadHours, collaborator({ approved_seconds: null as never })),
+      ),
+    ).toBeUndefined();
+    expect(approvedHoursFrom(teammateReview(leadHours, collaborator()))).toBeUndefined();
+  });
+
+  it("keeps an explicit zero seconds figure as a decision, distinct from none", () => {
+    const review = teammateReview(
+      { ...makerReview, approved_seconds: 32400 } as AriReview,
+      collaborator({ approved_seconds: 0 }),
+    );
+    expect(approvedHoursFrom(review)).toBe(0);
   });
 
   it("carries no hours when ari sent no entry for the teammate", () => {

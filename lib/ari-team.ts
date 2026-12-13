@@ -1,4 +1,21 @@
-import type { AriCollaborator, AriReview } from "@hackclub/ari";
+import type { AriCollaborator as AriCollaboratorBase, AriReview } from "@hackclub/ari";
+
+type SecondsBreakdown = {
+  hackatime?: number;
+  journals?: number;
+  lapse?: number;
+  program?: number;
+};
+
+// thesis sends whole seconds alongside (or instead of) ari's hours and minutes
+export type AriCollaborator = AriCollaboratorBase & {
+  approved_seconds?: number;
+  seconds_breakdown?: SecondsBreakdown;
+};
+
+function validSeconds(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
 
 export type TeammateIdentity = {
   email: string | null;
@@ -55,5 +72,11 @@ export function teammateReview(
     ...(collaborator.minutes_breakdown
       ? { minutes_breakdown: collaborator.minutes_breakdown }
       : {}),
-  };
+    ...(validSeconds(collaborator.approved_seconds)
+      ? { approved_seconds: collaborator.approved_seconds }
+      : {}),
+    ...(collaborator.seconds_breakdown
+      ? { seconds_breakdown: collaborator.seconds_breakdown }
+      : {}),
+  } as AriReview;
 }
