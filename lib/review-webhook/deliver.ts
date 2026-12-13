@@ -134,9 +134,8 @@ async function handleEvent(
         });
       }
       if (
-        sequence !== null &&
-        submission.reviewSequence !== null &&
-        sequence <= submission.reviewSequence
+        typeof submission.reviewSequence === "number" &&
+        (sequence === null || sequence <= submission.reviewSequence)
       ) {
         notApplied(
           false,
