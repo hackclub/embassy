@@ -283,6 +283,8 @@
 						"count": { "type": "integer", "minimum": 0 },
 						"oldest_at": { "$ref": "#/$defs/optionalTime" },
 						"past_target": { "type": "integer", "minimum": 0 },
+						"units": { "type": "integer", "minimum": 0 },
+						"cost": { "$ref": "#/$defs/currencyAmount" },
 						"buckets": { "type": "array", "items": { "type": "object", "required": ["key", "min_days", "max_days", "count"], "properties": { "key": { "enum": ["0_3", "3_7", "7_14", "14_30", "30_plus"] }, "min_days": { "type": "integer", "minimum": 0 }, "max_days": { "type": ["integer", "null"] }, "count": { "type": "integer", "minimum": 0 } }, "additionalProperties": false } }
 					},
 					"additionalProperties": false

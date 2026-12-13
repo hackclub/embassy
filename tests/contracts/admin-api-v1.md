@@ -234,6 +234,9 @@ what it gets.
     "fulfillers": [ { "user": { "id": "...", "slack_id": "U...", "display_name": "ada", "avatar_url": null }, "fulfilled": 12 } ]
   }
   ```
+  `open` may also carry `units` (items across the pending orders, quantities summed) and `cost`
+  (a currency amount: what the pending orders cost the makers, in the program's own currency);
+  Thesis shows them as "Prizes to post" and the amount committed, and hides a card it is not sent.
   `open` counts pending orders now, by age since `created_at`, in the fixed buckets `0_3`,
   `3_7`, `7_14`, `14_30`, `30_plus` (`min_days` inclusive, `max_days` exclusive, `null` for the
   last); `past_target` is pending orders older than `target_days`. `fulfilled` covers orders
@@ -255,6 +258,16 @@ what it gets.
   recipient's name, phone and shipping address. It is never part of a list, the program logs every
   read, and Thesis forwards each read to the program and never caches it (its admin read cache
   skips every `fulfilment` action), so each "Show address" in Thesis is one audited read.
+- `POST /grants/export` is the same CSV for every program: header `email,amount_cents,purpose,
+  instructions,one_time_use,pre_authorization_required,invite_message,merchant_lock,category_lock,
+  keyword_lock,banned_merchants,banned_categories`, rows joined by `\r\n` with no trailing line end,
+  one row per maker email and purpose (amounts summed), a purpose being the item name without a
+  leading dollar amount or a trailing bracket, at most 30 characters, cells starting with `=`, `+`,
+  `-` or `@` prefixed with `'`. A row without a valid email or a positive amount refuses the whole
+  export with `409 conflict` that names the order ids but never the email. TTY (1.1) declares it
+  too: its grant orders are pending orders for prizes that are not physical, the amount is the
+  order's `value_cents`, and the admin's own orders are left out; reading the makers' emails counts
+  against TTY's hourly personal-data limit (one read per maker) and is logged as `identity.read`.
 - An order a program keeps for its own tools (Embassy: passports and Hack Club ID cards) is not an
   order of this API: it is never listed, counted in `/orders/window`, readable, actionable or put
   in a grant CSV, and answers `404` like an order that does not exist. A queue for it is not

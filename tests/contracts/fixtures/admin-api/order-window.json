@@ -14,6 +14,8 @@
 			"count": 9,
 			"oldest_at": "2026-11-20T09:00:00Z",
 			"past_target": 3,
+			"units": 11,
+			"cost": { "amount": "460", "unit": "stamps" },
 			"buckets": [
 				{ "key": "0_3", "min_days": 0, "max_days": 3, "count": 4 },
 				{ "key": "3_7", "min_days": 3, "max_days": 7, "count": 1 },
