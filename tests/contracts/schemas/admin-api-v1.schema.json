@@ -250,6 +250,25 @@
 			},
 			"additionalProperties": false
 		},
+		"orderShip": {
+			"type": "object",
+			"required": ["order"],
+			"properties": {
+				"order": { "$ref": "#/$defs/orderSummary" },
+				"over_internal_cost": { "type": "boolean" }
+			},
+			"additionalProperties": false
+		},
+		"orderFulfilment": {
+			"type": "object",
+			"required": ["order_id", "fulfilment_note", "recipient"],
+			"properties": {
+				"order_id": { "type": "string" },
+				"fulfilment_note": { "type": ["string", "null"] },
+				"recipient": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/pii" }] }
+			},
+			"additionalProperties": false
+		},
 		"orderWindow": {
 			"type": "object",
 			"required": ["generated_at", "weeks", "target_days", "open", "fulfilled", "series", "fulfillers"],

@@ -1,0 +1,28 @@
+{
+	"schema": "admin-api-v1#/$defs/orderFulfilment",
+	"description": "the shipping address for one order, read on demand by a superadmin with pii; the program audits every read and Thesis never caches it. the person and address are synthetic",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/orders/cm0order0001/fulfilment",
+		"headers": { "x-thesis-role": "superadmin", "x-thesis-pii": "1" }
+	},
+	"body": {
+		"order_id": "cm0order0001",
+		"fulfilment_note": "leave with the front desk",
+		"recipient": {
+			"name": "Ada Example",
+			"preferred_name": "Ada",
+			"email": "ada@example.com",
+			"phone": "+1 555 0100",
+			"age_years": 16,
+			"address": {
+				"line1": "15 Example Street",
+				"line2": null,
+				"city": "Springfield",
+				"state": "VT",
+				"postal_code": "05156",
+				"country": "US"
+			}
+		}
+	}
+}

@@ -138,8 +138,7 @@
 				],
 				"queues": [
 					"manual",
-					"grants",
-					"passports"
+					"grants"
 				]
 			},
 			{
@@ -167,21 +166,6 @@
 					"list",
 					"get",
 					"decide"
-				]
-			},
-			{
-				"key": "passports",
-				"actions": [
-					"list",
-					"get",
-					"update",
-					"state",
-					"shipments",
-					"create",
-					"batches"
-				],
-				"superadmin": [
-					"create"
 				]
 			},
 			{

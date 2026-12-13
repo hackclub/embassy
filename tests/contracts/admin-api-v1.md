@@ -208,7 +208,7 @@ Review decisions happen in Thesis review; these are the moderation actions aroun
 - `POST /orders/:id/ship` `{actual_cost_cents, note?}` (Embassy: fulfil as shipped, recording the real cost).
 - `POST /orders/:id/grant` `{grant_cents, reason}` / `DELETE /orders/:id/grant` (Embassy: move to or from the HCB card-grant queue).
 - `POST /orders/fulfil` `{ids: [..], note?}` bulk fulfil, answers `{fulfilled: [ids], skipped: [ {id, reason} ]}`.
-- `GET /orders?queue=manual|grants|passports` (Embassy queues; listed in capabilities as `modules[].queues`).
+- `GET /orders?queue=manual|grants` (Embassy queues; listed in capabilities as `modules[].queues`). Contract 1.1 drops the `passports` queue: those orders stay in Embassy (see Fulfilment below).
 - `POST /grants/export` `{mark_fulfilled: boolean, ids?: [..]}` (superadmin, `pii=1`) -> `{csv: "...", orders: [ids]}` (HCB card-grant CSV; a person uploads it to HCB). Without `ids` every pending grant order is exported; with `ids` (1 to 100) only those, and an id that is not a pending grant order is left out of the CSV and of `orders`.
 
 #### Fulfilment (contract 1.1, additive)
@@ -247,6 +247,18 @@ what it gets.
 - `POST /orders/fulfil` (bulk) is idempotent per order: an order that is no longer pending lands in
   `skipped` with a reason, never an error, so a retried bulk call changes nothing twice. Programs
   run the same side effects as the single fulfil (audit entry, maker DM).
+- `POST /orders/:id/ship` also takes `proof_url` (a tracking link, same rules as above) and may
+  answer `over_internal_cost: true|false` beside `{order}` (`orderShip`): the cost entered is above
+  what the program expected for the buyer's region. It is a warning; the order is shipped either
+  way. Shipping runs the same side effects as fulfilling (audit entry, maker DM).
+- `GET /orders/:id/fulfilment` answers `orderFulfilment` (fixture `order-fulfilment.json`): the
+  recipient's name, phone and shipping address. It is never part of a list, the program logs every
+  read, and Thesis forwards each read to the program and never caches it (its admin read cache
+  skips every `fulfilment` action), so each "Show address" in Thesis is one audited read.
+- An order a program keeps for its own tools (Embassy: passports and Hack Club ID cards) is not an
+  order of this API: it is never listed, counted in `/orders/window`, readable, actionable or put
+  in a grant CSV, and answers `404` like an order that does not exist. A queue for it is not
+  declared and `?queue=` with its name is `400 invalid`.
 
 ### budget
 
