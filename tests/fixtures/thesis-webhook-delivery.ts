@@ -1,3 +1,4 @@
+// one long file on purpose: every case shares the same in-memory prisma double
 import { mock } from "bun:test";
 import assert from "node:assert/strict";
 
@@ -438,6 +439,54 @@ await check("a permanent rejection blocks the project and tells the maker", asyn
   assert.match(String(project.permanentlyRejectedReason), /fork of another synth/);
   assert.deepEqual(notified, [EXTERNAL_ID]);
   assert.equal(audits.find((entry) => entry.action === "SUBMISSION_REJECTED")!.afterValue.permanent, true);
+});
+
+await check("a revert keeps the reviewer note for the maker", async () => {
+  const row = seed({ status: "ACCEPTED", creditsAwarded: 3, ariPhase: "reviewed" });
+  const body: Row = { ...fixture("v2-review-changes-t2"), event: "review.reverted", decision: null };
+  (body.review as Row).note_to_maker = "the approved hours did not hold up, please recount";
+  const response = await post("reverted-note", body);
+  assert.equal(response.status, 204);
+  assert.equal(row.status, "REJECTED");
+  assert.equal(row.creditsAwarded, null);
+  assert.equal(row.ariDecision, "changes");
+  assert.equal(row.reviewReason, "the approved hours did not hold up, please recount");
+});
+
+await check("a revert without a reviewer note falls back to the stock reason", async () => {
+  const row = seed({ status: "ACCEPTED", creditsAwarded: 3, ariPhase: "reviewed" });
+  const body: Row = { ...fixture("v2-review-changes-t2"), event: "review.reverted", decision: null };
+  (body.review as Row).note_to_maker = "   ";
+  await post("reverted-bare", body);
+  assert.match(String(row.reviewReason), /approval was taken back/);
+});
+
+await check("an older rejection arriving late changes nothing and is acknowledged", async () => {
+  const row = seed();
+  await post("approve-1", fixture("v2-review-approved"));
+  const stale = await post("permanent-late", fixture("v2-review-rejected-permanent"));
+  assert.equal(stale.status, 204);
+  assert.equal(row.status, "ACCEPTED");
+  assert.equal(row.reviewSequence, 7);
+  assert.equal(projects.get("p1")!.permanentlyRejectedAt, null);
+});
+
+await check("a resent permanent rejection is acknowledged and applied once", async () => {
+  const row = seed();
+  await post("permanent", fixture("v2-review-rejected-permanent"));
+  const resend = await post("permanent", fixture("v2-review-rejected-permanent"));
+  assert.equal(resend.status, 204);
+  assert.equal(row.reviewSequence, 3);
+  assert.deepEqual(notified, [EXTERNAL_ID]);
+  assert.equal(audits.filter((entry) => entry.action === "SUBMISSION_REJECTED").length, 1);
+});
+
+await check("a rejection marked not permanent leaves the project open", async () => {
+  seed();
+  const body = fixture("v2-review-rejected-permanent");
+  ((body as Row).rejection as Row).permanent = false;
+  await post("not-permanent", body);
+  assert.equal(projects.get("p1")!.permanentlyRejectedAt, null);
 });
 
 await check("fraud verdicts are recorded without moving money", async () => {

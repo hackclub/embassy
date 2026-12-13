@@ -228,6 +228,30 @@ test("a journals 422 is not retried a second time without journals", async () =>
   expect(result.ok).toBe(true);
 });
 
+test("a journal.md snapshot never pushes the ship past the 200 journal limit", async () => {
+  const snapshot = {
+    journalHours: 3,
+    journalUrl: "https://example.test/journal.md",
+    journalMarkdown: "# notes\n\nbuilt the thing",
+    journalFetchedAt: new Date("2026-09-15T00:00:00Z"),
+  };
+  Object.assign(row, snapshot);
+  try {
+    row.project.journalEntries = Array.from({ length: 250 }, (_, i) =>
+      journal({
+        id: `j${i}`,
+        entryDate: new Date(Date.UTC(2026, 0, 1) + i * 86_400_000),
+      }),
+    );
+    expect((await sendSubmissionToReview("s1")).ok).toBe(true);
+    const journals = sent[0]?.journals as Array<{ text: string }>;
+    expect(journals).toHaveLength(200);
+    expect(journals.some((entry) => entry.text.includes("journal.md"))).toBe(true);
+  } finally {
+    for (const key of Object.keys(snapshot)) delete (row as Record<string, unknown>)[key];
+  }
+});
+
 test("the payload carries no journal entry from another maker or project", async () => {
   row.project.journalEntries = [
     journal({ id: "a", projectId: "proj-1", userId: "maker" }),

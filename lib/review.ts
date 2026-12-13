@@ -182,12 +182,14 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
   );
   if (!team.ok) return fail(team.error);
 
-  const journalResult = buildAriJournals(project.journalEntries ?? [], {
-    projectId: submission.projectId ?? "",
-    userId: submission.userId,
-  });
-  const journalNote = skippedSummary(journalResult);
   const snapshotEntry = journalSnapshotEntry(submission);
+  // the snapshot is appended after the cap, so it needs its own slot
+  const journalResult = buildAriJournals(
+    project.journalEntries ?? [],
+    { projectId: submission.projectId ?? "", userId: submission.userId },
+    snapshotEntry ? 1 : 0,
+  );
+  const journalNote = skippedSummary(journalResult);
   const ownerEmail = user.email;
   // ari rejects journals on a team ship unless each names its author; all are the owner's
   const journals = (

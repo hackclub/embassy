@@ -78,7 +78,9 @@ function emptySkipped(): Record<AriJournalSkipReason, number> {
 export function buildAriJournals(
   entries: readonly AriJournalSource[] | null | undefined,
   scope: AriJournalScope,
+  reservedSlots = 0,
 ): AriJournalsResult {
+  const limit = Math.max(0, ARI_JOURNAL_LIMIT - reservedSlots);
   const skipped = emptySkipped();
   if (!entries || entries.length === 0) {
     return { journals: [], skipped, considered: 0 };
@@ -96,7 +98,7 @@ export function buildAriJournals(
 
   const kept: AriJournalInput[] = [];
   for (const entry of mostRecent(candidates)) {
-    if (kept.length >= ARI_JOURNAL_LIMIT) {
+    if (kept.length >= limit) {
       skipped.over_limit += 1;
       continue;
     }

@@ -125,6 +125,11 @@ export async function applyEvent(
     case "review.requeued": {
       const reset = resetPhase(event.event);
       const reopened = event.event === "review.requeued";
+      const reviewerNote = reviewFor(
+        event.review,
+        event.collaborators,
+        teammate,
+      ).note_to_maker?.trim();
       let quarantineReason: string | null = null;
       try {
         await assertSubmissionCanBeAwarded(tx, submission);
@@ -140,7 +145,11 @@ export async function applyEvent(
           status: quarantineReason || !reopened ? "REJECTED" : "SUBMITTED",
           reviewedById: null,
           reviewedAt: quarantineReason || !reopened ? new Date() : null,
-          reviewReason: quarantineReason ?? (reopened ? null : revertedReason),
+          reviewReason:
+            (
+              quarantineReason ??
+              (reopened ? null : reviewerNote || revertedReason)
+            )?.slice(0, 2000) ?? null,
           creditsAwarded: null,
           ariPhase: reset.phase,
           ariDecision: reopened ? null : "changes",

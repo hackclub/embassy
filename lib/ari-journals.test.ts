@@ -161,6 +161,12 @@ describe("the 200 cap", () => {
     expect(skipped.over_limit).toBe(50);
   });
 
+  test("a reserved slot leaves room for an entry appended afterwards", () => {
+    const { journals, skipped } = buildAriJournals(many(250), SCOPE, 1);
+    expect(journals).toHaveLength(ARI_JOURNAL_LIMIT - 1);
+    expect(skipped.over_limit).toBe(51);
+  });
+
   test("exactly 200 is not trimmed", () => {
     const { journals, skipped } = buildAriJournals(many(200), SCOPE);
     expect(journals).toHaveLength(200);
