@@ -90,6 +90,7 @@ Object.assign(db, {
   },
   shopOrder: {
     findUnique: record("shopOrder.findUnique", () => state.order),
+    findFirst: record("shopOrder.findFirst", () => state.order),
     findMany: record("shopOrder.findMany", () =>
       state.order ? [state.order] : [],
     ),

@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { orderValueCents } from "@/lib/budget";
+import { prisma } from "@/lib/prisma";
 import { orderQueue } from "@/lib/shop-queue";
 import { stampAmount } from "../../currency";
 import { personSelect, serializePeople, type Person } from "../../person";
@@ -34,6 +35,26 @@ export function orderSelect(pii: boolean) {
     // staff are never sent with personal data, whoever asks
     fulfilledBy: { select: personSelect(false) },
   } satisfies Prisma.ShopOrderSelect;
+}
+
+// passports and Hack Club ID orders are fulfilled in Embassy only; Thesis never sees them
+export const embassyOnlyCategories = ["passport", "id"];
+
+export const shopOrderWhere = {
+  item: {
+    separateQueue: false,
+    OR: [{ category: null }, { category: { notIn: embassyOnlyCategories } }],
+  },
+} satisfies Prisma.ShopOrderWhereInput;
+
+export async function findShopOrder<Select extends Prisma.ShopOrderSelect>(
+  id: string,
+  select: Select,
+) {
+  return prisma.shopOrder.findFirst({
+    where: { id, ...shopOrderWhere },
+    select,
+  });
 }
 
 export type OrderRow = Prisma.ShopOrderGetPayload<{

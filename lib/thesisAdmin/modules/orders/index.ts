@@ -19,6 +19,6 @@ export const ordersModule = defineModule({
     "proof",
   ],
   superadminActions: ["refund", "grants_export", "fulfilment"],
-  queues: ["manual", "grants", "passports"],
+  queues: ["manual", "grants"],
   routes: [...readRoutes, ...actionRoutes],
 });

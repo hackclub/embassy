@@ -5,6 +5,7 @@ import {
 } from "@/lib/journalReview";
 import { prisma } from "@/lib/prisma";
 import { PENDING_UNIFIED_WHERE } from "@/lib/unified";
+import { shopOrderWhere } from "../orders/serialize";
 
 const dayMs = 86_400_000;
 
@@ -111,7 +112,9 @@ export async function loadQueues() {
   const journals = isJournalReviewEnabled();
   const [orders, passports, flagged, unified, journalsToReview] =
     await Promise.all([
-      prisma.shopOrder.count({ where: { status: "PENDING" } }),
+      prisma.shopOrder.count({
+        where: { status: "PENDING", ...shopOrderWhere },
+      }),
       prisma.passportOrder.count({
         where: { currentState: "AWAITING_RECIPIENT_DETAILS" },
       }),

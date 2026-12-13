@@ -10,6 +10,7 @@ import {
 import { auditSelect, serializeActivity } from "../activity/serialize";
 import { scrubText } from "../activity/scrub";
 import { peopleById } from "../shared/people";
+import { shopOrderWhere } from "../orders/serialize";
 import { balanceSummary, revertShortfall } from "./balance";
 import {
   serializeUserHeader,
@@ -104,7 +105,7 @@ const orderStatus = {
 async function loadOrders(userId: string, owner: unknown) {
   const [orders, withNote] = await Promise.all([
     prisma.shopOrder.findMany({
-      where: { userId },
+      where: { userId, ...shopOrderWhere },
       orderBy: { createdAt: "desc" },
       take: listLimit,
       select: {

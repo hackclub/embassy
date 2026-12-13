@@ -7,7 +7,13 @@ import { buildPage, pageFields, pageWindow } from "../../pagination";
 import { personSelect, serializePeople, serializePerson } from "../../person";
 import { ok } from "../../types";
 import { fields, optional } from "../../validation";
-import { orderSelect, queueWhere, serializeOrders } from "./serialize";
+import {
+  findShopOrder,
+  orderSelect,
+  queueWhere,
+  serializeOrders,
+  shopOrderWhere,
+} from "./serialize";
 import { buildWindow, windowStart } from "./window";
 
 const maxFulfillers = 20;
@@ -16,20 +22,25 @@ async function loadWindow(now: Date, weeks: number, targetDays: number) {
   const start = windowStart(now, weeks);
   const [open, placed, fulfilled, byStaff] = await Promise.all([
     prisma.shopOrder.findMany({
-      where: { status: "PENDING" },
+      where: { status: "PENDING", ...shopOrderWhere },
       select: { createdAt: true },
     }),
     prisma.shopOrder.findMany({
-      where: { createdAt: { gte: start } },
+      where: { createdAt: { gte: start }, ...shopOrderWhere },
       select: { createdAt: true },
     }),
     prisma.shopOrder.findMany({
-      where: { status: "FULFILLED", fulfilledAt: { gte: start } },
+      where: {
+        status: "FULFILLED",
+        fulfilledAt: { gte: start },
+        ...shopOrderWhere,
+      },
       select: { createdAt: true, fulfilledAt: true },
     }),
     prisma.shopOrder.groupBy({
       by: ["fulfilledById"],
       where: {
+        ...shopOrderWhere,
         status: "FULFILLED",
         fulfilledAt: { gte: start },
         fulfilledById: { not: null },
@@ -78,10 +89,7 @@ const statusValues = {
 } as const;
 
 export async function loadOrderSummary(id: string, pii: boolean) {
-  const row = await prisma.shopOrder.findUnique({
-    where: { id },
-    select: orderSelect(pii),
-  });
+  const row = await findShopOrder(id, orderSelect(pii));
   if (!row) throw notFound("That order no longer exists.");
   const [order] = await serializeOrders([row], pii);
   return order;
@@ -110,7 +118,7 @@ export const readRoutes = [
       status: optional(
         fields.oneOf(["pending", "fulfilled", "cancelled"] as const),
       ),
-      queue: optional(fields.oneOf(["manual", "grants", "passports"] as const)),
+      queue: optional(fields.oneOf(["manual", "grants"] as const)),
       q: optional(fields.string({ max: 100 })),
       item: optional(fields.string({ max: 64 })),
       category: optional(fields.string({ max: 100 })),
@@ -145,6 +153,7 @@ export const readRoutes = [
         : [];
       const where: Prisma.ShopOrderWhereInput = {
         AND: [
+          shopOrderWhere,
           query.status ? { status: statusValues[query.status] } : {},
           query.queue ? queueWhere(query.queue) : {},
           query.item ? { itemId: query.item } : {},
@@ -183,18 +192,15 @@ export const readRoutes = [
     action: "get",
     handler: async ({ params, claims }) => {
       const id = params.id as string;
-      const row = await prisma.shopOrder.findUnique({
-        where: { id },
-        select: {
-          ...orderSelect(claims.pii),
-          cancelledAt: true,
-          fulfilledAt: true,
-          user: {
-            select: {
-              ...personSelect(claims.pii),
-              creditsBalance: true,
-              id: true,
-            },
+      const row = await findShopOrder(id, {
+        ...orderSelect(claims.pii),
+        cancelledAt: true,
+        fulfilledAt: true,
+        user: {
+          select: {
+            ...personSelect(claims.pii),
+            creditsBalance: true,
+            id: true,
           },
         },
       });
@@ -202,7 +208,7 @@ export const readRoutes = [
       const [order] = await serializeOrders([row], claims.pii);
       const person = await serializePerson(row.user, { pii: claims.pii });
       const others = await prisma.shopOrder.findMany({
-        where: { userId: row.user.id, id: { not: id } },
+        where: { userId: row.user.id, id: { not: id }, ...shopOrderWhere },
         select: orderSelect(false),
         orderBy: { createdAt: "desc" },
         take: 10,
