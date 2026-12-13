@@ -915,3 +915,23 @@ export async function readProjectDaySeconds(
   if (!read.ok || read.rows === null) return { kind: "unavailable" };
   return { kind: "ok", seconds: sumClaimedSeconds(read.rows, [projectName]) };
 }
+
+export type HackatimeWindowRead =
+  | { kind: "ok"; rows: HackatimeProjectRow[] }
+  | { kind: "expired" }
+  | { kind: "unavailable" };
+
+// one totals read for the whole window; the rows carry every project, so callers pick theirs
+export async function readWindowProjectRows(
+  token: string,
+  start: string,
+  end: string,
+): Promise<HackatimeWindowRead> {
+  const read = await fetchProjectRows(token, {
+    start_date: start,
+    end_date: `${end}T23:59:59Z`,
+  });
+  if (read.status === 401 || read.status === 403) return { kind: "expired" };
+  if (!read.ok || read.rows === null) return { kind: "unavailable" };
+  return { kind: "ok", rows: read.rows };
+}

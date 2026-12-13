@@ -1,14 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { getLinkedAccount, readProjectDaySeconds } from "@/lib/hackatime";
-import { dayKeyUTC } from "@/lib/daily-streak";
+import { getLinkedAccount, readWindowProjectRows, sumClaimedSeconds } from "@/lib/hackatime";
 
 export const thesisHackatimeMaxBodyBytes = 16 * 1024;
 
 const signatureWindowSeconds = 300;
 const maxProjects = 20;
 const maxWindowDays = 400;
-const dayReadConcurrency = 8;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 
 const seenSignatures = new Map<string, number>();
@@ -104,17 +102,6 @@ export function parseThesisHackatimeRequest(payload: unknown): ThesisHackatimeRe
   return { maker: { hackatimeId, slackId, email }, projects, start, end };
 }
 
-function daysBetween(start: string, end: string): string[] {
-  const cursor = new Date(`${start}T00:00:00.000Z`);
-  const last = new Date(`${end}T00:00:00.000Z`);
-  const days: string[] = [];
-  while (cursor <= last) {
-    days.push(dayKeyUTC(cursor));
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return days;
-}
-
 async function findMakerId(maker: ThesisHackatimeRequest["maker"]): Promise<string | null> {
   const conditions = [
     maker.hackatimeId ? { hackatimeUid: maker.hackatimeId } : null,
@@ -132,21 +119,6 @@ async function findMakerId(maker: ThesisHackatimeRequest["maker"]): Promise<stri
   return firstId;
 }
 
-async function runWithConcurrency<Item>(
-  items: Item[],
-  limit: number,
-  run: (item: Item) => Promise<void>
-): Promise<void> {
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const item = items[next++]!;
-      await run(item);
-    }
-  });
-  await Promise.all(workers);
-}
-
 export async function readThesisHackatime(
   request: ThesisHackatimeRequest
 ): Promise<ThesisHackatimeResult> {
@@ -156,34 +128,18 @@ export async function readThesisHackatime(
   const linked = await getLinkedAccount(makerId);
   if (!linked) return { status: 200, body: { state: "not_linked", projects: [] } };
 
-  const days = daysBetween(request.start, request.end);
-  const tasks = request.projects.flatMap((name, projectIndex) =>
-    days.map((day) => ({ name, projectIndex, day }))
-  );
-  const perProject = request.projects.map(() => new Map<string, number>());
-  const failure: { kind: "expired" | "unavailable" | null } = { kind: null };
-
-  await runWithConcurrency(tasks, dayReadConcurrency, async (task) => {
-    if (failure.kind) return;
-    const read = await readProjectDaySeconds(linked.accessToken, task.name, task.day);
-    if (read.kind === "expired") failure.kind = "expired";
-    else if (read.kind === "unavailable") failure.kind = "unavailable";
-    else if (read.seconds > 0) {
-      perProject[task.projectIndex]!.set(task.day, Math.round(read.seconds));
-    }
-  });
-
-  if (failure.kind === "expired") return { status: 200, body: { state: "token_expired", projects: [] } };
-  if (failure.kind === "unavailable") {
+  const read = await readWindowProjectRows(linked.accessToken, request.start, request.end);
+  if (read.kind === "expired") return { status: 200, body: { state: "token_expired", projects: [] } };
+  if (read.kind === "unavailable") {
     return { status: 502, body: { error: "hackatime_unavailable" } };
   }
 
-  const projects = request.projects.map((name, index) => {
-    const daySeconds = Object.fromEntries(
-      [...perProject[index]!].sort(([left], [right]) => left.localeCompare(right))
-    );
-    const seconds = Object.values(daySeconds).reduce((sum, value) => sum + value, 0);
-    return { name, seconds, days: daySeconds, ai_seconds: null };
-  });
+  const projects = request.projects.map((name) => ({
+    name,
+    seconds: Math.round(sumClaimedSeconds(read.rows, [name])),
+    days: null,
+    ai_seconds: null
+  }));
   return { status: 200, body: { state: "ok", projects } };
 }
+

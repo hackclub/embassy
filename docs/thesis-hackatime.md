@@ -1,6 +1,6 @@
 # Thesis hours endpoint
 
-`POST /api/thesis/hackatime` lets Thesis read a maker's own Hackatime time for the projects on a ship. It exists only while the Thesis integration is configured (`FEATURE_THESIS`, `THESIS_URL`, `THESIS_PROGRAM_ID`, `THESIS_SIGNING_SECRET`); otherwise it answers 404.
+`POST /api/thesis/hackatime` lets Thesis read a maker's own Hackatime time for the projects on a ship. It exists only while the Thesis integration is configured (`FEATURE_THESIS`, `THESIS_URL`, `THESIS_PROGRAM_ID`, `THESIS_SIGNING_SECRET`, `THESIS_WEBHOOK_SECRET`); otherwise it answers 404.
 
 ## Auth
 
@@ -31,13 +31,13 @@ Every signature, timestamp or replay failure answers `401 {"error":"unauthorized
 {
   "state": "ok",
   "projects": [
-    { "name": "project name", "seconds": 5400, "days": { "2026-09-02": 5400 }, "ai_seconds": null }
+    { "name": "project name", "seconds": 5400, "days": null, "ai_seconds": null }
   ]
 }
 ```
 
 `state` is `ok`, `unknown_user`, `not_linked` (no stored Hackatime token) or `token_expired` (Hackatime rejected the stored token; there is no refresh). Non-ok states return `projects: []`. A Hackatime outage answers `502 {"error":"hackatime_unavailable"}`.
 
-Only requested projects and days inside the window are returned. `ai_seconds` is always `null` because no authenticated Hackatime endpoint Embassy uses exposes categories. No names, emails, ids or other projects are ever returned.
+Only requested projects, counted inside the window, are returned. `days` is always `null` (totals only, no per-day split) and `ai_seconds` is always `null` because no authenticated Hackatime endpoint Embassy uses exposes categories. No names, emails, ids or other projects are ever returned.
 
-Each request reads one Hackatime day window per project per day (at most 8 in flight), using the maker's own stored token.
+Each request makes one Hackatime projects read over the requested window, using the maker's own stored token; the rows it returns carry every project, so the requested ones are picked from that one answer.

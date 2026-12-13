@@ -1,7 +1,8 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 import { createHmac } from "node:crypto";
 
-type DayRead = { kind: "ok"; seconds: number } | { kind: "expired" } | { kind: "unavailable" };
+type Row = { name: string; total_seconds: number };
+type WindowRead = { kind: "ok"; rows: Row[] } | { kind: "expired" } | { kind: "unavailable" };
 
 let storedUser: { id: string } | null = { id: "maker" };
 let linkedAccount: { hackatimeUid: string; accessToken: string } | null = {
@@ -10,8 +11,8 @@ let linkedAccount: { hackatimeUid: string; accessToken: string } | null = {
 };
 let userQuery: unknown;
 let userByQuery: ((where: Record<string, unknown>) => { id: string } | null) | null = null;
-let dayReader: (name: string, day: string) => DayRead = () => ({ kind: "ok", seconds: 0 });
-const readNames: string[] = [];
+let windowReader: (start: string, end: string) => WindowRead = () => ({ kind: "ok", rows: [] });
+const readWindows: string[] = [];
 
 mock.module("@/lib/prisma", () => ({
   prisma: {
@@ -26,10 +27,14 @@ mock.module("@/lib/prisma", () => ({
 }));
 mock.module("@/lib/hackatime", () => ({
   getLinkedAccount: async () => linkedAccount,
-  readProjectDaySeconds: async (_token: string, name: string, day: string) => {
-    readNames.push(name);
-    return dayReader(name, day);
-  }
+  readWindowProjectRows: async (_token: string, start: string, end: string) => {
+    readWindows.push(`${start}..${end}`);
+    return windowReader(start, end);
+  },
+  sumClaimedSeconds: (rows: Row[], names: string[]) =>
+    rows
+      .filter((row) => names.some((name) => name.toLowerCase() === row.name.toLowerCase()))
+      .reduce((sum, row) => sum + row.total_seconds, 0)
 }));
 
 const { POST } = await import("@/app/api/thesis/hackatime/route");
@@ -42,6 +47,7 @@ function setEnabled(enabled: boolean): void {
   process.env.THESIS_URL = "http://localhost:9";
   process.env.THESIS_PROGRAM_ID = "program";
   process.env.THESIS_SIGNING_SECRET = secret;
+  process.env.THESIS_WEBHOOK_SECRET = "webhook-secret";
 }
 
 function sign(body: string, timestamp: number): string {
@@ -79,20 +85,20 @@ beforeEach(() => {
   resetThesisReplayCache();
   storedUser = { id: "maker" };
   linkedAccount = { hackatimeUid: "1", accessToken: "token" };
-  dayReader = () => ({ kind: "ok", seconds: 0 });
-  readNames.length = 0;
+  windowReader = () => ({ kind: "ok", rows: [] });
+  readWindows.length = 0;
   userQuery = undefined;
   userByQuery = null;
 });
 
-test("a good signature returns per-day seconds inside the window", async () => {
-  dayReader = (_name, day) => ({ kind: "ok", seconds: day === "2026-09-02" ? 600 : 0 });
+test("a good signature returns the project total over the window, with no days", async () => {
+  windowReader = () => ({ kind: "ok", rows: [{ name: "alpha", total_seconds: 600 }] });
   const response = await post(goodPayload);
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     state: "ok",
     projects: [
-      { name: "Alpha", seconds: 600, days: { "2026-09-02": 600 }, ai_seconds: null }
+      { name: "Alpha", seconds: 600, days: null, ai_seconds: null }
     ]
   });
 });
@@ -135,37 +141,39 @@ test("a maker without a stored token is not linked", async () => {
 });
 
 test("a rejected token reports token_expired", async () => {
-  dayReader = () => ({ kind: "expired" });
+  windowReader = () => ({ kind: "expired" });
   const response = await post(goodPayload);
   expect(await response.json()).toEqual({ state: "token_expired", projects: [] });
 });
 
 test("a hackatime outage answers 502", async () => {
-  dayReader = () => ({ kind: "unavailable" });
+  windowReader = () => ({ kind: "unavailable" });
   const response = await post(goodPayload);
   expect(response.status).toBe(502);
   expect(await response.json()).toEqual({ error: "hackatime_unavailable" });
 });
 
-test("only requested projects and days inside the window are read", async () => {
-  const days: string[] = [];
-  dayReader = (_name, day) => {
-    days.push(day);
-    return { kind: "ok", seconds: 60 };
-  };
+test("one read covers the window and only requested projects are returned", async () => {
+  windowReader = () => ({
+    kind: "ok",
+    rows: [
+      { name: "Alpha", total_seconds: 60 },
+      { name: "Beta", total_seconds: 120 },
+      { name: "Unrequested", total_seconds: 999 }
+    ]
+  });
   const response = await post({ ...goodPayload, projects: ["Alpha", "Beta"] });
   const body = (await response.json()) as { projects: { name: string; seconds: number }[] };
   expect(body.projects.map((project) => project.name)).toEqual(["Alpha", "Beta"]);
-  expect(body.projects.map((project) => project.seconds)).toEqual([180, 180]);
-  expect(new Set(readNames)).toEqual(new Set(["Alpha", "Beta"]));
-  expect(days.every((day) => day >= "2026-09-01" && day <= "2026-09-03")).toBe(true);
+  expect(body.projects.map((project) => project.seconds)).toEqual([60, 120]);
+  expect(readWindows).toEqual(["2026-09-01..2026-09-03"]);
 });
 
-test("a project with no time comes back with zero seconds and no days", async () => {
+test("a project with no time comes back with zero seconds and null days", async () => {
   const response = await post(goodPayload);
   expect(await response.json()).toEqual({
     state: "ok",
-    projects: [{ name: "Alpha", seconds: 0, days: {}, ai_seconds: null }]
+    projects: [{ name: "Alpha", seconds: 0, days: null, ai_seconds: null }]
   });
 });
 
