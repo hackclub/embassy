@@ -1,0 +1,25 @@
+{
+	"schema": "admin-api-v1#/$defs/unifiedList",
+	"description": "failed Unified pushes first; never the payload",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/unified",
+		"query": "status=failed"
+	},
+	"body": {
+		"data": [
+			{
+				"project_id": "412",
+				"project_title": "Pocket synth",
+				"status": "failed",
+				"attempts": 5,
+				"last_error": "gave up after 5 attempts: Airtable answered 422",
+				"airtable_record_id": null,
+				"next_attempt_at": null,
+				"sent_at": null
+			}
+		],
+		"next_cursor": null,
+		"total": 1
+	}
+}

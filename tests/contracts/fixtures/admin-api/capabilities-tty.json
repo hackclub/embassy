@@ -8,7 +8,7 @@
 	"body": {
 		"program": "tty",
 		"name": "TTY",
-		"contract_version": "1.0",
+		"contract_version": "1.1",
 		"currency": {
 			"unit": "shells",
 			"label": "shells",
@@ -112,7 +112,9 @@
 					"reject",
 					"cancel",
 					"reopen",
-					"fulfilment"
+					"fulfilment",
+					"fulfil_bulk",
+					"window"
 				],
 				"superadmin": [
 					"fulfilment"

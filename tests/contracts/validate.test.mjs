@@ -79,6 +79,19 @@ test('the validator rejects broken admin api bodies', () => {
 	assert.notDeepEqual(validate(error.schema, badCode), []);
 });
 
+test('unified push fixtures match their schemas and refuse unknown statuses', () => {
+	const list = read('./fixtures/admin-api/unified-list.json');
+	assert.deepEqual(validate(list.schema, list.body), []);
+	const retry = read('./fixtures/admin-api/unified-retry.json');
+	assert.deepEqual(validate(retry.schema, retry.body), []);
+	const bad = clone(list.body);
+	bad.data[0].status = 'queued';
+	assert.notDeepEqual(validate(list.schema, bad), []);
+	const leaked = clone(retry.body);
+	leaked.push.payload = {};
+	assert.notDeepEqual(validate(retry.schema, leaked), []);
+});
+
 test('history import lines must be decided and well formed', () => {
 	const record = read('./fixtures/review/import-record-approved.json');
 	assert.deepEqual(validate(record.schema, record.body), []);

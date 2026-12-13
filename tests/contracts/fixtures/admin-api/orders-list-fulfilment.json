@@ -1,0 +1,35 @@
+{
+	"schema": "admin-api-v1#/$defs/orderList",
+	"description": "a fulfilled order with the 1.1 fulfilment keys, filtered by category and region",
+	"request": {
+		"method": "GET",
+		"path": "/api/thesis/v1/orders",
+		"query": "category=Hardware&region=us&status=fulfilled"
+	},
+	"body": {
+		"data": [
+			{
+				"id": "cm0order0001",
+				"item": { "id": "cm0item0001", "name": "Soldering kit" },
+				"quantity": 1,
+				"cost": { "amount": "40", "unit": "stamps" },
+				"value_cents": 1800,
+				"region": "us",
+				"status": "fulfilled",
+				"status_note": "",
+				"queue": "manual",
+				"user": { "id": "cm0user0001", "slack_id": "U0123ABCD", "display_name": "ada", "avatar_url": null },
+				"created_at": "2026-12-01T10:00:00Z",
+				"updated_at": "2026-12-04T15:30:00Z",
+				"has_fulfilment_note": true,
+				"fulfilled_at": "2026-12-04T15:30:00Z",
+				"fulfilled_by": { "id": "cm0user0002", "slack_id": "U0456EFGH", "display_name": "grace", "avatar_url": null },
+				"category": "Hardware",
+				"fulfilment_method": "shipped",
+				"proof_url": "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400100000000000000000"
+			}
+		],
+		"next_cursor": null,
+		"total": 1
+	}
+}

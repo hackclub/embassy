@@ -209,7 +209,44 @@ Review decisions happen in Thesis review; these are the moderation actions aroun
 - `POST /orders/:id/grant` `{grant_cents, reason}` / `DELETE /orders/:id/grant` (Embassy: move to or from the HCB card-grant queue).
 - `POST /orders/fulfil` `{ids: [..], note?}` bulk fulfil, answers `{fulfilled: [ids], skipped: [ {id, reason} ]}`.
 - `GET /orders?queue=manual|grants|passports` (Embassy queues; listed in capabilities as `modules[].queues`).
-- `POST /grants/export` `{mark_fulfilled: boolean}` (superadmin, `pii=1`) -> `{csv: "...", orders: [ids]}` (HCB card-grant CSV; a person uploads it to HCB).
+- `POST /grants/export` `{mark_fulfilled: boolean, ids?: [..]}` (superadmin, `pii=1`) -> `{csv: "...", orders: [ids]}` (HCB card-grant CSV; a person uploads it to HCB). Without `ids` every pending grant order is exported; with `ids` (1 to 100) only those, and an id that is not a pending grant order is left out of the CSV and of `orders`.
+
+#### Fulfilment (contract 1.1, additive)
+
+What the Thesis Fulfillment tab reads. Every key below is optional for a program; Thesis shows
+what it gets.
+
+- Order summaries may carry `fulfilled_at` (time or `null`), `fulfilled_by` (person or `null`, the
+  staff member who fulfilled it; Slack display name only, like every person), `category` (the
+  item's category or `null`), `fulfilment_method` (`"shipped"`, `"grant"` or `null`) and
+  `proof_url` (an `https://` tracking or proof-of-delivery link, or `null`). None of these is
+  personal data: a program must not put an address in `proof_url`.
+- `GET /orders` also takes `item` (item id), `category`, `region` and `min_age_days` (0 to 3650:
+  orders placed at least that many days ago). Unknown values match nothing; they are not errors.
+- `GET /orders/window?weeks=4..52&target_days=1..365` (action `window`, defaults 12 and 14) ->
+  ```json
+  {
+    "generated_at": "2026-12-13T12:00:00Z", "weeks": 12, "target_days": 14,
+    "open": { "count": 9, "oldest_at": "2026-11-20T09:00:00Z", "past_target": 3,
+      "buckets": [ { "key": "0_3", "min_days": 0, "max_days": 3, "count": 4 }, ... ] },
+    "fulfilled": { "count": 41, "median_hours": 52.5, "p90_hours": 300.0 },
+    "series": [ { "week": "2026-09-21", "placed": 5, "fulfilled": 3 }, ... ],
+    "fulfillers": [ { "user": { "id": "...", "slack_id": "U...", "display_name": "ada", "avatar_url": null }, "fulfilled": 12 } ]
+  }
+  ```
+  `open` counts pending orders now, by age since `created_at`, in the fixed buckets `0_3`,
+  `3_7`, `7_14`, `14_30`, `30_plus` (`min_days` inclusive, `max_days` exclusive, `null` for the
+  last); `past_target` is pending orders older than `target_days`. `fulfilled` covers orders
+  fulfilled inside the range (time from `created_at` to `fulfilled_at`; `null` hours when there
+  are none). `series` has one row per week (Monday, UTC), oldest first, `weeks` rows ending with
+  the current week: orders placed and orders fulfilled that week. `fulfillers` covers the same
+  range, most first, at most 20, and leaves out fulfilments with no recorded person.
+- `POST /orders/:id/fulfil` also takes `proof_url`; `PUT /orders/:id/proof` `{proof_url: string|null}`
+  (action `proof`) sets or clears it on any order -> `{order}`. `proof_url` must be `https://`, at
+  most 500 characters, else `400 invalid`.
+- `POST /orders/fulfil` (bulk) is idempotent per order: an order that is no longer pending lands in
+  `skipped` with a reason, never an error, so a retried bulk call changes nothing twice. Programs
+  run the same side effects as the single fulfil (audit entry, maker DM).
 
 ### budget
 
@@ -266,7 +303,8 @@ Declared through `/capabilities` only by the program that has them.
 ### unified (TTY)
 
 - `GET /unified?status=&limit=&cursor=` -> list of `{project_id, project_title, status, attempts, last_error, airtable_record_id, next_attempt_at, sent_at}` (never the payload).
-- `POST /unified/:project_id/retry` -> `{push}`.
+- `POST /unified/:project_id/retry` `{}` -> `{push}`; `409 conflict` while a push is running, `404` when the project has no queued push.
+- `status` is one of `pending`, `sending`, `sent`, `dry_run`, `failed`, `cancelled`. Fixtures: `unified-list.json`, `unified-retry.json`.
 
 ### Embassy-only modules
 

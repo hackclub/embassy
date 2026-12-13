@@ -1,0 +1,13 @@
+{
+	"schema": "admin-api-v1#/$defs/grantExport",
+	"description": "HCB card-grant CSV for two selected orders (superadmin, pii); the address is synthetic",
+	"request": {
+		"method": "POST",
+		"path": "/api/thesis/v1/grants/export",
+		"body": { "mark_fulfilled": false, "ids": ["cm0order0003", "cm0order0004"] }
+	},
+	"body": {
+		"csv": "email,amount_cents,purpose,instructions,one_time_use,pre_authorization_required,invite_message,merchant_lock,category_lock,keyword_lock,banned_merchants,banned_categories\r\nmaker@example.com,2000,Domain credit,incase of any issue reach out to embassy orgs in #embassy,false,true,Hack Club Embassy fullfillment grant,,,,,",
+		"orders": ["cm0order0003", "cm0order0004"]
+	}
+}

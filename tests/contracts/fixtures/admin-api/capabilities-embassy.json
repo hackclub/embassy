@@ -8,7 +8,7 @@
 	"body": {
 		"program": "embassy",
 		"name": "Embassy",
-		"contract_version": "1.0",
+		"contract_version": "1.1",
 		"currency": {
 			"unit": "stamps",
 			"label": "stamps",
@@ -126,11 +126,15 @@
 					"grant",
 					"reopen",
 					"refund",
-					"grants_export"
+					"grants_export",
+					"fulfilment",
+					"window",
+					"proof"
 				],
 				"superadmin": [
 					"refund",
-					"grants_export"
+					"grants_export",
+					"fulfilment"
 				],
 				"queues": [
 					"manual",

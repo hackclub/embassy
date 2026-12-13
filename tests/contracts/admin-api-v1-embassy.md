@@ -17,7 +17,11 @@ Embassy facts the common modules rely on:
 - Users have app roles `participant`, `organizer`, `admin`, `superadmin`; `PUT /team/:id`
   `{role}` changes them (superadmin; Embassy keeps its last-superadmin guard).
 - Orders: statuses `pending`, `fulfilled`, `cancelled`; queues `manual`, `grants`, `passports`;
-  refund is superadmin only and cancels a linked passport order.
+  refund is superadmin only and cancels a linked passport order. Fulfilment (1.1): `fulfilled_by`
+  is the staff member Embassy stored in `fulfilledById`, `fulfilment_method` is `shipped` or `grant`,
+  `proof_url` is stored on the order, and `POST /grants/export` with `ids` exports only those
+  pending grant orders. Fulfilling, bulk or single, queues the same "order fulfilled" Slack DM the
+  old admin page did and writes `SHOP_ORDER_FULFILLED` to the audit log.
 - Shop items: `stock: null` is unlimited; `max_per_order` maps to `maxPerUser`; `cost_cents`,
   `grant_cents`, `sourcing_url`, `sourcing_notes`, `separate_queue` are Embassy extras on the
   item (returned under `extra`). Delete is superadmin only and refused while orders reference
