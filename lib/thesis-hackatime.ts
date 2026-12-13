@@ -121,8 +121,15 @@ async function findMakerId(maker: ThesisHackatimeRequest["maker"]): Promise<stri
     maker.slackId ? { slackId: maker.slackId } : null,
     maker.email ? { email: { equals: maker.email, mode: "insensitive" as const } } : null
   ].filter((condition) => condition !== null);
-  const user = await prisma.user.findFirst({ where: { OR: conditions }, select: { id: true } });
-  return user?.id ?? null;
+  const makerIds = await Promise.all(
+    conditions.map(async (condition) => {
+      const user = await prisma.user.findFirst({ where: condition, select: { id: true } });
+      return user?.id ?? null;
+    })
+  );
+  const [firstId] = makerIds;
+  if (!firstId || makerIds.some((makerId) => makerId !== firstId)) return null;
+  return firstId;
 }
 
 async function runWithConcurrency<Item>(

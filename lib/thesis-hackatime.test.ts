@@ -9,6 +9,7 @@ let linkedAccount: { hackatimeUid: string; accessToken: string } | null = {
   accessToken: "token"
 };
 let userQuery: unknown;
+let userByQuery: ((where: Record<string, unknown>) => { id: string } | null) | null = null;
 let dayReader: (name: string, day: string) => DayRead = () => ({ kind: "ok", seconds: 0 });
 const readNames: string[] = [];
 
@@ -17,6 +18,7 @@ mock.module("@/lib/prisma", () => ({
     user: {
       findFirst: async (query: unknown) => {
         userQuery = query;
+        if (userByQuery) return userByQuery((query as { where: Record<string, unknown> }).where);
         return storedUser;
       }
     }
@@ -80,6 +82,7 @@ beforeEach(() => {
   dayReader = () => ({ kind: "ok", seconds: 0 });
   readNames.length = 0;
   userQuery = undefined;
+  userByQuery = null;
 });
 
 test("a good signature returns per-day seconds inside the window", async () => {
@@ -169,6 +172,18 @@ test("a project with no time comes back with zero seconds and no days", async ()
 test("makers are matched by any one identifier", async () => {
   await post({ ...goodPayload, maker: { slack_id: "U0123ABCD" } });
   expect(JSON.stringify(userQuery)).toContain("U0123ABCD");
+});
+
+test("identifiers that point at different users are refused", async () => {
+  userByQuery = (where) => ("hackatimeUid" in where ? { id: "maker" } : { id: "someone-else" });
+  const response = await post({ ...goodPayload, maker: { hackatime_id: "1", slack_id: "U1" } });
+  expect(await response.json()).toEqual({ state: "unknown_user", projects: [] });
+});
+
+test("every supplied identifier must resolve", async () => {
+  userByQuery = (where) => ("hackatimeUid" in where ? { id: "maker" } : null);
+  const response = await post({ ...goodPayload, maker: { hackatime_id: "1", slack_id: "U1" } });
+  expect(await response.json()).toEqual({ state: "unknown_user", projects: [] });
 });
 
 test("invalid windows and project lists are rejected", async () => {
