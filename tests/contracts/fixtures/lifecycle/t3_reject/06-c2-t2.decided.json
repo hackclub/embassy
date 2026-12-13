@@ -1,0 +1,73 @@
+{
+  "actor": {
+    "email": "rev@example.com",
+    "name": "Rev rev@example.com",
+    "slack_id": null
+  },
+  "event": "t2.decided",
+  "external_id": "site-t3-reject",
+  "id": "TH-<id>",
+  "occurred_at": "<timestamp>",
+  "payload_version": 2,
+  "sequence": 5,
+  "ship_phase": "second_pass",
+  "ship_version": 1,
+  "stage": "t3",
+  "t2": {
+    "decided_at": "<timestamp>",
+    "decision": "approved",
+    "handbook": {
+      "hackatime_projects": "orbit 11/1/2026-11/30/2026",
+      "hackatime_user_id": "4242",
+      "technical_features": "Verlet integrator with a fixed time step and adjustable drag; Canvas renderer that draws orbit trails and a zoomable starfield"
+    },
+    "hours": {
+      "ai_over_third_justified": false,
+      "ai_seconds": 0,
+      "approved_seconds": 9000,
+      "seconds_breakdown": {
+        "hackatime": 7200,
+        "journals": 1800,
+        "lapse": 0,
+        "program": 0
+      },
+      "tracked_seconds": 9000,
+      "valid_zine": true
+    },
+    "internal_note": "",
+    "justification": {
+      "additional": [],
+      "age_justification": "",
+      "ai_justification": "",
+      "alternate_tracking": [],
+      "deflation_reason": "",
+      "duplicate_justification": "",
+      "hackatime": {
+        "projects": [
+          {
+            "from": "2026-11-01",
+            "name": "orbit",
+            "seconds": null,
+            "to": "2026-11-30"
+          }
+        ],
+        "user_id": "4242"
+      },
+      "lapse_links": [],
+      "technical_features": [
+        "Verlet integrator with a fixed time step and adjustable drag",
+        "Canvas renderer that draws orbit trails and a zoomable starfield"
+      ],
+      "update_justification": ""
+    },
+    "note_to_maker": "Nice work.",
+    "permanent": false,
+    "reviewer": {
+      "email": "rev@example.com",
+      "name": "Rev rev@example.com",
+      "slack_id": null
+    },
+    "rules": [],
+    "stage": "t2"
+  }
+}

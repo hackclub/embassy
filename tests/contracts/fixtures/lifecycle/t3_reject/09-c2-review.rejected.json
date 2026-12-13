@@ -1,0 +1,257 @@
+{
+  "actor": {
+    "email": "rev@example.com",
+    "name": "Rev rev@example.com",
+    "slack_id": null
+  },
+  "decision": "rejected",
+  "event": "review.rejected",
+  "external_id": "site-t3-reject",
+  "id": "TH-<id>",
+  "maker": {
+    "email": "maker@example.com",
+    "name": "Test Maker",
+    "slack_id": "U0TEST"
+  },
+  "occurred_at": "<timestamp>",
+  "payload_version": 2,
+  "rejection": {
+    "permanent": false,
+    "reason": "review",
+    "stage": "t3"
+  },
+  "review": {
+    "approved_hours": 0.0,
+    "approved_minutes": 0,
+    "approved_seconds": 0,
+    "audit_note": "",
+    "fields": [],
+    "note_to_maker": "This is a copy of another project.",
+    "reviewer": {
+      "email": "rev@example.com",
+      "slack_id": null
+    }
+  },
+  "sequence": 7,
+  "ship": {
+    "authors": [
+      {
+        "email": "maker@example.com",
+        "name": "Test Maker"
+      }
+    ],
+    "demo_url": "https://orbit.example.com",
+    "description": "A small orbital mechanics toy.",
+    "hackatime_projects": [
+      "orbit"
+    ],
+    "repo_url": "https://github.com/test-maker/orbit",
+    "thumbnail_url": "https://orbit.example.com/orbit.png",
+    "title": "Orbit",
+    "track": "software"
+  },
+  "ship_phase": "reviewed",
+  "ship_version": 1,
+  "stage": null,
+  "stages": [
+    {
+      "checklist": [
+        {
+          "key": "repo_public",
+          "label": "Repository is public",
+          "note": "",
+          "result": "pass",
+          "waiver": null
+        },
+        {
+          "key": "demo_playable",
+          "label": "Demo is playable without building from source",
+          "note": "",
+          "result": "pass",
+          "waiver": null
+        },
+        {
+          "key": "readme",
+          "label": "README explains the project",
+          "note": "",
+          "result": "pass",
+          "waiver": null
+        },
+        {
+          "key": "matches_description",
+          "label": "Project matches what the maker described",
+          "note": "",
+          "result": "pass",
+          "waiver": null
+        }
+      ],
+      "decided_at": "<timestamp>",
+      "decision": "approved",
+      "findings_waived": [
+        {
+          "by": "rev@example.com",
+          "reason": "Checked by hand.",
+          "rule_id": "code.unreachable"
+        }
+      ],
+      "internal_note": "",
+      "note_to_maker": "",
+      "permanent": false,
+      "reviewer": {
+        "email": "rev@example.com",
+        "name": "Rev rev@example.com",
+        "slack_id": null
+      },
+      "stage": "t1"
+    },
+    {
+      "note": "Looks real.",
+      "score": 7,
+      "scored_at": "<timestamp>",
+      "scored_by": "Fraud Desk",
+      "sent_at": "<timestamp>",
+      "stage": "fraud",
+      "state": "scored",
+      "verdict": "passed"
+    },
+    {
+      "decided_at": "<timestamp>",
+      "decision": "approved",
+      "handbook": {
+        "hackatime_projects": "orbit 11/1/2026-11/30/2026",
+        "hackatime_user_id": "4242",
+        "technical_features": "Verlet integrator with a fixed time step and adjustable drag; Canvas renderer that draws orbit trails and a zoomable starfield"
+      },
+      "hours": {
+        "ai_over_third_justified": false,
+        "ai_seconds": 0,
+        "approved_seconds": 9000,
+        "seconds_breakdown": {
+          "hackatime": 7200,
+          "journals": 1800,
+          "lapse": 0,
+          "program": 0
+        },
+        "tracked_seconds": 9000,
+        "valid_zine": true
+      },
+      "internal_note": "",
+      "justification": {
+        "additional": [],
+        "age_justification": "",
+        "ai_justification": "",
+        "alternate_tracking": [],
+        "deflation_reason": "",
+        "duplicate_justification": "",
+        "hackatime": {
+          "projects": [
+            {
+              "from": "2026-11-01",
+              "name": "orbit",
+              "seconds": null,
+              "to": "2026-11-30"
+            }
+          ],
+          "user_id": "4242"
+        },
+        "lapse_links": [],
+        "technical_features": [
+          "Verlet integrator with a fixed time step and adjustable drag",
+          "Canvas renderer that draws orbit trails and a zoomable starfield"
+        ],
+        "update_justification": ""
+      },
+      "note_to_maker": "Nice work.",
+      "permanent": false,
+      "reviewer": {
+        "email": "rev@example.com",
+        "name": "Rev rev@example.com",
+        "slack_id": null
+      },
+      "rules": [],
+      "stage": "t2"
+    },
+    {
+      "decided_at": "<timestamp>",
+      "decision": "rejected",
+      "internal_note": "",
+      "note_to_maker": "This is a copy of another project.",
+      "permanent": false,
+      "reviewer": {
+        "email": "rev@example.com",
+        "name": "Rev rev@example.com",
+        "slack_id": null
+      },
+      "rules": [],
+      "spot_checks": [
+        {
+          "criterion": 1,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 2,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 3,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 6,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 7,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 8,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 9,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 10,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 11,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 12,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 13,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 14,
+          "note": "",
+          "result": "pass"
+        },
+        {
+          "criterion": 15,
+          "note": "",
+          "result": "pass"
+        }
+      ],
+      "stage": "t3",
+      "verdict": "clean"
+    }
+  ]
+}

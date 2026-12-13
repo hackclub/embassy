@@ -1,0 +1,22 @@
+{
+  "actor": null,
+  "event": "fraud.scored",
+  "external_id": "site-t2-return",
+  "fraud": {
+    "note": "Looks real.",
+    "score": 7,
+    "scored_at": "<timestamp>",
+    "scored_by": "Fraud Desk",
+    "sent_at": "<timestamp>",
+    "stage": "fraud",
+    "state": "scored",
+    "verdict": "passed"
+  },
+  "id": "TH-<id>",
+  "occurred_at": "<timestamp>",
+  "payload_version": 2,
+  "sequence": 7,
+  "ship_phase": "under_review",
+  "ship_version": 1,
+  "stage": "t2"
+}

@@ -1,0 +1,98 @@
+{
+  "actor": {
+    "email": "rev@example.com",
+    "name": "Rev rev@example.com",
+    "slack_id": null
+  },
+  "event": "t3.decided",
+  "external_id": "site-revert",
+  "id": "TH-<id>",
+  "occurred_at": "<timestamp>",
+  "payload_version": 2,
+  "sequence": 6,
+  "ship_phase": "reviewed",
+  "ship_version": 1,
+  "stage": "final",
+  "t3": {
+    "decided_at": "<timestamp>",
+    "decision": "approved",
+    "internal_note": "",
+    "note_to_maker": "",
+    "permanent": false,
+    "reviewer": {
+      "email": "rev@example.com",
+      "name": "Rev rev@example.com",
+      "slack_id": null
+    },
+    "rules": [],
+    "spot_checks": [
+      {
+        "criterion": 1,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 2,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 3,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 6,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 7,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 8,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 9,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 10,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 11,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 12,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 13,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 14,
+        "note": "",
+        "result": "pass"
+      },
+      {
+        "criterion": 15,
+        "note": "",
+        "result": "pass"
+      }
+    ],
+    "stage": "t3",
+    "verdict": "clean"
+  }
+}

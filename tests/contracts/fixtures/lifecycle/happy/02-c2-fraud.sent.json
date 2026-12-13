@@ -1,0 +1,22 @@
+{
+  "actor": null,
+  "event": "fraud.sent",
+  "external_id": "site-happy",
+  "fraud": {
+    "note": "",
+    "score": null,
+    "scored_at": null,
+    "scored_by": null,
+    "sent_at": "<timestamp>",
+    "stage": "fraud",
+    "state": "sent",
+    "verdict": null
+  },
+  "id": "TH-<id>",
+  "occurred_at": "<timestamp>",
+  "payload_version": 2,
+  "sequence": 2,
+  "ship_phase": "fraud_review",
+  "ship_version": 1,
+  "stage": "fraud"
+}

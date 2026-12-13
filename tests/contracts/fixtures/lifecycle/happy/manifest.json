@@ -1,0 +1,63 @@
+{
+  "deliveries": [
+    {
+      "contract": 2,
+      "event": "t1.decided",
+      "file": "01-c2-t1.decided.json",
+      "order": 1
+    },
+    {
+      "contract": 2,
+      "event": "fraud.sent",
+      "file": "02-c2-fraud.sent.json",
+      "order": 2
+    },
+    {
+      "contract": 2,
+      "event": "fraud.scored",
+      "file": "03-c2-fraud.scored.json",
+      "order": 3
+    },
+    {
+      "contract": 1,
+      "event": "review.fraud",
+      "file": "04-c1-review.fraud.json",
+      "order": 4
+    },
+    {
+      "contract": 2,
+      "event": "review.fraud",
+      "file": "05-c2-review.fraud.json",
+      "order": 5
+    },
+    {
+      "contract": 2,
+      "event": "t2.decided",
+      "file": "06-c2-t2.decided.json",
+      "order": 6
+    },
+    {
+      "contract": 2,
+      "event": "t3.decided",
+      "file": "07-c2-t3.decided.json",
+      "order": 7
+    },
+    {
+      "contract": 1,
+      "event": "review.approved",
+      "file": "08-c1-review.approved.json",
+      "order": 8
+    },
+    {
+      "contract": 2,
+      "event": "review.approved",
+      "file": "09-c2-review.approved.json",
+      "order": 9
+    }
+  ],
+  "scenario": "happy",
+  "secret": "whsec_contract_test",
+  "signature": "hex hmac-sha256 of the base with the secret, header x-ari-signature",
+  "signature_base": "<x-ari-timestamp>.<x-ari-delivery-id>.<body>",
+  "volatile": "timestamps are written as <timestamp>, TH-<n> ids as TH-<id>"
+}

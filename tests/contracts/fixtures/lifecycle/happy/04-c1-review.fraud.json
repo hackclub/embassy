@@ -1,0 +1,43 @@
+{
+  "decision": null,
+  "event": "review.fraud",
+  "external_id": "site-happy",
+  "fraud": {
+    "checks": [
+      {
+        "email": "maker@example.com",
+        "justification": "Looks real.",
+        "slack_id": "U0TEST",
+        "trust_score": 7
+      }
+    ],
+    "verdict": "passed"
+  },
+  "id": "TH-<id>",
+  "maker": {
+    "email": "maker@example.com",
+    "name": "Test Maker",
+    "slack_id": "U0TEST"
+  },
+  "review": {
+    "note_to_maker": "",
+    "reviewer": null
+  },
+  "ship": {
+    "authors": [
+      {
+        "email": "maker@example.com",
+        "name": "Test Maker"
+      }
+    ],
+    "demo_url": "https://orbit.example.com",
+    "description": "A small orbital mechanics toy.",
+    "hackatime_projects": [
+      "orbit"
+    ],
+    "repo_url": "https://github.com/test-maker/orbit",
+    "thumbnail_url": "https://orbit.example.com/orbit.png",
+    "title": "Orbit",
+    "track": "software"
+  }
+}
