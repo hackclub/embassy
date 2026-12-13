@@ -125,15 +125,50 @@ describe("assertRosterShippingReady", () => {
     await membership.assertRosterShippingReady(tx, "p1");
   });
 
-  it("names a member with no tracked-time link and blocks the team", async () => {
+  it("throws a typed error carrying slack ids without resolving names", async () => {
     claimCount.mockImplementation(async () => 0);
-    await expect(
-      membership.assertRosterShippingReady(tx, "p1"),
-    ).rejects.toThrow("“alice”, 1 more have no tracked-time link");
+    const error = await membership
+      .assertRosterShippingReady(tx, "p1")
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(membership.RosterMissingEvidenceError);
+    expect(error).toBeInstanceOf(membership.ProjectMembershipError);
+    expect((error as { slackIds: unknown }).slackIds).toEqual([
+      "slackAlice",
+      null,
+    ]);
+  });
+
+  it("resolves names after the throw and names the member", async () => {
+    const error = new membership.RosterMissingEvidenceError(["slackAlice", null]);
+    const resolved = await membership.withRosterNames(error);
+    expect(resolved.message).toContain("“alice”, 1 more have no tracked-time link");
+    expect(resolved).not.toBeInstanceOf(membership.RosterMissingEvidenceError);
   });
 
   it("passes an empty roster", async () => {
     txMembers.mockImplementation(async () => []);
     await membership.assertRosterShippingReady(tx, "p1");
+  });
+});
+
+describe("rosterShippingMessage", () => {
+  const names = new Map([["slackAlice", "alice"]]);
+
+  it("says one member for a single unnamed member", () => {
+    expect(membership.rosterShippingMessage([null], names)).toBe(
+      "One member has no tracked-time link on this project yet. Have the team link their Hackatime before submitting.",
+    );
+  });
+
+  it("counts several unnamed members", () => {
+    expect(membership.rosterShippingMessage([null, "slackUnknown"], names)).toStartWith(
+      "2 members have no tracked-time link",
+    );
+  });
+
+  it("uses singular for one named member", () => {
+    expect(membership.rosterShippingMessage(["slackAlice"], names)).toStartWith(
+      "“alice” has no tracked-time link",
+    );
   });
 });

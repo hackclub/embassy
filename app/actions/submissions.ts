@@ -22,6 +22,8 @@ import {
 import {
   assertRosterShippingReady,
   ProjectMembershipError,
+  RosterMissingEvidenceError,
+  withRosterNames,
 } from "@/lib/membership";
 import { projectTrackIsHardware } from "@/lib/project-track";
 import { fetchJournal } from "@/lib/journal-fetch";
@@ -434,7 +436,11 @@ export async function submitProjectAction(
         { isolationLevel: "ReadCommitted" },
       );
     });
-  } catch (error) {
+  } catch (caught) {
+    const error =
+      caught instanceof RosterMissingEvidenceError
+        ? await withRosterNames(caught)
+        : caught;
     const isKnown =
       error instanceof SubmissionAccountingError ||
       error instanceof ProjectMembershipError;

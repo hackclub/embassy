@@ -145,6 +145,13 @@ export async function getLatestDraft() {
 }
 
 export async function publishRaffleDraw(id: string) {
+  const openDraft = await prisma.raffleDraw.findFirst({
+    where: { publishedAt: null },
+    select: { id: true },
+  });
+  if (!openDraft || openDraft.id !== id) {
+    throw new Error("That draw is not the open draft.");
+  }
   return prisma.raffleDraw.update({
     where: { id, publishedAt: null },
     data: { publishedAt: new Date() },

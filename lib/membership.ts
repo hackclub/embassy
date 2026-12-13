@@ -70,26 +70,28 @@ export async function memberHasEvidence(
   return claims > 0;
 }
 
-// a listed member who hasn't linked any tracked time is a deadweight rider;
-// they block the team from shipping until the owner removes them or they link
-export async function assertRosterShippingReady(
-  tx: Prisma.TransactionClient,
-  projectId: string,
-): Promise<void> {
-  const members = await tx.projectMember.findMany({
-    where: { projectId },
-    include: { user: { select: { slackId: true } } },
-  });
+export class RosterMissingEvidenceError extends ProjectMembershipError {
+  readonly slackIds: (string | null)[];
+  constructor(slackIds: (string | null)[]) {
+    super(rosterShippingMessage(slackIds, new Map()));
+    this.slackIds = slackIds;
+  }
+}
+
+const slackNameLookupBudgetMs = 1500;
+
+export function rosterShippingMessage(
+  missingSlackIds: (string | null)[],
+  namesBySlackId: ReadonlyMap<string, string>
+): string {
   const named: string[] = [];
   let unnamedCount = 0;
-  for (const member of members) {
-    if (await memberHasEvidence(tx, member.projectId, member.userId)) continue;
-    const slackName = await fetchSlackDisplayName(member.user.slackId);
+  for (const slackId of missingSlackIds) {
+    const slackName = slackId ? namesBySlackId.get(slackId) : undefined;
     if (slackName) named.push(`“${slackName}”`);
     else unnamedCount += 1;
   }
   const missingCount = named.length + unnamedCount;
-  if (missingCount === 0) return;
   const unnamedLabel =
     named.length > 0
       ? `${unnamedCount} more`
@@ -98,9 +100,49 @@ export async function assertRosterShippingReady(
         : `${unnamedCount} members`;
   const who = [...named, ...(unnamedCount > 0 ? [unnamedLabel] : [])].join(", ");
   const verb = missingCount === 1 ? "has" : "have";
-  throw new ProjectMembershipError(
-    `${who} ${verb} no tracked-time link on this project yet. Have the team link their Hackatime before submitting.`,
+  return `${who} ${verb} no tracked-time link on this project yet. Have the team link their Hackatime before submitting.`;
+}
+
+// a listed member who hasn't linked any tracked time is a deadweight rider;
+// they block the team from shipping until the owner removes them or they link.
+// names are resolved by the caller after the transaction so locks aren't held on slack
+export async function assertRosterShippingReady(
+  tx: Prisma.TransactionClient,
+  projectId: string
+): Promise<void> {
+  const members = await tx.projectMember.findMany({
+    where: { projectId },
+    include: { user: { select: { slackId: true } } }
+  });
+  const missingSlackIds: (string | null)[] = [];
+  for (const member of members) {
+    if (await memberHasEvidence(tx, member.projectId, member.userId)) continue;
+    missingSlackIds.push(member.user.slackId);
+  }
+  if (missingSlackIds.length > 0) throw new RosterMissingEvidenceError(missingSlackIds);
+}
+
+export async function withRosterNames(
+  error: RosterMissingEvidenceError
+): Promise<ProjectMembershipError> {
+  const wanted = [
+    ...new Set(error.slackIds.filter((slackId): slackId is string => Boolean(slackId)))
+  ];
+  const namesBySlackId = new Map<string, string>();
+  await Promise.all(
+    wanted.map(async (slackId) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const name = await Promise.race([
+        fetchSlackDisplayName(slackId),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), slackNameLookupBudgetMs);
+        })
+      ]);
+      clearTimeout(timer);
+      if (name) namesBySlackId.set(slackId, name);
+    })
   );
+  return new ProjectMembershipError(rosterShippingMessage(error.slackIds, namesBySlackId));
 }
 
 // the project array is the owner's list; collaborators ship from their own claims

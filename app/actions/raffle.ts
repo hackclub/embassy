@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import { auditLog } from "@/lib/audit";
 import {
@@ -22,6 +22,9 @@ async function requireAdmin() {
   return actor;
 }
 
+const draftWaitingMessage =
+  "A draft draw is already waiting for review. Publish it or ask a superadmin to discard it.";
+
 function toState(error: string): AdminFormState {
   return { error };
 }
@@ -34,15 +37,6 @@ export async function drawRaffleAction(): Promise<AdminFormState> {
     return toState(e instanceof Error ? e.message : "Not allowed.");
   }
   try {
-    const existing = await prisma.raffleDraw.findFirst({
-      where: { publishedAt: null },
-      select: { id: true },
-    });
-    if (existing) {
-      return toState(
-        "A draft draw is already waiting for review. Publish it or ask a superadmin to discard it.",
-      );
-    }
     const draw = await createRaffleDraw(actor.id);
     await auditLog({
       entityType: "RaffleDraw",
@@ -55,6 +49,9 @@ export async function drawRaffleAction(): Promise<AdminFormState> {
     revalidatePath("/admin/raffle");
     return { ok: `Winner drawn: ${draw.winnerName}. Verify below, then publish.` };
   } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return toState(draftWaitingMessage);
+    }
     return toState(e instanceof Error ? e.message : "Draw failed.");
   }
 }

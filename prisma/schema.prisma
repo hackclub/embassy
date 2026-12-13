@@ -796,6 +796,7 @@ model RaffleDraw {
 
   publishedAt DateTime?
 
+  // RaffleDraw_single_open_draft (partial unique on publishedAt IS NULL) lives only in sql
   @@index([publishedAt])
 }
 
