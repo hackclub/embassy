@@ -38,6 +38,7 @@ export async function loadProjectCards(
           creditsAwarded: true,
           zineBonus: true,
           ariDecision: true,
+          ariPhase: true,
           unifiedError: true,
         },
       },

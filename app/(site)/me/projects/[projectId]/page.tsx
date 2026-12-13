@@ -35,6 +35,12 @@ export default async function ProjectPage({
   });
   const approvedShippers = (shipHistory?.submissions ?? []).map((row) => row.userId);
 
+  const latestSubmission = await prisma.submission.findFirst({
+    where: { projectId: project.id },
+    orderBy: { createdAt: "desc" },
+    select: { ariPhase: true },
+  });
+
   const hcaRow = await prisma.user.findUnique({
     where: { id: user.id },
     select: {
@@ -69,6 +75,7 @@ export default async function ProjectPage({
           viewerHasApprovedShip={approvedShippers.includes(user.id)}
           permanentlyRejected={Boolean(shipHistory?.permanentlyRejectedAt)}
           permanentlyRejectedReason={shipHistory?.permanentlyRejectedReason ?? null}
+          ariPhase={latestSubmission?.ariPhase ?? null}
         />
       </ToastProvider>
     </>

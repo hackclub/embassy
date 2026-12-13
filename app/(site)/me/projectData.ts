@@ -35,6 +35,7 @@ export type ProjectRow = {
     creditsAwarded: number | null;
     zineBonus?: boolean;
     ariDecision: string | null;
+    ariPhase: string | null;
     unifiedError: string | null;
   }[];
 };
@@ -97,6 +98,7 @@ export function toProjectCardData(
     creditsAwarded: latest?.creditsAwarded ?? null,
     zineBonus: latest?.zineBonus ?? false,
     ariDecision: latest?.ariDecision ?? null,
+    ariPhase: latest?.ariPhase ?? null,
     unifiedError: latest?.unifiedError ?? null,
     members,
     viewerHours: null,

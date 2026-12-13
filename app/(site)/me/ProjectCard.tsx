@@ -27,6 +27,7 @@ export type ProjectCardData = {
   creditsAwarded: number | null;
   zineBonus?: boolean;
   ariDecision: string | null;
+  ariPhase: string | null;
   unifiedError: string | null;
   members?: {
     id: string;

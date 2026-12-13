@@ -1,4 +1,5 @@
 import type { ProjectCardData, SubmissionStatus } from "./ProjectCard";
+import { makerReviewStage } from "@/lib/makerReviewStage";
 
 export type Notice =
   | {
@@ -49,7 +50,7 @@ export type NoticeProject = Pick<
   | "ariDecision"
   | "unifiedError"
   | "creditsAwarded"
->;
+> & { ariPhase?: string | null };
 
 export type ProjectNotices = {
   id: string;
@@ -58,11 +59,17 @@ export type ProjectNotices = {
 };
 
 export function outcomeFor(
-  project: Pick<ProjectCardData, "submissionStatus" | "ariDecision">,
+  project: Pick<ProjectCardData, "submissionStatus" | "ariDecision"> & {
+    ariPhase?: string | null;
+  },
 ): string | null {
   if (project.submissionStatus === "ACCEPTED") return "Approved";
   if (project.submissionStatus === "REJECTED") {
     return project.ariDecision === "changes" ? "Changes requested" : "Rejected";
+  }
+  const stage = makerReviewStage(project.ariPhase);
+  if (stage) {
+    return `${stage.label.charAt(0).toUpperCase()}${stage.label.slice(1)}`;
   }
   if (project.submissionStatus === "FRAUD_REVIEW") return "Fraud review";
   if (project.submissionStatus === "SUBMITTED") return "In review";
@@ -101,7 +108,11 @@ export function actionFor(submissionStatus: SubmissionStatus | null): NoticeActi
   return "none";
 }
 
-export function nextStepFor(submissionStatus: SubmissionStatus | null): string {
+export function nextStepFor(
+  submissionStatus: SubmissionStatus | null,
+  ariPhase?: string | null,
+): string {
+  const stage = makerReviewStage(ariPhase);
   if (submissionStatus === "ACCEPTED") {
     return "Your hours are credited, so you can spend them in the shop. You do not need to do anything.";
   }
@@ -109,9 +120,15 @@ export function nextStepFor(submissionStatus: SubmissionStatus | null): string {
     return "Edit the project, then send it again. If you think this is wrong, reply to us.";
   }
   if (submissionStatus === "FRAUD_REVIEW") {
-    return "We are double-checking this one. You do not need to do anything; we will message you when it clears.";
+    return (
+      stage?.detail ??
+      "We are double-checking this one. You do not need to do anything; we will message you when it clears."
+    );
   }
-  return "You do not need to do anything while this is with the reviewers.";
+  return (
+    stage?.detail ??
+    "You do not need to do anything while this is with the reviewers."
+  );
 }
 
 export function collectNotices(project: NoticeProject): Notice[] {
@@ -146,7 +163,7 @@ export function collectNotices(project: NoticeProject): Notice[] {
         : "The reviewers replied to this project.",
       detail: note,
       action,
-      nextStep: nextStepFor(project.submissionStatus),
+      nextStep: nextStepFor(project.submissionStatus, project.ariPhase),
       retry: false,
     });
   }

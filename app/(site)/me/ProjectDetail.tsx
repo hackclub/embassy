@@ -12,6 +12,7 @@ import ThumbnailBand from "./ThumbnailBand";
 import ZineDrop from "./ZineDrop";
 import ZineRateHint from "./ZineRateHint";
 import { deleteProjectAction } from "@/app/actions/me";
+import { makerReviewStage } from "@/lib/makerReviewStage";
 import { useToast } from "@/components/console/toaster";
 import { slickPanelClass as panelClass } from "./cardFinish";
 import "./projectSheet.css";
@@ -32,6 +33,7 @@ export default function ProjectDetail({
   viewerHasApprovedShip = false,
   permanentlyRejected = false,
   permanentlyRejectedReason = null,
+  ariPhase = null,
 }: {
   project: ProjectCardData;
   submissionsOpen: boolean;
@@ -41,6 +43,7 @@ export default function ProjectDetail({
   viewerHasApprovedShip?: boolean;
   permanentlyRejected?: boolean;
   permanentlyRejectedReason?: string | null;
+  ariPhase?: string | null;
 }) {
   const router = useRouter();
   const ship = useShipProject(project.id);
@@ -62,9 +65,11 @@ export default function ProjectDetail({
     !inReview &&
     (!approved || viewerHasApprovedShip);
   const shipsAgain = canShip && viewerHasApprovedShip;
+  const reviewStage = inReview ? makerReviewStage(ariPhase) : null;
   const status = project.submissionStatus
-    ? statusCopy[project.submissionStatus]
+    ? (reviewStage?.label ?? statusCopy[project.submissionStatus])
     : null;
+  const inReviewNotice = `This project is ${status ?? "in review"}, so it can't be edited right now.`;
 
   async function shipIt() {
     const result = await ship.submit();
@@ -161,7 +166,9 @@ export default function ProjectDetail({
                   {permanentlyRejected
                     ? "Its details are locked."
                     : inReview || !projectHasApprovedShip
-                      ? `This project is ${status ?? "in review"}, so it can't be edited right now.`
+                      ? reviewStage
+                        ? `${reviewStage.detail} ${inReviewNotice}`
+                        : inReviewNotice
                       : shipsAgain
                         ? "This project has an approved ship, so its details are locked. Kept building? Tick the box above and ship again: you're paid for the new hours only."
                         : "This project has an approved ship, so its details are locked."}
