@@ -23,7 +23,7 @@ async function loadWindow(now: Date, weeks: number, targetDays: number) {
   const [open, placed, fulfilled, byStaff] = await Promise.all([
     prisma.shopOrder.findMany({
       where: { status: "PENDING", ...shopOrderWhere },
-      select: { createdAt: true },
+      select: { createdAt: true, quantity: true, creditsSpent: true },
     }),
     prisma.shopOrder.findMany({
       where: { createdAt: { gte: start }, ...shopOrderWhere },
@@ -62,19 +62,25 @@ async function loadWindow(now: Date, weeks: number, targetDays: number) {
   });
   const people = await serializePeople(staffRows, { pii: false });
   const peopleById = new Map(people.map((person) => [person.id, person]));
+  const window = buildWindow({
+    now,
+    weeks,
+    targetDays,
+    openCreatedAt: open.map((row) => row.createdAt),
+    placedAt: placed.map((row) => row.createdAt),
+    fulfilled: fulfilled.flatMap((row) =>
+      row.fulfilledAt
+        ? [{ createdAt: row.createdAt, fulfilledAt: row.fulfilledAt }]
+        : [],
+    ),
+  });
   return {
-    ...buildWindow({
-      now,
-      weeks,
-      targetDays,
-      openCreatedAt: open.map((row) => row.createdAt),
-      placedAt: placed.map((row) => row.createdAt),
-      fulfilled: fulfilled.flatMap((row) =>
-        row.fulfilledAt
-          ? [{ createdAt: row.createdAt, fulfilledAt: row.fulfilledAt }]
-          : [],
-      ),
-    }),
+    ...window,
+    open: {
+      ...window.open,
+      units: open.reduce((sum, row) => sum + row.quantity, 0),
+      cost: stampAmount(open.reduce((sum, row) => sum + row.creditsSpent, 0)),
+    },
     fulfillers: counts.flatMap((row) => {
       const user = peopleById.get(row.id);
       return user ? [{ user, fulfilled: row.fulfilled }] : [];

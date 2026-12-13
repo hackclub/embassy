@@ -286,7 +286,12 @@ describe("fulfilment window", () => {
     const body = (await response.json()) as Row;
     expect(validate("admin-api-v1#/$defs/orderWindow", body)).toEqual([]);
     expect(body).toMatchObject({
-      open: { count: 3, past_target: 3 },
+      open: {
+        count: 3,
+        past_target: 3,
+        units: 3,
+        cost: { amount: "120", unit: "stamps" },
+      },
       fulfillers: [{ user: { id: "staff1" }, fulfilled: 1 }],
     });
     expect(
