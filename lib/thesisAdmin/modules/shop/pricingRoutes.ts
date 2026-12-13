@@ -10,7 +10,8 @@ import { adjustShopItemStock } from "@/lib/services/shop-stock-admin.service";
 import type { BulkItemUpdate, PriceSnapshot } from "@/lib/shop-bulk-pricing";
 import { isShopRegion, shopRegions } from "@/lib/shop-regions";
 import { stampAmount, stampField } from "../../currency";
-import { invalid } from "../../errors";
+import { forbidden, invalid } from "../../errors";
+import { isEmbassyOnlyCategory } from "../orders/serialize";
 import { defineRoute } from "../../module";
 import { serviceActor, staffActor } from "../../staffActor";
 import { viaServices } from "../../serviceErrors";
@@ -193,6 +194,13 @@ export const pricingRoutes = [
       const key = context.params.key as string;
       if (key === uncategorisedKey)
         throw invalid("Uncategorised items have no category to rename.", "key");
+      if (
+        isEmbassyOnlyCategory(key) ||
+        isEmbassyOnlyCategory(context.body.label)
+      )
+        throw forbidden(
+          "Passport and Hack Club ID items are managed in Embassy only.",
+        );
       const dryRun = context.body.dryRun ?? false;
       const actor = await staffActor(context);
       const result = await viaServices(() =>

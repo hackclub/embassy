@@ -37,13 +37,37 @@ export function orderSelect(pii: boolean) {
   } satisfies Prisma.ShopOrderSelect;
 }
 
-// passports and Hack Club ID orders are fulfilled in Embassy only; Thesis never sees them
+// passports and Hack Club ID orders are fulfilled in Embassy only; Thesis never sees them, and
+// the shop routes refuse every change that would move an item across this line
 export const embassyOnlyCategories = ["passport", "id"];
+
+export function isEmbassyOnlyCategory(category: string | null | undefined) {
+  return (
+    typeof category === "string" &&
+    embassyOnlyCategories.includes(category.trim().toLowerCase())
+  );
+}
+
+export function isEmbassyOnlyItem(item: {
+  separateQueue: boolean;
+  category: string | null;
+}) {
+  return item.separateQueue || isEmbassyOnlyCategory(item.category);
+}
 
 export const shopOrderWhere = {
   item: {
     separateQueue: false,
-    OR: [{ category: null }, { category: { notIn: embassyOnlyCategories } }],
+    OR: [
+      { category: null },
+      {
+        NOT: {
+          OR: embassyOnlyCategories.map((category) => ({
+            category: { equals: category, mode: "insensitive" as const },
+          })),
+        },
+      },
+    ],
   },
 } satisfies Prisma.ShopOrderWhereInput;
 

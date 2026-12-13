@@ -242,6 +242,51 @@ describe("shop", () => {
     state.item = null;
     expect(await status({ path: `${base}/shop/items/nope` })).toBe(404);
   });
+
+  test("no change moves an item into or out of the passport and ID queues", async () => {
+    let key = 0;
+    const patch = (body: Row) =>
+      status({
+        method: "PATCH",
+        path: `${base}/shop/items/item1`,
+        body,
+        idempotencyKey: `guard-key-${(key += 1)}`,
+      });
+    expect(await patch({ separate_queue: false })).toBe(403);
+    expect(await patch({ category: "ID" })).toBe(403);
+    expect(await patch({ category: " passport " })).toBe(403);
+    state.item = { ...itemRow(), category: "id" };
+    expect(await patch({ category: "stickers" })).toBe(403);
+    expect(await patch({ category: null })).toBe(403);
+    state.item = { ...itemRow(), separateQueue: true };
+    expect(await patch({ category: "stickers" })).toBe(403);
+    expect(await patch({ name: "Renamed" })).toBe(200);
+    expect(
+      await status({
+        method: "POST",
+        path: `${base}/shop/items`,
+        body: { name: "Card", price: "5", category: "id" },
+        idempotencyKey: `guard-key-${(key += 1)}`,
+      }),
+    ).toBe(403);
+    for (const [from, label] of [
+      ["passport", "Travel"],
+      ["stickers", "Id"],
+    ]) {
+      expect(
+        await status({
+          method: "PATCH",
+          path: `${base}/shop/categories/${from}`,
+          body: { label },
+          idempotencyKey: `guard-key-${(key += 1)}`,
+        }),
+      ).toBe(403);
+    }
+    expect(calls.some((entry) => entry.name === "shopItem.update")).toBe(true);
+    expect(
+      calls.filter((entry) => entry.name === "shopItem.update"),
+    ).toHaveLength(1);
+  });
 });
 
 describe("orders", () => {

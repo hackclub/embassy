@@ -5,7 +5,8 @@ import {
   deleteShopItem,
   updateShopItem,
 } from "@/lib/services/shop-admin.service";
-import { invalid, notFound } from "../../errors";
+import { forbidden, invalid, notFound } from "../../errors";
+import { isEmbassyOnlyCategory, isEmbassyOnlyItem } from "../orders/serialize";
 import type { AdminContext } from "../../module";
 import { defineRoute } from "../../module";
 import { buildPage, pageFields, pageWindow } from "../../pagination";
@@ -28,6 +29,26 @@ export async function loadItem(id: string) {
   });
   if (!item) throw notFound("That item no longer exists.");
   return item;
+}
+
+const embassyOnlyRefusal =
+  "Passport and Hack Club ID items are managed in Embassy only.";
+
+// keeps the line the orders module draws: nothing here may move an item into or out of it
+async function guardEmbassyOnly(
+  input: { category?: string | null; separateQueue?: boolean },
+  itemId?: string,
+) {
+  if (input.separateQueue !== undefined) throw forbidden(embassyOnlyRefusal);
+  if (isEmbassyOnlyCategory(input.category))
+    throw forbidden(embassyOnlyRefusal);
+  if (itemId && input.category !== undefined) {
+    const item = await prisma.shopItem.findUnique({
+      where: { id: itemId },
+      select: { separateQueue: true, category: true },
+    });
+    if (item && isEmbassyOnlyItem(item)) throw forbidden(embassyOnlyRefusal);
+  }
 }
 
 export async function auditItem(
@@ -108,9 +129,11 @@ export const itemRoutes = [
     action: "create",
     body: createItemShape,
     handler: async (context) => {
+      const input = toServiceInput(context.body);
+      await guardEmbassyOnly(input);
       const actor = await staffActor(context);
       const item = await viaServices(() =>
-        createShopItem(serviceActor(actor), toServiceInput(context.body)),
+        createShopItem(serviceActor(actor), input),
       );
       await auditItem(context, "THESIS_SHOP_ITEM_CREATED", item.id);
       return created({ item: serializeItem(item) });
@@ -126,6 +149,7 @@ export const itemRoutes = [
       const input = toServiceInput(context.body);
       if (Object.keys(input).length === 0)
         throw invalid("Send at least one field to change.", "body");
+      await guardEmbassyOnly(input, id);
       const actor = await staffActor(context);
       const item = await viaServices(() =>
         updateShopItem(serviceActor(actor), id, input),

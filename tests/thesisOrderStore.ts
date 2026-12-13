@@ -23,7 +23,14 @@ const filterKeys = new Set([
 ]);
 
 function compare(actual: unknown, filter: Row): boolean {
-  if ("equals" in filter && actual !== filter.equals) return false;
+  if ("equals" in filter) {
+    // like postgres, a null never equals anything, even case-insensitively
+    const fold = (value: unknown) =>
+      filter.mode === "insensitive" && typeof value === "string"
+        ? value.toLowerCase()
+        : value;
+    if (actual === null || fold(actual) !== fold(filter.equals)) return false;
+  }
   if ("in" in filter && !(filter.in as unknown[]).includes(actual))
     return false;
   if (

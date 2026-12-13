@@ -109,7 +109,7 @@ function seed() {
       }),
     }),
     order("hcid1", {
-      item: item({ id: "item4", name: "Hack Club ID Card", category: "id" }),
+      item: item({ id: "item4", name: "Hack Club ID Card", category: "ID" }),
     }),
     order("passgrant1", {
       item: item({
