@@ -145,4 +145,17 @@ describe('Slack bot access', () => {
 		expect(slackReads).toEqual(['conversations.list']);
 		expect(postedTexts).toEqual(['Tool access was revoked.']);
 	});
+
+	it('answers a streak freeze grant request itself and refuses a non-superadmin', async () => {
+		findUser.mockResolvedValue({ role: 'ADMIN' });
+		const complete = mock(async () => '{"answer":"should not be asked"}');
+
+		await handleSlackAiEvent(
+			{ ...event, text: 'give <@UMUFEED> 1 streak freeze', mentions: ['UMUFEED'] },
+			{ complete }
+		);
+
+		expect(complete).not.toHaveBeenCalled();
+		expect(postedTexts).toEqual(['Granting streak freezes is for Embassy superadmins only.']);
+	});
 });

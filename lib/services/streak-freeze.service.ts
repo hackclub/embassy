@@ -11,9 +11,11 @@ import {
   queryUserSecondsByDay,
 } from "@/lib/hackatime-days";
 import { spendCredits } from "@/lib/services/credits.service";
+import { auditLog } from "@/lib/audit";
 
 export const STREAK_FREEZE_COST = 3;
 export const FREE_FREEZE_TYPE = "free";
+export const GRANTED_FREEZE_TYPE = "granted";
 
 export type BuyFreezeResult = { ok: true } | { ok: false; error: string };
 
@@ -69,22 +71,116 @@ export function deservesFreeFreeze(
 
 export type StreakFreezeCount = { remaining: number; used: number };
 
-// purchased freezes cover the day they are bought, so the only freeze a user
-// can hold in reserve is the one free freeze they have not used yet.
+export function freezeBalance(input: {
+  freeUsed: boolean;
+  grantedTotal: number;
+  grantedUsed: number;
+}): number {
+  const granted = Math.max(0, input.grantedTotal - input.grantedUsed);
+  return (input.freeUsed ? 0 : 1) + granted;
+}
+
+// purchased freezes cover the day they are bought, so the freezes a user can
+// hold in reserve are the free one they have not used plus staff grants not yet spent.
 export async function streakFreezeCount(
   userId: string,
 ): Promise<StreakFreezeCount> {
   try {
-    const rows = await prisma.streakFreeze.findMany({
-      where: { userId },
-      select: { type: true },
+    const [rows, granted] = await Promise.all([
+      prisma.streakFreeze.findMany({
+        where: { userId },
+        select: { type: true },
+      }),
+      prisma.streakFreezeGrant.aggregate({
+        where: { userId },
+        _sum: { count: true },
+      }),
+    ]);
+    const remaining = freezeBalance({
+      freeUsed: rows.some((row) => row.type === FREE_FREEZE_TYPE),
+      grantedTotal: granted._sum.count ?? 0,
+      grantedUsed: rows.filter((row) => row.type === GRANTED_FREEZE_TYPE)
+        .length,
     });
-    const usedFree = rows.some((row) => row.type === FREE_FREEZE_TYPE);
-    return { remaining: usedFree ? 0 : 1, used: rows.length };
+    return { remaining, used: rows.length };
   } catch (error) {
     if (isMissingTable(error)) return { remaining: 1, used: 0 };
     throw error;
   }
+}
+
+async function grantedBalances(
+  userIds: readonly string[],
+): Promise<Map<string, number>> {
+  const [granted, spent] = await Promise.all([
+    prisma.streakFreezeGrant.groupBy({
+      by: ["userId"],
+      where: { userId: { in: [...userIds] } },
+      _sum: { count: true },
+    }),
+    prisma.streakFreeze.groupBy({
+      by: ["userId"],
+      where: { userId: { in: [...userIds] }, type: GRANTED_FREEZE_TYPE },
+      _count: { _all: true },
+    }),
+  ]);
+  const spentByUser = new Map(spent.map((row) => [row.userId, row._count._all]));
+  return new Map(
+    granted.map((row) => [
+      row.userId,
+      Math.max(0, (row._sum.count ?? 0) - (spentByUser.get(row.userId) ?? 0)),
+    ]),
+  );
+}
+
+export type GrantFreezeResult =
+  | { ok: true; duplicate: boolean; balance: StreakFreezeCount }
+  | { ok: false; error: string };
+
+export async function grantStreakFreezes(input: {
+  userId: string;
+  count: number;
+  messageKey: string;
+  grantedByUserId: string;
+  grantedBySlackId: string;
+}): Promise<GrantFreezeResult> {
+  if (!Number.isInteger(input.count) || input.count < 1) {
+    return { ok: false, error: "A grant needs at least one freeze." };
+  }
+  let duplicate = false;
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.streakFreezeGrant.create({
+        data: {
+          userId: input.userId,
+          count: input.count,
+          messageKey: input.messageKey,
+          grantedBy: input.grantedByUserId,
+        },
+      });
+      await auditLog(
+        {
+          entityType: "StreakFreezeGrant",
+          entityId: input.userId,
+          action: "STREAK_FREEZE_GRANTED",
+          actor: input.grantedByUserId,
+          actorType: "ADMIN",
+          afterValue: { count: input.count, messageKey: input.messageKey },
+          description: `Granted ${input.count} streak freeze(s) from Slack (${input.grantedBySlackId})`,
+        },
+        tx,
+      );
+    });
+  } catch (error) {
+    const code =
+      error instanceof Error ? (error as { code?: string }).code : undefined;
+    if (code === "P2021") {
+      return { ok: false, error: "Freezes are not available yet. Try again later." };
+    }
+    if (code !== "P2002") throw error;
+    duplicate = true;
+  }
+  return { ok: true, duplicate, balance: await streakFreezeCount(input.userId) };
 }
 
 export async function activeFreezeSet(
@@ -110,11 +206,15 @@ export async function ensureFreeFreeze(
 ): Promise<boolean> {
   const missedDay = missedDayKey(now);
   try {
-    const existing = await prisma.streakFreeze.findFirst({
+    const rows = await prisma.streakFreeze.findMany({
       where: { userId, OR: [{ day: missedDay }, { type: FREE_FREEZE_TYPE }] },
-      select: { id: true },
+      select: { day: true },
     });
-    if (existing) return false;
+    if (rows.some((row) => row.day === missedDay)) return false;
+    const freeUsed = rows.length > 0;
+    if (freeUsed && !(await grantedBalances([userId])).get(userId)) {
+      return false;
+    }
 
     const secondsByDay = await queryUserSecondsByDay(userId);
     const qualifying = qualifyingDays(secondsByDay, STREAK_DAY_SECONDS);
@@ -124,7 +224,7 @@ export async function ensureFreeFreeze(
       data: {
         userId,
         day: missedDay,
-        type: FREE_FREEZE_TYPE,
+        type: freeUsed ? GRANTED_FREEZE_TYPE : FREE_FREEZE_TYPE,
         isAutoApplied: true,
         stampsCost: 0,
       },
@@ -158,8 +258,9 @@ export async function applyFreeFreezes(
         select: { userId: true },
       }),
     ]);
-    const skip = new Set([...frozen, ...usedFree].map((row) => row.userId));
-    const candidates = userIds.filter((userId) => {
+    const skip = new Set(frozen.map((row) => row.userId));
+    const freeUsers = new Set(usedFree.map((row) => row.userId));
+    const deserving = userIds.filter((userId) => {
       if (skip.has(userId)) return false;
       const qualifying = qualifyingDays(
         byUser.get(userId) ?? new Map<string, number>(),
@@ -167,13 +268,21 @@ export async function applyFreeFreezes(
       );
       return deservesFreeFreeze(qualifying, missedDay);
     });
+    const needGranted = deserving.filter((userId) => freeUsers.has(userId));
+    const balances =
+      needGranted.length > 0
+        ? await grantedBalances(needGranted)
+        : new Map<string, number>();
+    const candidates = deserving.filter(
+      (userId) => !freeUsers.has(userId) || (balances.get(userId) ?? 0) > 0,
+    );
     if (candidates.length === 0) return 0;
 
     const { count } = await prisma.streakFreeze.createMany({
       data: candidates.map((userId) => ({
         userId,
         day: missedDay,
-        type: FREE_FREEZE_TYPE,
+        type: freeUsers.has(userId) ? GRANTED_FREEZE_TYPE : FREE_FREEZE_TYPE,
         isAutoApplied: true,
         stampsCost: 0,
       })),

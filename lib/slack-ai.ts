@@ -6,7 +6,10 @@ import { createSlackTools } from "@/lib/slack-ai-tools";
 import { createEmbassyTools } from "@/lib/slack-ai-embassy";
 import { toSlackMarkdown } from "@/lib/slack-markdown";
 import {
+  parseStreakFreezeGrant,
   streakFreezeDeps,
+  streakFreezeGrantDeps,
+  streakFreezeGrantReply,
   streakFreezeReply,
   streakFreezeTarget,
 } from "@/lib/slackStreakFreeze";
@@ -361,6 +364,27 @@ export async function handleSlackAiEvent(
       { err: error instanceof Error ? error.message : String(error) },
       "could not record the Slack AI event",
     );
+    return;
+  }
+
+  const freezeGrant = parseStreakFreezeGrant(event);
+  if (freezeGrant) {
+    const reply = await streakFreezeGrantReply(
+      {
+        ...freezeGrant,
+        senderSlackId: event.userId,
+        channel: event.channel,
+        ts: event.ts,
+      },
+      streakFreezeGrantDeps,
+    ).catch((error) => {
+      slackAiLog.error(
+        { err: error instanceof Error ? error.message : String(error) },
+        "granting streak freezes failed",
+      );
+      return "Something went wrong while granting that. Try again.";
+    });
+    await postReply(token, event, reply);
     return;
   }
 

@@ -148,6 +148,7 @@ model User {
 
   // Relations
   streakFreezes    StreakFreeze[]
+  streakFreezeGrants StreakFreezeGrant[]
   userStamps       UserStamps?
 
   firstName          String?
@@ -1182,6 +1183,19 @@ model StreakFreeze {
 
   @@unique([userId, day])
   @@index([day])
+}
+
+model StreakFreezeGrant {
+  id         String   @id @default(cuid())
+  userId     String
+  count      Int
+  messageKey String   @unique
+  grantedBy  String
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model UserStamps {
