@@ -22,6 +22,8 @@ function submission(
     teamLeadSubmissionId: null,
     teammateCount: 0,
     holdsReview: true,
+    ariPhase: null,
+    ariDecision: null,
     ...overrides,
   };
 }
@@ -31,6 +33,8 @@ function setup(
     request?: Partial<PendingReturnRequest>;
     submission?: ReturnableSubmission | null;
     withdrawFails?: boolean;
+    setDraftFails?: boolean;
+    resendFails?: boolean;
   } = {},
 ) {
   const request: PendingReturnRequest = {
@@ -42,7 +46,7 @@ function setup(
     usedAt: null,
     ...options.request,
   };
-  const state = { draft: false, withdrawn: 0, audits: 0 };
+  const state = { draft: false, withdrawn: 0, audits: 0, resent: 0 };
   const deps: ReturnDeps = {
     findRequest: async () => request,
     claimRequest: async () => {
@@ -57,8 +61,13 @@ function setup(
       if (options.withdrawFails) throw new Error("ari down");
     },
     setDraft: async () => {
+      if (options.setDraftFails) return false;
       state.draft = true;
       return true;
+    },
+    resend: async () => {
+      state.resent += 1;
+      return !options.resendFails;
     },
     audit: async () => {
       state.audits += 1;
@@ -70,6 +79,44 @@ function setup(
 describe("returnBlocker", () => {
   it("allows a plain submitted ship", () => {
     expect(returnBlocker(submission())).toBeNull();
+    expect(returnBlocker(submission({ ariPhase: "review" }))).toBeNull();
+  });
+
+  it.each(["under_review", "fraud_review", "second_pass"])(
+    "refuses a ship a reviewer picked up (%s)",
+    (ariPhase) => {
+      expect(returnBlocker(submission({ ariPhase }))).toContain("ask staff");
+    },
+  );
+
+  it("refuses a ship with a decision on it", () => {
+    expect(returnBlocker(submission({ ariDecision: "changes" }))).toContain(
+      "ask staff",
+    );
+  });
+
+  it("puts a withdrawn ship back in review when it changed meanwhile", async () => {
+    const { deps, state } = setup({ setDraftFails: true });
+    const outcome = await confirmReturn(
+      { requestId: "req1", clickerSlackId: "U1", now },
+      deps,
+    );
+    expect(outcome.kind).toBe("blocked");
+    expect(state.withdrawn).toBe(1);
+    expect(state.resent).toBe(1);
+    expect(state.audits).toBe(0);
+  });
+
+  it("says staff must resend when putting it back fails", async () => {
+    const { deps } = setup({ setDraftFails: true, resendFails: true });
+    const outcome = await confirmReturn(
+      { requestId: "req1", clickerSlackId: "U1", now },
+      deps,
+    );
+    expect(outcome).toEqual({
+      kind: "blocked",
+      reason: expect.stringContaining("Staff need to resend it"),
+    });
   });
 
   it.each(["FRAUD_REVIEW", "ACCEPTED", "REJECTED"])("refuses %s", (status) => {
@@ -111,7 +158,7 @@ describe("confirmReturn", () => {
     ).toEqual({
       kind: "returned",
     });
-    expect(state).toEqual({ draft: true, withdrawn: 1, audits: 1 });
+    expect(state).toEqual({ draft: true, withdrawn: 1, audits: 1, resent: 0 });
   });
 
   it("ignores another clicker and keeps the request usable", async () => {

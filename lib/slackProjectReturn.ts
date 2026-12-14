@@ -66,6 +66,8 @@ export const projectReturnDeps: ProjectReturnDeps = {
             teamLeadSubmissionId: true,
             ariSubmissionId: true,
             reviewPlatform: true,
+            ariPhase: true,
+            ariDecision: true,
             _count: { select: { teammates: true } },
           },
         },
@@ -84,6 +86,8 @@ export const projectReturnDeps: ProjectReturnDeps = {
               teamLeadSubmissionId: row.teamLeadSubmissionId,
               teammateCount: row._count.teammates,
               holdsReview: Boolean(row.ariSubmissionId || row.reviewPlatform),
+              ariPhase: row.ariPhase,
+              ariDecision: row.ariDecision,
             }
           : null,
       };

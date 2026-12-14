@@ -18,6 +18,8 @@ function submission(
     teamLeadSubmissionId: null,
     teammateCount: 0,
     holdsReview: true,
+    ariPhase: null,
+    ariDecision: null,
     ...overrides,
   };
 }

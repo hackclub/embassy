@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { auditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
-import { withdrawSubmissionFromReview } from "@/lib/review";
+import {
+  sendSubmissionToReview,
+  withdrawSubmissionFromReview,
+} from "@/lib/review";
 
 export const returnRequestTtlMs = 15 * 60 * 1000;
+
+// once a reviewer has picked a ship up, only staff tools may take it back
+const untouchedPhases = ["processing", "review"];
 
 export interface ReturnableSubmission {
   id: string;
@@ -13,6 +19,8 @@ export interface ReturnableSubmission {
   teamLeadSubmissionId: string | null;
   teammateCount: number;
   holdsReview: boolean;
+  ariPhase: string | null;
+  ariDecision: string | null;
 }
 
 export function returnBlocker(submission: ReturnableSubmission): string | null {
@@ -23,6 +31,13 @@ export function returnBlocker(submission: ReturnableSubmission): string | null {
     (submission.creditsAwarded ?? 0) > 0
   ) {
     return "That ship has already been reviewed, so I can't return it.";
+  }
+  if (
+    submission.ariDecision !== null ||
+    (submission.ariPhase !== null &&
+      !untouchedPhases.includes(submission.ariPhase))
+  ) {
+    return "A reviewer has already started on that ship, so ask staff to return it.";
   }
   if (submission.teamLeadSubmissionId || submission.teammateCount > 0) {
     return "That ship is part of a team review, so staff need to split it before it can be returned.";
@@ -45,6 +60,7 @@ export interface ReturnDeps {
   loadSubmission: (id: string) => Promise<ReturnableSubmission | null>;
   withdraw: (submissionId: string) => Promise<void>;
   setDraft: (submissionId: string) => Promise<boolean>;
+  resend: (submissionId: string) => Promise<boolean>;
   audit: (input: {
     requesterUserId: string;
     submissionId: string;
@@ -83,6 +99,8 @@ export const returnDeps: ReturnDeps = {
         teamLeadSubmissionId: true,
         ariSubmissionId: true,
         reviewPlatform: true,
+        ariPhase: true,
+        ariDecision: true,
         _count: { select: { teammates: true } },
       },
     });
@@ -95,13 +113,21 @@ export const returnDeps: ReturnDeps = {
       teamLeadSubmissionId: row.teamLeadSubmissionId,
       teammateCount: row._count.teammates,
       holdsReview: Boolean(row.ariSubmissionId || row.reviewPlatform),
+      ariPhase: row.ariPhase,
+      ariDecision: row.ariDecision,
     };
   },
   withdraw: withdrawSubmissionFromReview,
   // forget the old ship so a resubmit goes out as a fresh one
   setDraft: async (submissionId) => {
     const updated = await prisma.submission.updateMany({
-      where: { id: submissionId, status: "SUBMITTED", creditsAwarded: null },
+      where: {
+        id: submissionId,
+        status: "SUBMITTED",
+        creditsAwarded: null,
+        ariDecision: null,
+        OR: [{ ariPhase: null }, { ariPhase: { in: untouchedPhases } }],
+      },
       data: {
         status: "DRAFT",
         ariSubmissionId: null,
@@ -115,13 +141,19 @@ export const returnDeps: ReturnDeps = {
     });
     return updated.count === 1;
   },
+  resend: async (submissionId) =>
+    (await sendSubmissionToReview(submissionId)).ok,
   audit: async ({ requesterUserId, submissionId }) => {
+    const requester = await prisma.user.findUnique({
+      where: { id: requesterUserId },
+      select: { role: true },
+    });
     await auditLog({
       entityType: "Submission",
       entityId: submissionId,
       action: "SUBMISSION_RETURNED_TO_DRAFT",
       actor: requesterUserId,
-      actorType: "ADMIN",
+      actorType: requester?.role === "SUPERADMIN" ? "ADMIN" : "RECIPIENT",
       afterValue: { source: "slack" },
       description: "Returned to draft from Slack",
     });
@@ -160,9 +192,7 @@ export async function recordReturnMessage(
   });
 }
 
-export async function findReturnMessage(
-  id: string,
-): Promise<{
+export async function findReturnMessage(id: string): Promise<{
   channelId: string;
   messageTs: string | null;
   title: string | null;
@@ -230,6 +260,17 @@ export async function confirmReturn(
     }
   }
   if (!(await deps.setDraft(submission.id))) {
+    // it changed after it left review, so put it back rather than strand it
+    if (
+      submission.holdsReview &&
+      !(await deps.resend(submission.id).catch(() => false))
+    ) {
+      return {
+        kind: "blocked",
+        reason:
+          "That ship changed while I was returning it and I couldn't put it back in review. Staff need to resend it.",
+      };
+    }
     return {
       kind: "blocked",
       reason:
