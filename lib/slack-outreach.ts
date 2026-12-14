@@ -180,7 +180,7 @@ export async function loadChannelMemberIds(
 
 export type SlackSendOutcome =
   | { ok: true; channelId: string; messageTs: string }
-  | { ok: false; failureClass: "permanent" | "config"; code: string }
+  | { ok: false; failureClass: "permanent" | "config" | "unknown"; code: string }
   | {
       ok: false;
       failureClass: "transient";

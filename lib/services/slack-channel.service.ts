@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { createLogger } from "@/lib/logger";
 import type { SlackBlock, SlackMessage } from "@/lib/slack";
-import { postMessage, SlackApiError } from "@/lib/slack-api";
+import { channelTerminalCodes, postMessage, SlackApiError } from "@/lib/slack-api";
 import type { Prisma } from "@/generated/prisma/client";
 
 export const CHANNEL_POST_MAX_LENGTH = 2800;
@@ -131,6 +131,9 @@ export async function drainChannelPostsBatch(
       blocks: Array.isArray(row.blocks) ? (row.blocks as SlackBlock[]) : [],
       postId: row.id,
     });
+    if (!outcome.ok && outcome.failureClass === "unknown") {
+      channelLog.error({ rowId: row.id, code: outcome.code }, "unknown slack error code");
+    }
 
     if (outcome.ok) {
       await prisma.slackChannelPost.update({
@@ -143,7 +146,7 @@ export async function drainChannelPostsBatch(
         },
       });
       sent += 1;
-    } else if (outcome.failureClass === "permanent") {
+    } else if (outcome.failureClass === "permanent" || channelTerminalCodes.has(outcome.code)) {
       await prisma.slackChannelPost.update({
         where: { id: row.id },
         data: { status: "FAILED", errorCode: outcome.code },
@@ -187,7 +190,7 @@ export async function sendChannelPostMessage(input: {
   | { ok: true; messageTs: string }
   | {
       ok: false;
-      failureClass: "permanent" | "config" | "transient";
+      failureClass: "permanent" | "config" | "unknown" | "transient";
       code: string;
     }
 > {

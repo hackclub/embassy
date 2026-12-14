@@ -384,7 +384,7 @@ export async function drainChannelInviteBatch(
         joined = true;
       } else if (
         error instanceof SlackApiError &&
-        error.failureClass === "config"
+        (error.failureClass === "config" || channelAccessCodes.has(error.code))
       ) {
         await prisma.slackChannelInvite.update({
           where: { id: row.id },
@@ -583,6 +583,9 @@ async function releaseClaimed(
     },
   });
 }
+
+// the app lost the channel: every row would fail, so stop and requeue instead of skipping
+const channelAccessCodes = new Set(["channel_not_found", "not_in_channel"]);
 
 function configErrorMessage(code: string, channelId: string): string {
   if (code === "channel_not_found" || code === "not_in_channel") {

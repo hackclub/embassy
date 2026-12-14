@@ -213,6 +213,14 @@ export async function drainDirectDmsBatch(
         data: { status: "QUEUED", attempts: { decrement: 1 } },
       });
       return { sent, failed, unreachable, skipped, error: outcome.code };
+    } else if (outcome.failureClass === "unknown") {
+      directLog.error({ rowId: row.id, code: outcome.code }, "unknown slack error code");
+      const exhausted = row.attempts >= maxAttempts;
+      await prisma.slackDirectDm.update({
+        where: { id: row.id },
+        data: { status: exhausted ? "FAILED" : "QUEUED", errorCode: outcome.code },
+      });
+      if (exhausted) failed += 1;
     } else {
       if (row.attempts >= maxAttempts - 1) {
         await prisma.slackDirectDm.update({
@@ -243,7 +251,7 @@ export async function sendDirectDmMessage(input: {
   | { ok: true; channelId: string; messageTs: string }
   | {
       ok: false;
-      failureClass: "permanent" | "config" | "transient";
+      failureClass: "permanent" | "config" | "unknown" | "transient";
       code: string;
     }
 > {

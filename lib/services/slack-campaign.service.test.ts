@@ -358,6 +358,21 @@ describe("drainCampaignDeliveriesBatch", () => {
     );
   });
 
+  it("requeues an unknown code and keeps the user reachable", async () => {
+    claimedRows = [{ id: "hd9", campaignId: "c1", userId: "u1", attempts: 1 }];
+    campaigns[0]!.status = "ACTIVE";
+    nextSendError = new SlackApiError("chat.postMessage", "something_new", 200, null);
+    const result = await drainCampaignDeliveriesBatch();
+    expect(result.error).toBeUndefined();
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(updateDelivery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "hd9" },
+        data: { status: "QUEUED", errorCode: "something_new" },
+      }),
+    );
+  });
+
   it("aborts on a config failure and leaves the row queued", async () => {
     claimedRows = [{ id: "hd8", campaignId: "c1", userId: "u1", attempts: 1 }];
     campaigns[0]!.status = "ACTIVE";

@@ -10,7 +10,27 @@ const requestTimeoutMs = 5000;
 const maxRetryAfterSeconds = 30;
 const noResponseStatus = 0;
 
-export type SlackFailureClass = "permanent" | "transient" | "config";
+export type SlackFailureClass = "permanent" | "transient" | "config" | "unknown";
+
+const configCodes = new Set([
+  "invalid_auth",
+  "not_authed",
+  "account_inactive",
+  "token_revoked",
+  "token_expired",
+  "missing_scope",
+  "not_allowed_token_type",
+  "slack_disabled",
+]);
+
+// a channel that is gone or closed to the bot ends that row only, never a dm recipient
+export const channelTerminalCodes = new Set([
+  "is_archived",
+  "channel_not_found",
+  "not_in_channel",
+  "restricted_action",
+  "access_denied",
+]);
 
 const permanentCodes = new Set([
   "user_not_found",
@@ -41,7 +61,8 @@ const transientCodes = new Set([
 export function classifySlackError(code: string, status = 200): SlackFailureClass {
   if (status === 429 || status >= 500 || transientCodes.has(code)) return "transient";
   if (permanentCodes.has(code)) return "permanent";
-  return "config";
+  if (configCodes.has(code)) return "config";
+  return "unknown";
 }
 
 export class SlackApiError extends Error {

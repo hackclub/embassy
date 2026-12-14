@@ -300,7 +300,7 @@ describe("sendOutreachDm", () => {
     expect(posted).toEqual([]);
   });
 
-  it("returns config when Slack omits the DM channel", async () => {
+  it("returns unknown when Slack omits the DM channel", async () => {
     openError = slackError("conversations.open", "no_channel");
 
     const outcome = await sendOutreachDm({
@@ -311,7 +311,7 @@ describe("sendOutreachDm", () => {
 
     expect(outcome).toEqual({
       ok: false,
-      failureClass: "config",
+      failureClass: "unknown",
       code: "no_channel",
     });
     expect(posted).toEqual([]);
@@ -342,7 +342,7 @@ describe("sendOutreachDm", () => {
       },
       {
         error: slackError("chat.postMessage", "no_ts"),
-        failureClass: "config",
+        failureClass: "unknown",
         code: "no_ts",
       },
     ] as const;

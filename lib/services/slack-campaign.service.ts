@@ -254,7 +254,7 @@ function sleep(ms: number): Promise<void> {
 
 type SendOutcome =
   | { ok: true; channelId: string; messageTs: string }
-  | { ok: false; failureClass: "permanent" | "config" | "transient"; code: string };
+  | { ok: false; failureClass: "permanent" | "config" | "unknown" | "transient"; code: string };
 
 export async function sendCampaignDm(input: {
   slackId: string;
@@ -535,6 +535,9 @@ export async function drainCampaignDeliveriesBatch(maxRows = 30): Promise<DrainC
       blocks,
     });
     handled.add(row.id);
+    if (!outcome.ok && outcome.failureClass === "unknown") {
+      campaignLog.error({ rowId: row.id, code: outcome.code }, "unknown slack error code");
+    }
 
     if (outcome.ok) {
       await prisma.slackCampaignDelivery.update({

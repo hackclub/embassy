@@ -6,7 +6,7 @@ type RunUpdate = { status?: string; cancelRequestedAt?: Date | null };
 
 type SendOutcome =
   | { ok: true; channelId: string; messageTs: string }
-  | { ok: false; failureClass: "transient" | "permanent" | "config"; code: string };
+  | { ok: false; failureClass: "transient" | "permanent" | "config" | "unknown"; code: string };
 
 let usersById: Record<
   string,
@@ -324,6 +324,19 @@ describe("runSlackOutreachBatchAction", () => {
       data: { slackUnreachableAt: expect.any(Date), slackUnreachableReason: "user_not_found" },
     });
     expect(result.unreachable).toBe(1);
+  });
+
+  it("requeues an unknown code and keeps sending the rest", async () => {
+    claimedRows = [
+      { id: "o1", userId: "u1", clientMsgId: "cm1", attempts: 1 },
+      { id: "o2", userId: "u2", clientMsgId: "cm2", attempts: 1 },
+    ];
+    sendOutcomes = [{ ok: false, failureClass: "unknown", code: "something_new" }];
+    const result = await runSlackOutreachBatchAction();
+    expect(sendOutreachDm).toHaveBeenCalledTimes(2);
+    expectOutreachUpdate("o1", { status: "QUEUED", errorCode: "something_new" });
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(result.error).toBeUndefined();
   });
 
   it("aborts on a config failure without marking the remaining rows", async () => {

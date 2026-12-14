@@ -158,6 +158,12 @@ export async function drainConsentDmBatch(input: {
       alreadyInChannel: memberIds.has(user!.slackId!),
     });
     handled.add(row.id);
+    if (!outcome.ok && outcome.failureClass === "unknown") {
+      console.error("slack-outreach: unknown slack error code", {
+        rowId: row.id,
+        code: outcome.code,
+      });
+    }
 
     if (outcome.ok) {
       await prisma.slackOutreach.update({

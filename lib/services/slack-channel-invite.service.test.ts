@@ -590,6 +590,26 @@ describe("drainChannelInviteBatch", () => {
     expect(result.skipped).toBe(1);
   });
 
+  it("requeues an unknown code and keeps draining", async () => {
+    claimedRows = [
+      { id: "i1", userId: "u1", status: "SENDING", attempts: 1, errorCode: null },
+      { id: "i2", userId: "u1", status: "SENDING", attempts: 3, errorCode: null },
+    ];
+    nextCode = "something_new";
+
+    const result = await drainChannelInviteBatch();
+    expect(result.error).toBeUndefined();
+    expect(result.failed).toBe(1);
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i1" },
+      data: { status: "QUEUED", errorCode: "something_new" },
+    });
+    expect(updateInvite).toHaveBeenCalledWith({
+      where: { id: "i2" },
+      data: { status: "FAILED", errorCode: "something_new" },
+    });
+  });
+
   it("fails after the third transient error", async () => {
     claimedRows = [
       {

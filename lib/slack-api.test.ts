@@ -39,7 +39,7 @@ describe("classifySlackError", () => {
     expect(classifySlackError("message_not_found", 200)).toBe("permanent");
   });
 
-  it("treats auth, scopes, and unknown codes as config", () => {
+  it("treats auth and scope codes as config", () => {
     for (const code of [
       "invalid_auth",
       "not_authed",
@@ -47,10 +47,19 @@ describe("classifySlackError", () => {
       "token_expired",
       "not_allowed_token_type",
       "missing_scope",
-      "something_new",
+      "account_inactive",
+      "slack_disabled",
     ]) {
       expect(classifySlackError(code)).toBe("config");
     }
+  });
+
+  it("treats a code it does not know as unknown, not config", () => {
+    expect(classifySlackError("something_new")).toBe("unknown");
+    expect(classifySlackError("is_archived")).toBe("unknown");
+    expect(new SlackApiError("chat.postMessage", "something_new", 200, null).failureClass).toBe(
+      "unknown",
+    );
   });
 
   it("exposes the class from the error", () => {

@@ -188,6 +188,33 @@ describe("drainDirectDmsBatch", () => {
     );
   });
 
+  it("requeues an unknown code and keeps draining", async () => {
+    claimedRows = [claimed({ id: "dm1" }), claimed({ id: "dm2" })];
+    nextSendError = new SlackApiError("chat.postMessage", "something_new", 200, null);
+    const result = await drainDirectDmsBatch();
+    expect(result.error).toBeUndefined();
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(openDm).toHaveBeenCalledTimes(2);
+    expect(updateDm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "dm2" },
+        data: { status: "QUEUED", errorCode: "something_new" },
+      }),
+    );
+  });
+
+  it("fails an unknown code once attempts run out", async () => {
+    claimedRows = [claimed({ attempts: 3 })];
+    nextSendError = new SlackApiError("chat.postMessage", "something_new", 200, null);
+    const result = await drainDirectDmsBatch();
+    expect(result.failed).toBe(1);
+    expect(updateDm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "FAILED", errorCode: "something_new" }),
+      }),
+    );
+  });
+
   it("aborts on a config failure and leaves the row queued", async () => {
     claimedRows = [claimed({})];
     nextSendError = new SlackApiError("chat.postMessage", "invalid_auth", 200, null);
