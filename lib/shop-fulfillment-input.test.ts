@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
 	defaultGrantCents,
 	grantCapCents,
+	grantLimitCents,
 	minCreditsForGrant,
 	overInternalCost,
 	parseGrantInput,
@@ -72,5 +73,16 @@ describe('grant cap', () => {
 		expect(defaultGrantCents(1900, 2, 100)).toBe(3800);
 		expect(defaultGrantCents(3000, 2, 100)).toBe(4500);
 		expect(defaultGrantCents(null, 1, 10)).toBe(450);
+	});
+});
+
+describe('grantLimitCents', () => {
+	test('allows up to three times what the stamps cover', () => {
+		expect(grantLimitCents(9, null, 1)).toBe(grantCapCents(9) * 3);
+		expect(parseGrantInput({ grantDollars: '10', reason: 'cant find', maxGrantCents: grantLimitCents(14, null, 1) }).ok).toBe(true);
+	});
+
+	test('allows the real item cost when it is higher', () => {
+		expect(grantLimitCents(9, 2500, 2)).toBe(5000);
 	});
 });

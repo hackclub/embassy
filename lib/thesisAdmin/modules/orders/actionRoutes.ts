@@ -11,7 +11,7 @@ import {
   unqueueGrantWithAudit,
 } from "@/lib/services/fulfillment-admin.service";
 import { maxCostCents } from "@/lib/shop-cost";
-import { grantCapCents, parseGrantInput } from "@/lib/shop-fulfillment-input";
+import { grantLimitCents, parseGrantInput } from "@/lib/shop-fulfillment-input";
 import { parseStampAmount } from "../../currency";
 import { conflict, forbidden, invalid, notFound } from "../../errors";
 import { defineRoute } from "../../module";
@@ -242,11 +242,21 @@ export const actionRoutes = [
     },
     handler: async (context) => {
       const id = context.params.id as string;
-      const order = await requirePending(id);
+      await requirePending(id);
+      const order = await findShopOrder(id, {
+        creditsSpent: true,
+        quantity: true,
+        item: { select: { costCents: true } },
+      });
+      if (!order) throw notFound("That order no longer exists.");
       const parsed = parseGrantInput({
         grantDollars: (context.body.grantCents / 100).toFixed(2),
         reason: context.body.reason,
-        maxGrantCents: grantCapCents(order.creditsSpent),
+        maxGrantCents: grantLimitCents(
+          order.creditsSpent,
+          order.item?.costCents ?? null,
+          order.quantity,
+        ),
       });
       if (!parsed.ok) throw invalid(parsed.error, "grant_cents");
       const actor = await staffActor(context);

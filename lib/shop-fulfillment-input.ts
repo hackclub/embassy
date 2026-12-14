@@ -29,6 +29,15 @@ export function grantCapCents(creditsSpent: number): number {
 	return creditsSpent * normalStampRateCents;
 }
 
+// a grant may cover what the item really costs when it can't be bought for the maker
+export function grantLimitCents(
+	creditsSpent: number,
+	unitCostCents: number | null,
+	quantity: number
+): number {
+	return Math.max(grantCapCents(creditsSpent) * 3, (unitCostCents ?? 0) * Math.max(1, quantity));
+}
+
 export function minCreditsForGrant(grantCents: number): number {
 	return Math.ceil(grantCents / normalStampRateCents);
 }
@@ -54,7 +63,7 @@ export function parseGrantInput(input: {
 	if (amount > input.maxGrantCents) {
 		return {
 			ok: false,
-			error: `A grant can't be more than $${(input.maxGrantCents / 100).toFixed(2)}, what the stamps spent cover.`
+			error: `A grant can't be more than $${(input.maxGrantCents / 100).toFixed(2)} for this order.`
 		};
 	}
 	const reason = input.reason.trim();

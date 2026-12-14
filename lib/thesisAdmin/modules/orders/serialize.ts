@@ -95,7 +95,11 @@ export function queueWhere(
     ],
   };
   if (queue === "grants") return grants;
-  return { NOT: grants, item: { separateQueue: queue === "passports" } };
+  // spelled out because NOT over a null fulfillmentMethod is null in sql and dropped every unset order
+  return {
+    OR: [{ fulfillmentMethod: null }, { fulfillmentMethod: { not: "GRANT" } }],
+    item: { grantAmountCents: null, separateQueue: queue === "passports" },
+  };
 }
 
 const statusNames = {
