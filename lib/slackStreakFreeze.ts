@@ -110,16 +110,20 @@ export function parseStreakFreezeGrant(event: {
 		.toLowerCase()
 		.replace(/\s+/g, ' ');
 	if (!/\b(?:give|grant|add|award|gift|send)\b/.test(rest)) return null;
-	const freezeWord = /streak[\s-]?(freezes?)\b/.exec(rest);
+	const freezeWord = /(streak[\s-]?)?(freezes?)\b/.exec(rest);
 	if (!freezeWord) return null;
 
 	const counted =
-		/\b(\d{1,4}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:extra|more|free|bonus)\s+)?streak[\s-]?freezes?\b/.exec(
+		/(?<![\w.])(-?\d{1,4}|minus\s+\d{1,4}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:extra|more|free|bonus)\s+)?(?:streak[\s-]?)?freezes?\b/.exec(
 			rest
 		);
-	const isSingular = freezeWord[1] === 'freeze';
+	// a bare "freeze" only counts as a grant when a number comes with it
+	if (!freezeWord[1] && !counted) return null;
+	const isSingular = freezeWord[2] === 'freeze';
 	const rawCount = counted?.[1];
-	const count = rawCount ? (countWords[rawCount] ?? Number(rawCount)) : isSingular ? 1 : 0;
+	const negative = rawCount?.startsWith('-') || rawCount?.startsWith('minus');
+	const parsed = rawCount ? (countWords[rawCount] ?? Number(rawCount.replace(/\D/g, ''))) : null;
+	const count = negative ? -1 : (parsed ?? (isSingular ? 1 : 0));
 	const mentions = event.mentions ?? [];
 	return { targetSlackId: mentions.length === 1 ? (mentions[0] ?? null) : null, count };
 }

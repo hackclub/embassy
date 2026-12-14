@@ -1,9 +1,14 @@
+// router, thread loading and prompt live together; split when the grant routers move out
 import { z } from "zod";
 import { createLogger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
-import { callSlack } from "@/lib/slack-api";
+import { callSlack, callSlackForm } from "@/lib/slack-api";
+import { fetchSlackDisplayName } from "@/lib/slack-avatar";
 import { createSlackTools } from "@/lib/slack-ai-tools";
 import { createEmbassyTools } from "@/lib/slack-ai-embassy";
+import { parseStampGrant, stampGrantDeps, stampGrantReply } from "@/lib/slackStampGrant";
+import { parseProjectReturn, projectReturnDeps, projectReturnReply } from "@/lib/slackProjectReturn";
+import { recordReturnMessage } from "@/lib/services/project-return.service";
 import { toSlackMarkdown } from "@/lib/slack-markdown";
 import {
   parseStreakFreezeGrant,
@@ -205,6 +210,8 @@ export function slackAiSystemPrompt(): string {
     "",
     "Rules:",
     "- Tools require Embassy superadmin access. If access is refused, explain that restriction and continue without tools.",
+    "- You are told who is asking in a line starting with 'Requester:'. Address them by that Slack name or mention; never say you cannot see who sent the message.",
+    "- Granting stamps and streak freezes is handled by Embassy directly, before you answer, and only for superadmins. Never claim you cannot grant them or that your tools only read data. If someone asks for a grant, tell them to phrase it like \"give @user 3 stamps\", \"give me 1 stamp\" or \"give @user 2 streak freezes\" and do not grant anything yourself.",
     "- Refer to people only by their Slack display name or a <@USERID> mention. Never use or guess anyone's real or legal name.",
     "- Use at most four tool calls, then answer.",
     "- Prefer slack_channel_stats when the question is about numbers.",
@@ -251,6 +258,7 @@ async function callHackClubAi(messages: ChatTurn[]): Promise<string> {
 export interface SlackAiDeps {
   complete: (messages: ChatTurn[]) => Promise<string>;
   runTool: (tool: string, args: Record<string, unknown>) => Promise<unknown>;
+  displayName?: (slackId: string) => Promise<string | null>;
 }
 
 function tidyAnswer(raw: string): string {
@@ -260,13 +268,22 @@ function tidyAnswer(raw: string): string {
     : text;
 }
 
+function requesterLine(requester: { slackId: string; displayName: string | null }): string {
+  const name = requester.displayName?.replace(/[\r\n]+/g, " ").slice(0, 80);
+  return `Requester: ${name ? `${name} ` : ""}(<@${requester.slackId}>). This is who sent the current message.`;
+}
+
 export async function answerSlackQuestion(input: {
   question: string;
   history: ChatTurn[];
   deps: SlackAiDeps;
+  requester?: { slackId: string; displayName: string | null };
 }): Promise<string> {
   const messages: ChatTurn[] = [
     { role: "system", content: slackAiSystemPrompt() },
+    ...(input.requester
+      ? [{ role: "system" as const, content: requesterLine(input.requester) }]
+      : []),
     ...input.history.slice(-maxHistoryTurns),
     { role: "user", content: input.question },
   ];
@@ -304,7 +321,7 @@ async function loadThread(
   if (!event.threadTs) return [];
 
   try {
-    const payload = await callSlack(token, "conversations.replies", {
+    const payload = await callSlackForm(token, "conversations.replies", {
       channel: event.channel,
       ts: event.threadTs,
       limit: 15,
@@ -346,6 +363,41 @@ async function postReply(
   });
 }
 
+async function handleProjectReturn(
+  token: string,
+  event: SlackAiEvent,
+  request: NonNullable<ReturnType<typeof parseProjectReturn>>,
+): Promise<void> {
+  const reply = await projectReturnReply(
+    { ...request, senderSlackId: event.userId, channel: event.channel },
+    projectReturnDeps,
+  ).catch((error) => {
+    slackAiLog.error(
+      { err: error instanceof Error ? error.message : String(error) },
+      "returning a project failed",
+    );
+    return {
+      kind: "text" as const,
+      text: "Something went wrong while returning that. Try again.",
+    };
+  });
+  if (reply.kind === "text") {
+    await postReply(token, event, reply.text);
+    return;
+  }
+  const posted = await callSlack(token, "chat.postMessage", {
+    channel: event.channel,
+    thread_ts: event.threadTs ?? event.ts,
+    text: reply.text,
+    blocks: reply.blocks,
+    unfurl_links: false,
+    unfurl_media: false,
+  });
+  if (typeof posted.ts === "string") {
+    await recordReturnMessage(reply.requestId, posted.ts).catch(() => undefined);
+  }
+}
+
 export async function handleSlackAiEvent(
   event: SlackAiEvent,
   deps?: Partial<SlackAiDeps>,
@@ -364,6 +416,27 @@ export async function handleSlackAiEvent(
       { err: error instanceof Error ? error.message : String(error) },
       "could not record the Slack AI event",
     );
+    return;
+  }
+
+  const stampGrant = parseStampGrant(event);
+  if (stampGrant) {
+    const reply = await stampGrantReply(
+      {
+        ...stampGrant,
+        senderSlackId: event.userId,
+        channel: event.channel,
+        ts: event.ts,
+      },
+      stampGrantDeps,
+    ).catch((error) => {
+      slackAiLog.error(
+        { err: error instanceof Error ? error.message : String(error) },
+        "granting stamps failed",
+      );
+      return "Something went wrong while granting that. Try again.";
+    });
+    await postReply(token, event, reply);
     return;
   }
 
@@ -404,6 +477,12 @@ export async function handleSlackAiEvent(
     return;
   }
 
+  const projectReturn = parseProjectReturn(event);
+  if (projectReturn) {
+    await handleProjectReturn(token, event, projectReturn);
+    return;
+  }
+
   const history = await loadThread(token, event);
   const tools = createSlackTools({ token });
   const embassy = createEmbassyTools({
@@ -439,9 +518,13 @@ export async function handleSlackAiEvent(
   };
 
   try {
+    const displayName = await (deps?.displayName ?? fetchSlackDisplayName)(event.userId).catch(
+      () => null,
+    );
     const answer = await answerSlackQuestion({
       question: event.text,
       history,
+      requester: { slackId: event.userId, displayName },
       deps: {
         complete: deps?.complete ?? callHackClubAi,
         runTool,

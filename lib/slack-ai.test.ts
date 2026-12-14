@@ -304,3 +304,49 @@ describe("slack AI configuration", () => {
     expect(prompt).toContain("slack_channel_stats");
   });
 });
+
+describe("requester identity", () => {
+  it("tells the model who is asking by slack name and id only", async () => {
+    const seen: ChatTurn[][] = [];
+    await answerSlackQuestion({
+      question: "hi",
+      history: [],
+      requester: { slackId: "U42", displayName: "Pixel" },
+      deps: {
+        complete: async (messages) => {
+          seen.push(messages);
+          return '{"answer":"hello"}';
+        },
+        runTool: async () => ({}),
+      },
+    });
+
+    const requester = seen[0]?.find((turn) => turn.content.startsWith("Requester:"));
+    expect(requester?.content).toContain("Pixel");
+    expect(requester?.content).toContain("<@U42>");
+    expect(requester?.content).not.toContain("@example");
+  });
+
+  it("falls back to the mention when there is no display name", async () => {
+    const seen: ChatTurn[][] = [];
+    await answerSlackQuestion({
+      question: "hi",
+      history: [],
+      requester: { slackId: "U42", displayName: null },
+      deps: {
+        complete: async (messages) => {
+          seen.push(messages);
+          return '{"answer":"hello"}';
+        },
+        runTool: async () => ({}),
+      },
+    });
+    expect(seen[0]?.some((turn) => turn.content === "Requester: (<@U42>). This is who sent the current message.")).toBe(true);
+  });
+
+  it("prompt points grants at the phrasing and never claims read-only", () => {
+    const prompt = slackAiSystemPrompt();
+    expect(prompt).toContain("give @user 3 stamps");
+    expect(prompt).not.toMatch(/read-only/i);
+  });
+});

@@ -11,9 +11,21 @@ import {
 	outreachAllowAction,
 	outreachDenyAction,
 	outreachJoinAction,
+	slackOutreachFlagOn,
 } from "@/lib/slack-outreach";
 import { prisma } from "@/lib/prisma";
 import { setSlackConsent } from "@/lib/services/slack-consent.service";
+import {
+	cancelReturn,
+	confirmReturn,
+	findReturnMessage,
+	returnDeps
+} from "@/lib/services/project-return.service";
+import {
+	outcomeMessage,
+	projectReturnCancelAction,
+	projectReturnConfirmAction
+} from "@/lib/slackProjectReturn";
 
 const interactivityLog = createLogger({ component: "slack-interactivity" });
 const maxClockSkewMs = 5 * 60 * 1000;
@@ -129,8 +141,40 @@ async function markUnreachable(userId: string, code: string): Promise<void> {
 	});
 }
 
+export function isProjectReturnAction(actionId: string): boolean {
+	return actionId === projectReturnConfirmAction || actionId === projectReturnCancelAction;
+}
+
+async function handleProjectReturnAction(action: SlackBlockAction): Promise<void> {
+	const input = { requestId: action.value, clickerSlackId: action.userId };
+	const outcome =
+		action.actionId === projectReturnConfirmAction
+			? await confirmReturn(input, returnDeps)
+			: await cancelReturn(input, returnDeps);
+	// a stranger's click or a second click leaves the message as the first one set it
+	if (outcome.kind === "ignored" || outcome.kind === "used") return;
+
+	const stored = await findReturnMessage(action.value);
+	const text = outcomeMessage(
+		stored?.title ?? null,
+		outcome.kind,
+		outcome.kind === "blocked" ? outcome.reason : undefined,
+	);
+	await replaceMessage(
+		action,
+		{ text, blocks: [{ type: "section", text: { type: "mrkdwn", text } }] },
+		{ channelId: stored?.channelId ?? null, messageTs: stored?.messageTs ?? null },
+	);
+}
+
 export async function handleBlockAction(action: SlackBlockAction): Promise<void> {
 	if (!action.value) return;
+	if (isProjectReturnAction(action.actionId)) {
+		await handleProjectReturnAction(action);
+		return;
+	}
+	// the route no longer checks the outreach flag, so outreach buttons are gated here
+	if (!slackOutreachFlagOn()) return;
 
 	const select = {
 		id: true,

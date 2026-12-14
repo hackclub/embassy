@@ -155,6 +155,35 @@ export async function callSlack(
   return readSlackResponse(method, response);
 }
 
+// slack read methods (conversations.replies and friends) reject json bodies
+export async function callSlackForm(
+  token: string,
+  method: string,
+  params: Record<string, string | number>,
+  timeoutMs = requestTimeoutMs,
+): Promise<Record<string, unknown>> {
+  const body = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) body.set(key, String(value));
+
+  let response: Response;
+  try {
+    response = await fetch(`${slackApiBase}/${method}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: body.toString(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    throw new SlackApiError(method, "network_error", noResponseStatus, null);
+  }
+
+  return readSlackResponse(method, response);
+}
+
 export async function openDm(token: string, slackId: string): Promise<string> {
   const opened = await callSlack(token, "conversations.open", { users: slackId });
   const channel = (opened.channel as { id?: unknown } | undefined)?.id;

@@ -78,10 +78,10 @@ describe("slack interactivity route", () => {
     restoreEnv("SLACK_SIGNING_SECRET", originalSecret);
   });
 
-  it("returns 503 when the feature is off", async () => {
+  it("still verifies the signature when the outreach flag is off", async () => {
     process.env.FEATURE_SLACK_OUTREACH = "false";
     const response = await POST(request("payload=%7B%7D", "1", "v0=00"));
-    expect(response.status).toBe(503);
+    expect(response.status).toBe(401);
     expect(handleBlockAction).not.toHaveBeenCalled();
   });
 

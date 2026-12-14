@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { SlackMessage } from "@/lib/slack";
 import {
   callSlack,
+  callSlackForm,
   classifySlackError,
   inviteToChannel,
   listChannelMembers,
@@ -332,5 +333,35 @@ describe("dm helpers", () => {
     const call = onlyCall(calls);
     expect(call.url).toBe("https://slack.com/api/conversations.invite");
     expect(bodyOf(call)).toEqual({ channel: "updates-channel", users: "slack-user" });
+  });
+});
+
+describe("callSlackForm", () => {
+  it("posts form-encoded params with the token", async () => {
+    const calls = stubFetch(() => jsonResponse({ ok: true, messages: [] }));
+
+    await callSlackForm("bot-token", "conversations.replies", {
+      channel: "C1",
+      ts: "1700000000.000100",
+      limit: 15,
+    });
+
+    const call = onlyCall(calls);
+    expect(call.url).toBe("https://slack.com/api/conversations.replies");
+    const headers = call.init.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer bot-token");
+    expect(headers["Content-Type"]).toBe("application/x-www-form-urlencoded");
+    const params = new URLSearchParams(String(call.init.body));
+    expect(params.get("channel")).toBe("C1");
+    expect(params.get("ts")).toBe("1700000000.000100");
+    expect(params.get("limit")).toBe("15");
+  });
+
+  it("surfaces the slack error code", async () => {
+    stubFetch(() => jsonResponse({ ok: false, error: "thread_not_found" }));
+    const error = await captureError(() =>
+      callSlackForm("bot-token", "conversations.replies", { channel: "C1", ts: "1" }),
+    );
+    expect(error.code).toBe("thread_not_found");
   });
 });

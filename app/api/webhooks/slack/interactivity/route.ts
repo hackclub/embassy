@@ -1,7 +1,6 @@
 import { after } from "next/server";
 import { BodyTooLargeError, readBodyWithLimit } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
-import { slackOutreachFlagOn } from "@/lib/slack-outreach";
 import {
   handleBlockAction,
   parseBlockActions,
@@ -29,8 +28,6 @@ function urlVerificationChallenge(body: string): string | null {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!slackOutreachFlagOn()) return new Response(null, { status: 503 });
-
   const secret = process.env.SLACK_SIGNING_SECRET?.trim();
   if (!secret) return new Response(null, { status: 503 });
 

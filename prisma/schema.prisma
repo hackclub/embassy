@@ -149,6 +149,7 @@ model User {
   // Relations
   streakFreezes    StreakFreeze[]
   streakFreezeGrants StreakFreezeGrant[]
+  stampGrants        StampGrant[]
   userStamps       UserStamps?
 
   firstName          String?
@@ -1198,6 +1199,19 @@ model StreakFreezeGrant {
   @@index([userId])
 }
 
+model StampGrant {
+  id         String   @id @default(cuid())
+  userId     String
+  amount     Int
+  messageKey String   @unique
+  grantedBy  String
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 model UserStamps {
   id        String              @id @default(cuid())
   userId    String      @unique
@@ -1346,4 +1360,19 @@ model ThesisAdminIdempotency {
 
   @@unique([keyId, key])
   @@index([createdAt])
+}
+
+model ProjectReturnRequest {
+  id               String    @id
+  requesterSlackId String
+  requesterUserId  String
+  submissionId     String
+  channelId        String
+  messageTs        String?
+  expiresAt        DateTime
+  usedAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([submissionId])
+  @@index([expiresAt])
 }

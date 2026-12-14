@@ -15,10 +15,16 @@ mock.module('@/lib/prisma', () => ({
 		submission: { groupBy: queueRead, findFirst: oldestRead }
 	}
 }));
+const realAvatar = { ...(await import('@/lib/slack-avatar')) };
+mock.module('@/lib/slack-avatar', () => ({
+	...realAvatar,
+	fetchSlackDisplayName: async () => 'Pixel'
+}));
 const { handleSlackAiEvent } = await import('@/lib/slack-ai');
 
 afterAll(() => {
 	mock.module('@/lib/prisma', () => realPrisma);
+	mock.module('@/lib/slack-avatar', () => realAvatar);
 });
 
 const event = {
@@ -32,12 +38,14 @@ const savedToken = process.env.SLACK_BOT_TOKEN;
 const savedAllowlist = process.env.SLACK_AI_ALLOWED_SLACK_IDS;
 let postedTexts: string[];
 let slackReads: string[];
+let replyRequests: Array<{ contentType: string | undefined; body: string }>;
 
 beforeEach(() => {
 	process.env.SLACK_BOT_TOKEN = 'test-token';
 	process.env.SLACK_AI_ALLOWED_SLACK_IDS = 'USOMEONEELSE';
 	postedTexts = [];
 	slackReads = [];
+	replyRequests = [];
 	findUser.mockReset().mockResolvedValue(null);
 	queueRead.mockClear();
 	oldestRead.mockClear();
@@ -46,6 +54,11 @@ beforeEach(() => {
 		if (method === 'chat.postMessage') {
 			postedTexts.push(JSON.parse(String(init?.body)).text);
 			return Response.json({ ok: true });
+		}
+		if (method === 'conversations.replies') {
+			const headers = init?.headers as Record<string, string>;
+			replyRequests.push({ contentType: headers['Content-Type'], body: String(init?.body) });
+			return Response.json({ ok: true, messages: [] });
 		}
 		slackReads.push(method);
 		return Response.json({ ok: true, channels: [{ id: 'CGENERAL', name: 'general' }] });
@@ -61,6 +74,27 @@ afterEach(() => {
 });
 
 describe('Slack bot access', () => {
+	it('loads the thread with form-encoded params and tells the model who asks', async () => {
+		const threaded = { ...event, threadTs: '1700000000.000001' };
+		let seen: ChatTurn[] = [];
+
+		await handleSlackAiEvent(threaded, {
+			complete: async (messages) => {
+				seen = messages;
+				return '{"answer":"Hello!"}';
+			}
+		});
+
+		expect(replyRequests).toHaveLength(1);
+		expect(replyRequests[0]?.contentType).toBe('application/x-www-form-urlencoded');
+		const params = new URLSearchParams(replyRequests[0]?.body);
+		expect(params.get('channel')).toBe('DCHAT');
+		expect(params.get('ts')).toBe('1700000000.000001');
+		const requester = seen.find((turn) => turn.content.startsWith('Requester:'));
+		expect(requester?.content).toContain('Pixel');
+		expect(requester?.content).toContain('<@UWORKSPACE>');
+	});
+
 	it('lets an unregistered workspace member chat without a role lookup', async () => {
 		findUser.mockRejectedValue(new Error('database unavailable'));
 
@@ -157,5 +191,20 @@ describe('Slack bot access', () => {
 
 		expect(complete).not.toHaveBeenCalled();
 		expect(postedTexts).toEqual(['Granting streak freezes is for Embassy superadmins only.']);
+	});
+});
+
+describe('stamp grant routing', () => {
+	it('answers a stamp grant request itself and refuses a non-superadmin', async () => {
+		findUser.mockResolvedValue({ role: 'ADMIN' });
+		const complete = mock(async () => '{"answer":"should not be asked"}');
+
+		await handleSlackAiEvent(
+			{ ...event, text: 'give <@UMUFEED> 1 stamp', mentions: ['UMUFEED'] },
+			{ complete }
+		);
+
+		expect(complete).not.toHaveBeenCalled();
+		expect(postedTexts).toEqual(['Granting stamps is for Embassy superadmins only.']);
 	});
 });
