@@ -33,7 +33,11 @@ export async function findRepoConflictMessage({
   const candidates = await prisma.project.findMany({
     where: {
       deletedAt: null,
-      githubUrl: { contains: token, mode: "insensitive" },
+      // a percent-encoded url never contains the plain name, so those always go to the full check
+      OR: [
+        { githubUrl: { contains: token, mode: "insensitive" } },
+        { githubUrl: { contains: "%" } },
+      ],
       userId: { not: makerId },
       members: { none: { userId: makerId } },
       submissions: { some: { status: { in: [...claimingStatuses] } } },

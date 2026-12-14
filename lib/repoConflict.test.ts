@@ -46,6 +46,7 @@ type Where = {
   id?: { not: string };
   createdAt?: { lt: Date };
   submissions: { some: { status: { in: string[] } } };
+  OR: { githubUrl: { contains: string } }[];
 };
 
 mock.module("@/lib/redis", () => ({ redis: {} }));
@@ -81,6 +82,11 @@ mock.module("@/lib/prisma", () => ({
             (row) =>
               row.deletedAt === null &&
               row.githubUrl !== null &&
+              where.OR.some((clause) =>
+                row
+                  .githubUrl!.toLowerCase()
+                  .includes(clause.githubUrl.contains.toLowerCase()),
+              ) &&
               row.userId !== where.userId.not &&
               !row.memberIds.includes(where.members.none.userId) &&
               (!where.id || row.id !== where.id.not) &&
@@ -184,6 +190,16 @@ describe("findRepoConflictMessage", () => {
         githubUrl: "https://github.com/acme/widget",
         makerId: "maker",
         projectId: "makerProject",
+      }),
+    ).not.toBeNull();
+  });
+
+  it("finds a percent-encoded copy of the repository", async () => {
+    rows = [makeRow({ githubUrl: "https://github.com/acme/w%69dget" })];
+    expect(
+      await findRepoConflictMessage({
+        githubUrl: "https://github.com/acme/widget",
+        makerId: "maker",
       }),
     ).not.toBeNull();
   });
