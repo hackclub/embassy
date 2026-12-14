@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { orderValueCents } from "@/lib/budget";
 import { prisma } from "@/lib/prisma";
 import { orderQueue } from "@/lib/shop-queue";
-import { stampAmount } from "../../currency";
+import { stampAmount, stampsToCents } from "../../currency";
 import { personSelect, serializePeople, type Person } from "../../person";
 
 export function orderSelect(pii: boolean) {
@@ -141,6 +141,7 @@ export function summary(
     item: { id: row.item.id, name: row.item.name },
     quantity: row.quantity,
     cost: stampAmount(row.creditsSpent),
+    paid_cents: stampsToCents(row.creditsSpent),
     value_cents: orderValueCents({
       creditsSpent: row.creditsSpent,
       quantity: row.quantity,

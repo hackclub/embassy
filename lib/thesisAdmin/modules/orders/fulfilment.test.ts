@@ -249,6 +249,8 @@ describe("orders list for fulfilment", () => {
       fulfilment_method: "shipped",
       proof_url: "https://tracking.example/abc",
       queue: "manual",
+      cost: { amount: "40", unit: "stamps" },
+      paid_cents: 1800,
     });
     expect(body.data[0]?.fulfilled_by).not.toHaveProperty("pii");
   });

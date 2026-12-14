@@ -242,6 +242,7 @@
 				"item": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } }, "additionalProperties": false },
 				"quantity": { "type": "integer", "minimum": 1 },
 				"cost": { "$ref": "#/$defs/currencyAmount" },
+				"paid_cents": { "type": ["integer", "null"] },
 				"value_cents": { "type": ["integer", "null"] },
 				"region": { "type": ["string", "null"] },
 				"status": { "enum": ["pending", "fulfilled", "rejected", "cancelled", "refunded"] },

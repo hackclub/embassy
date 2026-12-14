@@ -199,7 +199,8 @@ Review decisions happen in Thesis review; these are the moderation actions aroun
 
 ### orders
 
-- `GET /orders?status=pending|fulfilled|rejected|cancelled|refunded&q=&limit=&cursor=` (pending oldest first, the rest newest first) -> list of `{ id, item: {id, name}, quantity, cost: currency, value_cents, region, status, status_note, user: person, created_at, updated_at, has_fulfilment_note }`.
+- `GET /orders?status=pending|fulfilled|rejected|cancelled|refunded&q=&limit=&cursor=` (pending oldest first, the rest newest first) -> list of `{ id, item: {id, name}, quantity, cost: currency, paid_cents?, value_cents, region, status, status_note, user: person, created_at, updated_at, has_fulfilment_note }`.
+  `paid_cents` (optional) is what the currency spent is worth in dollars, for example stamps at the program's rate; `value_cents` is what fulfilling the order costs.
 - `GET /orders/:id` -> `{ order: {...summary, ship_country, country_mismatch, history: [...]}, user: {...person, balance}, other_orders: [...], activity: [...] }`. The fulfilment note is not in it.
 - `POST /orders/:id/fulfil` `{note?: string, fulfilment_note?: string}`; `POST /orders/:id/reject` `{reason}` (refunds); `POST /orders/:id/cancel` `{reason?}` (refunds); `POST /orders/:id/refund` `{reason, amount?: currency}`; `POST /orders/:id/reopen` `{}` -> `{order}`. Each is a state-machine step; a wrong state is 409.
 - `GET /orders/:id/fulfilment` (superadmin, `pii=1`) -> `{ order_id, fulfilment_note, recipient: pii }`. The program logs the read in its audit log before answering.
