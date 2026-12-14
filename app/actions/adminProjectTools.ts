@@ -10,6 +10,7 @@ import {
   sendSubmissionToReview,
   withdrawSubmissionFromReview,
 } from "@/lib/review";
+import { closeMembershipLeftovers } from "@/lib/project-member-cleanup";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
 import type { AdminFormState } from "./admin";
 
@@ -228,21 +229,26 @@ export async function adminRemoveMemberAction(
     };
   }
 
-  await prisma.projectMember.delete({
-    where: {
-      projectId_userId: { projectId: project.id, userId: parsed.data.userId },
-    },
-  });
-
-  await auditLog({
-    entityType: "Project",
-    entityId: project.id,
-    action: "PROJECT_MEMBER_REMOVED",
-    actor: actor.id,
-    actorType: "ADMIN",
-    beforeValue: { userId: parsed.data.userId, role: member.role },
-    afterValue: {},
-    description: `Removed a member from "${project.title}" (${parsed.data.userId})`,
+  await prisma.$transaction(async (tx) => {
+    await tx.projectMember.delete({
+      where: {
+        projectId_userId: { projectId: project.id, userId: parsed.data.userId },
+      },
+    });
+    await closeMembershipLeftovers(tx, project.id, parsed.data.userId);
+    await auditLog(
+      {
+        entityType: "Project",
+        entityId: project.id,
+        action: "PROJECT_MEMBER_REMOVED",
+        actor: actor.id,
+        actorType: "ADMIN",
+        beforeValue: { userId: parsed.data.userId, role: member.role },
+        afterValue: {},
+        description: `Removed a member from "${project.title}" (${parsed.data.userId})`,
+      },
+      tx,
+    );
   });
 
   revalidateProject(project.id);

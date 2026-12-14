@@ -9,6 +9,10 @@ import { auditLog } from "@/lib/audit";
 import { hashInviteCode } from "@/lib/invite-code";
 import { ProjectMembershipError, requireProjectOwner } from "@/lib/membership";
 import { awaitingReviewStatuses } from "@/lib/submission-status";
+import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
+import { closeMembershipLeftovers } from "@/lib/project-member-cleanup";
+
+const inviteLifetimeMs = 14 * 24 * 60 * 60 * 1000;
 
 const signInUrl = "/api/auth/signin?callbackUrl=/me";
 
@@ -67,12 +71,33 @@ export async function joinProjectAction(
   const code = String(formData.get("code") ?? "").trim();
   if (!code) return { error: "That invite link is missing." };
 
+  const quota = await rateLimitIdentifier(
+    `user:${user.id}`,
+    RATE_LIMITS.projectJoin,
+  );
+  if (!quota.allowed)
+    return { error: "Too many attempts. Try again in a bit." };
+
   const hashed = hashInviteCode(code);
   const project = await prisma.project.findUnique({
     where: { inviteCode: hashed, deletedAt: null },
-    select: { id: true, title: true, userId: true },
+    select: {
+      id: true,
+      title: true,
+      userId: true,
+      inviteCodeRotatedAt: true,
+      permanentlyRejectedAt: true,
+    },
   });
-  if (!project) return { error: "That invite link isn't valid anymore." };
+  // codes from before rotation stamps have no date and stay valid
+  const inviteExpired =
+    !!project?.inviteCodeRotatedAt &&
+    Date.now() - project.inviteCodeRotatedAt.getTime() > inviteLifetimeMs;
+  if (!project || inviteExpired)
+    return { error: "That invite link isn't valid anymore." };
+  const closedMessage =
+    "That project has already shipped, so its team is closed.";
+  if (project.permanentlyRejectedAt) return { error: closedMessage };
 
   try {
     const projectId = await prisma.$transaction(async (tx) => {
@@ -82,6 +107,11 @@ export async function joinProjectAction(
         select: { id: true },
       });
       if (existing) return project.id;
+      const accepted = await tx.submission.findFirst({
+        where: { projectId: project.id, status: "ACCEPTED" },
+        select: { id: true },
+      });
+      if (accepted) throw new ProjectMembershipError(closedMessage);
       const memberCount = await tx.projectMember.count({
         where: { projectId: project.id },
       });
@@ -128,7 +158,10 @@ export async function leaveProjectAction(
   if (!projectId) return { error: "Missing project." };
 
   const membership = await prisma.projectMember.findUnique({
-    where: { projectId_userId: { projectId, userId: user.id }, project: { deletedAt: null } },
+    where: {
+      projectId_userId: { projectId, userId: user.id },
+      project: { deletedAt: null },
+    },
     select: { id: true, role: true },
   });
   if (!membership) return { ok: "You're not on that project." };
@@ -155,6 +188,7 @@ export async function leaveProjectAction(
         );
       }
       await tx.projectMember.delete({ where: { id: membership.id } });
+      await closeMembershipLeftovers(tx, projectId, user.id);
       await auditLog(
         {
           entityType: "Project",
@@ -228,15 +262,21 @@ export async function removeMemberAction(
     };
   }
 
-  await prisma.projectMember.delete({ where: { id: target.id } });
-  await auditLog({
-    entityType: "Project",
-    entityId: projectId,
-    action: "PROJECT_MEMBER_REMOVED",
-    actor: user.id,
-    actorType: "RECIPIENT",
-    afterValue: { memberUserId: targetUserId },
-    description: "Project owner removed a collaborator",
+  await prisma.$transaction(async (tx) => {
+    await tx.projectMember.delete({ where: { id: target.id } });
+    await closeMembershipLeftovers(tx, projectId, targetUserId);
+    await auditLog(
+      {
+        entityType: "Project",
+        entityId: projectId,
+        action: "PROJECT_MEMBER_REMOVED",
+        actor: user.id,
+        actorType: "RECIPIENT",
+        afterValue: { memberUserId: targetUserId },
+        description: "Project owner removed a collaborator",
+      },
+      tx,
+    );
   });
   revalidatePath("/me/projects");
   return { ok: "Member removed." };

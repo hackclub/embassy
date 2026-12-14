@@ -38,7 +38,10 @@ mock.module("@/lib/unified", () => ({
   ...realUnified,
   isUnifiedEnabled: () => false,
 }));
-mock.module("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+mock.module("next/cache", () => ({
+  revalidatePath: () => {},
+  revalidateTag: () => {},
+}));
 
 const projectFindUnique = mock<
   (args?: unknown) => Promise<Record<string, unknown> | null>
@@ -76,28 +79,34 @@ const submissionUpdate = mock<(args?: unknown) => Promise<unknown>>(
 const submissionUpdateMany = mock<(args?: unknown) => Promise<unknown>>(
   async () => ({}),
 );
+const claimDeleteMany = mock<(args?: unknown) => Promise<unknown>>(
+  async () => ({ count: 0 }),
+);
 const transaction = mock(async (operations: unknown) =>
-  Promise.all(operations as unknown[]),
+  typeof operations === "function"
+    ? (operations as (tx: unknown) => unknown)(txClient())
+    : Promise.all(operations as unknown[]),
 );
 
-mock.module("@/lib/prisma", () => ({
-  prisma: {
-    project: { findUnique: projectFindUnique, update: projectUpdate },
-    projectMember: {
-      findUnique: memberFindUnique,
-      updateMany: memberUpdateMany,
-      update: memberUpdate,
-      delete: memberDelete,
-    },
-    submission: {
-      findFirst: submissionFindFirst,
-      findMany: submissionFindMany,
-      update: submissionUpdate,
-      updateMany: submissionUpdateMany,
-    },
-    $transaction: transaction,
+const txClient = () => prismaClient;
+const prismaClient = {
+  project: { findUnique: projectFindUnique, update: projectUpdate },
+  projectMember: {
+    findUnique: memberFindUnique,
+    updateMany: memberUpdateMany,
+    update: memberUpdate,
+    delete: memberDelete,
   },
-}));
+  submission: {
+    findFirst: submissionFindFirst,
+    findMany: submissionFindMany,
+    update: submissionUpdate,
+    updateMany: submissionUpdateMany,
+  },
+  projectHackatimeClaim: { deleteMany: claimDeleteMany },
+  $transaction: transaction,
+};
+mock.module("@/lib/prisma", () => ({ prisma: prismaClient }));
 
 const tools = await import("./adminProjectTools");
 const projects = await import("./admin-projects");
@@ -142,6 +151,7 @@ beforeEach(() => {
     sendSubmissionToReview,
     withdrawSubmissionFromReview,
     projectUpdate,
+    claimDeleteMany,
     memberUpdateMany,
     memberUpdate,
     memberDelete,
@@ -310,6 +320,35 @@ describe("adminRemoveMemberAction", () => {
     expect(result!.ok).toBeDefined();
     expect(memberDelete).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the invite and frees an unshipped claim", async () => {
+    submissionFindFirst.mockImplementation(async () => null);
+    await tools.adminRemoveMemberAction(
+      undefined,
+      form({ projectId: "p1", userId: "u2" }),
+    );
+    expect(projectUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { inviteCode: null, inviteCodeRotatedAt: null },
+      }),
+    );
+    expect(claimDeleteMany).toHaveBeenCalledWith({
+      where: { projectId: "p1", userId: "u2" },
+    });
+  });
+
+  it("keeps the claim when the member ever submitted", async () => {
+    submissionFindFirst.mockImplementation(async (args) =>
+      (args as { where: { OR?: unknown } }).where.OR ? null : { id: "s9" },
+    );
+    const result = await tools.adminRemoveMemberAction(
+      undefined,
+      form({ projectId: "p1", userId: "u2" }),
+    );
+    expect(result!.ok).toBeDefined();
+    expect(projectUpdate).toHaveBeenCalled();
+    expect(claimDeleteMany).not.toHaveBeenCalled();
   });
 
   it("blocks removing the owner", async () => {
