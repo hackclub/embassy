@@ -6,6 +6,8 @@ type Row = {
   deletedAt: Date | null;
   githubUrl: string | null;
   memberIds: string[];
+  claimed: boolean;
+  createdAt: Date;
   user: {
     slackId: string | null;
     name: string;
@@ -25,6 +27,8 @@ function makeRow(overrides: Partial<Row>): Row {
     deletedAt: null,
     githubUrl: "https://github.com/acme/widget",
     memberIds: ["owner"],
+    claimed: true,
+    createdAt: new Date("2026-12-01"),
     user: {
       slackId: "slackOwner",
       name: realName,
@@ -40,6 +44,8 @@ type Where = {
   userId: { not: string };
   members: { none: { userId: string } };
   id?: { not: string };
+  createdAt?: { lt: Date };
+  submissions: { some: { status: { in: string[] } } };
 };
 
 mock.module("@/lib/redis", () => ({ redis: {} }));
@@ -50,10 +56,18 @@ mock.module("@/lib/slack-avatar", () => ({
 mock.module("@/lib/prisma", () => ({
   prisma: {
     project: {
+      findUnique: async () => ({ createdAt: new Date("2026-12-10") }),
       findMany: async (args: {
         where: Where;
         select: Record<string, unknown>;
+        take?: number;
       }) => {
+        expect(args.take).toBe(200);
+        expect(args.where.submissions.some.status.in).toEqual([
+          "SUBMITTED",
+          "FRAUD_REVIEW",
+          "ACCEPTED",
+        ]);
         const { where, select } = args;
         const hasOnlySlackId =
           JSON.stringify(select) ===
@@ -69,7 +83,9 @@ mock.module("@/lib/prisma", () => ({
               row.githubUrl !== null &&
               row.userId !== where.userId.not &&
               !row.memberIds.includes(where.members.none.userId) &&
-              (!where.id || row.id !== where.id.not),
+              (!where.id || row.id !== where.id.not) &&
+              row.claimed &&
+              (!where.createdAt || row.createdAt < where.createdAt.lt),
           )
           .map((row) => ({
             githubUrl: row.githubUrl,
@@ -147,6 +163,27 @@ describe("findRepoConflictMessage", () => {
       await findRepoConflictMessage({
         githubUrl: "https://github.com/acme/widget/tree/main/apps/two",
         makerId: "maker",
+      }),
+    ).toBeNull();
+  });
+
+  it("an empty or never-submitted project cannot squat a repository", async () => {
+    rows = [makeRow({ claimed: false })];
+    expect(
+      await findRepoConflictMessage({
+        githubUrl: "https://github.com/acme/widget",
+        makerId: "maker",
+      }),
+    ).toBeNull();
+  });
+
+  it("a newer project never blocks an older one on edit or submit", async () => {
+    rows = [makeRow({ createdAt: new Date("2026-12-12") })];
+    expect(
+      await findRepoConflictMessage({
+        githubUrl: "https://github.com/acme/widget",
+        makerId: "maker",
+        projectId: "makerProject",
       }),
     ).toBeNull();
   });

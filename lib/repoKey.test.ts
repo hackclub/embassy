@@ -39,6 +39,26 @@ describe("repoKey", () => {
     });
   });
 
+  it("extra path segments, ports, encoding and a trailing dot never make a new repo", () => {
+    const expected = { repo: "github.com/owner/repo", subPath: null };
+    for (const variant of [
+      "https://github.com/owner/repo/extra",
+      "https://github.com/owner/repo/issues/4",
+      "https://github.com:443/owner/repo",
+      "https://github.com./owner/repo",
+      "https://github.com/%6Fwner/repo",
+      "https://github.com//owner//repo",
+    ]) {
+      expect(repoKey(variant)).toEqual(expected);
+    }
+  });
+
+  it("keeps only wildcard-free text for the database prefilter", async () => {
+    const { prefilterToken } = await import("./repoConflict");
+    expect(prefilterToken("github.com/owner/my_cool%repo")).toBe("cool");
+    expect(prefilterToken("github.com/owner/repo")).toBe("repo");
+  });
+
   it("returns null for junk", () => {
     expect(repoKey("")).toBeNull();
     expect(repoKey(null)).toBeNull();
