@@ -18,8 +18,8 @@ export function prefilterToken(repo: string): string {
     .reduce((best, part) => (part.length > best.length ? part : best), "");
 }
 
-// only a project with a live or accepted submission blocks, and on edit only an older one, so an
-// empty project cannot squat a repo. the maker's own projects are updates or reships
+// a project holds a repo once it has a live or accepted submission, whatever its age: first to
+// submit wins and an empty project cannot squat. the maker's own projects are updates or reships
 export async function findRepoConflictMessage({
   githubUrl,
   makerId,
@@ -30,13 +30,6 @@ export async function findRepoConflictMessage({
   const token = prefilterToken(key.repo);
   if (token.length < 2) return null;
 
-  const own = projectId
-    ? await prisma.project.findUnique({
-        where: { id: projectId },
-        select: { createdAt: true },
-      })
-    : null;
-
   const candidates = await prisma.project.findMany({
     where: {
       deletedAt: null,
@@ -45,11 +38,9 @@ export async function findRepoConflictMessage({
       members: { none: { userId: makerId } },
       submissions: { some: { status: { in: [...claimingStatuses] } } },
       ...(projectId ? { id: { not: projectId } } : {}),
-      ...(own ? { createdAt: { lt: own.createdAt } } : {}),
     },
     select: { githubUrl: true, user: { select: { slackId: true } } },
     orderBy: { createdAt: "asc" },
-    take: 200,
   });
 
   const clash = candidates.find((candidate) => {

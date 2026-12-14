@@ -62,7 +62,7 @@ mock.module("@/lib/prisma", () => ({
         select: Record<string, unknown>;
         take?: number;
       }) => {
-        expect(args.take).toBe(200);
+        expect(args.take).toBeUndefined();
         expect(args.where.submissions.some.status.in).toEqual([
           "SUBMITTED",
           "FRAUD_REVIEW",
@@ -177,7 +177,7 @@ describe("findRepoConflictMessage", () => {
     ).toBeNull();
   });
 
-  it("a newer project never blocks an older one on edit or submit", async () => {
+  it("a project holding the repo blocks an older project re-pointed at it", async () => {
     rows = [makeRow({ createdAt: new Date("2026-12-12") })];
     expect(
       await findRepoConflictMessage({
@@ -185,7 +185,7 @@ describe("findRepoConflictMessage", () => {
         makerId: "maker",
         projectId: "makerProject",
       }),
-    ).toBeNull();
+    ).not.toBeNull();
   });
 
   it("allows a different repo", async () => {
