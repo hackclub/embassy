@@ -65,6 +65,9 @@ class AriApiError extends Error {
 }
 
 mock.module("@/lib/prisma", () => ({ prisma: db }));
+mock.module("@/lib/repoConflict", () => ({
+	findRepoConflictMessage: async () => null
+}));
 mock.module("@hackclub/ari", () => ({
   AriApiError,
   Ari: class {

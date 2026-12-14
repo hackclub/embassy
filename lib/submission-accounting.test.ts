@@ -253,6 +253,9 @@ const db = {
   },
 };
 mock.module("@/lib/prisma", () => ({ prisma: db }));
+mock.module("@/lib/repoConflict", () => ({
+	findRepoConflictMessage: async () => null
+}));
 const actualDoubleDip = await import("@/lib/double-dip");
 mock.module("@/lib/double-dip", () => ({
   ...actualDoubleDip,

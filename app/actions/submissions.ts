@@ -26,6 +26,7 @@ import {
   withRosterNames,
 } from "@/lib/membership";
 import { projectTrackIsHardware } from "@/lib/project-track";
+import { findRepoConflictMessage } from "@/lib/repoConflict";
 import { fetchJournal } from "@/lib/journal-fetch";
 import { isGithubJournalUrl, journalUrlHint } from "@/lib/journal-url";
 import {
@@ -191,6 +192,17 @@ export async function submitProjectAction(
     return reportSubmitFailure(permanentlyRejectedMessage, {
       userId: user.id,
       projectId: project.id,
+    });
+  }
+  const repoConflict = await findRepoConflictMessage({
+    githubUrl: parsed.data.githubUrl ?? project.githubUrl,
+    makerId: user.id,
+    projectId: project.id
+  });
+  if (repoConflict) {
+    return reportSubmitFailure(repoConflict, {
+      userId: user.id,
+      projectId: project.id
     });
   }
   const progressAttested = formData.get("progressAttested") === "true";

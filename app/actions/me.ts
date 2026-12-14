@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { isUniqueViolation } from "@/lib/db-retry";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { isProjectOwner } from "@/lib/membership";
+import { findRepoConflictMessage } from "@/lib/repoConflict";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { expireExplore } from "@/lib/exploreCache";
 import {
@@ -294,6 +295,12 @@ export async function createProjectAction(
     };
   }
 
+  const repoConflict = await findRepoConflictMessage({
+    githubUrl: parsed.data.githubUrl,
+    makerId: user.id
+  });
+  if (repoConflict) return { error: repoConflict };
+
   let newId = "";
   try {
     await prisma.$transaction(async (tx) => {
@@ -354,6 +361,7 @@ export async function updateProjectAction(
     },
     select: {
       id: true,
+      githubUrl: true,
       submissions: {
         where: { status: "ACCEPTED" },
         select: { id: true },
@@ -390,6 +398,16 @@ export async function updateProjectAction(
       };
     }
   }
+
+  const repoConflict =
+    parsed.data.githubUrl && parsed.data.githubUrl !== existing.githubUrl
+      ? await findRepoConflictMessage({
+          githubUrl: parsed.data.githubUrl,
+          makerId: user.id,
+          projectId: existing.id,
+        })
+      : null;
+  if (repoConflict) return { error: repoConflict };
 
   try {
     await prisma.$transaction(async (tx) => {

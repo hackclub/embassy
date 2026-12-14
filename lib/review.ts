@@ -2,6 +2,7 @@
 import { AriApiError } from "@hackclub/ari";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { findRepoConflictMessage } from "@/lib/repoConflict";
 import {
   clientForPlatform,
   platformForNewShip,
@@ -149,6 +150,12 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
     return fail("Link your Slack account and email before submitting.");
   }
   if (!project?.githubUrl) return fail("Add a code URL before submitting.");
+  const repoConflict = await findRepoConflictMessage({
+    githubUrl: project.githubUrl,
+    makerId: submission.userId,
+    projectId: submission.projectId
+  });
+  if (repoConflict) return fail(repoConflict);
   if (projectTrackIsHardware(project.track)) {
     // hardware shipped before journals were required still carries hackatime
     if (submission.hackatimeWaived && !journalSnapshotEntry(submission)) {
