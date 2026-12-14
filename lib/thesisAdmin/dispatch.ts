@@ -12,6 +12,7 @@ import {
   errorBody,
   errorResponse,
   invalid,
+  isNothingWritten,
   jsonResponse,
 } from "./errors";
 import {
@@ -32,6 +33,8 @@ import {
 } from "./verify";
 import { parseFields, parseQuery } from "./validation";
 import type { AdminResult } from "./types";
+
+const internalMessage = "Something went wrong on our side.";
 
 const keyRateLimit = {
   windowMs: 60_000,
@@ -89,6 +92,22 @@ function buildContext(
   };
 }
 
+// a failed write leaves the row RUNNING, so a retry gets in_progress, never a re-run
+async function settleIdempotent(
+  idempotency: { keyId: string; key: string },
+  status: number,
+  body: unknown,
+): Promise<void> {
+  try {
+    await finishIdempotent(idempotency, status, body);
+  } catch (error) {
+    logger.error(
+      { err: error instanceof Error ? error.message : String(error) },
+      "thesis_admin_idempotency_finish_failed",
+    );
+  }
+}
+
 async function runRoute(
   request: Request,
   verified: VerifiedRequest,
@@ -120,11 +139,13 @@ async function runRoute(
       actor: verified.claims.actor,
       role: verified.claims.role,
       pii: verified.claims.pii,
+      mutatesMoney: route.mutatesMoney,
     });
     if (start.kind === "replay") return start.response;
     idempotency = { keyId: verified.claims.keyId, key };
   }
 
+  let handlerStarted = false;
   let result: AdminResult;
   try {
     const query = parseQuery(
@@ -135,19 +156,30 @@ async function runRoute(
     if (!route.body && Object.keys(input).length > 0)
       throw invalid("This route takes no body.", "body");
     const body = route.body ? parseFields(route.body, input) : {};
+    handlerStarted = true;
     result = await route.handler(buildContext(verified, params, query, body));
   } catch (error) {
     if (error instanceof ApiError) {
       if (idempotency)
-        await finishIdempotent(idempotency, error.status, errorBody(error));
+        await settleIdempotent(idempotency, error.status, errorBody(error));
       throw error;
     }
-    if (idempotency)
-      await abandonIdempotent(idempotency).catch(() => undefined);
+    if (idempotency) {
+      if (!handlerStarted || isNothingWritten(error)) {
+        await abandonIdempotent(idempotency).catch(() => undefined);
+      } else {
+        // the handler may have committed, so a retry replays this answer
+        await settleIdempotent(
+          idempotency,
+          500,
+          errorBody(new ApiError("internal", internalMessage)),
+        );
+      }
+    }
     throw error;
   }
   if (idempotency)
-    await finishIdempotent(idempotency, result.status, result.body);
+    await settleIdempotent(idempotency, result.status, result.body);
   return jsonResponse(result.status, result.body);
 }
 
@@ -172,8 +204,6 @@ export async function handleThesisRequest(
       },
       "thesis_admin_unhandled",
     );
-    return errorResponse(
-      new ApiError("internal", "Something went wrong on our side."),
-    );
+    return errorResponse(new ApiError("internal", internalMessage));
   }
 }

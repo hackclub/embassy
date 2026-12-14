@@ -1,3 +1,4 @@
+import { markNothingWritten } from "@/lib/thesisAdmin/errors";
 import { handleThesisRequest } from "@/lib/thesisAdmin/dispatch";
 import { defineModule, defineRoute } from "@/lib/thesisAdmin/module";
 import {
@@ -59,6 +60,25 @@ const widgets = defineModule({
       pattern: "/widgets/:id",
       action: "delete",
       handler: async () => ok({ deleted: true }),
+    }),
+    defineRoute({
+      method: "POST",
+      pattern: "/widgets/pay",
+      action: "create",
+      mutatesMoney: true,
+      handler: async () => {
+        counter.executions += 1;
+        return created({ paid: true });
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      pattern: "/widgets/early",
+      action: "create",
+      handler: async () => {
+        counter.executions += 1;
+        throw markNothingWritten(new Error("failed before any write"));
+      },
     }),
     defineRoute({
       method: "POST",

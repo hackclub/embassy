@@ -176,6 +176,7 @@ export const projectsModule = defineModule({
       method: "POST",
       pattern: "/submissions/:id/revert",
       action: "revert",
+      mutatesMoney: true,
       body: {
         reason: fields.string({ min: 10, max: 500 }),
         reverseCredits: fields.boolean(),
@@ -187,6 +188,7 @@ export const projectsModule = defineModule({
       method: "POST",
       pattern: "/submissions/:id/status",
       action: "status",
+      mutatesMoney: true,
       body: {
         status: fields.oneOf(["draft", "submitted", "rejected"] as const),
         reason: fields.string({ min: 10, max: 500 }),

@@ -17,6 +17,7 @@ export const world = {
   appSetting: { zineBonusEnabled: true },
   calls: [] as string[],
   userSelects: [] as unknown[],
+  ledgerSummaryDown: false,
 };
 
 export function resetWorld(): void {
@@ -30,6 +31,7 @@ export function resetWorld(): void {
   world.appSetting = { zineBonusEnabled: true };
   world.calls = [];
   world.userSelects = [];
+  world.ledgerSummaryDown = false;
 }
 
 // keeps only the selected scalar columns so a leak shows up in the response
@@ -157,6 +159,7 @@ audit.count = async (args: Args = {}) =>
 
 db.creditTransaction = {
   groupBy: async (args: Args) => {
+    if (world.ledgerSummaryDown) throw new Error("read timed out");
     const mine = world.creditTransactions.filter((row) =>
       matches(row, args.where),
     );

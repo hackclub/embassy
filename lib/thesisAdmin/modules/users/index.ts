@@ -65,6 +65,7 @@ export const usersModule = defineModule({
       method: "POST",
       pattern: "/users/:id/balance",
       action: "adjust_balance",
+      mutatesMoney: true,
       body: {
         amount: stampField(),
         reason: reason(),

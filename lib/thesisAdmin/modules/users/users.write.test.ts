@@ -223,6 +223,35 @@ describe("POST /users/:id/balance", () => {
     );
   });
 
+  test("a failing balance read after the commit still answers and a retry adjusts once", async () => {
+    world.ledgerSummaryDown = true;
+    const send = () =>
+      call(
+        signedRequest({
+          method: "POST",
+          path: `${base}/users/${targetId}/balance`,
+          body: { amount: "500", reason: "bonus for help", kind: "manual" },
+          idempotencyKey: "idem-balance-blip",
+          ...actorFields,
+        }),
+      );
+    const first = await send();
+    expect(first.status).toBe(201);
+    const body = (await first.json()) as JsonBody;
+    expect(body.adjustment).toMatchObject({
+      id: "tx1",
+      amount: { amount: "500", unit: "stamps" },
+    });
+    expect(body.balance.available).toEqual({ amount: "580", unit: "stamps" });
+    world.ledgerSummaryDown = false;
+    const retry = await send();
+    expect(retry.headers.get("idempotent-replayed")).toBe("true");
+    expect(world.creditTransactions).toHaveLength(1);
+    expect(world.users.find((row) => row.id === targetId)?.creditsBalance).toBe(
+      580,
+    );
+  });
+
   test("a replay with the same key adjusts once", async () => {
     const send = () =>
       call(

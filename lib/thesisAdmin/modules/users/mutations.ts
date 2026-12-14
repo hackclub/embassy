@@ -1,10 +1,12 @@
+import logger from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { BanError, banUser, unbanUser } from "@/lib/services/ban.service";
 import {
   adjustUserCredits,
   CreditAdjustmentError,
 } from "@/lib/services/creditAdjustment.service";
-import { conflict, invalid, notFound } from "../../errors";
+import { stampAmount } from "../../currency";
+import { conflict, invalid } from "../../errors";
 import type { AdminContext } from "../../module";
 import { apiServiceActor } from "../../serviceActor";
 import { created, ok } from "../../types";
@@ -92,14 +94,37 @@ export async function adjustBalanceHandler(
     }
     throw error;
   }
-  const entry = await prisma.creditTransaction.findUnique({
-    where: { id: result.transactionId },
-    select: ledgerSelect,
-  });
-  if (!entry) throw notFound("The adjustment was not found.");
-  const [adjustment] = await serializeLedger([entry], claims.pii);
-  return created({
-    adjustment,
-    balance: await balanceSummary(userId, result.balance),
-  });
+  // the adjustment is committed, so the answer is best effort and never throws
+  try {
+    const entry = await prisma.creditTransaction.findUnique({
+      where: { id: result.transactionId },
+      select: ledgerSelect,
+    });
+    if (!entry) throw new Error("adjustment row missing");
+    const [adjustment] = await serializeLedger([entry], claims.pii);
+    return created({
+      adjustment,
+      balance: await balanceSummary(userId, result.balance),
+    });
+  } catch (error) {
+    logger.error(
+      {
+        err: error instanceof Error ? error.message : String(error),
+        transactionId: result.transactionId,
+      },
+      "thesis_admin_balance_answer_fallback",
+    );
+    return created({
+      adjustment: {
+        id: result.transactionId,
+        amount: stampAmount(body.amount),
+        kind: "adjusted",
+        reason: body.reason,
+        by: null,
+        ref: null,
+        at: new Date().toISOString(),
+      },
+      balance: { available: stampAmount(result.balance) },
+    });
+  }
 }

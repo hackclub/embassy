@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
+  failures,
   keyId,
   resetStore,
   secret,
@@ -241,7 +242,7 @@ describe("idempotency", () => {
     expect(counter.executions).toBe(2);
   });
 
-  test("client errors are stored, unexpected failures are released for a retry", async () => {
+  test("client errors are stored, an unexpected failure after the handler ran is replayed", async () => {
     const invalid = create("idem-invalid-01", "ab");
     expect((await call(invalid)).status).toBe(400);
     const replay = await call(create("idem-invalid-01", "ab"));
@@ -259,8 +260,68 @@ describe("idempotency", () => {
       code: "internal",
       message: "Something went wrong on our side.",
     });
-    await call(boom());
+    const retry = await call(boom());
+    expect(await errorOf(retry)).toMatchObject({
+      status: 500,
+      code: "internal",
+    });
+    expect(retry.headers.get("idempotent-replayed")).toBe("true");
+    expect(counter.executions).toBe(1);
+  });
+
+  test("a failure flagged as nothing written releases the key for a retry", async () => {
+    const early = () =>
+      signedRequest({
+        method: "POST",
+        path: `${base}/widgets/early`,
+        idempotencyKey: "idem-early-001",
+      });
+    expect((await call(early())).status).toBe(500);
+    expect(store.idempotency).toHaveLength(0);
+    await call(early());
     expect(counter.executions).toBe(2);
+  });
+
+  test("a failed finish leaves the key running and a retry never re-runs the handler", async () => {
+    failures.idempotencyFinish = true;
+    const first = await call(create("idem-blip-0001"));
+    expect(first.status).toBe(201);
+    failures.idempotencyFinish = false;
+    expect(await errorOf(await call(create("idem-blip-0001")))).toMatchObject({
+      status: 409,
+      code: "in_progress",
+    });
+    expect(store.idempotency).toHaveLength(1);
+    expect(counter.executions).toBe(1);
+  });
+
+  test("a stuck RUNNING money route is never taken over", async () => {
+    const pay = (key: string) =>
+      signedRequest({
+        method: "POST",
+        path: `${base}/widgets/pay`,
+        idempotencyKey: key,
+      });
+    store.idempotency.push({
+      keyId,
+      key: "idem-pay-stuck1",
+      method: "POST",
+      path: `${base}/widgets/pay`,
+      bodyHash: hashBody(new Uint8Array()),
+      actor: "admin@example.com",
+      role: "admin",
+      pii: false,
+      state: "RUNNING",
+      status: null,
+      responseBody: null,
+      createdAt: new Date(Date.now() - 11 * 60_000),
+    });
+    expect(await errorOf(await call(pay("idem-pay-stuck1")))).toMatchObject({
+      status: 409,
+      code: "in_progress",
+    });
+    expect(store.idempotency).toHaveLength(1);
+    expect(counter.executions).toBe(0);
   });
 
   test("GET calls need no key and are never stored", async () => {

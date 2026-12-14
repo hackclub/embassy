@@ -95,3 +95,18 @@ export function errorBody(error: ApiError) {
 export function errorResponse(error: ApiError): Response {
   return jsonResponse(error.status, errorBody(error), error.headers);
 }
+
+const nothingWrittenErrors = new WeakSet<object>();
+
+export function markNothingWritten<T extends object>(error: T): T {
+  nothingWrittenErrors.add(error);
+  return error;
+}
+
+export function isNothingWritten(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    nothingWrittenErrors.has(error)
+  );
+}

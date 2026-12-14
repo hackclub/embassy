@@ -22,6 +22,7 @@ export interface AdminRoute {
   action: string;
   minRole: MinRole;
   systemOk: boolean;
+  mutatesMoney: boolean;
   query: FieldShape<object>;
   body: FieldShape<object> | null;
   handler: (context: AdminContext) => Promise<AdminResult>;
@@ -33,6 +34,7 @@ export interface RouteInput<Query extends object, Body extends object> {
   action: string;
   minRole?: "admin" | "superadmin";
   systemOk?: boolean;
+  mutatesMoney?: boolean;
   query?: FieldShape<Query>;
   body?: FieldShape<Body>;
   handler: (context: AdminContext<Query, Body>) => Promise<AdminResult>;
@@ -48,6 +50,7 @@ export function defineRoute<
     action: input.action,
     minRole: input.minRole ?? "admin",
     systemOk: input.systemOk ?? true,
+    mutatesMoney: input.mutatesMoney ?? false,
     query: (input.query ?? {}) as FieldShape<object>,
     body: (input.body ?? null) as FieldShape<object> | null,
     handler: input.handler as AdminRoute["handler"],

@@ -1,3 +1,4 @@
+import logger from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { GrantExportError } from "@/lib/services/grant-export.service";
 import {
@@ -205,23 +206,36 @@ export const actionRoutes = [
         }),
       );
       if (!result.found) throw notFound("That order no longer exists.");
-      if (context.body.proofUrl) {
-        await prisma.shopOrder.update({
-          where: { id },
-          data: { proofUrl: context.body.proofUrl },
+      // the ship is committed, so everything after it is best effort and never throws
+      try {
+        if (context.body.proofUrl) {
+          await prisma.shopOrder.update({
+            where: { id },
+            data: { proofUrl: context.body.proofUrl },
+          });
+        }
+        await audit(context, id, "THESIS_ORDER_SHIPPED");
+        return ok({
+          order: await loadOrderSummary(id, context.claims.pii),
+          over_internal_cost: result.overCost,
+        });
+      } catch (error) {
+        logger.error(
+          { err: error instanceof Error ? error.message : String(error), id },
+          "thesis_admin_ship_answer_fallback",
+        );
+        return ok({
+          order: { id, status: "fulfilled" },
+          over_internal_cost: result.overCost,
         });
       }
-      await audit(context, id, "THESIS_ORDER_SHIPPED");
-      return ok({
-        order: await loadOrderSummary(id, context.claims.pii),
-        over_internal_cost: result.overCost,
-      });
     },
   }),
   defineRoute<object, { grantCents: number; reason: string }>({
     method: "POST",
     pattern: "/orders/:id/grant",
     action: "grant",
+    mutatesMoney: true,
     body: {
       grantCents: fields.integer({ min: 1, max: maxCostCents }),
       reason: fields.string({ min: 3, max: 200 }),
@@ -245,6 +259,7 @@ export const actionRoutes = [
     method: "DELETE",
     pattern: "/orders/:id/grant",
     action: "grant",
+    mutatesMoney: true,
     handler: async (context) => {
       const id = context.params.id as string;
       await requirePending(id);
@@ -271,6 +286,7 @@ export const actionRoutes = [
     method: "POST",
     pattern: "/orders/:id/refund",
     action: "refund",
+    mutatesMoney: true,
     minRole: "superadmin",
     body: {
       reason: fields.string({ min: 3, max: 500 }),
@@ -339,6 +355,7 @@ export const actionRoutes = [
     method: "POST",
     pattern: "/grants/export",
     action: "grants_export",
+    mutatesMoney: true,
     minRole: "superadmin",
     body: { markFulfilled: fields.boolean(), ids: optional(idListField()) },
     handler: async (context) => {

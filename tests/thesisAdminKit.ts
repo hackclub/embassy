@@ -20,10 +20,13 @@ export const store: Store = {
   userSelects: [],
 };
 
+export const failures = { idempotencyFinish: false };
+
 export const ipLimit = { blocked: false };
 
 export function resetStore(): void {
   ipLimit.blocked = false;
+  failures.idempotencyFinish = false;
   store.nonces = [];
   store.idempotency = [];
   store.users = [];
@@ -120,6 +123,7 @@ export const db = {
       where: { keyId_key: { keyId: string; key: string } };
       data: Row;
     }) => {
+      if (failures.idempotencyFinish) throw new Error("connection reset");
       const row = store.idempotency.find(
         (entry) =>
           entry.keyId === where.keyId_key.keyId &&

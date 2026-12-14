@@ -6,6 +6,8 @@ import type { HttpMethod } from "./types";
 export const idempotencyTtlMs = 24 * 60 * 60 * 1000;
 export const idempotencyStuckMs = 10 * 60 * 1000;
 
+const inProgressMessage = "That request is in progress, retry later.";
+
 const keyPattern = /^[A-Za-z0-9_-]{8,128}$/;
 
 export const mutatingMethods: readonly HttpMethod[] = [
@@ -38,6 +40,7 @@ export interface IdempotencyRequest {
   actor: string;
   role: string;
   pii: boolean;
+  mutatesMoney?: boolean;
 }
 
 export type IdempotencyStart =
@@ -65,13 +68,16 @@ export async function startIdempotent(
   const where = { keyId_key: { keyId: request.keyId, key: request.key } };
   const cutoff = new Date(now.getTime() - idempotencyTtlMs);
   const stuckCutoff = new Date(now.getTime() - idempotencyStuckMs);
+  // a stuck RUNNING money row may have committed, so only the ttl removes it
   await prisma.thesisAdminIdempotency.deleteMany({
     where: {
       keyId: request.keyId,
       key: request.key,
       OR: [
         { createdAt: { lt: cutoff } },
-        { state: "RUNNING", createdAt: { lt: stuckCutoff } },
+        ...(request.mutatesMoney
+          ? []
+          : [{ state: "RUNNING" as const, createdAt: { lt: stuckCutoff } }]),
       ],
     },
   });
@@ -92,8 +98,7 @@ export async function startIdempotent(
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const existing = await prisma.thesisAdminIdempotency.findUnique({ where });
-    if (!existing)
-      throw new ApiError("in_progress", "That request is still running.");
+    if (!existing) throw new ApiError("in_progress", inProgressMessage);
     const same =
       existing.method === request.method &&
       existing.path === request.path &&
@@ -108,7 +113,7 @@ export async function startIdempotent(
       );
     }
     if (existing.state !== "DONE" || existing.status === null) {
-      throw new ApiError("in_progress", "That request is still running.");
+      throw new ApiError("in_progress", inProgressMessage);
     }
     return {
       kind: "replay",
@@ -117,12 +122,7 @@ export async function startIdempotent(
   }
   pruneOccasionally("idempotency", () =>
     prisma.thesisAdminIdempotency.deleteMany({
-      where: {
-        OR: [
-          { createdAt: { lt: cutoff } },
-          { state: "RUNNING", createdAt: { lt: stuckCutoff } },
-        ],
-      },
+      where: { createdAt: { lt: cutoff } },
     }),
   );
   return { kind: "fresh" };
