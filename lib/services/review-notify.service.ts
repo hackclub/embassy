@@ -11,7 +11,10 @@ import {
 
 const notifyLog = createLogger({ component: "review-notify" });
 
-export async function notifyMakerOfReview(submissionId: string): Promise<void> {
+export async function notifyMakerOfReview(
+  submissionId: string,
+  options: { returnedByStaff?: boolean } = {},
+): Promise<void> {
   if (!isSlackEnabled()) return;
 
   try {
@@ -69,6 +72,7 @@ export async function notifyMakerOfReview(submissionId: string): Promise<void> {
       permanentlyRejected:
         submission.status === "REJECTED" && Boolean(submission.project?.permanentlyRejectedAt),
       dashboardUrl: `${getBaseUrl()}/me`,
+      returnedByStaff: options.returnedByStaff,
     });
 
     if (result.ok) {

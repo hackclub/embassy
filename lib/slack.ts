@@ -80,6 +80,7 @@ export interface ReviewDmContent {
   approvedHours?: number | null;
   recordedHours?: number | null;
   permanentlyRejected?: boolean;
+  returnedByStaff?: boolean;
 }
 
 export interface RevertDmContent {
@@ -101,7 +102,9 @@ export function buildReviewDm(input: ReviewDmContent): SlackMessage {
       text: {
         type: "mrkdwn",
         text:
-          "*Your project has been reviewed*\n" +
+          (input.returnedByStaff
+            ? "*Your project was returned by staff*\n"
+            : "*Your project has been reviewed*\n") +
           `*${escapeMrkdwn(title)}*, *${label}*${hoursLine}`,
       },
     },
@@ -109,7 +112,9 @@ export function buildReviewDm(input: ReviewDmContent): SlackMessage {
       type: "section",
       text: {
         type: "mrkdwn",
-        text: note
+        text: input.returnedByStaff
+          ? "*What happens next*\nStaff returned this project so you can edit it and send it again. Open it in Embassy, make your changes and resubmit."
+          : note
           ? `*Reviewer note*\n> ${escapeMrkdwn(note).slice(0, SECTION_TEXT_LIMIT - NOTE_RESERVED)}`
           : "*Reviewer note*\nThe reviewer didn't leave one. Ask us if you want the detail.",
       },

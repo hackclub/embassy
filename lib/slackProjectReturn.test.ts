@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   parseProjectReturn,
   projectReturnReply,
+  type ProjectReturnRequest,
   type ProjectReturnDeps,
   type ReturnCandidate,
 } from "./slackProjectReturn";
@@ -24,7 +25,10 @@ function submission(
   };
 }
 
-function makeDeps(candidates: Record<string, ReturnCandidate[]>) {
+function makeDeps(
+  candidates: Record<string, ReturnCandidate[]>,
+  everyone: ReturnCandidate[] = [],
+) {
   const created: Record<string, unknown>[] = [];
   const deps: ProjectReturnDeps = {
     findBySlackId: async (slackId) =>
@@ -36,6 +40,12 @@ function makeDeps(candidates: Record<string, ReturnCandidate[]>) {
     findByEmail: async (email) =>
       email === "maker@example.com" ? { id: "u1" } : null,
     listCandidates: async (userId) => candidates[userId] ?? [],
+    searchProjects: async (name) =>
+      everyone.filter((candidate) =>
+        candidate.title.toLowerCase().includes(name.toLowerCase()),
+      ),
+    displayName: async (slackId) =>
+      ({ UMAKER: "starfox", UOTHER: "otter" })[slackId ?? ""] ?? null,
     createRequest: async (input) => {
       created.push(input);
       return "req1";
@@ -96,100 +106,134 @@ describe("parseProjectReturn", () => {
 });
 
 describe("projectReturnReply", () => {
-  const star: ReturnCandidate = { title: "Star Map", submission: submission() };
+  const star: ReturnCandidate = {
+    title: "Star Map",
+    makerSlackId: "UMAKER",
+    submission: submission(),
+  };
+  const ask = (
+    projectName: string,
+    senderSlackId: string,
+    target: ProjectReturnRequest["target"] = { kind: "self" },
+  ) => ({ projectName, target, senderSlackId, ...base });
 
-  it("asks the maker to confirm with buttons", async () => {
-    const { deps, created } = makeDeps({ u1: [star] });
-    const reply = await projectReturnReply(
-      {
-        projectName: "star map",
-        target: { kind: "self" },
-        senderSlackId: "UMAKER",
-        ...base,
-      },
-      deps,
-    );
+  it("refuses a maker returning their own project", async () => {
+    const { deps, created } = makeDeps({ u1: [star] }, [star]);
+    const reply = await projectReturnReply(ask("Star Map", "UMAKER"), deps);
+    expect(reply.kind === "text" && reply.text).toContain("superadmins");
+    expect(created).toHaveLength(0);
+  });
+
+  it("refuses a teammate or a maker aiming at someone else", async () => {
+    const { deps, created } = makeDeps({ u1: [star] }, [star]);
+    for (const request of [
+      ask("Star Map", "UOTHER"),
+      ask("Star Map", "UOTHER", { kind: "slack", slackId: "UMAKER" }),
+    ]) {
+      const reply = await projectReturnReply(request, deps);
+      expect(reply.kind === "text" && reply.text).toContain("superadmins");
+    }
+    expect(created).toHaveLength(0);
+  });
+
+  it("finds one project by name alone and confirms with the slack name", async () => {
+    const { deps, created } = makeDeps({}, [star]);
+    const reply = await projectReturnReply(ask("star map", "UADMIN"), deps);
     expect(reply.kind).toBe("confirm");
     if (reply.kind !== "confirm") return;
-    expect(JSON.stringify(reply.blocks)).toContain("Star Map");
-    expect(JSON.stringify(reply.blocks)).toContain('"style":"primary"');
-    expect(JSON.stringify(reply.blocks)).toContain("Cancel");
+    const blocks = JSON.stringify(reply.blocks);
+    expect(blocks).toContain("Star Map");
+    expect(blocks).toContain("starfox");
+    expect(blocks).toContain('"style":"primary"');
+    expect(blocks).toContain("Cancel");
     expect(created).toEqual([
       {
-        requesterSlackId: "UMAKER",
-        requesterUserId: "u1",
+        requesterSlackId: "UADMIN",
+        requesterUserId: "admin",
         submissionId: "sub1",
         channelId: "C1",
       },
     ]);
   });
 
-  it("refuses another maker aiming at someone else", async () => {
-    const { deps, created } = makeDeps({ u1: [star] });
-    const reply = await projectReturnReply(
+  it("falls back to a neutral label, never a real name or email", async () => {
+    const { deps } = makeDeps({}, [{ ...star, makerSlackId: "UUNKNOWN" }]);
+    const reply = await projectReturnReply(ask("Star Map", "UADMIN"), deps);
+    expect(reply.kind).toBe("confirm");
+    const out = JSON.stringify(reply);
+    expect(out).toContain("a maker");
+    expect(out).not.toContain("@example.com");
+  });
+
+  it("prefers an exact title over a longer one that contains it", async () => {
+    const { deps } = makeDeps({}, [
       {
-        projectName: "Star Map",
-        target: { kind: "slack", slackId: "UMAKER" },
-        senderSlackId: "UOTHER",
-        ...base,
+        ...star,
+        title: "Star Map Pro",
+        submission: submission({ id: "sub2" }),
       },
-      deps,
-    );
-    expect(reply).toEqual({
-      kind: "text",
-      text: "You can only return your own projects.",
-    });
+      star,
+    ]);
+    const reply = await projectReturnReply(ask("Star Map", "UADMIN"), deps);
+    expect(reply.kind === "confirm" && reply.requestId).toBe("req1");
+  });
+
+  it("lists several matches with slack names and asks for a mention", async () => {
+    const { deps, created } = makeDeps({}, [
+      star,
+      {
+        title: "Star Chart",
+        makerSlackId: "UOTHER",
+        submission: submission({ id: "sub2" }),
+      },
+      {
+        title: "Star Dust",
+        makerSlackId: null,
+        submission: submission({ id: "sub3" }),
+      },
+    ]);
+    const reply = await projectReturnReply(ask("star", "UADMIN"), deps);
+    expect(reply.kind).toBe("text");
+    const text = reply.kind === "text" ? reply.text : "";
+    expect(text).toContain("Star Map, by starfox");
+    expect(text).toContain("Star Chart, by otter");
+    expect(text).toContain("Star Dust, by a maker");
+    expect(text).toContain("mentioning the maker");
     expect(created).toHaveLength(0);
   });
 
-  it("lets a superadmin target by mention or email without echoing the email", async () => {
+  it("says so when nothing matches", async () => {
+    const { deps, created } = makeDeps({}, [star]);
+    const reply = await projectReturnReply(ask("Moon", "UADMIN"), deps);
+    expect(reply.kind === "text" && reply.text).toContain(
+      "couldn't find a project",
+    );
+    expect(created).toHaveLength(0);
+  });
+
+  it("still narrows by mention or email without echoing the email", async () => {
     const { deps, created } = makeDeps({ u1: [star] });
     for (const target of [
       { kind: "slack", slackId: "UMAKER" } as const,
       { kind: "email", email: "maker@example.com" } as const,
     ]) {
       const reply = await projectReturnReply(
-        { projectName: "Star Map", target, senderSlackId: "UADMIN", ...base },
+        ask("Star Map", "UADMIN", target),
         deps,
       );
       expect(reply.kind).toBe("confirm");
       expect(JSON.stringify(reply)).not.toContain("maker@example.com");
     }
     expect(created).toHaveLength(2);
-    expect(created[0]).toMatchObject({
-      requesterUserId: "admin",
-      submissionId: "sub1",
-    });
   });
 
-  it("lists titles when nothing or several match", async () => {
-    const { deps } = makeDeps({
-      u1: [
-        star,
-        { title: "Star Chart", submission: submission({ id: "sub2" }) },
-      ],
-    });
-    const none = await projectReturnReply(
-      {
-        projectName: "Moon",
-        target: { kind: "self" },
-        senderSlackId: "UMAKER",
-        ...base,
-      },
+  it("asks for one person when several are named", async () => {
+    const { deps } = makeDeps({}, [star]);
+    const reply = await projectReturnReply(
+      ask("Star Map", "UADMIN", { kind: "unclear" }),
       deps,
     );
-    expect(none.kind === "text" && none.text).toContain("Star Map");
-    const several = await projectReturnReply(
-      {
-        projectName: "star",
-        target: { kind: "self" },
-        senderSlackId: "UMAKER",
-        ...base,
-      },
-      deps,
-    );
-    expect(several.kind === "text" && several.text).toContain("Star Chart");
-    expect(several.kind).toBe("text");
+    expect(reply.kind === "text" && reply.text).toContain("exactly one person");
   });
 
   it.each([
@@ -198,73 +242,34 @@ describe("projectReturnReply", () => {
     ["ACCEPTED", "already been reviewed"],
     ["REJECTED", "already been reviewed"],
   ])("replies why a %s ship cannot be returned", async (status, why) => {
-    const { deps, created } = makeDeps({
-      u1: [{ title: "Star Map", submission: submission({ status }) }],
-    });
-    const reply = await projectReturnReply(
-      {
-        projectName: "Star Map",
-        target: { kind: "self" },
-        senderSlackId: "UMAKER",
-        ...base,
-      },
-      deps,
-    );
+    const { deps, created } = makeDeps({}, [
+      { ...star, submission: submission({ status }) },
+    ]);
+    const reply = await projectReturnReply(ask("Star Map", "UADMIN"), deps);
     expect(reply.kind === "text" && reply.text).toContain(why);
     expect(created).toHaveLength(0);
   });
 
   it("says an unsubmitted project has nothing to return", async () => {
-    const { deps } = makeDeps({
-      u1: [{ title: "Star Map", submission: null }],
-    });
-    const reply = await projectReturnReply(
-      {
-        projectName: "Star Map",
-        target: { kind: "self" },
-        senderSlackId: "UMAKER",
-        ...base,
-      },
-      deps,
-    );
+    const { deps } = makeDeps({}, [{ ...star, submission: null }]);
+    const reply = await projectReturnReply(ask("Star Map", "UADMIN"), deps);
     expect(reply.kind === "text" && reply.text).toContain(
       "hasn't been submitted",
     );
   });
 
-  it("serves a teammate through the project list like the maker", async () => {
-    const { deps } = makeDeps({
-      u2: [
-        {
-          title: "Star Map",
-          submission: submission({ id: "sub9", userId: "u2" }),
-        },
-      ],
-    });
+  it("refuses ships a reviewer picked up and team ships", async () => {
+    const { deps } = makeDeps({}, [
+      { ...star, submission: submission({ ariPhase: "under_review" }) },
+    ]);
+    const picked = await projectReturnReply(ask("Star Map", "UADMIN"), deps);
+    expect(picked.kind === "text" && picked.text).toContain("ask staff");
+    const team = makeDeps({}, [
+      { ...star, submission: submission({ teammateCount: 2 }) },
+    ]);
     const reply = await projectReturnReply(
-      {
-        projectName: "Star Map",
-        target: { kind: "self" },
-        senderSlackId: "UOTHER",
-        ...base,
-      },
-      deps,
-    );
-    expect(reply.kind).toBe("confirm");
-  });
-
-  it("refuses team ships", async () => {
-    const { deps } = makeDeps({
-      u1: [{ title: "Star Map", submission: submission({ teammateCount: 2 }) }],
-    });
-    const reply = await projectReturnReply(
-      {
-        projectName: "Star Map",
-        target: { kind: "self" },
-        senderSlackId: "UMAKER",
-        ...base,
-      },
-      deps,
+      ask("Star Map", "UADMIN"),
+      team.deps,
     );
     expect(reply.kind === "text" && reply.text).toContain("team review");
   });

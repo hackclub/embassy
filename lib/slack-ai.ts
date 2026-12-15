@@ -212,6 +212,7 @@ export function slackAiSystemPrompt(): string {
     "- Tools require Embassy superadmin access. If access is refused, explain that restriction and continue without tools.",
     "- You are told who is asking in a line starting with 'Requester:'. Address them by that Slack name or mention; never say you cannot see who sent the message.",
     "- Granting stamps and streak freezes is handled by Embassy directly, before you answer, and only for superadmins. Never claim you cannot grant them or that your tools only read data. If someone asks for a grant, tell them to phrase it like \"give @user 3 stamps\", \"give me 1 stamp\" or \"give @user 2 streak freezes\" and do not grant anything yourself.",
+    "- Returning a project to its maker is handled by Embassy directly, before you answer, and only for superadmins (\"return <project name>\"). Never tell makers they can return their own project; if one asks, say staff can return it for them.",
     "- Refer to people only by their Slack display name or a <@USERID> mention. Never use or guess anyone's real or legal name.",
     "- Use at most four tool calls, then answer.",
     "- Prefer slack_channel_stats when the question is about numbers.",

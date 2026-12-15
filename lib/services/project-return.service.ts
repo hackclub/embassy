@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import { auditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import {
+  changesRequestedData,
+  staffReturnAuditAction,
+} from "@/lib/projectReturnState";
+import { notifyMakerOfReview } from "@/lib/services/review-notify.service";
+import {
   sendSubmissionToReview,
   withdrawSubmissionFromReview,
 } from "@/lib/review";
@@ -59,12 +64,13 @@ export interface ReturnDeps {
   claimRequest: (id: string, now: Date) => Promise<boolean>;
   loadSubmission: (id: string) => Promise<ReturnableSubmission | null>;
   withdraw: (submissionId: string) => Promise<void>;
-  setDraft: (submissionId: string) => Promise<boolean>;
+  setChangesRequested: (submissionId: string) => Promise<boolean>;
   resend: (submissionId: string) => Promise<boolean>;
   audit: (input: {
     requesterUserId: string;
     submissionId: string;
   }) => Promise<void>;
+  notify: (submissionId: string) => Promise<void>;
 }
 
 export const returnDeps: ReturnDeps = {
@@ -118,8 +124,7 @@ export const returnDeps: ReturnDeps = {
     };
   },
   withdraw: withdrawSubmissionFromReview,
-  // forget the old ship so a resubmit goes out as a fresh one
-  setDraft: async (submissionId) => {
+  setChangesRequested: async (submissionId) => {
     const updated = await prisma.submission.updateMany({
       where: {
         id: submissionId,
@@ -128,36 +133,25 @@ export const returnDeps: ReturnDeps = {
         ariDecision: null,
         OR: [{ ariPhase: null }, { ariPhase: { in: untouchedPhases } }],
       },
-      data: {
-        status: "DRAFT",
-        ariSubmissionId: null,
-        reviewPlatform: null,
-        reviewSequence: null,
-        ariPhase: null,
-        ariDecision: null,
-        ariSendError: null,
-        ariLastSyncAt: new Date(),
-      },
+      data: changesRequestedData(new Date()),
     });
     return updated.count === 1;
   },
   resend: async (submissionId) =>
     (await sendSubmissionToReview(submissionId)).ok,
   audit: async ({ requesterUserId, submissionId }) => {
-    const requester = await prisma.user.findUnique({
-      where: { id: requesterUserId },
-      select: { role: true },
-    });
     await auditLog({
       entityType: "Submission",
       entityId: submissionId,
-      action: "SUBMISSION_RETURNED_TO_DRAFT",
+      action: staffReturnAuditAction,
       actor: requesterUserId,
-      actorType: requester?.role === "SUPERADMIN" ? "ADMIN" : "RECIPIENT",
-      afterValue: { source: "slack" },
-      description: "Returned to draft from Slack",
+      actorType: "ADMIN",
+      afterValue: { source: "slack", ariDecision: "changes" },
+      description: "Returned to the maker for changes by staff from Slack",
     });
   },
+  notify: (submissionId) =>
+    notifyMakerOfReview(submissionId, { returnedByStaff: true }),
 };
 
 export async function createReturnRequest(input: {
@@ -259,7 +253,7 @@ export async function confirmReturn(
       return { kind: "withdrawFailed" };
     }
   }
-  if (!(await deps.setDraft(submission.id))) {
+  if (!(await deps.setChangesRequested(submission.id))) {
     // it changed after it left review, so put it back rather than strand it
     if (
       submission.holdsReview &&
@@ -281,5 +275,7 @@ export async function confirmReturn(
     requesterUserId: request.requesterUserId,
     submissionId: submission.id,
   });
+  // the claimed request makes this the only send, and a failed DM must not undo the return
+  await deps.notify(submission.id).catch(() => undefined);
   return { kind: "returned" };
 }

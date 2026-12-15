@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { changesRequestedData } from "@/lib/projectReturnState";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -474,6 +475,13 @@ describe("submission accounting (isolated)", () => {
     const result = await submit("p1");
     expect(result?.error).toBeUndefined();
     expect(submissions).toHaveLength(2);
+  });
+  test("a project staff returned can be resubmitted", async () => {
+    seed({ ...changesRequestedData(new Date()), projectId: "p1" });
+    const result = await submit("p1");
+    expect(result?.error).toBeUndefined();
+    expect(submissions).toHaveLength(2);
+    expect(submissions[1]!.status).toBe("SUBMITTED");
   });
   test("nul characters in the note, description and journal are stripped before the insert", async () => {
     projects[0]!.track = "hardware";
@@ -952,6 +960,15 @@ describe("shipping an approved project again", () => {
     expect(reship.hackatimeHours).toBe(3);
     expect(reship.reshipBaselineHours).toBe(2);
     expect(reship.progressAttestedAt).toBeInstanceOf(Date);
+  });
+  test("a staff-returned reship can be shipped again after an approved ship", async () => {
+    approvedShip();
+    seed({ ...changesRequestedData(new Date()), id: "s2", hackatimeHours: 3 });
+    secondsPerHackatimeProject = 18000;
+    const result = await shipAgain("p1");
+    expect(result?.error).toBeUndefined();
+    expect(submissions).toHaveLength(3);
+    expect(submissions[2]!.status).toBe("SUBMITTED");
   });
   test("a first ship never carries a baseline, ticked or not", async () => {
     const result = await shipAgain("p1");

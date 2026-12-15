@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { changesRequestedData } from "@/lib/projectReturnState";
 import {
   cancelReturn,
   confirmReturn,
@@ -33,7 +34,7 @@ function setup(
     request?: Partial<PendingReturnRequest>;
     submission?: ReturnableSubmission | null;
     withdrawFails?: boolean;
-    setDraftFails?: boolean;
+    setChangesRequestedFails?: boolean;
     resendFails?: boolean;
   } = {},
 ) {
@@ -46,7 +47,7 @@ function setup(
     usedAt: null,
     ...options.request,
   };
-  const state = { draft: false, withdrawn: 0, audits: 0, resent: 0 };
+  const state = { draft: false, withdrawn: 0, audits: 0, resent: 0, dms: 0 };
   const deps: ReturnDeps = {
     findRequest: async () => request,
     claimRequest: async () => {
@@ -60,8 +61,8 @@ function setup(
       state.withdrawn += 1;
       if (options.withdrawFails) throw new Error("ari down");
     },
-    setDraft: async () => {
-      if (options.setDraftFails) return false;
+    setChangesRequested: async () => {
+      if (options.setChangesRequestedFails) return false;
       state.draft = true;
       return true;
     },
@@ -71,6 +72,9 @@ function setup(
     },
     audit: async () => {
       state.audits += 1;
+    },
+    notify: async () => {
+      state.dms += 1;
     },
   };
   return { deps, state, request };
@@ -96,7 +100,7 @@ describe("returnBlocker", () => {
   });
 
   it("puts a withdrawn ship back in review when it changed meanwhile", async () => {
-    const { deps, state } = setup({ setDraftFails: true });
+    const { deps, state } = setup({ setChangesRequestedFails: true });
     const outcome = await confirmReturn(
       { requestId: "req1", clickerSlackId: "U1", now },
       deps,
@@ -108,7 +112,10 @@ describe("returnBlocker", () => {
   });
 
   it("says staff must resend when putting it back fails", async () => {
-    const { deps } = setup({ setDraftFails: true, resendFails: true });
+    const { deps } = setup({
+      setChangesRequestedFails: true,
+      resendFails: true,
+    });
     const outcome = await confirmReturn(
       { requestId: "req1", clickerSlackId: "U1", now },
       deps,
@@ -158,7 +165,13 @@ describe("confirmReturn", () => {
     ).toEqual({
       kind: "returned",
     });
-    expect(state).toEqual({ draft: true, withdrawn: 1, audits: 1, resent: 0 });
+    expect(state).toEqual({
+      draft: true,
+      withdrawn: 1,
+      audits: 1,
+      resent: 0,
+      dms: 1,
+    });
   });
 
   it("ignores another clicker and keeps the request usable", async () => {
@@ -214,6 +227,28 @@ describe("confirmReturn", () => {
     expect(second.kind).toBe("used");
     expect(state.withdrawn).toBe(1);
     expect(state.audits).toBe(1);
+    expect(state.dms).toBe(1);
+  });
+
+  it("sends no DM when the return did not happen", async () => {
+    const { deps, state } = setup({ setChangesRequestedFails: true });
+    await confirmReturn({ requestId: "req1", clickerSlackId: "U1", now }, deps);
+    expect(state.dms).toBe(0);
+  });
+
+  it("still returns when the DM throws", async () => {
+    const { deps } = setup();
+    deps.notify = async () => {
+      throw new Error("slack down");
+    };
+    expect(
+      (
+        await confirmReturn(
+          { requestId: "req1", clickerSlackId: "U1", now },
+          deps,
+        )
+      ).kind,
+    ).toBe("returned");
   });
 
   it("leaves the status alone when the withdrawal fails", async () => {
@@ -297,5 +332,22 @@ describe("cancelReturn", () => {
         )
       ).kind,
     ).toBe("ignored");
+  });
+});
+
+describe("changesRequestedData", () => {
+  it("leaves the state a changes decision leaves", () => {
+    const data = changesRequestedData(now);
+    expect(data).toMatchObject({
+      status: "REJECTED",
+      ariDecision: "changes",
+      ariPhase: "reviewed",
+      reviewedAt: now,
+      reviewedById: null,
+      ariSubmissionId: null,
+      reviewPlatform: null,
+      reviewSequence: null,
+    });
+    expect(data.reviewReason.length).toBeGreaterThan(0);
   });
 });

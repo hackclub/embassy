@@ -1,4 +1,6 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { fetchSlackDisplayName } from "@/lib/slack-avatar";
 import { escapeMrkdwn, type SlackBlock } from "@/lib/slack";
 import {
   createReturnRequest,
@@ -20,6 +22,7 @@ export interface ProjectReturnRequest {
 
 export interface ReturnCandidate {
   title: string;
+  makerSlackId: string | null;
   submission: ReturnableSubmission | null;
 }
 
@@ -29,7 +32,58 @@ export interface ProjectReturnDeps {
   ) => Promise<{ id: string; role: string } | null>;
   findByEmail: (email: string) => Promise<{ id: string } | null>;
   listCandidates: (userId: string) => Promise<ReturnCandidate[]>;
+  searchProjects: (name: string) => Promise<ReturnCandidate[]>;
+  displayName: (slackId: string | null) => Promise<string | null>;
   createRequest: typeof createReturnRequest;
+}
+
+function candidateSelect(userId: string | null) {
+  return {
+    title: true,
+    submissions: {
+      where: userId ? { userId } : {},
+      orderBy: { createdAt: "desc" },
+      take: 1,
+      select: {
+        id: true,
+        userId: true,
+        status: true,
+        creditsAwarded: true,
+        teamLeadSubmissionId: true,
+        ariSubmissionId: true,
+        reviewPlatform: true,
+        ariPhase: true,
+        ariDecision: true,
+        user: { select: { slackId: true } },
+        _count: { select: { teammates: true } },
+      },
+    },
+  } satisfies Prisma.ProjectSelect;
+}
+
+function toCandidate(
+  project: Prisma.ProjectGetPayload<{
+    select: ReturnType<typeof candidateSelect>;
+  }>,
+): ReturnCandidate {
+  const row = project.submissions[0];
+  return {
+    title: project.title,
+    makerSlackId: row?.user.slackId ?? null,
+    submission: row
+      ? {
+          id: row.id,
+          userId: row.userId,
+          status: row.status,
+          creditsAwarded: row.creditsAwarded,
+          teamLeadSubmissionId: row.teamLeadSubmissionId,
+          teammateCount: row._count.teammates,
+          holdsReview: Boolean(row.ariSubmissionId || row.reviewPlatform),
+          ariPhase: row.ariPhase,
+          ariDecision: row.ariDecision,
+        }
+      : null,
+  };
 }
 
 export const projectReturnDeps: ProjectReturnDeps = {
@@ -52,47 +106,23 @@ export const projectReturnDeps: ProjectReturnDeps = {
       },
       orderBy: { updatedAt: "desc" },
       take: 100,
-      select: {
-        title: true,
-        submissions: {
-          where: { userId },
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: {
-            id: true,
-            userId: true,
-            status: true,
-            creditsAwarded: true,
-            teamLeadSubmissionId: true,
-            ariSubmissionId: true,
-            reviewPlatform: true,
-            ariPhase: true,
-            ariDecision: true,
-            _count: { select: { teammates: true } },
-          },
-        },
-      },
+      select: candidateSelect(userId),
     });
-    return projects.map((project) => {
-      const row = project.submissions[0];
-      return {
-        title: project.title,
-        submission: row
-          ? {
-              id: row.id,
-              userId: row.userId,
-              status: row.status,
-              creditsAwarded: row.creditsAwarded,
-              teamLeadSubmissionId: row.teamLeadSubmissionId,
-              teammateCount: row._count.teammates,
-              holdsReview: Boolean(row.ariSubmissionId || row.reviewPlatform),
-              ariPhase: row.ariPhase,
-              ariDecision: row.ariDecision,
-            }
-          : null,
-      };
-    });
+    return projects.map(toCandidate);
   },
+  searchProjects: async (name) => {
+    const projects = await prisma.project.findMany({
+      where: {
+        deletedAt: null,
+        title: { contains: name, mode: "insensitive" },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+      select: candidateSelect(null),
+    });
+    return projects.map(toCandidate);
+  },
+  displayName: fetchSlackDisplayName,
   createRequest: createReturnRequest,
 };
 
@@ -142,13 +172,19 @@ export type ProjectReturnReply =
   | { kind: "text"; text: string }
   | { kind: "confirm"; text: string; blocks: SlackBlock[]; requestId: string };
 
-export function confirmBlocks(title: string, requestId: string): SlackBlock[] {
+export const neutralMakerName = "a maker";
+
+export function confirmBlocks(
+  title: string,
+  makerName: string,
+  requestId: string,
+): SlackBlock[] {
   return [
     {
       type: "section",
       text: {
         type: "mrkdwn",
-        text: `Return *${escapeMrkdwn(title)}* to draft? It leaves the review queue and you can edit it and submit again.`,
+        text: `Return *${escapeMrkdwn(title)}* by ${escapeMrkdwn(makerName)} for changes? It leaves the review queue, the maker gets a DM, and they can edit it and submit again.`,
       },
     },
     {
@@ -179,6 +215,20 @@ function titleList(titles: string[]): string {
     .join("\n");
 }
 
+function pickMatches(
+  candidates: ReturnCandidate[],
+  projectName: string,
+): ReturnCandidate[] {
+  const wanted = projectName.toLowerCase();
+  const exact = candidates.filter(
+    (candidate) => candidate.title.toLowerCase() === wanted,
+  );
+  if (exact.length > 0) return exact;
+  return candidates.filter((candidate) =>
+    candidate.title.toLowerCase().includes(wanted),
+  );
+}
+
 export async function projectReturnReply(
   input: ProjectReturnRequest & { senderSlackId: string; channel: string },
   deps: ProjectReturnDeps,
@@ -192,52 +242,55 @@ export async function projectReturnReply(
     return text(
       "I couldn't find your Embassy account. Sign in to Embassy with Slack first.",
     );
+  if (sender.role !== "SUPERADMIN")
+    return text(
+      "Only Embassy superadmins can return a project. Ask staff if yours needs to go back.",
+    );
 
-  const isSuperadmin = sender.role === "SUPERADMIN";
   if (input.target.kind === "unclear") {
     return text(
-      'Tell me exactly one person, or just say "return my project <name>".',
+      "Tell me exactly one person, or just name the project: return <project name>.",
     );
   }
-  if (input.target.kind !== "self" && !isSuperadmin) {
-    return text("You can only return your own projects.");
-  }
+  if (!input.projectName)
+    return text(
+      "Tell me which project to return, like: return <project name>.",
+    );
 
-  let subject: { id: string } | null = sender;
+  let subject: { id: string } | null = null;
   if (input.target.kind === "slack")
     subject = await deps.findBySlackId(input.target.slackId);
   else if (input.target.kind === "email")
     subject = await deps.findByEmail(input.target.email);
-  if (!subject)
+  if (input.target.kind !== "self" && !subject)
     return text("I couldn't find an Embassy account for that person.");
-  const owner = subject.id === sender.id ? "your" : "their";
 
-  if (!input.projectName)
-    return text(
-      'Tell me which project to return, like "return my project <name>".',
-    );
-
-  const candidates = await deps.listCandidates(subject.id);
-  const wanted = input.projectName.toLowerCase();
-  let matches = candidates.filter(
-    (candidate) => candidate.title.toLowerCase() === wanted,
-  );
+  const candidates = subject
+    ? await deps.listCandidates(subject.id)
+    : await deps.searchProjects(input.projectName);
+  const matches = pickMatches(candidates, input.projectName);
   if (matches.length === 0) {
-    matches = candidates.filter((candidate) =>
-      candidate.title.toLowerCase().includes(wanted),
-    );
-  }
-  if (matches.length === 0) {
+    if (!subject)
+      return text(
+        `I couldn't find a project called "${escapeMrkdwn(input.projectName)}".`,
+      );
     const titles = candidates.map((candidate) => candidate.title);
     return text(
       titles.length > 0
-        ? `I couldn't find ${owner} project "${escapeMrkdwn(input.projectName)}". These are ${owner} projects:\n${titleList(titles)}`
-        : `I couldn't find any projects for ${owner === "your" ? "you" : "them"}.`,
+        ? `I couldn't find their project "${escapeMrkdwn(input.projectName)}". These are their projects:\n${titleList(titles)}`
+        : "I couldn't find any projects for them.",
     );
   }
   if (matches.length > 1) {
+    const lines = await Promise.all(
+      matches.slice(0, 10).map(async (match) => {
+        const name =
+          (await deps.displayName(match.makerSlackId)) ?? neutralMakerName;
+        return `• ${escapeMrkdwn(match.title)}, by ${escapeMrkdwn(name)}`;
+      }),
+    );
     return text(
-      `More than one of ${owner} projects matches. Which one?\n${titleList(matches.map((match) => match.title))}`,
+      `More than one project matches. Say which one by mentioning the maker, like: return ${escapeMrkdwn(input.projectName)} for @maker.\n${lines.join("\n")}`,
     );
   }
 
@@ -249,17 +302,18 @@ export async function projectReturnReply(
   const blocker = returnBlocker(match.submission);
   if (blocker) return text(`*${escapeMrkdwn(match.title)}*: ${blocker}`);
 
+  const makerName =
+    (await deps.displayName(match.makerSlackId)) ?? neutralMakerName;
   const requestId = await deps.createRequest({
     requesterSlackId: input.senderSlackId,
     requesterUserId: sender.id,
     submissionId: match.submission.id,
     channelId: input.channel,
   });
-  const summary = `Return ${match.title} to draft?`;
   return {
     kind: "confirm",
-    text: summary,
-    blocks: confirmBlocks(match.title, requestId),
+    text: `Return ${match.title} by ${makerName} for changes?`,
+    blocks: confirmBlocks(match.title, makerName, requestId),
     requestId,
   };
 }
@@ -272,7 +326,7 @@ export function outcomeMessage(
   const name = title ? `*${escapeMrkdwn(title)}*` : "The project";
   switch (kind) {
     case "returned":
-      return `${name} is back in draft. You can edit it and submit it again.`;
+      return `${name} was returned with changes requested. The maker can edit it and submit it again.`;
     case "cancelled":
       return `Cancelled. ${name} stays where it is.`;
     case "expired":
