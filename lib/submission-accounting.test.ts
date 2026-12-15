@@ -153,6 +153,7 @@ function client() {
       },
       count: async ({ where }: Row) =>
         journalEntries.filter((j) => matches(j, where)).length,
+      findMany: async () => [],
     },
     submission: {
       findUnique: async ({ where }: Row) =>
@@ -280,6 +281,7 @@ mock.module("@/lib/org", () => ({
   getCurrentUserWithRole: async () => ({ id: "admin", role: "ADMIN" }),
 }));
 mock.module("@/lib/hackatime", () => ({
+  logLinkEvent: async () => {},
   getProjectHackatimeHours: async () => 2,
   getLinkedAccount: async (userId: string) =>
     linkedUserIds.has(userId)
@@ -553,9 +555,9 @@ describe("submission accounting (isolated)", () => {
     expect((await submit("p1"))?.error).toContain("Link your Hackatime account");
     expect(submissions).toHaveLength(0);
   });
-  test("hardware cannot ship without a journal.md", async () => {
+  test("hardware cannot ship without a journal entry with a Lapse attached", async () => {
     projects[0]!.track = "hardware";
-    expect((await submit("p1"))?.error).toContain("journal URL");
+    expect((await submit("p1"))?.error).toContain("journal entry with a Lapse timelapse");
     expect(submissions).toHaveLength(0);
   });
   test("hardware refuses a journal link that is not a markdown file on github", async () => {

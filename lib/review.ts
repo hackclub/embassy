@@ -12,6 +12,7 @@ import {
 } from "@/lib/review-platform";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { ARI_PENDING_PHASES } from "@/lib/ari-phases";
+import { journalSeconds } from "@/lib/entry-seconds";
 import {
   buildAriJournals,
   journalProgramMinutes,
@@ -133,6 +134,10 @@ const ariSubmissionInclude = {
           content: true,
           entryDate: true,
           capturedSeconds: true,
+          unrecordedSeconds: true,
+          lapses: {
+            select: { lapseTimelapseId: true, durationSeconds: true, name: true },
+          },
         },
       },
     },
@@ -158,7 +163,12 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
   if (repoConflict) return fail(repoConflict);
   if (projectTrackIsHardware(project.track)) {
     // hardware shipped before journals were required still carries hackatime
-    if (submission.hackatimeWaived && !journalSnapshotEntry(submission)) {
+    const embassyJournalTime = journalSeconds(project.journalEntries ?? []);
+    if (
+      submission.hackatimeWaived &&
+      !journalSnapshotEntry(submission) &&
+      embassyJournalTime === 0
+    ) {
       return fail(
         "Add your journal.md and the hours it covers before submitting, so the reviewer has time to approve.",
       );

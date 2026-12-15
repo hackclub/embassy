@@ -130,6 +130,7 @@ model User {
   hackatimeLinkedAt       DateTime?
   hackatimeTokenEncrypted String?
   hackatimeGithubUsername String?
+  lapseAccount            LapseAccount?
 
   streakRemindersEnabled Boolean @default(false)
 
@@ -813,8 +814,10 @@ model JournalEntry {
   projectId       String?
   imageUrls       String[] @default([])
   capturedSeconds Int?
+  unrecordedSeconds Int      @default(0)
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   project         Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  lapses          JournalEntryLapse[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1375,4 +1378,31 @@ model ProjectReturnRequest {
 
   @@index([submissionId])
   @@index([expiresAt])
+}
+
+model LapseAccount {
+  id                    String    @id @default(cuid())
+  userId                String    @unique
+  lapseUserId           String?
+  accessTokenEncrypted  String
+  refreshTokenEncrypted String?
+  accessTokenExpiresAt  DateTime?
+  scope                 String?
+  linkedAt              DateTime  @default(now())
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model JournalEntryLapse {
+  id               String       @id @default(cuid())
+  journalEntryId   String
+  lapseTimelapseId String       @unique
+  durationSeconds  Int
+  name             String
+  fetchedAt        DateTime
+  createdAt        DateTime     @default(now())
+  journalEntry     JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+
+  @@index([journalEntryId])
 }

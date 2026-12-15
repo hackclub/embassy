@@ -147,7 +147,7 @@ test("journals reach Ari as zero-minute evidence, with devlog claimed because jo
   expect(sent[0]?.evidence).toEqual(["commits", "devlog"]);
   const journals = sent[0]?.journals as Array<Record<string, unknown>>;
   expect(journals).toHaveLength(1);
-  expect(journals[0]).toEqual({
+  expect(journals[0]).toMatchObject({
     at: new Date("2026-09-14T09:30:00Z"),
     email: "maker@example.test",
     minutes: 0,

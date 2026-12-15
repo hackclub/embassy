@@ -66,6 +66,8 @@ export default function ProjectForm({
   const [githubUrl, setGithubUrl] = useState(defaultValues?.githubUrl ?? "");
   const [demoUrl, setDemoUrl] = useState(defaultValues?.demoUrl ?? "");
   const [journalUrl, setJournalUrl] = useState(defaultValues?.journalUrl ?? "");
+  // projects that already link a journal.md keep the old field
+  const legacyJournal = Boolean(defaultValues?.journalUrl);
   const [track, setTrack] = useState<ProjectTrack>(
     normalizeProjectTrack(defaultValues?.track),
   );
@@ -261,7 +263,7 @@ export default function ProjectForm({
         </div>
       )}
 
-      {track === "hardware" && mode === "edit" && (
+      {track === "hardware" && mode === "edit" && legacyJournal && (
         <div className={modern ? "gl-field" : undefined}>
           <label
             htmlFor={`project-journal-${projectId ?? "new"}`}
@@ -282,6 +284,16 @@ export default function ProjectForm({
             className={textCls}
           />
           <p className={hintCls}>{journalUrlHint}</p>
+        </div>
+      )}
+
+      {track === "hardware" && mode === "edit" && !legacyJournal && (
+        <div className={modern ? "gl-field" : undefined}>
+          <p className={hintCls}>
+            You journal in this project&apos;s Journal tab: every time you work,
+            record it with Lapse and attach it to a journal entry. Time without a
+            Lapse may be cut.
+          </p>
         </div>
       )}
 

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import CollaboratorsPanel from "./CollaboratorsPanel";
 import ProjectForm from "./ProjectForm";
@@ -11,6 +12,7 @@ import { useShipProject } from "./useShipProject";
 import ThumbnailBand from "./ThumbnailBand";
 import ZineDrop from "./ZineDrop";
 import ZineRateHint from "./ZineRateHint";
+import { formatSeconds } from "./journal/formatSeconds";
 import { deleteProjectAction } from "@/app/actions/me";
 import { makerReviewStage } from "@/lib/makerReviewStage";
 import { useToast } from "@/components/console/toaster";
@@ -29,6 +31,7 @@ export default function ProjectDetail({
   submissionsOpen,
   missingHcaDetails = false,
   journalOnly = false,
+  embassyJournalSeconds = null,
   projectHasApprovedShip = false,
   viewerHasApprovedShip = false,
   permanentlyRejected = false,
@@ -39,6 +42,7 @@ export default function ProjectDetail({
   submissionsOpen: boolean;
   missingHcaDetails?: boolean;
   journalOnly?: boolean;
+  embassyJournalSeconds?: number | null;
   projectHasApprovedShip?: boolean;
   viewerHasApprovedShip?: boolean;
   permanentlyRejected?: boolean;
@@ -57,7 +61,8 @@ export default function ProjectDetail({
     project.submissionStatus === "SUBMITTED" ||
     project.submissionStatus === "FRAUD_REVIEW";
   const approved = project.submissionStatus === "ACCEPTED";
-  const locked = inReview || approved || projectHasApprovedShip || permanentlyRejected;
+  const locked =
+    inReview || approved || projectHasApprovedShip || permanentlyRejected;
   // an approved project opens again only for someone with their own approved ship
   const canShip =
     submissionsOpen &&
@@ -98,7 +103,15 @@ export default function ProjectDetail({
         </h1>
         {canShip && (
           <div className="flex flex-wrap items-end gap-3">
-            {journalOnly && (
+            {embassyJournalSeconds !== null && (
+              <p className="flex flex-col gap-1 text-xs text-govuk-text-muted">
+                time from your journal
+                <span className="text-sm tabular-nums text-govuk-black">
+                  {formatSeconds(embassyJournalSeconds)}
+                </span>
+              </p>
+            )}
+            {journalOnly && embassyJournalSeconds === null && (
               <label className="flex flex-col gap-1 text-xs text-govuk-text-muted">
                 hours from your journal
                 <input
@@ -125,7 +138,11 @@ export default function ProjectDetail({
               disabled={ship.pending || (shipsAgain && !ship.progressAttested)}
               className="rounded-xl bg-govuk-black px-5 py-3 font-polysans text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue disabled:opacity-50 dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
             >
-              {ship.pending ? "Shipping…" : shipsAgain ? "Ship again" : "Ship it"}
+              {ship.pending
+                ? "Shipping…"
+                : shipsAgain
+                  ? "Ship again"
+                  : "Ship it"}
             </button>
           </div>
         )}
@@ -152,7 +169,9 @@ export default function ProjectDetail({
               >
                 This project was permanently rejected and can&apos;t be shipped
                 again.
-                {permanentlyRejectedReason ? ` ${permanentlyRejectedReason}` : ""}
+                {permanentlyRejectedReason
+                  ? ` ${permanentlyRejectedReason}`
+                  : ""}
               </p>
             )}
             {project.reviewReason && !permanentlyRejected && (
@@ -232,6 +251,17 @@ export default function ProjectDetail({
         </section>
 
         <div className="flex flex-col gap-6 lg:sticky lg:top-24">
+          {project.track === "hardware" && (
+            <Link
+              href={`/me/journal/${project.id}`}
+              className={`${panelClass} block p-6 transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue`}
+            >
+              <span className="font-pixel-hackers text-lg">Journal</span>
+              <span className="mt-1 block text-sm text-govuk-text-muted">
+                Record every build session with Lapse and a short entry.
+              </span>
+            </Link>
+          )}
           <ZineRateHint
             hasZine={Boolean(zineUrl)}
             approved={project.submissionStatus === "ACCEPTED"}

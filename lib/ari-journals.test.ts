@@ -291,14 +291,21 @@ describe("the exact payload Ari receives", () => {
 
     expect(journals).toHaveLength(1);
     const sent = journals[0]!;
-    expect(sent).toEqual({
+    expect(sent).toMatchObject({
       at: new Date("2026-09-14T09:30:00Z"),
       minutes: 0,
       text: "Shipped the parser\n\nReplaced the tokenizer with a hand-written one.",
       markdown: "Shipped the parser\n\nReplaced the tokenizer with a hand-written one.",
     });
 
-    expect(Object.keys(sent).sort()).toEqual(["at", "markdown", "minutes", "text"]);
+    expect(Object.keys(sent).sort()).toEqual([
+      "at",
+      "lapse",
+      "markdown",
+      "minutes",
+      "text",
+      "unrecorded_seconds",
+    ]);
     expect(sent.at).toBeInstanceOf(Date);
     expect(new Date(sent.at).toISOString()).toBe("2026-09-14T09:30:00.000Z");
     expect(typeof sent.minutes).toBe("number");
@@ -333,5 +340,29 @@ describe("the exact payload Ari receives", () => {
       expect("hours" in journal).toBe(false);
       expect("email" in journal).toBe(false);
     }
+  });
+});
+describe("lapse attachments", () => {
+  test("clips and unrecorded time ride along while old fields stay", () => {
+    const { journals } = buildAriJournals(
+      [
+        entry({
+          unrecordedSeconds: 600,
+          lapses: [{ lapseTimelapseId: "tl1", durationSeconds: 1800, name: "soldering" }],
+        }),
+      ],
+      SCOPE,
+    );
+    expect(journals[0]).toMatchObject({
+      minutes: 0,
+      lapse: [{ id: "tl1", seconds: 1800, name: "soldering" }],
+      unrecorded_seconds: 600,
+    });
+  });
+
+  test("entries without clips send an empty list and zero", () => {
+    const { journals } = buildAriJournals([entry()], SCOPE);
+    expect(journals[0]?.lapse).toEqual([]);
+    expect(journals[0]?.unrecorded_seconds).toBe(0);
   });
 });

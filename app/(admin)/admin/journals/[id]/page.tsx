@@ -5,6 +5,7 @@ import { hasPIIAccess } from '@/lib/org';
 import { nameSelectFor, slackNamesFor, viewerName } from '@/lib/viewerNames';
 import { CREDITS_PER_HOUR } from '@/lib/constants';
 import { formatHours, isJournalReviewEnabled, journalReviewScope } from '@/lib/journalReview';
+import { entrySeconds } from '@/lib/entry-seconds';
 import { resolvePublicImageUrl } from '@/lib/r2-public-url';
 import PageHeader from '@/components/console/page-header';
 import { StatusPill } from '@/components/console/status-pill';
@@ -15,6 +16,11 @@ import { reviewStage } from '../reviewStage';
 import ReviewStatusCard from './ReviewStatusCard';
 
 const entryLimit = 50;
+
+function formatDuration(seconds: number): string {
+	const minutes = Math.round(seconds / 60);
+	return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
 	return (
@@ -82,7 +88,18 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 					where: { projectId: submission.projectId, userId: submission.userId },
 					orderBy: [{ entryDate: 'desc' }, { createdAt: 'desc' }],
 					take: entryLimit,
-					select: { id: true, title: true, content: true, entryDate: true, imageUrls: true }
+					select: {
+						id: true,
+						title: true,
+						content: true,
+						entryDate: true,
+						imageUrls: true,
+						unrecordedSeconds: true,
+						lapses: {
+							orderBy: { createdAt: 'asc' },
+							select: { id: true, name: true, durationSeconds: true, lapseTimelapseId: true }
+						}
+					}
 				})
 			: [],
 		prisma.submission.count({
@@ -200,6 +217,30 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 												</span>
 											</div>
 											<p className="whitespace-pre-wrap">{entry.content}</p>
+											{(entry.lapses.length > 0 || entry.unrecordedSeconds > 0) && (
+												<div className="space-y-1 rounded border border-govuk-border p-2">
+													<p className="text-xs font-medium text-muted-foreground">
+														Journal time {formatDuration(entrySeconds(entry))}
+													</p>
+													{entry.lapses.length > 0 && (
+														<ul role="list" className="text-xs">
+															{entry.lapses.map((clip) => (
+																<li key={clip.id}>
+																	Lapse: {clip.name || 'Untitled timelapse'} (
+																	{formatDuration(clip.durationSeconds)})
+																</li>
+															))}
+														</ul>
+													)}
+													{entry.unrecordedSeconds > 0 && (
+														<p className="text-xs">
+															Not recorded on Lapse: {formatDuration(entry.unrecordedSeconds)}. The
+															maker says this time has no timelapse, so cut it if it is not backed by
+															the journal.
+														</p>
+													)}
+												</div>
+											)}
 											{entry.imageUrls.length > 0 && (
 												<ul role="list" className="flex flex-wrap gap-2 pt-1">
 													{entry.imageUrls.map((image) => {

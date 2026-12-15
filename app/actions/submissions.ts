@@ -27,6 +27,7 @@ import {
 } from "@/lib/membership";
 import { projectTrackIsHardware } from "@/lib/project-track";
 import { findRepoConflictMessage } from "@/lib/repoConflict";
+import { hardwareJournalSeconds } from "@/lib/journal-lapse";
 import { fetchJournal } from "@/lib/journal-fetch";
 import { isGithubJournalUrl, journalUrlHint } from "@/lib/journal-url";
 import {
@@ -231,14 +232,16 @@ export async function submitProjectAction(
   const reviewOn = isReviewEnabled();
   const isProduction = process.env.NODE_ENV === "production";
   const hardware = projectTrackIsHardware(project.track);
+  const hasEmbassyJournal =
+    hardware && (await hardwareJournalSeconds(user.id, project.id)).seconds > 0;
 
   const missing = [
     project.description ? null : "a description",
     project.githubUrl ? null : "a code (GitHub) URL",
     hardware
-      ? isGithubJournalUrl(project.journalUrl)
+      ? isGithubJournalUrl(project.journalUrl) || hasEmbassyJournal
         ? null
-        : "a journal URL (the journal.md in your GitHub repo)"
+        : "a journal entry with a Lapse timelapse attached"
       : project.demoUrl
         ? null
         : "a demo URL",
@@ -364,7 +367,9 @@ export async function submitProjectAction(
           if (
             !current.description ||
             !current.githubUrl ||
-            (hardware ? !isGithubJournalUrl(current.journalUrl) : !current.demoUrl) ||
+            (hardware
+              ? !isGithubJournalUrl(current.journalUrl) && !hasEmbassyJournal
+              : !current.demoUrl) ||
             (reviewOn && isProduction && !current.thumbnailUrl)
           ) {
             throw new SubmissionAccountingError(

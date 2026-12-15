@@ -1,6 +1,6 @@
 # Hardware projects
 
-Hardware counts, and it counts the same hours as software. The difference is that the evidence looks different: photos, schematics and build notes instead of a commit history.
+Hardware counts, and it counts the same hours as software. The difference is that the evidence looks different: timelapses, schematics and build notes instead of a commit history.
 
 ## What you can make
 
@@ -10,37 +10,11 @@ Double-dipping with another Hack Club hardware program (Blueprint, Stasis, Fallo
 
 ## Logging build time
 
-- **Firmware and code**: Hackatime, linked to the project, as usual.
-- **CAD, PCB design and assembly**: log it by hand in the journal with photos and the time you spent.
-- **Sessions**: one journal entry per sitting, with what you did and what is in front of you on the desk.
+Every time you work on the project, record it with [Lapse](https://lapse.hackclub.com). It films a timelapse of your bench while you build.
 
-A journal entry that says "worked on the case" is not enough. "Second version of the case, moved the USB port to the left because the first version blocked the battery: 2h" is.
+Then write a journal entry in Embassy for that session and attach the Lapse to it. One entry per sitting, saying what you did and what is in front of you on the desk. A journal entry that says "worked on the case" is not enough. "Second version of the case, moved the USB port to the left because the first version blocked the battery" is.
 
-## Journal template
-
-Put this at the top of `JOURNAL.md` in your repo:
-
-```md
----
-title: "Your project name"
-author: "Your name"
-description: "One sentence about the project"
-created_at: "2026-11-01"
----
-```
-
-And for each session:
-
-```md
-## November 8th: second case revision
-
-Printed the new case, the USB port clears the battery now. Still 2mm too
-tight around the display, so the next version widens the bezel.
-
-![case](photos/case-v2.jpg)
-
-**Total time: 2h**
-```
+Your hours are the time on the Lapses attached to your entries. If some of your time is not on a Lapse, you can add it to the entry as unrecorded time, but reviewers may cut it. Record as you go.
 
 ## What to include in the repo
 
@@ -63,7 +37,7 @@ The third option is for projects that do not fit in a shipping box. Say so in th
 ## Before submitting
 
 - the firmware builds from the repo, with the pin map in the README
-- the journal has photos for each session
-- the hours in Hackatime plus the hand-logged CAD/assembly time match the journal
+- every session has a journal entry in Embassy with its Lapse attached
+- the time on your Lapses adds up to the hours you are submitting
 - no AI-generated journal entries or README prose
 - the project is not a direct copy of a kit or another program's project

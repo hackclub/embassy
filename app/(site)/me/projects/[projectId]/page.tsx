@@ -5,6 +5,7 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { submissionsOpen } from "@/lib/submissions-open";
 import { projectTrackIsHardware } from "@/lib/project-track";
 import { shipsJournalOnly } from "@/lib/team-submission";
+import { hardwareJournalSeconds } from "@/lib/journal-lapse";
 import { loadProjectCards } from "../../loadProjectCards";
 import MeNav from "../../MeNav";
 import ProjectDetail from "../../ProjectDetail";
@@ -22,8 +23,13 @@ export default async function ProjectPage({
   const [project] = await loadProjectCards(user.id, projectId);
   if (!project) notFound();
 
-  const journalOnly =
-    projectTrackIsHardware(project.track) && (await shipsJournalOnly(project, user.id));
+  const hardware = projectTrackIsHardware(project.track);
+  const journalOnly = hardware && (await shipsJournalOnly(project, user.id));
+  // hardware without a legacy journal url is timed by its Embassy journal entries
+  const embassyJournalSeconds =
+    hardware && !project.journalUrl
+      ? (await hardwareJournalSeconds(user.id, project.id)).seconds
+      : null;
 
   const shipHistory = await prisma.project.findUnique({
     where: { id: project.id },
@@ -33,7 +39,9 @@ export default async function ProjectPage({
       submissions: { where: { status: "ACCEPTED" }, select: { userId: true } },
     },
   });
-  const approvedShippers = (shipHistory?.submissions ?? []).map((row) => row.userId);
+  const approvedShippers = (shipHistory?.submissions ?? []).map(
+    (row) => row.userId,
+  );
 
   const latestSubmission = await prisma.submission.findFirst({
     where: { projectId: project.id },
@@ -71,10 +79,13 @@ export default async function ProjectPage({
           submissionsOpen={submissionsOpen()}
           missingHcaDetails={missingHcaDetails}
           journalOnly={journalOnly}
+          embassyJournalSeconds={embassyJournalSeconds}
           projectHasApprovedShip={approvedShippers.length > 0}
           viewerHasApprovedShip={approvedShippers.includes(user.id)}
           permanentlyRejected={Boolean(shipHistory?.permanentlyRejectedAt)}
-          permanentlyRejectedReason={shipHistory?.permanentlyRejectedReason ?? null}
+          permanentlyRejectedReason={
+            shipHistory?.permanentlyRejectedReason ?? null
+          }
           ariPhase={latestSubmission?.ariPhase ?? null}
         />
       </ToastProvider>

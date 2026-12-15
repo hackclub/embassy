@@ -1,4 +1,10 @@
 import type { AriJournalInput } from "@hackclub/ari";
+import { lapsePayload } from "@/lib/entry-seconds";
+
+export type AriJournalWithLapse = AriJournalInput & {
+  lapse: { id: string; seconds: number; name: string }[];
+  unrecorded_seconds: number;
+};
 
 export const ARI_JOURNAL_LIMIT = 200;
 
@@ -15,6 +21,12 @@ export type AriJournalSource = {
   entryDate: Date;
   // ignored: journals are evidence only, never time claims.
   capturedSeconds?: number | null;
+  unrecordedSeconds?: number | null;
+  lapses?: readonly {
+    lapseTimelapseId: string;
+    durationSeconds: number;
+    name: string;
+  }[];
 };
 
 export type AriJournalScope = {
@@ -30,7 +42,7 @@ export type AriJournalSkipReason =
   | "over_limit";
 
 export type AriJournalsResult = {
-  journals: AriJournalInput[];
+  journals: AriJournalWithLapse[];
   skipped: Record<AriJournalSkipReason, number>;
   considered: number;
 };
@@ -96,7 +108,7 @@ export function buildAriJournals(
     candidates.push(entry);
   }
 
-  const kept: AriJournalInput[] = [];
+  const kept: AriJournalWithLapse[] = [];
   for (const entry of mostRecent(candidates)) {
     if (kept.length >= limit) {
       skipped.over_limit += 1;
@@ -120,6 +132,7 @@ export function buildAriJournals(
       minutes: 0,
       text: clipText(text),
       markdown: clipText(text),
+      ...lapsePayload(entry),
     });
   }
 

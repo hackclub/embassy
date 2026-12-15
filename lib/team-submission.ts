@@ -2,6 +2,10 @@ import type { AriCollaboratorInput } from "@hackclub/ari";
 import { prisma } from "@/lib/prisma";
 import { getLinkedAccount, readTrackedTime } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
+import {
+  hardwareJournalSeconds,
+  shortOfMinimumJournalTime,
+} from "@/lib/journal-lapse";
 import { shipperHackatimeProjects } from "@/lib/membership";
 import { projectTrackIsHardware } from "@/lib/project-track";
 import { fetchSlackDisplayName } from "@/lib/slack-avatar";
@@ -26,11 +30,17 @@ export type Shipper = {
   sourceProjects: string[];
   source: AccountingSource | null;
   trackedSeconds: number;
+  timedByJournal?: boolean;
 };
 
 export type ShipperFailure = { error: string; code?: string };
 
-type ShipProject = { id: string; hackatimeProjects: string[]; track: string };
+type ShipProject = {
+  id: string;
+  hackatimeProjects: string[];
+  track: string;
+  journalUrl?: string | null;
+};
 
 type Member = {
   userId: string;
@@ -86,6 +96,15 @@ async function prepareOne(
       error:
         "Add your email and your linked Slack account to your profile before submitting.",
     };
+  }
+
+  if (hardware && !project.journalUrl) {
+    const journal = await hardwareJournalSeconds(member.userId, project.id);
+    if (journal.seconds > 0) {
+      const shortfall = shortOfMinimumJournalTime(journal.seconds);
+      if (shortfall) return { error: shortfall };
+      return { ...waived, trackedSeconds: journal.seconds, timedByJournal: true };
+    }
   }
 
   const sourceProjects = await shipperHackatimeProjects(
@@ -227,7 +246,9 @@ export async function assertShipperReady(
       project,
       shipper.userId,
     );
-    const unchanged = shipper.source
+    const unchanged = shipper.timedByJournal
+      ? true
+      : shipper.source
       ? currentUser?.hackatimeUid === shipper.hackatimeUid &&
         currentProjects.length === shipper.sourceProjects.length &&
         currentProjects.every(
