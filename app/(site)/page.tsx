@@ -107,6 +107,11 @@ const faqs: { question: string; answer: ReactNode }[] = [
     answer: "10 stamps per hour.",
   },
   {
+    question: "How much work does each reward take?",
+    answer:
+      "The Passport costs 80 stamps, about 8 hours of work. The ID costs 70 stamps, about 7 hours.",
+  },
+  {
     question: "How are hours counted?",
     answer:
       'Decimal hours are converted to minutes, so 4.4h = 4h 24m. Reviewers may round tracked time, e.g. "4h counted (4.3h tracked)".',
