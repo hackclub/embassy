@@ -644,6 +644,15 @@ model Submission {
   ariDeflationReason  String?
   ariHoursReasoning   String?
   ariAdditionalJustification String?
+  ariHoursJustification      String?
+  ariDuplicateJustification  String?
+  ariAgeJustification        String?
+  ariLapseLinks              String?
+  ariFraudOutcome            String?
+  ariFraudReviewTrustScore   Float?
+  ariFraudNote               String?
+  ariFraudCreditedHours      Float?
+  ariFraudClaimedHours       Float?
 
   ariFraudVerdict    String?
   ariFraudTrustScore Float?

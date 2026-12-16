@@ -312,7 +312,7 @@ describe("buildUnifiedFields", () => {
     if (!result.ok) return;
     const justification = result.fields["Optional - Override Hours Spent Justification"];
     expect(justification).toContain(
-      "[DEFLATION JUSTIFICATION]\nDeflated from 6 hours to 4 hours. The reviewer approved fewer hours than the maker reported after reading the build journal against the repository.",
+      "[DEFLATION JUSTIFICATION]\nDeflated from 6 hours to 4 hours.\nThe reviewer approved fewer hours than the maker reported after reading the build journal against the repository.",
     );
     expect(justification).not.toContain("AI-assisted");
   });
@@ -328,7 +328,7 @@ describe("buildUnifiedFields", () => {
     if (!result.ok) return;
     expect(result.fields["Optional - Override Hours Spent"]).toBe(2.5);
     expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(
-      "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours. " +
+      "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours.\n" +
         "Site contains only basic HTML/CSS/JS.",
     );
   });
@@ -344,7 +344,7 @@ describe("buildUnifiedFields", () => {
       expect(result.ok).toBe(true);
       if (!result.ok) continue;
       expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(
-        "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours. Ari automatically " +
+        "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours.\nAri automatically " +
           "credited the AI-assisted coding time in the 10 Hackatime hours at the 1/3 rate from " +
           "the YSWS guidelines, leaving 2.5 hours. The reviewer recorded no separate deflation " +
           "reason, so this is the automatic justification.",

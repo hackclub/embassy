@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { imagePublicBase, resolvePublicImageUrl } from "@/lib/r2-public-url";
 import { fetchWithTimeout } from "@/lib/http";
 import { fetchPinnedUrl, type FetchLike } from "@/lib/avatar";
+import {
+  formatFraudReview,
+  lapseLinkList,
+  type UnifiedFraudReview,
+} from "@/lib/unifiedThesisSections";
 import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 import { isUploadPrefix, uploadPrefixes } from "@/lib/upload-prefixes";
 import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
@@ -260,6 +265,11 @@ export interface UnifiedFinalInput {
   ageOverrideJustification: string | null;
   hoursReasoning: string | null;
   additionalJustification: string | null;
+  hoursJustification?: string | null;
+  duplicateJustification?: string | null;
+  ageJustification?: string | null;
+  lapseLinks?: string | null;
+  fraudReview?: UnifiedFraudReview | null;
   teammates?: UnifiedTeammate[];
   reshipBaselineHours?: number | null;
   earlierRecordIds?: string[];
@@ -491,6 +501,11 @@ export function formatOverrideHoursJustification(input: {
   deflationReason: string | null;
   hoursReasoning: string | null;
   additionalJustification: string | null;
+  hoursJustification?: string | null;
+  duplicateJustification?: string | null;
+  ageJustification?: string | null;
+  lapseLinks?: string | null;
+  fraudReview?: UnifiedFraudReview | null;
   journalUrl?: string | null;
   journalHours?: number | null;
   aiDeclaration?: string | null;
@@ -513,17 +528,24 @@ export function formatOverrideHoursJustification(input: {
   if (!isBlank(input.technicalFeatures)) {
     sections.push(`[SPECIFIC TECHNICAL FEATURES]\n${input.technicalFeatures!.trim()}`);
   }
+  if (!isBlank(input.hoursJustification)) {
+    sections.push(`[HOURS JUSTIFICATION]\n${input.hoursJustification!.trim()}`);
+  }
   if (!isBlank(input.deflationReason)) {
     const cut = deflationCut(input.claimedHours, input.approvedHours);
     const lead =
       cut === null
         ? ""
         : `Deflated from ${formatHours(input.claimedHours!)} hours to ` +
-          `${formatHours(input.approvedHours)} hours. `;
+          `${formatHours(input.approvedHours)} hours.\n`;
     sections.push(
       `[DEFLATION JUSTIFICATION]\n${lead}${input.deflationReason!.trim()}`,
     );
   }
+  const fraudReview = formatFraudReview(input.fraudReview);
+  if (fraudReview) sections.push(`[FRAUD REVIEW]\n${fraudReview}`);
+  const lapseLinks = lapseLinkList(input.lapseLinks);
+  if (lapseLinks.length > 0) sections.push(`[LAPSE LINKS]\n${lapseLinks.join("\n")}`);
   if (!isBlank(input.aiDeclaration)) {
     // one line, so maker text cannot pose as a reviewer section
     const declared = input.aiDeclaration!.replace(/\s+/g, " ").trim().slice(0, 500);
@@ -532,6 +554,12 @@ export function formatOverrideHoursJustification(input: {
   const method = alternateTrackingMethod(input);
   if (method) {
     sections.push(`[ALTERNATE TRACKING METHOD]\n${method}`);
+  }
+  if (!isBlank(input.duplicateJustification)) {
+    sections.push(`[DUPLICATE JUSTIFICATION]\n${input.duplicateJustification!.trim()}`);
+  }
+  if (!isBlank(input.ageJustification)) {
+    sections.push(`[AGE JUSTIFICATION]\n${input.ageJustification!.trim()}`);
   }
   if (!isBlank(input.hoursReasoning)) {
     sections.push(`[HOURS REASONING]\n${input.hoursReasoning!.trim()}`);
@@ -674,7 +702,10 @@ export function buildUnifiedFields(
       `guidelines, leaving ${formatHours(input.approvedHours)} hours. The reviewer recorded no ` +
       `separate deflation reason, so this is the automatic justification.`;
   }
-  if (age > 18 && isBlank(input.ageOverrideJustification)) {
+  const ageJustification = isBlank(input.ageJustification)
+    ? input.ageOverrideJustification
+    : input.ageJustification;
+  if (age > 18 && isBlank(ageJustification)) {
     return {
       ok: false,
       error:
@@ -698,7 +729,11 @@ export function buildUnifiedFields(
     };
   }
 
-  if (input.doubleDipYsws && isBlank(input.doubleDipJustification)) {
+  if (
+    input.doubleDipYsws &&
+    isBlank(input.doubleDipJustification) &&
+    isBlank(input.duplicateJustification)
+  ) {
     return {
       ok: false,
       error:
@@ -779,9 +814,21 @@ export function buildUnifiedFields(
         })
       : null,
     input.doubleDipJustification ?? null,
+    isBlank(input.duplicateJustification) ? null : input.duplicateJustification!.trim(),
   ].filter((reason) => reason !== null);
-  if (duplicateReasons.length > 0) {
-    fields["Optional - Override Duplicate Justification"] = duplicateReasons.join("\n\n");
+  const duplicateText = duplicateReasons.length > 0 ? duplicateReasons.join("\n\n") : null;
+  if (duplicateText) {
+    fields["Optional - Override Duplicate Justification"] = duplicateText;
+  }
+  if (!isBlank(input.ageJustification)) {
+    fields["Optional - Override Age Justification"] = input.ageJustification!.trim();
+  }
+  if (!isBlank(input.hoursJustification)) {
+    fields["Justification - Additional Justification"] = input.hoursJustification!.trim();
+  }
+  const lapseLinks = lapseLinkList(input.lapseLinks);
+  if (lapseLinks.length > 0) {
+    fields["Justification - Lapse Links, comma-separated"] = lapseLinks.join(", ");
   }
   fields["Optional - Override Hours Spent"] = Math.round(input.approvedHours! * 100) / 100;
   fields["Optional - Override Hours Spent Justification"] = formatOverrideHoursJustification({
@@ -797,6 +844,15 @@ export function buildUnifiedFields(
     aiDeclaration: input.aiDeclaration,
     reviewedOnEmbassy: input.reviewedOnEmbassy,
     additionalJustification: input.additionalJustification,
+    hoursJustification: input.hoursJustification,
+    duplicateJustification: duplicateText,
+    ageJustification: isBlank(input.ageJustification)
+      ? age > 18
+        ? input.ageOverrideJustification
+        : null
+      : input.ageJustification,
+    lapseLinks: input.lapseLinks,
+    fraudReview: input.fraudReview,
     teamNote:
       teammates.length > 0
         ? formatTeamNote({ makerName, hackatimeUid: input.hackatimeUid, teammates })
@@ -1278,6 +1334,17 @@ export async function pushFinalSubmission(
     ageOverrideJustification: ageOverride,
     hoursReasoning: submission.ariHoursReasoning,
     additionalJustification: submission.ariAdditionalJustification,
+    hoursJustification: submission.ariHoursJustification,
+    duplicateJustification: submission.ariDuplicateJustification,
+    ageJustification: submission.ariAgeJustification,
+    lapseLinks: submission.ariLapseLinks,
+    fraudReview: {
+      outcome: submission.ariFraudOutcome,
+      trustScore: submission.ariFraudReviewTrustScore,
+      note: submission.ariFraudNote,
+      creditedHours: submission.ariFraudCreditedHours,
+      claimedHours: submission.ariFraudClaimedHours,
+    },
     reshipBaselineHours: submission.reshipBaselineHours,
     earlierRecordIds: projectRows
       .filter((row) => row.userId === submission.userId && row.id !== submission.id)

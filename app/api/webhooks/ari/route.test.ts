@@ -198,6 +198,7 @@ describe("reviewerJustification", () => {
       "ariDeflationReason",
       "ariHackatimeProjects",
       "ariHoursReasoning",
+      "ariLapseLinks",
       "ariTechnicalFeatures",
     ]);
     expect(stored.ariDeflationReason).toBe("Cut two README edits.");

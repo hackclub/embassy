@@ -56,13 +56,72 @@ export function approvedHoursFrom(review: {
   return Math.max(0, approvedSeconds - deductedSeconds) / 3600;
 }
 
+type ThesisJustificationFields = {
+  ariHoursJustification?: string;
+  ariDuplicateJustification?: string;
+  ariAgeJustification?: string;
+  ariLapseLinks?: string;
+  ariFraudOutcome?: string;
+  ariFraudReviewTrustScore?: number;
+  ariFraudNote?: string;
+  ariFraudCreditedHours?: number;
+  ariFraudClaimedHours?: number;
+};
+
+function trimmedText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function normalizedLapseLinks(value: unknown): string | null {
+  const text = Array.isArray(value) ? value.join("\n") : trimmedText(value);
+  if (!text) return null;
+  const links = text
+    .split(/[\s,]+/)
+    .filter((link) => /^https?:\/\//i.test(link));
+  const unique = [...new Set(links)];
+  return unique.length > 0 ? unique.join("\n") : null;
+}
+
+function thesisJustification(review: AriReview): ThesisJustificationFields {
+  const wire = review.justification as Record<string, unknown> | null | undefined;
+  if (!wire) return {};
+  const hours = trimmedText(wire.hours_justification);
+  const duplicate = trimmedText(wire.duplicate_justification);
+  const age = trimmedText(wire.age_justification);
+  const lapseLinks = normalizedLapseLinks(wire.lapse_links);
+  const fraud =
+    typeof wire.fraud === "object" && wire.fraud !== null && !Array.isArray(wire.fraud)
+      ? (wire.fraud as Record<string, unknown>)
+      : null;
+  const outcome = trimmedText(fraud?.outcome);
+  const trustScore = finiteNumber(fraud?.trust_score);
+  const note = trimmedText(fraud?.note);
+  const creditedHours = finiteNumber(fraud?.credited_hours);
+  const claimedHours = finiteNumber(fraud?.claimed_hours);
+  return {
+    ...(hours ? { ariHoursJustification: hours } : {}),
+    ...(duplicate ? { ariDuplicateJustification: duplicate } : {}),
+    ...(age ? { ariAgeJustification: age } : {}),
+    ...(lapseLinks ? { ariLapseLinks: lapseLinks } : {}),
+    ...(outcome ? { ariFraudOutcome: outcome } : {}),
+    ...(trustScore !== null ? { ariFraudReviewTrustScore: trustScore } : {}),
+    ...(note ? { ariFraudNote: note } : {}),
+    ...(creditedHours !== null ? { ariFraudCreditedHours: creditedHours } : {}),
+    ...(claimedHours !== null ? { ariFraudClaimedHours: claimedHours } : {}),
+  };
+}
+
 export function reviewerJustification(review: AriReview): {
   ariTechnicalFeatures?: string;
   ariHackatimeProjects?: string;
   ariDeflationReason?: string;
   ariHoursReasoning?: string;
   ariAdditionalJustification?: string;
-} {
+} & ThesisJustificationFields {
   const justification = review.justification;
   return {
     ...(justification?.technical_features?.trim()
@@ -80,6 +139,7 @@ export function reviewerJustification(review: AriReview): {
     ...(justification?.additional_justification?.trim()
       ? { ariAdditionalJustification: justification.additional_justification }
       : {}),
+    ...thesisJustification(review),
   };
 }
 

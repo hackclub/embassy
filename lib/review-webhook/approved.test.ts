@@ -63,7 +63,7 @@ const submission = {
 
 const teammateRow = { ...submission, id: "s2", userId: "mate" };
 
-function approval(sequence?: number) {
+function approval(sequence?: number, justification: Row | null = null) {
   return {
     event: "review.approved",
     id: "ari-1",
@@ -74,7 +74,7 @@ function approval(sequence?: number) {
       approved_hours: 2,
       note_to_maker: "nice",
       fields: {},
-      justification: null,
+      justification,
     },
   };
 }
@@ -88,10 +88,10 @@ const context = {
   teammate: null,
 };
 
-function run(sequence?: number, row: Row = submission) {
+function run(sequence?: number, row: Row = submission, justification: Row | null = null) {
   return applyApproved(
     tx as never,
-    approval(sequence) as never,
+    approval(sequence, justification) as never,
     row as never,
     context as never,
   );
@@ -174,5 +174,53 @@ describe("approval webhook for held makers", () => {
     expect(audit?.action).toBe("SUBMISSION_ACCEPTED");
     expect(updates[0]).toMatchObject({ status: "ACCEPTED" });
     expect(credits).toHaveLength(1);
+  });
+});
+
+describe("approval webhook justification fields", () => {
+  test("stores the new justification fields from the wire", async () => {
+    await run(1, submission, {
+      hours_justification: "T2: fits the journal\nT3: agreed",
+      duplicate_justification: "team project",
+      age_justification: "maker is 19",
+      lapse_links: "https://lapse.example.test/a\nhttps://lapse.example.test/b",
+      fraud: {
+        outcome: "passed",
+        trust_score: 8,
+        note: "clean",
+        credited_hours: 2,
+        claimed_hours: 3,
+      },
+    });
+    expect(updates[0]).toMatchObject({
+      status: "ACCEPTED",
+      ariHoursJustification: "T2: fits the journal\nT3: agreed",
+      ariDuplicateJustification: "team project",
+      ariAgeJustification: "maker is 19",
+      ariLapseLinks: "https://lapse.example.test/a\nhttps://lapse.example.test/b",
+      ariFraudOutcome: "passed",
+      ariFraudReviewTrustScore: 8,
+      ariFraudNote: "clean",
+      ariFraudCreditedHours: 2,
+      ariFraudClaimedHours: 3,
+    });
+  });
+
+  test("an old payload without the fields still applies and sets none of them", async () => {
+    const audit = await run(1, submission, { technical_features: "a BVH" });
+    expect(audit?.action).toBe("SUBMISSION_ACCEPTED");
+    const written = Object.keys(updates[0] ?? {});
+    expect(written).toContain("ariTechnicalFeatures");
+    for (const key of [
+      "ariHoursJustification",
+      "ariDuplicateJustification",
+      "ariAgeJustification",
+      "ariLapseLinks",
+      "ariFraudOutcome",
+      "ariFraudReviewTrustScore",
+      "ariFraudNote",
+    ]) {
+      expect(written).not.toContain(key);
+    }
   });
 });

@@ -29,7 +29,7 @@ export function approvedReview(event: { review: AriReview }): AriReview {
   for (const stage of [...stages].reverse()) {
     const block = asRecord(stage);
     const handbook = asRecord(block?.handbook);
-    if (block?.stage === "t2" && handbook) {
+    if ((block?.stage === "t3" || block?.stage === "t2") && handbook) {
       return {
         ...review,
         justification: handbook as AriReview["justification"],

@@ -314,7 +314,7 @@ test("ships the approved hour count and the large-YSWS justification template", 
   expect(justification).toContain("[SUBMITTER HACKATIME ID]\nht-maker");
   expect(justification).toContain("[SPECIFIC TECHNICAL FEATURES]");
   expect(justification).toContain(
-    "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours. " +
+    "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours.\n" +
       "Site contains only basic HTML/CSS/JS.",
   );
 });
@@ -354,7 +354,7 @@ test("sends deflation reason to the dedicated field and Ari justification notes 
     "[ADDITIONAL JUSTIFICATION]\nMaker used journals for 2h of the tracking window.",
   );
   expect(justification).toContain(
-    "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours. Site contains only basic HTML/CSS/JS.",
+    "[DEFLATION JUSTIFICATION]\nDeflated from 10 hours to 2.5 hours.\nSite contains only basic HTML/CSS/JS.",
   );
 });
 
@@ -845,7 +845,7 @@ test("a journal reviewed in the embassy panel says so instead of naming ari", as
     "[HOURS]\nThe maker reported 38 hours in their build journal; 31 hours approved.",
   );
   expect(justification).toContain(
-    "[DEFLATION JUSTIFICATION]\nDeflated from 38 hours to 31 hours. Entries overstate the wiring time.",
+    "[DEFLATION JUSTIFICATION]\nDeflated from 38 hours to 31 hours.\nEntries overstate the wiring time.",
   );
 });
 
