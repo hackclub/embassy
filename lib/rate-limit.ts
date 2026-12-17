@@ -163,10 +163,10 @@ export const RATE_LIMITS = {
   recipient: { windowMs: 60 * 1000, maxRequests: 20, keyPrefix: "recipient" },
   feedback: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "feedback" },
   waitlist: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "waitlist" },
-  uploads: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "uploads" },
+  uploads: { windowMs: 60 * 60 * 1000, maxRequests: 300, keyPrefix: "uploads" },
   uploadUser: {
     windowMs: 24 * 60 * 60 * 1000,
-    maxRequests: 20,
+    maxRequests: 100,
     keyPrefix: "upload-user",
   },
   images: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "images" },
