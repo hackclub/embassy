@@ -19,4 +19,13 @@ describe("contentSecurityPolicy", () => {
     });
     expect(insecure).not.toContain("assets.example.com");
   });
+
+  it("allows the analytics script origin only when one is configured", () => {
+    const withAnalytics = contentSecurityPolicy("nonce", false, {
+      analyticsScriptUrl: "https://plausible.io/js/pa-example.js",
+    });
+    expect(withAnalytics).toContain("script-src-elem 'self' 'nonce-nonce' https://plausible.io;");
+    expect(withAnalytics).toMatch(/connect-src 'self' https:\/\/plausible\.io/);
+    expect(contentSecurityPolicy("nonce", false)).not.toContain("plausible.io");
+  });
 });

@@ -124,6 +124,7 @@ const envSchema = z.object({
   SENTRY_ORG: z.string().optional(),
   SENTRY_PROJECT: z.string().optional(),
   NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
+  PLAUSIBLE_SCRIPT_URL: z.string().optional(),
 
   AIRTABLE_API_KEY: externalCredential("AIRTABLE_API_KEY").optional(),
   AIRTABLE_BASE_ID: z.string().optional(),

@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { isAuthBypassEnabled } from "@/lib/bypass";
 import { contentSecurityPolicy } from "@/lib/security-headers";
 import { imagePublicBase } from "@/lib/r2-public-url";
+import { plausibleScriptUrl } from "@/lib/plausible";
 import {
   canBypassMaintenance,
   isMaintenanceOn,
@@ -76,6 +77,7 @@ export async function proxy(request: NextRequest) {
     {
       imageUrl: imagePublicBase() ?? undefined,
       sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+      analyticsScriptUrl: plausibleScriptUrl(),
     },
   );
   const requestHeaders = new Headers(request.headers);
