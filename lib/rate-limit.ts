@@ -160,6 +160,7 @@ export function createRateLimitResponse(
 export const RATE_LIMITS = {
   auth: { windowMs: 15 * 60 * 1000, maxRequests: 20, keyPrefix: "auth" },
   orders: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "orders" },
+  addressRefresh: { windowMs: 60 * 1000, maxRequests: 5, keyPrefix: "address-refresh" },
   recipient: { windowMs: 60 * 1000, maxRequests: 20, keyPrefix: "recipient" },
   feedback: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "feedback" },
   waitlist: { windowMs: 60 * 60 * 1000, maxRequests: 5, keyPrefix: "waitlist" },

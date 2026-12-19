@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useState } from "react";
 import { buyShopItemAction, type ShopFormState } from "@/app/actions/me";
 import { Button } from "@/components/ui/button";
 import PendingLabel from "../PendingLabel";
@@ -11,15 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { stamps } from "./stamps";
+import { HcaAddress, type MakerAddress } from "./HcaAddress";
 
-export interface MakerAddress {
-  line1: string | null;
-  line2: string | null;
-  city: string | null;
-  state: string | null;
-  postal: string | null;
-  country: string | null;
-}
+export type { MakerAddress };
 
 const MAX_NOTE = 500;
 
@@ -38,76 +32,6 @@ interface BuyItemFormProps {
   address?: MakerAddress | null;
   phoneNumber?: string | null;
   addAddressHref?: string | null;
-}
-
-export function addressLines(
-  address: MakerAddress | null | undefined,
-): string[] {
-  if (!address) return [];
-  const cityLine = [address.city, address.state].filter(Boolean).join(", ");
-  const locality = [cityLine, address.postal].filter(Boolean).join(" ");
-  return [address.line1, address.line2, locality, address.country].filter(
-    (line): line is string => Boolean(line),
-  );
-}
-
-export function HcaAddress({ address }: { address?: MakerAddress | null }) {
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
-  const lines = addressLines(address);
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((wasOpen) => !wasOpen)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg text-left text-sm font-medium text-govuk-black focus:outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:text-white"
-      >
-        <span>Your HCA address</span>
-        <span
-          aria-hidden="true"
-          className="text-xs font-bold tracking-widest text-govuk-blue uppercase"
-        >
-          {open ? "Hide" : "Show"}
-        </span>
-      </button>
-      {open ? (
-        <div id={panelId} className="mt-2">
-          {lines.length === 0 ? (
-            <p className="text-sm text-govuk-text-muted dark:text-white/60">
-              There is no address on your Hack Club account yet, so we have
-              nowhere to post this. Add one to your Hack Club account, then
-              fetch it from Hack Club Auth and it will show up here. If you are
-              buying a passport we will email you a link to confirm where it
-              ships.
-            </p>
-          ) : (
-            <>
-              <address className="text-sm leading-relaxed text-govuk-black not-italic dark:text-white">
-                {lines.map((line, lineIndex) => (
-                  <span key={lineIndex} className="block">
-                    {line}
-                  </span>
-                ))}
-              </address>
-              <p className="mt-1 text-sm text-govuk-text-muted dark:text-white/60">
-                This is the address on your Hack Club account. Staff use it to
-                post the prize, and for a passport we still email you a link to
-                confirm where it ships.
-              </p>
-            </>
-          )}
-        </div>
-      ) : (
-        <p className="mt-1 text-sm text-govuk-text-muted dark:text-white/60">
-          {lines.length === 0
-            ? "None on file yet."
-            : "Hidden. We post the prize here."}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export default function BuyItemForm({
@@ -209,7 +133,7 @@ export default function BuyItemForm({
         </HcaDetailsPrompt>
       )}
 
-      <HcaAddress address={address} />
+      <HcaAddress address={address} redirectTo={shopPath} />
 
       {!addAddressHref && missingHcaDetails && (
         <HcaDetailsPrompt redirectTo={shopPath} insideForm>

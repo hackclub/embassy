@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import type { Adapter, AdapterUser, AdapterAccount } from "@auth/core/adapters";
 import type { OIDCConfig } from "@auth/core/providers/oauth";
 import { prisma } from "@/lib/prisma";
-import { splitStreetAddress } from "@/lib/split-street-address";
+import { mapHcaContactClaims } from "@/lib/hcaProfile";
+import { storeHcaSignInTokens } from "@/lib/hcaAddressRefresh";
 import { JWT_MAX_AGE_DAYS } from "@/lib/constants";
 import { redis } from "@/lib/redis";
 import { auditLog } from "@/lib/audit";
@@ -600,35 +601,7 @@ const authResult = NextAuth({
         );
         const birthdate = str(p.birthdate) ?? str(identity?.birthday);
         if (birthdate) data.birthdate = new Date(birthdate);
-        const address =
-          p.address && typeof p.address === "object"
-            ? (p.address as Record<string, unknown>)
-            : null;
-        const addresses = identity?.addresses;
-        const primaryAddress = Array.isArray(addresses)
-          ? ((addresses.find(
-              (a) =>
-                typeof a === "object" &&
-                a !== null &&
-                (a as Record<string, unknown>).primary === true,
-            ) ?? addresses[0]) as Record<string, unknown> | undefined)
-          : undefined;
-        {
-          const parts = splitStreetAddress(
-            str(address?.street_address) ?? str(primaryAddress?.line_1),
-            str(address?.extended_address) ?? str(primaryAddress?.line_2),
-          );
-          take("addressLine1", parts.line1);
-          take("addressLine2", parts.line2);
-        }
-        take("addressCity", address?.locality ?? primaryAddress?.city);
-        take("addressState", address?.region ?? primaryAddress?.state);
-        take("addressPostal", address?.postal_code ?? primaryAddress?.postal_code);
-        take("addressCountry", address?.country ?? primaryAddress?.country);
-        take(
-          "phoneNumber",
-          p.phone_number ?? identity?.phone_number ?? identity?.phone,
-        );
+        Object.assign(data, mapHcaContactClaims(profile));
         const yswsEligible =
           typeof p.ysws_eligible === "boolean"
             ? p.ysws_eligible
@@ -648,6 +621,17 @@ const authResult = NextAuth({
         authLogger.warn(
           { userId: user.id, err: e instanceof Error ? e.message : String(e) },
           "post_signin_profile_refresh_failed",
+        );
+      }
+      // linkAccount blanks tokens on first link, so every sign-in keeps them (encrypted) for the address refetch
+      try {
+        if (user.id) {
+          await storeHcaSignInTokens(user.id, account);
+        }
+      } catch (error) {
+        authLogger.warn(
+          { userId: user.id, err: error instanceof Error ? error.message : String(error) },
+          "post_signin_token_store_failed",
         );
       }
       // auth.js keeps the email from first sign-up; its own update so a unique clash skips only this
