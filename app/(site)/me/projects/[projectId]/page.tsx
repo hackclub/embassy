@@ -7,6 +7,7 @@ import { projectTrackIsHardware } from "@/lib/project-track";
 import { shipsJournalOnly } from "@/lib/team-submission";
 import { hardwareJournalSeconds } from "@/lib/journal-lapse";
 import { loadProjectCards } from "../../loadProjectCards";
+import { decideProjectAccess } from "./projectAccess";
 import MeNav from "../../MeNav";
 import ProjectDetail from "../../ProjectDetail";
 import { ToastProvider } from "@/components/console/toaster";
@@ -20,15 +21,35 @@ export default async function ProjectPage({
   if (!user) return null;
 
   const { projectId } = await params;
-  const [project] = await loadProjectCards(user.id, projectId);
-  if (!project) notFound();
+  const projectRow = await prisma.project.findFirst({
+    where: { id: projectId, deletedAt: null },
+    select: { userId: true, members: { select: { userId: true } } },
+  });
+  if (!projectRow) notFound();
+  const access = decideProjectAccess({
+    viewerId: user.id,
+    viewerRole: user.role,
+    ownerId: projectRow.userId,
+    memberIds: projectRow.members.map((member) => member.userId),
+  });
+  if (!access) notFound();
+  const readOnly = access === "readOnly";
+  // a superadmin sees the project as its owner does, never as themselves
+  const subjectUserId = readOnly ? projectRow.userId : user.id;
+
+  const [loadedProject] = await loadProjectCards(subjectUserId, projectId);
+  if (!loadedProject) notFound();
+  const project = readOnly
+    ? { ...loadedProject, viewerIsOwner: false }
+    : loadedProject;
 
   const hardware = projectTrackIsHardware(project.track);
-  const journalOnly = hardware && (await shipsJournalOnly(project, user.id));
+  const journalOnly =
+    hardware && (await shipsJournalOnly(project, subjectUserId));
   // hardware without a legacy journal url is timed by its Embassy journal entries
   const embassyJournalSeconds =
     hardware && !project.journalUrl
-      ? (await hardwareJournalSeconds(user.id, project.id)).seconds
+      ? (await hardwareJournalSeconds(subjectUserId, project.id)).seconds
       : null;
 
   const shipHistory = await prisma.project.findUnique({
@@ -49,20 +70,23 @@ export default async function ProjectPage({
     select: { ariPhase: true },
   });
 
-  const hcaRow = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: {
-      birthdate: true,
-      addressLine1: true,
-      addressCity: true,
-      addressCountry: true,
-    },
-  });
+  const hcaRow = readOnly
+    ? null
+    : await prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          birthdate: true,
+          addressLine1: true,
+          addressCity: true,
+          addressCountry: true,
+        },
+      });
   const missingHcaDetails =
-    !hcaRow?.birthdate ||
-    !hcaRow.addressLine1 ||
-    !hcaRow.addressCity ||
-    !hcaRow.addressCountry;
+    !readOnly &&
+    (!hcaRow?.birthdate ||
+      !hcaRow.addressLine1 ||
+      !hcaRow.addressCity ||
+      !hcaRow.addressCountry);
 
   return (
     <>
@@ -81,7 +105,8 @@ export default async function ProjectPage({
           journalOnly={journalOnly}
           embassyJournalSeconds={embassyJournalSeconds}
           projectHasApprovedShip={approvedShippers.length > 0}
-          viewerHasApprovedShip={approvedShippers.includes(user.id)}
+          viewerHasApprovedShip={approvedShippers.includes(subjectUserId)}
+          readOnly={readOnly}
           permanentlyRejected={Boolean(shipHistory?.permanentlyRejectedAt)}
           permanentlyRejectedReason={
             shipHistory?.permanentlyRejectedReason ?? null

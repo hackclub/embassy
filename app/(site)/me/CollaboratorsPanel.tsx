@@ -19,11 +19,13 @@ export default function CollaboratorsPanel({
   projectId,
   members,
   viewerIsOwner,
+  readOnly = false,
   className = "",
 }: {
   projectId: string;
   members: PanelMember[];
   viewerIsOwner: boolean;
+  readOnly?: boolean;
   className?: string;
 }) {
   const router = useRouter();
@@ -106,7 +108,7 @@ export default function CollaboratorsPanel({
         )}
       </ul>
 
-      {viewerIsOwner ? (
+      {readOnly ? null : viewerIsOwner ? (
         <div className="mt-4 flex flex-col items-start gap-2">
           {link ? (
             <div className="w-full rounded-lg border border-govuk-grey-2 bg-govuk-grey-1 p-3">

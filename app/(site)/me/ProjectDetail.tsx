@@ -37,6 +37,7 @@ export default function ProjectDetail({
   permanentlyRejected = false,
   permanentlyRejectedReason = null,
   ariPhase = null,
+  readOnly = false,
 }: {
   project: ProjectCardData;
   submissionsOpen: boolean;
@@ -48,6 +49,7 @@ export default function ProjectDetail({
   permanentlyRejected?: boolean;
   permanentlyRejectedReason?: string | null;
   ariPhase?: string | null;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const ship = useShipProject(project.id);
@@ -62,9 +64,14 @@ export default function ProjectDetail({
     project.submissionStatus === "FRAUD_REVIEW";
   const approved = project.submissionStatus === "ACCEPTED";
   const locked =
-    inReview || approved || projectHasApprovedShip || permanentlyRejected;
+    readOnly ||
+    inReview ||
+    approved ||
+    projectHasApprovedShip ||
+    permanentlyRejected;
   // an approved project opens again only for someone with their own approved ship
   const canShip =
+    !readOnly &&
     submissionsOpen &&
     !permanentlyRejected &&
     !inReview &&
@@ -97,6 +104,14 @@ export default function ProjectDetail({
 
   return (
     <>
+      {readOnly && (
+        <p
+          role="status"
+          className="mt-3 rounded-xl bg-black/[0.04] px-4 py-3 text-sm dark:bg-white/[0.05]"
+        >
+          Viewing as superadmin, read only
+        </p>
+      )}
       <div className="mb-6 mt-3 flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-pixel-hackers text-4xl leading-[0.95] text-govuk-black sm:text-5xl">
           {project.title}
@@ -182,15 +197,17 @@ export default function ProjectDetail({
             {locked ? (
               <div className="space-y-3">
                 <p className="text-sm text-govuk-text-muted">
-                  {permanentlyRejected
-                    ? "Its details are locked."
-                    : inReview || !projectHasApprovedShip
-                      ? reviewStage
-                        ? `${reviewStage.detail} ${inReviewNotice}`
-                        : inReviewNotice
-                      : shipsAgain
-                        ? "This project has an approved ship, so its details are locked. Kept building? Tick the box above and ship again: you're paid for the new hours only."
-                        : "This project has an approved ship, so its details are locked."}
+                  {readOnly
+                    ? "Its details are read only."
+                    : permanentlyRejected
+                      ? "Its details are locked."
+                      : inReview || !projectHasApprovedShip
+                        ? reviewStage
+                          ? `${reviewStage.detail} ${inReviewNotice}`
+                          : inReviewNotice
+                        : shipsAgain
+                          ? "This project has an approved ship, so its details are locked. Kept building? Tick the box above and ship again: you're paid for the new hours only."
+                          : "This project has an approved ship, so its details are locked."}
                 </p>
                 {(project.description ?? project.github?.description) && (
                   <p>{project.description ?? project.github?.description}</p>
@@ -216,7 +233,7 @@ export default function ProjectDetail({
                 onSuccess={() => router.refresh()}
               />
             )}
-            {project.viewerIsOwner && !locked && (
+            {project.viewerIsOwner && !locked && !readOnly && (
               <form
                 className="mt-6 border-t border-black/10 pt-4 dark:border-white/10"
                 action={async (formData) => {
@@ -251,7 +268,7 @@ export default function ProjectDetail({
         </section>
 
         <div className="flex flex-col gap-6 lg:sticky lg:top-24">
-          {project.track === "hardware" && (
+          {project.track === "hardware" && !readOnly && (
             <Link
               href={`/me/journal/${project.id}`}
               className={`${panelClass} block p-6 transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue`}
@@ -283,6 +300,7 @@ export default function ProjectDetail({
                 projectId={project.id}
                 members={project.members ?? []}
                 viewerIsOwner={Boolean(project.viewerIsOwner)}
+                readOnly={readOnly}
               />
             </div>
           </aside>
