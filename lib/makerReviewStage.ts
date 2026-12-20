@@ -3,30 +3,31 @@ export type MakerReviewStage = {
   detail: string;
 };
 
-// pending phases share one label so the pipeline's internals stay internal;
-// the detail sentence is where the stage differs
+// keys are thesis stages, not tier numbers: review is T1, under_review T2, second_pass T3
 const stageText: Record<string, MakerReviewStage> = {
   processing: {
-    label: "in review",
+    label: "queued",
     detail: "We have your project and it is joining the review queue.",
   },
   review: {
-    label: "in review",
+    label: "in T1 review",
     detail:
-      "Your project is in the review queue, waiting for a reviewer to pick it up.",
+      "Your project is in T1, the first review. A reviewer checks that it works and matches what you shipped.",
   },
   fraud_review: {
-    label: "in review",
+    label: "in fraud review",
     detail:
-      "Your project is going through some extra checks first. You do not need to do anything.",
+      "Your project passed T1 and is going through fraud review, where your logged time is checked. You do not need to do anything.",
   },
   under_review: {
-    label: "in review",
-    detail: "A reviewer is looking at your project right now.",
+    label: "in T2 review",
+    detail:
+      "Your project is in T2, where a reviewer looks at your hours and decides what gets approved.",
   },
   second_pass: {
-    label: "in review",
-    detail: "Your project is getting a second look before the final decision.",
+    label: "in T3 review",
+    detail:
+      "Your project is in T3, the final check before the decision is sent.",
   },
   reviewed: {
     label: "reviewed",
@@ -35,7 +36,8 @@ const stageText: Record<string, MakerReviewStage> = {
   },
   withdrawn: {
     label: "withdrawn",
-    detail: "This ship is no longer in review. Ship it again whenever you want.",
+    detail:
+      "This ship is no longer in review. Ship it again whenever you want.",
   },
   reverted: {
     label: "reverted",
