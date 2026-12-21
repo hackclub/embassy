@@ -23,10 +23,12 @@ type LapseClipList =
 // mirrors lapseMaxClipsPerEntry on the server, which also enforces it
 const maxClips = 10;
 
+// each state carries its own colours: putting both on one element lets css order pick the winner
 const tileClass =
-  "rounded-xl border border-black/10 bg-white/60 p-2 text-left transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:border-white/10 dark:bg-white/[0.05]";
-const tileOff = `${tileClass} hover:border-govuk-blue/60`;
-const tileOn = `${tileClass} border-govuk-blue bg-govuk-blue/[0.06] dark:border-govuk-blue dark:bg-govuk-blue/15`;
+  "rounded-xl border p-2 text-left transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue";
+const tileOff = `${tileClass} border-black/10 bg-white/60 hover:border-govuk-blue/60 dark:border-white/10 dark:bg-white/[0.05] dark:hover:border-govuk-blue/60`;
+const tileOn = `${tileClass} border-govuk-blue bg-govuk-blue/[0.06] ring-2 ring-govuk-blue dark:border-govuk-blue dark:bg-govuk-blue/15`;
+const tileTaken = `${tileClass} border-black/10 bg-white/60 opacity-50 dark:border-white/10 dark:bg-white/[0.05]`;
 
 function clipFromRow(row: unknown): LapseClip | null {
   if (!row || typeof row !== "object") return null;
@@ -79,7 +81,7 @@ function ClipTile({
       aria-pressed={selected}
       disabled={taken}
       onClick={() => onToggle(clip)}
-      className={`${taken ? `${tileClass} opacity-50` : selected ? tileOn : tileOff}`}
+      className={taken ? tileTaken : selected ? tileOn : tileOff}
     >
       {clip.thumbnailUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -98,7 +100,11 @@ function ClipTile({
         {clip.name || "Untitled timelapse"}
       </span>
       <span className="block text-xs tabular-nums text-govuk-text-muted">
-        {taken ? "in another entry" : formatSeconds(clip.durationSeconds)}
+        {taken
+          ? "in another entry"
+          : selected
+            ? `✓ attached · ${formatSeconds(clip.durationSeconds)}`
+            : formatSeconds(clip.durationSeconds)}
       </span>
     </button>
   );
