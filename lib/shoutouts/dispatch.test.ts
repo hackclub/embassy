@@ -125,12 +125,11 @@ beforeEach(() => {
 });
 
 describe('runShoutouts', () => {
-	test('posts once, with the cheer button, and never again', async () => {
+	test('posts once, without a cheer button, and never again', async () => {
 		await run();
 		await run();
 		expect(posts).toHaveLength(1);
-		expect(JSON.stringify(posts[0])).toContain('shoutout_cheer');
-		expect(JSON.stringify(find('so1').message)).not.toContain('shoutout_cheer');
+		expect(JSON.stringify(posts[0])).not.toContain('shoutout_cheer');
 		expect(find('so1').status).toBe('SENT');
 	});
 

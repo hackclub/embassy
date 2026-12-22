@@ -1,6 +1,5 @@
 import type { SlackMessage } from '@/lib/slack';
 import { SlackApiError, channelTerminalCodes } from '@/lib/slack-api';
-import { withCheerButton } from './cheerButton';
 import { buildShipShoutout } from './shipMessage';
 import { buildStreakShoutout } from './streakMessage';
 
@@ -190,7 +189,7 @@ async function postWithImageFallback(
 		messageTs: await options.post(
 			options.token,
 			options.channelId,
-			withCheerButton(candidate, row.id, 0),
+			candidate,
 			row.id
 		),
 		message: candidate
