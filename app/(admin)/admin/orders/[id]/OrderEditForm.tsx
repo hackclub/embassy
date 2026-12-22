@@ -7,6 +7,7 @@ import FormAlerts from "@/components/console/form-alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useKeptForm } from "@/components/console/useKeptForm";
 
 export default function OrderEditForm({
   orderId,
@@ -26,8 +27,10 @@ export default function OrderEditForm({
     FormData
   >(updateOrderDetailsAction, undefined);
 
+  const form = useKeptForm(formAction);
+
   return (
-    <form action={formAction} className="max-w-xl space-y-5" noValidate>
+    <form {...form} className="max-w-xl space-y-5" noValidate>
       <input type="hidden" name="orderId" value={orderId} />
 
       <Field

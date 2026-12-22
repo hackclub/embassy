@@ -7,6 +7,7 @@ import FormAlerts from "@/components/console/form-alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useKeptForm } from "@/components/console/useKeptForm";
 
 export default function ShipmentForm({ orderId }: { orderId: string }) {
   const [state, formAction, pending] = useActionState(
@@ -14,9 +15,11 @@ export default function ShipmentForm({ orderId }: { orderId: string }) {
     undefined,
   );
 
+  const form = useKeptForm(formAction, state);
+
   return (
     <form
-      action={formAction}
+      {...form}
       className="rounded-lg border-govuk-border border border-dashed bg-muted/30 p-4"
     >
       <p className="mb-3 text-sm font-medium">Add shipment</p>

@@ -8,6 +8,7 @@ import SelectField from "@/components/console/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useKeptForm } from "@/components/console/useKeptForm";
 
 export default function IssuePassportAdminForm({
   orgs,
@@ -19,8 +20,10 @@ export default function IssuePassportAdminForm({
     undefined,
   );
 
+  const form = useKeptForm(formAction, state);
+
   return (
-    <form action={formAction} className="max-w-xl space-y-5" noValidate>
+    <form {...form} className="max-w-xl space-y-5" noValidate>
       <Field label="YSWS org">
         <SelectField
           name="orgId"

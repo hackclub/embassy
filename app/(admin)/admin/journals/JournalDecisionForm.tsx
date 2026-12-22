@@ -9,6 +9,7 @@ import FormAlerts from '@/components/console/form-alerts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useKeptForm } from '@/components/console/useKeptForm';
 
 type DecisionKind = 'approve' | 'changes' | 'reject';
 
@@ -45,8 +46,10 @@ export default function JournalDecisionForm({
 	const chosen = decisions.find((decision) => decision.kind === kind)!;
 	const blocked = !reviewOn || (kind === 'approve' && (!validHours || overClaim));
 
+	const form = useKeptForm(action);
+
 	return (
-		<form action={action} className="space-y-4">
+		<form {...form} className="space-y-4">
 			<input type="hidden" name="submissionId" value={submissionId} />
 			<input type="hidden" name="decision" value={kind} />
 

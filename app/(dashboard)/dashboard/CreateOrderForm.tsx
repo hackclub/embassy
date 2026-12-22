@@ -8,6 +8,7 @@ import FormAlerts from "@/components/console/form-alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useKeptForm } from "@/components/console/useKeptForm";
 
 export default function CreateOrderForm({
   orgId,
@@ -27,8 +28,10 @@ export default function CreateOrderForm({
     if (state?.ok) onCreated?.();
   }, [state, onCreated]);
 
+  const form = useKeptForm(formAction, state);
+
   return (
-    <form action={formAction} className="max-w-xl space-y-5" noValidate>
+    <form {...form} className="max-w-xl space-y-5" noValidate>
       <input type="hidden" name="orgId" value={orgId} />
       {yswsId && <input type="hidden" name="yswsId" value={yswsId} />}
 

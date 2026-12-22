@@ -6,6 +6,7 @@ import Field from "@/components/console/field";
 import FormAlerts from "@/components/console/form-alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useKeptForm } from "@/components/console/useKeptForm";
 
 export default function AddOrganizerForm() {
   const [state, formAction, pending] = useActionState(
@@ -13,8 +14,10 @@ export default function AddOrganizerForm() {
     undefined,
   );
 
+  const form = useKeptForm(formAction, state);
+
   return (
-    <form action={formAction} className="max-w-xl space-y-5" noValidate>
+    <form {...form} className="max-w-xl space-y-5" noValidate>
       <Field label="Their email" htmlFor="email">
         <Input id="email" name="email" type="email" required />
       </Field>

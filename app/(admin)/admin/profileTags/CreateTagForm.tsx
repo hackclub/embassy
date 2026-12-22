@@ -9,11 +9,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { accents } from '@/lib/profile/customise';
 import { tagNameMaxLength } from '@/lib/profile/tags';
+import { useKeptForm } from '@/components/console/useKeptForm';
 
 export default function CreateTagForm() {
   const [state, formAction, pending] = useActionState(createTagAction, undefined);
+  const form = useKeptForm(formAction, state);
+
   return (
-    <form action={formAction} className="space-y-4">
+    <form {...form} className="space-y-4">
       <Field label="Name" htmlFor="tagName">
         <Input id="tagName" name="name" required maxLength={tagNameMaxLength} />
       </Field>
