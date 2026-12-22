@@ -4,9 +4,9 @@ import { withCheerButton } from './cheerButton';
 import { buildShipShoutout } from './shipMessage';
 import { buildStreakShoutout } from './streakMessage';
 
-const maxPostsPerRun = 5;
+// one per cron run, so a busy hour never lands as a wave of pings
+const maxPostsPerRun = 1;
 const fetchLimit = 50;
-const pauseBetweenPostsMs = 2000;
 const maxAttempts = 5;
 const minuteMs = 60 * 1000;
 const dayMs = 24 * 60 * minuteMs;
@@ -70,6 +70,7 @@ export type ShoutoutStore = {
 	loadDue: (now: Date, limit: number) => Promise<ShoutoutRow[]>;
 	loadShip: (submissionId: string) => Promise<ShipContext | null>;
 	loadPerson: (userId: string) => Promise<ShoutoutPerson | null>;
+	lastStreakText: () => Promise<string | null>;
 	claim: (id: string, now: Date) => Promise<boolean>;
 	skip: (id: string) => Promise<void>;
 	postpone: (id: string, nextAttemptAt: Date) => Promise<void>;
@@ -95,7 +96,6 @@ export type ShoutoutOptions = {
 		clientMsgId: string
 	) => Promise<string>;
 	now?: () => Date;
-	sleep?: (duration: number) => Promise<void>;
 	random?: () => number;
 };
 
@@ -132,7 +132,8 @@ async function prepare(
 				slackId: person.slackId,
 				streak: row.streak,
 				personalBest: row.personalBest,
-				variant: Math.floor(random() * 1000)
+				variant: Math.floor(random() * 1000),
+				previousText: await store.lastStreakText()
 			})
 		};
 	}
@@ -213,9 +214,6 @@ export async function runShoutouts(options: ShoutoutOptions): Promise<ShoutoutRe
 
 	const { store } = options;
 	const now = options.now ?? (() => new Date());
-	const sleep =
-		options.sleep ??
-		((duration: number) => new Promise<void>((resolve) => setTimeout(resolve, duration)));
 	const random = options.random ?? Math.random;
 
 	await store.failStuck(new Date(now().getTime() - stuckAfterMs));
@@ -235,7 +233,6 @@ export async function runShoutouts(options: ShoutoutOptions): Promise<ShoutoutRe
 				await store.postpone(row.id, new Date(now().getTime() + heldRetryMs));
 				continue;
 			}
-			if (posts > 0) await sleep(pauseBetweenPostsMs);
 			if (!(await store.claim(row.id, now()))) continue;
 			posts += 1;
 

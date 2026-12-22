@@ -88,7 +88,10 @@ export default async function SettingsPage() {
               >
                 <SlackDmSwitch enabled={profile.slackDmConsent === "ALLOWED"} />
               </SettingRow>
-              <SettingRow title="Celebrate my ships and streaks in Slack">
+              <SettingRow
+                title="Celebrate my ships and streaks in Slack"
+                description="Turn this off and the bot won't post about you or ping you."
+              >
                 <CelebrationSwitch initialEnabled={profile.celebrateInSlack} />
               </SettingRow>
             </>

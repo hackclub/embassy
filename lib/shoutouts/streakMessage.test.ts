@@ -17,8 +17,8 @@ describe('buildStreakShoutout', () => {
 	});
 
 	test('wraps any variant around the wordings', () => {
-		expect(textFor(7, 3)).toBe(textFor(7, 0));
-		expect(textFor(7, 1001)).toBe(textFor(7, 1001 % 3));
+		expect(textFor(7, 4)).toBe(textFor(7, 0));
+		expect(textFor(7, 1001)).toBe(textFor(7, 1001 % 4));
 	});
 
 	test('uses the real number past 100', () => {
