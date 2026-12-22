@@ -7,7 +7,7 @@ type Form = React.ReactElement<{
 	ref?: React.RefObject<unknown>;
 }>;
 
-let actionState: { ok?: string; error?: string; saved?: boolean } | undefined;
+let actionState: { ok?: string | boolean; error?: string; saved?: boolean } | undefined;
 let effects: (() => void)[];
 const dispatch = mock<(data: unknown) => void>(() => undefined);
 const reset = mock(() => undefined);
@@ -129,5 +129,24 @@ describe('forms that keep what was typed', () => {
 		component(clearing.shipment.props);
 		effects.forEach((effect) => effect());
 		expect(reset).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('new order message', () => {
+	async function shownOk(state: typeof actionState) {
+		actionState = state;
+		const form = (await load(clearing.createOrder.path))(clearing.createOrder.props);
+		const children = React.Children.toArray(
+			(form.props as { children?: React.ReactNode }).children
+		) as React.ReactElement<{ ok?: string; error?: string }>[];
+		return children.find((child) => 'error' in child.props)?.props.ok;
+	}
+
+	it('does not claim an order was created when the save failed', async () => {
+		expect(await shownOk({ error: 'Enter a valid email' })).toBeUndefined();
+	});
+
+	it('says so when the order was created', async () => {
+		expect(await shownOk({ ok: true })).toContain('Order created');
 	});
 });

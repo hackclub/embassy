@@ -71,11 +71,7 @@ export default function CreateOrderForm({
       {(state?.error || state?.ok) && (
         <FormAlerts
           error={state?.error}
-          ok={
-            typeof state?.ok === "string"
-              ? state.ok
-              : "Order created. We'll be in touch with next steps."
-          }
+          ok={state?.ok ? "Order created. We'll be in touch with next steps." : undefined}
         />
       )}
 
