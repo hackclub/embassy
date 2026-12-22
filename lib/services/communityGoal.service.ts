@@ -175,11 +175,6 @@ export async function getMakerGoal(
 	return { ...goal, viewerSeconds: viewer.logged, viewerShippedSeconds: viewer.shipped };
 }
 
-export async function getShopGoalItemId(now: Date = new Date()): Promise<string | null> {
-	const goals = await recentGoals(now);
-	return goals.find(isOpen)?.itemId ?? null;
-}
-
 export async function getLockedItemIds(now: Date = new Date()): Promise<Set<string>> {
 	// stamps a goal that just passed its target so its item opens right away
 	await recentGoals(now);

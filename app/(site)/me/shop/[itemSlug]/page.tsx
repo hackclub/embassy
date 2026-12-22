@@ -13,6 +13,7 @@ import MeNav from "../../MeNav";
 import GoalCard from "../../goal/GoalCard";
 import BuyItemForm from "../BuyItemForm";
 import ItemPicture from "../ItemPicture";
+import PixelChain from "../PixelChain";
 import { addAddressHrefFor, loadShopViewer } from "../loadShopViewer";
 import ShopTermsGate from "../ShopTermsGate";
 import { workHours } from "../workHours";
@@ -73,6 +74,7 @@ export default async function ShopItemPage({
           No picture yet
         </span>
       )}
+      {item.locked && <PixelChain />}
     </div>
   );
 

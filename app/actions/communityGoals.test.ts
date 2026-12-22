@@ -148,9 +148,7 @@ describe('community goal actions', () => {
 
 	test('a missed goal leaves the item alone until the button is pressed', async () => {
 		goals = [missed()];
-		const { getMakerGoal, getShopGoalItemId } =
-			await import('@/lib/services/communityGoal.service');
-		await getShopGoalItemId();
+		const { getMakerGoal } = await import('@/lib/services/communityGoal.service');
 		await getMakerGoal('maker-1');
 		expect(updateShopItem).not.toHaveBeenCalled();
 
