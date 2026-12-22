@@ -13,6 +13,7 @@ import MeNav from "../../MeNav";
 import GoalCard from "../../goal/GoalCard";
 import BuyItemForm from "../BuyItemForm";
 import ItemPicture from "../ItemPicture";
+import PixelChain from "../PixelChain";
 import { addAddressHrefFor, loadShopViewer } from "../loadShopViewer";
 import ShopTermsGate from "../ShopTermsGate";
 import { workHours } from "../workHours";
@@ -57,6 +58,7 @@ export default async function ShopItemPage({
 
   const picture = (
     <div
+      data-chained={item.locked || undefined}
       className={`${slickPanelClass} relative flex aspect-[4/3] items-center justify-center overflow-hidden has-data-[fills=true]:aspect-[460/215]`}
     >
       {item.imageUrl ? (
@@ -73,6 +75,7 @@ export default async function ShopItemPage({
           No picture yet
         </span>
       )}
+      {item.locked && <PixelChain />}
     </div>
   );
 

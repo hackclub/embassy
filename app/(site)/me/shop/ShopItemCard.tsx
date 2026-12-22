@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LockIcon, StampIcon } from "lucide-react";
 import ItemPicture from "./ItemPicture";
+import PixelChain from "./PixelChain";
 import { stamps } from "./stamps";
 import { workHours } from "./workHours";
 import {
@@ -117,6 +118,7 @@ export default function ShopItemCard({
   return (
     <Link
       href={`/me/shop/${item.slug}`}
+      data-chained={item.locked || undefined}
       className={`${slickPanelClass} ${slickFocusClass} group flex h-full w-full min-w-0 cursor-pointer select-none flex-col overflow-hidden text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
       aria-label={`${cardLabel({ item, blocker })}${savingGoal ? " Help save it." : ""}`}
     >
@@ -133,6 +135,7 @@ export default function ShopItemCard({
         ) : (
           <span className="px-3 text-center text-sm text-govuk-text-muted">No picture yet</span>
         )}
+        {item.locked && <PixelChain />}
         {item.isPinned && (
           <span className={`absolute top-2 left-2 rounded-lg px-2 py-0.5 text-xs font-medium ${slickSolidClass}`}>
             Pinned
