@@ -1,31 +1,66 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 
 let role = 'ADMIN';
-let keyContext: Record<string, string> | null = null;
-let query: { where: Record<string, unknown>; select: Record<string, boolean> } | null = null;
+let signedIn = true;
 const ranks = ['PARTICIPANT', 'ORGANIZER', 'ADMIN', 'SUPERADMIN'];
-const row = { id: 'order', recipientName: 'Legal Name', recipientEmail: 'maker@example.test' };
+const mineKey = 'wom_shared_prefix_mine_secret';
+const otherKey = 'wom_shared_prefix_other_secret';
+
+// both keys share a prefix, so only the hash tells the programs apart
+const programs = [
+	{ id: 'other', orgId: 'otherOrg', apiKeyHash: otherKey },
+	{ id: 'mine', orgId: 'org', apiKeyHash: mineKey }
+].map((program) => ({ ...program, apiKeyScopes: ['orders:read'], apiKeyLastUsed: new Date() }));
+
+const orders = [
+	{ id: 'mineOrder', orgId: 'org', yswsId: 'mine', recipientName: 'Mine Legal Name' },
+	{ id: 'siblingOrder', orgId: 'org', yswsId: 'sibling', recipientName: 'Sibling Legal Name' },
+	{ id: 'otherOrder', orgId: 'otherOrg', yswsId: 'other', recipientName: 'Other Legal Name' }
+];
+
+type Where = { orgId?: string; yswsId?: string | { in: string[] } };
+
+function matches(order: (typeof orders)[number], where: Where) {
+	const program = where.yswsId;
+	return (
+		(!where.orgId || order.orgId === where.orgId) &&
+		(!program ||
+			(typeof program === 'string' ? order.yswsId === program : program.in.includes(order.yswsId)))
+	);
+}
 
 mock.module('@/lib/prisma', () => ({
 	prisma: {
-		passportOrder: {
-			findMany: async (args: NonNullable<typeof query>) => {
-				query = args;
-				return [Object.fromEntries(Object.entries(row).filter(([key]) => args.select[key]))];
-			}
+		ySWS: {
+			findMany: async () => programs,
+			findFirst: async () => ({ id: 'mine' })
 		},
-		organizerYSWSMembership: { findMany: async () => [{ yswsId: 'mine' }] }
+		orgMember: { findFirst: async () => ({ orgId: 'org' }) },
+		organizerYSWSMembership: { findMany: async () => [{ yswsId: 'mine' }] },
+		passportOrder: {
+			findMany: async ({ where, select }: { where: Where; select: Record<string, boolean> }) =>
+				orders
+					.filter((order) => matches(order, where))
+					.map((order) => Object.fromEntries(Object.entries(order).filter(([key]) => select[key])))
+		}
 	}
 }));
 mock.module('@/lib/org', () => ({
-	getCurrentUserWithRole: async () => ({ id: 'actor', role }),
+	API_KEY_PREFIX_LEN: 'wom_shared_prefix'.length,
+	verifyApiKeyHash: async (key: string, hash: string) => key === hash,
+	getCurrentUserWithRole: async () => (signedIn ? { id: 'actor', role } : null),
 	hasRole: (actual: string, required: string) => ranks.indexOf(actual) >= ranks.indexOf(required),
 	hasPIIAccess: (actual: string) => actual === 'SUPERADMIN'
 }));
-mock.module('@/lib/ysws-context', () => ({
-	resolveAPIKeyContext: async () => keyContext,
-	verifyYSWSAccess: async () => null
+mock.module('@/auth', () => ({
+	auth: async () => (signedIn ? { user: { id: 'actor' } } : null)
 }));
+mock.module('@/lib/bypass', () => ({
+	isBypassUser: () => false,
+	isAuthBypassEnabled: () => false
+}));
+mock.module('@/lib/audit', () => ({ auditLog: async () => {} }));
+mock.module('@/lib/request-id', () => ({ getClientInfo: async () => ({}) }));
 mock.module('@/lib/rate-limit', () => ({
 	rateLimit: async () => ({ allowed: true }),
 	createRateLimitResponse: () => new Response(null, { status: 429 }),
@@ -35,48 +70,51 @@ mock.module('@/lib/services/email.service', () => ({ deliverOrderEmail: async ()
 
 const { GET } = await import('./route');
 
-async function read() {
-	const response = await GET(new Request('http://localhost/api/orders'));
-	return { status: response.status, body: await response.text() };
+async function read(headers: Record<string, string> = {}, query = '') {
+	const response = await GET(new Request(`http://localhost/api/orders${query}`, { headers }));
+	const body = await response.text();
+	const ids: string[] = response.ok
+		? JSON.parse(body).orders.map((order: { id: string }) => order.id)
+		: [];
+	return { status: response.status, body, ids };
 }
 
 beforeEach(() => {
 	role = 'ADMIN';
-	keyContext = { actorType: 'user', orgId: 'org', actorId: 'actor' };
-	query = null;
+	signedIn = true;
 });
 
 describe('reading passport orders', () => {
 	test('without a key or session nothing is read', async () => {
-		keyContext = null;
+		signedIn = false;
 		expect((await read()).status).toBe(401);
-		expect(query).toBeNull();
+		expect((await read({ authorization: 'Bearer wom_shared_prefix_wrong_secret' })).status).toBe(
+			401
+		);
 	});
 
-	test('only a superadmin gets the recipient name', async () => {
-		for (const below of ['ORGANIZER', 'ADMIN']) {
-			role = below;
-			expect((await read()).body).not.toContain('Legal Name');
-		}
+	test('a key only ever sees the orders of its own program', async () => {
 		role = 'SUPERADMIN';
-		expect((await read()).body).toContain('Legal Name');
+		for (const headers of [{ authorization: `Bearer ${mineKey}` }, { 'x-api-key': mineKey }]) {
+			expect((await read(headers, '?yswsId=other&orgId=otherOrg')).ids).toEqual(['mineOrder']);
+		}
+		signedIn = false;
+		expect((await read({ 'x-api-key': otherKey })).ids).toEqual(['otherOrder']);
 	});
 
-	test('admins read their org, organizers only their own YSWS in it', async () => {
-		await read();
-		expect(query?.where).toEqual({ orgId: 'org' });
+	test('a signed in organizer without a key gets their program and no names', async () => {
 		role = 'ORGANIZER';
-		await read();
-		expect(query?.where).toEqual({ orgId: 'org', yswsId: { in: ['mine'] } });
+		const result = await read();
+		expect(result.ids).toEqual(['mineOrder']);
+		expect(result.body).not.toContain('Legal Name');
+		expect(result.body).not.toContain('recipientName');
 	});
 
-	test('an API key reads only the YSWS it belongs to', async () => {
-		keyContext = { actorType: 'api', orgId: 'org', yswsId: 'keyed' };
-		await read();
-		expect(query?.where).toEqual({ yswsId: 'keyed' });
-		keyContext = { actorType: 'api', orgId: 'org' };
-		query = null;
-		expect((await read()).status).toBe(400);
-		expect(query).toBeNull();
+	test('an admin reads their org without names, a superadmin with them', async () => {
+		const result = await read();
+		expect(result.ids).toEqual(['mineOrder', 'siblingOrder']);
+		expect(result.body).not.toContain('Legal Name');
+		role = 'SUPERADMIN';
+		expect((await read()).body).toContain('Mine Legal Name');
 	});
 });
