@@ -24,8 +24,10 @@ const createOrder = mock(async (args: { data: Record<string, unknown> }) => ({
   ...args.data,
 }));
 
+let openLocks = 0;
 const fakeTx = {
   $executeRaw: async () => 0,
+  communityGoal: { count: async () => openLocks },
   shopItem: {
     findUnique: async () => ({
       id: "item-1",
@@ -45,6 +47,7 @@ const fakeTx = {
 
 beforeEach(() => {
   makerRegion = "in";
+  openLocks = 0;
   regionPrices = [
     { region: "in", price: 45, hidden: false, costCents: 1900 },
     { region: "us", price: null, hidden: true },
@@ -82,6 +85,17 @@ describe("buyItemInTx regional pricing", () => {
     makerRegion = "gb";
     const result = await buyItemInTx(fakeTx, "user-1", "item-1");
     expect(result.creditsSpent).toBe(60);
+  });
+});
+
+describe("buyItemInTx community goal lock", () => {
+  test("refuses an item that a goal has locked", async () => {
+    openLocks = 1;
+    await expect(buyItemInTx(fakeTx, "user-1", "item-1")).rejects.toMatchObject({
+      code: "locked",
+    });
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(spendCredits).not.toHaveBeenCalled();
   });
 });
 

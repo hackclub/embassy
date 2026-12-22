@@ -3,6 +3,7 @@ import { auditLog } from "@/lib/audit";
 import { purchaseRefusal, resolveItemPrice } from "@/lib/shop-pricing";
 import { resolveInternalCost } from "@/lib/shop-cost";
 import { loadMakerRegion } from "./shop-pricing.service";
+import { isItemLocked } from "./goalLock";
 import { spendCredits } from "./credits.service";
 import type { CreditActor } from "./credits.service";
 
@@ -44,6 +45,12 @@ export async function reserveStock(tx: Tx, item: StockedItem, quantity: number):
   });
   if (decremented.count === 0) {
     throw new ShopError("out_of_stock", `"${item.name}" just sold out.`);
+  }
+}
+
+export async function assertNotLocked(tx: Tx, itemId: string): Promise<void> {
+  if (await isItemLocked(tx, itemId)) {
+    throw new ShopError("locked", "This item is locked until we reach the community goal.");
   }
 }
 
@@ -94,6 +101,7 @@ export async function buyItemInTx(
   if (!item || !item.isActive) {
     throw new ShopError("unavailable", "That item isn't available right now.");
   }
+  await assertNotLocked(tx, item.id);
 
   const makerRegion = await loadMakerRegion(tx, userId);
   const resolution = resolveItemPrice(item.price, item.regionPrices, makerRegion);

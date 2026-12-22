@@ -3,6 +3,7 @@ import type { AdminGoal, GoalState, GoalSummary, MakerGoal } from '@/lib/communi
 import { dayKeyUTC } from '@/lib/daily-streak';
 import { hasPIIAccess } from '@/lib/org';
 import { prisma } from '@/lib/prisma';
+import { lockWhere } from './goalLock';
 import { nameSelectFor, slackNamesFor, viewerName } from '@/lib/viewerNames';
 
 const totalCacheMs = 60_000;
@@ -127,6 +128,7 @@ async function summarise(goal: GoalRow, now: Date): Promise<GoalSummary> {
 		itemIsActive: goal.item?.isActive ?? false,
 		targetHours: goal.targetHours,
 		targetShippedHours,
+		locksItem: goal.locksItem,
 		startsOn,
 		endsOn,
 		state,
@@ -178,6 +180,24 @@ export async function getShopGoalItemId(now: Date = new Date()): Promise<string 
 	return goals.find(isOpen)?.itemId ?? null;
 }
 
+export async function getLockedItemIds(now: Date = new Date()): Promise<Set<string>> {
+	// stamps a goal that just passed its target so its item opens right away
+	await recentGoals(now);
+	const goals = await prisma.communityGoal.findMany({
+		where: { ...lockWhere(now), itemId: { not: null } },
+		select: { itemId: true }
+	});
+	return new Set(goals.flatMap((goal) => goal.itemId ?? []));
+}
+
+export async function unlockMissedGoalItem(id: string): Promise<boolean> {
+	const changed = await prisma.communityGoal.updateMany({
+		where: { id, locksItem: true, canceledAt: null, reachedAt: null },
+		data: { locksItem: false }
+	});
+	return changed.count > 0;
+}
+
 export async function listAdminGoals(
 	viewerRole: Role,
 	now: Date = new Date()
@@ -210,6 +230,7 @@ export type NewGoal = {
 	itemId: string;
 	targetHours: number;
 	targetShippedHours: number | null;
+	locksItem: boolean;
 	startsOn: string;
 	endsOn: string;
 	createdById: string;
@@ -239,6 +260,7 @@ export async function changeOpenGoal(
 		title?: string;
 		targetHours?: number;
 		targetShippedHours?: number | null;
+		locksItem?: boolean;
 		endsOn?: Date;
 		canceledAt?: Date;
 	},
