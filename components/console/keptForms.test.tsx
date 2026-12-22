@@ -7,7 +7,7 @@ type Form = React.ReactElement<{
 	ref?: React.RefObject<unknown>;
 }>;
 
-let actionState: { ok?: string; error?: string } | undefined;
+let actionState: { ok?: string; error?: string; saved?: boolean } | undefined;
 let effects: (() => void)[];
 const dispatch = mock<(data: unknown) => void>(() => undefined);
 const reset = mock(() => undefined);
@@ -122,4 +122,12 @@ describe('forms that keep what was typed', () => {
 			expect(reset).toHaveBeenCalledTimes(1);
 		});
 	}
+
+	it('shipment empties when it was saved but a later step failed', async () => {
+		const component = await load(clearing.shipment.path);
+		actionState = { error: 'saved, but the order did not move', saved: true };
+		component(clearing.shipment.props);
+		effects.forEach((effect) => effect());
+		expect(reset).toHaveBeenCalledTimes(1);
+	});
 });

@@ -13,7 +13,7 @@ import { revealRecipientToken } from "@/lib/recipient-token";
 import logger from "@/lib/logger";
 import type { OrderTransition, OrderStatus } from "@/generated/prisma/client";
 
-export type OrderFormState = { error?: string; ok?: string } | undefined;
+export type OrderFormState = { error?: string; ok?: string; saved?: boolean } | undefined;
 
 async function requireOrderAccess(actor: { id: string; role: string }, orgId: string) {
   if (actor.role !== "SUPERADMIN" && !isBypassUser(actor.id)) {
@@ -347,6 +347,7 @@ export async function createShipmentAction(
 
   if (shippingError) {
     return {
+      saved: true,
       error:
         "Shipment saved, but the order could not be moved to shipping. The recipient has been emailed. Retry the state change from the order page.",
     };

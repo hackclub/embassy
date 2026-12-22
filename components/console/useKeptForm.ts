@@ -1,11 +1,11 @@
 import { startTransition, useEffect, useRef, type ComponentProps } from 'react';
 
 // react resets a form after its action even when the action returns an error, so submit by hand.
-// pass the state of a create form as clearOn to empty it once a save works
-export function useKeptForm(dispatch: (data: FormData) => void, clearOn?: { ok?: unknown }) {
+// pass the state of a create form as clearOn to empty it once something was saved
+export function useKeptForm(dispatch: (data: FormData) => void, clearOn?: { ok?: unknown; saved?: boolean }) {
 	const ref = useRef<HTMLFormElement>(null);
 	useEffect(() => {
-		if (clearOn?.ok) ref.current?.reset();
+		if (clearOn?.ok || clearOn?.saved) ref.current?.reset();
 	}, [clearOn]);
 
 	const onSubmit: NonNullable<ComponentProps<'form'>['onSubmit']> = (event) => {
