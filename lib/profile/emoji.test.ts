@@ -16,6 +16,7 @@ const list: Record<string, string> = {
   yay: `${host}/yay/a.gif`,
   hooray: 'alias:yay',
   party: `${host}/party/b.png`,
+  "claw'd": `${host}/clawd/f.gif`,
   shit: `${host}/shit/c.png`,
   innocent: 'alias:shit',
   catshitparty: `${host}/joined/e.png`,
@@ -99,7 +100,14 @@ describe('emoji names', () => {
     expect([...(await visibleEmoji(['yay', 'hooray', 'party']))!.keys()]).toHaveLength(3);
     blocked = ['hooray'];
     expect([...(await visibleEmoji(['yay', 'hooray', 'party']))!.keys()]).toEqual(['party']);
-    expect(await searchEmoji('a')).toEqual(['party']);
+    expect(await searchEmoji('a')).toEqual(['party', "claw'd"]);
+  });
+
+  it('finds a name with an apostrophe however it is typed, and serves it', async () => {
+    for (const query of ["claw'd", 'claw\u2019d', 'clawd', ":claw'd:"]) {
+      expect(await searchEmoji(query)).toEqual(["claw'd"]);
+    }
+    expect((await get("claw'd")).status).toBe(200);
   });
 
   it('is off without a token', async () => {
