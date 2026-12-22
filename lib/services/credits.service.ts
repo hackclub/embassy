@@ -34,6 +34,7 @@ export interface SpendCreditsInput {
   itemId?: string;
   itemName?: string;
   quantity?: number;
+  entryId?: string;
 }
 
 type TxClient = Prisma.TransactionClient;
@@ -112,6 +113,7 @@ export async function spendCredits(
 
   await tx.creditTransaction.create({
     data: {
+      id: input.entryId,
       userId: input.userId,
       amount: -input.amount,
       type: "SPENT",

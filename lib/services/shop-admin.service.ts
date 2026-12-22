@@ -379,14 +379,18 @@ export async function deleteShopItem(actor: ShopAdminActor, itemId: string) {
     );
   };
 
-  const orderCount = await prisma.shopOrder.count({ where: { itemId } });
+  // a gift with no order yet still holds the item
+  const countOrders = async () =>
+    (await prisma.shopOrder.count({ where: { itemId } })) +
+    (await prisma.shopGift.count({ where: { itemId, shopOrderId: null } }));
+  const orderCount = await countOrders();
   if (orderCount > 0) await refuse(orderCount);
 
   try {
     await prisma.shopItem.delete({ where: { id: itemId } });
   } catch (err) {
     if (isForeignKeyViolation(err)) {
-      await refuse(await prisma.shopOrder.count({ where: { itemId } }));
+      await refuse(await countOrders());
     }
     logger.error(
       { err: err instanceof Error ? err.message : String(err), itemId },

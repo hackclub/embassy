@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { ClockIcon, slickPanelClass } from "./cardFinish";
-import { outcomeClassFor, outcomeFor, outcomeVariantFor } from "./noticeModel";
+import { tagPlainClass, tagSolidClass } from "./cardFinish";
+import { outcomeFor } from "./noticeModel";
 import { formatTrackedHours, type ProjectCardData } from "./ProjectCard";
+import ProjectTile from "./ProjectTile";
 
 type Members = NonNullable<ProjectCardData["members"]>;
 
@@ -78,12 +77,10 @@ function MemberAvatars({ members }: { members: Members }) {
 export default function ProjectPlate({
   project,
   href,
-  submitted,
   justCreated,
 }: {
   project: ProjectCardData;
   href: string;
-  submitted: boolean;
   justCreated: boolean;
 }) {
   const outcome = outcomeFor(project);
@@ -92,83 +89,35 @@ export default function ProjectPlate({
   const team =
     project.members && project.members.length > 1 ? project.members : null;
 
-  const thumbnail = project.thumbnailUrl ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={project.thumbnailUrl}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      className="h-full w-full object-cover"
-    />
-  ) : (
-    <span className="flex h-full flex-col items-center justify-center gap-1 text-xs text-govuk-text-muted">
-      no screenshot yet
-      {!submitted && (
-        <span className="text-[0.6875rem] opacity-70">open to add one</span>
-      )}
-    </span>
-  );
-
   return (
-    <article
-      className={`${slickPanelClass} project-plate relative flex flex-col overflow-hidden transition-shadow hover:shadow-[0_4px_16px_rgba(0,0,0,0.08)]`}
+    <ProjectTile
+      title={project.title}
+      href={href}
+      thumbnailUrl={project.thumbnailUrl}
+      description={blurb}
+      className="project-plate"
       data-status={project.submissionStatus ?? "DRAFT"}
       data-just-created={justCreated || undefined}
       data-tour={justCreated ? "new-project-card" : undefined}
-    >
-      <div className="relative aspect-[16/9] overflow-hidden border-b border-black/10 bg-black/[0.04] dark:border-white/10 dark:bg-white/[0.04]">
-        {thumbnail}
-        {outcome && (
-          <Badge
-            variant={outcomeVariantFor(project)}
-            className={`boarding-badge pointer-events-none absolute top-2 left-2 ${outcomeClassFor(project)}`}
+      hours={
+        team && project.teamHours != null ? (
+          <TeamTime viewerHours={project.viewerHours ?? null} members={team} />
+        ) : (
+          shippingHours
+        )
+      }
+      tag={
+        outcome && (
+          <span
+            className={`block rounded px-2 py-0.5 text-xs font-medium ${
+              project.submissionStatus === "ACCEPTED" ? tagSolidClass : tagPlainClass
+            }`}
           >
             {outcome}
-          </Badge>
-        )}
-      </div>
-
-      <div className="flex flex-1 flex-col px-3.5 pt-3 pb-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="min-w-0 truncate text-sm font-medium leading-tight">
-            <Link
-              href={href}
-              className="after:absolute after:inset-0 after:content-[''] hover:underline"
-            >
-              {project.title}
-            </Link>
-          </h3>
-          {(shippingHours || project.viewerHours != null) && (
-            <span className="relative z-10 flex shrink-0 items-center gap-1 font-inconsolata text-xs tabular-nums text-govuk-text-muted">
-              <ClockIcon />
-              {team && project.teamHours != null ? (
-                <TeamTime
-                  viewerHours={project.viewerHours ?? null}
-                  members={team}
-                />
-              ) : (
-                shippingHours
-              )}
-            </span>
-          )}
-        </div>
-        <p className="mt-0.5 truncate text-xs text-govuk-text-muted">
-          {blurb || "No description yet."}
-        </p>
-        {(project.github || team) && (
-          <div className="mt-1.5 flex items-center justify-between gap-3">
-            {project.github ? (
-              <p className="min-w-0 truncate font-inconsolata text-xs lowercase text-govuk-text-muted">
-                {project.github.owner}/{project.github.repo}
-              </p>
-            ) : (
-              <span />
-            )}
-            {team && <MemberAvatars members={team} />}
-          </div>
-        )}
-      </div>
-    </article>
+          </span>
+        )
+      }
+      footer={team && <MemberAvatars members={team} />}
+    />
   );
 }

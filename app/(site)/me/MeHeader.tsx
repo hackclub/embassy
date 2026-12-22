@@ -4,7 +4,7 @@ export default function MeHeader({
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (

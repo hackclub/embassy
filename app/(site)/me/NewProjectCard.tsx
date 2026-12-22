@@ -45,7 +45,7 @@ function NewProjectDraft({ onClose }: { onClose: () => void }) {
 
   return (
     <form
-      className={`${slickPanelClass} relative flex flex-col overflow-hidden`}
+      className={`${slickPanelClass} rounded-md! relative flex flex-col overflow-hidden`}
       data-new-project
       aria-label="New project"
       onSubmit={(event) => {

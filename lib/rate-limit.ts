@@ -207,6 +207,7 @@ export const RATE_LIMITS = {
   submit: { windowMs: 60 * 60 * 1000, maxRequests: 20, keyPrefix: "submit" },
   visits: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "visits" },
   shopBuy: { windowMs: 60 * 60 * 1000, maxRequests: 20, keyPrefix: "shop-buy" },
+  giftRedeem: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "gift-redeem" },
   projectJoin: {
     windowMs: 60 * 60 * 1000,
     maxRequests: 10,

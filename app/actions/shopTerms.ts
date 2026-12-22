@@ -22,5 +22,6 @@ export async function acceptShopTermsAction(
     data: { shopTermsVersion, shopTermsAcceptedAt: new Date() },
   });
   revalidatePath("/me/shop");
+  revalidatePath("/me/gift", "layout");
   return {};
 }

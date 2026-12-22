@@ -4,7 +4,7 @@ import MeHeader from "../MeHeader";
 import Eyebrow from "../Eyebrow";
 import ExploreFeed from "./ExploreFeed";
 import { listExploreProjects } from "./exploreData";
-import ZineShelf from "./ZineShelf";
+import ZineMarquee from "./ZineMarquee";
 import { listExploreZines } from "./zineData";
 
 export default async function ExplorePage() {
@@ -18,11 +18,11 @@ export default async function ExplorePage() {
 
   return (
     <>
-      <MeHeader title="Explore" subtitle="see what everyone else shipped" />
-
       <MeNav />
 
-      <ZineShelf zines={zines} />
+      <MeHeader title="Explore" subtitle="see what everyone else shipped" />
+
+      <ZineMarquee zines={zines} />
 
       <Eyebrow>all projects</Eyebrow>
 

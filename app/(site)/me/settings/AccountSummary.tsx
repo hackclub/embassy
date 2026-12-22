@@ -1,4 +1,5 @@
 import { avatarProxyUrl } from "@/lib/avatar";
+import { tagPlainClass, tagSolidClass } from "../cardFinish";
 import LeaderboardAvatar from "../leaderboard/LeaderboardAvatar";
 
 function StatusPill({ label, active }: { label: string; active: boolean }) {
@@ -6,10 +7,8 @@ function StatusPill({ label, active }: { label: string; active: boolean }) {
     <li className="flex items-center justify-between gap-4 py-2 text-sm">
       <span>{label}</span>
       <span
-        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-          active
-            ? "bg-emerald-600/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300"
-            : "bg-black/[0.05] text-govuk-text-muted dark:bg-white/10"
+        className={`rounded px-2 py-0.5 text-xs font-medium ${
+          active ? tagSolidClass : tagPlainClass
         }`}
       >
         {active ? "Linked" : "Not linked"}

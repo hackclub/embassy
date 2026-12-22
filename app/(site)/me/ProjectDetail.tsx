@@ -149,6 +149,7 @@ export default function ProjectDetail({
             )}
             <button
               type="button"
+              data-guide="ship"
               onClick={shipIt}
               disabled={ship.pending || (shipsAgain && !ship.progressAttested)}
               className="rounded-xl bg-govuk-black px-5 py-3 font-polysans text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue disabled:opacity-50 dark:bg-[#ecebe8] dark:text-[#0b0c0c]"

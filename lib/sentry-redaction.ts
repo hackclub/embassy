@@ -23,6 +23,7 @@ export function redactTelemetryUrl(value: string): string {
     if (!["http:", "https:"].includes(url.protocol)) return REDACTED;
     const path = url.pathname
       .replace(/\/(recipient|track)\/[^/]*(?:\/.*)?/gi, "/$1/[REDACTED]")
+      .replace(/\/me\/gift\/[^/]*(?:\/.*)?/gi, "/me/gift/[REDACTED]")
       .replace(/[\w.+-]+@[\w.-]+/g, REDACTED)
       .replace(/\b[a-f\d]{64}\b/gi, REDACTED)
       .replace(/\bwom_[\w-]+/gi, REDACTED);
@@ -37,7 +38,7 @@ function redactText(value: string): string {
   if (/^\s*[\[{]/.test(text) || /(?:token|password|secret|code|email|name)\s*[=:]/i.test(text)) return REDACTED;
   return text
     .replace(/(?:[a-z][a-z\d+.-]*:\/\/|\/\/)[^\s<>"']+/gi, redactTelemetryUrl)
-    .replace(/\/(?:recipient|track)\/[^\s<>"']+/gi, redactTelemetryUrl)
+    .replace(/\/(?:recipient|track|me\/gift)\/[^\s<>"']+/gi, redactTelemetryUrl)
     .replace(/\/[^\s<>"'?]*[?#][^\s<>"']+/g, redactTelemetryUrl)
     .replace(/\b(?:Bearer|Basic)\s+[^\s,;]+/gi, REDACTED)
     .replace(/[\w.+-]+@[\w.-]+/g, REDACTED)

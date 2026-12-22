@@ -191,17 +191,19 @@ export default function ProjectForm({
         />
       </div>
 
-      <HackatimeProjectPicker
-        modern={modern}
-        optional={track === "hardware"}
-        projectTitle={title}
-        selected={linkedHackatime}
-        onChange={setLinkedHackatime}
-        onLink={stashDraft}
-        labelClass={labelCls}
-        inputClass={textCls}
-        hintClass={hintCls}
-      />
+      <div data-guide="logTime">
+        <HackatimeProjectPicker
+          modern={modern}
+          optional={track === "hardware"}
+          projectTitle={title}
+          selected={linkedHackatime}
+          onChange={setLinkedHackatime}
+          onLink={stashDraft}
+          labelClass={labelCls}
+          inputClass={textCls}
+          hintClass={hintCls}
+        />
+      </div>
 
       <div className={modern ? "gl-field" : undefined}>
         <label

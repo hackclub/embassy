@@ -176,7 +176,7 @@ export async function databaseShippedHours(): Promise<{
 }
 
 export async function loadBudgetOverview() {
-  const [state, entries, orders, exclusions, database, wallets] = await Promise.all([
+  const [state, entries, orders, exclusions, database, wallets, openGifts] = await Promise.all([
     prisma.budgetSyncState.findUnique({ where: { id: syncStateId } }),
     prisma.budgetEntry.findMany({ orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }] }),
     prisma.shopOrder.findMany({
@@ -201,6 +201,10 @@ export async function loadBudgetOverview() {
       where: { ...participantWhere(), creditsBalance: { gt: 0 } },
       _sum: { creditsBalance: true },
       _count: { _all: true },
+    }),
+    prisma.shopGift.aggregate({
+      where: { redeemedAt: null, canceledAt: null, sender: { ...participantWhere(), bannedAt: null } },
+      _sum: { creditsSpent: true },
     }),
   ]);
 
@@ -245,7 +249,8 @@ export async function loadBudgetOverview() {
     })),
     fulfilledOrderCents,
     pendingOrderCents,
-    walletCredits: wallets._sum.creditsBalance ?? 0,
+    // stamps paid into unredeemed gifts are still owed an item
+    walletCredits: (wallets._sum.creditsBalance ?? 0) + (openGifts._sum.creditsSpent ?? 0),
   });
 
   return {

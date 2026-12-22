@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
+import { slickFocusClass } from "../cardFinish";
 import HcaDetailsPrompt from "../HcaDetailsPrompt";
 
 export interface MakerAddress {
@@ -95,73 +96,52 @@ export function HcaAddress({
       void checkHackClubAuth();
   }
 
+  const status =
+    checkState === "checking"
+      ? "Checking Hack Club Auth…"
+      : checkState === "failed"
+        ? "Could not reach Hack Club Auth, so this is the address we have saved."
+        : lines.length === 0
+          ? "Add one on Hack Club Auth, then fetch it."
+          : "This is where we'll post it.";
+
   return (
     <div>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg text-left text-sm font-medium text-govuk-black focus:outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:text-white"
-      >
-        <span>Your HCA address</span>
-        <span
-          aria-hidden="true"
-          className="text-xs font-bold tracking-widest text-govuk-blue uppercase"
-        >
-          {open ? "Hide" : "Show"}
-        </span>
-      </button>
-      {open ? (
-        <div id={panelId} className="mt-2" aria-live="polite">
-          {checkState === "checking" && (
-            <p className="mb-2 text-sm text-govuk-text-muted dark:text-white/60">
-              Checking Hack Club Auth…
-            </p>
-          )}
-          {checkState === "failed" && (
-            <p className="mb-2 text-sm text-govuk-text-muted dark:text-white/60">
-              Could not reach Hack Club Auth, so this is the address we have
-              saved.
-            </p>
-          )}
-          {checkState === "needsReauth" && (
-            <HcaDetailsPrompt redirectTo={redirectTo} insideForm>
-              To check for changes to your address, use the Fetch from Hack Club
-              Auth button.
-            </HcaDetailsPrompt>
-          )}
-          {lines.length === 0 ? (
-            <p className="text-sm text-govuk-text-muted dark:text-white/60">
-              There is no address on your Hack Club account yet, so we have
-              nowhere to post this. Add one to your Hack Club account, then
-              fetch it from Hack Club Auth and it will show up here. If you are
-              buying a passport we will email you a link to confirm where it
-              ships.
-            </p>
-          ) : (
-            <>
-              <address className="text-sm leading-relaxed text-govuk-black not-italic dark:text-white">
-                {lines.map((line, lineIndex) => (
+      <p className="text-sm leading-none font-bold text-govuk-black dark:text-white">
+        Address
+      </p>
+      <div className="mt-1 flex min-h-11 items-start justify-between gap-3 rounded-xl border border-black/15 pl-2.5 text-base md:text-sm dark:border-white/20 dark:bg-input/30">
+        <address id={panelId} className="min-w-0 py-2 break-words not-italic md:py-2.75">
+          {lines.length === 0
+            ? "None saved yet"
+            : open
+              ? lines.map((line, lineIndex) => (
                   <span key={lineIndex} className="block">
                     {line}
                   </span>
-                ))}
-              </address>
-              <p className="mt-1 text-sm text-govuk-text-muted dark:text-white/60">
-                This is the address on your Hack Club account. Staff use it to
-                post the prize, and for a passport we still email you a link to
-                confirm where it ships.
-              </p>
-            </>
-          )}
+                ))
+              : "Hidden"}
+        </address>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={open ? "Hide address" : "Show address"}
+          className={`min-h-10.5 shrink-0 cursor-pointer rounded-xl px-3 text-sm font-medium underline underline-offset-4 ${slickFocusClass}`}
+        >
+          {open ? "Hide" : "Show"}
+        </button>
+      </div>
+      <p aria-live="polite" className="mt-1 text-sm text-govuk-text-muted dark:text-white/60">
+        {status}
+      </p>
+      {open && checkState === "needsReauth" && (
+        <div className="mt-3">
+          <HcaDetailsPrompt redirectTo={redirectTo} insideForm>
+            Moved? Fetch your address again to check for changes.
+          </HcaDetailsPrompt>
         </div>
-      ) : (
-        <p className="mt-1 text-sm text-govuk-text-muted dark:text-white/60">
-          {lines.length === 0
-            ? "None on file yet."
-            : "Hidden. We post the prize here."}
-        </p>
       )}
     </div>
   );

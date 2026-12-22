@@ -11,6 +11,7 @@ const logger = createLogger({ component: "prisma" });
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
+  prismaClass?: typeof PrismaClient;
   pool?: Pool;
 };
 
@@ -67,6 +68,13 @@ function createPrismaClient() {
   }) as unknown as PrismaClient;
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+// a regenerated client is a new class, so a kept one would not know the new tables
+const keptPrisma =
+  globalForPrisma.prismaClass === PrismaClient ? globalForPrisma.prisma : undefined;
 
-if (!isProduction) globalForPrisma.prisma = prisma;
+export const prisma = keptPrisma ?? createPrismaClient();
+
+if (!isProduction) {
+  globalForPrisma.prisma = prisma;
+  globalForPrisma.prismaClass = PrismaClient;
+}

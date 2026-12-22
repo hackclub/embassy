@@ -1,7 +1,4 @@
-import { plausibleScriptUrl } from '@/lib/plausible';
-
-const plausibleInit =
-	'window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};plausible.init()';
+import { plausibleInit, plausibleScriptUrl } from '@/lib/plausible';
 
 export default function PlausibleScript({ nonce }: { nonce?: string }) {
 	const scriptUrl = plausibleScriptUrl();

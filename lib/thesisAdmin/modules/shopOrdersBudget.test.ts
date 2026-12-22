@@ -88,6 +88,11 @@ Object.assign(db, {
       name: "Renamed",
     })),
   },
+  shopGift: {
+    count: record("shopGift.count", () => 0),
+    findUnique: record("shopGift.findUnique", () => null),
+    aggregate: record("shopGift.aggregate", () => ({ _sum: { creditsSpent: null } })),
+  },
   shopOrder: {
     findUnique: record("shopOrder.findUnique", () => state.order),
     findFirst: record("shopOrder.findFirst", () => state.order),
