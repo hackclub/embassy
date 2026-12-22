@@ -1,0 +1,39 @@
+/* stepped pixel corners. set --pixel to change the step size */
+.step,
+.stepSmall {
+  --pixel: 4px;
+  clip-path: polygon(
+    0 calc(var(--pixel) * 3),
+    var(--pixel) calc(var(--pixel) * 3),
+    var(--pixel) calc(var(--pixel) * 2),
+    calc(var(--pixel) * 2) calc(var(--pixel) * 2),
+    calc(var(--pixel) * 2) var(--pixel),
+    calc(var(--pixel) * 3) var(--pixel),
+    calc(var(--pixel) * 3) 0,
+    calc(100% - var(--pixel) * 3) 0,
+    calc(100% - var(--pixel) * 3) var(--pixel),
+    calc(100% - var(--pixel) * 2) var(--pixel),
+    calc(100% - var(--pixel) * 2) calc(var(--pixel) * 2),
+    calc(100% - var(--pixel)) calc(var(--pixel) * 2),
+    calc(100% - var(--pixel)) calc(var(--pixel) * 3),
+    100% calc(var(--pixel) * 3),
+    100% calc(100% - var(--pixel) * 3),
+    calc(100% - var(--pixel)) calc(100% - var(--pixel) * 3),
+    calc(100% - var(--pixel)) calc(100% - var(--pixel) * 2),
+    calc(100% - var(--pixel) * 2) calc(100% - var(--pixel) * 2),
+    calc(100% - var(--pixel) * 2) calc(100% - var(--pixel)),
+    calc(100% - var(--pixel) * 3) calc(100% - var(--pixel)),
+    calc(100% - var(--pixel) * 3) 100%,
+    calc(var(--pixel) * 3) 100%,
+    calc(var(--pixel) * 3) calc(100% - var(--pixel)),
+    calc(var(--pixel) * 2) calc(100% - var(--pixel)),
+    calc(var(--pixel) * 2) calc(100% - var(--pixel) * 2),
+    var(--pixel) calc(100% - var(--pixel) * 2),
+    var(--pixel) calc(100% - var(--pixel) * 3),
+    0 calc(100% - var(--pixel) * 3)
+  );
+}
+
+.stepSmall {
+  --pixel: 2px;
+}

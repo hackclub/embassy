@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import type { Prisma } from "../../../../generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { exploreRevalidateSeconds, exploreTag } from "@/lib/exploreCache";
 import { isHttpUrl } from "@/lib/avatar";
@@ -82,9 +83,11 @@ export function toExplorePage(
 async function queryExploreProjects(
   cursor: string | null,
   pageSize: number,
+  only: Prisma.ProjectWhereInput = {},
 ): Promise<ExplorePage> {
   const rows = await prisma.project.findMany({
     where: {
+      ...only,
       flaggedAt: null,
       deletedAt: null,
       submissions: { some: { status: { in: [...shippedStatuses] } } },
@@ -124,4 +127,20 @@ export function listExploreProjects(
   pageSize = explorePageSize,
 ): Promise<ExplorePage> {
   return cachedExploreProjects(cursor, pageSize);
+}
+
+// never cached: a page turned private or a ban has to apply on the next load
+export function listFollowingProjects(
+  viewerId: string,
+  cursor: string | null = null,
+  pageSize = explorePageSize,
+): Promise<ExplorePage> {
+  return queryExploreProjects(cursor, pageSize, {
+    user: {
+      bannedAt: null,
+      makerProfile: { is: { isPublic: true } },
+      followers: { some: { followerId: viewerId } },
+    },
+    profileHiddenBy: { none: {} },
+  });
 }

@@ -10,7 +10,11 @@ export default async function MeNav() {
   const profile = user
     ? await prisma.user.findUnique({
         where: { id: user.id },
-        select: { image: true, slackId: true },
+        select: {
+          image: true,
+          slackId: true,
+          makerProfile: { select: { username: true } },
+        },
       })
     : null;
 
@@ -35,5 +39,7 @@ export default async function MeNav() {
     />
   ) : null;
 
-  return <MeTabs adminLink={adminLink} avatar={avatar} />;
+  const username = profile?.makerProfile?.username ?? null;
+
+  return <MeTabs adminLink={adminLink} avatar={avatar} username={username} />;
 }

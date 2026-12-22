@@ -10,7 +10,11 @@ mock.module("next/navigation", () => ({
     throw new Error("redirect");
   },
 }));
-mock.module("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+const expiredTags: string[] = [];
+mock.module("next/cache", () => ({
+  revalidatePath: () => {},
+  revalidateTag: (tag: string) => expiredTags.push(tag),
+}));
 
 type StoredProject = {
   id: string;
@@ -158,6 +162,8 @@ describe("deleteProjectAction", () => {
     expect(projects.map((row) => row.id)).toEqual(["p1", "p2"]);
     expect(projects[0]?.deletedAt).toBeInstanceOf(Date);
     expect(projects[1]?.deletedAt).toBeUndefined();
+    // public profiles cache the project list under this tag
+    expect(expiredTags).toContain("explore");
   });
 
   it("frees only the deleted project's hackatime names", async () => {

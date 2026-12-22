@@ -1,0 +1,1 @@
+ALTER TABLE "MakerProfile" ADD COLUMN "font" TEXT NOT NULL DEFAULT 'pixel';

@@ -11,6 +11,7 @@ const knownLabels: Record<string, string> = {
   state: "Update state",
   mcp: "MCP",
   "create-order": "Create passport order",
+  profileTags: "Badges",
   ledger: "Ledger",
 };
 

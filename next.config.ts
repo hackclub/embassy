@@ -72,6 +72,14 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: Object.entries(BASE_HEADERS).map(([key, value]) => ({ key, value })),
       },
+      // later entries win, so this tightens the base referrer policy
+      {
+        source: "/u/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
   turbopack: {
