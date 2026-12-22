@@ -44,3 +44,11 @@ jobs:
           SLACK_UPDATES_CHANNEL_ID: ${{ secrets.SLACK_UPDATES_CHANNEL_ID }}
           SLACK_CHANNEL_INVITE_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_INVITE_CHANNEL_ID }}
           SLACK_OUTREACH_ALLOWED_SLACK_IDS: ${{ vars.SLACK_OUTREACH_ALLOWED_SLACK_IDS }}
+      - name: Post Slack shoutouts
+        if: always()
+        run: bun run slack:shoutouts
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_SHOUTOUTS_CHANNEL_ID: ${{ secrets.SLACK_SHOUTOUTS_CHANNEL_ID }}

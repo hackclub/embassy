@@ -66,8 +66,8 @@ export async function loadUserAnalyticsInputs(now = new Date()) {
 			distinct: ["userId"],
 			select: { userId: true }
 		}),
-		prisma.streakCelebration.count({
-			where: { createdAt: { gte: streakWindowStart } }
+		prisma.slackShoutout.count({
+			where: { kind: "STREAK", createdAt: { gte: streakWindowStart } }
 		}),
 		prisma.user.findMany({
 			where: { createdAt: { gte: cohortStart } },

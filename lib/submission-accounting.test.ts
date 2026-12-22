@@ -295,6 +295,7 @@ mock.module("@/lib/hackatime", () => ({
     archived: [] as string[],
   }),
 }));
+mock.module("@/lib/shoutouts/enqueue", () => ({ enqueueShipShoutout: async () => {} }));
 mock.module("@/lib/review", () => ({
   sendSubmissionToReview: async () => ({ ok: true, ariId: "ari-1" }),
   withdrawSubmissionFromReview: async () => {},

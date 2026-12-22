@@ -1,6 +1,10 @@
-import { STREAK_DAY_SECONDS, summariseStreak } from "@/lib/daily-streak";
+import {
+  STREAK_DAY_SECONDS,
+  dayKeyUTC,
+  qualifyingDays,
+  summariseStreak,
+} from "@/lib/daily-streak";
 import { getBaseUrl } from "@/lib/base-url";
-import type { SlackMessage } from "@/lib/slack";
 
 export type StreakUserSnapshot = {
   id: string;
@@ -8,13 +12,16 @@ export type StreakUserSnapshot = {
   remindersEnabled: boolean;
   consentAllowed: boolean;
   unreachable: boolean;
+  celebrateInSlack: boolean;
+  banned: boolean;
 };
 
 export type CelebrationCandidate = {
   userId: string;
   slackId: string;
   streak: number;
-  longest: number;
+  personalBest: boolean;
+  dedupeKey: string;
 };
 
 export type ReminderCandidate = {
@@ -25,7 +32,7 @@ export type ReminderCandidate = {
 
 export type StreakEventsResult = {
   off: boolean;
-  celebrations: { posted: number; failed: number; skipped: number };
+  celebrations: { queued: number; failed: number; skipped: number };
   reminders: { due: boolean; queued: number; failed: number; skipped: number };
 };
 
@@ -58,34 +65,82 @@ export function freezeCandidates(
   return out;
 }
 
+export function isStreakMilestone(streak: number): boolean {
+  if ([3, 5, 7, 14, 30, 50, 100].includes(streak)) return true;
+  return streak > 100 && streak % 50 === 0;
+}
+
+export type StreakRun = {
+  length: number;
+  firstDay: string;
+  personalBest: boolean;
+};
+
+function shiftDay(day: string, byDays: number): string {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + byDays);
+  return dayKeyUTC(date);
+}
+
+// same rules as currentStreak: a frozen day bridges a gap without counting
+export function latestStreakRun(
+  secondsByDay: ReadonlyMap<string, number>,
+  today: string,
+  frozenDays: ReadonlySet<string> = new Set(),
+  threshold: number = STREAK_DAY_SECONDS,
+): StreakRun | null {
+  const qualifying = qualifyingDays(secondsByDay, threshold);
+  const days = [...new Set([...qualifying, ...frozenDays])]
+    .filter((day) => day <= today)
+    .sort();
+  const runs: { days: string[]; end: string }[] = [];
+  for (const day of days) {
+    let run = runs.at(-1);
+    if (!run || shiftDay(run.end, 1) !== day) {
+      run = { days: [], end: day };
+      runs.push(run);
+    }
+    run.end = day;
+    if (!frozenDays.has(day)) run.days.push(day);
+  }
+
+  const yesterday = shiftDay(today, -1);
+  const latest = runs.at(-1);
+  // a run that only freezes have kept open has nothing new to celebrate
+  if (!latest || (latest.days.at(-1) ?? "") < yesterday) return null;
+
+  const earlier = runs.slice(0, -1).map((run) => run.days.length);
+  const best = Math.max(0, ...earlier);
+  return {
+    length: latest.days.length,
+    firstDay: latest.days[0]!,
+    personalBest: best > 0 && latest.days.length > best,
+  };
+}
+
 export function celebrationCandidates(
   users: ReadonlyArray<StreakUserSnapshot>,
   byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
   today: string,
-  alreadyCelebrated: ReadonlySet<string>,
-  minStreak: number = 1,
-  threshold: number = STREAK_DAY_SECONDS,
   alreadyFrozen: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
-  stampBalances: ReadonlyMap<string, number> = new Map(),
+  threshold: number = STREAK_DAY_SECONDS,
 ): CelebrationCandidate[] {
   const out: CelebrationCandidate[] = [];
   for (const user of users) {
-    if (alreadyCelebrated.has(user.id)) continue;
-    const userFrozenDays = alreadyFrozen.get(user.id) ?? new Set();
-    const secondsByDay = byUser.get(user.id);
-    if ((secondsByDay?.get(today) ?? 0) < threshold) continue;
-    const summary = summariseStreak(
-      secondsByDay ?? new Map(),
+    if (!user.slackId || !user.celebrateInSlack || user.banned) continue;
+    const run = latestStreakRun(
+      byUser.get(user.id) ?? new Map(),
       today,
+      alreadyFrozen.get(user.id),
       threshold,
-      userFrozenDays,
     );
-    if (summary.current < minStreak) continue;
+    if (!run || !isStreakMilestone(run.length)) continue;
     out.push({
       userId: user.id,
       slackId: user.slackId,
-      streak: summary.current,
-      longest: summary.longest,
+      streak: run.length,
+      personalBest: run.personalBest,
+      dedupeKey: `streak:${user.id}:${run.firstDay}:${run.length}`,
     });
   }
   return out;
@@ -118,36 +173,6 @@ export function reminderCandidates(
     out.push({ userId: user.id, slackId: user.slackId, streak });
   }
   return out;
-}
-
-export function buildCelebrationMessage(
-  slackId: string,
-  streak: number,
-  longest: number,
-): SlackMessage {
-  const streakLine =
-    streak > 1 && longest > streak
-      ? `That's a **${streak}-day streak** (best ${longest}).`
-      : `That's a **${streak}-day streak**.`;
-  return {
-    text: `Yay! <@${slackId}> logged 1h of work today and is on a ${streak}-day streak!`,
-    blocks: [
-      {
-        type: "section",
-        text: {
-          type: "mrkdwn",
-          text: `Yay <@${slackId}>! Today's 1h is done 🎉`,
-        },
-      },
-      {
-        type: "section",
-        text: {
-          type: "mrkdwn",
-          text: `${streakLine} What are you building this week? 👇`,
-        },
-      },
-    ],
-  };
 }
 
 export function buildReminderText(

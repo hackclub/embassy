@@ -1,12 +1,9 @@
 import { getBaseUrl, isLocalBaseUrl } from "@/lib/base-url";
 import { STREAK_DAY_SECONDS, dayKeyUTC } from "@/lib/daily-streak";
 import { querySecondsByUserDay } from "@/lib/hackatime-days";
-import { callSlack } from "@/lib/slack-api";
 import { sendDirectDm } from "@/lib/services/slack-direct.service";
 import { prisma } from "@/lib/prisma";
-import type { SlackMessage } from "@/lib/slack";
 import {
-  buildCelebrationMessage,
   buildReminderText,
   celebrationCandidates,
   reminderCandidates,
@@ -20,7 +17,6 @@ export type { CelebrationCandidate, ReminderCandidate } from "../streak-events";
 export type StreakEventsDeps = {
   loadUsers: (userIds: string[]) => Promise<StreakUserSnapshot[]>;
   loadSeconds: () => Promise<Map<string, Map<string, number>>>;
-  loadCelebrated: (day: string) => Promise<Set<string>>;
   loadReminded: (day: string) => Promise<Set<string>>;
   loadFrozen: (userIds: string[]) => Promise<{
     frozen: Map<string, Set<string>>;
@@ -40,19 +36,12 @@ export type StreakEventsDeps = {
     day: string;
     cost?: number;
   }) => Promise<{ success: boolean; error?: string }>;
-  postCelebration: (
-    channelId: string,
-    message: SlackMessage,
-  ) => Promise<{ ok: true; messageTs: string } | { ok: false; error: string }>;
-  recordCelebration: (input: {
+  enqueueCelebration: (input: {
+    dedupeKey: string;
     userId: string;
-    day: string;
     streak: number;
-    channelId: string;
-    status: "SENT" | "FAILED";
-    messageTs?: string;
-    errorCode?: string;
-  }) => Promise<void>;
+    personalBest: boolean;
+  }) => Promise<boolean>;
   queueReminder: (input: {
     slackId: string;
     message: string;
@@ -69,8 +58,6 @@ export type RunStreakEventsOptions = {
   now?: Date;
   utcHour?: number;
   channelId?: string;
-  maxCelebrations?: number;
-  minStreak?: number;
   deps?: Partial<StreakEventsDeps>;
 };
 
@@ -80,17 +67,13 @@ export async function runStreakEvents(
   const now = options.now ?? new Date();
   const utcHour = options.utcHour ?? envNumber("STREAK_REMINDER_UTC_HOUR", 18);
   const channelId =
-    options.channelId ?? process.env.SLACK_STREAKS_CHANNEL_ID?.trim() ?? "";
-  const maxCelebrations =
-    options.maxCelebrations ?? envNumber("SLACK_STREAKS_MAX_PER_RUN", 25);
-  const minStreak =
-    options.minStreak ?? envNumber("SLACK_STREAKS_MIN_STREAK", 1);
+    options.channelId ?? process.env.SLACK_SHOUTOUTS_CHANNEL_ID?.trim() ?? "";
   const token = process.env.SLACK_BOT_TOKEN?.trim();
 
   if (!token) {
     return {
       off: true,
-      celebrations: { posted: 0, failed: 0, skipped: 0 },
+      celebrations: { queued: 0, failed: 0, skipped: 0 },
       reminders: {
         due: reminderDue(now, utcHour),
         queued: 0,
@@ -110,6 +93,8 @@ export async function runStreakEvents(
           streakRemindersEnabled: true,
           slackDmConsent: true,
           slackUnreachableAt: true,
+          celebrateInSlack: true,
+          bannedAt: true,
         },
       });
       return rows.map((row) => ({
@@ -118,18 +103,11 @@ export async function runStreakEvents(
         remindersEnabled: row.streakRemindersEnabled,
         consentAllowed: row.slackDmConsent === "ALLOWED",
         unreachable: row.slackUnreachableAt !== null,
+        celebrateInSlack: row.celebrateInSlack,
+        banned: row.bannedAt !== null,
       }));
     },
     loadSeconds: () => querySecondsByUserDay(),
-    loadCelebrated: async (day) =>
-      new Set(
-        (
-          await prisma.streakCelebration.findMany({
-            where: { day, status: { in: ["QUEUED", "SENT"] } },
-            select: { userId: true },
-          })
-        ).map((row) => row.userId),
-      ),
     loadReminded: async (day) =>
       new Set(
         (
@@ -220,28 +198,12 @@ export async function runStreakEvents(
       });
       return { success: true };
     },
-    postCelebration: (channel, message) =>
-      postToChannel(token, channel, message),
-    recordCelebration: async (input) => {
-      await prisma.streakCelebration.upsert({
-        where: { userId_day: { userId: input.userId, day: input.day } },
-        create: {
-          userId: input.userId,
-          day: input.day,
-          streak: input.streak,
-          status: input.status,
-          channelId: input.channelId,
-          messageTs: input.messageTs,
-          errorCode: input.errorCode,
-          sentAt: input.status === "SENT" ? now : undefined,
-        },
-        update: {
-          status: input.status,
-          messageTs: input.messageTs,
-          errorCode: input.errorCode,
-          sentAt: input.status === "SENT" ? now : undefined,
-        },
+    enqueueCelebration: async (input) => {
+      const created = await prisma.slackShoutout.createMany({
+        data: [{ kind: "STREAK", ...input }],
+        skipDuplicates: true,
       });
+      return created.count > 0;
     },
     queueReminder: (input) => sendDirectDm({ ...input, createdById: null }),
     recordReminder: async (input) => {
@@ -265,55 +227,32 @@ export async function runStreakEvents(
   const today = dayKeyUTC(now);
   const byUser = await deps.loadSeconds();
   const users = await deps.loadUsers([...byUser.keys()]);
-  const [
-    alreadyCelebrated,
-    alreadyReminded,
-    { frozen: alreadyFrozen, stampBalances },
-  ] = await Promise.all([
-    deps.loadCelebrated(today),
-    deps.loadReminded(today),
-    deps.loadFrozen(users.map((user) => user.id)),
-  ]);
+  const [alreadyReminded, { frozen: alreadyFrozen, stampBalances }] =
+    await Promise.all([
+      deps.loadReminded(today),
+      deps.loadFrozen(users.map((user) => user.id)),
+    ]);
 
-  let posted = 0;
-  let failed = 0;
-  let celebrationSkipped = 0;
+  const celebrations = { queued: 0, failed: 0, skipped: 0 };
   if (channelId) {
-    const candidates = celebrationCandidates(
+    for (const candidate of celebrationCandidates(
       users,
       byUser,
       today,
-      alreadyCelebrated,
-      minStreak,
-      STREAK_DAY_SECONDS,
       alreadyFrozen,
-      stampBalances,
-    );
-    candidates.sort(
-      (a, b) => b.streak - a.streak || a.userId.localeCompare(b.userId),
-    );
-    const picked = candidates.slice(0, maxCelebrations);
-    celebrationSkipped = candidates.length - picked.length;
-    for (const candidate of picked) {
-      const message = buildCelebrationMessage(
-        candidate.slackId,
-        candidate.streak,
-        candidate.longest,
-      );
-      const outcome = await deps.postCelebration(channelId, message);
-      const status = outcome.ok ? "SENT" : "FAILED";
-      await deps.recordCelebration({
-        userId: candidate.userId,
-        day: today,
-        streak: candidate.streak,
-        channelId,
-        status,
-        messageTs: outcome.ok ? outcome.messageTs : undefined,
-        errorCode: outcome.ok ? undefined : outcome.error,
-      });
-      if (outcome.ok) posted += 1;
-      else failed += 1;
-      await sleep(250);
+    )) {
+      try {
+        const created = await deps.enqueueCelebration({
+          dedupeKey: candidate.dedupeKey,
+          userId: candidate.userId,
+          streak: candidate.streak,
+          personalBest: candidate.personalBest,
+        });
+        if (created) celebrations.queued += 1;
+        else celebrations.skipped += 1;
+      } catch {
+        celebrations.failed += 1;
+      }
     }
   }
 
@@ -359,7 +298,7 @@ export async function runStreakEvents(
 
   return {
     off: false,
-    celebrations: { posted, failed, skipped: celebrationSkipped },
+    celebrations,
     reminders: {
       due,
       queued,
@@ -369,35 +308,7 @@ export async function runStreakEvents(
   };
 }
 
-async function postToChannel(
-  token: string,
-  channel: string,
-  message: SlackMessage,
-): Promise<{ ok: true; messageTs: string } | { ok: false; error: string }> {
-  try {
-    const payload = await callSlack(token, "chat.postMessage", {
-      channel,
-      text: message.text,
-      blocks: message.blocks,
-      unfurl_links: false,
-      unfurl_media: false,
-    });
-    const messageTs = typeof payload.ts === "string" ? payload.ts : "";
-    if (!messageTs) return { ok: false, error: "no_ts" };
-    return { ok: true, messageTs };
-  } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : "slack_failed",
-    };
-  }
-}
-
 function envNumber(name: string, fallback: number): number {
   const raw = Number(process.env[name]);
   return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : fallback;
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

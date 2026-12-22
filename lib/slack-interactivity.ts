@@ -14,6 +14,8 @@ import {
 	slackOutreachFlagOn,
 } from "@/lib/slack-outreach";
 import { prisma } from "@/lib/prisma";
+import { handleCheer } from "@/lib/shoutouts/cheer";
+import { cheerAction } from "@/lib/shoutouts/cheerButton";
 import { setSlackConsent } from "@/lib/services/slack-consent.service";
 import {
 	cancelReturn,
@@ -38,6 +40,7 @@ export interface SlackBlockAction {
 	responseUrl: string;
 	channelId?: string;
 	messageTs?: string;
+	actionTs?: string;
 }
 
 export function verifySlackSignature(input: {
@@ -69,6 +72,7 @@ const payloadSchema = z.object({
 			z.object({
 				action_id: z.string().min(1),
 				value: z.string().optional(),
+				action_ts: z.string().optional(),
 			}),
 		)
 		.min(1),
@@ -102,6 +106,7 @@ export function parseBlockActions(body: string): SlackBlockAction | null {
 		responseUrl: payload.response_url,
 		channelId: payload.container?.channel_id,
 		messageTs: payload.message?.ts,
+		actionTs: action.action_ts,
 	};
 }
 
@@ -171,6 +176,10 @@ export async function handleBlockAction(action: SlackBlockAction): Promise<void>
 	if (!action.value) return;
 	if (isProjectReturnAction(action.actionId)) {
 		await handleProjectReturnAction(action);
+		return;
+	}
+	if (action.actionId === cheerAction) {
+		await handleCheer(action);
 		return;
 	}
 	// the route no longer checks the outreach flag, so outreach buttons are gated here

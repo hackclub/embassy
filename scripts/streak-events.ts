@@ -9,7 +9,7 @@ const result = await runStreakEvents();
 
 console.log(
   `streak events: free freezes ${freeFreezes}, ${result.off ? "slack off" : ""} ` +
-    `celebrations ${result.celebrations.posted} posted, ${result.celebrations.failed} failed, ` +
+    `celebrations ${result.celebrations.queued} queued, ${result.celebrations.failed} failed, ` +
     `${result.celebrations.skipped} skipped; reminders ` +
     `${result.reminders.due ? "due" : "not due"}, ${result.reminders.queued} queued, ` +
     `${result.reminders.failed} failed, ${result.reminders.skipped} skipped`,

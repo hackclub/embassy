@@ -3,6 +3,7 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import MeNav from "../MeNav";
 import AccountSummary from "./AccountSummary";
+import CelebrationSwitch from "./CelebrationSwitch";
 import GrantEmailForm from "./GrantEmailForm";
 import SettingRow from "./SettingRow";
 import SettingsSection from "./SettingsSection";
@@ -29,6 +30,7 @@ export default async function SettingsPage() {
       hackatimeLinkedAt: true,
       streakRemindersEnabled: true,
       slackDmConsent: true,
+      celebrateInSlack: true,
     },
   });
   if (!profile) notFound();
@@ -79,12 +81,17 @@ export default async function SettingsPage() {
             />
           </SettingRow>
           {profile.slackId ? (
-            <SettingRow
-              title="Slack update DMs"
-              description="Project updates sent to you on Slack."
-            >
-              <SlackDmSwitch enabled={profile.slackDmConsent === "ALLOWED"} />
-            </SettingRow>
+            <>
+              <SettingRow
+                title="Slack update DMs"
+                description="Project updates sent to you on Slack."
+              >
+                <SlackDmSwitch enabled={profile.slackDmConsent === "ALLOWED"} />
+              </SettingRow>
+              <SettingRow title="Celebrate my ships and streaks in Slack">
+                <CelebrationSwitch initialEnabled={profile.celebrateInSlack} />
+              </SettingRow>
+            </>
           ) : null}
         </SettingsSection>
         <SettingsSection title="Sign out">

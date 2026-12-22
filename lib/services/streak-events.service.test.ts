@@ -26,19 +26,18 @@ function snapshots(...ids: string[]): StreakUserSnapshot[] {
     remindersEnabled: true,
     consentAllowed: true,
     unreachable: false,
+    celebrateInSlack: true,
+    banned: false,
   }));
 }
 
 type FakeDeps = StreakEventsDeps & {
-  postedMessages: Array<{ channelId: string; text: string }>;
   queuedDms: Array<{ slackId: string; message: string }>;
-  celebrationRows: Array<{
+  shoutouts: Array<{
+    dedupeKey: string;
     userId: string;
-    day: string;
-    status: string;
     streak: number;
-    messageTs: string | null;
-    errorCode: string | null;
+    personalBest: boolean;
   }>;
   reminderRows: Array<{
     userId: string;
@@ -50,59 +49,36 @@ type FakeDeps = StreakEventsDeps & {
 
 let users: StreakUserSnapshot[];
 let byUser: Map<string, Map<string, number>>;
-let postShouldFail = false;
+let frozen: Map<string, Set<string>>;
+let enqueueShouldFail = false;
 let fake: FakeDeps;
 
 function makeFakeDeps(): FakeDeps {
-  const rows: FakeDeps["celebrationRows"] = [];
+  const shoutouts: FakeDeps["shoutouts"] = [];
   const reminders: FakeDeps["reminderRows"] = [];
-  const postedMessages: FakeDeps["postedMessages"] = [];
   const queuedDms: FakeDeps["queuedDms"] = [];
   return {
-    postedMessages,
     queuedDms,
-    celebrationRows: rows,
+    shoutouts,
     reminderRows: reminders,
     loadUsers: async () => users,
     loadSeconds: async () => byUser,
-    loadCelebrated: async (day) =>
-      new Set(
-        rows
-          .filter(
-            (row) =>
-              row.day === day &&
-              (row.status === "QUEUED" || row.status === "SENT"),
-          )
-          .map((row) => row.userId),
-      ),
     loadReminded: async (day) =>
       new Set(
         reminders.filter((row) => row.day === day).map((row) => row.userId),
       ),
-    loadFrozen: async () => ({ frozen: new Map(), stampBalances: new Map() }),
+    loadFrozen: async () => ({ frozen, stampBalances: new Map() }),
     loadStamps: async () => new Map(),
     recordFreeze: async () => {},
     removeFreeze: async () => {},
     purchaseFreeze: async () => ({ success: true }),
-    postCelebration: async (channelId, message) => {
-      if (postShouldFail) return { ok: false, error: "slack_ratelimited" };
-      postedMessages.push({ channelId, text: message.text });
-      return { ok: true, messageTs: `ts-${postedMessages.length}` };
-    },
-    recordCelebration: async (input) => {
-      const existing = rows.findIndex(
-        (row) => row.userId === input.userId && row.day === input.day,
-      );
-      const record = {
-        userId: input.userId,
-        day: input.day,
-        streak: input.streak,
-        status: input.status,
-        messageTs: input.messageTs ?? null,
-        errorCode: input.errorCode ?? null,
-      };
-      if (existing >= 0) rows[existing] = record;
-      else rows.push(record);
+    enqueueCelebration: async (input) => {
+      if (enqueueShouldFail) throw new Error("db down");
+      if (shoutouts.some((row) => row.dedupeKey === input.dedupeKey)) {
+        return false;
+      }
+      shoutouts.push(input);
+      return true;
     },
     queueReminder: async (input) => {
       queuedDms.push(input);
@@ -135,45 +111,93 @@ beforeEach(() => {
   process.env.SLACK_BOT_TOKEN = "test-token";
   users = [];
   byUser = new Map();
-  postShouldFail = false;
+  frozen = new Map();
+  enqueueShouldFail = false;
   fake = makeFakeDeps();
 });
 
 describe("runStreakEvents", () => {
-  test("posts celebrations once per qualified user per day", async () => {
+  test("queues a milestone once per run", async () => {
     users = snapshots("u1", "u2");
     byUser = new Map([
       ["u1", days({ 0: HOUR, 1: HOUR, 2: HOUR })],
-      ["u2", days({ 1: HOUR, 2: HOUR })],
+      ["u2", days({ 0: HOUR, 1: HOUR })],
     ]);
 
     const first = await run({ now: NOW, utcHour: 18, channelId: "C123" });
-    expect(first.celebrations).toEqual({ posted: 1, failed: 0, skipped: 0 });
-    expect(fake.postedMessages).toHaveLength(1);
-    expect(fake.postedMessages[0]?.text).toContain("U1");
-    expect(fake.postedMessages[0]?.channelId).toBe("C123");
-    expect(fake.celebrationRows).toHaveLength(1);
-    expect(fake.celebrationRows[0]?.status).toBe("SENT");
+    expect(first.celebrations).toEqual({ queued: 1, failed: 0, skipped: 0 });
+    expect(fake.shoutouts).toEqual([
+      {
+        dedupeKey: "streak:u1:2026-10-21:3",
+        userId: "u1",
+        streak: 3,
+        personalBest: false,
+      },
+    ]);
 
     const second = await run({ now: NOW, utcHour: 18, channelId: "C123" });
-    expect(second.celebrations.posted).toBe(0);
-    expect(fake.postedMessages).toHaveLength(1);
+    expect(second.celebrations).toEqual({ queued: 0, failed: 0, skipped: 1 });
+    expect(fake.shoutouts).toHaveLength(1);
   });
 
-  test("retries a failed celebration on a later run", async () => {
+  test("queues the same milestone again in a new run", async () => {
     users = snapshots("u1");
-    byUser = new Map([["u1", days({ 0: HOUR })]]);
+    byUser = new Map([["u1", days({ 4: HOUR, 5: HOUR, 6: HOUR })]]);
+    await run({
+      now: new Date("2026-10-19T12:00:00.000Z"),
+      utcHour: 18,
+      channelId: "C123",
+    });
+    byUser = new Map([
+      ["u1", days({ 0: HOUR, 1: HOUR, 2: HOUR, 4: HOUR, 5: HOUR, 6: HOUR })],
+    ]);
+    await run({ now: NOW, utcHour: 18, channelId: "C123" });
 
-    postShouldFail = true;
-    const first = await run({ now: NOW, utcHour: 18, channelId: "C123" });
-    expect(first.celebrations).toEqual({ posted: 0, failed: 1, skipped: 0 });
-    expect(fake.celebrationRows[0]?.status).toBe("FAILED");
+    expect(fake.shoutouts.map((row) => row.dedupeKey)).toEqual([
+      "streak:u1:2026-10-17:3",
+      "streak:u1:2026-10-21:3",
+    ]);
+  });
 
-    postShouldFail = false;
-    const second = await run({ now: NOW, utcHour: 18, channelId: "C123" });
-    expect(second.celebrations).toEqual({ posted: 1, failed: 0, skipped: 0 });
-    expect(fake.celebrationRows[0]?.status).toBe("SENT");
-    expect(fake.postedMessages).toHaveLength(1);
+  test("keeps the key when a freeze bridges a day", async () => {
+    users = snapshots("u1");
+    byUser = new Map([["u1", days({ 1: HOUR, 3: HOUR, 4: HOUR })]]);
+    frozen = new Map([["u1", new Set(["2026-10-21"])]]);
+    await run({ now: NOW, utcHour: 18, channelId: "C123" });
+
+    expect(fake.shoutouts.map((row) => row.dedupeKey)).toEqual([
+      "streak:u1:2026-10-19:3",
+    ]);
+  });
+
+  test("queues nothing without a channel", async () => {
+    users = snapshots("u1");
+    byUser = new Map([["u1", days({ 0: HOUR, 1: HOUR, 2: HOUR })]]);
+    await run({ now: NOW, utcHour: 18, channelId: "" });
+    expect(fake.shoutouts).toHaveLength(0);
+  });
+
+  test("still sends reminders when queuing a celebration fails", async () => {
+    users = snapshots("u1");
+    byUser = new Map([["u1", days({ 1: HOUR, 2: HOUR, 3: HOUR })]]);
+    enqueueShouldFail = true;
+
+    const result = await run({ now: NOW_LATE, utcHour: 18, channelId: "C123" });
+    expect(result.celebrations.failed).toBe(1);
+    expect(result.reminders.queued).toBe(1);
+  });
+
+  test("leaves reminders alone for opted-out and banned users", async () => {
+    users = snapshots("u1").map((user) => ({
+      ...user,
+      celebrateInSlack: false,
+      banned: true,
+    }));
+    byUser = new Map([["u1", days({ 1: HOUR, 2: HOUR, 3: HOUR })]]);
+
+    const result = await run({ now: NOW_LATE, utcHour: 18, channelId: "C123" });
+    expect(fake.shoutouts).toHaveLength(0);
+    expect(result.reminders.queued).toBe(1);
   });
 
   test("queues reminder DMs only once it is due, for opted-in qualifying users", async () => {
@@ -237,26 +261,12 @@ describe("runStreakEvents", () => {
     }
   });
 
-  test("caps the number of channel posts per run", async () => {
-    users = snapshots("u1", "u2", "u3");
-    byUser = new Map(["u1", "u2", "u3"].map((id) => [id, days({ 0: HOUR })]));
-
-    const result = await run({
-      now: NOW,
-      utcHour: 18,
-      channelId: "C123",
-      maxCelebrations: 2,
-    });
-    expect(result.celebrations).toEqual({ posted: 2, failed: 0, skipped: 1 });
-    expect(fake.postedMessages).toHaveLength(2);
-  });
-
   test("reports Slack being off without touching the outside world", async () => {
     process.env.SLACK_BOT_TOKEN = "";
     const result = await run({ now: NOW, utcHour: 18, channelId: "C123" });
     expect(result.off).toBe(true);
-    expect(result.celebrations).toEqual({ posted: 0, failed: 0, skipped: 0 });
-    expect(fake.postedMessages).toHaveLength(0);
+    expect(result.celebrations).toEqual({ queued: 0, failed: 0, skipped: 0 });
+    expect(fake.shoutouts).toHaveLength(0);
     expect(fake.queuedDms).toHaveLength(0);
   });
 });
