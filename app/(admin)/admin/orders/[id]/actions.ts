@@ -266,6 +266,8 @@ export async function createShipmentAction(
   if (!order) return { error: "Order not found." };
   const denied = await requireOrderAccess(actor, order.orgId);
   if (denied) return denied;
+  if (order.currentState === "CANCELLED") return { error: "This order was cancelled." };
+  if (order.currentState === "ERROR") return { error: "This order has an error." };
 
   const parsed = createShipmentSchema.safeParse({
     carrier: formData.get("carrier"),

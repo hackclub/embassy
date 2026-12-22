@@ -71,6 +71,7 @@ beforeEach(() => {
 	member = true;
 	transitions = 0;
 	writes.length = 0;
+	order.currentState = 'DRAFTING';
 });
 
 describe('admin order actions', () => {
@@ -121,5 +122,17 @@ describe('admin order actions', () => {
 		role = 'SUPERADMIN';
 		expect((await updateOrderStateAction(undefined, cancel))?.ok).toBeDefined();
 		expect(transitions).toBe(1);
+	});
+
+	test('a cancelled or failed order gets no shipment and no shipped email', async () => {
+		for (const [state, error] of [
+			['CANCELLED', 'This order was cancelled.'],
+			['ERROR', 'This order has an error.']
+		]) {
+			order.currentState = state;
+			expect(await createShipmentAction(undefined, shipment)).toEqual({ error });
+		}
+		expect(writes).toEqual([]);
+		expect(transitions).toBe(0);
 	});
 });
