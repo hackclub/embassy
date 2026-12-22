@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import AutoGrowTextarea from "../AutoGrowTextarea";
 import ImageUpload from "../ImageUpload";
 import PendingLabel from "../PendingLabel";
@@ -56,9 +57,16 @@ export default function JournalEntryForm({
         : 0,
       timelapseIds,
     };
-    const result = entry
-      ? await updateJournalEntry({ entryId: entry.id, ...fields })
-      : await createJournalEntry({ projectId, ...fields });
+    let result: { error?: string };
+    try {
+      result = entry
+        ? await updateJournalEntry({ entryId: entry.id, ...fields })
+        : await createJournalEntry({ projectId, ...fields });
+    } catch (failure) {
+      // a signed out maker is redirected by throwing
+      unstable_rethrow(failure);
+      result = { error: "Could not save. Check your connection. Try again." };
+    }
     setBusy(false);
     if (result.error) {
       setError(result.error);
