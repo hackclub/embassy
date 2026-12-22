@@ -261,7 +261,14 @@ export async function deliverOrderEmail(
       if (resend) {
         const requeued = await prisma.emailDelivery.updateMany({
           where: { orderId: order.id, eventType },
-          data: { status: "pending", attempts: 0, sentAt: null, errorMessage: null },
+          data: {
+            status: "pending",
+            recipientEmail: order.recipientEmail,
+            attempts: 0,
+            lastAttemptAt: null,
+            sentAt: null,
+            errorMessage: null,
+          },
         });
         if (requeued.count > 0) return;
       }

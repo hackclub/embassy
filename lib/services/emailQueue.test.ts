@@ -23,6 +23,11 @@ const emailDelivery = {
 	findMany: async ({ where }: { where: { status: string } }) =>
 		rows.filter((row) => row.status === where.status).map((row) => ({ ...row })),
 	updateMany: async ({ where, data }: { where: Claim; data: Partial<Delivery> }) => {
+		// a resend addresses rows by order and event, a claim by id
+		if (!where.id) {
+			for (const row of rows) Object.assign(row, data);
+			return { count: rows.length };
+		}
 		const row = rows.find((candidate) => candidate.id === where.id);
 		const free =
 			row && (row.lastAttemptAt === null || row.lastAttemptAt < where.OR[1].lastAttemptAt.lt);
@@ -61,7 +66,7 @@ mock.module('../email/send', () => ({
 	})
 }));
 
-const { processEmailQueue } = await import('./email.service');
+const { deliverOrderEmail, processEmailQueue } = await import('./email.service');
 
 function delivery(overrides: Partial<Delivery> = {}): Delivery {
 	return {
@@ -97,5 +102,16 @@ describe('email queue', () => {
 	test('a claim left by a crashed run is picked up later', async () => {
 		rows = [delivery({ lastAttemptAt: new Date(Date.now() - 60 * 60 * 1000) })];
 		expect(await processEmailQueue()).toEqual({ sent: 1, failed: 0 });
+	});
+
+	test('a resend queued while email is off goes to the current address at once', async () => {
+		rows = [
+			delivery({ status: 'sent', recipientEmail: 'old@example.test', lastAttemptAt: new Date() })
+		];
+		process.env.FEATURE_EMAIL = 'false';
+		await deliverOrderEmail('order', 'created', { resend: true });
+		process.env.FEATURE_EMAIL = 'true';
+		await processEmailQueue();
+		expect(sent).toEqual(['maker@example.test']);
 	});
 });
