@@ -14,7 +14,8 @@ export const prismaShoutoutStore: ShoutoutStore = {
 	loadDue: (now, limit) =>
 		prisma.slackShoutout.findMany({
 			where: { status: 'QUEUED', nextAttemptAt: { lte: now } },
-			orderBy: { createdAt: 'asc' },
+			// SHIP comes first in the enum, and a new project is worth more than a streak
+			orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
 			take: limit
 		}),
 	loadShip: async (submissionId) => {
@@ -55,6 +56,14 @@ export const prismaShoutoutStore: ShoutoutStore = {
 	loadPerson: async (userId) => {
 		const user = await prisma.user.findUnique({ where: { id: userId }, select: personSelect });
 		return user ? { userId, ...user } : null;
+	},
+	lastStreakText: async () => {
+		const last = await prisma.slackShoutout.findFirst({
+			where: { kind: 'STREAK', status: 'SENT' },
+			orderBy: { sentAt: 'desc' },
+			select: { message: true }
+		});
+		return (last?.message as { text?: string } | null)?.text ?? null;
 	},
 	claim: async (id, now) => {
 		const claimed = await prisma.slackShoutout.updateMany({

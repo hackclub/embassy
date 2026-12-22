@@ -23,6 +23,7 @@ let rows: State[];
 let ship: ShipContext;
 let posts: SlackMessage[];
 let failures: unknown[];
+let lastText: string | null;
 
 function person(userId: string, overrides: Partial<ShoutoutPerson> = {}): ShoutoutPerson {
 	return {
@@ -62,6 +63,7 @@ const store: ShoutoutStore = {
 		rows.filter((item) => item.status === 'QUEUED' && item.nextAttemptAt <= at),
 	loadShip: async () => ship,
 	loadPerson: async (userId) => ship.people.find((item) => item.userId === userId) ?? null,
+	lastStreakText: async () => lastText,
 	claim: async (id) => {
 		if (find(id).status !== 'QUEUED') return false;
 		find(id).status = 'SENDING';
@@ -96,7 +98,6 @@ function run(channelId: string | undefined = 'C1') {
 			return `ts${posts.length}`;
 		},
 		now: () => now,
-		sleep: async () => {},
 		random: () => 0
 	});
 }
@@ -105,6 +106,7 @@ beforeEach(() => {
 	rows = [row('so1')];
 	posts = [];
 	failures = [];
+	lastText = null;
 	ship = {
 		status: 'SUBMITTED',
 		projectId: 'p1',
@@ -130,6 +132,22 @@ describe('runShoutouts', () => {
 		expect(JSON.stringify(posts[0])).toContain('shoutout_cheer');
 		expect(JSON.stringify(find('so1').message)).not.toContain('shoutout_cheer');
 		expect(find('so1').status).toBe('SENT');
+	});
+
+	test('links to the off switch on a real site only', async () => {
+		const before = process.env.AUTH_URL;
+		try {
+			process.env.AUTH_URL = 'https://embassy.example';
+			await run();
+			process.env.AUTH_URL = 'http://localhost:3000';
+			rows = [row('so2')];
+			await run();
+		} finally {
+			if (before === undefined) delete process.env.AUTH_URL;
+			else process.env.AUTH_URL = before;
+		}
+		expect(JSON.stringify(posts[0])).toContain('https://embassy.example/me/settings');
+		expect(JSON.stringify(posts[1])).not.toContain('/me/settings');
 	});
 
 	test('does nothing without a channel', async () => {
@@ -197,16 +215,26 @@ describe('runShoutouts', () => {
 			})
 		];
 		await run();
+		await run();
 		expect(posts).toHaveLength(1);
 		expect(find('so2').status).toBe('SKIPPED');
 	});
 
-	test('posts at most five per run', async () => {
-		rows = Array.from({ length: 8 }, (_, index) => row(`so${index}`));
+	test('posts one per run', async () => {
+		rows = [row('so1'), row('so2')];
 		await run();
-		expect(posts).toHaveLength(5);
+		expect(posts).toHaveLength(1);
 		await run();
-		expect(posts).toHaveLength(8);
+		expect(posts).toHaveLength(2);
+	});
+
+	test('does not repeat the last streak line for someone else', async () => {
+		rows = [row('so1', { kind: 'STREAK', streak: 3 })];
+		await run();
+		lastText = posts[0]!.text.replace('U1', 'U2');
+		rows = [row('so2', { kind: 'STREAK', streak: 3 })];
+		await run();
+		expect(posts[1]!.text).not.toBe(posts[0]!.text);
 	});
 
 	test('retries after slack refuses, then gives up', async () => {
@@ -231,9 +259,11 @@ describe('runShoutouts', () => {
 		failures = [failure];
 		await run();
 		expect(find('so1').status).toBe('FAILED');
-		expect(find('so2').status).toBe('SENT');
+		expect(posts).toHaveLength(0);
 		await run();
 		expect(posts).toHaveLength(1);
+		expect(find('so1').status).toBe('FAILED');
+		expect(find('so2').status).toBe('SENT');
 	});
 
 	test('tries once without the picture when slack rejects the blocks', async () => {

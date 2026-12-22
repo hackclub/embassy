@@ -52,3 +52,4 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_SHOUTOUTS_CHANNEL_ID: ${{ secrets.SLACK_SHOUTOUTS_CHANNEL_ID }}
+          AUTH_URL: ${{ vars.AUTH_URL }}
