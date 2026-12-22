@@ -7,6 +7,11 @@ export async function register() {
     const { initSentry } = await import("@/lib/sentry");
     initSentry();
   }
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    // the list takes about ten seconds to load, so the first visitor should not wait for it
+    const { slackCustomEmoji } = await import("@/lib/slack-emoji");
+    void slackCustomEmoji();
+  }
 }
 
 export const onRequestError: Instrumentation.onRequestError = async (

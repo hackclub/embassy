@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:test";
 import { resolveSlackEmoji } from "@/lib/slack-emoji";
 
 type FetchCall = { url: string; init: RequestInit };
@@ -74,6 +74,26 @@ describe("resolveSlackEmoji", () => {
     await resolveSlackEmoji(["uuh"], "token-cache");
 
     expect(calls).toHaveLength(1);
+  });
+
+  it("answers from the old list while a new one loads", async () => {
+    let hash = "old";
+    const calls = stubFetch(() =>
+      jsonResponse({ ok: true, emoji: { uuh: `https://emoji.slack-edge.com/T1/uuh/${hash}.png` } }),
+    );
+    const pictureOf = async () =>
+      (await resolveSlackEmoji(["uuh"], "token-stale")).uuh?.imageUrl;
+    try {
+      expect(await pictureOf()).toContain("old");
+      hash = "new";
+      setSystemTime(new Date(Date.now() + 61 * 60 * 1000));
+      expect(await pictureOf()).toContain("old");
+      await Bun.sleep(5);
+      expect(await pictureOf()).toContain("new");
+      expect(calls).toHaveLength(2);
+    } finally {
+      setSystemTime();
+    }
   });
 
   it("keeps standard emoji when Slack rejects the list request", async () => {

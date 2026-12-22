@@ -100,3 +100,10 @@ export function containsOffensiveWord(text: string): boolean {
       return [...parts, parts.join('')].some(isOffensive);
     });
 }
+
+// for names nobody has to use, where blocking an innocent one costs nothing
+export function hidesOffensiveWord(name: string): boolean {
+  if (containsOffensiveWord(name)) return true;
+  const joined = unmask(name.toLowerCase()).replace(/[^a-z]/g, '');
+  return wholeWords.some((word) => word.length > 3 && joined.includes(word));
+}
