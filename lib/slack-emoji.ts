@@ -15,18 +15,30 @@ const emojiListCache = new Map<
   { emoji: Record<string, string>; expiresAt: number }
 >();
 const emojiListFailures = new Map<string, number>();
+const emojiListLoads = new Map<string, Promise<Record<string, string>>>();
 
 function slackToken(): string | null {
   return process.env.SLACK_BOT_TOKEN?.trim() || null;
 }
 
-async function loadCustomEmoji(
+// callers that arrive while the list is loading share that one request. an old list is
+// used straight away while the next one loads, since that takes seconds
+async function loadCustomEmoji(token: string, now: number) {
+  const cached = emojiListCache.get(token);
+  if (cached && cached.expiresAt > now) return cached.emoji;
+  let load = emojiListLoads.get(token);
+  if (!load) {
+    load = fetchCustomEmoji(token, now).finally(() => emojiListLoads.delete(token));
+    emojiListLoads.set(token, load);
+  }
+  return cached ? cached.emoji : load;
+}
+
+async function fetchCustomEmoji(
   token: string,
   now: number,
 ): Promise<Record<string, string>> {
   const cached = emojiListCache.get(token);
-  if (cached && cached.expiresAt > now) return cached.emoji;
-
   const failureExpiry = emojiListFailures.get(token);
   if (failureExpiry && failureExpiry > now) return cached?.emoji ?? {};
 
@@ -52,6 +64,15 @@ async function loadCustomEmoji(
     );
     return cached?.emoji ?? {};
   }
+}
+
+// name to url or "alias:other". null when slack is off or the list could not be loaded
+export async function slackCustomEmoji(
+  token: string | null = slackToken(),
+): Promise<Record<string, string> | null> {
+  if (!token) return null;
+  const emoji = await loadCustomEmoji(token, Date.now());
+  return emojiListCache.has(token) ? emoji : null;
 }
 
 function resolveName(

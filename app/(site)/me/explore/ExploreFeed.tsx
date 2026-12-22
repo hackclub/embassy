@@ -8,8 +8,10 @@ import type { ExplorePage } from "./exploreData";
 
 export default function ExploreFeed({
   initialPage,
+  following = false,
 }: {
   initialPage: ExplorePage;
+  following?: boolean;
 }) {
   const [projects, setProjects] = useState(initialPage.projects);
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
@@ -27,7 +29,7 @@ export default function ExploreFeed({
         loadingRef.current = true;
         setLoading(true);
         try {
-          const page = await loadMoreExploreProjects(nextCursor);
+          const page = await loadMoreExploreProjects(nextCursor, following);
           setProjects((current) => {
             const seen = new Set(current.map((project) => project.id));
             return [
@@ -47,7 +49,7 @@ export default function ExploreFeed({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [nextCursor, failed]);
+  }, [nextCursor, failed, following]);
 
   return (
     <>

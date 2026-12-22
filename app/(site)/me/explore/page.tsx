@@ -3,16 +3,22 @@ import MeNav from "../MeNav";
 import MeHeader from "../MeHeader";
 import Eyebrow from "../Eyebrow";
 import ExploreFeed from "./ExploreFeed";
-import { listExploreProjects } from "./exploreData";
+import ExploreFilter from "./ExploreFilter";
+import { listExploreProjects, listFollowingProjects } from "./exploreData";
 import ZineMarquee from "./ZineMarquee";
 import { listExploreZines } from "./zineData";
 
-export default async function ExplorePage() {
+export default async function ExplorePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string | string[] }>;
+}) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
+  const following = (await searchParams).filter === "following";
   const [firstPage, zines] = await Promise.all([
-    listExploreProjects(),
+    following ? listFollowingProjects(user.id) : listExploreProjects(),
     listExploreZines(),
   ]);
 
@@ -24,14 +30,16 @@ export default async function ExplorePage() {
 
       <ZineMarquee zines={zines} />
 
-      <Eyebrow>all projects</Eyebrow>
+      <ExploreFilter following={following} />
+
+      <Eyebrow>{following ? "from makers you follow" : "all projects"}</Eyebrow>
 
       {firstPage.projects.length === 0 ? (
         <p className="text-sm text-govuk-text-muted">
-          nothing shipped yet, be the first
+          {following ? "nothing yet. follow makers on their pages" : "nothing shipped yet, be the first"}
         </p>
       ) : (
-        <ExploreFeed initialPage={firstPage} />
+        <ExploreFeed key={String(following)} initialPage={firstPage} following={following} />
       )}
     </>
   );

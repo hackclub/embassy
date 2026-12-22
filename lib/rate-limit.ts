@@ -228,6 +228,7 @@ export const RATE_LIMITS = {
     maxRequests: 10,
     keyPrefix: "key-rotation",
   },
+  publicPage: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "public-page" },
   queue: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "queue" },
   mcp: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "mcp" },
   mcpWrite: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "mcp-write" },
@@ -236,5 +237,14 @@ export const RATE_LIMITS = {
     maxRequests: 20,
     keyPrefix: "mcp-register",
   },
+  usernameCheck: { windowMs: 60 * 1000, maxRequests: 30, keyPrefix: "username-check" },
+  usernameClaim: { windowMs: 60 * 60 * 1000, maxRequests: 10, keyPrefix: "username-claim" },
+  profileSave: { windowMs: 60 * 60 * 1000, maxRequests: 30, keyPrefix: "profile-save" },
+  // one search shows up to thirty pictures
+  emojiPictures: { windowMs: 60 * 1000, maxRequests: 600, keyPrefix: "emoji-pictures" },
+  profileEmojiSearch: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "profile-emoji-search" },
+  profileSocial: { windowMs: 10 * 60 * 1000, maxRequests: 60, keyPrefix: "profile-social" },
+  profileComment: { windowMs: 10 * 60 * 1000, maxRequests: 5, keyPrefix: "profile-comment" },
+  profileReport: { windowMs: 10 * 60 * 1000, maxRequests: 10, keyPrefix: "profile-report" },
   mcpToken: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "mcp-token" },
 } as const;

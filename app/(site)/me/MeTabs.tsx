@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
+import AccountMenu from "./AccountMenu";
 
 const tabs = [
   { href: "/me", label: "Home" },
@@ -72,9 +73,11 @@ function revealActive(list: HTMLElement) {
 export default function MeTabs({
   adminLink,
   avatar,
+  username = null,
 }: {
   adminLink?: React.ReactNode;
   avatar?: React.ReactNode;
+  username?: string | null;
 }) {
   const activeHref = activeHrefFor(usePathname());
   const navRef = useRef<HTMLElement>(null);
@@ -165,14 +168,9 @@ export default function MeTabs({
       </ul>
       {adminLink && <div className="relative z-1 flex shrink-0">{adminLink}</div>}
       {avatar && (
-        <Link
-          href={settingsHref}
-          aria-label="Settings"
-          aria-current={activeHref === settingsHref ? "page" : undefined}
-          className="relative z-1 flex h-11 w-13 shrink-0 items-center justify-center rounded-[0.625rem] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
-        >
+        <AccountMenu username={username} current={activeHref === settingsHref}>
           {avatar}
-        </Link>
+        </AccountMenu>
       )}
     </nav>
   );

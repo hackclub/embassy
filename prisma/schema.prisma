@@ -206,6 +206,18 @@ model User {
   mcpOAuthCodes         McpOAuthCode[]
   mcpOAuthRefreshTokens McpOAuthRefreshToken[]
 
+  makerProfile          MakerProfile?
+  profileTagAwards ProfileTagAward[]
+  profileBadgeAwards ProfileBadgeAward[]
+  profileHiddenProjects ProfileHiddenProject[]
+  likesGiven            ProfileLike[]          @relation("likesGiven")
+  likesReceived         ProfileLike[]          @relation("likesReceived")
+  follows               MakerFollow[]          @relation("follows")
+  followers             MakerFollow[]          @relation("followers")
+  commentsReceived      ProfileComment[]       @relation("profileComments")
+  commentsWritten       ProfileComment[]       @relation("authoredComments")
+  commentReports        ProfileCommentReport[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -765,6 +777,8 @@ model Project {
   journalEntries JournalEntry[]
 
   submissions Submission[]
+
+  profileHiddenBy ProfileHiddenProject[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1543,4 +1557,149 @@ model SlackShoutoutCheer {
   shoutout SlackShoutout @relation(fields: [shoutoutId], references: [id], onDelete: Cascade)
 
   @@id([shoutoutId, slackId])
+}
+
+model MakerProfile {
+  userId            String    @id
+  // always lowercase, the format is also a database check
+  username          String    @unique
+  isPublic          Boolean   @default(true)
+  usernameChangedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  bio               String?
+  links             String[]  @default([])
+  accent            String    @default("violet")
+  banner            String    @default("sunset")
+  font              String    @default("pixel")
+  funTag            String?
+  funTagRolledAt    DateTime?
+  frame             String    @default("plain")
+  background        String    @default("silhouettes")
+  hover             String    @default("none")
+  showcases         Json?
+  stickers          Json?
+  commentsEnabled   Boolean   @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UsernameHold {
+  username   String   @id
+  userId     String
+  releasedAt DateTime
+}
+
+model ProfileHiddenProject {
+  userId    String
+  projectId String
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, projectId])
+  @@index([projectId])
+}
+
+model ProfileTag {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  color       String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  awards ProfileTagAward[]
+}
+
+model ProfileTagAward {
+  userId      String
+  tagId       String
+  awardedById String
+  awardedAt   DateTime @default(now())
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag  ProfileTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([userId, tagId])
+  @@index([tagId])
+}
+
+model ProfileBadgeAward {
+  userId      String
+  badge       String
+  awardedById String
+  awardedAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badge])
+  @@index([badge])
+}
+
+model ProfileBadgePicture {
+  badge        String   @id
+  imageUrl     String
+  credit       String?
+  uploadedById String
+  updatedAt    DateTime @updatedAt
+}
+
+model ProfileEmojiBlock {
+  name        String   @id
+  blockedById String
+  createdAt   DateTime @default(now())
+}
+
+model ProfileLike {
+  likerId       String
+  profileUserId String
+  createdAt     DateTime @default(now())
+
+  liker       User @relation("likesGiven", fields: [likerId], references: [id], onDelete: Cascade)
+  profileUser User @relation("likesReceived", fields: [profileUserId], references: [id], onDelete: Cascade)
+
+  @@id([likerId, profileUserId])
+  @@index([profileUserId])
+}
+
+model MakerFollow {
+  followerId String
+  followedId String
+  createdAt  DateTime @default(now())
+
+  follower User @relation("follows", fields: [followerId], references: [id], onDelete: Cascade)
+  followed User @relation("followers", fields: [followedId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followedId])
+  @@index([followedId])
+}
+
+model ProfileComment {
+  id            String    @id @default(cuid())
+  profileUserId String
+  authorId      String
+  body          String
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime?
+  deletedById   String?
+
+  profileUser User                   @relation("profileComments", fields: [profileUserId], references: [id], onDelete: Cascade)
+  author      User                   @relation("authoredComments", fields: [authorId], references: [id], onDelete: Cascade)
+  reports     ProfileCommentReport[]
+
+  @@index([profileUserId, createdAt])
+}
+
+model ProfileCommentReport {
+  commentId    String
+  reporterId   String
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  comment  ProfileComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  reporter User           @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, reporterId])
+  @@index([resolvedAt, createdAt])
 }

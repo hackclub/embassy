@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import MeNav from "../MeNav";
+import ProfileSettings from "../profile/ProfileSettings";
 import AccountSummary from "./AccountSummary";
 import CelebrationSwitch from "./CelebrationSwitch";
 import GrantEmailForm from "./GrantEmailForm";
@@ -56,6 +57,7 @@ export default async function SettingsPage() {
             )}
           />
         </SettingsSection>
+        <ProfileSettings userId={user.id} />
         <SettingsSection
           title="HCB grant email"
           description="Card grants from the shop are sent to this address. Leave blank to use your login email."

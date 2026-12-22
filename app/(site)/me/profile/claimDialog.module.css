@@ -1,0 +1,81 @@
+.dialog {
+  border: 0;
+  /* the frame: as thick as one step of the shared pixel corners */
+  padding: 4px;
+  margin: auto;
+  width: min(32rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  background: #0b0c0c;
+  color: #0b0c0c;
+}
+
+.dialog::backdrop {
+  background-color: rgba(11, 12, 12, 0.7);
+  background-image: conic-gradient(#0b0c0c 25%, transparent 0 50%, #0b0c0c 0 75%, transparent 0);
+  background-size: 4px 4px;
+}
+
+.panel {
+  max-height: calc(100dvh - 1.5rem - 8px);
+  overflow-y: auto;
+  background: #fff;
+}
+
+/* a checkerboard that thins out downwards, like ordered dithering */
+.preview {
+  --ink: rgba(11, 12, 12, 0.22);
+  position: relative;
+  isolation: isolate;
+  background: #c6b7ee;
+}
+
+.preview::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0);
+  background-size: 6px 6px;
+  mask-image: linear-gradient(
+    transparent 0 40%,
+    rgba(0, 0, 0, 0.4) 40% 60%,
+    rgba(0, 0, 0, 0.7) 60% 80%,
+    #000 80%
+  );
+}
+
+.field {
+  background: #e8e8ea;
+}
+
+.field:focus-within {
+  background: #1d70b8;
+}
+
+/* outlines would be cut off by the stepped corners, so focus is drawn inside */
+.button:focus-visible {
+  outline: 3px solid #1d70b8;
+  outline-offset: -8px;
+}
+
+:global(.dark) .dialog {
+  background: #ecebe8;
+  color: #fff;
+}
+
+:global(.dark) .panel {
+  background: #1c1c1f;
+}
+
+:global(.dark) .preview {
+  --ink: rgba(0, 0, 0, 0.45);
+  background: #372b52;
+}
+
+:global(.dark) .field {
+  background: #34343a;
+}
+
+:global(.dark) .field:focus-within {
+  background: #6fb1e8;
+}
