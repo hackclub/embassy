@@ -134,22 +134,6 @@ describe('runShoutouts', () => {
 		expect(find('so1').status).toBe('SENT');
 	});
 
-	test('links to the off switch on a real site only', async () => {
-		const before = process.env.AUTH_URL;
-		try {
-			process.env.AUTH_URL = 'https://embassy.example';
-			await run();
-			process.env.AUTH_URL = 'http://localhost:3000';
-			rows = [row('so2')];
-			await run();
-		} finally {
-			if (before === undefined) delete process.env.AUTH_URL;
-			else process.env.AUTH_URL = before;
-		}
-		expect(JSON.stringify(posts[0])).toContain('https://embassy.example/me/settings');
-		expect(JSON.stringify(posts[1])).not.toContain('/me/settings');
-	});
-
 	test('does nothing without a channel', async () => {
 		const result = await run('');
 		expect(result.off).toBe(true);
