@@ -133,6 +133,7 @@ model User {
   lapseAccount            LapseAccount?
 
   streakRemindersEnabled Boolean @default(false)
+  celebrateInSlack       Boolean @default(true)
 
   shopTermsVersion    Int?
   shopTermsAcceptedAt DateTime?
@@ -199,6 +200,7 @@ model User {
   directDms          SlackDirectDm[]
 
   streakCelebrations    StreakCelebration[]
+  slackShoutouts        SlackShoutout[]
   streakReminders       StreakReminder[]
   mcpTokens             McpToken[]
   mcpOAuthCodes         McpOAuthCode[]
@@ -1482,4 +1484,63 @@ model CommunityGoal {
 
   @@index([endsOn])
   @@index([itemId])
+}
+
+enum SlackShoutoutKind {
+  SHIP
+  STREAK
+}
+
+enum SlackShoutoutStatus {
+  QUEUED
+  SENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+// outbox for channel celebrations; dedupeKey makes each one happen once
+model SlackShoutout {
+  id        String              @id @default(cuid())
+  kind      SlackShoutoutKind
+  dedupeKey String              @unique
+  userId    String
+  status    SlackShoutoutStatus @default(QUEUED)
+
+  // ship only
+  projectId    String?
+  submissionId String?
+  shipNumber   Int?
+
+  // streak only
+  streak       Int?
+  personalBest Boolean @default(false)
+
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  claimedAt     DateTime?
+  channelId     String?
+  messageTs     String?
+  message       Json?
+  errorCode     String?
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  user   User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cheers SlackShoutoutCheer[]
+
+  @@index([status, nextAttemptAt])
+}
+
+model SlackShoutoutCheer {
+  shoutoutId String
+  slackId    String
+  active     Boolean  @default(true)
+  // slack's action_ts of the last click applied, so a replayed click does nothing
+  actionTs   String
+  createdAt  DateTime @default(now())
+
+  shoutout SlackShoutout @relation(fields: [shoutoutId], references: [id], onDelete: Cascade)
+
+  @@id([shoutoutId, slackId])
 }

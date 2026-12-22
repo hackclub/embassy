@@ -13,6 +13,7 @@
     "sync:airtable": "bun scripts/sync-airtable.ts",
     "email:queue": "bun scripts/email-queue.ts",
     "slack:drain": "bun scripts/slack-outreach-drain.ts",
+    "slack:shoutouts": "bun scripts/slackShoutouts.ts",
     "ari:sync": "bun scripts/sync-ari.ts",
     "ari:move": "bun scripts/move-ari-to-thesis.ts",
     "hackatime:sync": "bun scripts/sync-hackatime-days.ts",

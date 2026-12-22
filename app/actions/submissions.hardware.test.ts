@@ -52,6 +52,7 @@ mock.module("@/lib/review", () => ({
   sendSubmissionToReview: async () => ({ ok: true }),
 }));
 mock.module("@/lib/review-platform", () => ({ isReviewEnabled: () => false }));
+mock.module("@/lib/shoutouts/enqueue", () => ({ enqueueShipShoutout: async () => {} }));
 mock.module("@/lib/reship", () => ({
   newSecondsSince: (seconds: number) => seconds,
   permanentlyRejectedMessage: "rejected",

@@ -13,6 +13,7 @@ const findUniqueOutreach = mock(async () => outreach);
 const findUniqueUser = mock(async () => ({ slackDmConsent: "ALLOWED" }));
 const updateUser = mock(async () => ({}));
 const auditCreate = mock(async (input: { data: Record<string, unknown> }) => input);
+const findUniqueShoutout = mock(async () => null);
 
 type FetchCall = { url: string; init?: RequestInit };
 let fetchCalls: FetchCall[] = [];
@@ -41,6 +42,7 @@ mock.module("@/lib/prisma", () => ({
 		slackOutreach: { findUnique: findUniqueOutreach },
 		user: { findUnique: findUniqueUser, update: updateUser },
 		auditLog: { create: auditCreate },
+		slackShoutout: { findUnique: findUniqueShoutout },
 	},
 }));
 
@@ -184,6 +186,17 @@ describe("parseBlockActions", () => {
 		});
 	});
 
+	it("passes the action time through for replay checks", () => {
+		const payload = {
+			type: "block_actions",
+			user: { id: "U1" },
+			actions: [{ action_id: "shoutout_cheer", value: "so_1", action_ts: "1700000000.000100" }],
+			response_url: "https://hooks.slack.com/actions/1",
+		};
+		const body = new URLSearchParams({ payload: JSON.stringify(payload) }).toString();
+		expect(parseBlockActions(body)?.actionTs).toBe("1700000000.000100");
+	});
+
 	it("returns null for another payload type", () => {
 		const body = new URLSearchParams({
 			payload: JSON.stringify({ type: "view_submission", user: { id: "U1" } }),
@@ -230,6 +243,24 @@ describe("handleBlockAction", () => {
 	it("ignores a click from a different Slack user", async () => {
 		await handleBlockAction({ ...base, userId: "U2", actionId: "outreach_deny" });
 		expect(updateUser).not.toHaveBeenCalled();
+		expect(fetchCalls).toHaveLength(0);
+	});
+
+	it("handles a cheer without the outreach flag or a recipient match", async () => {
+		process.env.FEATURE_SLACK_OUTREACH = "";
+		await handleBlockAction({
+			...base,
+			userId: "U9",
+			actionId: "shoutout_cheer",
+			actionTs: "1700000000.000100",
+		});
+		expect(findUniqueShoutout).toHaveBeenCalled();
+		expect(findUniqueOutreach).not.toHaveBeenCalled();
+	});
+
+	it("ignores a click on a link button", async () => {
+		await handleBlockAction({ ...base, value: "", userId: "U1", actionId: "shoutout_demo" });
+		expect(findUniqueOutreach).not.toHaveBeenCalled();
 		expect(fetchCalls).toHaveLength(0);
 	});
 

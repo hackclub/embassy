@@ -43,7 +43,5 @@ jobs:
           AUTH_URL: ${{ vars.AUTH_URL }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          SLACK_STREAKS_CHANNEL_ID: ${{ secrets.SLACK_STREAKS_CHANNEL_ID }}
+          SLACK_SHOUTOUTS_CHANNEL_ID: ${{ secrets.SLACK_SHOUTOUTS_CHANNEL_ID }}
           STREAK_REMINDER_UTC_HOUR: ${{ vars.STREAK_REMINDER_UTC_HOUR || '18' }}
-          SLACK_STREAKS_MAX_PER_RUN: ${{ vars.SLACK_STREAKS_MAX_PER_RUN || '25' }}
-          SLACK_STREAKS_MIN_STREAK: ${{ vars.SLACK_STREAKS_MIN_STREAK || '1' }}

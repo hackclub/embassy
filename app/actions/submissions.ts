@@ -36,6 +36,7 @@ import {
   teammateAlreadyCovered,
 } from "@/lib/team-submission";
 import { sendSubmissionToReview } from "@/lib/review";
+import { enqueueShipShoutout } from "@/lib/shoutouts/enqueue";
 import { isReviewEnabled } from "@/lib/review-platform";
 import {
   newSecondsSince,
@@ -458,6 +459,7 @@ export async function submitProjectAction(
             );
             created.push(row);
           }
+          await withOp("queueShoutout", () => enqueueShipShoutout(tx, user.id, created));
           return created[0]!;
         },
         { isolationLevel: "ReadCommitted" },

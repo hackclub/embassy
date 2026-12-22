@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 import type { StreakUserSnapshot } from "./streak-events";
 import {
-  buildCelebrationMessage,
   buildReminderText,
   celebrationCandidates,
+  isStreakMilestone,
+  latestStreakRun,
   reminderCandidates,
   reminderDue,
 } from "./streak-events";
@@ -28,6 +29,8 @@ function snapshots(...ids: string[]): StreakUserSnapshot[] {
     remindersEnabled: true,
     consentAllowed: true,
     unreachable: false,
+    celebrateInSlack: true,
+    banned: false,
   }));
 }
 
@@ -39,41 +42,78 @@ describe("reminderDue", () => {
   });
 });
 
-describe("celebrationCandidates", () => {
-  test("celebrates a fully qualified day with the right streak", () => {
-    const byUser = new Map([["u1", days({ 0: HOUR, 1: HOUR, 2: HOUR })]]);
-    expect(
-      celebrationCandidates(snapshots("u1"), byUser, DAY, new Set()),
-    ).toEqual([{ userId: "u1", slackId: "U1", streak: 3, longest: 3 }]);
+describe("isStreakMilestone", () => {
+  test("is true only at the milestones, then every 50", () => {
+    const hits = Array.from({ length: 251 }, (_, streak) => streak).filter(
+      isStreakMilestone,
+    );
+    expect(hits).toEqual([3, 5, 7, 14, 30, 50, 100, 150, 200, 250]);
+  });
+});
+
+describe("latestStreakRun", () => {
+  test("uses the run ending yesterday when today is not qualified", () => {
+    const run = latestStreakRun(days({ 1: HOUR, 2: HOUR, 3: HOUR }), DAY);
+    expect(run).toEqual({
+      length: 3,
+      firstDay: "2026-10-20",
+      personalBest: false,
+    });
+    expect(latestStreakRun(days({ 2: HOUR, 3: HOUR }), DAY)).toBeNull();
   });
 
-  test("skips short days, already celebrated users and low streaks", () => {
-    const short = new Map([["u1", days({ 0: HOUR / 2 })]]);
+  test("bridges a frozen day without counting it or moving the start", () => {
+    const seconds = days({ 0: HOUR, 2: HOUR, 3: HOUR });
+    expect(latestStreakRun(seconds, DAY, new Set(["2026-10-22"]))).toEqual({
+      length: 3,
+      firstDay: "2026-10-20",
+      personalBest: false,
+    });
+    expect(latestStreakRun(seconds, DAY)?.length).toBe(1);
+  });
+
+  test("ignores a run that only freezes have kept open", () => {
+    const seconds = days({ 2: HOUR, 3: HOUR, 4: HOUR });
     expect(
-      celebrationCandidates(snapshots("u1"), short, DAY, new Set()),
-    ).toEqual([]);
-    expect(
-      celebrationCandidates(
-        snapshots("u1"),
-        short,
-        DAY,
-        new Set(["u1"]),
-      ),
-    ).toEqual([]);
-    const full = new Map([["u1", days({ 0: HOUR })]]);
-    expect(
-      celebrationCandidates(
-        snapshots("u1"),
-        full,
-        DAY,
-        new Set(),
-        2,
-      ),
-    ).toEqual([]);
-    expect(
-      celebrationCandidates(snapshots("u1"), full, DAY, new Set(), 1)
-        .length,
-    ).toBe(1);
+      latestStreakRun(seconds, DAY, new Set(["2026-10-22"])),
+    ).toBeNull();
+  });
+
+  test("calls a personal best only when it beats an earlier run", () => {
+    const beats = days({ 0: HOUR, 1: HOUR, 2: HOUR, 5: HOUR, 6: HOUR });
+    expect(latestStreakRun(beats, DAY)?.personalBest).toBe(true);
+    const ties = days({ 0: HOUR, 1: HOUR, 5: HOUR, 6: HOUR });
+    expect(latestStreakRun(ties, DAY)?.personalBest).toBe(false);
+    expect(latestStreakRun(days({ 0: HOUR }), DAY)?.personalBest).toBe(false);
+  });
+});
+
+describe("celebrationCandidates", () => {
+  const byUser = new Map([["u1", days({ 0: HOUR, 1: HOUR, 2: HOUR })]]);
+
+  test("keys a milestone to the first day of its run", () => {
+    expect(celebrationCandidates(snapshots("u1"), byUser, DAY)).toEqual([
+      {
+        userId: "u1",
+        slackId: "U1",
+        streak: 3,
+        personalBest: false,
+        dedupeKey: "streak:u1:2026-10-21:3",
+      },
+    ]);
+  });
+
+  test("skips opted-out, banned and unlinked users and non-milestones", () => {
+    for (const change of [
+      { celebrateInSlack: false },
+      { banned: true },
+      { slackId: "" },
+    ]) {
+      const users = snapshots("u1").map((user) => ({ ...user, ...change }));
+      expect(celebrationCandidates(users, byUser, DAY)).toEqual([]);
+    }
+    const two = new Map([["u1", days({ 0: HOUR, 1: HOUR })]]);
+    expect(celebrationCandidates(snapshots("u1"), two, DAY)).toEqual([]);
   });
 });
 
@@ -128,30 +168,6 @@ describe("reminderCandidates", () => {
 });
 
 describe("message builders", () => {
-  test("celebrations mention the user and their streak count", () => {
-    const message = buildCelebrationMessage("U123", 4, 4);
-    expect(message.text).toContain("<@U123>");
-    expect(message.text).toContain("4-day streak");
-    expect(message.blocks[1]).toEqual({
-      type: "section",
-      text: {
-        type: "mrkdwn",
-        text: "That's a **4-day streak**. What are you building this week? 👇",
-      },
-    });
-  });
-
-  test("celebrations call out a personal best only when it beats the streak", () => {
-    const message = buildCelebrationMessage("U123", 2, 5);
-    expect(message.blocks[1]).toEqual({
-      type: "section",
-      text: {
-        type: "mrkdwn",
-        text: "That's a **2-day streak** (best 5). What are you building this week? 👇",
-      },
-    });
-  });
-
   test("reminders name the day at stake and link the dashboard", () => {
     expect(buildReminderText(4, "https://embassy.example")).toBe(
       "⏰ keep your 4-day streak alive: log 1h across your claimed Hackatime projects before midnight UTC. https://embassy.example/me",
