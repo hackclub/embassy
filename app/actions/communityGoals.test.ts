@@ -114,6 +114,8 @@ describe('community goal actions', () => {
 			{ title: ' ' },
 			{ targetHours: '0' },
 			{ targetHours: '1.5' },
+			{ targetShippedHours: '0' },
+			{ targetShippedHours: '2.5' },
 			{ startsOn: '2027-02-30' },
 			{ startsOn: '2020-01-01' },
 			{ lengthDays: '0' },
@@ -123,6 +125,14 @@ describe('community goal actions', () => {
 			expect((await actions.createGoalAction(undefined, newGoal(bad)))?.error).toBeTruthy();
 		}
 		expect(goals).toHaveLength(0);
+	});
+
+	test('keeps shipped hours optional', async () => {
+		await actions.createGoalAction(undefined, newGoal({ targetShippedHours: '' }));
+		expect(goals[0]?.targetShippedHours).toBeNull();
+		goals = [];
+		await actions.createGoalAction(undefined, newGoal({ targetShippedHours: '300' }));
+		expect(goals[0]?.targetShippedHours).toBe(300);
 	});
 
 	test('allows only one open goal when two admins save at once', async () => {

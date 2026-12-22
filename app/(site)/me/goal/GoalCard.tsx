@@ -17,8 +17,25 @@ export default async function GoalCard({
   const goal = await getMakerGoal(userId, itemId);
   if (!goal || goal.state === "canceled") return null;
 
-  const total = wholeHours(goal.totalSeconds);
-  const progress = `${total} of ${goal.targetHours} hours`;
+  const targets = [
+    {
+      verb: "logged",
+      total: wholeHours(goal.totalSeconds),
+      target: goal.targetHours,
+    },
+  ];
+  if (goal.targetShippedHours !== null) {
+    targets.push({
+      verb: "shipped",
+      total: wholeHours(goal.shippedSeconds),
+      target: goal.targetShippedHours,
+    });
+  }
+  const added = [
+    goal.viewerSeconds >= 60 && `logged ${hoursAndMinutes(goal.viewerSeconds)}`,
+    goal.viewerShippedSeconds >= 60 &&
+      `shipped ${hoursAndMinutes(goal.viewerShippedSeconds)}`,
+  ].filter(Boolean);
   const open = goal.state === "upcoming" || goal.state === "running";
 
   return (
@@ -43,20 +60,29 @@ export default async function GoalCard({
         </h2>
         {open ? (
           <>
-            <p className="mt-1 mb-2 flex flex-wrap justify-between gap-x-4 text-sm tabular-nums">
-              <span className="font-bold">{progress}</span>
-              <span>{timeLeft(goal.startsOn, goal.endsOn, new Date())}</span>
+            <p className="mt-1 text-sm tabular-nums">
+              {timeLeft(goal.startsOn, goal.endsOn, new Date())}
             </p>
-            <GoalBar
-              value={total}
-              max={goal.targetHours}
-              label={goal.title}
-              text={progress}
-            />
+            {targets.map(({ verb, total, target }) => {
+              const progress = `${total} of ${target} hours ${verb}`;
+              return (
+                <div key={verb} className="mt-3">
+                  <p className="mb-1.5 text-sm font-bold tabular-nums">
+                    {progress}
+                  </p>
+                  <GoalBar
+                    value={total}
+                    max={target}
+                    label={`${goal.title}: hours ${verb}`}
+                    text={progress}
+                  />
+                </div>
+              );
+            })}
             {goal.state === "running" && (
               <p className="mt-2 text-sm text-govuk-text-muted dark:text-white/65">
-                {goal.viewerSeconds >= 60
-                  ? `you added ${hoursAndMinutes(goal.viewerSeconds)}`
+                {added.length > 0
+                  ? `you ${added.join(" and ")}`
                   : "code on a project to add your first minutes"}
               </p>
             )}
@@ -64,8 +90,8 @@ export default async function GoalCard({
         ) : (
           <p className="mt-1 text-sm">
             {goal.state === "reached"
-              ? `Saved! We did ${total} hours together.`
-              : `We did ${total} of ${goal.targetHours} hours this time. Thank you for every minute.`}
+              ? `Saved! Together we ${targets.map(({ verb, total }) => `${verb} ${total} hours`).join(" and ")}.`
+              : `We ${targets.map(({ verb, total, target }) => `${verb} ${total} of ${target} hours`).join(" and ")} this time. Thank you for every minute.`}
           </p>
         )}
       </div>

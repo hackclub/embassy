@@ -8,13 +8,18 @@ export type GoalSummary = {
 	itemImageUrl: string | null;
 	itemIsActive: boolean;
 	targetHours: number;
+	targetShippedHours: number | null;
 	// utc days as YYYY-MM-DD, both inclusive
 	startsOn: string;
 	endsOn: string;
 	state: GoalState;
 	totalSeconds: number;
+	shippedSeconds: number;
 };
 
-export type MakerGoal = GoalSummary & { viewerSeconds: number };
+export type MakerGoal = GoalSummary & {
+	viewerSeconds: number;
+	viewerShippedSeconds: number;
+};
 
 export type AdminGoal = GoalSummary & { createdByName: string };

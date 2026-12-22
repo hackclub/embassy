@@ -26,6 +26,11 @@ const targetHours = z.coerce
 	.int('Use whole hours.')
 	.min(1, 'Set at least 1 hour.')
 	.max(1_000_000, 'That is too many hours.');
+// left blank when the goal only asks for logged hours
+const targetShippedHours = z.preprocess(
+	(value) => (typeof value === 'string' && value.trim() !== '' ? value : null),
+	targetHours.nullable()
+);
 const day = z
 	.string()
 	.refine(
@@ -41,6 +46,7 @@ const createSchema = z.object({
 	title,
 	itemId: z.string().min(1, 'Pick a shop item.'),
 	targetHours,
+	targetShippedHours,
 	startsOn: day,
 	lengthDays: z.coerce
 		.number('Enter the length in days.')
@@ -48,7 +54,7 @@ const createSchema = z.object({
 		.min(1, 'A goal lasts at least 1 day.')
 		.max(365, 'A goal lasts at most a year.')
 });
-const updateSchema = z.object({ id, title, targetHours, endsOn: day });
+const updateSchema = z.object({ id, title, targetHours, targetShippedHours, endsOn: day });
 const idSchema = z.object({ id });
 
 async function requireAdmin() {
@@ -138,7 +144,12 @@ export async function updateGoalAction(
 		'COMMUNITY_GOAL_UPDATED',
 		`Community goal "${changes.title}" edited`,
 		{
-			beforeValue: { title: goal.title, targetHours: goal.targetHours, endsOn: goal.endsOn },
+			beforeValue: {
+				title: goal.title,
+				targetHours: goal.targetHours,
+				targetShippedHours: goal.targetShippedHours,
+				endsOn: goal.endsOn
+			},
 			afterValue: { ...changes, endsOn }
 		}
 	);

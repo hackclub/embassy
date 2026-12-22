@@ -4,7 +4,9 @@ type Goal = Record<string, unknown> & { id: string };
 
 let goals: Goal[] = [];
 let days: { userId: string; day: string; seconds: number; banned?: boolean }[] = [];
+let ships: { userId: string; createdAt: string; hours: number }[] = [];
 let sql = '';
+let shipSql = '';
 
 const stamp = mock(async (args: { where: { id: string }; data: { reachedAt: Date } }) => {
 	const goal = goals.find((row) => row.id === args.where.id);
@@ -23,8 +25,17 @@ mock.module('@/lib/slack-avatar', () => ({
 mock.module('@/lib/prisma', () => ({
 	prisma: {
 		$queryRaw: async (strings: TemplateStringsArray, ...values: (string | null)[]) => {
-			sql = strings.join('?');
+			const text = strings.join('?');
 			const [startsOn, endsOn, userId] = values;
+			if (text.includes('"Submission"')) {
+				shipSql = text;
+				const hours = ships
+					.filter((row) => row.createdAt >= startsOn! && row.createdAt < endsOn!)
+					.filter((row) => !userId || row.userId === userId)
+					.reduce((sum, row) => sum + row.hours, 0);
+				return [{ hours }];
+			}
+			sql = text;
 			const seconds = days
 				.filter((row) => row.day >= startsOn! && row.day <= endsOn! && !row.banned)
 				.filter((row) => !userId || row.userId === userId)
@@ -52,6 +63,7 @@ function goal(overrides: Record<string, unknown> = {}): Goal {
 		itemId: 'item-1',
 		item: { name: 'Snacks', imageUrl: null, isActive: true },
 		targetHours: 10,
+		targetShippedHours: null,
 		startsOn: new Date('2026-12-20'),
 		endsOn: new Date('2026-12-26'),
 		createdBy: { slackId: 'slack-1' },
@@ -64,6 +76,8 @@ function goal(overrides: Record<string, unknown> = {}): Goal {
 beforeEach(() => {
 	goals = [goal()];
 	days = [];
+	ships = [];
+	shipSql = '';
 	service.clearGoalTotalCache();
 	stamp.mockClear();
 	findUsers.mockClear();
@@ -92,6 +106,34 @@ describe('community goal totals', () => {
 		service.clearGoalTotalCache();
 		expect((await service.getMakerGoal('a', undefined, now))?.state).toBe('reached');
 		expect(stamp).toHaveBeenCalledTimes(1);
+	});
+
+	test('needs both targets when shipped hours are set', async () => {
+		goals = [goal({ targetShippedHours: 5 })];
+		days = [{ userId: 'a', day: '2026-12-21', seconds: 36_000 }];
+		ships = [
+			{ userId: 'a', createdAt: '2026-12-26T23:59', hours: 3 },
+			{ userId: 'b', createdAt: '2026-12-27T00:01', hours: 9 }
+		];
+		const waiting = await service.getMakerGoal('a', undefined, now);
+		expect(waiting?.state).toBe('running');
+		expect(waiting?.shippedSeconds).toBe(3 * 3600);
+		expect(stamp).not.toHaveBeenCalled();
+
+		ships.push({ userId: 'b', createdAt: '2026-12-22T10:00', hours: 2 });
+		service.clearGoalTotalCache();
+		const done = await service.getMakerGoal('a', undefined, now);
+		expect(done?.state).toBe('reached');
+		expect(done?.viewerShippedSeconds).toBe(3 * 3600);
+		expect(shipSql).toContain("NOT IN ('DRAFT', 'REJECTED')");
+		expect(shipSql).toContain('"bannedAt" IS NULL');
+		expect(shipSql).not.toContain('journalHours');
+	});
+
+	test('does not reach the goal on shipped hours alone', async () => {
+		goals = [goal({ targetShippedHours: 5 })];
+		ships = [{ userId: 'a', createdAt: '2026-12-21T10:00', hours: 50 }];
+		expect((await service.getMakerGoal('a', undefined, now))?.state).toBe('running');
 	});
 
 	test('moves from upcoming to running to missed', async () => {
