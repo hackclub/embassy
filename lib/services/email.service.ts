@@ -225,7 +225,8 @@ export type OrderEmailKind = "created" | "details" | "shipped" | "delivered";
 
 export async function deliverOrderEmail(
   orderId: string,
-  kind: OrderEmailKind
+  kind: OrderEmailKind,
+  { resend = false }: { resend?: boolean } = {}
 ): Promise<void> {
   try {
     const order = await prisma.passportOrder.findUnique({
@@ -257,6 +258,13 @@ export async function deliverOrderEmail(
     }
 
     if (!emailFeatureEnabled()) {
+      if (resend) {
+        const requeued = await prisma.emailDelivery.updateMany({
+          where: { orderId: order.id, eventType },
+          data: { status: "pending", attempts: 0, sentAt: null, errorMessage: null },
+        });
+        if (requeued.count > 0) return;
+      }
       await createEmailDelivery({
         orderId: order.id,
         recipientEmail: order.recipientEmail,
@@ -308,6 +316,7 @@ export async function deliverOrderEmail(
       subject: tpl.subject,
       html: tpl.html,
       text: tpl.text,
+      resend,
     });
   } catch (e) {
     captureEmailError(e instanceof Error ? e : new Error(String(e)), {

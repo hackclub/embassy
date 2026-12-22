@@ -44,8 +44,30 @@ export async function sendEmail(opts: {
   subject: string;
   html: string;
   text: string;
+  resend?: boolean;
 }): Promise<{ ok: boolean; deliveryId?: string; error?: string }> {
-  if (opts.orderId) {
+  // there is one row per order and event, so a resend rewrites it
+  const record = (result: {
+    status: "sent" | "failed";
+    sentAt?: Date;
+    lastAttemptAt?: Date;
+    errorMessage?: string;
+  }) => {
+    const data = {
+      orderId: opts.orderId,
+      recipientEmail: opts.recipientEmail,
+      eventType: opts.eventType,
+      attempts: 1,
+      ...result,
+    };
+    if (!opts.resend || !opts.orderId) return prisma.emailDelivery.create({ data });
+    return prisma.emailDelivery.upsert({
+      where: { orderId_eventType: { orderId: opts.orderId, eventType: opts.eventType } },
+      create: data,
+      update: { sentAt: null, errorMessage: null, ...data },
+    });
+  };
+  if (opts.orderId && !opts.resend) {
     const existing = await prisma.emailDelivery.findFirst({
       where: { orderId: opts.orderId, eventType: opts.eventType },
       select: { id: true },
@@ -66,31 +88,16 @@ export async function sendEmail(opts: {
       text: opts.text,
       meta: { orderId: opts.orderId },
     });
-    const delivery = await prisma.emailDelivery.create({
-      data: {
-        orderId: opts.orderId,
-        recipientEmail: opts.recipientEmail,
-        eventType: opts.eventType,
-        status: "sent",
-        sentAt: new Date(),
-        attempts: 1,
-      },
-    });
+    const delivery = await record({ status: "sent", sentAt: new Date() });
     return { ok: true, deliveryId: delivery.id };
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown";
     logger.error({ err: message, eventType: opts.eventType }, "email_send_failed");
     try {
-      await prisma.emailDelivery.create({
-        data: {
-          orderId: opts.orderId,
-          recipientEmail: opts.recipientEmail,
-          eventType: opts.eventType,
-          status: "failed",
-          attempts: 1,
-          lastAttemptAt: new Date(),
-          errorMessage: message.slice(0, 500),
-        },
+      await record({
+        status: "failed",
+        lastAttemptAt: new Date(),
+        errorMessage: message.slice(0, 500),
       });
     } catch {
     }

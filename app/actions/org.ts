@@ -426,7 +426,7 @@ export async function regenerateTrackingTokenAction(
   // The new token is delivered to the recipient by email; echoing it back would
   // let an organizer read the recipient's address, photo and emergency contact
   // through /recipient/<token>, so only superadmins see it.
-  await deliverOrderEmail(orderId, "created");
+  await deliverOrderEmail(orderId, "created", { resend: true });
 
   revalidatePath("/dashboard");
   if (hasPIIAccess(user.role)) {
