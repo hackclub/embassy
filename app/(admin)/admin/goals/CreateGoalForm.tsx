@@ -1,0 +1,91 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { createGoalAction } from "@/app/actions/communityGoals";
+import Field from "@/components/console/field";
+import FormAlerts from "@/components/console/form-alerts";
+import SelectField from "@/components/console/select-field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+export default function CreateGoalForm({
+  items,
+  today,
+}: {
+  items: { id: string; name: string }[];
+  today: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    createGoalAction,
+    undefined,
+  );
+  const [itemId, setItemId] = useState(items[0]?.id ?? "");
+  const [typedTitle, setTypedTitle] = useState<string | null>(null);
+  const itemName = items.find((item) => item.id === itemId)?.name;
+  const title = typedTitle ?? (itemName ? `Save the ${itemName}` : "");
+
+  if (items.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Add an active shop item to set a goal.
+      </p>
+    );
+  }
+
+  return (
+    <form action={formAction} className="space-y-4">
+      <Field label="Shop item">
+        <SelectField
+          name="itemId"
+          aria-label="Shop item"
+          options={items.map((item) => ({ value: item.id, label: item.name }))}
+          onChange={setItemId}
+        />
+      </Field>
+      <Field label="Title" htmlFor="goalTitle">
+        <Input
+          id="goalTitle"
+          name="title"
+          required
+          value={title}
+          onChange={(event) => setTypedTitle(event.target.value)}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="Hours" htmlFor="goalHours">
+          <Input
+            id="goalHours"
+            name="targetHours"
+            type="number"
+            min={1}
+            required
+            defaultValue={500}
+          />
+        </Field>
+        <Field label="Start day (UTC)" htmlFor="goalStart">
+          <Input
+            id="goalStart"
+            name="startsOn"
+            type="date"
+            required
+            defaultValue={today}
+          />
+        </Field>
+        <Field label="Length in days" htmlFor="goalLength">
+          <Input
+            id="goalLength"
+            name="lengthDays"
+            type="number"
+            min={1}
+            required
+            defaultValue={7}
+          />
+        </Field>
+      </div>
+      <Button type="submit" disabled={pending}>
+        {pending ? "Starting…" : "Set goal"}
+      </Button>
+      <FormAlerts error={state?.error} ok={state?.ok} />
+    </form>
+  );
+}

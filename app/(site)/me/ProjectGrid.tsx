@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
+import { projectTileGridClass } from "./ProjectTile";
 
 type Position = { left: number; top: number };
 
@@ -69,10 +70,7 @@ export default function ProjectGrid({
   });
 
   return (
-    <div
-      ref={gridRef}
-      className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-    >
+    <div ref={gridRef} className={projectTileGridClass}>
       {children}
     </div>
   );

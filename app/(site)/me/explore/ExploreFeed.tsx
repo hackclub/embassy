@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { projectTileGridClass } from "../ProjectTile";
 import ExploreCard from "./ExploreCard";
 import { loadMoreExploreProjects } from "./actions";
 import type { ExplorePage } from "./exploreData";
@@ -50,7 +51,7 @@ export default function ExploreFeed({
 
   return (
     <>
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className={projectTileGridClass}>
         {projects.map((project) => (
           <ExploreCard key={project.id} project={project} />
         ))}

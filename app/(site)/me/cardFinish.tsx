@@ -101,19 +101,6 @@ export function MetalFinish({ layers }: { layers: Metal }) {
   );
 }
 
-export const ordersMetal: Metal = {
-  light: [
-    ...metalSheen,
-    "repeating-linear-gradient(0deg, rgba(40, 40, 50, 0.06) 0 1px, transparent 1px 3px)",
-    "linear-gradient(115deg, #c2c3c7 0%, #d4d6de 18%, #f1f1f3 34%, #dcdee5 52%, #cdced2 66%, #d0d2da 82%, #a9aaaf 100%)",
-  ].join(", "),
-  dark: [
-    ...metalSheenDark,
-    "repeating-linear-gradient(0deg, rgba(220, 220, 235, 0.04) 0 1px, transparent 1px 3px)",
-    "linear-gradient(115deg, #222326 0%, #34363d 18%, #26272a 34%, #33353c 52%, #222326 66%, #31333a 82%, #1c1d20 100%)",
-  ].join(", "),
-};
-
 export const pillClass =
   "rounded-full bg-[#fdf8fa]/90 px-2.5 py-1 font-inconsolata text-xs font-bold tabular-nums text-govuk-black shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(0,0,0,0.2)] dark:bg-[#1f1b22]/90 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_1px_2px_rgba(0,0,0,0.5)]";
 
@@ -154,3 +141,14 @@ export const slickPanelClass =
 
 export const slickPillClass =
   "rounded-lg bg-black/[0.05] px-2.5 py-1 font-polysans text-xs font-medium text-govuk-black transition-colors hover:bg-black/[0.09] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:bg-white/[0.07] dark:text-white dark:hover:bg-white/[0.12]";
+
+export const slickSolidClass = "bg-govuk-black text-white dark:bg-[#ecebe8] dark:text-[#0b0c0c]";
+
+export const tagSolidClass =
+  "border border-govuk-black bg-govuk-black text-white dark:border-[#ecebe8] dark:bg-[#ecebe8] dark:text-[#0b0c0c]";
+
+export const tagPlainClass =
+  "border border-black/25 bg-white text-govuk-black dark:border-white/30 dark:bg-[#1c1c1f] dark:text-white";
+
+export const slickFocusClass =
+  "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue";

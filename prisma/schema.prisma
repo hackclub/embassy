@@ -151,6 +151,9 @@ model User {
   streakFreezes    StreakFreeze[]
   streakFreezeGrants StreakFreezeGrant[]
   stampGrants        StampGrant[]
+  giftsSent          ShopGift[]          @relation("ShopGiftsSent")
+  giftsReceived      ShopGift[]          @relation("ShopGiftsReceived")
+  reviewerTips       ReviewerTip[]
   userStamps       UserStamps?
 
   firstName          String?
@@ -188,6 +191,7 @@ model User {
   memberProjects     ProjectMember[]
   journalEntries     JournalEntry[]
   hackatimeDays      HackatimeDay[]
+  communityGoals     CommunityGoal[]
   slackOutreach      SlackOutreach?
   slackChannelInvites SlackChannelInvite[]
   createdCampaigns   SlackCampaign[]         @relation("SlackCampaignsCreated")
@@ -876,6 +880,18 @@ model CreditTransaction {
   @@index([shopOrderId])
 }
 
+model ReviewerTip {
+  id        String   @id
+  userId    String?
+  amount    Int
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
 model ShopItem {
   id          String      @id @default(cuid())
   name        String
@@ -896,6 +912,8 @@ model ShopItem {
   updatedAt   DateTime    @updatedAt
   shopOrders  ShopOrder[]
   regionPrices ShopItemRegionPrice[]
+  gifts        ShopGift[]
+  communityGoals CommunityGoal[]
 }
 
 model ShopItemRegionPrice {
@@ -951,6 +969,7 @@ model ShopOrder {
   fulfilledBy        User?               @relation("FulfilledShopOrders", fields: [fulfilledById], references: [id], onDelete: SetNull)
   cancelledBy        User?               @relation("CancelledShopOrders", fields: [cancelledById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[]
+  gift               ShopGift?
   batch              OrderBatch?         @relation(fields: [batchId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([userId])
@@ -1414,4 +1433,49 @@ model JournalEntryLapse {
   journalEntry     JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
 
   @@index([journalEntryId])
+}
+
+model ShopGift {
+  id            String    @id @default(cuid())
+  senderId      String
+  recipientId   String?
+  itemId        String
+  quantity      Int
+  region        String
+  creditsSpent  Int
+  unitCostCents Int?
+  message       String?
+  codeHash      String    @unique
+  codeEncrypted String
+  shopOrderId   String?   @unique
+  createdAt     DateTime  @default(now())
+  redeemedAt    DateTime?
+  canceledAt    DateTime?
+
+  sender    User       @relation("ShopGiftsSent", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User?      @relation("ShopGiftsReceived", fields: [recipientId], references: [id], onDelete: SetNull)
+  item      ShopItem   @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  shopOrder ShopOrder? @relation(fields: [shopOrderId], references: [id], onDelete: SetNull)
+
+  @@index([senderId])
+  @@index([recipientId])
+  @@index([itemId])
+}
+
+model CommunityGoal {
+  id          String    @id @default(cuid())
+  title       String
+  itemId      String?
+  item        ShopItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  targetHours Int
+  startsOn    DateTime  @db.Date
+  endsOn      DateTime  @db.Date
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+  canceledAt  DateTime?
+  reachedAt   DateTime?
+
+  @@index([endsOn])
+  @@index([itemId])
 }

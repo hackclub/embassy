@@ -58,6 +58,7 @@ mock.module("@/lib/prisma", () => ({
       delete: removeItem,
     },
     shopOrder: { count: countOrders },
+    shopGift: { count: async () => 0 },
   },
 }));
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlusIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
 export default function NewProjectButton() {
@@ -17,15 +18,9 @@ export default function NewProjectButton() {
       onClick={open}
       data-tour="new-project"
       aria-label="Create project"
-      className="group flex h-full min-h-56 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-black/15 font-polysans text-govuk-text-muted transition-colors hover:border-black/30 hover:bg-white/50 hover:text-govuk-black focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:border-white/15 dark:hover:border-white/30 dark:hover:bg-white/[0.04] dark:hover:text-white"
+      className="flex h-full min-h-48 cursor-pointer items-center justify-center rounded-md border border-dashed border-black/25 bg-white/60 text-govuk-text-muted transition-colors hover:border-black/45 hover:bg-white hover:text-govuk-black focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:border-white/25 dark:bg-white/[0.03] dark:text-white/70 dark:hover:border-white/45 dark:hover:bg-white/[0.07] dark:hover:text-white"
     >
-      <span
-        aria-hidden="true"
-        className="flex size-11 items-center justify-center rounded-full bg-black/[0.05] text-2xl leading-none transition-transform group-hover:scale-105 dark:bg-white/[0.07]"
-      >
-        +
-      </span>
-      <span className="text-sm">New project</span>
+      <PlusIcon aria-hidden="true" className="size-6" />
     </button>
   );
 }

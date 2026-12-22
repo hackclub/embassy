@@ -1,246 +1,227 @@
 "use client";
 
+import { StampIcon } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useActionState, useState } from "react";
 import { buyShopItemAction, type ShopFormState } from "@/app/actions/me";
-import { Button } from "@/components/ui/button";
+import { buyGiftAction, type BuyGiftState } from "@/app/actions/shopGift";
+import type { ShopRegion } from "@/lib/shop-regions";
+import { slickFocusClass, slickPanelClass, slickSolidClass } from "../cardFinish";
+import GiftCodeResult from "../gift/GiftCodeResult";
+import { giftErrorClass } from "../gift/giftStyles";
 import PendingLabel from "../PendingLabel";
-import HcaDetailsPrompt, { hcaNoAddressText } from "../HcaDetailsPrompt";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import DeliveryFields from "./DeliveryFields";
+import GiftFields, { BuyModeSwitch } from "./GiftFields";
+import type { MakerAddress } from "./HcaAddress";
+import QuantityPicker from "./QuantityPicker";
+import type { ShopItem } from "./ShopItemCard";
 import { stamps } from "./stamps";
-import { HcaAddress, type MakerAddress } from "./HcaAddress";
 
-export type { MakerAddress };
-
-const MAX_NOTE = 500;
-
-interface BuyItemFormProps {
-  itemId: string;
-  itemName: string;
-  price: number | null;
-  balance: number;
-  owned: number;
-  maxPerUser?: number;
-  stock?: number | null;
-  inStock: boolean;
-  requiresPassport?: boolean;
-  needsShipping?: boolean;
-  hasActiveOrder?: boolean;
-  address?: MakerAddress | null;
-  phoneNumber?: string | null;
-  addAddressHref?: string | null;
+function OrderResult({ state }: { state: ShopFormState }) {
+  if (!state?.error && !state?.ok) return null;
+  return (
+    <div
+      role="alert"
+      className={`rounded-xl border p-3 text-sm font-medium ${
+        state.error
+          ? "border-red-600/40 bg-red-600/10 text-red-800 dark:text-red-300"
+          : "border-green-600/40 bg-green-600/10 text-green-800 dark:text-green-300"
+      }`}
+    >
+      {state.error ?? state.ok}
+      {state.trackUrl && (
+        <Link
+          href={state.trackUrl}
+          className={`mt-1 flex min-h-11 items-center underline underline-offset-4 ${slickFocusClass}`}
+        >
+          Track your order
+        </Link>
+      )}
+    </div>
+  );
 }
 
 export default function BuyItemForm({
-  itemId,
-  itemName,
-  price,
+  item,
+  picture,
   balance,
-  owned,
-  maxPerUser = -1,
-  stock = null,
-  inStock,
-  requiresPassport = false,
-  needsShipping = false,
-  hasActiveOrder = false,
-  address = null,
-  phoneNumber = null,
-  addAddressHref = null,
-}: BuyItemFormProps) {
+  address,
+  phoneNumber,
+  addAddressHref,
+  returnPath,
+  regionLabel,
+  changeAddressHref,
+  giftOptions,
+  makerRegion,
+}: {
+  item: ShopItem;
+  picture: React.ReactNode;
+  balance: number;
+  address: MakerAddress | null;
+  phoneNumber: string | null;
+  addAddressHref: string | null;
+  returnPath: string;
+  regionLabel: string | null;
+  changeAddressHref: string;
+  giftOptions: { region: string; price: number | null }[] | null;
+  makerRegion: ShopRegion | null;
+}) {
   const [state, action, pending] = useActionState<ShopFormState, FormData>(
     buyShopItemAction,
     undefined,
   );
-  const [phoneValue, setPhoneValue] = useState(phoneNumber ?? "");
-  const category = useSearchParams().get("category");
-  const shopPath = category
-    ? `/me/shop?category=${encodeURIComponent(category)}`
-    : "/me/shop";
-  const missingHcaDetails = needsShipping && (!address || !phoneNumber);
+  const [giftState, giftAction, giftPending] = useActionState<BuyGiftState, FormData>(
+    buyGiftAction,
+    {},
+  );
+  const [quantityText, setQuantityText] = useState("1");
+  const [asGift, setAsGift] = useState(false);
+  const [region, setRegion] = useState<string>(makerRegion ?? "");
+  const [dismissedCode, setDismissedCode] = useState<string | null>(null);
 
-  if (state?.ok && state.trackUrl) {
-    return (
-      <div
-        className="govuk-notification-banner govuk-notification-banner--success"
-        role="alert"
-      >
-        <p className="text-base font-bold text-govuk-black dark:text-white">
-          Your order is in!
-        </p>
-        <p className="mt-1 text-sm text-govuk-black dark:text-white">
-          {state.ok}
-        </p>
-        <Link
-          href={state.trackUrl}
-          className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-govuk-blue underline underline-offset-2 hover:text-govuk-blue-hover"
-        >
-          Track <span aria-hidden="true">&rarr;</span>
-        </Link>
-      </div>
-    );
-  }
+  const gifting = asGift && giftOptions !== null;
+  const newGift = giftState.gift?.code === dismissedCode ? undefined : giftState.gift;
+  const busy = pending || giftPending;
+  const price = gifting
+    ? (giftOptions.find((option) => option.region === region)?.price ?? null)
+    : item.price;
 
-  const perUser = maxPerUser < 0 ? Infinity : Math.max(0, maxPerUser - owned);
-  const atLimit = perUser <= 0;
-  const hasPrice = price !== null;
-  const total = price ?? 0;
-  const affordable = hasPrice && balance >= total;
-  const canBuy =
-    !pending && inStock && !atLimit && !hasActiveOrder && affordable;
+  const perUser =
+    item.maxPerUser < 0 ? Infinity : Math.max(0, item.maxPerUser - item.owned);
+  const stockLeft = item.stock === null || item.stock < 0 ? Infinity : item.stock;
+  // a gift counts against the friend's limit, not what you already own
+  const giftLimit = item.maxPerUser < 0 ? Infinity : item.maxPerUser;
+  const maxQuantity = item.requiresPassport
+    ? 1
+    : Math.min(stockLeft, gifting ? giftLimit : perUser);
+  const quantity = Math.max(
+    1,
+    Math.min(Math.floor(Number(quantityText)) || 1, maxQuantity),
+  );
+  const total = (price ?? 0) * quantity;
+  const shortfall = Math.max(0, total - balance);
+
+  const shortText = shortfall > 0 ? `You need ${shortfall} more ${stamps(shortfall)}` : null;
+  const ownRefusal = item.hasActiveOrder
+    ? "Your passport is on the way"
+    : perUser <= 0
+      ? "You already have the most you can get"
+      : price === null
+        ? "Add your address to see the price"
+        : shortText;
+  const giftRefusal = !region
+    ? "Pick where your friend lives"
+    : price === null
+      ? "Not available there"
+      : maxQuantity <= 0
+        ? "You can't gift this one"
+        : shortText;
+  const refusal = !item.inStock ? "Sold out" : gifting ? giftRefusal : ownRefusal;
+  const buyLabel = gifting ? "Buy as a gift for" : "Buy for";
 
   return (
-    <form action={action} className="space-y-5">
-      <input type="hidden" name="itemId" value={itemId} />
+    <form
+      action={gifting ? giftAction : action}
+      className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:grid-rows-[auto_1fr]"
+    >
+      <input type="hidden" name="itemId" value={item.id} />
+      <input type="hidden" name="quantity" value={quantity} />
 
-      {state?.error && (
-        <div
-          className="govuk-notification-banner govuk-notification-banner--error"
-          role="alert"
-        >
-          <p className="text-sm font-bold text-govuk-black dark:text-white">
-            {state.error}
-          </p>
+      <div className="min-w-0 lg:col-span-2">{picture}</div>
+
+      <div className="min-w-0 lg:row-span-2">
+        <div className={`${slickPanelClass} grid gap-4 p-5 lg:sticky lg:top-4`}>
+          {giftOptions && !newGift && <BuyModeSwitch asGift={asGift} onChange={setAsGift} />}
+
+          <div>
+            {price !== null && (
+              <p className="flex items-center gap-2 text-3xl font-medium tabular-nums">
+                <StampIcon aria-hidden="true" className="size-7" />
+                {price} {stamps(price)}
+              </p>
+            )}
+            <p className="mt-1.5 text-sm text-govuk-text-muted dark:text-white/65">
+              you have {balance} {stamps(balance)}
+              {regionLabel && !gifting && (
+                <>
+                  <br />
+                  prices for {regionLabel} ·{" "}
+                  <a
+                    href={changeAddressHref}
+                    className={`rounded font-medium text-govuk-black underline underline-offset-4 dark:text-white ${slickFocusClass}`}
+                  >
+                    change
+                  </a>
+                </>
+              )}
+            </p>
+          </div>
+
+          {item.description && (
+            <p className="break-words leading-relaxed">{item.description}</p>
+          )}
+
+          {newGift ? (
+            <GiftCodeResult
+              code={newGift.code}
+              quantity={newGift.quantity}
+              itemName={item.name}
+              onAnother={() => setDismissedCode(newGift.code)}
+            />
+          ) : (
+            <>
+              {!item.requiresPassport && maxQuantity > 0 && (
+                <QuantityPicker
+                  text={quantityText}
+                  quantity={quantity}
+                  maxQuantity={maxQuantity}
+                  onTextChange={setQuantityText}
+                />
+              )}
+
+              {gifting ? (
+                <>
+                  <GiftFields region={region} onRegionChange={setRegion} />
+                  {giftState.error && (
+                    <p role="alert" className={giftErrorClass}>
+                      {giftState.error}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <OrderResult state={state} />
+              )}
+
+              <button
+                type="submit"
+                disabled={busy || refusal !== null}
+                aria-busy={busy}
+                className={`min-h-12 w-full rounded-xl border px-4 text-base font-medium ${slickFocusClass} ${
+                  refusal === null
+                    ? `cursor-pointer border-transparent hover:opacity-85 disabled:opacity-60 ${slickSolidClass}`
+                    : "border-black/15 text-govuk-text-muted dark:border-white/20 dark:text-white/65"
+                }`}
+              >
+                <PendingLabel pending={busy} label="Ordering...">
+                  {refusal ?? `${buyLabel} ${total} ${stamps(total)}`}
+                </PendingLabel>
+              </button>
+            </>
+          )}
         </div>
-      )}
-      {state?.ok && (
-        <div
-          className="govuk-notification-banner govuk-notification-banner--success"
-          role="alert"
-        >
-          <p className="text-sm font-bold text-govuk-black dark:text-white">
-            {state.ok}
-          </p>
-        </div>
-      )}
+      </div>
 
-      {addAddressHref && (!hasPrice || missingHcaDetails) && (
-        <HcaDetailsPrompt
-          redirectTo={shopPath}
-          insideForm
-          addAddressHref={addAddressHref}
-        >
-          {hcaNoAddressText}
-        </HcaDetailsPrompt>
-      )}
-
-      {!addAddressHref && !hasPrice && (
-        <HcaDetailsPrompt redirectTo={shopPath} insideForm>
-          Prices depend on where you live. Fetch your address from Hack Club
-          Auth to see the price and order this.
-        </HcaDetailsPrompt>
-      )}
-
-      <HcaAddress address={address} redirectTo={shopPath} />
-
-      {!addAddressHref && missingHcaDetails && (
-        <HcaDetailsPrompt redirectTo={shopPath} insideForm>
-          We need your address and phone number to post this. Fetch them from
-          your Hack Club Auth account, or type your phone number below.
-        </HcaDetailsPrompt>
-      )}
-
-      {needsShipping && (
-        <div>
-          <Label
-            htmlFor={`phone-${itemId}`}
-            className="text-sm font-bold text-govuk-black dark:text-white"
-          >
-            Phone number
-          </Label>
-          <Input
-            id={`phone-${itemId}`}
-            name="phoneNumber"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            required
-            minLength={7}
-            maxLength={32}
-            pattern="\+?[\d\s\-().]{7,32}"
-            value={phoneValue}
-            onChange={(event) => setPhoneValue(event.target.value)}
-            placeholder="+1 415 555 0132"
-            aria-describedby={`phone-help-${itemId}`}
-            className="mt-1 rounded-xl border border-black/15 bg-transparent text-base dark:border-white/20"
+      {!gifting && (
+        <div className="min-w-0 lg:col-span-2">
+          <DeliveryFields
+            item={item}
+            address={address}
+            phoneNumber={phoneNumber}
+            addAddressHref={addAddressHref}
+            returnPath={returnPath}
           />
-          <p
-            id={`phone-help-${itemId}`}
-            className="mt-1 text-sm text-govuk-text-muted dark:text-white/60"
-          >
-            {phoneNumber
-              ? "From your Hack Club account. Change it if it is out of date. "
-              : ""}
-            Only used so shipping couriers can reach you.
-          </p>
         </div>
       )}
-
-      <div>
-        <Label
-          htmlFor={`note-${itemId}`}
-          className="text-sm font-bold text-govuk-black dark:text-white"
-        >
-          Order notes (optional)
-        </Label>
-        <Textarea
-          id={`note-${itemId}`}
-          name="note"
-          rows={3}
-          maxLength={MAX_NOTE}
-          placeholder="Anything staff should know when they post this."
-          aria-describedby={`note-help-${itemId}`}
-          className="mt-1 rounded-xl border border-black/15 bg-transparent text-base dark:border-white/20"
-        />
-        <p
-          id={`note-help-${itemId}`}
-          className="mt-1 text-sm text-govuk-text-muted dark:text-white/60"
-        >
-          Goes on the order for whoever packs it.
-        </p>
-      </div>
-
-      <div>
-        <Button
-          type="submit"
-          size="lg"
-          disabled={!canBuy}
-          aria-busy={pending}
-          className="w-full rounded-xl bg-govuk-black font-polysans text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] hover:bg-govuk-black hover:opacity-85 disabled:opacity-50 dark:bg-[#ecebe8] dark:text-[#0b0c0c] dark:hover:bg-[#ecebe8]"
-        >
-          <PendingLabel pending={pending} label="Ordering...">
-            {hasPrice
-              ? `Confirm order for ${total} ${stamps(total)}`
-              : "Price shown after Hack Club Auth"}
-          </PendingLabel>
-        </Button>
-        {!pending && (
-          <>
-            {!inStock && (
-              <p className="mt-2 text-sm text-govuk-text-muted dark:text-white/60">
-                {itemName} is out of stock.
-              </p>
-            )}
-            {inStock && atLimit && (
-              <p className="mt-2 text-sm text-govuk-text-muted dark:text-white/60">
-                You&apos;ve reached the limit for {itemName}.
-              </p>
-            )}
-            {requiresPassport && hasActiveOrder && (
-              <p className="mt-2 text-sm text-govuk-text-muted dark:text-white/60">
-                You already have a passport on the way.
-              </p>
-            )}
-            {inStock && !atLimit && !hasActiveOrder && hasPrice && !affordable && (
-              <p className="mt-2 text-sm text-govuk-text-muted dark:text-white/60">
-                You do not have enough for this one yet.
-              </p>
-            )}
-          </>
-        )}
-      </div>
     </form>
   );
 }

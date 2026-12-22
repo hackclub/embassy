@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -8,8 +9,10 @@ import { shipsJournalOnly } from "@/lib/team-submission";
 import { hardwareJournalSeconds } from "@/lib/journal-lapse";
 import { loadProjectCards } from "../../loadProjectCards";
 import { decideProjectAccess } from "./projectAccess";
+import PilotCompanion from "../../home/PilotCompanion";
 import MeNav from "../../MeNav";
 import ProjectDetail from "../../ProjectDetail";
+import { projectHref } from "../../projectHref";
 import { ToastProvider } from "@/components/console/toaster";
 
 export default async function ProjectPage({
@@ -114,6 +117,11 @@ export default async function ProjectPage({
           ariPhase={latestSubmission?.ariPhase ?? null}
         />
       </ToastProvider>
+      {!readOnly && (
+        <Suspense fallback={null}>
+          <PilotCompanion userId={user.id} currentPath={projectHref(project.id)} />
+        </Suspense>
+      )}
     </>
   );
 }

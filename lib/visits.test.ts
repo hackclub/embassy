@@ -18,6 +18,11 @@ describe("normalizeVisitPath", () => {
 		expect(normalizeVisitPath("/recipient/abc")).toBeNull();
 	});
 
+	it("never keeps a gift code path", () => {
+		expect(normalizeVisitPath("/me/gift/ABCD-EFGH-JKMN")).toBeNull();
+		expect(normalizeVisitPath("/me/gift")).toBe("/me/gift");
+	});
+
 	it("drops assets, relative paths and junk", () => {
 		expect(normalizeVisitPath("/logo.png")).toBeNull();
 		expect(normalizeVisitPath("me/shop")).toBeNull();

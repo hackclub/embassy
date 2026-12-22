@@ -76,30 +76,6 @@ export function outcomeFor(
   return null;
 }
 
-export function outcomeVariantFor(
-  project: Pick<ProjectCardData, "submissionStatus" | "ariDecision">,
-): "default" | "outline" | "destructive" {
-  if (project.submissionStatus === "ACCEPTED") return "default";
-  if (project.submissionStatus === "REJECTED") {
-    return project.ariDecision === "changes" ? "outline" : "destructive";
-  }
-  return "outline";
-}
-
-export function outcomeClassFor(
-  project: Pick<ProjectCardData, "submissionStatus" | "ariDecision">,
-): string {
-  if (project.submissionStatus === "ACCEPTED") {
-    return "border-govuk-green bg-govuk-green text-govuk-white hover:bg-govuk-green-dark";
-  }
-  if (project.submissionStatus === "REJECTED") {
-    return project.ariDecision === "changes"
-      ? "border-govuk-blue bg-govuk-blue text-govuk-white"
-      : "boarding-badge--rejected";
-  }
-  return "border-govuk-black bg-govuk-white text-govuk-black";
-}
-
 export type NoticeAction = "edit" | "none" | "retry";
 
 export function actionFor(submissionStatus: SubmissionStatus | null): NoticeAction {

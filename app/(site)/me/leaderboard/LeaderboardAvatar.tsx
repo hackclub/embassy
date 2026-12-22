@@ -14,9 +14,11 @@ function initials(name: string): string {
 export default function LeaderboardAvatar({
   name,
   src,
+  sizeClass = "h-10 w-10",
 }: {
   name: string;
   src: string | null;
+  sizeClass?: string;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -30,7 +32,7 @@ export default function LeaderboardAvatar({
         height={40}
         decoding="async"
         onError={() => setFailed(true)}
-        className="h-10 w-10 shrink-0 rounded-full bg-black/[0.06] dark:bg-white/10 object-cover"
+        className={`${sizeClass} shrink-0 rounded-full bg-black/[0.06] dark:bg-white/10 object-cover`}
       />
     );
   }
@@ -38,7 +40,7 @@ export default function LeaderboardAvatar({
   return (
     <span
       aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/10 text-xs font-medium text-govuk-black dark:text-white"
+      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/10 text-xs font-medium text-govuk-black dark:text-white`}
     >
       {initials(name)}
     </span>

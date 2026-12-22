@@ -28,6 +28,48 @@ export async function lockUserPurchases(tx: Tx, userId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`embassy:buy:${userId}`}))`;
 }
 
+type StockedItem = { id: string; name: string; stock: number | null };
+
+export function assertInStock(item: StockedItem, quantity: number): void {
+  if (item.stock !== null && item.stock >= 0 && item.stock < quantity) {
+    throw new ShopError("out_of_stock", `Only ${item.stock} of "${item.name}" left in stock.`);
+  }
+}
+
+export async function reserveStock(tx: Tx, item: StockedItem, quantity: number): Promise<void> {
+  if (item.stock === null || item.stock < 0) return;
+  const decremented = await tx.shopItem.updateMany({
+    where: { id: item.id, stock: { gte: quantity } },
+    data: { stock: { decrement: quantity } },
+  });
+  if (decremented.count === 0) {
+    throw new ShopError("out_of_stock", `"${item.name}" just sold out.`);
+  }
+}
+
+export async function assertWithinLimit(
+  tx: Tx,
+  userId: string,
+  item: { id: string; name: string; maxPerUser: number },
+  quantity: number,
+): Promise<void> {
+  if (item.maxPerUser < 0) return;
+  const ownedAgg = await tx.shopOrder.aggregate({
+    where: { userId, itemId: item.id, status: { not: "CANCELLED" } },
+    _sum: { quantity: true },
+  });
+  const owned = ownedAgg._sum.quantity ?? 0;
+  if (owned + quantity > item.maxPerUser) {
+    const remaining = item.maxPerUser - owned;
+    throw new ShopError(
+      "limit_reached",
+      remaining <= 0
+        ? `You've reached the limit of ${item.maxPerUser} × "${item.name}".`
+        : `You can only buy ${remaining} more of "${item.name}".`,
+    );
+  }
+}
+
 export async function buyItemInTx(
   tx: Tx,
   userId: string,
@@ -63,14 +105,7 @@ export async function buyItemInTx(
 
   const total = resolution.price * quantity;
 
-  if (item.stock !== null && item.stock >= 0) {
-    if (item.stock < quantity) {
-      throw new ShopError(
-        "out_of_stock",
-        `Only ${item.stock} of "${item.name}" left in stock.`,
-      );
-    }
-  }
+  assertInStock(item, quantity);
 
   const balance = (await tx.user.findUnique({
     where: { id: userId },
@@ -84,22 +119,7 @@ export async function buyItemInTx(
     );
   }
 
-  if (item.maxPerUser >= 0) {
-    const ownedAgg = await tx.shopOrder.aggregate({
-      where: { userId, itemId: item.id, status: { not: "CANCELLED" } },
-      _sum: { quantity: true },
-    });
-    const owned = ownedAgg._sum.quantity ?? 0;
-    if (owned + quantity > item.maxPerUser) {
-      const remaining = item.maxPerUser - owned;
-      throw new ShopError(
-        "limit_reached",
-        remaining <= 0
-          ? `You've reached the limit of ${item.maxPerUser} × "${item.name}".`
-          : `You can only buy ${remaining} more of "${item.name}".`,
-      );
-    }
-  }
+  await assertWithinLimit(tx, userId, item, quantity);
 
   const order = await tx.shopOrder.create({
     data: {
@@ -132,15 +152,7 @@ export async function buyItemInTx(
     );
   }
 
-  if (item.stock !== null && item.stock >= 0) {
-    const decremented = await tx.shopItem.updateMany({
-      where: { id: item.id, stock: { gte: quantity } },
-      data: { stock: { decrement: quantity } },
-    });
-    if (decremented.count === 0) {
-      throw new ShopError("out_of_stock", `"${item.name}" just sold out.`);
-    }
-  }
+  await reserveStock(tx, item, quantity);
 
   return { orderId: order.id, newBalance, creditsSpent: total };
 }
@@ -191,9 +203,16 @@ export async function refundOrder(
     }
 
     if (order.creditsSpent > 0) {
+      // a gift order belongs to the receiver but the sender paid for it
+      const gift = await tx.shopGift.findUnique({
+        where: { shopOrderId: order.id },
+        select: { senderId: true },
+      });
+      const payerId = gift?.senderId ?? order.userId;
+
       await tx.creditTransaction.create({
         data: {
-          userId: order.userId,
+          userId: payerId,
           amount: order.creditsSpent,
           type: "REFUNDED",
           shopOrderId: order.id,
@@ -202,7 +221,7 @@ export async function refundOrder(
       });
 
       const refunded = await tx.user.update({
-        where: { id: order.userId },
+        where: { id: payerId },
         data: { creditsBalance: { increment: order.creditsSpent } },
         select: { creditsBalance: true },
       });
@@ -220,7 +239,7 @@ export async function refundOrder(
             amount: order.creditsSpent,
             balanceBefore: refunded.creditsBalance - order.creditsSpent,
             balanceAfter: refunded.creditsBalance,
-            userId: order.userId,
+            userId: payerId,
             itemId: order.itemId,
             quantity: order.quantity,
           },

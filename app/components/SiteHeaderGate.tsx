@@ -13,5 +13,8 @@ export default function SiteHeaderGate({
   if (pathname === "/") return null;
   if (isGuidesPath(pathname)) return null;
   if (pathname === "/welcome" || pathname.startsWith("/welcome/")) return null;
+  if (/^\/me($|\/(projects$|(explore|shop|gift|referrals|settings)(\/|$)))/.test(pathname)) {
+    return <div className="contents [&_#site-header]:absolute">{children}</div>;
+  }
   return <>{children}</>;
 }

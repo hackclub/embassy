@@ -2,228 +2,159 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-const TABS = [
+const tabs = [
   { href: "/me", label: "Home" },
   { href: "/me/projects", label: "Projects" },
   { href: "/me/explore", label: "Explore" },
   { href: "/me/shop", label: "Shop" },
-  { href: "/me/orders", label: "Orders" },
   { href: "/me/leaderboard", label: "Leaderboard" },
   { href: "/me/referrals", label: "Refer" },
 ];
 
-const persisted: { index: number; left: number; width: number } = {
-  index: -1,
-  left: 0,
-  width: 0,
-};
+const settingsHref = "/me/settings";
 
-let trailSeq = 0;
+type Bar = { left: number; width: number };
+
+// every page renders its own nav, so the last position has to outlive the component
+let lastBar: Bar | null = null;
 
 function springEasing(backward: boolean): string {
-  const zeta = backward ? 0.72 : 0.58;
-  const omega = backward ? 11 : 9.5;
+  const damping = backward ? 0.72 : 0.58;
+  const speed = backward ? 11 : 9.5;
   const samples = 30;
-  const wd = omega * Math.sqrt(1 - zeta * zeta);
-  const points: number[] = [];
-  for (let i = 0; i <= samples; i++) {
-    const t = i / samples;
-    points.push(
+  const wave = speed * Math.sqrt(1 - damping * damping);
+  const points = Array.from({ length: samples + 1 }, (_, index) => {
+    const time = index / samples;
+    return (
       1 -
-        Math.exp(-zeta * omega * t) *
-          (Math.cos(wd * t) + ((zeta * omega) / wd) * Math.sin(wd * t)),
+      Math.exp(-damping * speed * time) *
+        (Math.cos(wave * time) + ((damping * speed) / wave) * Math.sin(wave * time))
     );
-  }
+  });
   const end = points[points.length - 1] || 1;
-  return `linear(${points.map((p) => (p / end).toFixed(4)).join(",")})`;
+  return `linear(${points.map((point) => (point / end).toFixed(4)).join(",")})`;
 }
 
-const EASE_FORWARD = springEasing(false);
-const EASE_BACKWARD = springEasing(true);
+const easeForward = springEasing(false);
+const easeBackward = springEasing(true);
 
-type Fragment = {
-  id: number;
-  left: number;
-  height: number;
-  delay: number;
-};
+function activeHrefFor(pathname: string): string | undefined {
+  if (pathname === "/me") return "/me";
+  if (pathname.startsWith(settingsHref)) return settingsHref;
+  const path = /^\/me\/gift(\/|$)/.test(pathname) ? "/me/shop" : pathname;
+  return tabs.find((tab) => tab.href !== "/me" && path.startsWith(tab.href))?.href;
+}
+
+function measureActive(nav: HTMLElement, list: HTMLElement): Bar | null {
+  const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!active) return null;
+  const navLeft = nav.getBoundingClientRect().left;
+  const box = active.getBoundingClientRect();
+  if (!list.contains(active)) return { left: box.left - navLeft, width: box.width };
+  // on phones the list scrolls, so keep the bar inside the part you can see
+  const visible = list.getBoundingClientRect();
+  const left = Math.max(box.left, visible.left);
+  const right = Math.min(box.right, visible.right);
+  return { left: left - navLeft, width: Math.max(0, right - left) };
+}
+
+function revealActive(list: HTMLElement) {
+  const active = list.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!active) return;
+  const box = active.getBoundingClientRect();
+  const visible = list.getBoundingClientRect();
+  if (box.right > visible.right) list.scrollLeft += box.right - visible.right;
+  else if (box.left < visible.left) list.scrollLeft -= visible.left - box.left;
+}
 
 export default function MeTabs({
-  tone = "void",
-  trailing,
+  adminLink,
+  avatar,
 }: {
-  tone?: "void" | "cream";
-  trailing?: React.ReactNode;
+  adminLink?: React.ReactNode;
+  avatar?: React.ReactNode;
 }) {
-  const pathname = usePathname();
-  const cream = tone === "cream";
-
-  const activeHref = TABS.find((tab) =>
-    tab.href === "/me" ? pathname === "/me" : pathname.startsWith(tab.href),
-  )?.href;
-  const activeIndex = TABS.findIndex((tab) => tab.href === activeHref);
-
+  const activeHref = activeHrefFor(usePathname());
+  const navRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-
-  const [bar, setBar] = useState<{ left: number; width: number } | null>(() =>
-    persisted.index >= 0 ? { left: persisted.left, width: persisted.width } : null,
-  );
-  const [backward] = useState(
-    () => persisted.index >= 0 && activeIndex < persisted.index,
-  );
-  const [armed, setArmed] = useState(() => persisted.index < 0);
-  const [trail, setTrail] = useState<Fragment[]>([]);
-  const reduced = useRef(false);
-
-  const origin = useRef<{ left: number; width: number } | null>(
-    persisted.index >= 0 ? { left: persisted.left, width: persisted.width } : null,
-  );
-  const lastTrailLeft = useRef<number | null>(null);
-
-  useEffect(() => {
-    reduced.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }, []);
+  const [bar, setBar] = useState<Bar | null>(() => lastBar);
+  const [backward, setBackward] = useState(false);
+  const [armed, setArmed] = useState(false);
 
   useLayoutEffect(() => {
-    const ul = listRef.current;
-    if (!ul || activeIndex < 0) return;
-
-    const measure = () => {
-      const tab = ul.querySelector<HTMLElement>(`[data-tab="${activeIndex}"]`);
-      return tab ? { left: tab.offsetLeft, width: tab.offsetWidth } : null;
-    };
+    const nav = navRef.current;
+    const list = listRef.current;
+    if (!nav || !list) return;
 
     const place = (animate: boolean) => {
-      const next = measure();
-      if (!next) return;
-      if (!animate || reduced.current) {
-        setBar(next);
-        setArmed(true);
-        return;
-      }
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          setBar(next);
-          setArmed(true);
-        }),
-      );
+      const next = measureActive(nav, list);
+      setArmed(animate);
+      if (next && lastBar) setBackward(next.left < lastBar.left);
+      if (next) lastBar = next;
+      setBar(next);
     };
 
-    place(persisted.index >= 0 && persisted.index !== activeIndex);
+    revealActive(list);
+    let frame = 0;
+    if (lastBar) {
+      // paint once at the old spot so there is something to slide from
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => place(true));
+      });
+    } else {
+      place(false);
+    }
 
-    document.fonts?.ready
-      .then(() => {
-        const settled = measure();
-        if (settled) {
-          persisted.left = settled.left;
-          persisted.width = settled.width;
-        }
-      })
-      .catch(() => undefined);
-
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
-      const settled = measure();
-      if (!settled) return;
-      persisted.left = settled.left;
-      persisted.width = settled.width;
-      setBar((prev) => (prev ? { ...prev, width: settled.width } : prev));
+    const follow = () => {
+      const next = measureActive(nav, list);
+      const moved =
+        next && lastBar && (next.left !== lastBar.left || next.width !== lastBar.width);
+      if (moved) place(false);
+    };
+    list.addEventListener("scroll", follow, { passive: true });
+    let sized = false;
+    const observer = new ResizeObserver(() => {
+      // the first call only reports the starting size and would cut the slide short
+      if (sized) follow();
+      sized = true;
     });
-    ro.observe(ul);
-    return () => ro.disconnect();
-  }, [activeIndex]);
-
-  useLayoutEffect(() => {
-    if (!bar) return;
-    const from = origin.current?.left;
-    const to = bar.left;
-    if (from === undefined || from === to || lastTrailLeft.current === to) {
-      persisted.index = activeIndex;
-      persisted.left = to;
-      persisted.width = bar.width;
-      return;
-    }
-    lastTrailLeft.current = to;
-    origin.current = null;
-    persisted.index = activeIndex;
-    persisted.left = to;
-    persisted.width = bar.width;
-
-    if (reduced.current) {
-      setTrail([]);
-      return;
-    }
-    const span = to - from;
-    const count = Math.min(9, Math.max(3, Math.round(Math.abs(span) / 14)));
-    setTrail(
-      Array.from({ length: count }, (_, i) => ({
-        id: trailSeq++,
-        left: from + (span * (i + 1)) / (count + 1),
-        height: i % 3 === 0 ? 6 : 3,
-        delay: i * 26,
-      })),
-    );
-  }, [bar, activeIndex]);
-
-  useEffect(() => {
-    if (trail.length === 0) return;
-    const t = setTimeout(() => setTrail([]), 420);
-    return () => clearTimeout(t);
-  }, [trail]);
+    observer.observe(list);
+    return () => {
+      cancelAnimationFrame(frame);
+      list.removeEventListener("scroll", follow);
+      observer.disconnect();
+    };
+  }, [activeHref]);
 
   return (
     <nav
+      ref={navRef}
       aria-label="Your account"
-      className={`mb-8 ${cream ? "me-tabs flex items-center gap-3" : ""}`}
+      className="me-tabs relative mb-8 flex items-center gap-3"
     >
-      <ul
-        ref={listRef}
-        className={`relative flex flex-wrap ${
-          cream ? "gap-3 pb-6" : "gap-1 border-b border-govuk-grey-2 pb-3"
-        }`}
-        role="list"
-      >
-        {cream && (
-          <>
-            {trail.map((f) => (
-              <span
-                key={f.id}
-                aria-hidden="true"
-                className="me-tabs__trail"
-                style={{
-                  left: `${f.left}px`,
-                  height: `${f.height}px`,
-                  animationDelay: `${f.delay}ms`,
-                }}
-              />
-            ))}
-            {bar && (
-              <span
-                aria-hidden="true"
-                className="me-tabs__indicator"
-                data-armed={armed ? "true" : "false"}
-                style={{
-                  width: `${bar.width}px`,
-                  transform: `translateX(${bar.left}px)`,
-                  transitionTimingFunction: backward ? EASE_BACKWARD : EASE_FORWARD,
-                }}
-              />
-            )}
-          </>
-        )}
-        {TABS.map((tab, i) => {
+      {bar && (
+        <span
+          aria-hidden="true"
+          className="me-tabs__indicator"
+          data-armed={armed}
+          style={{
+            width: `${bar.width}px`,
+            transform: `translateX(${bar.left}px)`,
+            transitionTimingFunction: backward ? easeBackward : easeForward,
+          }}
+        />
+      )}
+      <ul ref={listRef} className="relative flex" role="list">
+        {tabs.map((tab) => {
           const active = tab.href === activeHref;
           return (
             <li key={tab.href}>
               <Link
                 href={tab.href}
-                data-tab={i}
                 aria-current={active ? "page" : undefined}
-                className={`pix-tab flex! min-h-11 items-center${
-                  active ? " pix-tab-active" : ""
-                }`}
+                className={`pix-tab flex! min-h-11 items-center${active ? " pix-tab-active" : ""}`}
                 data-pixel-wash="on"
               >
                 {tab.label}
@@ -232,7 +163,17 @@ export default function MeTabs({
           );
         })}
       </ul>
-      {trailing}
+      {adminLink && <div className="relative z-1 flex shrink-0">{adminLink}</div>}
+      {avatar && (
+        <Link
+          href={settingsHref}
+          aria-label="Settings"
+          aria-current={activeHref === settingsHref ? "page" : undefined}
+          className="relative z-1 flex h-11 w-13 shrink-0 items-center justify-center rounded-[0.625rem] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
+        >
+          {avatar}
+        </Link>
+      )}
     </nav>
   );
 }

@@ -28,7 +28,8 @@ export function normalizeVisitPath(raw: string | null | undefined): string | nul
 	const ignored = ignoredPrefixes.some(
 		(prefix) => path === prefix || path.startsWith(`${prefix}/`)
 	);
-	return ignored ? null : path;
+	// gift codes are secrets, so only the gift page itself is counted
+	return ignored || path.startsWith("/me/gift/") ? null : path;
 }
 
 export function isShopPath(path: string): boolean {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { slickPanelClass, slickPillClass } from '../cardFinish';
+import { slickFocusClass, slickPanelClass, slickSolidClass } from '../cardFinish';
 
 export default function ReferralLink({ link }: { link: string }) {
 	const [copied, setCopied] = useState(false);
@@ -24,24 +24,26 @@ export default function ReferralLink({ link }: { link: string }) {
 	}
 
 	return (
-		<section className={`${slickPanelClass} p-5`} aria-label="Your referral link">
-			<h2 className="text-base font-medium leading-tight">Your referral link</h2>
-			<p className="mt-1 text-sm text-govuk-text-muted">
-				Send it to friends. When they sign up with it, they show up below.
-			</p>
-			<div className="mt-3 flex flex-wrap items-center gap-2">
+		<section className="mt-10" aria-label="Your referral link">
+			<div
+				className={`${slickPanelClass} flex items-center gap-2 rounded-full p-2 pl-6 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current`}
+			>
 				<input
 					readOnly
 					value={link}
 					aria-label="Referral link"
 					onFocus={(event) => event.currentTarget.select()}
-					className="min-w-0 flex-1 rounded-lg border border-black/10 bg-black/[0.03] px-3 py-2 font-inconsolata text-sm dark:border-white/10 dark:bg-white/[0.05]"
+					className="min-w-0 flex-1 truncate bg-transparent text-lg outline-none"
 				/>
-				<button type="button" onClick={copyLink} className={slickPillClass}>
+				<button
+					type="button"
+					onClick={copyLink}
+					className={`${slickSolidClass} ${slickFocusClass} min-h-12 shrink-0 cursor-pointer rounded-full px-6 font-medium`}
+				>
 					{copied ? 'Copied!' : 'Copy link'}
 				</button>
 			</div>
-			<p role="status" className="mt-2 min-h-5 text-xs text-govuk-text-muted">
+			<p role="status" className="px-6 text-sm text-govuk-text-muted dark:text-white/65">
 				{copyFailed ? "Couldn't copy automatically. Select the link and copy it yourself." : ''}
 			</p>
 		</section>

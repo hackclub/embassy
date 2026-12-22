@@ -1,29 +1,28 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { pickGreeting } from "@/lib/pixel/greeting";
+import { slackNamesFor } from "@/lib/viewerNames";
 import MeNav from "./MeNav";
+import MeHeader from "./MeHeader";
 import HomeCards from "./HomeCards";
+import GoalCard from "./goal/GoalCard";
 
 export default async function MeHome() {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const dbUser = await prisma.user.findUnique({
+  const profile = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { name: true, displayName: true },
+    select: { slackId: true },
   });
-  const selfName = dbUser?.displayName ?? dbUser?.name ?? null;
-  const firstName = selfName ? (selfName.split(" ")[0] ?? null) : null;
+  const slackId = profile?.slackId ?? null;
+  const slackName = slackId ? (await slackNamesFor([slackId])).get(slackId) : null;
 
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <h1 className="font-pixel-hackers noselect text-4xl leading-[0.9] text-govuk-black sm:text-5xl lg:text-6xl">
-          {pickGreeting(new Date(), firstName)}
-        </h1>
-      </header>
-
       <MeNav />
+      <MeHeader title={pickGreeting(new Date(), slackName ?? null)} />
+      <GoalCard userId={user.id} className="mt-6" />
       <HomeCards userId={user.id} />
     </>
   );

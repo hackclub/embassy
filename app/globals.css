@@ -1251,11 +1251,6 @@ details[open] .faq-answer {
   box-shadow: inset 0 0 0 1px rgba(243, 242, 241, 0.08);
 }
 
-/* the pill carries the motion now, so the pixel trail would just be noise */
-.me-tabs__trail {
-  display: none;
-}
-
 .me-admin-btn {
   display: inline-flex;
   flex: none;

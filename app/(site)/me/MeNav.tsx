@@ -28,17 +28,12 @@ export default async function MeNav() {
     ) : null;
 
   const avatar = user ? (
-    <Link
-      href="/me/settings"
-      aria-label="Settings"
-      className="flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
-    >
-      <LeaderboardAvatar
-        name="?"
-        src={avatarSource ? avatarProxyUrl(profile?.slackId ?? user.id, avatarSource) : null}
-      />
-    </Link>
+    <LeaderboardAvatar
+      name="?"
+      src={avatarSource ? avatarProxyUrl(profile?.slackId ?? user.id, avatarSource) : null}
+      sizeClass="size-8"
+    />
   ) : null;
 
-  return <MeTabs tone="cream" trailing={<>{adminLink}{avatar}</>} />;
+  return <MeTabs adminLink={adminLink} avatar={avatar} />;
 }

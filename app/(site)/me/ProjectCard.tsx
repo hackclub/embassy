@@ -62,15 +62,10 @@ export default function ProjectCard({
   project: ProjectCardData;
   justCreated?: boolean;
 }) {
-  const submitted =
-    project.submissionStatus === "SUBMITTED" ||
-    project.submissionStatus === "ACCEPTED";
-
   return (
     <ProjectPlate
       project={project}
       href={projectHref(project.id)}
-      submitted={submitted}
       justCreated={justCreated}
     />
   );
