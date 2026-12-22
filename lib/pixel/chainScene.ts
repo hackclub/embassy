@@ -17,6 +17,7 @@ const slack = 1.05;
 const bounce = 0.45;
 const cutReach = 6;
 const waitSteps = 140;
+const longestHold = 300;
 
 export type Point = { x: number; y: number };
 
@@ -114,6 +115,7 @@ export function createChainScene(width: number, height: number): ChainScene {
   let flecks: Fleck[] = [];
   let lockAngle = 0;
   let wait = 0;
+  let holdLeft = 0;
   let state: "resting" | "loose" | "mending" = "resting";
 
   const shatter = (link: Link, push: Point) => {
@@ -181,6 +183,7 @@ export function createChainScene(width: number, height: number): ChainScene {
     }
     if (touched) {
       wait = links.some((link) => link.cut) ? waitSteps : waitSteps / 3;
+      holdLeft = longestHold;
       state = "loose";
     }
     return touched;
@@ -283,8 +286,9 @@ export function createChainScene(width: number, height: number): ChainScene {
     if (state === "mending") return mend();
     if (state === "resting") return;
     swing();
-    // a gap stays open while the pointer is still in it
+    // a gap stays open under the pointer, but not forever or it would never stop drawing
     const held =
+      holdLeft > 0 &&
       pointer !== null &&
       links.some(
         ({ cut, from, to }) =>
@@ -295,7 +299,8 @@ export function createChainScene(width: number, height: number): ChainScene {
           ) <
             cutReach * 1.5,
       );
-    if (!held) wait -= 1;
+    if (held) holdLeft -= 1;
+    else wait -= 1;
     if (wait <= 0) state = "mending";
   };
 
