@@ -28,6 +28,9 @@ export interface ShopItem {
   hasActiveOrder: boolean;
 }
 
+const grainClass =
+  "pointer-events-none absolute inset-0 bg-[url(/shop/grain.png)] bg-[length:256px_256px] [image-rendering:pixelated]";
+
 const bandClass =
   "relative flex w-full shrink-0 items-center justify-center overflow-hidden bg-black/[0.04] dark:bg-white/[0.04]";
 
@@ -131,6 +134,7 @@ export default function ShopItemCard({
         ) : (
           <span className="px-3 text-center text-sm text-govuk-text-muted">No picture yet</span>
         )}
+        <span aria-hidden="true" className={grainClass} />
         {item.locked && <PixelChain />}
         {item.isPinned && (
           <span className={`absolute top-2 left-2 rounded-lg px-2 py-0.5 text-xs font-medium ${slickSolidClass}`}>
@@ -138,7 +142,8 @@ export default function ShopItemCard({
           </span>
         )}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col p-3.5">
+      <span className="relative isolate flex min-w-0 flex-1 flex-col p-3.5">
+        <span aria-hidden="true" className={`-z-10 opacity-35 dark:opacity-50 ${grainClass}`} />
         <span className="break-words text-base leading-tight font-medium">{item.name}</span>
         {item.description && (
           <span className="mt-1.5 line-clamp-3 break-words text-sm leading-snug text-govuk-text-muted dark:text-white/65">
