@@ -317,6 +317,22 @@ export async function deliverOrderEmail(
   }
 }
 
+const claimLeaseMs = 2 * 60 * 1000;
+
+// the cron job and the admin button can run at once, and a crashed run must not keep its claim
+async function claimEmail(email: Awaited<ReturnType<typeof getPendingEmails>>[number]) {
+  const stale = new Date(Date.now() - claimLeaseMs);
+  const claim = await prisma.emailDelivery.updateMany({
+    where: {
+      id: email.id,
+      status: email.status,
+      OR: [{ lastAttemptAt: null }, { lastAttemptAt: { lt: stale } }],
+    },
+    data: { lastAttemptAt: new Date() },
+  });
+  return claim.count === 1;
+}
+
 export async function processEmailQueue(): Promise<{ sent: number; failed: number }> {
   if (!emailFeatureEnabled()) return { sent: 0, failed: 0 };
 
@@ -329,6 +345,7 @@ export async function processEmailQueue(): Promise<{ sent: number; failed: numbe
   let failed = 0;
 
   for (const email of queue) {
+    if (!(await claimEmail(email))) continue;
     try {
       const order = email.orderId
         ? await prisma.passportOrder.findUnique({
