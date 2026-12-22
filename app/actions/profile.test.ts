@@ -8,7 +8,7 @@ mock.module('next/cache', () => ({
   revalidateTag: (tag: string) => expired.push(tag)
 }));
 mock.module('@/lib/rate-limit', () => ({
-  RATE_LIMITS: { usernameCheck: {}, usernameClaim: {} },
+  RATE_LIMITS: { usernameCheck: {}, usernameClaim: {}, profileSwitch: {} },
   rateLimitIdentifier: async () => ({ allowed: true })
 }));
 
@@ -69,6 +69,15 @@ describe('profile actions', () => {
     expect(writes).toHaveLength(1);
   });
 
+  it('cannot turn a page back on that an admin hid', async () => {
+    await setProfilePublicAction(form({ isPublic: 'true' }));
+    await setProfilePublicAction(form({ isPublic: 'false' }));
+    expect(writes).toEqual([
+      { where: { userId: 'owner', hiddenByStaffAt: null }, data: { isPublic: true } },
+      { where: { userId: 'owner' }, data: { isPublic: false } }
+    ]);
+  });
+
   it('stores a private claim as not public', async () => {
     created.length = 0;
     await claimUsernameAction({}, form({ username: 'pixel', visibility: 'private' }));
@@ -87,7 +96,7 @@ describe('profile actions', () => {
     await setProfilePublicAction(form({ isPublic: 'true' }));
     expect(writes).toEqual([
       { where: { userId: 'owner' }, data: { isPublic: false } },
-      { where: { userId: 'owner' }, data: { isPublic: true } }
+      { where: { userId: 'owner', hiddenByStaffAt: null }, data: { isPublic: true } }
     ]);
   });
 

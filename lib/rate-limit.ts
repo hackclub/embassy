@@ -243,6 +243,9 @@ export const RATE_LIMITS = {
   // one search shows up to thirty pictures
   emojiPictures: { windowMs: 60 * 1000, maxRequests: 600, keyPrefix: "emoji-pictures" },
   profileEmojiSearch: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "profile-emoji-search" },
+  profileSwitch: { windowMs: 10 * 60 * 1000, maxRequests: 60, keyPrefix: "profile-switch" },
+  // a class behind one school address can open several pages at once
+  profileImages: { windowMs: 60 * 1000, maxRequests: 600, keyPrefix: "profile-images" },
   profileSocial: { windowMs: 10 * 60 * 1000, maxRequests: 60, keyPrefix: "profile-social" },
   profileComment: { windowMs: 10 * 60 * 1000, maxRequests: 5, keyPrefix: "profile-comment" },
   profileReport: { windowMs: 10 * 60 * 1000, maxRequests: 10, keyPrefix: "profile-report" },

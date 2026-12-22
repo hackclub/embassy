@@ -21,7 +21,11 @@ export default async function ProfileSettings({ userId }: { userId: string }) {
         <>
           <SettingRow
             title="Profile page"
-            description={`${profile.isPublic ? 'On: anyone with the link can see it.' : 'Off.'} ${slackNameFact}`}
+            description={
+              profile.hiddenByStaff
+                ? 'An admin turned this off. Ask in #embassy if you think that is a mistake.'
+                : `${profile.isPublic ? 'On: anyone with the link can see it.' : 'Off.'} ${slackNameFact}`
+            }
           >
             <form action={setProfilePublicAction}>
               <input type="hidden" name="isPublic" value={String(!profile.isPublic)} />

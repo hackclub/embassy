@@ -12,6 +12,7 @@ export async function loadProfileSettings(userId: string) {
       select: {
         username: true,
         isPublic: true,
+        hiddenByStaffAt: true,
         bio: true,
         links: true,
         accent: true,
@@ -37,6 +38,7 @@ export async function loadProfileSettings(userId: string) {
     profile: profile && {
       username: profile.username,
       isPublic: profile.isPublic,
+      hiddenByStaff: profile.hiddenByStaffAt !== null,
       commentsEnabled: profile.commentsEnabled,
       bio: profile.bio ?? '',
       links: profile.links,

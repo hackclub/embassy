@@ -57,9 +57,12 @@ export async function claimUsernameAction(
 export async function setProfilePublicAction(formData: FormData): Promise<void> {
   const user = await getActiveUser();
   if (!user) return;
+  const quota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.profileSwitch);
+  if (!quota.allowed) return;
+  const isPublic = formData.get('isPublic') === 'true';
   await prisma.makerProfile.updateMany({
-    where: { userId: user.id },
-    data: { isPublic: formData.get('isPublic') === 'true' }
+    where: { userId: user.id, ...(isPublic ? { hiddenByStaffAt: null } : {}) },
+    data: { isPublic }
   });
   refresh();
 }
@@ -67,6 +70,8 @@ export async function setProfilePublicAction(formData: FormData): Promise<void> 
 export async function setProjectHiddenAction(formData: FormData): Promise<void> {
   const user = await getActiveUser();
   if (!user) return;
+  const quota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.profileSwitch);
+  if (!quota.allowed) return;
   const projectId = String(formData.get('projectId') ?? '');
   const project = await prisma.project.findFirst({
     where: { id: projectId, userId: user.id, deletedAt: null },

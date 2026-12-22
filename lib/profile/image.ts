@@ -20,7 +20,7 @@ export function notFoundImage() {
 }
 
 export async function imageQuota(request: Request): Promise<Response | null> {
-  const quota = await rateLimit(request, RATE_LIMITS.images);
+  const quota = await rateLimit(request, RATE_LIMITS.profileImages);
   return quota.allowed ? null : createRateLimitResponse(quota);
 }
 

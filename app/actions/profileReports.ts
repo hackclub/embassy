@@ -74,6 +74,39 @@ export async function dismissReportsAction(
   return { ok: 'Dismissed.' };
 }
 
+export async function setPageHiddenAction(
+  _previous: AdminFormState,
+  formData: FormData
+): Promise<AdminFormState> {
+  const actor = await requireAdmin();
+  if (!actor) return { error: notAllowed };
+  const username = normalizeUsername(String(formData.get('username') ?? ''));
+  const hide = formData.get('hide') === 'true';
+  const profile = await prisma.makerProfile.findUnique({
+    where: { username },
+    select: { userId: true }
+  });
+  if (!profile) return { error: 'No maker has that username.' };
+  await prisma.makerProfile.update({
+    where: { userId: profile.userId },
+    data: hide ? { isPublic: false, hiddenByStaffAt: new Date() } : { hiddenByStaffAt: null }
+  });
+  await auditLog({
+    entityType: 'MakerProfile',
+    entityId: profile.userId,
+    action: hide ? 'PROFILE_PAGE_HIDDEN' : 'PROFILE_PAGE_UNLOCKED',
+    actor: actor.id,
+    actorType: 'ADMIN',
+    description: `${hide ? 'Hid' : 'Unlocked'} the public page of ${username}`
+  });
+  refresh();
+  return {
+    ok: hide
+      ? `${username}'s page is hidden and they can't turn it back on.`
+      : `${username} can turn their page back on in settings.`
+  };
+}
+
 export async function clearProfileTextAction(
   _previous: AdminFormState,
   formData: FormData

@@ -1580,6 +1580,8 @@ model MakerProfile {
   showcases         Json?
   stickers          Json?
   commentsEnabled   Boolean   @default(true)
+  // set by an admin. the maker cannot turn the page back on while it is there
+  hiddenByStaffAt   DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

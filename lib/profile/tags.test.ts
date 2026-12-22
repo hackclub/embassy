@@ -25,6 +25,18 @@ describe('links', () => {
     expect(validateLinks(five).ok).toBe(false);
   });
 
+  it('refuses links that carry an email address or a phone number', () => {
+    for (const link of [
+      'https://wa.me/15550100200',
+      'https://api.whatsapp.com/send?phone=15550100200',
+      'https://example.com/?mail=someone%40example.com',
+      'https://example.com/call/+15550100200'
+    ]) {
+      expect(validateLinks([link]).ok).toBe(false);
+    }
+    expect(validateLinks(['https://mastodon.example/@pixel', 'https://example.com/a%zz']).ok).toBe(true);
+  });
+
   it('refuses other schemes, credentials and local names', () => {
     for (const link of [
       'javascript:alert(1)',

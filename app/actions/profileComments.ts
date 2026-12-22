@@ -116,6 +116,8 @@ export async function reportCommentAction(
 export async function setCommentsEnabledAction(formData: FormData): Promise<void> {
   const user = await getActiveUser();
   if (!user) return;
+  const quota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.profileSwitch);
+  if (!quota.allowed) return;
   await prisma.makerProfile.updateMany({
     where: { userId: user.id },
     data: { commentsEnabled: formData.get('commentsEnabled') === 'true' }

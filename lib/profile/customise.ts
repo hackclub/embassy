@@ -36,6 +36,17 @@ export function linkLabel(url: string): string {
   return new URL(url).hostname;
 }
 
+const messengerHosts = ['wa.me', 'whatsapp.com', 'signal.me'];
+
+function sharesContact(hostname: string, rest: string): boolean {
+  if (messengerHosts.some((host) => hostname === host || hostname.endsWith(`.${host}`))) return true;
+  let readable = rest;
+  try {
+    readable = decodeURIComponent(rest);
+  } catch {}
+  return /[^\s/@]+@[^\s/@]+\.[a-z]{2,}/i.test(readable) || /(^|[^\d])\+\d{8,}/.test(readable);
+}
+
 export function validateLinks(
   inputs: string[]
 ): { ok: true; links: string[] } | { ok: false; error: string } {
@@ -49,7 +60,10 @@ export function validateLinks(
     if (!url) {
       return { ok: false, error: 'Links must be full web addresses, like https://example.com.' };
     }
-    const { hostname, pathname } = new URL(url);
+    const { hostname, pathname, search, hash } = new URL(url);
+    if (sharesContact(hostname, `${pathname} ${search} ${hash}`)) {
+      return { ok: false, error: 'Leave out links with an email address or phone number.' };
+    }
     if (containsOffensiveWord(`${hostname} ${pathname}`)) {
       return { ok: false, error: 'One of those links is not allowed.' };
     }
