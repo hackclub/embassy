@@ -14,7 +14,6 @@ export default function MainItemCard({ item, balance }: { item: ShopEntry; balan
   return (
     <Link
       href={`/me/shop/${item.slug}`}
-      data-chained={item.locked || undefined}
       aria-label={cardLabel({ item, blocker })}
       className={`group flex min-w-0 select-none flex-col overflow-hidden rounded-lg bg-bottom bg-repeat-x p-4 font-polysans text-white [image-rendering:pixelated] ${slickFocusClass} ${
         isPassport

@@ -3,108 +3,166 @@
 import { useEffect, useRef } from "react";
 import { drawChain, type ChainPixel } from "@/lib/pixel/chain";
 
-const breakMs = 750;
-const mendMs = 550;
-// how much of the animation is spent spreading out from the pointer
-const spread = 0.45;
+const stepMs = 1000 / 60;
+const gravity = 0.11;
+const bounce = 0.45;
+const looseSteps = 70;
 
-type Fleck = ChainPixel & { awayX: number; awayY: number; drop: number; jitter: number };
+type Point = { x: number; y: number };
 
-function toFlecks(pixels: ChainPixel[], width: number, height: number): Fleck[] {
-  return pixels.map((pixel) => {
-    const angle =
-      Math.atan2(pixel.y - height / 2, pixel.x - width / 2) + (Math.random() - 0.5) * 1.8;
-    const distance = 6 + Math.random() * 22;
-    return {
-      ...pixel,
-      awayX: Math.cos(angle) * distance,
-      awayY: Math.sin(angle) * distance * 0.7,
-      drop: 10 + Math.random() * 26,
-      jitter: Math.random() * 0.25,
-    };
-  });
+type Fleck = ChainPixel & {
+  homeX: number;
+  homeY: number;
+  speedX: number;
+  speedY: number;
+  // makes the edge of a hole ragged instead of a clean circle
+  grip: number;
+  patience: number;
+  state: "home" | "loose" | "returning";
+};
+
+function toFleck(pixel: ChainPixel): Fleck {
+  return {
+    ...pixel,
+    homeX: pixel.x,
+    homeY: pixel.y,
+    speedX: 0,
+    speedY: 0,
+    grip: 0.65 + Math.random() * 0.35,
+    patience: 0,
+    state: "home",
+  };
 }
 
-// falls apart while the pointer or keyboard focus is on the nearest data-chained element
+// a fast mouse skips pixels, so measure from the line it travelled along
+function distanceToPath(x: number, y: number, from: Point, to: Point): number {
+  const pathX = to.x - from.x;
+  const pathY = to.y - from.y;
+  const lengthSquared = pathX ** 2 + pathY ** 2;
+  const share = lengthSquared
+    ? Math.min(1, Math.max(0, ((x - from.x) * pathX + (y - from.y) * pathY) / lengthSquared))
+    : 0;
+  return Math.hypot(x - from.x - pathX * share, y - from.y - pathY * share);
+}
+
+function knockLoose(fleck: Fleck, from: Point, to: Point) {
+  const angle =
+    Math.atan2(fleck.homeY - to.y, fleck.homeX - to.x) + (Math.random() - 0.5) * 1.2;
+  const push = 0.3 + Math.random() * 0.9;
+  const drag = 0.05 + Math.random() * 0.12;
+  const limit = (speed: number) => Math.max(-2.5, Math.min(2.5, speed));
+  fleck.speedX = Math.cos(angle) * push + limit((to.x - from.x) * drag);
+  fleck.speedY = Math.sin(angle) * push + limit((to.y - from.y) * drag) - 0.4;
+  fleck.patience = looseSteps + Math.random() * 50;
+  fleck.state = "loose";
+}
+
+function fall(fleck: Fleck, width: number, height: number) {
+  fleck.speedY += gravity;
+  fleck.x += fleck.speedX;
+  fleck.y += fleck.speedY;
+  if (fleck.x < 0 || fleck.x > width - 1) {
+    fleck.x = Math.max(0, Math.min(width - 1, fleck.x));
+    fleck.speedX *= -bounce;
+  }
+  if (fleck.y > height - 1) {
+    fleck.y = height - 1;
+    fleck.speedY = fleck.speedY > 0.5 ? fleck.speedY * -bounce : 0;
+    fleck.speedX *= 0.8;
+  }
+}
+
+function flyHome(fleck: Fleck) {
+  const pull = 0.015 + fleck.grip * 0.03;
+  fleck.speedX = (fleck.speedX + (fleck.homeX - fleck.x) * pull) * 0.78;
+  fleck.speedY = (fleck.speedY + (fleck.homeY - fleck.y) * pull) * 0.78;
+  fleck.x += fleck.speedX;
+  fleck.y += fleck.speedY;
+  if (Math.hypot(fleck.homeX - fleck.x, fleck.homeY - fleck.y) < 0.4) {
+    fleck.x = fleck.homeX;
+    fleck.y = fleck.homeY;
+    fleck.state = "home";
+  }
+}
+
 export default function PixelChain() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
-    const holder = canvas?.closest<HTMLElement>("[data-chained]");
+    const holder = canvas?.parentElement;
     if (!canvas || !context || !holder) return;
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let flecks: Fleck[] = [];
-    let hitX = 0;
-    let hitY = 0;
-    let broken = 0;
-    let apart = false;
+    let pointer: Point | null = null;
+    let reach = 0;
     let frame = 0;
     let last = 0;
 
     const draw = () => {
-      const { width, height } = canvas;
-      const farthest = Math.hypot(width, height) || 1;
-      context.clearRect(0, 0, width, height);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      for (const layer of ["home", "moving"]) {
+        for (const fleck of flecks) {
+          if ((fleck.state === "home") !== (layer === "home")) continue;
+          context.fillStyle = fleck.color;
+          context.fillRect(Math.round(fleck.x), Math.round(fleck.y), 1, 1);
+        }
+      }
+    };
+
+    const step = () => {
       for (const fleck of flecks) {
-        const delay = Math.min(
-          1,
-          Math.hypot(fleck.x - hitX, fleck.y - hitY) / farthest + fleck.jitter,
-        );
-        const share = Math.min(1, Math.max(0, (broken - delay * spread) / (1 - spread)));
-        if (share === 1) continue;
-        const push = 1 - (1 - share) ** 2;
-        context.globalAlpha = 1 - share ** 2;
-        context.fillStyle = fleck.color;
-        context.fillRect(
-          Math.round(fleck.x + fleck.awayX * push),
-          Math.round(fleck.y + fleck.awayY * push + fleck.drop * share ** 2),
-          1,
-          1,
-        );
+        if (fleck.state === "home") continue;
+        if (fleck.state === "returning") {
+          flyHome(fleck);
+          continue;
+        }
+        fall(fleck, canvas.width, canvas.height);
+        const held =
+          pointer !== null &&
+          Math.hypot(fleck.homeX - pointer.x, fleck.homeY - pointer.y) < reach * 1.3;
+        if (!held) fleck.patience -= 1;
+        if (fleck.patience <= 0) fleck.state = "returning";
       }
     };
 
     const tick = (now: number) => {
-      const elapsed = Math.min(50, now - last);
-      last = now;
-      broken = apart
-        ? Math.min(1, broken + elapsed / breakMs)
-        : Math.max(0, broken - elapsed / mendMs);
+      // after a slow frame, skip ahead instead of trying to catch up
+      if (now - last > stepMs * 4) last = now - stepMs;
+      while (now - last >= stepMs) {
+        step();
+        last += stepMs;
+      }
       draw();
-      frame = broken === (apart ? 1 : 0) ? 0 : requestAnimationFrame(tick);
+      const busy = flecks.some((fleck) => fleck.state !== "home");
+      frame = busy ? requestAnimationFrame(tick) : 0;
     };
 
-    const change = (next: boolean) => {
-      if (apart === next) return;
-      apart = next;
-      if (still.matches) {
-        broken = apart ? 1 : 0;
-        draw();
-      } else if (!frame) {
+    const onMove = (event: PointerEvent) => {
+      if (still.matches) return;
+      const box = canvas.getBoundingClientRect();
+      const next = {
+        x: ((event.clientX - box.left) / box.width) * canvas.width,
+        y: ((event.clientY - box.top) / box.height) * canvas.height,
+      };
+      const from = pointer ?? next;
+      pointer = next;
+      let hit = false;
+      for (const fleck of flecks) {
+        if (fleck.state !== "home") continue;
+        if (distanceToPath(fleck.x, fleck.y, from, next) > reach * fleck.grip) continue;
+        knockLoose(fleck, from, next);
+        hit = true;
+      }
+      if (hit && !frame) {
         last = performance.now();
         frame = requestAnimationFrame(tick);
       }
     };
-
-    const onEnter = (event: PointerEvent) => {
-      if (broken === 0) {
-        const box = canvas.getBoundingClientRect();
-        hitX = ((event.clientX - box.left) / box.width) * canvas.width;
-        hitY = ((event.clientY - box.top) / box.height) * canvas.height;
-      }
-      change(true);
-    };
-    const onLeave = () => change(false);
-    const onFocus = () => {
-      if (!holder.matches(":focus-visible")) return;
-      if (broken === 0) {
-        hitX = canvas.width / 2;
-        hitY = canvas.height / 2;
-      }
-      change(true);
+    const onLeave = () => {
+      pointer = null;
     };
 
     const observer = new ResizeObserver(() => {
@@ -116,22 +174,23 @@ export default function PixelChain() {
       if (width === canvas.width && height === canvas.height && flecks.length > 0) return;
       canvas.width = width;
       canvas.height = height;
-      flecks = toFlecks(drawChain(width, height), width, height);
+      reach = Math.max(8, Math.min(width, height) * 0.15);
+      flecks = drawChain(width, height).map(toFleck);
       draw();
     });
     observer.observe(canvas);
-    holder.addEventListener("pointerenter", onEnter);
+    holder.addEventListener("pointerdown", onMove);
+    holder.addEventListener("pointermove", onMove);
     holder.addEventListener("pointerleave", onLeave);
-    holder.addEventListener("focus", onFocus);
-    holder.addEventListener("blur", onLeave);
+    holder.addEventListener("pointercancel", onLeave);
 
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      holder.removeEventListener("pointerenter", onEnter);
+      holder.removeEventListener("pointerdown", onMove);
+      holder.removeEventListener("pointermove", onMove);
       holder.removeEventListener("pointerleave", onLeave);
-      holder.removeEventListener("focus", onFocus);
-      holder.removeEventListener("blur", onLeave);
+      holder.removeEventListener("pointercancel", onLeave);
     };
   }, []);
 

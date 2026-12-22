@@ -58,7 +58,6 @@ export default async function ShopItemPage({
 
   const picture = (
     <div
-      data-chained={item.locked || undefined}
       className={`${slickPanelClass} relative flex aspect-[4/3] items-center justify-center overflow-hidden has-data-[fills=true]:aspect-[460/215]`}
     >
       {item.imageUrl ? (

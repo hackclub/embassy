@@ -118,7 +118,6 @@ export default function ShopItemCard({
   return (
     <Link
       href={`/me/shop/${item.slug}`}
-      data-chained={item.locked || undefined}
       className={`${slickPanelClass} ${slickFocusClass} group flex h-full w-full min-w-0 cursor-pointer select-none flex-col overflow-hidden text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
       aria-label={`${cardLabel({ item, blocker })}${savingGoal ? " Help save it." : ""}`}
     >
