@@ -12,7 +12,8 @@ import {
 	changeOpenGoal,
 	createGoal,
 	dayDate,
-	getGoal
+	getGoal,
+	unlockMissedGoalItem
 } from '@/lib/services/communityGoal.service';
 import { ShopAdminError, updateShopItem } from '@/lib/services/shop-admin.service';
 import type { AdminFormState } from './admin';
@@ -40,6 +41,8 @@ const day = z
 			dayKeyUTC(dayDate(value)) === value,
 		'Pick a real day.'
 	);
+// an unticked checkbox is left out of the form
+const locksItem = z.preprocess((value) => value === 'on', z.boolean());
 const id = z.string().min(1, 'Goal not found.');
 
 const createSchema = z.object({
@@ -47,6 +50,7 @@ const createSchema = z.object({
 	itemId: z.string().min(1, 'Pick a shop item.'),
 	targetHours,
 	targetShippedHours,
+	locksItem,
 	startsOn: day,
 	lengthDays: z.coerce
 		.number('Enter the length in days.')
@@ -54,7 +58,7 @@ const createSchema = z.object({
 		.min(1, 'A goal lasts at least 1 day.')
 		.max(365, 'A goal lasts at most a year.')
 });
-const updateSchema = z.object({ id, title, targetHours, targetShippedHours, endsOn: day });
+const updateSchema = z.object({ id, title, targetHours, targetShippedHours, locksItem, endsOn: day });
 const idSchema = z.object({ id });
 
 async function requireAdmin() {
@@ -148,6 +152,7 @@ export async function updateGoalAction(
 				title: goal.title,
 				targetHours: goal.targetHours,
 				targetShippedHours: goal.targetShippedHours,
+				locksItem: goal.locksItem,
 				endsOn: goal.endsOn
 			},
 			afterValue: { ...changes, endsOn }
@@ -208,4 +213,27 @@ export async function takeGoalItemOutOfShopAction(
 	);
 	refresh();
 	return { ok: 'The item is out of the shop.' };
+}
+
+export async function openGoalItemAgainAction(
+	_prev: AdminFormState,
+	formData: FormData
+): Promise<AdminFormState> {
+	const actor = await requireAdmin();
+	if (!actor) return { error: notAllowed };
+	const parsed = idSchema.safeParse(Object.fromEntries(formData));
+	if (!parsed.success) return firstIssue(parsed.error);
+
+	const goal = await getGoal(parsed.data.id);
+	if (!goal) return { error: 'Goal not found.' };
+	if (goal.state !== 'missed') return { error: 'Only a missed goal needs this.' };
+	if (!(await unlockMissedGoalItem(goal.id))) return { ok: 'People can already buy it.' };
+	await audit(
+		actor.id,
+		goal.id,
+		'COMMUNITY_GOAL_ITEM_UNLOCKED',
+		`Opened "${goal.itemName}" again after a missed goal`
+	);
+	refresh();
+	return { ok: 'People can buy it again.' };
 }

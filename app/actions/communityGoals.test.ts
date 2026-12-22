@@ -101,7 +101,8 @@ describe('community goal actions', () => {
 			actions.createGoalAction,
 			actions.updateGoalAction,
 			actions.cancelGoalAction,
-			actions.takeGoalItemOutOfShopAction
+			actions.takeGoalItemOutOfShopAction,
+			actions.openGoalItemAgainAction
 		]) {
 			expect((await action(undefined, newGoal({ id: 'old' })))?.error).toContain('Only admins');
 		}
@@ -159,6 +160,14 @@ describe('community goal actions', () => {
 			isActive: false
 		});
 		expect(auditLog).toHaveBeenCalledTimes(1);
+	});
+
+	test('locks the item unless the box is unticked', async () => {
+		await actions.createGoalAction(undefined, newGoal({ locksItem: 'on' }));
+		expect(goals[0]?.locksItem).toBe(true);
+		goals = [];
+		await actions.createGoalAction(undefined, newGoal());
+		expect(goals[0]?.locksItem).toBe(false);
 	});
 
 	test('does not change a goal that is over', async () => {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { StampIcon } from "lucide-react";
+import { LockIcon, StampIcon } from "lucide-react";
 import ItemPicture from "./ItemPicture";
 import { stamps } from "./stamps";
 import { workHours } from "./workHours";
@@ -22,6 +22,7 @@ export interface ShopItem {
   isPinned: boolean;
   owned: number;
   inStock: boolean;
+  locked: boolean;
   requiresPassport: boolean;
   needsShipping: boolean;
   hasActiveOrder: boolean;
@@ -39,6 +40,9 @@ export function buyBlocker({
   item: ShopItem;
   balance: number;
 }): BuyBlocker {
+  if (item.locked) {
+    return { visible: "Locked until we reach the community goal.", spoken: null };
+  }
   if (!item.inStock) {
     return { visible: `${item.name} is sold out right now.`, spoken: null };
   }
@@ -70,6 +74,13 @@ export function buyBlocker({
 }
 
 export function CardAction({ item, unavailable }: { item: ShopItem; unavailable: boolean }) {
+  if (item.locked) {
+    return (
+      <>
+        <LockIcon aria-hidden="true" className="size-4" /> Locked
+      </>
+    );
+  }
   if (!item.inStock) return "Sold out";
   if (unavailable) return item.hasActiveOrder ? "On the way" : "You have it";
   if (item.price === null) return "See price";

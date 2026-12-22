@@ -7,6 +7,7 @@ import FormAlerts from "@/components/console/form-alerts";
 import SelectField from "@/components/console/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import LockItemCheckbox from "./LockItemCheckbox";
 
 export default function CreateGoalForm({
   items,
@@ -91,6 +92,7 @@ export default function CreateGoalForm({
           />
         </Field>
       </div>
+      <LockItemCheckbox defaultChecked />
       <p className="text-sm text-muted-foreground">
         If you set both, both have to be reached. Shipped counts the hours on
         projects submitted during the goal, except rejected ones. Journal hours

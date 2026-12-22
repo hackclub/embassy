@@ -3,6 +3,7 @@
 import { startTransition, useActionState } from "react";
 import {
   cancelGoalAction,
+  openGoalItemAgainAction,
   takeGoalItemOutOfShopAction,
   updateGoalAction,
 } from "@/app/actions/communityGoals";
@@ -15,6 +16,7 @@ import FormAlerts from "@/components/console/form-alerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { AdminGoal } from "@/lib/communityGoalTypes";
+import LockItemCheckbox from "./LockItemCheckbox";
 
 export function EditGoalForm({ goal }: { goal: AdminGoal }) {
   const [state, formAction, pending] = useActionState(
@@ -69,6 +71,7 @@ export function EditGoalForm({ goal }: { goal: AdminGoal }) {
             />
           </Field>
         </div>
+        <LockItemCheckbox defaultChecked={goal.locksItem} />
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Saving…" : "Save"}
         </Button>
@@ -120,6 +123,22 @@ export function TakeOutOfShopButton({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <Button type="submit" size="sm" variant="destructive" disabled={pending}>
         {pending ? "Taking it out…" : "Take it out of the shop"}
+      </Button>
+      <FormAlerts error={state?.error} ok={state?.ok} />
+    </form>
+  );
+}
+
+export function OpenItemAgainButton({ id }: { id: string }) {
+  const [state, formAction, pending] = useActionState(
+    openGoalItemAgainAction,
+    undefined,
+  );
+  return (
+    <form action={formAction} className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        {pending ? "Opening it…" : "Let people buy it again"}
       </Button>
       <FormAlerts error={state?.error} ok={state?.ok} />
     </form>

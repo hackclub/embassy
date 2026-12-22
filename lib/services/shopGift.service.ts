@@ -17,6 +17,7 @@ import { stripNul } from "@/lib/strip-nul";
 import { spendCredits } from "./credits.service";
 import {
 	assertInStock,
+	assertNotLocked,
 	assertWithinLimit,
 	lockUserPurchases,
 	reserveStock,
@@ -105,6 +106,7 @@ export async function buyGift(input: {
 			include: { regionPrices: true }
 		});
 		if (!item || !isGiftable(item)) throw new ShopError("not_giftable", notGiftableMessage);
+		await assertNotLocked(tx, item.id);
 
 		const resolution = resolveItemPrice(item.price, item.regionPrices, region);
 		if (resolution.status !== "priced") {

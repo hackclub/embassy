@@ -1470,6 +1470,8 @@ model CommunityGoal {
   targetHours Int
   // null when the goal only asks for logged hours
   targetShippedHours Int?
+  // nobody can buy the item until the goal is reached or an admin decides
+  locksItem   Boolean   @default(true)
   startsOn    DateTime  @db.Date
   endsOn      DateTime  @db.Date
   createdById String

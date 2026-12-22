@@ -9,6 +9,7 @@ export type GoalSummary = {
 	itemIsActive: boolean;
 	targetHours: number;
 	targetShippedHours: number | null;
+	locksItem: boolean;
 	// utc days as YYYY-MM-DD, both inclusive
 	startsOn: string;
 	endsOn: string;

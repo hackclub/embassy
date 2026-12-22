@@ -13,6 +13,7 @@ const tables = {
 type TableName = keyof typeof tables;
 
 let nextId = 0;
+let openLocks = 0;
 const regions = new Map<string, string>();
 
 function matches(row: Row, where: Row): boolean {
@@ -94,6 +95,7 @@ function model(name: TableName) {
 
 const client = {
 	$executeRaw: async () => 0,
+	communityGoal: { count: async () => openLocks },
 	$queryRaw: async () => [],
 	user: model("user"),
 	shopItem: model("shopItem"),
@@ -222,6 +224,13 @@ describe("buyGift", () => {
 
 	it("refuses a region where the item is hidden", async () => {
 		await expect(buy({ region: "gb" })).rejects.toThrow("isn't available");
+		expect(balance("sender")).toBe(100);
+	});
+
+	it("refuses an item that a goal has locked", async () => {
+		openLocks = 1;
+		await expect(buy()).rejects.toThrow("locked until we reach the community goal");
+		openLocks = 0;
 		expect(balance("sender")).toBe(100);
 	});
 

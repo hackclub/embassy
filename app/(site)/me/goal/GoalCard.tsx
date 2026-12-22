@@ -79,6 +79,11 @@ export default async function GoalCard({
                 </div>
               );
             })}
+            {goal.locksItem && goal.itemName && (
+              <p className="mt-3 text-sm font-medium">
+                Nobody can buy {goal.itemName} until we get there.
+              </p>
+            )}
             {goal.state === "running" && (
               <p className="mt-2 text-sm text-govuk-text-muted dark:text-white/65">
                 {added.length > 0

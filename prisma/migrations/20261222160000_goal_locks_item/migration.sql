@@ -1,0 +1,1 @@
+ALTER TABLE "CommunityGoal" ADD COLUMN "locksItem" BOOLEAN NOT NULL DEFAULT true;

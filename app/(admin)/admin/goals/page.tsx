@@ -17,6 +17,7 @@ import CreateGoalForm from "./CreateGoalForm";
 import {
   CancelGoalButton,
   EditGoalForm,
+  OpenItemAgainButton,
   TakeOutOfShopButton,
 } from "./GoalControls";
 
@@ -44,11 +45,17 @@ function GoalRow({ goal }: { goal: AdminGoal }) {
       {goal.state === "missed" && (
         <p className="text-sm">
           {missedAndListed
-            ? "The goal was missed. The item is still in the shop until you take it out. Hours can arrive late, so wait a day first."
+            ? `The goal was missed. The item is still in the shop${goal.locksItem ? ", but locked," : ""} until you take it out. Hours can arrive late, so wait a day first.`
             : "The goal was missed. The item is not in the shop."}
         </p>
       )}
+      {open && goal.locksItem && (
+        <p className="text-sm">
+          The item is locked from the start day until the goal is reached.
+        </p>
+      )}
       {missedAndListed && <TakeOutOfShopButton id={goal.id} />}
+      {missedAndListed && goal.locksItem && <OpenItemAgainButton id={goal.id} />}
       {open && (
         <>
           <EditGoalForm goal={goal} />

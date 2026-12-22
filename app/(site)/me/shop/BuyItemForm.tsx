@@ -116,7 +116,13 @@ export default function BuyItemForm({
       : maxQuantity <= 0
         ? "You can't gift this one"
         : shortText;
-  const refusal = !item.inStock ? "Sold out" : gifting ? giftRefusal : ownRefusal;
+  const refusal = item.locked
+    ? "Locked until we reach the goal"
+    : !item.inStock
+      ? "Sold out"
+      : gifting
+        ? giftRefusal
+        : ownRefusal;
   const buyLabel = gifting ? "Buy as a gift for" : "Buy for";
 
   return (
@@ -131,7 +137,7 @@ export default function BuyItemForm({
 
       <div className="min-w-0 lg:row-span-2">
         <div className={`${slickPanelClass} grid gap-4 p-5 lg:sticky lg:top-4`}>
-          {giftOptions && !newGift && <BuyModeSwitch asGift={asGift} onChange={setAsGift} />}
+          {giftOptions && !newGift && !item.locked && <BuyModeSwitch asGift={asGift} onChange={setAsGift} />}
 
           <div>
             {price !== null && (
@@ -170,7 +176,7 @@ export default function BuyItemForm({
             />
           ) : (
             <>
-              {!item.requiresPassport && maxQuantity > 0 && (
+              {!item.requiresPassport && !item.locked && maxQuantity > 0 && (
                 <QuantityPicker
                   text={quantityText}
                   quantity={quantity}
@@ -206,12 +212,20 @@ export default function BuyItemForm({
                   {refusal ?? `${buyLabel} ${total} ${stamps(total)}`}
                 </PendingLabel>
               </button>
+              {item.locked && (
+                <Link
+                  href="/me/projects"
+                  className={`flex min-h-12 items-center justify-center rounded-xl px-4 text-base font-medium hover:opacity-85 ${slickSolidClass} ${slickFocusClass}`}
+                >
+                  Help save it
+                </Link>
+              )}
             </>
           )}
         </div>
       </div>
 
-      {!gifting && (
+      {!gifting && !item.locked && (
         <div className="min-w-0 lg:col-span-2">
           <DeliveryFields
             item={item}

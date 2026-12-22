@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getLockedItemIds } from "@/lib/services/communityGoal.service";
 import { getBalance } from "@/lib/services/credits.service";
 import { decryptPIIFields } from "@/lib/encryption";
 import { itemNeedsShipping } from "@/lib/phone-number";
@@ -64,7 +65,7 @@ export function addAddressHrefFor({
 
 // userId must be the signed-in maker: this returns their address and phone
 export async function loadShopViewer(userId: string) {
-  const [items, balance, passportRows, ownedByItem, addressRow] =
+  const [items, balance, passportRows, ownedByItem, addressRow, lockedItemIds] =
     await Promise.all([
       prisma.shopItem.findMany({
         where: { isActive: true },
@@ -107,6 +108,7 @@ export async function loadShopViewer(userId: string) {
           shopTermsVersion: true,
         },
       }),
+      getLockedItemIds(),
     ]);
 
   const [address, phoneNumber, countryOpen] = await Promise.all([
@@ -148,6 +150,7 @@ export async function loadShopViewer(userId: string) {
         isPinned: item.isPinned,
         owned: ownedMap.get(item.id) ?? 0,
         inStock: item.stock === null || item.stock < 0 || item.stock > 0,
+        locked: lockedItemIds.has(item.id),
         requiresPassport: item.category === "passport",
         needsShipping: itemNeedsShipping(item),
         hasActiveOrder: item.category === "passport" && hasActiveOrder,
