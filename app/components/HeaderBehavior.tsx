@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { isBodyScrollLocked } from "@/lib/scroll-lock";
 
 export default function HeaderBehavior() {
   useEffect(() => {
@@ -68,8 +67,8 @@ export default function HeaderBehavior() {
         toggleElement.setAttribute("aria-expanded", "false");
         toggleElement.setAttribute("aria-label", "Open menu");
         document.body.classList.remove("menu-open");
-        if (!isBodyScrollLocked()) document.body.style.overflow = "";
-        if (!isBodyScrollLocked()) document.documentElement.style.scrollbarGutter = "";
+        document.body.style.overflow = "";
+        document.documentElement.style.scrollbarGutter = "";
         setPageInert(false);
         if (wasOpen) toggleElement.focus();
       }

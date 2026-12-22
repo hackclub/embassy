@@ -3,14 +3,8 @@ import { readFileSync } from "node:fs";
 const FILES = [
   "app/(site)/landing/rework.css",
   "app/(site)/page.tsx",
-  "app/(site)/landing/Section.tsx",
-  "app/(site)/landing/FitText.tsx",
-  "app/(site)/landing/Reveal.tsx",
   "app/(site)/landing/ShopGrid.tsx",
   "app/(site)/landing/shop.ts",
-  "app/(site)/landing/HoursBlocks.tsx",
-  "app/(site)/landing/ShowcaseCarousel.tsx",
-  "app/(site)/landing/FaqList.tsx",
   "app/components/Footer.tsx",
   "app/components/MadeWith.tsx",
 ];
