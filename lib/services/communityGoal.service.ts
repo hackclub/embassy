@@ -44,7 +44,8 @@ async function sumSeconds(startsOn: string, endsOn: string, userId?: string): Pr
 	return Number(rows[0]?.seconds ?? 0);
 }
 
-// waiting ships count so a slow review cannot lose the goal; rejected ones drop out
+// waiting ships count so a slow review cannot lose the goal, but only with measured hours:
+// journal hours are typed in by the maker, so they wait for approval
 async function sumShippedSeconds(
 	startsOn: string,
 	endsOn: string,
@@ -53,8 +54,7 @@ async function sumShippedSeconds(
 	const onlyUser = userId ?? null;
 	const rows = await prisma.$queryRaw<{ hours: number }[]>`
 		SELECT COALESCE(SUM(GREATEST(0, COALESCE(
-			ship."ariApprovedHours",
-			COALESCE(ship."hackatimeHours", 0) + COALESCE(ship."journalHours", 0)
+			ship."ariApprovedHours", ship."hackatimeHours", 0
 		))), 0)::float8 AS hours
 		FROM "Submission" ship
 		JOIN "User" maker ON maker."id" = ship."userId"

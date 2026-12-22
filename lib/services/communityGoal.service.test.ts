@@ -127,6 +127,7 @@ describe('community goal totals', () => {
 		expect(done?.viewerShippedSeconds).toBe(3 * 3600);
 		expect(shipSql).toContain("NOT IN ('DRAFT', 'REJECTED')");
 		expect(shipSql).toContain('"bannedAt" IS NULL');
+		expect(shipSql).not.toContain('journalHours');
 	});
 
 	test('does not reach the goal on shipped hours alone', async () => {

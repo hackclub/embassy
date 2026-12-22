@@ -93,7 +93,8 @@ export default function CreateGoalForm({
       </div>
       <p className="text-sm text-muted-foreground">
         If you set both, both have to be reached. Shipped counts the hours on
-        projects submitted during the goal, except rejected ones.
+        projects submitted during the goal, except rejected ones. Journal hours
+        count once they are approved.
       </p>
       <Button type="submit" disabled={pending}>
         {pending ? "Starting…" : "Set goal"}
