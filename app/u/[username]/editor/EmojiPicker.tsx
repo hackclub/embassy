@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { searchEmojiAction } from '@/app/actions/profileEmojiSearch';
+import { actionErrorMessage } from '@/lib/actionError';
 import { emojiPrefix } from '@/lib/profile/stickers';
 import StickerArt from '../StickerArt';
 import { buttonClass } from './controls';
@@ -17,14 +18,21 @@ export default function EmojiPicker({
   onPick: (name: string) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{ query: string; names: string[] } | null>(null);
+  const [found, setFound] = useState<{
+    query: string;
+    names: string[];
+    error?: string;
+  } | null>(null);
 
   useEffect(() => {
     let stale = false;
     const timer = window.setTimeout(
       async () => {
-        const names = await searchEmojiAction(query).catch(() => []);
-        if (!stale) setFound({ query, names });
+        const next = await searchEmojiAction(query).then(
+          (names) => ({ query, names }),
+          (error) => ({ query, names: [], error: actionErrorMessage(error) })
+        );
+        if (!stale) setFound(next);
       },
       query ? debounceMs : 0
     );
@@ -63,7 +71,7 @@ export default function EmojiPicker({
         ))}
       </div>
       {query && found?.query === query && names.length === 0 ? (
-        <p className="text-xs">No emoji found.</p>
+        <p className="text-xs">{found.error ?? 'No emoji found.'}</p>
       ) : null}
     </div>
   );

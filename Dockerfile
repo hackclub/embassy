@@ -32,8 +32,11 @@ RUN bunx prisma generate
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_SENTRY_DSN=""
 ENV NEXT_PUBLIC_SENTRY_DSN=${NEXT_PUBLIC_SENTRY_DSN}
+# the same key in every build keeps action ids the same, so tabs opened before a deploy
+# still work. without the secret every build makes its own key
 # Next's own build cache stays in the build cache, not the layer.
 RUN --mount=type=cache,target=/app/.next/cache \
+    --mount=type=secret,id=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY,env=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
     bun run build
 # Stage the prisma CLI require-closure under a single parent dir. This two-step
 # exists because a multi-source `COPY dir1 dir2 dest/` merges directory

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveProfileAction } from '@/app/actions/profileCustomise';
+import { actionErrorMessage } from '@/lib/actionError';
 import type { PublicProfile } from '@/lib/profile/publicProfile';
 import ProfileShell from '../ProfileShell';
 import ProfileView from '../ProfileView';
@@ -38,7 +39,9 @@ export default function OwnerProfile({
   };
   const save = () =>
     startSaving(async () => {
-      const result = await saveProfileAction(inputFrom(draft!));
+      const result = await saveProfileAction(inputFrom(draft!)).catch((failure) => ({
+        error: actionErrorMessage(failure)
+      }));
       if (result.error) return setError(result.error);
       router.refresh();
       close();

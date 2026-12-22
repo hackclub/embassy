@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import OutdatedPage from "@/app/components/OutdatedPage";
+import { isOutdatedPage } from "@/lib/actionError";
 
 export default function MeError({
   error,
@@ -14,6 +16,8 @@ export default function MeError({
     // eslint-disable-next-line no-console
     console.error("[me] render failed", error);
   }, [error]);
+
+  if (isOutdatedPage(error)) return <OutdatedPage />;
 
   return (
     <div className="py-16 text-center" role="alert">

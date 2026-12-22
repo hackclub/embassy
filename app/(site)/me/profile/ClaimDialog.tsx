@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { claimUsernameAction, type ClaimState } from '@/app/actions/profile';
+import { actionErrorMessage } from '@/lib/actionError';
 import { usernameMaxLength } from '@/lib/profile/constants';
 import pixel from '@/app/components/pixel/pixel.module.css';
 import { slickFocusClass } from '../cardFinish';
@@ -14,8 +15,8 @@ const buttonClass = `${pixel.stepSmall} ${styles.button} min-h-12 w-full px-4 te
 async function claim(previous: ClaimState, data: FormData): Promise<ClaimState> {
   try {
     return await claimUsernameAction(previous, data);
-  } catch {
-    return { error: 'Something went wrong. Try again.', canSkip: true };
+  } catch (error) {
+    return { error: actionErrorMessage(error), canSkip: true };
   }
 }
 
