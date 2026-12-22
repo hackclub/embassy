@@ -35,7 +35,7 @@ export function EditGoalForm({ goal }: { goal: AdminGoal }) {
           />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Hours" htmlFor={`hours${goal.id}`}>
+          <Field label="Hours logged" htmlFor={`hours${goal.id}`}>
             <Input
               id={`hours${goal.id}`}
               name="targetHours"
@@ -43,6 +43,19 @@ export function EditGoalForm({ goal }: { goal: AdminGoal }) {
               min={1}
               required
               defaultValue={goal.targetHours}
+            />
+          </Field>
+          <Field
+            label="Hours shipped (optional)"
+            htmlFor={`shippedHours${goal.id}`}
+          >
+            <Input
+              id={`shippedHours${goal.id}`}
+              name="targetShippedHours"
+              type="number"
+              min={1}
+              placeholder="Leave blank for none"
+              defaultValue={goal.targetShippedHours ?? ""}
             />
           </Field>
           <Field label="End day (UTC)" htmlFor={`end${goal.id}`}>

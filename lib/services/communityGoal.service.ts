@@ -7,7 +7,9 @@ import { nameSelectFor, slackNamesFor, viewerName } from '@/lib/viewerNames';
 
 const totalCacheMs = 60_000;
 const showAfterEndDays = 3;
-const totalCache = new Map<string, { at: number; seconds: number }>();
+
+type GoalTotals = { logged: number; shipped: number };
+const totalCache = new Map<string, { at: number; totals: GoalTotals }>();
 
 type GoalRow = CommunityGoal & {
 	item: { name: string; imageUrl: string | null; isActive: boolean } | null;
@@ -42,13 +44,51 @@ async function sumSeconds(startsOn: string, endsOn: string, userId?: string): Pr
 	return Number(rows[0]?.seconds ?? 0);
 }
 
-async function totalSecondsFor(startsOn: string, endsOn: string, now: Date): Promise<number> {
-	const key = `${startsOn}:${endsOn}`;
+// waiting ships count so a slow review cannot lose the goal; rejected ones drop out
+async function sumShippedSeconds(
+	startsOn: string,
+	endsOn: string,
+	userId?: string
+): Promise<number> {
+	const onlyUser = userId ?? null;
+	const rows = await prisma.$queryRaw<{ hours: number }[]>`
+		SELECT COALESCE(SUM(GREATEST(0, COALESCE(
+			ship."ariApprovedHours",
+			COALESCE(ship."hackatimeHours", 0) + COALESCE(ship."journalHours", 0)
+		))), 0)::float8 AS hours
+		FROM "Submission" ship
+		JOIN "User" maker ON maker."id" = ship."userId"
+		WHERE ship."createdAt" >= ${startsOn}::timestamp
+			AND ship."createdAt" < ${addDays(endsOn, 1)}::timestamp
+			AND ship."status" NOT IN ('DRAFT', 'REJECTED')
+			AND maker."bannedAt" IS NULL
+			AND (${onlyUser}::text IS NULL OR maker."id" = ${onlyUser}::text)`;
+	return Math.round(Number(rows[0]?.hours ?? 0) * 3600);
+}
+
+async function sumTotals(
+	goal: Pick<GoalSummary, 'startsOn' | 'endsOn' | 'targetShippedHours'>,
+	userId?: string
+): Promise<GoalTotals> {
+	const [logged, shipped] = await Promise.all([
+		sumSeconds(goal.startsOn, goal.endsOn, userId),
+		goal.targetShippedHours === null
+			? 0
+			: sumShippedSeconds(goal.startsOn, goal.endsOn, userId)
+	]);
+	return { logged, shipped };
+}
+
+async function totalsFor(
+	goal: Pick<GoalSummary, 'startsOn' | 'endsOn' | 'targetShippedHours'>,
+	now: Date
+): Promise<GoalTotals> {
+	const key = `${goal.startsOn}:${goal.endsOn}:${goal.targetShippedHours !== null}`;
 	const cached = totalCache.get(key);
-	if (cached && now.getTime() - cached.at < totalCacheMs) return cached.seconds;
-	const seconds = await sumSeconds(startsOn, endsOn);
-	totalCache.set(key, { at: now.getTime(), seconds });
-	return seconds;
+	if (cached && now.getTime() - cached.at < totalCacheMs) return cached.totals;
+	const totals = await sumTotals(goal);
+	totalCache.set(key, { at: now.getTime(), totals });
+	return totals;
 }
 
 function stateOf(goal: CommunityGoal, today: string): GoalState {
@@ -62,9 +102,16 @@ async function summarise(goal: GoalRow, now: Date): Promise<GoalSummary> {
 	const startsOn = dayKeyUTC(goal.startsOn);
 	const endsOn = dayKeyUTC(goal.endsOn);
 	const today = dayKeyUTC(now);
-	const totalSeconds = today < startsOn ? 0 : await totalSecondsFor(startsOn, endsOn, now);
+	const { targetShippedHours } = goal;
+	const totals =
+		today < startsOn
+			? { logged: 0, shipped: 0 }
+			: await totalsFor({ startsOn, endsOn, targetShippedHours }, now);
+	const targetsMet =
+		totals.logged >= goal.targetHours * 3600 &&
+		(targetShippedHours === null || totals.shipped >= targetShippedHours * 3600);
 	let state = stateOf(goal, today);
-	if ((state === 'running' || state === 'missed') && totalSeconds >= goal.targetHours * 3600) {
+	if ((state === 'running' || state === 'missed') && targetsMet) {
 		const stamped = await prisma.communityGoal.updateMany({
 			where: { id: goal.id, reachedAt: null, canceledAt: null },
 			data: { reachedAt: now }
@@ -79,10 +126,12 @@ async function summarise(goal: GoalRow, now: Date): Promise<GoalSummary> {
 		itemImageUrl: goal.item?.imageUrl ?? null,
 		itemIsActive: goal.item?.isActive ?? false,
 		targetHours: goal.targetHours,
+		targetShippedHours,
 		startsOn,
 		endsOn,
 		state,
-		totalSeconds
+		totalSeconds: totals.logged,
+		shippedSeconds: totals.shipped
 	};
 }
 
@@ -119,9 +168,9 @@ export async function getMakerGoal(
 	const goals = await recentGoals(now, itemId);
 	const goal = goals.find(isOpen) ?? goals[0];
 	if (!goal) return null;
-	const viewerSeconds =
-		goal.state === 'upcoming' ? 0 : await sumSeconds(goal.startsOn, goal.endsOn, viewerId);
-	return { ...goal, viewerSeconds };
+	const viewer =
+		goal.state === 'upcoming' ? { logged: 0, shipped: 0 } : await sumTotals(goal, viewerId);
+	return { ...goal, viewerSeconds: viewer.logged, viewerShippedSeconds: viewer.shipped };
 }
 
 export async function getShopGoalItemId(now: Date = new Date()): Promise<string | null> {
@@ -160,6 +209,7 @@ export type NewGoal = {
 	title: string;
 	itemId: string;
 	targetHours: number;
+	targetShippedHours: number | null;
 	startsOn: string;
 	endsOn: string;
 	createdById: string;
@@ -185,7 +235,13 @@ export async function createGoal(input: NewGoal, now: Date = new Date()) {
 // false when the goal was reached, canceled or ran out in the meantime
 export async function changeOpenGoal(
 	id: string,
-	data: { title?: string; targetHours?: number; endsOn?: Date; canceledAt?: Date },
+	data: {
+		title?: string;
+		targetHours?: number;
+		targetShippedHours?: number | null;
+		endsOn?: Date;
+		canceledAt?: Date;
+	},
 	now: Date = new Date()
 ): Promise<boolean> {
 	const changed = await prisma.communityGoal.updateMany({

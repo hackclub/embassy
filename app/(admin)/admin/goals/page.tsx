@@ -32,7 +32,10 @@ function GoalRow({ goal }: { goal: AdminGoal }) {
       </div>
       <p className="text-sm text-muted-foreground">
         {goal.itemName ?? "item deleted"} ·{" "}
-        {Math.floor(goal.totalSeconds / 3600)} of {goal.targetHours} hours ·{" "}
+        {Math.floor(goal.totalSeconds / 3600)} of {goal.targetHours} hours
+        logged ·{" "}
+        {goal.targetShippedHours !== null &&
+          `${Math.floor(goal.shippedSeconds / 3600)} of ${goal.targetShippedHours} hours shipped · `}
         {goal.startsOn} to {goal.endsOn} · by {goal.createdByName}
       </p>
       {goal.state === "reached" && (

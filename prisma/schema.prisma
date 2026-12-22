@@ -1468,6 +1468,8 @@ model CommunityGoal {
   itemId      String?
   item        ShopItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
   targetHours Int
+  // null when the goal only asks for logged hours
+  targetShippedHours Int?
   startsOn    DateTime  @db.Date
   endsOn      DateTime  @db.Date
   createdById String

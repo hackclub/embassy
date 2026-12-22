@@ -51,8 +51,8 @@ export default function CreateGoalForm({
           onChange={(event) => setTypedTitle(event.target.value)}
         />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Hours" htmlFor="goalHours">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Hours logged" htmlFor="goalHours">
           <Input
             id="goalHours"
             name="targetHours"
@@ -60,6 +60,15 @@ export default function CreateGoalForm({
             min={1}
             required
             defaultValue={500}
+          />
+        </Field>
+        <Field label="Hours shipped (optional)" htmlFor="goalShippedHours">
+          <Input
+            id="goalShippedHours"
+            name="targetShippedHours"
+            type="number"
+            min={1}
+            placeholder="Leave blank for none"
           />
         </Field>
         <Field label="Start day (UTC)" htmlFor="goalStart">
@@ -82,6 +91,10 @@ export default function CreateGoalForm({
           />
         </Field>
       </div>
+      <p className="text-sm text-muted-foreground">
+        If you set both, both have to be reached. Shipped counts the hours on
+        projects submitted during the goal, except rejected ones.
+      </p>
       <Button type="submit" disabled={pending}>
         {pending ? "Starting…" : "Set goal"}
       </Button>
