@@ -68,9 +68,15 @@ export async function updateEmailDeliveryStatus(
   });
 }
 
+// a row still marked as sending after this long belongs to a run that died
+const sendingTimeoutMs = 10 * 60 * 1000;
+
 export async function getPendingEmails(limit = 50) {
+  const abandonedBefore = new Date(Date.now() - sendingTimeoutMs);
   return prisma.emailDelivery.findMany({
-    where: { status: "pending" },
+    where: {
+      OR: [{ status: "pending" }, { status: "retrying", lastAttemptAt: { lt: abandonedBefore } }],
+    },
     orderBy: { createdAt: "asc" },
     take: limit,
   });
@@ -82,6 +88,15 @@ export async function getFailedEmails(limit = 50) {
     orderBy: { lastAttemptAt: { sort: "asc", nulls: "first" } },
     take: limit,
   });
+}
+
+// the admin button and the script can run at once, so a row is taken before it is sent
+async function claimEmail(email: { id: string; status: string; lastAttemptAt: Date | null }) {
+  const { count } = await prisma.emailDelivery.updateMany({
+    where: { id: email.id, status: email.status, lastAttemptAt: email.lastAttemptAt },
+    data: { status: "retrying", lastAttemptAt: new Date() },
+  });
+  return count === 1;
 }
 
 export function generateOrderCreatedEmail(order: {
@@ -331,22 +346,6 @@ export async function deliverOrderEmail(
       emailType: kind,
     });
   }
-}
-
-const claimLeaseMs = 2 * 60 * 1000;
-
-// the cron job and the admin button can run at once, and a crashed run must not keep its claim
-async function claimEmail(email: Awaited<ReturnType<typeof getPendingEmails>>[number]) {
-  const stale = new Date(Date.now() - claimLeaseMs);
-  const claim = await prisma.emailDelivery.updateMany({
-    where: {
-      id: email.id,
-      status: email.status,
-      OR: [{ lastAttemptAt: null }, { lastAttemptAt: { lt: stale } }],
-    },
-    data: { lastAttemptAt: new Date() },
-  });
-  return claim.count === 1;
 }
 
 export async function processEmailQueue(): Promise<{ sent: number; failed: number }> {

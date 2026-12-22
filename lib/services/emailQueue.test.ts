@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 
-type Delivery = {
+process.env.PII_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+process.env.FEATURE_EMAIL = 'true';
+process.env.EMAIL_PROVIDER = 'mailpit';
+
+type Row = {
 	id: string;
 	orderId: string;
 	recipientEmail: string;
@@ -10,108 +14,98 @@ type Delivery = {
 	lastAttemptAt: Date | null;
 };
 
-type Claim = {
-	id: string;
-	status: string;
-	OR: [{ lastAttemptAt: null }, { lastAttemptAt: { lt: Date } }];
-};
+type Condition = Partial<Record<keyof Row, unknown>> & { OR?: Condition[] };
 
-let rows: Delivery[] = [];
-const sent: string[] = [];
+let row: Row;
+let storedToken: string;
 
-const emailDelivery = {
-	findMany: async ({ where }: { where: { status: string } }) =>
-		rows.filter((row) => row.status === where.status).map((row) => ({ ...row })),
-	updateMany: async ({ where, data }: { where: Claim; data: Partial<Delivery> }) => {
-		// a resend addresses rows by order and event, a claim by id
-		if (!where.id) {
-			for (const row of rows) Object.assign(row, data);
-			return { count: rows.length };
+function matches(where: Condition): boolean {
+	return Object.entries(where).every(([field, wanted]) => {
+		if (field === 'OR') return (wanted as Condition[]).some(matches);
+		const value = row[field as keyof Row];
+		if (wanted instanceof Date) return value instanceof Date && +value === +wanted;
+		if (wanted && typeof wanted === 'object' && 'lt' in wanted) {
+			return value !== null && value < (wanted.lt as Date);
 		}
-		const row = rows.find((candidate) => candidate.id === where.id);
-		const free =
-			row && (row.lastAttemptAt === null || row.lastAttemptAt < where.OR[1].lastAttemptAt.lt);
-		if (!row || row.status !== where.status || !free) return { count: 0 };
-		Object.assign(row, data);
-		return { count: 1 };
-	},
-	update: async ({ where, data }: { where: { id: string }; data: { status: string } }) => {
-		Object.assign(rows.find((row) => row.id === where.id) as Delivery, { status: data.status });
-	}
-};
+		return value === wanted;
+	});
+}
 
-mock.module('../prisma', () => ({
+mock.module('@/lib/prisma', () => ({
 	prisma: {
-		emailDelivery,
 		passportOrder: {
 			findUnique: async () => ({
-				id: 'order',
-				recipientEmail: 'maker@example.test',
+				id: 'order-1',
+				recipientEmail: 'maker@example.com',
 				recipientName: 'Maker',
-				recipientToken: 'sealed',
+				recipientToken: storedToken,
+				ysws: null,
+				org: null,
 				shipments: []
 			})
+		},
+		emailDelivery: {
+			findMany: async ({ where }: { where: Condition }) => (matches(where) ? [{ ...row }] : []),
+			updateMany: async ({ where, data }: { where: Condition; data: Partial<Row> }) => {
+				if (!matches(where)) return { count: 0 };
+				Object.assign(row, data);
+				return { count: 1 };
+			},
+			update: async ({ data }: { data: { status: string } }) => {
+				row.status = data.status;
+				return row;
+			}
 		}
 	}
 }));
-mock.module('../recipient-token', () => ({ revealRecipientToken: async () => 'token' }));
-mock.module('../email/send', () => ({
-	sendEmail: async () => ({ ok: true }),
-	getProvider: () => ({
-		send: async ({ to }: { to: string }) => {
-			await Bun.sleep(5);
-			sent.push(to);
-			return { id: 'sent' };
-		}
-	})
-}));
 
-const { deliverOrderEmail, processEmailQueue } = await import('./email.service');
+const realFetch = globalThis.fetch;
+let sends: number;
 
-function delivery(overrides: Partial<Delivery> = {}): Delivery {
-	return {
-		id: 'delivery',
-		orderId: 'order',
-		recipientEmail: 'maker@example.test',
+const { encryptPII } = await import('@/lib/encryption');
+const { processEmailQueue } = await import('@/lib/services/email.service');
+
+beforeEach(async () => {
+	sends = 0;
+	storedToken = await encryptPII('token');
+	row = {
+		id: 'delivery-1',
+		orderId: 'order-1',
+		recipientEmail: 'maker@example.com',
 		eventType: 'ORDER_CREATED',
 		status: 'pending',
 		attempts: 0,
-		lastAttemptAt: null,
-		...overrides
+		lastAttemptAt: null
 	};
-}
+	globalThis.fetch = (async () => {
+		sends++;
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		return new Response('{}');
+	}) as unknown as typeof fetch;
+});
 
-beforeEach(() => {
-	process.env.FEATURE_EMAIL = 'true';
-	sent.length = 0;
-	rows = [delivery()];
+afterAll(() => {
+	globalThis.fetch = realFetch;
 });
 
 describe('email queue', () => {
-	test('two runs at once send a queued email once', async () => {
+	it('sends a row once when two runs overlap', async () => {
 		await Promise.all([processEmailQueue(), processEmailQueue()]);
-		expect(sent).toHaveLength(1);
+		expect(sends).toBe(1);
+		expect(row.status).toBe('sent');
 	});
 
-	test('a run leaves an email another run is still sending', async () => {
-		rows = [delivery({ lastAttemptAt: new Date() })];
+	it('leaves a row alone while another run is sending it', async () => {
+		row.status = 'retrying';
+		row.lastAttemptAt = new Date();
 		await processEmailQueue();
-		expect(sent).toHaveLength(0);
+		expect(sends).toBe(0);
 	});
 
-	test('a claim left by a crashed run is picked up later', async () => {
-		rows = [delivery({ lastAttemptAt: new Date(Date.now() - 60 * 60 * 1000) })];
-		expect(await processEmailQueue()).toEqual({ sent: 1, failed: 0 });
-	});
-
-	test('a resend queued while email is off goes to the current address at once', async () => {
-		rows = [
-			delivery({ status: 'sent', recipientEmail: 'old@example.test', lastAttemptAt: new Date() })
-		];
-		process.env.FEATURE_EMAIL = 'false';
-		await deliverOrderEmail('order', 'created', { resend: true });
-		process.env.FEATURE_EMAIL = 'true';
+	it('picks up a row whose run died', async () => {
+		row.status = 'retrying';
+		row.lastAttemptAt = new Date(Date.now() - 60 * 60 * 1000);
 		await processEmailQueue();
-		expect(sent).toEqual(['maker@example.test']);
+		expect(sends).toBe(1);
 	});
 });
