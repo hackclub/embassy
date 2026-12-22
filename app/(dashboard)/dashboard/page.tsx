@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import PageHeader from "@/components/console/page-header";
+import { needsAttentionStates } from "@/lib/constants";
 
 const STAGE_ORDER = [
   "AWAITING_RECIPIENT_DETAILS",
@@ -50,15 +51,8 @@ const STAGE_LABELS: Record<string, string> = {
   ERROR: "Error",
 };
 
-const NEEDS_ATTENTION_STATES = [
-  "AWAITING_RECIPIENT_DETAILS",
-  "RECIPIENT_DETAILS_RECEIVED",
-  "DRAFTING",
-  "ERROR",
-];
-
 function stageTone(state: string): StageRowTone {
-  if (NEEDS_ATTENTION_STATES.includes(state)) return "warning";
+  if (needsAttentionStates.includes(state)) return "warning";
   if (state === "DELIVERED") return "active";
   if (state === "ERROR" || state === "CANCELLED") return "error";
   if (state === "DRAFTING" || state === "DRAFT_READY") return "default";
@@ -151,7 +145,7 @@ export default async function DashboardPage({
     (o) => o.currentState === "DELIVERED",
   ).length;
   const needsAttention = orderList.filter((o) =>
-    NEEDS_ATTENTION_STATES.includes(o.currentState),
+    needsAttentionStates.includes(o.currentState),
   );
 
   const slackNames = await slackNamesFor(orderList.map((o) => o.user?.slackId));

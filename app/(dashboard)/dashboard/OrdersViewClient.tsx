@@ -13,6 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { dateLabel } from "@/lib/date-utils";
+import { orderStateOptions } from "@/lib/constants";
 
 type Row = {
   id: string;
@@ -24,27 +26,6 @@ type Row = {
   note: string | null;
   createdBy: string | null;
 };
-
-const STATE_OPTIONS = [
-  { value: "AWAITING_RECIPIENT_DETAILS", label: "Awaiting details" },
-  { value: "RECIPIENT_DETAILS_RECEIVED", label: "Details received" },
-  { value: "DRAFTING", label: "Drafting" },
-  { value: "DRAFT_READY", label: "Draft ready" },
-  { value: "SENT_TO_HQ", label: "Sent to HQ" },
-  { value: "RECEIVED_FROM_HQ", label: "Received from HQ" },
-  { value: "SHIPPING", label: "Shipping" },
-  { value: "DELIVERED", label: "Delivered" },
-  { value: "CANCELLED", label: "Cancelled" },
-  { value: "ERROR", label: "Error" },
-];
-
-function dateLabel(d: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(d));
-}
 
 export default function OrdersViewClient({
   rows,
@@ -112,7 +93,7 @@ export default function OrdersViewClient({
               key: "status",
               label: "State",
               type: "select",
-              options: STATE_OPTIONS,
+              options: orderStateOptions,
             },
           ]}
           values={{ search, status: stateFilter }}

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { mapOrderStateToVariant, type StatusVariant } from "@/app/components/status-variant";
+import { mapOrderStateToVariant, type StatusVariant } from "@/components/console/status-variant";
 import type { ShopOrderStatus } from "@/generated/prisma/enums";
 import { formatCents } from "@/lib/budget";
 import { prisma } from "@/lib/prisma";

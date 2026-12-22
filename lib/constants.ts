@@ -164,3 +164,23 @@ export const MAX_REVIEWABLE_HOURS = 2_000;
 export const MAX_PENDING_SUBMISSIONS_PER_USER = 5;
 export const MAX_PROJECT_MEMBERS = 5;
 export const MAX_COLLABORATORS_PER_PROJECT = MAX_PROJECT_MEMBERS - 1;
+
+export const orderStateOptions = [
+  { value: "AWAITING_RECIPIENT_DETAILS", label: "Awaiting details" },
+  { value: "RECIPIENT_DETAILS_RECEIVED", label: "Details received" },
+  { value: "DRAFTING", label: "Drafting" },
+  { value: "DRAFT_READY", label: "Draft ready" },
+  { value: "SENT_TO_HQ", label: "Sent to HQ" },
+  { value: "RECEIVED_FROM_HQ", label: "Received from HQ" },
+  { value: "SHIPPING", label: "Shipping" },
+  { value: "DELIVERED", label: "Delivered" },
+  { value: "CANCELLED", label: "Cancelled" },
+  { value: "ERROR", label: "Error" },
+];
+
+export const needsAttentionStates = [
+  "AWAITING_RECIPIENT_DETAILS",
+  "RECIPIENT_DETAILS_RECEIVED",
+  "DRAFTING",
+  "ERROR",
+];

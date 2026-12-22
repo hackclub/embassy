@@ -26,24 +26,7 @@ import {
   TruckIcon,
 } from "lucide-react";
 import ShipmentForm from "./ShipmentForm";
-
-function dateLabel(d: Date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(d);
-}
-
-function datetimeLabel(d: Date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
-}
+import { dateLabel, datetimeLabel } from "@/lib/date-utils";
 
 const TIMELINE_STEPS = [
   { state: "AWAITING_RECIPIENT_DETAILS", label: "Order created", description: "Your passport order has been created. We're waiting for your details." },

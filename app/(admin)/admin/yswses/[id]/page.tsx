@@ -20,14 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { PlusIcon } from "lucide-react";
-
-function dateLabel(d: Date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(d);
-}
+import { dateLabel } from "@/lib/date-utils";
 
 function DescriptionList({
   items,

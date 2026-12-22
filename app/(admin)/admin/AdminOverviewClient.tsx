@@ -9,6 +9,8 @@ import FilterBar from "@/components/console/filter-bar";
 import PageHeader from "@/components/console/page-header";
 import StatusBadge from "@/components/console/status-badge";
 import { mapOrderStateToVariant } from "@/components/console/status-variant";
+import { dateLabel } from "@/lib/date-utils";
+import { orderStateOptions } from "@/lib/constants";
 
 type OrderRow = {
   id: string;
@@ -18,27 +20,6 @@ type OrderRow = {
   currentState: string;
   createdAt: string;
 };
-
-const STATE_OPTIONS = [
-  { value: "AWAITING_RECIPIENT_DETAILS", label: "Awaiting details" },
-  { value: "RECIPIENT_DETAILS_RECEIVED", label: "Details received" },
-  { value: "DRAFTING", label: "Drafting" },
-  { value: "DRAFT_READY", label: "Draft ready" },
-  { value: "SENT_TO_HQ", label: "Sent to HQ" },
-  { value: "RECEIVED_FROM_HQ", label: "Received from HQ" },
-  { value: "SHIPPING", label: "Shipping" },
-  { value: "DELIVERED", label: "Delivered" },
-  { value: "CANCELLED", label: "Cancelled" },
-  { value: "ERROR", label: "Error" },
-];
-
-function dateLabel(d: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(d));
-}
 
 export default function AdminOverviewClient({
   stats,
@@ -139,7 +120,7 @@ export default function AdminOverviewClient({
                       key: "status",
                       label: "State",
                       type: "select",
-                      options: STATE_OPTIONS,
+                      options: orderStateOptions,
                     },
                   ]}
                   values={{ search, status: stateFilter }}

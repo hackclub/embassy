@@ -4,10 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Section from "../../components/Section";
 import StatusBadge from "../../components/StatusBadge";
-import { mapOrderStateToVariant } from "../../components/status-variant";
+import { mapOrderStateToVariant } from "@/components/console/status-variant";
 import { findOrderIdByRecipientToken } from "@/lib/recipient-token";
 import { maskEmail } from "@/lib/pii";
 import Link from "next/link";
+import { dateLabel, datetimeLabel } from "@/lib/date-utils";
 
 export const metadata: Metadata = {
   title: "Track your passport",
@@ -16,24 +17,6 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
-
-function dateLabel(d: Date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(d);
-}
-
-function datetimeLabel(d: Date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
-}
 
 const TIMELINE_STEPS = [
   { state: "AWAITING_RECIPIENT_DETAILS", label: "Order created", description: "Your passport order has been created. We're waiting for your details." },

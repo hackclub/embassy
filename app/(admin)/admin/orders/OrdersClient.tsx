@@ -14,6 +14,7 @@ import {
 import MetricTile from "@/components/console/MetricTile";
 import { Button } from "@/components/ui/button";
 import BreakdownCard from "@/components/console/BreakdownCard";
+import { orderStateOptions, needsAttentionStates } from "@/lib/constants";
 
 type OrderRow = {
   id: string;
@@ -25,19 +26,6 @@ type OrderRow = {
   status: string;
   createdAt: string;
 };
-
-const STATE_OPTIONS = [
-  { value: "AWAITING_RECIPIENT_DETAILS", label: "Awaiting details" },
-  { value: "RECIPIENT_DETAILS_RECEIVED", label: "Details received" },
-  { value: "DRAFTING", label: "Drafting" },
-  { value: "DRAFT_READY", label: "Draft ready" },
-  { value: "SENT_TO_HQ", label: "Sent to HQ" },
-  { value: "RECEIVED_FROM_HQ", label: "Received from HQ" },
-  { value: "SHIPPING", label: "Shipping" },
-  { value: "DELIVERED", label: "Delivered" },
-  { value: "CANCELLED", label: "Cancelled" },
-  { value: "ERROR", label: "Error" },
-];
 
 const dateFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -142,7 +130,7 @@ export default function AdminOrdersClient({
       const matchesFulfillment = !fulfillmentFilter || o.status === fulfillmentFilter;
       const matchesNeedsAttention =
         !needsAttentionFilter ||
-        NEEDS_ATTENTION_STATES.includes(o.currentState);
+        needsAttentionStates.includes(o.currentState);
       return (
         matchesSearch &&
         matchesStatus &&
@@ -185,12 +173,12 @@ export default function AdminOrdersClient({
       counts.set(o.currentState, (counts.get(o.currentState) ?? 0) + 1);
       if (new Date(o.createdAt).getTime() >= weekAgo) thisWeek += 1;
     }
-    const items = STATE_OPTIONS.map((s) => ({
+    const items = orderStateOptions.map((s) => ({
       key: s.value,
       label: s.label,
       count: counts.get(s.value) ?? 0,
     })).filter((s) => s.count > 0);
-    const needsAttention = NEEDS_ATTENTION_STATES.reduce((n, s) => n + (counts.get(s) ?? 0), 0);
+    const needsAttention = needsAttentionStates.reduce((n, s) => n + (counts.get(s) ?? 0), 0);
     return {
       thisWeek,
       items,
@@ -202,7 +190,7 @@ export default function AdminOrdersClient({
 
   const stateSelectOptions = [
     { value: "needs-attention", label: "Needs attention" },
-    ...STATE_OPTIONS,
+    ...orderStateOptions,
   ];
 
   return (
@@ -307,9 +295,3 @@ export default function AdminOrdersClient({
   );
 }
 
-const NEEDS_ATTENTION_STATES = [
-  "AWAITING_RECIPIENT_DETAILS",
-  "RECIPIENT_DETAILS_RECEIVED",
-  "DRAFTING",
-  "ERROR",
-];

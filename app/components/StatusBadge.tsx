@@ -1,6 +1,6 @@
 "use client";
 
-import type { StatusVariant } from "./status-variant";
+import type { StatusVariant } from "@/components/console/status-variant";
 
 const SHAPE =
   "inline-block px-2.5 py-1 text-xs font-bold uppercase tracking-[0.03em] whitespace-nowrap";
