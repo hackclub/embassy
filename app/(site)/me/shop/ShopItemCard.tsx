@@ -8,7 +8,6 @@ import {
   slickFocusClass,
   slickPanelClass,
   slickSolidClass,
-  tagPlainClass,
 } from "../cardFinish";
 
 export interface ShopItem {
@@ -105,12 +104,10 @@ export default function ShopItemCard({
   item,
   balance,
   selfHosted = false,
-  savingGoal = false,
 }: {
   item: ShopItem;
   balance: number;
   selfHosted?: boolean;
-  savingGoal?: boolean;
 }) {
   const blocker = buyBlocker({ item, balance });
   const blocked = blocker.visible !== null || blocker.spoken !== null;
@@ -119,7 +116,7 @@ export default function ShopItemCard({
     <Link
       href={`/me/shop/${item.slug}`}
       className={`${slickPanelClass} ${slickFocusClass} group flex h-full w-full min-w-0 cursor-pointer select-none flex-col overflow-hidden text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
-      aria-label={`${cardLabel({ item, blocker })}${savingGoal ? " Help save it." : ""}`}
+      aria-label={cardLabel({ item, blocker })}
     >
       <span className={`${bandClass} aspect-[460/215] border-b border-black/10 dark:border-white/10`}>
         {item.imageUrl ? (
@@ -138,11 +135,6 @@ export default function ShopItemCard({
         {item.isPinned && (
           <span className={`absolute top-2 left-2 rounded-lg px-2 py-0.5 text-xs font-medium ${slickSolidClass}`}>
             Pinned
-          </span>
-        )}
-        {savingGoal && (
-          <span className={`absolute top-2 right-2 rounded-lg px-2 py-0.5 text-xs font-medium ${tagPlainClass}`}>
-            Help save it
           </span>
         )}
       </span>

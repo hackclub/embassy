@@ -1,7 +1,6 @@
 import { StampIcon } from "lucide-react";
 import Link from "next/link";
 import { getCurrentUserWithRole } from "@/lib/org";
-import { getShopGoalItemId } from "@/lib/services/communityGoal.service";
 import OrderList from "./OrderList";
 import OrdersDialog from "./OrdersDialog";
 import ShopBrowser from "./ShopBrowser";
@@ -34,10 +33,9 @@ export default async function ShopPage({
   const { hackatime, category, hca, address: addressParam, orders: ordersParam } = await searchParams;
   const banner = hackatimeLinkBanner(hackatime);
 
-  const [viewer, tipTotal, goalItemId] = await Promise.all([
+  const [viewer, tipTotal] = await Promise.all([
     loadShopViewer(user.id),
     loadOwnTipTotal(user.id),
-    getShopGoalItemId(),
   ]);
   const { entries, balance, address, makerRegion, termsAccepted } = viewer;
   const activeSlug = entries.some((entry) => entry.category === category)
@@ -126,7 +124,6 @@ export default async function ShopPage({
         <ShopBrowser
           entries={entries}
           balance={balance}
-          goalItemId={goalItemId}
         />
       )}
 

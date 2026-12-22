@@ -53,11 +53,9 @@ function FilterGroup({
 export default function ShopBrowser({
   entries,
   balance,
-  goalItemId,
 }: {
   entries: ShopEntry[];
   balance: number;
-  goalItemId: string | null;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -142,7 +140,6 @@ export default function ShopBrowser({
               key={entry.id}
               item={entry}
               balance={balance}
-              savingGoal={entry.id === goalItemId}
               selfHosted={entry.selfHosted}
             />
           ))}

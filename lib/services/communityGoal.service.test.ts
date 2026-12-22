@@ -144,11 +144,6 @@ describe('community goal totals', () => {
 		expect(await stateAt('2026-12-26')).toBe('running');
 		expect(await stateAt('2026-12-27')).toBe('missed');
 	});
-
-	test('only offers the shop tag while the goal is open', async () => {
-		expect(await service.getShopGoalItemId(now)).toBe('item-1');
-		expect(await service.getShopGoalItemId(new Date('2026-12-27T01:00:00Z'))).toBeNull();
-	});
 });
 
 describe('admin goal list', () => {
