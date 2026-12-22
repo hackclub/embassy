@@ -15,11 +15,13 @@ export { processEmailQueue } from "./emailQueue";
 
 export type OrderEmailKind = "created" | "details" | "shipped" | "delivered";
 
+export type OrderEmailOutcome = "sent" | "queued" | "failed" | "skipped";
+
 export async function deliverOrderEmail(
   orderId: string,
   kind: OrderEmailKind,
   { resend = false }: { resend?: boolean } = {}
-): Promise<void> {
+): Promise<OrderEmailOutcome> {
   try {
     const order = await prisma.passportOrder.findUnique({
       where: { id: orderId },
@@ -31,7 +33,7 @@ export async function deliverOrderEmail(
     });
     const shipment = order?.shipments[0];
     const rawToken = await revealRecipientToken(order?.recipientToken);
-    if (!order || !order.recipientEmail || !rawToken) return;
+    if (!order || !order.recipientEmail || !rawToken) return "skipped";
     const eventType: EventType =
       kind === "created"
         ? "ORDER_CREATED"
@@ -46,7 +48,7 @@ export async function deliverOrderEmail(
         where: { orderId: order.id, eventType },
         select: { id: true },
       });
-      if (already) return;
+      if (already) return "skipped";
     }
 
     if (!emailFeatureEnabled()) {
@@ -62,7 +64,7 @@ export async function deliverOrderEmail(
             errorMessage: null,
           },
         });
-        if (requeued.count > 0) return;
+        if (requeued.count > 0) return "queued";
       }
       await createEmailDelivery({
         orderId: order.id,
@@ -70,7 +72,7 @@ export async function deliverOrderEmail(
         eventType,
         status: "pending",
       });
-      return;
+      return "queued";
     }
 
     const yswsName = order.ysws?.name ?? order.org?.name ?? "Hack Club";
@@ -106,9 +108,9 @@ export async function deliverOrderEmail(
                 })
               : null;
 
-    if (!tpl) return;
+    if (!tpl) return "skipped";
 
-    await sendEmail({
+    const result = await sendEmail({
       orderId: order.id,
       recipientEmail: order.recipientEmail,
       eventType,
@@ -117,10 +119,12 @@ export async function deliverOrderEmail(
       text: tpl.text,
       resend,
     });
+    return result.ok ? "sent" : "failed";
   } catch (e) {
     captureEmailError(e instanceof Error ? e : new Error(String(e)), {
       orderId,
       emailType: kind,
     });
+    return "failed";
   }
 }

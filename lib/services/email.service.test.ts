@@ -104,6 +104,16 @@ describe("passport order email", () => {
     expect(rows[0]).toMatchObject({ status: "pending", recipientEmail: "corrected@example.com" });
   });
 
+  it("reports whether the email went out", async () => {
+    expect(await deliverOrderEmail("order-1", "created")).toBe("sent");
+    providerStatus = 500;
+    expect(await deliverOrderEmail("order-1", "created", { resend: true })).toBe("failed");
+    process.env.FEATURE_EMAIL = "false";
+    expect(await deliverOrderEmail("order-1", "created", { resend: true })).toBe("queued");
+    storedEmail = "";
+    expect(await deliverOrderEmail("order-1", "created", { resend: true })).toBe("skipped");
+  });
+
   it("leaves a failed resend in the queue", async () => {
     await deliverOrderEmail("order-1", "created");
     providerStatus = 500;
