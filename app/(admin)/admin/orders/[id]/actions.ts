@@ -57,7 +57,7 @@ export async function updateOrderDetailsAction(
   if (denied) return denied;
 
   const parsed = editOrderSchema.safeParse({
-    recipientName: formData.get("recipientName"),
+    recipientName: formData.get("recipientName") ?? undefined,
     recipientEmail: formData.get("recipientEmail"),
     note: formData.get("note") || undefined,
   });
