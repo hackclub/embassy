@@ -328,10 +328,13 @@ export async function submitRecipientReviewAction(
     return { error: "Please complete all required steps first" };
   }
 
-  await prisma.passportOrder.update({
-    where: { id: order.id },
+  const confirmed = await prisma.passportOrder.updateMany({
+    where: { id: order.id, currentState: "AWAITING_RECIPIENT_DETAILS" },
     data: { currentState: "RECIPIENT_DETAILS_RECEIVED", status: "CONFIRMED" },
   });
+  if (confirmed.count === 0) {
+    return { error: "This order is no longer awaiting recipient details" };
+  }
 
   await prisma.orderEvent.create({
     data: {

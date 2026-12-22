@@ -20,7 +20,13 @@ mock.module('@/lib/prisma', () => ({
 				recipientEmail: 'maker@example.test',
 				recipientName: 'Maker'
 			}),
-			update: write('order')
+			update: write('order'),
+			updateMany: async ({ where }: { where: { currentState: string } }) => {
+				if (where.currentState !== state) return { count: 0 };
+				state = 'RECIPIENT_DETAILS_RECEIVED';
+				writes.push('order');
+				return { count: 1 };
+			}
 		},
 		passportRecipient: { upsert: write('recipient'), findUnique: async () => saved },
 		orderEvent: { create: write('event') }
@@ -121,6 +127,21 @@ describe('recipient link', () => {
 		await expect(actions.submitRecipientReviewAction(undefined, form())).rejects.toThrow(
 			`redirect /track/${token}`
 		);
+		expect(writes).toEqual(['order', 'event', 'email']);
+	});
+
+	test('a double click records one event and sends one email', async () => {
+		saved = {
+			name: 'Maker',
+			email: 'maker@example.test',
+			addressLine1: 'sealed',
+			city: 'sealed',
+			country: 'sealed'
+		};
+		await Promise.allSettled([
+			actions.submitRecipientReviewAction(undefined, form()),
+			actions.submitRecipientReviewAction(undefined, form())
+		]);
 		expect(writes).toEqual(['order', 'event', 'email']);
 	});
 });
