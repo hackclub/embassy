@@ -4,7 +4,7 @@ import { hidesOffensiveWord } from '../wordCheck';
 
 // the only host an emoji picture is ever fetched from
 const emojiHost = 'emoji.slack-edge.com';
-export const emojiNamePattern = /^[a-z0-9_+-]{1,100}$/;
+export const emojiNamePattern = /^[a-z0-9_+'-]{1,100}$/;
 const resultLimit = 30;
 const popularNames = [
   'yay',
@@ -32,7 +32,7 @@ export function emojiSource(name: string, list: Record<string, string>): string 
     if (!emojiNamePattern.test(current) || hidesOffensiveWord(current)) return null;
     const value = Object.hasOwn(list, current) ? list[current]! : '';
     if (value.startsWith('alias:')) {
-      current = value.slice('alias:'.length);
+      current = value.slice('alias:'.length).toLowerCase();
       continue;
     }
     const url = URL.canParse(value) ? new URL(value) : null;
@@ -69,14 +69,22 @@ export async function visibleEmoji(names: string[]): Promise<Map<string, string>
   );
 }
 
+// people leave the apostrophe out, and phones type a curly one
+const withoutApostrophes = (text: string) => text.replace(/['\u2018\u2019]/g, '');
+
 export async function searchEmoji(query: string): Promise<string[]> {
   const list = await slackCustomEmoji();
   if (!list) return [];
-  const wanted = query.trim().toLowerCase().replace(/^:|:$/g, '').slice(0, 100);
-  const rank = (name: string) => (name === wanted ? 0 : name.startsWith(wanted) ? 1 : 2);
+  const wanted = withoutApostrophes(
+    query.trim().toLowerCase().replace(/^:|:$/g, '').slice(0, 100)
+  );
+  const rank = (name: string) => {
+    const plain = withoutApostrophes(name);
+    return plain === wanted ? 0 : plain.startsWith(wanted) ? 1 : 2;
+  };
   const candidates = wanted
     ? Object.keys(list)
-        .filter((name) => name.includes(wanted))
+        .filter((name) => withoutApostrophes(name).includes(wanted))
         .sort((a, b) => rank(a) - rank(b) || a.length - b.length || a.localeCompare(b))
     : popularNames;
   const sourceOf = await allowedSources(list);
