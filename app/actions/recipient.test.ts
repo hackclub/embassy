@@ -114,10 +114,10 @@ describe('recipient link', () => {
 	});
 
 	test('the order is only confirmed once the address is saved', async () => {
-		saved = { name: 'Maker', email: 'maker@example.test' };
+		saved = { name: 'Maker', email: 'maker@example.test', city: 'sealed', country: 'sealed' };
 		expect((await actions.submitRecipientReviewAction(undefined, form()))?.error).toBeDefined();
 		expect(writes).toEqual([]);
-		saved = { ...saved, addressLine1: 'sealed', city: 'sealed', country: 'sealed' };
+		saved = { ...saved, addressLine1: 'sealed' };
 		await expect(actions.submitRecipientReviewAction(undefined, form())).rejects.toThrow(
 			`redirect /track/${token}`
 		);
