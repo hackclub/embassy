@@ -1,5 +1,6 @@
 import type { SlackMessage } from '@/lib/slack';
 
+// new posts have no button, this keeps the ones from the first day working
 export const cheerAction = 'shoutout_cheer';
 
 export function withCheerButton(
