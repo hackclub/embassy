@@ -4,17 +4,24 @@ process.env.PII_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
 process.env.FEATURE_EMAIL = "true";
 process.env.EMAIL_PROVIDER = "mailpit";
 
-type Row = { id: string; orderId: string; eventType: string; status: string };
+type Row = {
+  id: string;
+  orderId: string;
+  eventType: string;
+  status: string;
+  recipientEmail: string;
+};
 
 let rows: Row[];
 let storedToken: string;
+let storedEmail: string;
 
 mock.module("@/lib/prisma", () => ({
   prisma: {
     passportOrder: {
       findUnique: async () => ({
         id: "order-1",
-        recipientEmail: "maker@example.com",
+        recipientEmail: storedEmail,
         recipientName: "Maker",
         recipientToken: storedToken,
         ysws: null,
@@ -26,6 +33,13 @@ mock.module("@/lib/prisma", () => ({
       findFirst: async ({ where }: { where: Partial<Row> }) =>
         rows.find((row) => row.orderId === where.orderId && row.eventType === where.eventType) ??
         null,
+      updateMany: async ({ where, data }: { where: Partial<Row>; data: Partial<Row> }) => {
+        const found = rows.filter(
+          (row) => row.orderId === where.orderId && row.eventType === where.eventType,
+        );
+        found.forEach((row) => Object.assign(row, data));
+        return { count: found.length };
+      },
       create: async ({ data }: { data: Omit<Row, "id"> }) => upsertRow(data, false),
       upsert: async ({ create }: { create: Omit<Row, "id"> }) => upsertRow(create, true),
     },
@@ -54,6 +68,8 @@ beforeEach(async () => {
   rows = [];
   sentBodies = [];
   providerStatus = 200;
+  process.env.FEATURE_EMAIL = "true";
+  storedEmail = "maker@example.com";
   storedToken = await encryptPII("old-token");
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
     sentBodies.push(String(init?.body));
@@ -78,6 +94,14 @@ describe("passport order email", () => {
     await deliverOrderEmail("order-1", "created", { resend: true });
     expect(sentBodies).toHaveLength(2);
     expect(sentBodies[1]).toContain("/track/new-token");
+  });
+
+  it("queues a resend for the address on the order now", async () => {
+    await deliverOrderEmail("order-1", "created");
+    process.env.FEATURE_EMAIL = "false";
+    storedEmail = "corrected@example.com";
+    await deliverOrderEmail("order-1", "created", { resend: true });
+    expect(rows[0]).toMatchObject({ status: "pending", recipientEmail: "corrected@example.com" });
   });
 
   it("leaves a failed resend in the queue", async () => {

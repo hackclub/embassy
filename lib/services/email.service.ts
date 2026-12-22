@@ -262,11 +262,11 @@ export async function deliverOrderEmail(
         const requeued = await prisma.emailDelivery.updateMany({
           where: { orderId: order.id, eventType },
           data: {
-            status: "pending",
             recipientEmail: order.recipientEmail,
+            status: "pending",
             attempts: 0,
-            lastAttemptAt: null,
             sentAt: null,
+            lastAttemptAt: null,
             errorMessage: null,
           },
         });
