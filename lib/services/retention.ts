@@ -14,7 +14,10 @@ export const SCRUB_STATES: OrderTransition[] = [
 
 function monthsAgo(months: number): Date {
   const d = new Date();
-  d.setMonth(d.getMonth() - months);
+  const day = d.getUTCDate();
+  d.setUTCMonth(d.getUTCMonth() - months);
+  // 31 may less three months lands in march, which would purge rows still inside the window
+  if (d.getUTCDate() !== day) d.setUTCDate(0);
   return d;
 }
 
