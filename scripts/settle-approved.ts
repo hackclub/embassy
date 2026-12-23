@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import { prisma } from "../lib/prisma";
+import { imagePublicBase } from "../lib/r2-public-url";
 import {
   SettleApprovedError,
   settleApproved,
@@ -11,6 +12,13 @@ const submissionId = process.argv[2];
 const validZine = process.argv.includes("--valid-zine");
 if (!submissionId) {
   console.error("usage: bun run settle:approved <submissionId> [--valid-zine]");
+  process.exit(1);
+}
+// without it no zine can be recognised, and the ship would be paid without the bonus for good
+if (validZine && !imagePublicBase()) {
+  console.error(
+    "Refusing: --valid-zine needs R2_PUBLIC_URL or AUTH_URL, and both are blank. Nothing was paid.",
+  );
   process.exit(1);
 }
 
