@@ -6,7 +6,7 @@ test("--valid-zine refuses to run without an image address", () => {
       ...process.env,
       R2_PUBLIC_URL: "",
       AUTH_URL: "",
-      DATABASE_URL: "postgresql://nobody@127.0.0.1:1/none",
+      DATABASE_URL: "postgresql://placeholder:5432/placeholder",
     },
   });
   expect(run.exitCode).toBe(1);
