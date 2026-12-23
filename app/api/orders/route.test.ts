@@ -95,7 +95,11 @@ describe('reading passport orders', () => {
 
 	test('a key only ever sees the orders of its own program', async () => {
 		role = 'SUPERADMIN';
-		for (const headers of [{ authorization: `Bearer ${mineKey}` }, { 'x-api-key': mineKey }]) {
+		const keyHeaders: Record<string, string>[] = [
+			{ authorization: `Bearer ${mineKey}` },
+			{ 'x-api-key': mineKey }
+		];
+		for (const headers of keyHeaders) {
 			expect((await read(headers, '?yswsId=other&orgId=otherOrg')).ids).toEqual(['mineOrder']);
 		}
 		signedIn = false;

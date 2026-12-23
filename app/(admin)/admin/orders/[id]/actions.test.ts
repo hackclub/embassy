@@ -128,7 +128,7 @@ describe('admin order actions', () => {
 		for (const [state, error] of [
 			['CANCELLED', 'This order was cancelled.'],
 			['ERROR', 'This order has an error.']
-		]) {
+		] as const) {
 			order.currentState = state;
 			expect(await createShipmentAction(undefined, shipment)).toEqual({ error });
 		}
