@@ -181,6 +181,7 @@ mock.module("next/cache", () => ({
   unstable_noStore: () => {},
 }));
 
+process.env.R2_PUBLIC_URL = "https://cdn.example.test";
 process.env.FEATURE_ARI = "true";
 process.env.ARI_PROGRAM_ID = "fixture-program";
 process.env.ARI_SIGNING_SECRET = "fixture-signing";
@@ -278,6 +279,9 @@ function reset(): void {
   projects.clear();
   projects.set("p1", {
     id: "p1",
+    userId: maker.id,
+    members: [{ userId: maker.id }],
+    zineUrl: `https://cdn.example.test/zines/${maker.id}/${"0".repeat(32)}.webp`,
     permanentlyRejectedAt: null,
     permanentlyRejectedReason: null,
   });

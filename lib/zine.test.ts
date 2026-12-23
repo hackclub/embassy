@@ -6,8 +6,11 @@ const base = "https://cdn.example.test";
 const fileName = "0123456789abcdef0123456789abcdef.webp";
 const uploaded = `${base}/zines/owner1/${fileName}`;
 
-function transactionWith(project: { zineUrl: string | null; userId: string } | null) {
-  return { project: { findUnique: async () => project } } as unknown as Prisma.TransactionClient;
+function transactionWith(
+  project: { zineUrl: string | null; userId: string; members?: { userId: string }[] } | null,
+) {
+  const found = project && { members: [], ...project };
+  return { project: { findUnique: async () => found } } as unknown as Prisma.TransactionClient;
 }
 
 describe("isUploadedZineUrl", () => {
@@ -31,12 +34,19 @@ describe("isUploadedZineUrl", () => {
 });
 
 describe("projectHasZine", () => {
-  test("is true only for the owner's own uploaded zine", async () => {
-    expect(await projectHasZine(transactionWith({ zineUrl: uploaded, userId: "owner1" }), "p1", base)).toBe(true);
-    expect(await projectHasZine(transactionWith({ zineUrl: uploaded, userId: "owner2" }), "p1", base)).toBe(false);
-    expect(await projectHasZine(transactionWith({ zineUrl: "https://example.test/z.pdf", userId: "owner1" }), "p1", base)).toBe(false);
-    expect(await projectHasZine(transactionWith({ zineUrl: null, userId: "owner1" }), "p1", base)).toBe(false);
-    expect(await projectHasZine(transactionWith(null), "p1", base)).toBe(false);
-    expect(await projectHasZine(transactionWith({ zineUrl: uploaded, userId: "owner1" }), null, base)).toBe(false);
+  const has = (project: Parameters<typeof transactionWith>[0], projectId: string | null = "p1") =>
+    projectHasZine(transactionWith(project), projectId, base);
+
+  test("counts uploads by the owner or a current member, nobody else", async () => {
+    expect(await has({ zineUrl: uploaded, userId: "owner1" })).toBe(true);
+    expect(await has({ zineUrl: uploaded, userId: "owner2", members: [{ userId: "owner1" }] })).toBe(true);
+    expect(await has({ zineUrl: uploaded, userId: "owner2", members: [{ userId: "mate" }] })).toBe(false);
+  });
+
+  test("is false without our own upload or a project", async () => {
+    expect(await has({ zineUrl: "https://example.test/z.pdf", userId: "owner1" })).toBe(false);
+    expect(await has({ zineUrl: null, userId: "owner1" })).toBe(false);
+    expect(await has(null)).toBe(false);
+    expect(await has({ zineUrl: uploaded, userId: "owner1" }, null)).toBe(false);
   });
 });

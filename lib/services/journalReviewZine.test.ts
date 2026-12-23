@@ -5,6 +5,16 @@ type Row = Record<string, unknown>;
 let submission: Row;
 let credits: Array<{ amount: number; submissionId: string }>;
 let bonusEnabled: boolean;
+let zineUploader: string | null;
+let teammate: Row | null;
+
+const base = "https://cdn.example.test";
+process.env.R2_PUBLIC_URL = base;
+const zineProject = () => ({
+  zineUrl: zineUploader && `${base}/zines/${zineUploader}/${"0".repeat(32)}.webp`,
+  userId: "maker",
+  members: [{ userId: "maker" }, { userId: "mate" }],
+});
 
 const appSetting = {
   findUnique: async () => ({ zineBonusEnabled: bonusEnabled }),
@@ -22,20 +32,22 @@ const db = {
       journalHours: 10,
       projectId: "p1",
       project: { title: "Lamp", flaggedAt: null },
-      teammates: [],
+      teammates: teammate ? [{ id: "s2", userId: "mate" }] : [],
     }),
   },
   $transaction: async (run: (tx: unknown) => Promise<unknown>) =>
     run({
       appSetting,
+      project: { findUnique: async () => zineProject() },
       submission: {
-        findUnique: async () => ({
-          ...submission,
-          userId: "maker",
+        findUnique: async ({ where }: { where: { id: string } }) => ({
+          ...(where.id === "s2" ? teammate : submission),
+          userId: where.id === "s2" ? "mate" : "maker",
+          projectId: "p1",
           title: "Lamp",
         }),
-        update: async ({ data }: { data: Row }) =>
-          Object.assign(submission, data),
+        update: async ({ where, data }: { where: { id: string }; data: Row }) =>
+          Object.assign(where.id === "s2" ? teammate! : submission, data),
       },
     }),
 };
@@ -76,6 +88,8 @@ beforeEach(() => {
   submission = { status: "SUBMITTED", creditsAwarded: null, zineBonus: false };
   credits = [];
   bonusEnabled = true;
+  zineUploader = "maker";
+  teammate = null;
 });
 
 describe("journal review zine bonus", () => {
@@ -103,6 +117,33 @@ describe("journal review zine bonus", () => {
     expect(result.ok).toBe(true);
     expect(submission.creditsAwarded).toBe(40);
     expect(submission.zineBonus).toBe(false);
+  });
+
+  for (const [name, uploader, amount] of [
+    ["no zine", null, 40],
+    ["a teammate's upload", "mate", 44],
+    ["a former member's upload", "former", 40],
+    ["a stranger's upload", "stranger", 40],
+  ] as const) {
+    test(`a tick with ${name} pays ${amount}`, async () => {
+      zineUploader = uploader;
+      await decideJournalReview("admin", "s1", { ...approval, validZine: true });
+      expect(credits).toEqual([{ amount, submissionId: "s1" }]);
+      expect(submission.zineBonus).toBe(amount === 44);
+    });
+  }
+
+  test("pays each member of a team once, on their own hours", async () => {
+    teammate = { status: "SUBMITTED", creditsAwarded: null, zineBonus: false };
+    await decideJournalReview("admin", "s1", {
+      ...approval,
+      validZine: true,
+      teammateHours: { s2: "2" },
+    });
+    expect(credits).toEqual([
+      { amount: 44, submissionId: "s1" },
+      { amount: 22, submissionId: "s2" },
+    ]);
   });
 
   test("a second decision pays nothing and leaves the snapshot alone", async () => {

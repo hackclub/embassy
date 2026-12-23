@@ -209,6 +209,9 @@ mock.module("@/lib/rate-limit", () => ({
 mock.module("@/lib/unified", () => ({
   pushFinalSubmission: async (id: string) => { pushes.push(id); },
 }));
+// these rows carry no project; the upload rule itself is covered by the money tests
+const realZine = await import("@/lib/zine");
+mock.module("@/lib/zine", () => ({ ...realZine, projectHasZine: async () => true }));
 mock.module("next/cache", () => ({
   revalidatePath: () => {},
   revalidateTag: () => {},

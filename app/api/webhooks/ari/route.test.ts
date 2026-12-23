@@ -228,7 +228,7 @@ describe("the zine bonus on approval", () => {
 
   it("pays the zine rate only when the reviewer ticked valid_zine and payouts are on", () => {
     expect(branch).toContain(
-      "reviewMarksValidZine(event.review.fields) && (await getZineBonusEnabled(tx))",
+      "zineBonusFor( tx, reviewMarksValidZine(event.review.fields), submission.projectId, )",
     );
     expect(branch).toContain(
       "creditsForHours(creditedHours, { hasZine: zineBonus })",
@@ -243,7 +243,7 @@ describe("the zine bonus on approval", () => {
 
   it("keeps the settle script on the same rule", () => {
     expect(settleSource).toContain(
-      "const zineBonus = validZine && (await getZineBonusEnabled(tx));",
+      "const zineBonus = await zineBonusFor(tx, validZine, submission.projectId);",
     );
     expect(settleSource).toContain(
       "creditsForHours(creditedHours, { hasZine: zineBonus })",

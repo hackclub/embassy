@@ -5,7 +5,7 @@ import { capToReshipHours } from '@/lib/reship';
 import { mostPayableHours } from '@/lib/hoursHold';
 import { awardHourLimit, recordHoursHold } from '@/lib/reshipCap';
 import { publishShipLinks } from '@/lib/shipLinks';
-import { getZineBonusEnabled } from '@/lib/appSettings';
+import { zineBonusFor } from '@/lib/zineBonus';
 import {
 	acceptedReason,
 	formatHours,
@@ -82,7 +82,6 @@ async function approve(
 			await lockTeam(tx, rows);
 			const paid: PaidRow[] = [];
 			let leadHeld: string | null = null;
-			const hasZine = decision.validZine && (await getZineBonusEnabled(tx));
 			for (const { id } of [rows.lead, ...rows.teammates]) {
 				const isLead = id === rows.lead.id;
 				const row = await tx.submission.findUnique({ where: { id } });
@@ -122,6 +121,7 @@ async function approve(
 				}
 
 				const approvedHours = capToReshipHours(reviewedHours, hourLimit);
+				const hasZine = await zineBonusFor(tx, decision.validZine, row.projectId);
 				const credits = creditsForHours(approvedHours, { hasZine });
 				await tx.submission.update({
 					where: { id },

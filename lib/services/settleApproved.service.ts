@@ -10,7 +10,7 @@ import { isAwaitingReview } from "@/lib/submission-status";
 import { addCredits } from "@/lib/services/credits.service";
 import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
-import { getZineBonusEnabled } from "@/lib/appSettings";
+import { zineBonusFor } from "@/lib/zineBonus";
 import {
   HoursHeldError,
   lockSubmissionUser,
@@ -237,7 +237,7 @@ export async function settleApproved(
         return { heldReason: oldNumber ? paidMeanwhile : error.message };
       }
       const creditedHours = capToReshipHours(approvedHours, hourLimit);
-      const zineBonus = validZine && (await getZineBonusEnabled(tx));
+      const zineBonus = await zineBonusFor(tx, validZine, submission.projectId);
       const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
       await tx.submission.update({
         where: { id: submission.id },

@@ -7,7 +7,6 @@ import {
   reviewerJustification,
   type AriReviewWithSeconds,
 } from "@/lib/ari-review-fields";
-import { getZineBonusEnabled } from "@/lib/appSettings";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { creditsForHours } from "@/lib/helpers";
 import { capToReshipHours } from "@/lib/reship";
@@ -16,6 +15,7 @@ import { addCredits } from "@/lib/services/credits.service";
 import { publishShipLinks } from "@/lib/shipLinks";
 import { isAwaitingReview } from "@/lib/submission-status";
 import { reviewMarksValidZine } from "@/lib/validZine";
+import { zineBonusFor } from "@/lib/zineBonus";
 import {
   SubmissionAccountingError,
   SubmissionHeldError,
@@ -211,9 +211,11 @@ export async function applyApproved(
   const creditedHours = approvedHours ?? recordedHours;
   const overCreditCeiling =
     Number.isFinite(creditedHours) && creditedHours > MAX_REVIEWABLE_HOURS;
-  const zineBonus =
-    reviewMarksValidZine(event.review.fields) &&
-    (await getZineBonusEnabled(tx));
+  const zineBonus = await zineBonusFor(
+    tx,
+    reviewMarksValidZine(event.review.fields),
+    submission.projectId,
+  );
   const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
   if (overCreditCeiling) {
     log.warn(

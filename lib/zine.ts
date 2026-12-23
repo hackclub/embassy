@@ -3,7 +3,7 @@ import { imagePublicBase } from "@/lib/r2-public-url";
 
 const uploadedZinePath = /^([a-zA-Z0-9_-]+)\/[a-f0-9]{32}\.webp$/;
 
-// the bonus pays out on approval, so only count zines the owner uploaded through our own uploader
+// the bonus pays out on approval, so only count zines a current member uploaded through our own uploader
 export function isUploadedZineUrl(
   url: string | null | undefined,
   ownerId: string | null = null,
@@ -26,8 +26,10 @@ export async function projectHasZine(
   if (!projectId) return false;
   const project = await transaction.project.findUnique({
     where: { id: projectId },
-    select: { zineUrl: true, userId: true },
+    select: { zineUrl: true, userId: true, members: { select: { userId: true } } },
   });
   if (!project) return false;
-  return isUploadedZineUrl(project.zineUrl, project.userId, base);
+  return [project.userId, ...project.members.map((member) => member.userId)].some((uploader) =>
+    isUploadedZineUrl(project.zineUrl, uploader, base),
+  );
 }

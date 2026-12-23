@@ -18,6 +18,12 @@ const pushFinalSubmission = mock<(id: string) => Promise<unknown>>(
   async () => ({ ok: true }),
 );
 
+const uploadBase = "https://cdn.example.test";
+process.env.R2_PUBLIC_URL = uploadBase;
+const zineBy = (uploader: string) => `${uploadBase}/zines/${uploader}/${"0".repeat(32)}.webp`;
+let zineUrl: string | null = null;
+let zineBonusOn = false;
+
 const updateProject = mock<(args: unknown) => Promise<unknown>>(async () => ({}));
 
 const tx = {
@@ -34,7 +40,13 @@ const tx = {
     updateMany: async () => ({ count: 0 }),
   },
   project: {
-    findUnique: async () => ({ demoUrl: "https://example.test/old", thumbnailUrl: null }),
+    findUnique: async () => ({
+      demoUrl: "https://example.test/old",
+      thumbnailUrl: null,
+      zineUrl,
+      userId: "maker",
+      members: [{ userId: "maker" }],
+    }),
     update: updateProject,
   },
 };
@@ -54,7 +66,7 @@ mock.module("@/lib/review-platform", () => ({
 mock.module("@/lib/services/credits.service", () => ({ addCredits }));
 mock.module("@/lib/audit", () => ({ auditLog }));
 mock.module("@/lib/appSettings", () => ({
-  getZineBonusEnabled: async () => false,
+  getZineBonusEnabled: async () => zineBonusOn,
 }));
 const realAccounting = await import("@/lib/submission-accounting");
 mock.module("@/lib/submission-accounting", () => ({
@@ -91,6 +103,8 @@ beforeEach(() => {
   ])
     fn.mockClear();
   heldReason = null;
+  zineUrl = null;
+  zineBonusOn = false;
   liveStatus = {
     id: "ari-1",
     phase: "reviewed",
@@ -238,4 +252,27 @@ describe("settling a journal-timed reship", () => {
     const [published] = updateProject.mock.calls[0]!;
     expect((published as { data: Row }).data.demoUrl).toBe("https://example.test/new");
   });
+});
+
+describe("settleApproved and the zine bonus", () => {
+  for (const [name, url, ticked, on, amount] of [
+    ["a tick and an upload", zineBy("maker"), true, true, 55],
+    ["a tick without a zine", null, true, true, 50],
+    ["a zine without a tick", zineBy("maker"), false, true, 50],
+    ["the bonus switched off", zineBy("maker"), true, false, 50],
+    ["a stranger's upload", zineBy("stranger"), true, true, 50],
+  ] as const) {
+    test(`${name} pays ${amount} for 5h`, async () => {
+      stored = { ...doubleDipRejection, status: "SUBMITTED", reviewReason: null, projectId: "p1" };
+      zineUrl = url;
+      zineBonusOn = on;
+      await settleApproved({
+        submissionId: "sub-1",
+        validZine: ticked,
+        allowDoubleDipReinstate: false,
+        actor,
+      });
+      expect(addCredits.mock.calls[0]?.[0]).toMatchObject({ amount });
+    });
+  }
 });
