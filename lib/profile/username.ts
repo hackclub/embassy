@@ -63,7 +63,45 @@ const reservedNames = new Set([
 
 const reservedAnywhere = ['admin', 'embassy', 'hackclub', 'moderator', 'official'];
 
+function readsAs(name: string): string {
+  return name
+    .replace(/[_-]/g, '')
+    .replace(/0/g, 'o')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/rn/g, 'm')
+    .replace(/vv/g, 'w')
+    .replace(/[1l]/g, 'i');
+}
+
+const squeeze = (name: string) => name.replace(/(.)\1+/g, '$1');
+const squeezeConsonants = (name: string) => name.replace(/([b-df-hj-np-tv-z])\1+/g, '$1');
+
+// short words keep their vowels, or "mood" would read as "mod"
+const reservedShort = new Set<string>();
+const reservedLong = new Set<string>();
+for (const word of reservedNames) {
+  if (word.length < 5) reservedShort.add(readsAs(squeezeConsonants(word)));
+  else reservedLong.add(squeeze(readsAs(word)));
+}
+
+function isReserved(username: string): boolean {
+  const plain = username.replace(/[_-]/g, '');
+  const squeezed = squeeze(readsAs(plain));
+  return (
+    reservedNames.has(plain) ||
+    reservedShort.has(readsAs(squeezeConsonants(plain))) ||
+    reservedLong.has(squeezed) ||
+    reservedAnywhere.some(
+      (word) => plain.includes(word) || squeezed.includes(squeeze(readsAs(word)))
+    )
+  );
+}
+
 export type UsernameCheck = { ok: true; username: string } | { ok: false; error: string };
+
+export const reservedMessage = 'That username is reserved.';
 
 export function normalizeUsername(input: string): string {
   return input.trim().toLowerCase();
@@ -77,7 +115,7 @@ export function isUsernameFormat(username: string): boolean {
   );
 }
 
-export function validateUsername(input: string): UsernameCheck {
+export function validateUsername(input: string, currentUsername?: string | null): UsernameCheck {
   const username = normalizeUsername(input);
   if (username.length < usernameMinLength || username.length > usernameMaxLength) {
     return {
@@ -91,9 +129,9 @@ export function validateUsername(input: string): UsernameCheck {
       error: 'Use letters a to z and numbers, with single _ or - between them.'
     };
   }
-  const collapsed = username.replace(/[_-]/g, '');
-  if (reservedNames.has(collapsed) || reservedAnywhere.some((word) => collapsed.includes(word))) {
-    return { ok: false, error: 'That username is reserved.' };
+  // a name someone already has stays theirs, even if it became reserved later
+  if (username !== currentUsername && isReserved(username)) {
+    return { ok: false, error: reservedMessage };
   }
   if (containsOffensiveWord(username)) {
     return { ok: false, error: 'Pick a different username.' };

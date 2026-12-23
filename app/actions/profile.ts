@@ -26,7 +26,11 @@ export async function checkUsernameAction(input: string): Promise<Availability> 
   if (!user) return { free: false, message: signInAgain };
   const quota = await rateLimitIdentifier(`user:${user.id}`, RATE_LIMITS.usernameCheck);
   if (!quota.allowed) return { free: false, message: 'Checking too fast. Wait a moment.' };
-  const check = validateUsername(String(input));
+  const current = await prisma.makerProfile.findUnique({
+    where: { userId: user.id },
+    select: { username: true }
+  });
+  const check = validateUsername(String(input), current?.username);
   if (!check.ok) return { free: false, message: check.error };
   if (await isUsernameTaken(prisma, user.id, check.username)) {
     return { free: false, message: takenMessage };

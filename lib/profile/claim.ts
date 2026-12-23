@@ -52,20 +52,19 @@ export async function claimUsername(
   // only ever passed to hide the page: claiming never switches a hidden one back on
   isPublic?: false
 ): Promise<ClaimResult> {
-  const check = validateUsername(input);
-  if (!check.ok) return check;
-  const { username } = check;
-
   try {
     return await client.$transaction(async (transaction): Promise<ClaimResult> => {
       // maker first, then name: the same order everywhere, so claims cannot deadlock
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`maker:${userId}`}))`;
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`username:${username}`}))`;
-
       const current = await transaction.makerProfile.findUnique({
         where: { userId },
         select: { username: true, usernameChangedAt: true }
       });
+      const check = validateUsername(input, current?.username);
+      if (!check.ok) return check;
+      const { username } = check;
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`username:${username}`}))`;
+
       const hide = isPublic === false ? { isPublic } : {};
       if (current?.username === username) {
         if (isPublic === false) {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { reservedMessage } from '@/lib/profile/username';
 
 let activeUser: { id: string } | null = { id: 'owner' };
 mock.module('@/lib/active-user', () => ({ getActiveUser: async () => activeUser }));
@@ -16,6 +17,7 @@ const writes: unknown[] = [];
 const record = async (args: unknown) => {
   writes.push(args);
 };
+let ownName: string | null = null;
 const created: { isPublic?: boolean }[] = [];
 const claimTransaction = {
   $executeRaw: async () => 0,
@@ -33,7 +35,15 @@ mock.module('@/lib/prisma', () => ({
         where.id === 'mine' && where.userId === 'owner' ? { id: 'mine' } : null
     },
     profileHiddenProject: { upsert: record, deleteMany: record },
-    makerProfile: { updateMany: record }
+    makerProfile: {
+      updateMany: record,
+      findUnique: async ({ where }: { where: { userId?: string; username?: string } }) => {
+        if (!ownName || (where.userId ?? 'owner') !== 'owner') return null;
+        if (where.username !== undefined && where.username !== ownName) return null;
+        return { userId: 'owner', username: ownName };
+      }
+    },
+    usernameHold: { findUnique: async () => null }
   }
 }));
 
@@ -48,6 +58,7 @@ function form(fields: Record<string, string>) {
 
 beforeEach(() => {
   activeUser = { id: 'owner' };
+  ownName = null;
   writes.length = 0;
   expired.length = 0;
 });
@@ -60,6 +71,14 @@ describe('profile actions', () => {
     expect((await claimUsernameAction({}, form({ username: 'pixel' }))).error).toBeDefined();
     expect((await checkUsernameAction('pixel')).free).toBe(false);
     expect(writes).toHaveLength(0);
+  });
+
+  it('says a name that became reserved is fine for its owner only', async () => {
+    ownName = 'admln';
+    expect((await checkUsernameAction('Admln')).free).toBe(true);
+    expect(await checkUsernameAction('adm1n')).toEqual({ free: false, message: reservedMessage });
+    activeUser = { id: 'someone' };
+    expect(await checkUsernameAction('admln')).toEqual({ free: false, message: reservedMessage });
   });
 
   it('only hides projects the caller owns', async () => {

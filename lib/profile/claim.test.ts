@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { claimUsername, isUsernameTaken, takenMessage, type ClaimClient } from './claim';
+import {
+  claimUsername,
+  isUsernameTaken,
+  takenMessage,
+  type ClaimClient,
+  type ClaimResult
+} from './claim';
+import { reservedMessage } from './username';
 
 type Profile = {
   userId: string;
@@ -105,6 +112,42 @@ describe('claimUsername', () => {
     expect(profiles.map((profile) => profile.isPublic)).toEqual([false, undefined]);
     await claimUsername(client, 'two', 'loud', start, false);
     expect(profiles[1]?.isPublic).toBe(false);
+  });
+
+  describe('someone whose name became reserved', () => {
+    const refused: ClaimResult = { ok: false, error: reservedMessage };
+    beforeEach(() => {
+      profiles = [{ userId: 'one', username: 'admln', usernameChangedAt: null, isPublic: true }];
+    });
+
+    it('can save it unchanged', async () => {
+      expect(await claim('one', ' Admln ')).toEqual({ ok: true, username: 'admln' });
+      expect(profiles).toEqual([
+        { userId: 'one', username: 'admln', usernameChangedAt: null, isPublic: true }
+      ]);
+    });
+
+    it('can still hide the page', async () => {
+      const result = await claimUsername(client, 'one', 'admln', start, false);
+      expect(result).toEqual({ ok: true, username: 'admln' });
+      expect(profiles[0]?.isPublic).toBe(false);
+    });
+
+    it('cannot change to another reserved name', async () => {
+      expect(await claim('one', 'adm1n')).toEqual(refused);
+      expect(await claim('one', 'adm-ln')).toEqual(refused);
+      expect(profiles[0]?.username).toBe('admln');
+    });
+
+    it('cannot take it back after giving it up', async () => {
+      expect((await claim('one', 'pixel')).ok).toBe(true);
+      expect(await claim('one', 'admln', 31)).toEqual(refused);
+    });
+
+    it('is the only one who gets the exception', async () => {
+      expect(await claim('two', 'admln')).toEqual(refused);
+      expect(profiles).toHaveLength(1);
+    });
   });
 
   it('never writes an invalid name', async () => {
