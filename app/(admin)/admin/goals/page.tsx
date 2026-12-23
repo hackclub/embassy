@@ -32,7 +32,7 @@ function GoalRow({ goal }: { goal: AdminGoal }) {
         <Badge variant={open ? "default" : "outline"}>{goal.state}</Badge>
       </div>
       <p className="text-sm text-muted-foreground">
-        {goal.itemName ?? "item deleted"} ·{" "}
+        {goal.itemName ?? "no shop item"} ·{" "}
         {Math.floor(goal.totalSeconds / 3600)} of {goal.targetHours} hours
         logged ·{" "}
         {goal.targetShippedHours !== null &&
@@ -40,13 +40,17 @@ function GoalRow({ goal }: { goal: AdminGoal }) {
         {goal.startsOn} to {goal.endsOn} · by {goal.createdByName}
       </p>
       {goal.state === "reached" && (
-        <p className="text-sm">The item is saved.</p>
+        <p className="text-sm">
+          {goal.itemId ? "The item is saved." : "The goal was reached."}
+        </p>
       )}
       {goal.state === "missed" && (
         <p className="text-sm">
           {missedAndListed
             ? `The goal was missed. The item is still in the shop${goal.locksItem ? ", but locked," : ""} until you take it out. Hours can arrive late, so wait a day first.`
-            : "The goal was missed. The item is not in the shop."}
+            : goal.itemId
+              ? "The goal was missed. The item is not in the shop."
+              : "The goal was missed. You decide what happens next."}
         </p>
       )}
       {open && goal.locksItem && (
@@ -77,7 +81,7 @@ export default async function GoalsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Community goals"
-        description="Makers code together to keep a shop item. Nothing is removed by itself: if a goal is missed you decide what happens. Days are UTC."
+        description="Makers code together to keep a shop item, or for anything else you name. Nothing is removed by itself: if a goal is missed you decide what happens. Days are UTC."
       />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>

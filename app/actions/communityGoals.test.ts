@@ -128,6 +128,27 @@ describe('community goal actions', () => {
 		expect(goals).toHaveLength(0);
 	});
 
+	test('makes a goal without a shop item, which can never lock one', async () => {
+		const result = await actions.createGoalAction(
+			undefined,
+			newGoal({ itemId: 'none', locksItem: 'on', title: 'Keep Embassy open' })
+		);
+		expect(result?.ok).toBeTruthy();
+		expect(goals[0]).toMatchObject({ itemId: null, locksItem: false, targetHours: 500 });
+
+		await actions.updateGoalAction(
+			undefined,
+			form({
+				id: goals[0]!.id,
+				title: 'Keep Embassy open',
+				targetHours: '800',
+				endsOn: today,
+				locksItem: 'on'
+			})
+		);
+		expect(goals[0]).toMatchObject({ locksItem: false, targetHours: 800 });
+	});
+
 	test('keeps shipped hours optional', async () => {
 		await actions.createGoalAction(undefined, newGoal({ targetShippedHours: '' }));
 		expect(goals[0]?.targetShippedHours).toBeNull();

@@ -1,3 +1,6 @@
+// what the admin form sends for a goal that is not about a shop item
+export const noGoalItem = 'none';
+
 export type GoalState = 'upcoming' | 'running' | 'reached' | 'missed' | 'canceled';
 
 export type GoalSummary = {

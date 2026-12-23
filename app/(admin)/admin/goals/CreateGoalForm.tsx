@@ -7,6 +7,7 @@ import FormAlerts from "@/components/console/form-alerts";
 import SelectField from "@/components/console/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { noGoalItem } from "@/lib/communityGoalTypes";
 import LockItemCheckbox from "./LockItemCheckbox";
 
 export default function CreateGoalForm({
@@ -20,18 +21,10 @@ export default function CreateGoalForm({
     createGoalAction,
     undefined,
   );
-  const [itemId, setItemId] = useState(items[0]?.id ?? "");
+  const [itemId, setItemId] = useState(items[0]?.id ?? noGoalItem);
   const [typedTitle, setTypedTitle] = useState<string | null>(null);
   const itemName = items.find((item) => item.id === itemId)?.name;
   const title = typedTitle ?? (itemName ? `Save the ${itemName}` : "");
-
-  if (items.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Add an active shop item to set a goal.
-      </p>
-    );
-  }
 
   return (
     <form action={formAction} className="space-y-4">
@@ -39,7 +32,10 @@ export default function CreateGoalForm({
         <SelectField
           name="itemId"
           aria-label="Shop item"
-          options={items.map((item) => ({ value: item.id, label: item.name }))}
+          options={[
+            ...items.map((item) => ({ value: item.id, label: item.name })),
+            { value: noGoalItem, label: "No shop item" },
+          ]}
           onChange={setItemId}
         />
       </Field>
@@ -48,6 +44,7 @@ export default function CreateGoalForm({
           id="goalTitle"
           name="title"
           required
+          placeholder="Keep Embassy open longer"
           value={title}
           onChange={(event) => setTypedTitle(event.target.value)}
         />
@@ -92,7 +89,7 @@ export default function CreateGoalForm({
           />
         </Field>
       </div>
-      <LockItemCheckbox defaultChecked />
+      {itemId !== noGoalItem && <LockItemCheckbox defaultChecked />}
       <p className="text-sm text-muted-foreground">
         If you set both, both have to be reached. Shipped counts the hours on
         projects submitted during the goal, except rejected ones. Journal hours

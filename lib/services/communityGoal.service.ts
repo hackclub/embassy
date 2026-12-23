@@ -222,7 +222,7 @@ export async function listGoalItems(): Promise<{ id: string; name: string }[]> {
 
 export type NewGoal = {
 	title: string;
-	itemId: string;
+	itemId: string | null;
 	targetHours: number;
 	targetShippedHours: number | null;
 	locksItem: boolean;

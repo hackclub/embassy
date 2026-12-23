@@ -71,7 +71,7 @@ export function EditGoalForm({ goal }: { goal: AdminGoal }) {
             />
           </Field>
         </div>
-        <LockItemCheckbox defaultChecked={goal.locksItem} />
+        {goal.itemId && <LockItemCheckbox defaultChecked={goal.locksItem} />}
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Saving…" : "Save"}
         </Button>
@@ -101,7 +101,7 @@ export function CancelGoalButton({ id, title }: { id: string; title: string }) {
         open={gate.open}
         onOpenChange={(open) => (open ? gate.request() : gate.dismiss())}
         title="Cancel this goal?"
-        description={`"${title}" will disappear for makers. The shop item stays as it is.`}
+        description={`"${title}" will disappear for makers. The shop stays as it is.`}
         confirmLabel="Cancel goal"
         pendingLabel="Cancelling…"
         pending={pending}

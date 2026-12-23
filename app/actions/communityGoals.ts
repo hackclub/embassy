@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { auditLog } from '@/lib/audit';
+import { noGoalItem } from '@/lib/communityGoalTypes';
 import { dayKeyUTC } from '@/lib/daily-streak';
 import { getCurrentUserWithRole, hasRole } from '@/lib/org';
 import { prisma } from '@/lib/prisma';
@@ -104,14 +105,22 @@ export async function createGoalAction(
 	const parsed = createSchema.safeParse(Object.fromEntries(formData));
 	if (!parsed.success) return firstIssue(parsed.error);
 
-	const { lengthDays, ...input } = parsed.data;
+	const { lengthDays, ...fields } = parsed.data;
+	const hasItem = fields.itemId !== noGoalItem;
+	const input = {
+		...fields,
+		itemId: hasItem ? fields.itemId : null,
+		locksItem: hasItem && fields.locksItem
+	};
 	const endsOn = addDays(input.startsOn, lengthDays - 1);
 	if (endsOn < dayKeyUTC(new Date())) return { error: 'That goal would already be over.' };
-	const item = await prisma.shopItem.findUnique({
-		where: { id: input.itemId },
-		select: { isActive: true }
-	});
-	if (!item?.isActive) return { error: 'Pick an item that is in the shop.' };
+	if (input.itemId !== null) {
+		const item = await prisma.shopItem.findUnique({
+			where: { id: input.itemId },
+			select: { isActive: true }
+		});
+		if (!item?.isActive) return { error: 'Pick an item that is in the shop.' };
+	}
 
 	const goal = await createGoal({ ...input, endsOn, createdById: actor.id });
 	if (!goal) {
@@ -133,9 +142,10 @@ export async function updateGoalAction(
 	const parsed = updateSchema.safeParse(Object.fromEntries(formData));
 	if (!parsed.success) return firstIssue(parsed.error);
 
-	const { id: goalId, endsOn, ...changes } = parsed.data;
+	const { id: goalId, endsOn, ...fields } = parsed.data;
 	const goal = await getGoal(goalId);
 	if (!goal) return { error: 'Goal not found.' };
+	const changes = { ...fields, locksItem: goal.itemId !== null && fields.locksItem };
 	if (endsOn < goal.startsOn || endsOn < dayKeyUTC(new Date())) {
 		return { error: 'The end day cannot be before the start day or in the past.' };
 	}
@@ -196,7 +206,7 @@ export async function takeGoalItemOutOfShopAction(
 	const goal = await getGoal(parsed.data.id);
 	if (!goal) return { error: 'Goal not found.' };
 	if (goal.state !== 'missed') return { error: 'Only a missed goal can take its item out.' };
-	if (!goal.itemId) return { error: 'That item no longer exists.' };
+	if (!goal.itemId) return { error: 'This goal has no shop item.' };
 	if (!goal.itemIsActive) return { ok: 'That item is already out of the shop.' };
 	try {
 		// not the visibility toggle: a double click would put the item back
