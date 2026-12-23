@@ -15,6 +15,8 @@ export async function payHeldShip(input: {
 	actorIsSuperadmin: boolean;
 	submissionId: string;
 	hours: number;
+	// the number the admin ticked the box for
+	confirmAbove?: number;
 }): Promise<PayHeldShipResult> {
 	const hours = roundHours(input.hours);
 	const row = await prisma.submission.findUnique({
@@ -50,6 +52,8 @@ export async function payHeldShip(input: {
 			validZine: hold.validZine,
 			allowDoubleDipReinstate: false,
 			confirmedHours: hours,
+			confirmedAbove:
+				input.confirmAbove !== undefined && roundHours(input.confirmAbove) === hours,
 			actor: { id: input.actorId, actorType: 'ADMIN' }
 		});
 		if (settled.already) return { ok: false, error: alreadyDecided };

@@ -344,14 +344,16 @@ export async function submitProjectAction(
     demoUrl: project.demoUrl,
   });
   const [dip] = doubleDip;
-  await prisma.project.update({
-    where: { id: project.id },
-    data: {
-      doubleDipYsws: dip?.ysws ?? null,
-      doubleDipMatchedOn: dip?.matchedOn ?? null,
-      doubleDipCheckedAt: new Date(),
-    },
-  });
+  if (!projectApproved) {
+    await prisma.project.update({
+      where: { id: project.id },
+      data: {
+        doubleDipYsws: dip?.ysws ?? null,
+        doubleDipMatchedOn: dip?.matchedOn ?? null,
+        doubleDipCheckedAt: new Date(),
+      },
+    });
+  }
 
   // Wraps each transaction step so a database failure tells us exactly which
   // operation failed instead of hiding behind a generic message.

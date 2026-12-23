@@ -218,16 +218,6 @@ function snapshot() {
 	return structuredClone({ submissions, projects, claims });
 }
 
-// the double dip check writes its three fields on every ship, also one that then fails
-function withoutDoubleDip(state: ReturnType<typeof snapshot>) {
-	for (const project of state.projects) {
-		delete project.doubleDipYsws;
-		delete project.doubleDipMatchedOn;
-		delete project.doubleDipCheckedAt;
-	}
-	return state;
-}
-
 beforeEach(() => {
 	signedIn = 'maker';
 	quotaLeft = true;
@@ -322,7 +312,7 @@ describe('what a reship may change', () => {
 			description: 'Changed'
 		});
 		expect(result?.error).toContain('at least 2 new hours');
-		expect(withoutDoubleDip(snapshot())).toEqual(before);
+		expect(snapshot()).toEqual(before);
 	});
 
 	test('new links wait on the submission', async () => {
@@ -338,6 +328,7 @@ describe('what a reship may change', () => {
 		expect(projects[0]!.demoUrl).toBe('https://example.test/old');
 		expect(projects[0]!.thumbnailUrl).toBeNull();
 		expect(projects[0]!.description).toBe('A game');
+		expect(projects[0]!.doubleDipCheckedAt).toBeUndefined();
 		expect(projects[0]!.githubUrl).toBe('https://github.com/example/game');
 		expect(projects[0]!.hackatimeProjects).toEqual(['game', 'site']);
 		expect(claims.map((claim) => claim.name)).toEqual(['game', 'site']);
@@ -349,7 +340,7 @@ describe('what a reship may change', () => {
 		claims.push({ userId: 'maker', projectId: 'p2', name: 'Site' });
 		const before = snapshot();
 		expect((await ship(['game', 'site']))?.error).toContain('already linked');
-		expect(withoutDoubleDip(snapshot())).toEqual(before);
+		expect(snapshot()).toEqual(before);
 	});
 
 	test("a project on another project's submission is refused", async () => {
@@ -463,8 +454,7 @@ describe('a member shipping an approved project for the first time', () => {
 		dips = [{ ysws: 'Other Program', matchedOn: 'demo_url' }];
 		const before = structuredClone(projects[0]);
 		expect((await ship(undefined, changes))?.error).toBeUndefined();
-		const [after] = withoutDoubleDip(snapshot()).projects;
-		expect({ ...after, unclaimedSeconds: 0 }).toEqual({ ...before!, unclaimedSeconds: 0 });
+		expect({ ...projects[0], unclaimedSeconds: 0 }).toEqual({ ...before!, unclaimedSeconds: 0 });
 		const row = submissions[1]!;
 		expect(row.hackatimeHours).toBe(4);
 		expect(row.shippedDemoUrl).toBe('https://example.test/mate');

@@ -51,6 +51,7 @@ export async function loadHeldShips(actor: {
 		suggestedHours: hold.suggestedHours,
 		ownHours: hold.ownHours ?? null,
 		mostHours: mostPayableHours(hold),
+		approvedHours: hold.approvedHours ?? null,
 		lookupNote: null,
 		canPay: mostPayableHours(hold) !== null
 	}));

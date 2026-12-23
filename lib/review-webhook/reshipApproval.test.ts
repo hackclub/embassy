@@ -29,6 +29,7 @@ const tx = {
 		findMany: async ({ where }: Row) =>
 			rows
 				.filter((row) => row.id !== where.id?.not)
+				.filter((row) => typeof where.projectId !== 'string' || row.projectId === where.projectId)
 				.filter((row) => !where.status || row.status === where.status)
 				.filter((row) => !where.createdAt || row.createdAt < where.createdAt.lt)
 				.reverse(),
@@ -87,8 +88,9 @@ const base = {
 };
 
 // thesis sends the breakdown already lowered to what was approved
-function send(event: string, approvedHours = 3, id = 'reship') {
+function send(event: string, approvedHours = 3, id = 'reship', programHours = 0) {
 	const seconds = approvedHours * hour;
+	const program = programHours * hour;
 	const payload = {
 		event,
 		id: 'TH-1',
@@ -97,7 +99,7 @@ function send(event: string, approvedHours = 3, id = 'reship') {
 			note_to_maker: 'nice',
 			approved_seconds: seconds,
 			approved_hours: approvedHours,
-			seconds_breakdown: { hackatime: seconds, journals: 0, lapse: 0, program: 0 },
+			seconds_breakdown: { hackatime: seconds - program, journals: 0, lapse: 0, program },
 			fields: {},
 			justification: null
 		}
@@ -398,6 +400,54 @@ describe('the same check on other ways back to an award', () => {
 			hackatimeHours: 10
 		});
 		await award(reship());
+	});
+});
+
+describe('what the review approved, on a ship held for work paid another way', () => {
+	const url = 'https://github.com/example/game';
+
+	beforeEach(() => {
+		const typed = { hackatimeWaived: true, hackatimeSourceProjects: [], journalHours: 13 };
+		Object.assign(rows[0]!, typed, { projectId: 'p0', url, creditsAwarded: 10 });
+		Object.assign(reship(), { reshipBaselineHours: null, countedShipIds: [], url });
+	});
+
+	const typedOnTop = {
+		hackatimeHours: 1,
+		journalHours: 12,
+		journalMarkdown: 'my journal',
+		journalFetchedAt: new Date('2026-09-20T00:00:00Z')
+	};
+
+	for (const [approved, program] of [
+		[13, 12],
+		[5, 4]
+	] as const) {
+		test(`1h tracked and 12h typed keep the ${approved}h of the reviewer`, async () => {
+			Object.assign(reship(), typedOnTop);
+			const result = await send('review.approved', approved, 'reship', program);
+			expect(result?.action).toBe('SUBMISSION_APPROVAL_HELD');
+			expect(reship().hoursHold).toMatchObject({
+				kind: 'otherSource',
+				ownHours: 13,
+				approvedHours: approved
+			});
+			expect(reship().hoursHold.reason).toContain(`The review approved ${approved}h.`);
+			expect(paid).toHaveLength(0);
+		});
+	}
+
+	test('a ship with Hackatime alone still stops at its tracked hours', async () => {
+		reship().hackatimeHours = 5;
+		expect((await send('review.approved', 13))?.action).toBe('SUBMISSION_APPROVAL_HELD');
+		expect(reship().hoursHold).toMatchObject({ ownHours: 5, approvedHours: 5 });
+	});
+
+	test('what is paid without a hold still stops at the tracked hours', async () => {
+		rows[0]!.url = 'https://github.com/example/other';
+		Object.assign(reship(), typedOnTop);
+		expect((await send('review.approved', 13, 'reship', 12))?.action).toBe('SUBMISSION_ACCEPTED');
+		expect(reship().ariApprovedHours).toBe(1);
 	});
 });
 

@@ -7,6 +7,10 @@ import { rateLimitIdentifier, RATE_LIMITS } from '@/lib/rate-limit';
 import { payHeldShip } from '@/lib/services/heldShip.service';
 import type { AdminFormState } from './admin';
 
+function isNumber(text: string): boolean {
+	return /^\d+(\.\d+)?$/.test(text);
+}
+
 export async function payHeldShipAction(
 	_prev: AdminFormState,
 	formData: FormData
@@ -22,13 +26,15 @@ export async function payHeldShipAction(
 	const submissionId = String(formData.get('submissionId') ?? '').trim();
 	const hours = String(formData.get('hours') ?? '').trim();
 	if (!submissionId) return { error: 'Invalid submission.' };
-	if (!/^\d+(\.\d+)?$/.test(hours)) return { error: 'Hours must be a number.' };
+	if (!isNumber(hours)) return { error: 'Hours must be a number.' };
+	const confirmAbove = String(formData.get('confirmAbove') ?? '').trim();
 
 	const result = await payHeldShip({
 		actorId: actor.id,
 		actorIsSuperadmin: hasRole(actor.role, 'SUPERADMIN'),
 		submissionId,
-		hours: Number(hours)
+		hours: Number(hours),
+		confirmAbove: isNumber(confirmAbove) ? Number(confirmAbove) : undefined
 	});
 	for (const path of [
 		'/admin/projectTools',

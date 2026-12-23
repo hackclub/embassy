@@ -23,7 +23,7 @@ const hold: StoredHoursHold = {
 	validZine: false
 };
 const submission = {
-	findUnique: async () => ({ ...row }),
+	findUnique: mock(async () => ({ ...row })),
 	findFirst: async () => null,
 	findMany: async ({ where }: { where: { projectId?: unknown } }) =>
 		[first, ...more].filter(
@@ -80,11 +80,13 @@ mock.module('@/lib/org', () => ({
 }));
 
 const { payHeldShipAction } = await import('@/app/actions/heldShips');
+const { settleApproved } = await import('./settleApproved.service');
 
-function pay(hours: string) {
+function pay(hours: string, confirmAbove?: string) {
 	const form = new FormData();
 	form.set('submissionId', 'held');
 	form.set('hours', hours);
+	if (confirmAbove !== undefined) form.set('confirmAbove', confirmAbove);
 	return payHeldShipAction(undefined, form);
 }
 
@@ -239,5 +241,91 @@ describe('paying a held ship', () => {
 		expect((await pay('2'))?.error).toContain('Another ship was paid in the meantime');
 		expect(row.hoursHold).toMatchObject({ paidHours: 10, suggestedHours: 2, approvedHours: 2 });
 	});
+});
 
+describe('paying more than the review approved', () => {
+	beforeEach(() => {
+		row.hoursHold = { ...hold, approvedHours: 4 };
+	});
+
+	test('is refused without the tick', async () => {
+		expect((await pay('6'))?.error).toBe(
+			'The review approved 4h. Tick the box to pay 6h anyway.'
+		);
+		expect(paid).toHaveLength(0);
+		expect(audits).toHaveLength(0);
+		expect(row.status).toBe('SUBMITTED');
+	});
+
+	test('goes through with the tick, and the log says so', async () => {
+		expect((await pay('6', '6'))?.ok).toContain('Paid 6h');
+		expect(row.ariApprovedHours).toBe(6);
+		expect(paid).toHaveLength(1);
+		expect(audits[0]).toMatchObject({
+			afterValue: { confirmedHours: 6, aboveReviewedHours: 4 },
+			description: expect.stringContaining('above the 4h the review approved')
+		});
+	});
+
+	test('a tick for another number, or nonsense, does not count', async () => {
+		for (const tick of ['5', '6.5', '', 'true', 'NaN']) {
+			expect((await pay('6', tick))?.error).toContain('Tick the box to pay 6h');
+		}
+		expect(paid).toHaveLength(0);
+	});
+
+	test('the tick does not lift the most the maker typed', async () => {
+		expect((await pay('15', '15'))?.error).toContain('at most the 14h');
+		expect(paid).toHaveLength(0);
+	});
+
+	for (const hours of ['4', '3']) {
+		test(`${hours}h of 4h needs no tick`, async () => {
+			expect((await pay(hours))?.ok).toContain(`Paid ${hours}h`);
+			expect(audits[0]!.description).not.toContain('above');
+			expect(audits[0]!.afterValue).not.toHaveProperty('aboveReviewedHours');
+		});
+	}
+
+	test('a hold from before the number was stored needs no tick', async () => {
+		row.hoursHold = hold;
+		expect((await pay('6'))?.ok).toContain('Paid 6h');
+		expect(audits[0]!.description).not.toContain('above');
+	});
+
+	for (const [journalHours, approvedHours] of [
+		[13, 14],
+		[null, 1]
+	]) {
+		test(`settling 1h tracked and ${journalHours ?? 0}h typed stores ${approvedHours}h`, async () => {
+			const url = 'https://github.com/example/lamp';
+			const tracked = {
+				hackatimeWaived: false,
+				hackatimeHours: 1,
+				hackatimeSourceUid: 'ht-maker',
+				hackatimeSourceProjects: ['lamp'],
+				hackatimeSourceStartDate: '2026-07-10',
+				hoursHold: null
+			};
+			Object.assign(row, tracked, { url, journalHours, reshipBaselineHours: null });
+			Object.assign(first, { projectId: 'p0', url, hackatimeWaived: true, journalHours: 13 });
+			row.countedShipIds = [];
+			const settling = settleApproved({
+				submissionId: 'held',
+				validZine: false,
+				allowDoubleDipReinstate: false,
+				actor: { id: 'admin', actorType: 'ADMIN' }
+			});
+			await expect(settling).rejects.toThrow(`The review approved ${approvedHours}h.`);
+			expect(row.hoursHold).toMatchObject({ approvedHours });
+			expect(paid).toHaveLength(0);
+		});
+	}
+
+	test('the number approved is read under the lock', async () => {
+		const older = { ...row, hoursHold: { ...hold, approvedHours: 6 } };
+		submission.findUnique.mockImplementationOnce(async () => older);
+		expect((await pay('6'))?.error).toContain('The review approved 4h');
+		expect(paid).toHaveLength(0);
+	});
 });

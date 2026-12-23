@@ -37,6 +37,8 @@ export interface SettleApprovedInput {
   allowDoubleDipReinstate: boolean;
   // an admin's own number for a held ship
   confirmedHours?: number;
+  // the admin was told that number is above what the review approved
+  confirmedAbove?: boolean;
   actor: { id: string; actorType: "SYSTEM" | "ADMIN" };
 }
 
@@ -205,6 +207,7 @@ export async function settleApproved(
           // a reinstated ship goes back to the hours it was already paid
           hoursConfirmed: confirmedHours !== undefined || reinstating,
           approvedHours: approval?.approvedHours,
+          reportedHours: approval?.reportedHours ?? undefined,
         });
         const changed =
           confirmedHours === undefined ? null : await changedQuestionHold(tx, submission);
@@ -235,6 +238,18 @@ export async function settleApproved(
           tx,
         );
         return { heldReason: oldNumber ? paidMeanwhile : error.message };
+      }
+      const reviewedHours = readHoursHold(submission.hoursHold)?.approvedHours;
+      const aboveReview =
+        confirmedHours !== undefined &&
+        reviewedHours !== undefined &&
+        confirmedHours > reviewedHours
+          ? reviewedHours
+          : null;
+      if (aboveReview !== null && !input.confirmedAbove) {
+        throw new SettleApprovedError(
+          `The review approved ${aboveReview}h. Tick the box to pay ${confirmedHours}h anyway.`,
+        );
       }
       const creditedHours = capToReshipHours(approvedHours, hourLimit);
       const zineBonus = await zineBonusFor(tx, validZine, submission.projectId);
@@ -269,7 +284,7 @@ export async function settleApproved(
           tx,
         );
       }
-      return { id: submission.id, title: submission.title, credits };
+      return { id: submission.id, title: submission.title, credits, aboveReview };
     },
     { isolationLevel: "ReadCommitted" },
   );
@@ -281,6 +296,7 @@ export async function settleApproved(
     );
   }
 
+  const { aboveReview, ...paid } = settled;
   try {
     await auditLog({
       entityType: "Submission",
@@ -293,11 +309,12 @@ export async function settleApproved(
         ariId: approval?.live.ariSubmissionId ?? null,
         via: confirmedHours === undefined ? "settle:approved" : "heldShip",
         ...(confirmedHours === undefined ? {} : { confirmedHours, credits: settled.credits }),
+        ...(aboveReview === null ? {} : { aboveReviewedHours: aboveReview }),
       },
       description:
         confirmedHours === undefined
           ? `${label} approved submission "${settled.title}"`
-          : `Paid held submission "${settled.title}" with ${confirmedHours}h confirmed by an admin`,
+          : `Paid held submission "${settled.title}" with ${confirmedHours}h confirmed by an admin${aboveReview === null ? "" : `, above the ${aboveReview}h the review approved`}`,
     });
   } catch (error) {
     console.warn(
@@ -310,5 +327,5 @@ export async function settleApproved(
     ok: false as const,
     error: error instanceof Error ? error.message : String(error),
   }));
-  return { already: false, ...settled, unified };
+  return { already: false, ...paid, unified };
 }

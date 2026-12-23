@@ -72,6 +72,7 @@ export default function HeldShips({
 									submissionId={ship.submissionId}
 									suggestedHours={ship.suggestedHours}
 									mostHours={ship.mostHours}
+									approvedHours={ship.approvedHours}
 								/>
 							)}
 						</li>

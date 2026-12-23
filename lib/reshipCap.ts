@@ -275,11 +275,15 @@ export async function awardHourLimit(
 	submission: Submission,
 	{
 		hoursConfirmed = false,
-		approvedHours
-	}: { hoursConfirmed?: boolean; approvedHours?: number } = {}
+		approvedHours,
+		reportedHours
+	}: { hoursConfirmed?: boolean; approvedHours?: number; reportedHours?: number } = {}
 ): Promise<number | null> {
 	await assertSubmissionCanBeAwarded(tx, submission);
-	const question = hoursConfirmed ? null : await questionHold(tx, submission, approvedHours);
+	// approvedHours stops at the tracked hours, which leaves out what was typed on top
+	const reviewed =
+		timeSource(submission) === 'mixed' ? (reportedHours ?? approvedHours) : approvedHours;
+	const question = hoursConfirmed ? null : await questionHold(tx, submission, reviewed);
 	if (question) throw new HoursHeldError(question);
 	return reshipHourLimit(tx, submission);
 }

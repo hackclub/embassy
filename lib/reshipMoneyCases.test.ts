@@ -38,6 +38,7 @@ function matches(row: Row, where: Row = {}): boolean {
 					('lt' in value ? row[key] < value.lt : true) &&
 					('lte' in value ? row[key] <= value.lte : true)
 				);
+			if ('has' in value) return Boolean(row[key]?.includes(value.has));
 			if ('hasSome' in value) return value.hasSome.some((v: string) => row[key]?.includes(v));
 			if ('isEmpty' in value) return !row[key]?.length === value.isEmpty;
 		}
@@ -151,9 +152,15 @@ const db: Row = {
 			slackId: `U_${where.id}`,
 			hackatimeUid: accountLinked ? linkedUid(where.id) : null,
 			bannedAt: null
-		})
+		}),
+		update: async () => ({ credits: 0 })
 	},
 	orgMember: { findFirst: async () => null },
+	creditTransaction: {
+		create: async ({ data }: Row) => {
+			paid.push([data.submissionId, data.amount]);
+		}
+	},
 	journalEntry: {
 		...table(() => journalEntries),
 		aggregate: async () => ({ _sum: { capturedSeconds: 0 } })
@@ -235,7 +242,10 @@ mock.module('@/lib/rate-limit', () => ({
 mock.module('@/lib/repoConflict', () => ({ findRepoConflictMessage: async () => null }));
 const actualDoubleDip = await import('@/lib/double-dip');
 mock.module('@/lib/double-dip', () => ({ ...actualDoubleDip, findDoubleDip: async () => dips }));
-mock.module('@/lib/review', () => ({ sendSubmissionToReview: async () => ({ ok: true }) }));
+mock.module('@/lib/review', () => ({
+	sendSubmissionToReview: async () => ({ ok: true }),
+	withdrawSubmissionFromReview: async () => ({ ok: true })
+}));
 const noPlatform = () => {
 	throw new Error('a confirmed journal review reads no platform');
 };
@@ -248,10 +258,19 @@ mock.module('@/lib/review-platform', () => ({
 }));
 mock.module('@/lib/shoutouts/enqueue', () => ({ enqueueShipShoutout: async () => {} }));
 mock.module('@/lib/services/review-notify.service', () => ({
-	notifyMakerOfReview: async () => {}
+	notifyMakerOfReview: async () => {},
+	notifyMakerOfRevert: async () => {}
 }));
-mock.module('@/lib/unified', () => ({ pushFinalSubmission: async () => ({ ok: true }) }));
-mock.module('next/cache', () => ({ revalidatePath() {}, unstable_cache: <T>(fn: T) => fn }));
+mock.module('@/lib/unified', () => ({
+	isUnifiedEnabled: () => false,
+	pushFinalSubmission: async () => ({ ok: true }),
+	removeFromUnified: async () => ({ ok: true })
+}));
+mock.module('next/cache', () => ({
+	revalidatePath() {},
+	revalidateTag() {},
+	unstable_cache: <T>(fn: T) => fn
+}));
 mock.module('next/navigation', () => ({
 	redirect() {
 		throw new Error('unexpected redirect');
@@ -332,6 +351,8 @@ const { closeMembershipLeftovers } = await import('@/lib/project-member-cleanup'
 const { claimHackatimeNames } = await import('@/lib/hackatimeClaims');
 const { payHeldShip } = await import('@/lib/services/heldShip.service');
 const { applyEvent } = await import('@/lib/review-webhook/apply');
+const { revertSubmission } = await import('@/lib/services/adminSubmissions.service');
+const { assertSubmissionSourceAvailable } = await import('@/lib/submission-accounting');
 const quiet = { warn() {}, error() {}, info() {} };
 async function decide(id: string, event: string, hours = 0) {
 	const row = submissions.find((row) => row.id === id)!;
@@ -409,6 +430,72 @@ test('an older ship reopened after the next one was paid is not paid', async () 
 	await decide('s1', 'review.approved', 8);
 	expect(total()).toBe(creditsForHours(5));
 });
+describe('a paid first ship that is reviewed again after the next one was paid', () => {
+	async function twoPaidShips() {
+		Object.assign(submissions[0]!, { status: 'SUBMITTED', creditsAwarded: null });
+		await decide('first', 'review.approved', 5);
+		await ship();
+		at('s1', '2026-09-20');
+		await decide('s1', 'review.approved', 3);
+		expect(total()).toBe(creditsForHours(8));
+	}
+
+	async function expectPaidOnce() {
+		await decide('first', 'review.approved', 5);
+		expect(submissions.map((row) => row.status)).toEqual(['ACCEPTED', 'ACCEPTED']);
+		expect(total()).toBe(creditsForHours(8));
+	}
+
+	test('requeued by the platform', async () => {
+		await twoPaidShips();
+		await decide('first', 'review.requeued');
+		expect(submissions[0]!.status).toBe('SUBMITTED');
+		expect(total()).toBe(creditsForHours(3));
+		await expectPaidOnce();
+	});
+
+	test('sent back by an admin', async () => {
+		await twoPaidShips();
+		await revertSubmission({
+			actor: { userId: 'admin', auditActor: 'admin', actorType: 'ADMIN' },
+			submissionId: 'first',
+			reason: 'again',
+			reverseCredits: true,
+			removeUnified: false
+		});
+		expect(submissions[0]!.status).toBe('SUBMITTED');
+		expect(total()).toBe(creditsForHours(3));
+		await expectPaidOnce();
+	});
+
+	const later = {
+		id: 'later',
+		userId: 'maker',
+		projectId: 'p1',
+		status: 'ACCEPTED',
+		creditsAwarded: 30,
+		countedShipIds: ['first'],
+		hackatimeSourceUid: 'ht-maker',
+		hackatimeSourceProjects: ['game'],
+		hackatimeSourceStartDate: '2026-07-10'
+	};
+	test.each([
+		['that does not list it', { countedShipIds: [] }],
+		['of another maker', { userId: 'mate' }],
+		['on another project that does not list it', { projectId: 'p2', countedShipIds: ['x'] }]
+	])('a ship %s still has the time', async (_name, change) => {
+		submissions.push({ ...later, ...change });
+		const source = {
+			hackatimeSourceUid: 'ht-maker',
+			hackatimeSourceProjects: ['game'],
+			hackatimeSourceStartDate: '2026-07-10'
+		};
+		await expect(
+			assertSubmissionSourceAvailable(db as never, 'maker', source, { submissionId: 'first' })
+		).rejects.toThrow('already reserved');
+	});
+});
+
 test('the newer ship is not paid once the older one was', async () => {
 	await twoSentBackShips();
 	await decide('s2', 'review.changes');

@@ -64,23 +64,25 @@ export async function assertSubmissionSourceAvailable(
   // a reship is paid only for hours past the project's approved ships, so those
   // alone may share its source
   const notOwnBaseline = ignore.reshipOfProjectId
-    ? {
-        AND: [
-          {
-            OR: [
-              { projectId: null },
-              { projectId: { not: ignore.reshipOfProjectId } },
-              { status: { not: "ACCEPTED" as const } },
-              { userId: { not: userId } },
-            ],
-          },
-        ],
-      }
-    : {};
+    ? [
+        {
+          OR: [
+            { projectId: null },
+            { projectId: { not: ignore.reshipOfProjectId } },
+            { status: { not: "ACCEPTED" as const } },
+            { userId: { not: userId } },
+          ],
+        },
+      ]
+    : [];
+  // a later ship that left this one's hours out has not taken them
+  const notLaterShips = ignore.submissionId
+    ? [{ NOT: { userId, countedShipIds: { has: ignore.submissionId } } }]
+    : [];
   const overlap = await tx.submission.findFirst({
     where: {
       ...notExcluded,
-      ...notOwnBaseline,
+      AND: [...notOwnBaseline, ...notLaterShips],
       ...(ignore.countedShipIds?.length
         ? { NOT: { id: { in: ignore.countedShipIds }, status: "ACCEPTED" as const } }
         : {}),

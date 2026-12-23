@@ -120,11 +120,15 @@ export async function applyApproved(
     submission.hackatimeHours,
     { payableProgramHours },
   );
+  const ariReportedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
+    payableProgramHours,
+  });
   let quarantineReason: string | null = null;
   let hourLimit: number | null = null;
   try {
     hourLimit = await awardHourLimit(tx, submission, {
       approvedHours: reviewedHours,
+      reportedHours: ariReportedHours,
     });
   } catch (error) {
     if (error instanceof SubmissionHeldError) {
@@ -171,9 +175,6 @@ export async function applyApproved(
   }
 
   const recordedHours = submission.hackatimeHours ?? 0;
-  const ariReportedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
-    payableProgramHours,
-  });
   const approvedHours = capToReshipHours(reviewedHours, hourLimit);
 
   if (approvedHours == null && (submission.ariSubmissionId || teammate)) {

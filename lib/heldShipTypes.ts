@@ -20,6 +20,7 @@ export type HeldShip = {
 	suggestedHours: number | null;
 	ownHours: number | null;
 	mostHours: number | null;
+	approvedHours: number | null;
 	lookupNote: string | null;
 	canPay: boolean;
 };
