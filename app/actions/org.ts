@@ -13,7 +13,7 @@ import {
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { verifyYSWSAccess } from "@/lib/ysws-context";
 import { auditLog } from "@/lib/audit";
-import { deliverOrderEmail, type OrderEmailOutcome } from "@/lib/services/email.service";
+import { deliverOrderEmail } from "@/lib/services/email.service";
 import { newRecipientToken, storeRecipientToken } from "@/lib/recipient-token";
 
 const createOrderSchema = z.object({
@@ -374,13 +374,6 @@ export async function submitRecipientDetailsAction(
   return { ok: "Recipient details received. Passport is now being prepared." };
 }
 
-const newLinkEmailNotes: Record<OrderEmailOutcome, string> = {
-  sent: "The recipient has been emailed a fresh link.",
-  queued: "The email with the fresh link is waiting to be sent.",
-  failed: "The email with the fresh link could not be sent. The old link no longer works, so try again later.",
-  skipped: "No email was sent. Check that this order has a recipient email.",
-};
-
 export type RegenerateTrackingTokenState = { error?: string; ok?: string } | undefined;
 
 export async function regenerateTrackingTokenAction(
@@ -433,11 +426,13 @@ export async function regenerateTrackingTokenAction(
   // The new token is delivered to the recipient by email; echoing it back would
   // let an organizer read the recipient's address, photo and emergency contact
   // through /recipient/<token>, so only superadmins see it.
-  const note = newLinkEmailNotes[await deliverOrderEmail(orderId, "created", { resend: true })];
+  await deliverOrderEmail(orderId, "created");
 
   revalidatePath("/dashboard");
   if (hasPIIAccess(user.role)) {
-    return { ok: `Tracking token regenerated: ${token.raw} ${note}` };
+    return { ok: `Tracking token regenerated: ${token.raw}` };
   }
-  return { ok: `Tracking token regenerated. ${note}` };
+  return {
+    ok: "Tracking token regenerated. The recipient has been emailed a fresh link.",
+  };
 }

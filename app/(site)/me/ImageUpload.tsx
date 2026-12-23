@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { MAX_IMAGE_BYTES, uploadImageFile } from "./uploadImage";
 
 export default function ImageUpload({
@@ -30,11 +30,6 @@ export default function ImageUpload({
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // an upload finishes later, after pictures may have been removed
-  const latest = useRef(value);
-  useEffect(() => {
-    latest.current = value;
-  }, [value]);
 
   async function uploadFile(file: File) {
     setError(null);
@@ -45,7 +40,7 @@ export default function ImageUpload({
     setUploading(true);
     try {
       const publicUrl = await uploadImageFile(file, prefix);
-      onChange([...latest.current, publicUrl].slice(0, max));
+      onChange([...value, publicUrl].slice(0, max));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed. Try again.");
     } finally {
