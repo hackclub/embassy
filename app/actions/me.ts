@@ -8,7 +8,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { isUniqueViolation } from "@/lib/db-retry";
 import { getCurrentUserWithRole } from "@/lib/org";
-import { isProjectOwner } from "@/lib/membership";
+import { isProjectOwner, shipperHackatimeProjects } from "@/lib/membership";
 import { findRepoConflictMessage } from "@/lib/repoConflict";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { expireExplore } from "@/lib/exploreCache";
@@ -16,7 +16,6 @@ import {
   newRecipientToken,
   RECIPIENT_TOKEN_TTL_DAYS,
 } from "@/lib/recipient-token";
-import type { Prisma } from "@/generated/prisma/client";
 import { httpUrlSchema } from "@/lib/http-url";
 import { isGithubJournalUrl, journalUrlHint } from "@/lib/journal-url";
 import {
@@ -28,6 +27,15 @@ import {
   SubmissionAccountingError,
   lockSubmissionUser,
 } from "@/lib/submission-accounting";
+import {
+  assertHackatimeNamesUnclaimed,
+  claimHackatimeNames,
+  hackatimeProjectList,
+  readHackatimeProjects,
+  releaseHackatimeNames,
+} from "@/lib/hackatimeClaims";
+import { assertNamesNotReserved } from "@/lib/reservedNames";
+import { awaitingReviewStatuses } from "@/lib/submission-status";
 import {
   buyItemInTx,
   lockUserPurchases,
@@ -64,19 +72,6 @@ function optionalString(value: FormDataEntryValue | null): string | undefined {
 }
 
 const httpUrl = httpUrlSchema;
-
-const hackatimeProjectList = z
-  .union([z.string(), z.array(z.string())])
-  .nullish()
-  .transform((v) => {
-    const raw = v == null ? [] : Array.isArray(v) ? v : [v];
-    return [...new Set(raw.map((n) => n.trim()).filter(Boolean))];
-  })
-  .refine((names) => names.length <= 10, "Link at most 10 Hackatime projects")
-  .refine(
-    (names) => names.every((n) => n.length <= 120),
-    "Hackatime project name is too long",
-  );
 
 const projectSchema = z
   .object({
@@ -117,104 +112,6 @@ const projectSchema = z
       ctx.addIssue({ code: "custom", message: journalUrlHint, path: ["journalUrl"] });
     }
   });
-
-function readHackatimeProjects(formData: FormData): {
-  value: string[];
-  ready: boolean;
-} {
-  const ready = formData.get("hackatimeProjectsReady") === "1";
-  return { value: formData.getAll("hackatimeProject") as string[], ready };
-}
-
-async function assertHackatimeNamesUnclaimed(
-  userId: string,
-  names: string[],
-  excludeProjectId?: string,
-) {
-  const unique = [...new Set(names.filter(Boolean))];
-  if (unique.length === 0) return;
-  const siblings = await prisma.project.findMany({
-    where: {
-      userId,
-      deletedAt: null,
-      ...(excludeProjectId ? { id: { not: excludeProjectId } } : {}),
-      hackatimeProjects: { isEmpty: false },
-    },
-    select: { title: true, hackatimeProjects: true },
-  });
-  for (const sib of siblings) {
-    const existing = sib.hackatimeProjects as string[];
-    const hit = unique.find((n) =>
-      existing.some((e) => e.toLowerCase() === n.toLowerCase()),
-    );
-    if (!hit) continue;
-    const stored = existing.find((e) => e.toLowerCase() === hit.toLowerCase());
-    throw new SubmissionAccountingError(
-      `“${hit}” is already linked to “${sib.title}”${stored && stored !== hit ? ` as “${stored}”` : ""}. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink it there first.`,
-    );
-  }
-}
-
-async function claimHackatimeNames(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  projectId: string,
-  names: string[],
-) {
-  const unique = [...new Set(names.filter(Boolean))];
-  if (unique.length === 0) return;
-  for (const name of unique) {
-    const key = JSON.stringify([userId, name.toLowerCase()]);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
-  }
-  const clash = await tx.$queryRaw<{ name: string; title: string }[]>`
-    SELECT c."name", p."title"
-      FROM "ProjectHackatimeClaim" c
-      JOIN "Project" p ON p."id" = c."projectId"
-     WHERE c."userId" = ${userId}
-       AND c."projectId" <> ${projectId}
-       AND lower(c."name") = ANY(${unique.map((n) => n.toLowerCase())}::text[])
-     LIMIT 1
-  `;
-  if (clash[0]) {
-    throw new SubmissionAccountingError(
-      `“${clash[0].name}” is already linked to “${clash[0].title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink it there first.`,
-    );
-  }
-  try {
-    await tx.$executeRaw`
-      INSERT INTO "ProjectHackatimeClaim" ("id", "userId", "projectId", "name", "createdAt")
-      SELECT md5(random()::text || clock_timestamp()::text), ${userId}, ${projectId}, unnest(${unique}::text[]), CURRENT_TIMESTAMP
-    `;
-  } catch (err) {
-    if (!isUniqueViolation(err)) throw err;
-    const taken = await tx.$queryRaw<{ name: string; title: string }[]>`
-      SELECT c."name", p."title"
-        FROM "ProjectHackatimeClaim" c
-        JOIN "Project" p ON p."id" = c."projectId"
-       WHERE c."userId" = ${userId}
-         AND (c."name" = ANY(${unique}::text[]) OR lower(c."name") = ANY(${unique.map((n) => n.toLowerCase())}::text[]))
-         AND c."projectId" <> ${projectId}
-       LIMIT 1
-    `;
-    const hit = taken[0];
-    throw new SubmissionAccountingError(
-      hit
-        ? `“${hit.name}” is already linked to “${hit.title}”. Each Hackatime project can back only one Embassy project, or its tracked time gets counted twice. Unlink it there first.`
-        : "One of those Hackatime projects was just linked to another of your projects. Try again.",
-    );
-  }
-}
-
-async function releaseHackatimeNames(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  projectId: string,
-) {
-  await tx.$executeRaw`
-    DELETE FROM "ProjectHackatimeClaim" WHERE "projectId" = ${projectId} AND "userId" = ${userId}
-  `;
-}
 
 function omitHackatimeProjects<T extends { hackatimeProjects: string[] }>(
   data: T,
@@ -362,15 +259,15 @@ export async function updateProjectAction(
     select: {
       id: true,
       githubUrl: true,
+      hackatimeProjects: true,
       submissions: {
-        where: { status: "ACCEPTED" },
-        select: { id: true },
-        take: 1,
+        where: { status: { in: ["ACCEPTED", ...awaitingReviewStatuses] } },
+        select: { status: true },
       },
     },
   });
   if (!existing) return { error: "Project not found." };
-  if (existing.submissions.length > 0) {
+  if (existing.submissions.some((ship) => ship.status === "ACCEPTED")) {
     return {
       error:
         "This project has been approved, so its details are locked. Contact an organizer if something needs to change.",
@@ -381,6 +278,13 @@ export async function updateProjectAction(
 
   const parsed = await createProjectData(formData);
   if ("error" in parsed) return { error: parsed.error };
+  // approval locks the details, so an empty link could never be filled in again
+  if (existing.githubUrl && !parsed.data.githubUrl && existing.submissions.length > 0) {
+    return {
+      error:
+        "Keep a code link on this project while it's in review. You can change it to another link.",
+    };
+  }
 
   if (parsed.hackatimeProjectsReady) {
     try {
@@ -427,6 +331,9 @@ export async function updateProjectAction(
           existing.id,
           parsed.data.hackatimeProjects,
         );
+      } else if (parsed.data.githubUrl !== existing.githubUrl) {
+        const linked = await shipperHackatimeProjects(tx, existing, user.id);
+        await assertNamesNotReserved(tx, user.id, existing.id, linked);
       }
     });
   } catch (error) {
@@ -477,7 +384,7 @@ export async function deleteProjectAction(
       } as const;
     }
 
-    // the row stays for admins; the claims go so these names can back a new project
+    // the row stays for admins; the claims go, but names with paid hours stay reserved
     await tx.projectHackatimeClaim.deleteMany({ where: { projectId: existing.id } });
     await tx.project.update({
       where: { id: existing.id },

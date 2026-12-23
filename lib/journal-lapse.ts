@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { listOwnTimelapses, lapseMaxClipsPerEntry } from "@/lib/lapse";
-import { entrySeconds, journalSeconds } from "@/lib/entry-seconds";
-import { minimumShipSeconds } from "@/lib/submission-accounting";
+import { journalSeconds } from "@/lib/entry-seconds";
+import { entryLock } from "@/lib/journal-entries";
+import { entriesOfShip, shipsForJournal } from "@/lib/journalWindow";
+import { lockSubmissionUser, minimumShipSeconds } from "@/lib/submission-accounting";
 
 export { entrySeconds, journalSeconds, lapsePayload } from "@/lib/entry-seconds";
 
@@ -98,6 +100,15 @@ export async function attachLapsesToEntry(
   const fetchedAt = new Date();
   try {
     return await prisma.$transaction(async (tx) => {
+      await lockSubmissionUser(tx, input.userId);
+      const current = await tx.journalEntry.findFirst({
+        where: { id: entry.id, userId: input.userId },
+        select: { projectId: true, createdAt: true },
+      });
+      if (!current) return { ok: false as const, error: "Journal entry not found." };
+      const locked = await entryLock(tx, current);
+      if (locked) return { ok: false as const, error: locked };
+
       const taken = await tx.journalEntryLapse.findFirst({
         where: {
           lapseTimelapseId: { in: ids },
@@ -153,37 +164,31 @@ export async function attachLapsesToEntry(
   }
 }
 
-export async function shipWindowStart(
-  userId: string,
-  projectId: string,
-): Promise<Date | null> {
-  const prior = await prisma.submission.findFirst({
-    where: {
-      userId,
-      projectId,
-      OR: [{ status: { not: "REJECTED" } }, { creditsAwarded: { not: null } }],
-    },
-    orderBy: { createdAt: "desc" },
-    select: { createdAt: true },
-  });
-  return prior?.createdAt ?? null;
-}
-
 export async function hardwareJournalSeconds(
   userId: string,
   projectId: string,
-): Promise<{ seconds: number; entries: number }> {
-  const since = await shipWindowStart(userId, projectId);
-  const rows = await prisma.journalEntry.findMany({
-    where: {
-      userId,
-      projectId,
-      ...(since ? { createdAt: { gt: since } } : {}),
-    },
+  db: Prisma.TransactionClient = prisma,
+): Promise<{ seconds: number; entries: number; unclear: boolean; newestAt: Date | null }> {
+  const rows = await db.journalEntry.findMany({
+    where: { userId, projectId },
     select: {
+      createdAt: true,
+      updatedAt: true,
       unrecordedSeconds: true,
-      lapses: { select: { durationSeconds: true } },
+      lapses: { select: { durationSeconds: true, createdAt: true } },
     },
   });
-  return { seconds: journalSeconds(rows), entries: rows.length };
+  const ships = rows.length > 0 ? await shipsForJournal(db, userId, projectId) : [];
+  const { counted, unclear } = entriesOfShip(rows, ships, null);
+  const times = counted.flatMap((entry) => [
+    +entry.createdAt,
+    +entry.updatedAt,
+    ...entry.lapses.map((clip) => +clip.createdAt),
+  ]);
+  return {
+    newestAt: times.length > 0 ? new Date(Math.max(...times)) : null,
+    seconds: journalSeconds(counted),
+    entries: counted.length,
+    unclear: unclear.length > 0,
+  };
 }

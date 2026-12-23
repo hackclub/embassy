@@ -19,6 +19,7 @@ let missingRecordOn: "get" | "patch" | null;
 let patchFault: string | null;
 let doubleDipMatches: Row[];
 let creditTransactions: Row[];
+let projectUpdates: Row[] = [];
 const realFetch = globalThis.fetch;
 
 const savedToken = process.env.PII_ENCRYPTION_KEY;
@@ -50,6 +51,8 @@ function matches(row: Row, where: Row = {}): boolean {
     if (value && typeof value === "object") {
       if ("not" in value) return row[key] !== value.not;
       if ("in" in value) return value.in.includes(row[key]);
+      if ("lt" in value) return row[key] < value.lt;
+      if ("gt" in value) return row[key] > value.gt;
       if (key === "user") return matches(row.user ?? {}, value);
       if (key === "project") return matches(row.project ?? {}, value);
     }
@@ -75,6 +78,7 @@ function client() {
     submission: {
       findMany: async ({ where }: Row) =>
         submissions.filter((s) => matches(s, where)).map((s) => ({ ...s })),
+      findFirst: async ({ where }: Row) => submissions.find((s) => matches(s, where)) ?? null,
       findUnique: async ({ where }: Row) => {
         const row = submissions.find((s) => matches(s, where));
         return row ? { ...row } : null;
@@ -103,6 +107,12 @@ function client() {
     },
     project: {
       updateMany: async () => ({ count: 1 }),
+      findUnique: async () => ({
+        demoUrl: "https://example.test/new",
+        thumbnailUrl: null,
+        doubleDipMatchedOn: "demo_url",
+      }),
+      update: async ({ data }: Row) => projectUpdates.push(data),
     },
     $queryRaw: async () => [{ id: "maker" }],
     $transaction: async (fn: (tx: Row) => Promise<unknown>) => fn(db),
@@ -164,6 +174,7 @@ beforeEach(() => {
   patchFault = null;
   doubleDipMatches = [];
   creditTransactions = [];
+  projectUpdates = [];
   process.env.FEATURE_UNIFIED = "true";
   process.env.UNIFIED_AIRTABLE_API_KEY = "test-only-key";
   process.env.UNIFIED_AIRTABLE_BASE_ID = "appTESTBASE";
@@ -228,6 +239,7 @@ afterEach(() => {
 function acceptedRow(overrides: Row = {}): Row {
   return {
     id: "s1",
+    countedShipIds: [],
     userId: "maker",
     projectId: "p1",
     title: "Fixture",
@@ -702,6 +714,25 @@ describe("a project submitted elsewhere needs 4 new tracked hours", () => {
     if (result.ok) return;
     expect(result.error).toContain("no approval date");
     expect(row().status).toBe("REJECTED");
+  });
+
+  test("a rejected ship's new demo link is taken off the project again", async () => {
+    const createdAt = new Date("2026-09-20T00:00:00Z");
+    submissions.push(
+      { ...acceptedRow(), createdAt, shippedDemoUrl: "https://example.test/new" },
+      {
+        ...acceptedRow(),
+        id: "earlier",
+        createdAt: new Date("2026-09-01T00:00:00Z"),
+        shippedDemoUrl: "https://example.test/old",
+      },
+    );
+    doubleDipMatches = [{ ysws: "Macondo", matchedOn: "code_url", approvedAt: null }];
+    expect((await pushFinalSubmission("s1")).ok).toBe(false);
+    expect(row().status).toBe("REJECTED");
+    expect(projectUpdates).toEqual([
+      expect.objectContaining({ demoUrl: "https://example.test/old", doubleDipMatchedOn: null }),
+    ]);
   });
 
   test("a Hackatime read failure rejects", async () => {

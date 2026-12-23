@@ -7,6 +7,7 @@ import { submissionsOpen } from "@/lib/submissions-open";
 import { projectTrackIsHardware } from "@/lib/project-track";
 import { shipsJournalOnly } from "@/lib/team-submission";
 import { hardwareJournalSeconds } from "@/lib/journal-lapse";
+import { paidShipsBeforeRemake } from "@/lib/remadeProject";
 import { loadProjectCards } from "../../loadProjectCards";
 import { decideProjectAccess } from "./projectAccess";
 import PilotCompanion from "../../home/PilotCompanion";
@@ -67,6 +68,11 @@ export default async function ProjectPage({
     (row) => row.userId,
   );
 
+  const viewerHasApprovedShip =
+    approvedShippers.includes(subjectUserId) ||
+    (await paidShipsBeforeRemake(prisma, project.id, [subjectUserId])).length >
+      0;
+
   const latestSubmission = await prisma.submission.findFirst({
     where: { projectId: project.id },
     orderBy: { createdAt: "desc" },
@@ -108,7 +114,7 @@ export default async function ProjectPage({
           journalOnly={journalOnly}
           embassyJournalSeconds={embassyJournalSeconds}
           projectHasApprovedShip={approvedShippers.length > 0}
-          viewerHasApprovedShip={approvedShippers.includes(subjectUserId)}
+          viewerHasApprovedShip={viewerHasApprovedShip}
           readOnly={readOnly}
           permanentlyRejected={Boolean(shipHistory?.permanentlyRejectedAt)}
           permanentlyRejectedReason={

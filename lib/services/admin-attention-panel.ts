@@ -1,4 +1,9 @@
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
+import {
+  blockedByUnclearJournal,
+  heldForHoursCheck,
+  type HoursChecks,
+} from "@/lib/services/attentionHours";
 
 export type AttentionSeverity = "urgent" | "watch";
 
@@ -31,6 +36,7 @@ export type AttentionPanelInput = {
   unauthorizedAttemptsLast24h: number;
   ledgerMismatchedUsers: number;
   balancesWithNoMovements: number;
+  hoursChecks: HoursChecks;
 };
 
 export type AttentionFinding = {
@@ -41,6 +47,7 @@ export type AttentionFinding = {
   detail: string;
   href: string;
   linkLabel: string;
+  since?: string | null;
 };
 
 export type AttentionPanelResult = {
@@ -375,6 +382,8 @@ function unauthorizedAttempts(input: AttentionPanelInput): AttentionFinding | nu
 type AttentionCheck = (input: AttentionPanelInput) => AttentionFinding | null;
 
 const CHECKS: readonly AttentionCheck[] = [
+  (input) => heldForHoursCheck(input.hoursChecks.heldShips),
+  (input) => blockedByUnclearJournal(input.hoursChecks.unclearJournals),
   (input) => zeroCreditAward(input.submissions),
   (input) => ariFraudFailed(input.submissions),
   (input) => ledgerDrift(input),

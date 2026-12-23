@@ -28,7 +28,9 @@ const tx = {
           (audit.afterValue as Row).shipId === where.afterValue.equals,
       ) ?? null,
   },
+  journalEntry: { findMany: async () => [] },
   submission: {
+    findMany: async () => [],
     update: async ({ data }: { data: Row }) => {
       updates.push(data);
       return data;

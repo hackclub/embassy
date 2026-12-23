@@ -340,6 +340,17 @@ export function sumClaimedSeconds(
   return total;
 }
 
+export function sumArchivedSeconds(
+  rows: HackatimeProjectRow[],
+  names: readonly string[],
+): number {
+  const archived = rows.filter((row) => row.archived);
+  return sumClaimedSeconds(
+    archived.map((row) => ({ ...row, archived: false })),
+    names,
+  );
+}
+
 // in-process per (user, day, claimed names): dedupes the 30s browser polls so
 // parallel tabs share one Hackatime read, and serves the last good read when
 // the live fetch is momentarily unavailable instead of a bare 0
@@ -502,7 +513,7 @@ export type HackatimeProjectRange = { first: string; last: string };
 
 export type HackatimeProjectRanges =
   | { ok: true; ranges: Map<string, HackatimeProjectRange> }
-  | { ok: false; error: string };
+  | { ok: false; error: string; found?: Map<string, HackatimeProjectRange> };
 
 const ISO_8601_UTC =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -643,6 +654,7 @@ export async function fetchProjectDateRanges(
   if (gaps.length > 0) {
     return {
       ok: false,
+      found: ranges,
       error:
         `GET ${endpoint} returned no usable date range for ${gaps.length} of the ${names.length} ` +
         `claimed project(s): ${gaps.join("; ")}. A project missing from the response has no ` +
@@ -934,10 +946,12 @@ export async function readWindowProjectRows(
   token: string,
   start: string,
   end: string,
+  { includeArchived = false }: { includeArchived?: boolean } = {},
 ): Promise<HackatimeWindowRead> {
   const read = await fetchProjectRows(token, {
     start_date: start,
     end_date: `${end}T23:59:59Z`,
+    ...(includeArchived ? { include_archived: "true" } : {}),
   });
   if (read.status === 401 || read.status === 403) return { kind: "expired" };
   if (!read.ok || read.rows === null) return { kind: "unavailable" };

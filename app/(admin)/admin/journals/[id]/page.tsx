@@ -1,3 +1,5 @@
+import { entriesOfShip, shipsForJournal } from '@/lib/journalWindow';
+import { reviewedLinks } from '@/lib/shipLinks';
 import { notFound } from 'next/navigation';
 import { requireAdminPage } from '@/lib/guards';
 import { prisma } from '@/lib/prisma';
@@ -9,7 +11,7 @@ import { entrySeconds } from '@/lib/entry-seconds';
 import { resolvePublicImageUrl } from '@/lib/r2-public-url';
 import PageHeader from '@/components/console/page-header';
 import { StatusPill } from '@/components/console/status-pill';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import JournalDecisionForm from '../JournalDecisionForm';
 import JournalMarkdown from '../JournalMarkdown';
 import { reviewStage } from '../reviewStage';
@@ -82,20 +84,25 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 	});
 	if (!submission) notFound();
 
-	const [entries, priorSubmissions] = await Promise.all([
+	const [written, priorSubmissions] = await Promise.all([
 		submission.projectId
 			? prisma.journalEntry.findMany({
-					where: { projectId: submission.projectId, userId: submission.userId },
+					where: {
+						projectId: submission.projectId,
+						userId: submission.userId,
+						createdAt: { lte: submission.createdAt }
+					},
 					orderBy: [{ entryDate: 'desc' }, { createdAt: 'desc' }],
-					take: entryLimit,
 					select: {
 						id: true,
 						title: true,
 						content: true,
 						entryDate: true,
+						createdAt: true,
 						imageUrls: true,
 						unrecordedSeconds: true,
 						lapses: {
+							where: { createdAt: { lte: submission.createdAt } },
 							orderBy: { createdAt: 'asc' },
 							select: { id: true, name: true, durationSeconds: true, lapseTimelapseId: true }
 						}
@@ -107,6 +114,15 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 		})
 	]);
 
+	const ships = submission.projectId
+		? await shipsForJournal(prisma, submission.userId, submission.projectId)
+		: [];
+	const shipped = entriesOfShip(written, ships, submission.id);
+	const unclearIds = new Set(shipped.unclear.map((entry) => entry.id));
+	const entries = written
+		.filter((entry) => shipped.counted.includes(entry) || unclearIds.has(entry.id))
+		.slice(0, entryLimit);
+
 	const slackNames = await slackNamesFor([
 		submission.user.slackId,
 		submission.reviewer?.slackId,
@@ -114,9 +130,10 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 	]);
 	const makerName = viewerName(submission.user, slackNames, canViewNames, 'an unnamed maker');
 	const project = submission.project;
+	const links = reviewedLinks(submission, project);
 	const title = project?.title ?? submission.title;
 	const stage = reviewStage(submission);
-	const thumbnailUrl = resolvePublicImageUrl(project?.thumbnailUrl);
+	const thumbnailUrl = resolvePublicImageUrl(links.thumbnailUrl);
 	const awaitingDecision = submission.status === 'SUBMITTED';
 
 	return (
@@ -157,7 +174,7 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 									<OutboundLink href={project?.githubUrl ?? null} />
 								</Fact>
 								<Fact label="Demo">
-									<OutboundLink href={project?.demoUrl ?? null} />
+									<OutboundLink href={links.demoUrl} />
 								</Fact>
 								<Fact label="Journal source">
 									<OutboundLink href={submission.journalUrl} />
@@ -205,6 +222,11 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 						<Card>
 							<CardHeader>
 								<CardTitle>Embassy journal entries ({entries.length})</CardTitle>
+								{unclearIds.size > 0 && (
+									<CardDescription>
+										{unclearIds.size} may already be counted on an earlier ship. Check before approving.
+									</CardDescription>
+								)}
 							</CardHeader>
 							<CardContent>
 								<ol role="list" className="divide-y">

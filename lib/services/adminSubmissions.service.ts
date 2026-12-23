@@ -11,13 +11,16 @@ import {
   notifyMakerOfReview,
   notifyMakerOfRevert,
 } from "@/lib/services/review-notify.service";
+import { takeBackShipLinks } from "@/lib/shipLinks";
 import {
+  assertHoursNotShared,
+  HoursHeldError,
   lockSubmissionUser,
   reverseSubmissionCredits,
 } from "@/lib/submission-accounting";
 import { ProjectAdminError } from "@/lib/services/adminProjects.service";
 import { withAuditExtra, type ServiceActor } from "@/lib/services/serviceActor";
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type Submission } from "@/generated/prisma/client";
 
 export type PushableSubmission = {
   id: string;
@@ -152,6 +155,15 @@ export async function pushOneSubmissionToUnified(input: {
   return { submission, result };
 }
 
+async function refuseSharedHours(row: Submission): Promise<void> {
+  try {
+    await assertHoursNotShared(prisma, row);
+  } catch (error) {
+    if (!(error instanceof HoursHeldError)) throw error;
+    throw new ProjectAdminError(error.message);
+  }
+}
+
 export async function setSubmissionStatus(input: {
   actor: ServiceActor;
   submissionId: string;
@@ -184,6 +196,13 @@ export async function setSubmissionStatus(input: {
     );
   }
 
+  if (status === "SUBMITTED") {
+    for (const { id } of rows) {
+      const row = await prisma.submission.findUnique({ where: { id } });
+      if (row) await refuseSharedHours(row);
+    }
+  }
+
   const reviewedAt = new Date();
   await prisma.$transaction(
     rows.map((row) =>
@@ -196,6 +215,8 @@ export async function setSubmissionStatus(input: {
           reviewReason: reason,
           ariDecision: null,
           ariSendError: null,
+          hoursCheckAt: null,
+          hoursHold: Prisma.DbNull,
         },
       }),
     ),
@@ -279,6 +300,7 @@ export async function revertSubmission(input: {
               actorType: actor.actorType === "API" ? "API" : "ADMIN",
             });
           }
+          await takeBackShipLinks(tx, submission);
           await tx.submission.update({
             where: { id: submission.id },
             data: {
@@ -296,6 +318,8 @@ export async function revertSubmission(input: {
               reviewedById: null,
               reviewReason: reason,
               ariSendError: null,
+              hoursCheckAt: null,
+              hoursHold: Prisma.DbNull,
             },
           });
           done.push(candidate);

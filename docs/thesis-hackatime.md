@@ -23,7 +23,7 @@ Every signature, timestamp or replay failure answers `401 {"error":"unauthorized
 }
 ```
 
-`maker` needs at least one identifier. `projects` takes 1 to 20 names, matched case-insensitively. `start` and `end` are UTC days, end inclusive, at most 400 days apart. Anything else answers `400 {"error":"invalid_request"}` (or `invalid_json`).
+`maker` needs at least one identifier. `projects` takes 1 to 20 names, matched case-insensitively. `start` and `end` are UTC days, end inclusive, at most 400 days apart. `ranges` is an optional boolean, `false` when left out. Anything else answers `400 {"error":"invalid_request"}` (or `invalid_json`).
 
 ## Response
 
@@ -40,4 +40,18 @@ Every signature, timestamp or replay failure answers `401 {"error":"unauthorized
 
 Only requested projects, counted inside the window, are returned. `days` is always `null` (totals only, no per-day split) and `ai_seconds` is always `null` because no authenticated Hackatime endpoint Embassy uses exposes categories. No names, emails, ids or other projects are ever returned.
 
-Each request makes one Hackatime projects read over the requested window, using the maker's own stored token; the rows it returns carry every project, so the requested ones are picked from that one answer.
+With `"ranges": true` each project also has `first_at` and `last_at`: the first and last tracked moment inside the window, as ISO UTC in whole seconds, or `null` when there is none or it couldn't be read. A failed read of these never changes the status or the seconds. `archived_seconds` is the time inside the window on projects of that name the maker archived in Hackatime, `0` when there is none. `seconds` never includes it.
+
+```json
+{
+  "name": "project name",
+  "seconds": 5400,
+  "days": null,
+  "ai_seconds": null,
+  "first_at": "2026-09-02T14:03:11Z",
+  "last_at": "2026-09-18T20:41:57Z",
+  "archived_seconds": 0
+}
+```
+
+Each request makes one Hackatime projects read over the requested window, using the maker's own stored token; the rows it returns carry every project, so the requested ones are picked from that one answer. Asking for `ranges` adds one read of the project details.

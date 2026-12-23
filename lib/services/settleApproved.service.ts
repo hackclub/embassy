@@ -12,7 +12,7 @@ import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
 import { getZineBonusEnabled } from "@/lib/appSettings";
 import {
-  assertSubmissionCanBeAwarded,
+  HoursHeldError,
   lockSubmissionUser,
   SubmissionHeldError,
 } from "@/lib/submission-accounting";
@@ -22,7 +22,12 @@ import {
   type AriReviewWithSeconds,
 } from "@/lib/ari-review-fields";
 import { capToReshipHours } from "@/lib/reship";
+import { awardHourLimit, changedQuestionHold, recordHoursHold } from "@/lib/reshipCap";
+import { readHoursHold } from "@/lib/hoursHold";
+import { publishShipLinks } from "@/lib/shipLinks";
 import type { UnifiedPushResult } from "@/lib/unified";
+
+const paidMeanwhile = "Another ship was paid in the meantime. Check the new number.";
 
 export class SettleApprovedError extends Error {}
 
@@ -30,6 +35,8 @@ export interface SettleApprovedInput {
   submissionId: string;
   validZine: boolean;
   allowDoubleDipReinstate: boolean;
+  // an admin's own number for a held ship
+  confirmedHours?: number;
   actor: { id: string; actorType: "SYSTEM" | "ADMIN" };
 }
 
@@ -57,27 +64,43 @@ export function isDoubleDipRejection(submission: {
   );
 }
 
-export async function settleApproved(
+async function platformApproval(
   input: SettleApprovedInput,
-): Promise<SettleApprovedResult> {
-  const { submissionId, validZine, allowDoubleDipReinstate, actor } = input;
-  const holder = await prisma.submission.findUnique({
-    where: { id: submissionId },
-    select: { reviewPlatform: true, ariSubmissionId: true },
-  });
-  const platform = (holder ? platformHolding(holder) : null) ?? platformForNewShip();
+  holder:
+    | (Parameters<typeof platformHolding>[0] & { teamLeadSubmissionId: string | null })
+    | null,
+) {
+  const { submissionId, allowDoubleDipReinstate } = input;
+  // a teammate's row has no ship of its own there, the lead's review covers it
+  const leadId = input.confirmedHours === undefined ? null : holder?.teamLeadSubmissionId;
+  const reviewed = leadId
+    ? await prisma.submission.findUnique({
+        where: { id: leadId },
+        select: { reviewPlatform: true, ariSubmissionId: true },
+      })
+    : holder;
+  const platform = (reviewed ? platformHolding(reviewed) : null) ?? platformForNewShip();
   const client = platform ? clientForPlatform(platform) : null;
   if (!client || !platform) {
     throw new SettleApprovedError("The review platform holding this ship is not configured.");
   }
   const label = platformLabel(platform);
 
-  const live = await client.ships.status({ external_id: submissionId });
+  const live = await client.ships.status({ external_id: leadId ?? submissionId });
   const decision = (live as unknown as Record<string, unknown>).decision;
   if (live.phase !== "reviewed" || decision !== "approved") {
     throw new SettleApprovedError(
       `Refusing: ${label} reports phase=${live.phase} decision=${String(decision)} (need reviewed/approved).`,
     );
+  }
+
+  if (leadId) {
+    return {
+      label,
+      approvedHours: undefined,
+      reportedHours: null,
+      live: { reviewPlatform: platform, ariLastSyncAt: new Date() },
+    };
   }
 
   const journalRow = await prisma.submission.findUnique({
@@ -109,7 +132,7 @@ export async function settleApproved(
   // review status omits review fields; a reinstated rejection keeps the hours ari sent when it approved
   const approvedHours =
     liveHours ?? (allowDoubleDipReinstate ? (journalRow?.ariApprovedHours ?? null) : null);
-  if (approvedHours == null) {
+  if (approvedHours == null && input.confirmedHours === undefined) {
     throw new SettleApprovedError(
       `Refusing: ${label} approved but sent no hours figure (no approved_hours/approved_minutes). ` +
         `This script credits ${label}'s number, never our tracked Hackatime total, because a total ` +
@@ -117,6 +140,36 @@ export async function settleApproved(
         "instead of settling it here.",
     );
   }
+  return {
+    label,
+    approvedHours: approvedHours ?? undefined,
+    reportedHours: ariReportedHours ?? null,
+    live: { ariSubmissionId: live.id, reviewPlatform: platform, ariLastSyncAt: new Date() },
+  };
+}
+
+export async function settleApproved(
+  input: SettleApprovedInput,
+): Promise<SettleApprovedResult> {
+  const { submissionId, validZine, allowDoubleDipReinstate, actor } = input;
+  const { confirmedHours } = input;
+  const holder = await prisma.submission.findUnique({
+    where: { id: submissionId },
+    select: {
+      reviewPlatform: true,
+      ariSubmissionId: true,
+      hoursHold: true,
+      teamLeadSubmissionId: true,
+    },
+  });
+  // our own journal review already approved this one, so no platform has a decision to read
+  const inJournalReview =
+    confirmedHours !== undefined &&
+    readHoursHold(holder?.hoursHold)?.source === "journalReview";
+  const approval = inJournalReview ? null : await platformApproval(input, holder);
+  const label = approval?.label ?? "Journal review";
+  const approvedHours = confirmedHours ?? approval?.approvedHours;
+  if (approvedHours === undefined) throw new SettleApprovedError("No approved hours to settle.");
 
   const settled = await prisma.$transaction(
     async (tx) => {
@@ -145,10 +198,29 @@ export async function settleApproved(
           `Submission is ${submission.status}, not awaiting review.`,
         );
       }
+      let hourLimit: number | null;
+      let oldNumber = false;
       try {
-        await assertSubmissionCanBeAwarded(tx, submission);
+        hourLimit = await awardHourLimit(tx, submission, {
+          // a reinstated ship goes back to the hours it was already paid
+          hoursConfirmed: confirmedHours !== undefined || reinstating,
+          approvedHours: approval?.approvedHours,
+        });
+        const changed =
+          confirmedHours === undefined ? null : await changedQuestionHold(tx, submission);
+        if (changed) {
+          oldNumber = true;
+          throw new HoursHeldError(changed);
+        }
       } catch (error) {
         if (!(error instanceof SubmissionHeldError)) throw error;
+        await recordHoursHold(
+          tx,
+          submission.id,
+          error,
+          inJournalReview ? "journalReview" : "platform",
+          validZine,
+        );
         await auditLog(
           {
             entityType: "Submission",
@@ -162,17 +234,15 @@ export async function settleApproved(
           },
           tx,
         );
-        return { heldReason: error.message };
+        return { heldReason: oldNumber ? paidMeanwhile : error.message };
       }
-      const creditedHours = capToReshipHours(approvedHours, submission);
+      const creditedHours = capToReshipHours(approvedHours, hourLimit);
       const zineBonus = validZine && (await getZineBonusEnabled(tx));
       const credits = creditsForHours(creditedHours, { hasZine: zineBonus });
       await tx.submission.update({
         where: { id: submission.id },
         data: {
-          ariSubmissionId: live.id,
-          reviewPlatform: platform,
-          ariLastSyncAt: new Date(),
+          ...(approval?.live ?? {}),
           status: "ACCEPTED",
           creditsAwarded: credits,
           zineBonus: zineBonus && credits > 0,
@@ -180,12 +250,13 @@ export async function settleApproved(
           reviewedAt: new Date(),
           reviewReason: "Shipped! Your project's been approved. Nice one.",
           ariApprovedHours: creditedHours,
-          ariReportedHours: ariReportedHours ?? submission.ariReportedHours ?? null,
+          ariReportedHours: approval?.reportedHours ?? submission.ariReportedHours ?? null,
           ariPhase: "reviewed",
           ariDecision: "approved",
           ...(reinstating ? { unifiedError: null } : {}),
         },
       });
+      await publishShipLinks(tx, submission);
       if (credits > 0) {
         await addCredits(
           {
@@ -219,10 +290,14 @@ export async function settleApproved(
       actorType: actor.actorType,
       afterValue: {
         event: "review.approved",
-        ariId: live.id,
-        via: "settle:approved",
+        ariId: approval?.live.ariSubmissionId ?? null,
+        via: confirmedHours === undefined ? "settle:approved" : "heldShip",
+        ...(confirmedHours === undefined ? {} : { confirmedHours, credits: settled.credits }),
       },
-      description: `${label} approved submission "${settled.title}"`,
+      description:
+        confirmedHours === undefined
+          ? `${label} approved submission "${settled.title}"`
+          : `Paid held submission "${settled.title}" with ${confirmedHours}h confirmed by an admin`,
     });
   } catch (error) {
     console.warn(

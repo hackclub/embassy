@@ -36,6 +36,7 @@ mock.module("@/lib/journal-time", () => ({
   sweepUnclaimedSecondsInTx: async () => {},
 }));
 mock.module("@/lib/db-retry", () => ({
+  isUniqueViolation: () => false,
   withDbRetry: (run: () => unknown) => run(),
 }));
 mock.module("@/lib/submission-accounting", () => ({
@@ -53,19 +54,28 @@ mock.module("@/lib/review", () => ({
 }));
 mock.module("@/lib/review-platform", () => ({ isReviewEnabled: () => false }));
 mock.module("@/lib/shoutouts/enqueue", () => ({ enqueueShipShoutout: async () => {} }));
+const realReship = await import("@/lib/reship");
 mock.module("@/lib/reship", () => ({
+  ...realReship,
   newSecondsSince: (seconds: number) => seconds,
   permanentlyRejectedMessage: "rejected",
   progressAttestationMissing: "attest",
   reshipBaselineHours: async () => null,
   shortOfReshipProgress: () => null,
+  shipHours: () => 0,
 }));
-mock.module("@/lib/double-dip", () => ({ findDoubleDip: async () => [] }));
+const realDoubleDip = await import("@/lib/double-dip");
+mock.module("@/lib/double-dip", () => ({
+  ...realDoubleDip,
+  findDoubleDip: async () => [],
+}));
 mock.module("@/lib/repoConflict", () => ({
   findRepoConflictMessage: async () => null,
 }));
 mock.module("@/lib/sentry", () => ({ captureSubmissionError: () => {} }));
 mock.module("@/lib/membership", () => ({
+  isProjectOwner: async () => true,
+  shipperHackatimeProjects: async () => [],
   assertRosterShippingReady: async () => {},
   ProjectMembershipError: class extends Error {},
   RosterMissingEvidenceError: class extends Error {},
@@ -90,6 +100,7 @@ const transaction = {
 };
 mock.module("@/lib/prisma", () => ({
   prisma: {
+    submission: { count: async () => 0 },
     project: {
       findFirst: async () => projectRow,
       updateMany: async () => ({ count: 1 }),

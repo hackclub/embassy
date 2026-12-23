@@ -103,7 +103,11 @@ const prismaClient = {
     update: submissionUpdate,
     updateMany: submissionUpdateMany,
   },
-  projectHackatimeClaim: { deleteMany: claimDeleteMany },
+  projectHackatimeClaim: {
+    findMany: async () => [{ name: "alpha" }],
+    deleteMany: claimDeleteMany,
+  },
+  $queryRaw: async () => [],
   $transaction: transaction,
 };
 mock.module("@/lib/prisma", () => ({ prisma: prismaClient }));
@@ -334,14 +338,14 @@ describe("adminRemoveMemberAction", () => {
       }),
     );
     expect(claimDeleteMany).toHaveBeenCalledWith({
-      where: { projectId: "p1", userId: "u2" },
+      where: { projectId: "p1", userId: "u2", name: { in: ["alpha"] } },
     });
   });
 
-  it("keeps the claim when the member ever submitted", async () => {
-    submissionFindFirst.mockImplementation(async (args) =>
-      (args as { where: { OR?: unknown } }).where.OR ? null : { id: "s9" },
-    );
+  it("keeps a name the member's own ship counted", async () => {
+    submissionFindMany.mockImplementationOnce(async () => [
+      { hackatimeWaived: false, hackatimeSourceProjects: ["alpha"] },
+    ]);
     const result = await tools.adminRemoveMemberAction(
       undefined,
       form({ projectId: "p1", userId: "u2" }),

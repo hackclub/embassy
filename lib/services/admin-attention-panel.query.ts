@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { countHoursChecks } from "@/lib/unclearJournals";
 import type {
   AttentionPanelInput,
   AttentionSubmission,
@@ -68,7 +69,7 @@ async function buildAttentionInput(options: {
     ? await approvalsWithoutHoursAuditIds()
     : [];
 
-  const [submissions, unauthorized, ledgerMismatchedUsers, stranded] = await Promise.all([
+  const [submissions, unauthorized, ledgerMismatchedUsers, stranded, hoursChecks] = await Promise.all([
     prisma.submission.findMany({
       where: {
         OR: [
@@ -97,6 +98,7 @@ async function buildAttentionInput(options: {
     prisma.user.count({
       where: { creditsBalance: { not: 0 }, creditTransactions: { none: {} } },
     }),
+    countHoursChecks(),
   ]);
 
   const ids = submissions.map((s) => s.id);
@@ -144,6 +146,7 @@ async function buildAttentionInput(options: {
     unauthorizedAttemptsLast24h: unauthorized,
     ledgerMismatchedUsers,
     balancesWithNoMovements: stranded,
+    hoursChecks,
   };
 }
 

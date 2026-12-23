@@ -9,11 +9,18 @@ export async function findForeignDoubleDips(submission: {
   projectId: string | null;
   unifiedAirtableRecordId: string | null;
   unifiedSentAt: Date | null;
+  shippedDemoUrl: string | null;
+  countedShipIds: string[];
   project: { githubUrl: string | null; demoUrl: string | null } | null;
 }): Promise<DoubleDipMatch[]> {
   const projectRows = submission.projectId
     ? await prisma.submission.findMany({
-        where: { projectId: submission.projectId },
+        where: {
+          OR: [
+            { projectId: submission.projectId },
+            { id: { in: submission.countedShipIds } },
+          ],
+        },
         select: {
           id: true,
           userId: true,
@@ -29,7 +36,7 @@ export async function findForeignDoubleDips(submission: {
     projectRows.some((row) => row.unifiedAirtableRecordId || row.unifiedSentAt);
   const matches = await findDoubleDip({
     codeUrl: submission.project?.githubUrl ?? null,
-    demoUrl: submission.project?.demoUrl ?? null,
+    demoUrl: submission.shippedDemoUrl ?? submission.project?.demoUrl ?? null,
   });
   return matches.filter(
     (match) => !(ownRecordExists && isEmbassyEntry(match.ysws)),

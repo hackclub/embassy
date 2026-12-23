@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { normalizeProjectTrack } from "@/lib/project-track";
 import { resolvePublicImageUrl } from "@/lib/r2-public-url";
+import { reviewedLinks } from "@/lib/shipLinks";
 import { revertedReason } from "@/lib/review-webhook/shared";
 
 export const historySelect = {
@@ -22,6 +23,8 @@ export const historySelect = {
   ariAdditionalJustification: true,
   hackatimeHours: true,
   hackatimeSourceProjects: true,
+  shippedDemoUrl: true,
+  shippedThumbnailUrl: true,
   project: {
     select: {
       description: true,
@@ -93,14 +96,15 @@ function handbookOf(row: HistoryRow) {
 
 function shipOf(row: HistoryRow) {
   const { project } = row;
+  const links = reviewedLinks(row, project);
   return {
     title: row.title,
     description: row.description ?? project?.description ?? row.title,
     track: normalizeProjectTrack(project?.track),
-    thumbnail_url: resolvePublicImageUrl(project?.thumbnailUrl) ?? null,
+    thumbnail_url: resolvePublicImageUrl(links.thumbnailUrl) ?? null,
     authors: [],
     repo_url: project?.githubUrl ?? row.url ?? "",
-    demo_url: project?.demoUrl ?? null,
+    demo_url: links.demoUrl,
     hackatime_projects: row.hackatimeSourceProjects.slice(
       0,
       maxHackatimeProjects,

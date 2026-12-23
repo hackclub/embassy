@@ -1,13 +1,13 @@
 import type { AriCollaboratorInput } from "@hackclub/ari";
 import { prisma } from "@/lib/prisma";
-import { getLinkedAccount, readTrackedTime } from "@/lib/hackatime";
+import { getLinkedAccount } from "@/lib/hackatime";
 import { YSWS_START_DATE } from "@/lib/constants";
-import {
-  hardwareJournalSeconds,
-  shortOfMinimumJournalTime,
-} from "@/lib/journal-lapse";
+import { hardwareJournalSeconds, shortOfMinimumJournalTime } from "@/lib/journal-lapse";
+import { unclearJournalMessage } from "@/lib/journalWindow";
+import { paidShipsBeforeRemake } from "@/lib/remadeProject";
+import { approvedShipsOf } from "@/lib/reshipWindow";
+import { measureShip } from "@/lib/shipMeasure";
 import { shipperHackatimeProjects } from "@/lib/membership";
-import { projectTrackIsHardware } from "@/lib/project-track";
 import { fetchSlackDisplayName } from "@/lib/slack-avatar";
 import {
   SubmissionAccountingError,
@@ -31,6 +31,7 @@ export type Shipper = {
   source: AccountingSource | null;
   trackedSeconds: number;
   timedByJournal?: boolean;
+  approvedShips: number;
 };
 
 export type ShipperFailure = { error: string; code?: string };
@@ -80,17 +81,9 @@ async function prepareOne(
   project: ShipProject,
   member: Member,
   isSubmitter: boolean,
+  chosenProjects?: string[],
 ): Promise<Shipper | ShipperFailure> {
-  const hardware = projectTrackIsHardware(project.track);
   const base = { userId: member.userId, slackId: member.user.slackId, isSubmitter };
-  const waived: Shipper = {
-    ...base,
-    hackatimeUid: null,
-    sourceProjects: [],
-    source: null,
-    trackedSeconds: 0,
-  };
-
   if (!member.user.email || !member.user.slackId) {
     return {
       error:
@@ -98,69 +91,64 @@ async function prepareOne(
     };
   }
 
-  if (hardware && !project.journalUrl) {
-    const journal = await hardwareJournalSeconds(member.userId, project.id);
-    if (journal.seconds > 0) {
-      const shortfall = shortOfMinimumJournalTime(journal.seconds);
+  const sourceProjects =
+    chosenProjects ??
+    (await shipperHackatimeProjects(prisma, project, member.userId));
+  const measure = await measureShip(project, member.userId, sourceProjects);
+  const waived: Shipper = {
+    ...base,
+    hackatimeUid: null,
+    sourceProjects: [],
+    source: null,
+    trackedSeconds: 0,
+    approvedShips: measure.approvedShips,
+  };
+
+  switch (measure.kind) {
+    case "journal": {
+      const shortfall = shortOfMinimumJournalTime(measure.seconds);
       if (shortfall) return { error: shortfall };
-      return { ...waived, trackedSeconds: journal.seconds, timedByJournal: true };
+      return { ...waived, trackedSeconds: measure.seconds, timedByJournal: true };
     }
+    case "unclearJournal":
+      return { error: unclearJournalMessage };
+    case "waived":
+      return waived;
+    case "unlinked":
+      return { error: "Link your Hackatime account before submitting." };
+    case "noProjects":
+      return { error: "Add your Hackatime project link before submitting." };
+    case "expired":
+      return {
+        error:
+          "Your Hackatime link has expired. Re-link Hackatime, then submit again.",
+        code: HACKATIME_EXPIRED_CODE,
+      };
+    case "unavailable":
+      return {
+        error: "Couldn't reach Hackatime to verify your hours. Try again later.",
+        code: HACKATIME_UNAVAILABLE_CODE,
+      };
+    case "archived":
+      return archivedHackatimeError(measure.names);
+    case "missing":
+      return missingHackatimeError(measure.names);
   }
 
-  const sourceProjects = await shipperHackatimeProjects(
-    prisma,
-    project,
-    member.userId,
-  );
-  if (hardware && sourceProjects.length === 0) return waived;
-
-  const linked = await getLinkedAccount(member.userId);
-  if (!linked) {
-    if (hardware) return waived;
-    return { error: "Link your Hackatime account before submitting." };
-  }
-  if (sourceProjects.length === 0) {
-    return { error: "Add your Hackatime project link before submitting." };
-  }
-
-  const read = await readTrackedTime(
-    linked.accessToken,
-    sourceProjects,
-    YSWS_START_DATE,
-  );
-  if (read.kind === "expired") {
-    return {
-      error:
-        "Your Hackatime link has expired. Re-link Hackatime, then submit again.",
-      code: HACKATIME_EXPIRED_CODE,
-    };
-  }
-  if (read.kind === "unavailable") {
-    return {
-      error: "Couldn't reach Hackatime to verify your hours. Try again later.",
-      code: HACKATIME_UNAVAILABLE_CODE,
-    };
-  }
-  if (read.archived.length > 0) return archivedHackatimeError(read.archived);
-  if (read.missing.length > 0) return missingHackatimeError(read.missing);
-
-  const trackedSeconds = [...read.seconds.values()].reduce(
-    (sum, seconds) => sum + seconds,
-    0,
-  );
-  const shortfall = shortOfMinimumShipTime(trackedSeconds);
+  const shortfall = shortOfMinimumShipTime(measure.seconds);
   if (shortfall) return { error: shortfall };
 
   return {
     ...base,
-    hackatimeUid: linked.hackatimeUid,
+    hackatimeUid: measure.hackatimeUid,
     sourceProjects,
     source: {
-      hackatimeSourceUid: linked.hackatimeUid,
+      hackatimeSourceUid: measure.hackatimeUid,
       hackatimeSourceProjects: sourceProjects,
       hackatimeSourceStartDate: YSWS_START_DATE,
     },
-    trackedSeconds,
+    trackedSeconds: measure.seconds,
+    approvedShips: measure.approvedShips,
   };
 }
 
@@ -169,6 +157,7 @@ async function prepareOne(
 export async function prepareShippers(
   project: ShipProject,
   submitterId: string,
+  submitterProjects?: string[],
 ): Promise<{ shippers: Shipper[] } | ShipperFailure> {
   const members = await prisma.projectMember.findMany({
     where: { projectId: project.id },
@@ -198,6 +187,10 @@ export async function prepareShippers(
       })
     ).map((row) => row.userId),
   );
+  const memberIds = members.map((member) => member.userId);
+  for (const ship of await paidShipsBeforeRemake(prisma, project.id, memberIds)) {
+    covered.add(ship.userId);
+  }
   const teammates = members.filter(
     (member) => member.userId !== submitterId && !covered.has(member.userId),
   );
@@ -205,7 +198,12 @@ export async function prepareShippers(
   const shippers: Shipper[] = [];
   for (const member of [submitter, ...teammates]) {
     const isSubmitter = member.userId === submitterId;
-    const prepared = await prepareOne(project, member, isSubmitter);
+    const prepared = await prepareOne(
+      project,
+      member,
+      isSubmitter,
+      isSubmitter ? submitterProjects : undefined,
+    );
     if ("error" in prepared) {
       return isSubmitter
         ? prepared
@@ -225,17 +223,18 @@ export async function teammateAlreadyCovered(
     where: { projectId, userId, ...coveredStatusFilter() },
     select: { id: true },
   });
-  return row !== null;
+  return row !== null || (await paidShipsBeforeRemake(tx, projectId, [userId])).length > 0;
 }
 
 // rechecks what prepareShippers read outside the transaction; a teammate's
-// failure names them so the submitter knows who has to act
+// failure names them so the submitter knows who has to act. returns when the newest
+// journal entry or clip it counts was saved
 export async function assertShipperReady(
   tx: Prisma.TransactionClient,
   project: { id: string; hackatimeProjects: string[] },
   shipper: Shipper,
   assertCanBeCreated: (source: AccountingSource | null) => Promise<void>,
-): Promise<void> {
+): Promise<Date | null> {
   try {
     const currentUser = await tx.user.findUnique({
       where: { id: shipper.userId },
@@ -260,12 +259,31 @@ export async function assertShipperReady(
         "Your project or Hackatime link changed. Refresh and submit again.",
       );
     }
+    if (
+      (await approvedShipsOf(tx, project.id, shipper.userId)).length !==
+      shipper.approvedShips
+    ) {
+      throw new SubmissionAccountingError(
+        "A review just came in for this project. Refresh and submit again.",
+      );
+    }
+    let journalNewestAt: Date | null = null;
+    if (shipper.timedByJournal) {
+      const journal = await hardwareJournalSeconds(shipper.userId, project.id, tx);
+      journalNewestAt = journal.newestAt;
+      if (journal.unclear || journal.seconds !== shipper.trackedSeconds) {
+        throw new SubmissionAccountingError(
+          "Your journal changed while you were submitting. Refresh and submit again.",
+        );
+      }
+    }
     if (!currentUser?.email || !currentUser.slackId) {
       throw new SubmissionAccountingError(
         "Complete your project and profile before submitting.",
       );
     }
     await assertCanBeCreated(shipper.source);
+    return journalNewestAt;
   } catch (error) {
     if (shipper.isSubmitter || !(error instanceof SubmissionAccountingError))
       throw error;
@@ -340,7 +358,7 @@ export function withOwnerCollaborator(
   ];
 }
 
-// mirrors prepareOne's waived path so the ship bar only asks journal-only shippers for hours
+// mirrors measureShip's waived path so the ship bar only asks journal-only shippers for hours
 export async function shipsJournalOnly(
   project: { id: string; hackatimeProjects: string[] },
   userId: string,

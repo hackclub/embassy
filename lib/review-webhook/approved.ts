@@ -11,11 +11,12 @@ import { getZineBonusEnabled } from "@/lib/appSettings";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
 import { creditsForHours } from "@/lib/helpers";
 import { capToReshipHours } from "@/lib/reship";
+import { awardHourLimit, recordHoursHold } from "@/lib/reshipCap";
 import { addCredits } from "@/lib/services/credits.service";
+import { publishShipLinks } from "@/lib/shipLinks";
 import { isAwaitingReview } from "@/lib/submission-status";
 import { reviewMarksValidZine } from "@/lib/validZine";
 import {
-  assertSubmissionCanBeAwarded,
   SubmissionAccountingError,
   SubmissionHeldError,
 } from "@/lib/submission-accounting";
@@ -113,11 +114,28 @@ export async function applyApproved(
     );
   }
 
+  const payableProgramHours = journalProgramMinutes(submission) / 60;
+  const reviewedHours = deflatedClaimedHours(
+    review as AriReviewWithSeconds,
+    submission.hackatimeHours,
+    { payableProgramHours },
+  );
   let quarantineReason: string | null = null;
+  let hourLimit: number | null = null;
   try {
-    await assertSubmissionCanBeAwarded(tx, submission);
+    hourLimit = await awardHourLimit(tx, submission, {
+      approvedHours: reviewedHours,
+    });
   } catch (error) {
     if (error instanceof SubmissionHeldError) {
+      await recordHoursHold(
+        tx,
+        submission.id,
+        error,
+        "platform",
+        reviewMarksValidZine(event.review.fields),
+        reviewerJustification(review),
+      );
       return holdApproval(tx, submission, event, context, error.message);
     }
     if (!(error instanceof SubmissionAccountingError)) throw error;
@@ -153,20 +171,10 @@ export async function applyApproved(
   }
 
   const recordedHours = submission.hackatimeHours ?? 0;
-  const payableProgramHours = journalProgramMinutes(submission) / 60;
   const ariReportedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
     payableProgramHours,
   });
-  const approvedHours = capToReshipHours(
-    deflatedClaimedHours(
-      review as AriReviewWithSeconds,
-      submission.hackatimeHours,
-      {
-        payableProgramHours,
-      },
-    ),
-    submission,
-  );
+  const approvedHours = capToReshipHours(reviewedHours, hourLimit);
 
   if (approvedHours == null && (submission.ariSubmissionId || teammate)) {
     log.warn(
@@ -255,6 +263,7 @@ export async function applyApproved(
       ariDecision: "approved",
     },
   });
+  await publishShipLinks(tx, submission);
   if (credits > 0)
     await addCredits(
       {

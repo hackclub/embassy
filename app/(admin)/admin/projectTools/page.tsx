@@ -12,6 +12,12 @@ import {
   SendAsTeamForm,
   type RosterMember,
 } from "./ProjectActions";
+import { loadHeldShips } from "@/lib/heldShips";
+import { reservedNamesOf } from "@/lib/reservedNames";
+import HeldShips from "./HeldShips";
+import { loadUnclearJournals } from "@/lib/unclearJournals";
+import UnclearJournals from "./UnclearJournals";
+import { ReleaseNameForm } from "./ReleaseNameForm";
 import { userLookupWhere } from "./userLookup";
 
 type SearchParams = Promise<{
@@ -83,9 +89,23 @@ export default async function ProjectToolsPage({
       })
     : [];
 
+  const reservedNames = selectedProject
+    ? await reservedNamesOf(prisma, selectedProject.id)
+    : [];
+
+  const [heldShips, unclearJournals] = await Promise.all([
+    loadHeldShips(actor),
+    loadUnclearJournals(actor),
+  ]);
+
   const slackNames = await slackNamesFor([
+    ...heldShips.flatMap((ship) => [
+      ship.makerSlackId,
+      ...ship.others.map((other) => other.makerSlackId),
+    ]),
     ...(selectedProject?.members.map((member) => member.user.slackId) ?? []),
     ...userMatches.map((user) => user.slackId),
+    ...unclearJournals.map((journal) => journal.makerSlackId),
   ]);
 
   const roster: RosterMember[] =
@@ -104,12 +124,14 @@ export default async function ProjectToolsPage({
     <>
       <PageHeader
         title="Project tools"
-        description="Fix up a project's team and double-dip check, or export a user's stamp ledger."
+        description="Pay held ships, fix up a project's team and double-dip check, or export a user's stamp ledger."
         backHref="/admin"
       />
 
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="space-y-6">
+          <HeldShips ships={heldShips} slackNames={slackNames} />
+          <UnclearJournals journals={unclearJournals} slackNames={slackNames} />
           <Section
             title="Find a project"
             description="Search by project id or title."
@@ -170,6 +192,10 @@ export default async function ProjectToolsPage({
                   </p>
                   <DoubleDipForm projectId={selectedProject.id} />
                 </div>
+                <ReleaseNameForm
+                  projectId={selectedProject.id}
+                  names={reservedNames}
+                />
                 <div className="space-y-2">
                   <p className="text-sm text-muted-foreground">
                     Joins every member&apos;s pending submission into one team

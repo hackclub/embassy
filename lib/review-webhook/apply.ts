@@ -1,5 +1,7 @@
 import type { AriKnownWebhookEvent } from "@hackclub/ari";
-import type { Prisma, Submission } from "@/generated/prisma/client";
+import { Prisma, type Submission } from "@/generated/prisma/client";
+import { hoursCheckForMaker } from "@/lib/hoursHold";
+import { takeBackShipLinks } from "@/lib/shipLinks";
 import type { TeammateIdentity } from "@/lib/ari-team";
 import { fraudRecord, reviewerJustification } from "@/lib/ari-review-fields";
 import { isAwaitingReview } from "@/lib/submission-status";
@@ -7,6 +9,7 @@ import {
   assertSubmissionCanBeAwarded,
   reverseSubmissionCredits,
   SubmissionAccountingError,
+  HoursHeldError,
   SubmissionHeldError,
 } from "@/lib/submission-accounting";
 import { applyApproved } from "./approved";
@@ -132,15 +135,19 @@ export async function applyEvent(
         teammate,
       ).note_to_maker?.trim();
       let quarantineReason: string | null = null;
+      let sharesHours = false;
       try {
         await assertSubmissionCanBeAwarded(tx, submission);
       } catch (error) {
         if (!(error instanceof SubmissionAccountingError)) throw error;
-        if (!(error instanceof SubmissionHeldError)) {
+        sharesHours =
+          reopened && error instanceof HoursHeldError && error.hold.kind === "sharedHours";
+        if (sharesHours || !(error instanceof SubmissionHeldError)) {
           quarantineReason = `${label} reset quarantined; this attempt was not reopened. ${error.message}`;
         }
       }
       await reverseSubmissionCredits(tx, submission);
+      await takeBackShipLinks(tx, submission);
       await tx.submission.update({
         where: { id: submission.id },
         data: {
@@ -150,12 +157,14 @@ export async function applyEvent(
           reviewedAt: quarantineReason || !reopened ? new Date() : null,
           reviewReason:
             (
-              quarantineReason ??
+              (sharesHours ? hoursCheckForMaker : quarantineReason) ??
               (reopened ? null : reviewerNote || revertedReason)
             )?.slice(0, 2000) ?? null,
           creditsAwarded: null,
           ariPhase: reset.phase,
           ariDecision: reopened ? null : "changes",
+          hoursCheckAt: null,
+          hoursHold: Prisma.DbNull,
         },
       });
       return {

@@ -16,7 +16,7 @@ const journalSnapshot = {
 };
 const row = {
   id: "s1", userId: "maker", title: "Fixture", description: "Fixture", noteForReviewer: null,
-  hackatimeHours: 2, status: "SUBMITTED",
+  hackatimeHours: 2, status: "SUBMITTED", createdAt: new Date("2026-09-20T00:00:00Z"),
   journalHours: null as number | null, journalUrl: null as string | null, journalMarkdown: null as string | null, journalFetchedAt: null as Date | null, creditsAwarded: null as number | null,
   hackatimeSourceUid: "original-uid", hackatimeSourceProjects: ["original-project"], hackatimeSourceStartDate: "2026-09-01",
   ariSubmissionId: null as string | null, ariPhase: null as string | null, ariDecision: null as string | null, ariSendError: null as string | null,
@@ -29,7 +29,8 @@ const row = {
 type Input = { where: { id: string; ariSubmissionId?: null; status?: string }; data: Partial<typeof row> };
 const db = {
   submission: {
-    findMany: async () => structuredClone(teammateRows),
+    findMany: async ({ where }: { where: { teamLeadSubmissionId?: string } }) =>
+      where.teamLeadSubmissionId ? structuredClone(teammateRows) : [{ ...structuredClone(row), projectId: "", reshipBaselineHours: null, countedShipIds: [] }],
     findUnique: async () => structuredClone(row),
     update: async ({ data }: Input) => Object.assign(row, data),
     updateMany: async ({ where, data }: Input) => {
@@ -257,7 +258,7 @@ test("reviewers receive no program_hours because Hackatime time is not program-a
 });
 test("a fully journaled ship sends its journals as evidence with zero minutes", async () => {
   row.project.journalEntries = [
-    { id: "j1", userId: "maker", projectId: "", title: "Built it", content: "Built the whole thing.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 7200 },
+    { id: "j1", userId: "maker", projectId: "", title: "Built it", content: "Built the whole thing.", entryDate: new Date("2026-09-10T00:00:00Z"), createdAt: new Date("2026-09-10T00:00:00Z"), lapses: [], capturedSeconds: 7200 },
   ];
   expect((await sendSubmissionToReview("s1")).ok).toBe(true);
   const journals = payload?.journals as Array<{ minutes: number; email: string }>;
@@ -268,7 +269,7 @@ test("a fully journaled ship sends its journals as evidence with zero minutes", 
 });
 test("a partially journaled ship still sends the full tracked total once", async () => {
   row.project.journalEntries = [
-    { id: "j1", userId: "maker", projectId: "", title: "Built half", content: "Built half of it.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 3600 },
+    { id: "j1", userId: "maker", projectId: "", title: "Built half", content: "Built half of it.", entryDate: new Date("2026-09-10T00:00:00Z"), createdAt: new Date("2026-09-10T00:00:00Z"), lapses: [], capturedSeconds: 3600 },
   ];
   expect((await sendSubmissionToReview("s1")).ok).toBe(true);
   expect((payload?.journals as Array<{ minutes: number }>)[0]?.minutes).toBe(0);
@@ -277,8 +278,8 @@ test("a partially journaled ship still sends the full tracked total once", async
 test("a fractional-hour total is sent as reported", async () => {
   row.hackatimeHours = 7.21;
   row.project.journalEntries = [
-    { id: "j1", userId: "maker", projectId: "", title: "Big push", content: "Most of the work.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 25200 },
-    { id: "j2", userId: "maker", projectId: "", title: "Polish", content: "Small fixes.", entryDate: new Date("2026-09-11T00:00:00Z"), capturedSeconds: 740 },
+    { id: "j1", userId: "maker", projectId: "", title: "Big push", content: "Most of the work.", entryDate: new Date("2026-09-10T00:00:00Z"), createdAt: new Date("2026-09-10T00:00:00Z"), lapses: [], capturedSeconds: 25200 },
+    { id: "j2", userId: "maker", projectId: "", title: "Polish", content: "Small fixes.", entryDate: new Date("2026-09-11T00:00:00Z"), createdAt: new Date("2026-09-11T00:00:00Z"), lapses: [], capturedSeconds: 740 },
   ];
   expect((await sendSubmissionToReview("s1")).ok).toBe(true);
   expect((payload?.maker as Record<string, unknown>)?.program_hours).toBeUndefined();
@@ -291,7 +292,7 @@ test("unclaimed tracked time never becomes a journal entry", async () => {
 });
 test("journals stay at zero minutes even when unclaimed tracked time exists", async () => {
   row.project.journalEntries = [
-    { id: "j1", userId: "maker", projectId: "", title: "Built it", content: "Built the whole thing.", entryDate: new Date("2026-09-10T00:00:00Z"), capturedSeconds: 7200 },
+    { id: "j1", userId: "maker", projectId: "", title: "Built it", content: "Built the whole thing.", entryDate: new Date("2026-09-10T00:00:00Z"), createdAt: new Date("2026-09-10T00:00:00Z"), lapses: [], capturedSeconds: 7200 },
   ];
   row.project.unclaimedSeconds = 1800;
   expect((await sendSubmissionToReview("s1")).ok).toBe(true);

@@ -48,7 +48,8 @@ type UpdateInput = {
 };
 const db = {
   submission: {
-    findMany: async () => [],
+    findMany: async ({ where }: { where: { teamLeadSubmissionId?: string } }) =>
+      where.teamLeadSubmissionId ? [] : [{ ...structuredClone(row), projectId: "proj-1", reshipBaselineHours: null, countedShipIds: [] }],
     findUnique: async () => structuredClone(row),
     updateMany: async ({ where, data }: UpdateInput) => {
       if (where.status && where.status !== row.status) return { count: 0 };
@@ -113,6 +114,8 @@ function journal(over: Record<string, unknown> = {}): Record<string, unknown> {
     title: "Shipped the parser",
     content: "Replaced the tokenizer with a hand-written one.",
     entryDate: new Date("2026-09-14T09:30:00Z"),
+    createdAt: new Date("2026-09-14T09:30:00Z"),
+    lapses: [],
     capturedSeconds: 4500,
     ...over,
   };

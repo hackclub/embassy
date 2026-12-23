@@ -1,4 +1,8 @@
-import type { AttentionPanelResult } from "@/lib/services/admin-attention-panel";
+import type {
+  AttentionFinding,
+  AttentionPanelResult,
+} from "@/lib/services/admin-attention-panel";
+import { projectToolsHref } from "@/lib/services/attentionHours";
 
 const modulePath = /^[a-z_]+$/;
 
@@ -10,12 +14,19 @@ export function moduleHref(href: string): string {
   return query ? `${name}?${query}` : name;
 }
 
+// thesis shows only the label and can't link to embassy's own pages
+function moduleLabel({ label, href, since }: AttentionFinding): string {
+  if (href !== projectToolsHref) return label;
+  const oldest = since ? `, oldest ${since.slice(0, 10)})` : ")";
+  return `${label.replace(/\)$/, oldest)}: Embassy, Admin, Project tools`;
+}
+
 export function attentionEntries(result: AttentionPanelResult) {
   return result.findings.map((finding) => ({
     key: finding.id,
-    label: finding.label,
+    label: moduleLabel(finding),
     count: finding.count,
-    since: null,
+    since: finding.since ?? null,
     severity: finding.severity,
     href: moduleHref(finding.href),
   }));

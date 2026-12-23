@@ -18,10 +18,24 @@ const pushFinalSubmission = mock<(id: string) => Promise<unknown>>(
   async () => ({ ok: true }),
 );
 
+const updateProject = mock<(args: unknown) => Promise<unknown>>(async () => ({}));
+
 const tx = {
+  journalEntry: {
+    findMany: async () => [
+      { createdAt: new Date("2026-09-10T00:00:00Z"), updatedAt: new Date("2026-09-10T00:00:00Z"), unrecordedSeconds: 9000, lapses: [] },
+    ],
+  },
   submission: {
+    findFirst: async () => null,
+    findMany: async () => [{ ...stored, reshipBaselineHours: null, countedShipIds: [] }],
     findUnique: async () => stored,
     update: updateSubmission,
+    updateMany: async () => ({ count: 0 }),
+  },
+  project: {
+    findUnique: async () => ({ demoUrl: "https://example.test/old", thumbnailUrl: null }),
+    update: updateProject,
   },
 };
 mock.module("@/lib/prisma", () => ({
@@ -73,6 +87,7 @@ beforeEach(() => {
     addCredits,
     auditLog,
     pushFinalSubmission,
+    updateProject,
   ])
     fn.mockClear();
   heldReason = null;
@@ -195,5 +210,32 @@ describe("settleApproved for held makers", () => {
     expect(pushFinalSubmission).not.toHaveBeenCalled();
     expect(auditLog).toHaveBeenCalledTimes(1);
     expect(auditLog.mock.calls[0]?.[0]).toMatchObject({ action: "SUBMISSION_APPROVAL_HELD" });
+  });
+});
+
+describe("settling a journal-timed reship", () => {
+  beforeEach(() => {
+    stored = {
+      ...doubleDipRejection,
+      projectId: "p1",
+      status: "SUBMITTED",
+      reviewReason: null,
+      hackatimeHours: null,
+      hackatimeWaived: true,
+      reshipBaselineHours: 6,
+      measuredJournalSeconds: 9000,
+      createdAt: new Date("2026-09-20T00:00:00Z"),
+      shippedDemoUrl: "https://example.test/new",
+    };
+  });
+  const settle = () =>
+    settleApproved({ submissionId: "sub-1", validZine: false, allowDoubleDipReinstate: false, actor });
+
+  test("pays the stored journal time at most and publishes the reviewed link", async () => {
+    await settle();
+    const [paid] = updateSubmission.mock.calls[0]!;
+    expect((paid as { data: Row }).data.ariApprovedHours).toBe(2.5);
+    const [published] = updateProject.mock.calls[0]!;
+    expect((published as { data: Row }).data.demoUrl).toBe("https://example.test/new");
   });
 });

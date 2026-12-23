@@ -16,23 +16,23 @@ describe("reship hours", () => {
     expect(shortOfReshipProgress(7199)).toContain("1h 59m");
   });
   test("a first ship is never capped", () => {
-    expect(capToReshipHours(9, { hackatimeHours: 2 })).toBe(9);
-    expect(capToReshipHours(9, { hackatimeHours: 2, reshipBaselineHours: null })).toBe(9);
+    expect(capToReshipHours(9, null)).toBe(9);
   });
   test("a reship is capped at its own new hours", () => {
-    const ship = { hackatimeHours: 3, reshipBaselineHours: 2 };
-    expect(capToReshipHours(5, ship)).toBe(3);
-    expect(capToReshipHours(1, ship)).toBe(1);
-    expect(capToReshipHours(undefined, ship)).toBeUndefined();
-  });
-  test("a journal-only reship has no tracked hours to cap against", () => {
-    const ship = { hackatimeHours: null, reshipBaselineHours: 4, hackatimeWaived: true };
-    expect(capToReshipHours(6, ship)).toBe(6);
+    expect(capToReshipHours(5, 3)).toBe(3);
+    expect(capToReshipHours(1, 3)).toBe(1);
+    expect(capToReshipHours(undefined, 3)).toBeUndefined();
   });
   test("only a reship gets a reviewer note", () => {
-    expect(reshipReviewerNote({ hackatimeHours: 2 })).toBeNull();
-    const note = reshipReviewerNote({ hackatimeHours: 3, reshipBaselineHours: 2 });
+    expect(reshipReviewerNote(null, 2)).toBeNull();
+    const note = reshipReviewerNote(2, 3);
     expect(note).toContain("2h was counted on earlier ships");
     expect(note).toContain("3h tracked since then");
+  });
+  test("hours the maker typed are not called tracked", () => {
+    const note = reshipReviewerNote(2, 3, true);
+    expect(note).toContain("maker typed 3h");
+    expect(note).toContain("not tracked time");
+    expect(note).toContain("2h was counted on earlier ships");
   });
 });

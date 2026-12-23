@@ -1,7 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import logger from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
-import { getLinkedAccount, readWindowProjectRows, sumClaimedSeconds } from "@/lib/hackatime";
+import {
+  getLinkedAccount,
+  readWindowProjectRows,
+  sumArchivedSeconds,
+  sumClaimedSeconds
+} from "@/lib/hackatime";
+import { readProjectTimes, type ProjectTimes } from "@/lib/projectTimes";
 
 export const thesisHackatimeMaxBodyBytes = 16 * 1024;
 
@@ -17,13 +23,15 @@ export type ThesisHackatimeRequest = {
   projects: string[];
   start: string;
   end: string;
+  ranges: boolean;
 };
 
-export type ThesisHackatimeProject = {
+export type ThesisHackatimeProject = Partial<ProjectTimes> & {
   name: string;
   seconds: number;
   days: Record<string, number> | null;
   ai_seconds: number | null;
+  archived_seconds?: number;
 };
 
 export type ThesisHackatimeResult =
@@ -117,7 +125,15 @@ export function parseThesisHackatimeRequest(payload: unknown): ThesisHackatimeRe
   const spanDays = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000;
   if (spanDays + 1 > maxWindowDays) return null;
 
-  return { maker: { hackatimeId, slackId, email }, projects, start, end };
+  if (record.ranges !== undefined && typeof record.ranges !== "boolean") return null;
+
+  return {
+    maker: { hackatimeId, slackId, email },
+    projects,
+    start,
+    end,
+    ranges: record.ranges === true
+  };
 }
 
 async function findMakerId(maker: ThesisHackatimeRequest["maker"]): Promise<string | null> {
@@ -146,17 +162,24 @@ export async function readThesisHackatime(
   const linked = await getLinkedAccount(makerId);
   if (!linked) return { status: 200, body: { state: "not_linked", projects: [] } };
 
-  const read = await readWindowProjectRows(linked.accessToken, request.start, request.end);
+  const read = await readWindowProjectRows(linked.accessToken, request.start, request.end, {
+    includeArchived: request.ranges
+  });
   if (read.kind === "expired") return { status: 200, body: { state: "token_expired", projects: [] } };
   if (read.kind === "unavailable") {
     return { status: 502, body: { error: "hackatime_unavailable" } };
   }
 
+  const times = request.ranges
+    ? await readProjectTimes(linked, read.rows, request.projects, request.start, request.end)
+    : null;
   const projects = request.projects.map((name) => ({
     name,
     seconds: Math.round(sumClaimedSeconds(read.rows, [name])),
     days: null,
-    ai_seconds: null
+    ai_seconds: null,
+    ...times?.get(name),
+    ...(times ? { archived_seconds: Math.round(sumArchivedSeconds(read.rows, [name])) } : {})
   }));
   return { status: 200, body: { state: "ok", projects } };
 }

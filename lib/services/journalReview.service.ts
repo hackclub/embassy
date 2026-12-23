@@ -2,6 +2,9 @@ import { prisma } from '@/lib/prisma';
 import { auditLog } from '@/lib/audit';
 import { creditsForHours } from '@/lib/helpers';
 import { capToReshipHours } from '@/lib/reship';
+import { mostPayableHours } from '@/lib/hoursHold';
+import { awardHourLimit, recordHoursHold } from '@/lib/reshipCap';
+import { publishShipLinks } from '@/lib/shipLinks';
 import { getZineBonusEnabled } from '@/lib/appSettings';
 import {
 	acceptedReason,
@@ -18,7 +21,7 @@ import { addCredits } from '@/lib/services/credits.service';
 import { notifyMakerOfReview } from '@/lib/services/review-notify.service';
 import { isUnifiedEnabled, pushFinalSubmission } from '@/lib/unified';
 import {
-	assertSubmissionCanBeAwarded,
+	HoursHeldError,
 	lockSubmissionUser,
 	SubmissionAccountingError,
 	SubmissionHeldError
@@ -78,6 +81,7 @@ async function approve(
 		async (tx) => {
 			await lockTeam(tx, rows);
 			const paid: PaidRow[] = [];
+			let leadHeld: string | null = null;
 			const hasZine = decision.validZine && (await getZineBonusEnabled(tx));
 			for (const { id } of [rows.lead, ...rows.teammates]) {
 				const isLead = id === rows.lead.id;
@@ -86,10 +90,17 @@ async function approve(
 					if (isLead) throw new DecisionConflict();
 					continue;
 				}
+				const reviewedHours = isLead ? decision.approvedHours : (decision.teammateHours[id] ?? 0);
+				let hourLimit: number | null;
 				try {
-					await assertSubmissionCanBeAwarded(tx, row);
+					hourLimit = await awardHourLimit(tx, row, { approvedHours: reviewedHours });
 				} catch (error) {
 					if (!(error instanceof SubmissionHeldError)) throw error;
+					await recordHoursHold(tx, id, error, 'journalReview', decision.validZine, {
+						ariTechnicalFeatures: decision.technicalFeatures,
+						ariHoursReasoning: decision.hoursReasoning,
+						ariDeflationReason: isLead ? decision.deflationReason : null
+					});
 					await auditLog(
 						{
 							entityType: 'Submission',
@@ -103,14 +114,14 @@ async function approve(
 						},
 						tx
 					);
-					if (isLead) return { paid, leadHeld: error.message };
-					continue;
+					if (!isLead) continue;
+					leadHeld = error.message;
+					// paying the confirmed number settles only the lead, so the teammates go now
+					if (error instanceof HoursHeldError && mostPayableHours(error.hold) !== null) continue;
+					return { paid, leadHeld };
 				}
 
-				const approvedHours = capToReshipHours(
-					isLead ? decision.approvedHours : (decision.teammateHours[id] ?? 0),
-					row
-				);
+				const approvedHours = capToReshipHours(reviewedHours, hourLimit);
 				const credits = creditsForHours(approvedHours, { hasZine });
 				await tx.submission.update({
 					where: { id },
@@ -134,6 +145,7 @@ async function approve(
 						ariDecision: 'approved'
 					}
 				});
+				await publishShipLinks(tx, row);
 				if (credits > 0) {
 					await addCredits(
 						{
@@ -149,7 +161,7 @@ async function approve(
 				}
 				paid.push({ id, approvedHours, credits, zineBonus: hasZine && credits > 0 });
 			}
-			return { paid, leadHeld: null };
+			return { paid, leadHeld };
 		},
 		{ isolationLevel: 'ReadCommitted' }
 	);
@@ -218,13 +230,12 @@ export async function decideJournalReview(
 	const title = submission.project?.title ?? submission.title;
 
 	let paid: PaidRow[] = [];
+	let leadHeld: string | null = null;
 	try {
 		if (decision.kind === 'approve') {
 			const approval = await approve(actorId, rows, decision);
-			if (approval.leadHeld) {
-				return { ok: false, error: `Held, nothing was approved or paid: ${approval.leadHeld}` };
-			}
 			paid = approval.paid;
+			leadHeld = approval.leadHeld;
 		} else await refuse(actorId, rows, decision);
 	} catch (error) {
 		if (error instanceof DecisionConflict) {
@@ -287,6 +298,11 @@ export async function decideJournalReview(
 		await notifyMakerOfReview(row.id);
 		const failure = unifiedOn ? await pushToUnified(row.id) : null;
 		if (failure) unifiedFailures.push(failure);
+	}
+
+	if (leadHeld) {
+		const others = paid.length > 0 ? ` ${paid.length} teammate(s) were approved.` : '';
+		return { ok: false, error: `Held, the maker's ship was not approved or paid: ${leadHeld}${others}` };
 	}
 
 	const summary = `Approved ${formatHours(decision.approvedHours)} on "${title}" and paid the credits.`;

@@ -21,6 +21,8 @@ type StoredProject = {
   userId: string;
   createKey?: string;
   deletedAt?: Date | null;
+  githubUrl?: string | null;
+  submissions?: { status: string }[];
 };
 const projects: StoredProject[] = [];
 const claims: { projectId: string; name: string }[] = [];
@@ -59,19 +61,20 @@ const transactionClient = {
   project: {
     create: projectCreate,
     findFirst: async (args: { where: ProjectWhere }) => findProject(args.where),
-    update: async (args: { where: { id: string }; data: { deletedAt: Date } }) => {
+    update: async (args: { where: { id: string }; data: Partial<StoredProject> }) => {
       const row = projects.find((project) => project.id === args.where.id);
       if (!row) throw new Error("missing project");
-      row.deletedAt = args.data.deletedAt;
+      Object.assign(row, args.data);
       return row;
     }
   },
-  projectMember: { create: async () => ({}) },
+  projectMember: { create: async () => ({}), count: async () => 1, findUnique: async () => null },
   journalEntry: {
     findFirst: async (args: { where: { projectId: string } }) =>
       measuredProjectIds.has(args.where.projectId) ? { id: "j1" } : null
   },
   projectHackatimeClaim: {
+    findMany: async () => [],
     deleteMany: async (args: { where: { projectId: string } }) => {
       const kept = claims.filter((claim) => claim.projectId !== args.where.projectId);
       const count = claims.length - kept.length;
@@ -83,13 +86,31 @@ const transactionClient = {
 
 mock.module("@/lib/prisma", () => ({
   prisma: {
-    project: { findUnique: async (args: { where: Parameters<typeof findCreated>[0] }) => findCreated(args.where) },
+    project: {
+      findUnique: async (args: { where: Parameters<typeof findCreated>[0] }) => findCreated(args.where),
+      findFirst: async (args: {
+        where: { id: string };
+        select: { submissions: { where: { status: { in: string[] } } } };
+      }) => {
+        const row = projects.find((project) => project.id === args.where.id);
+        const wanted = args.select.submissions.where.status.in;
+        return row
+          ? {
+              githubUrl: null,
+              ...row,
+              hackatimeProjects: [],
+              submissions: (row.submissions ?? []).filter((ship) => wanted.includes(ship.status))
+            }
+          : null;
+      }
+    },
+    projectMember: { count: async () => 1, findUnique: async () => null },
     $transaction: (callback: (client: typeof transactionClient) => unknown) =>
       callback(transactionClient)
   }
 }));
 
-const { createProjectAction, deleteProjectAction } = await import("./me");
+const { createProjectAction, deleteProjectAction, updateProjectAction } = await import("./me");
 
 function projectForm(createKey?: string) {
   const formData = new FormData();
@@ -148,6 +169,46 @@ function deleteForm(projectId: string) {
   formData.set("projectId", projectId);
   return formData;
 }
+
+describe("updateProjectAction", () => {
+  const repo = "https://github.com/maker/station";
+
+  function edit(githubUrl: string) {
+    const formData = projectForm();
+    formData.set("projectId", "p1");
+    formData.set("githubUrl", githubUrl);
+    return updateProjectAction(undefined, formData);
+  }
+
+  function store(status?: string) {
+    projects.push({
+      id: "p1",
+      userId: "u1",
+      githubUrl: repo,
+      submissions: status ? [{ status }] : []
+    });
+  }
+
+  for (const status of ["SUBMITTED", "FRAUD_REVIEW"]) {
+    it(`keeps the code link while a ship is ${status}`, async () => {
+      store(status);
+      expect((await edit(""))?.error).toContain("Keep a code link");
+      expect(projects[0]?.githubUrl).toBe(repo);
+    });
+  }
+
+  for (const status of [undefined, "REJECTED"]) {
+    it(`lets the link be emptied when the last ship is ${status ?? "missing"}`, async () => {
+      store(status);
+      expect(await edit("")).toEqual({ ok: "Project updated." });
+    });
+  }
+
+  it("still locks an approved project", async () => {
+    store("ACCEPTED");
+    expect((await edit(repo))?.error).toContain("details are locked");
+  });
+});
 
 describe("deleteProjectAction", () => {
   beforeEach(() => {

@@ -31,8 +31,13 @@ const projectLookup = mock<(args: unknown) => Promise<{ id: string } | null>>(
   async () => (projectFound ? { id: "p1", track: projectTrack } : null),
 );
 
-mock.module("@/lib/prisma", () => ({
-  prisma: {
+let onLock = () => {};
+const realAccounting = await import("@/lib/submission-accounting");
+mock.module("@/lib/submission-accounting", () => ({
+  ...realAccounting,
+  lockSubmissionUser: async () => onLock(),
+}));
+const db = {
     project: { findFirst: projectLookup },
     submission: {
       findMany: async () =>
@@ -49,8 +54,9 @@ mock.module("@/lib/prisma", () => ({
       deleteMany: deletedMany,
       findFirst: async () => entryRow,
     },
-  },
-}));
+  $transaction: async (run: (tx: unknown) => unknown) => run(db),
+};
+mock.module("@/lib/prisma", () => ({ prisma: db }));
 
 const { createJournalEntry, updateJournalEntry, deleteJournalEntry } =
   await import("./journal");
@@ -69,6 +75,7 @@ beforeEach(() => {
   projectFound = true;
   projectTrack = "hardware";
   submissionStatuses = [];
+  onLock = () => {};
   entryRow = { id: "e1", projectId: "p1", createdAt: new Date("2026-12-02") };
   for (const fn of [
     attach,
@@ -206,6 +213,27 @@ describe("deleteJournalEntry", () => {
     entryRow = null;
     const result = await deleteJournalEntry("e1");
     expect(result.error).toBe("Entry not found.");
+    expect(deleted).not.toHaveBeenCalled();
+  });
+});
+
+describe("a ship landing between the check and the write", () => {
+  beforeEach(() => {
+    onLock = () => {
+      submissionStatuses = ["SUBMITTED"];
+    };
+  });
+
+  it("stops a new entry", async () => {
+    expect((await createJournalEntry(validInput)).error).toContain("under review");
+    expect(created).not.toHaveBeenCalled();
+  });
+  it("stops an edit and a delete", async () => {
+    const edited = await updateJournalEntry({ ...validInput, entryId: "e1" });
+    expect(edited.error).toContain("under review");
+    submissionStatuses = [];
+    expect((await deleteJournalEntry("e1")).error).toContain("under review");
+    expect(updated).not.toHaveBeenCalled();
     expect(deleted).not.toHaveBeenCalled();
   });
 });

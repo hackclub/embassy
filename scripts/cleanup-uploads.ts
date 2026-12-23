@@ -32,7 +32,7 @@ try {
           { content: { contains: key } },
           { imageUrls: { has: `${config.publicUrl.replace(/\/$/, "")}/${key}` } },
         ] }, select: { id: true } }),
-        prisma.submission.findFirst({ where: { OR: [{ image: { contains: key } }, { description: { contains: key } }] }, select: { id: true } }),
+        prisma.submission.findFirst({ where: { OR: [{ image: { contains: key } }, { shippedThumbnailUrl: { contains: key } }, { description: { contains: key } }] }, select: { id: true } }),
         prisma.user.findFirst({ where: { image: { contains: key } }, select: { id: true } }),
         prisma.shopItem.findFirst({ where: { OR: [{ imageUrl: { contains: key } }, { description: { contains: key } }] }, select: { id: true } }),
       ]);

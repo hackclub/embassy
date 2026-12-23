@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { entrySeconds } from "@/lib/entry-seconds";
 import { isAwaitingReview } from "@/lib/submission-status";
@@ -26,10 +27,29 @@ export type ProjectEditState = {
   shippedAt: Date | null;
 };
 
+const underReviewMessage =
+  "This project is under review, so its journal can't be changed right now.";
+const shippedMessage =
+  "This entry was already part of a submission, so it can't be changed.";
+
+// why an entry can't be written to, or null; hold the maker's submission lock when writing
+export async function entryLock(
+  db: Prisma.TransactionClient,
+  entry: { projectId: string | null; createdAt?: Date },
+): Promise<string | null> {
+  if (!entry.projectId) return null;
+  const state = await projectEditState(entry.projectId, db);
+  if (state.underReview) return underReviewMessage;
+  return entry.createdAt && state.shippedAt && entry.createdAt <= state.shippedAt
+    ? shippedMessage
+    : null;
+}
+
 export async function projectEditState(
   projectId: string,
+  db: Prisma.TransactionClient = prisma,
 ): Promise<ProjectEditState> {
-  const submissions = await prisma.submission.findMany({
+  const submissions = await db.submission.findMany({
     where: { projectId },
     orderBy: { createdAt: "desc" },
     select: { status: true, createdAt: true, creditsAwarded: true },

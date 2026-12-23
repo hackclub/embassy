@@ -27,6 +27,11 @@ import {
 import { ariCollaboratorsFor, withOwnerCollaborator } from "./team-submission";
 import { isJournalReviewEnabled, journalReviewScope } from "./journalReview";
 import { reshipReviewerNote } from "./reship";
+import { reshipHourLimit } from "./reshipCap";
+import { approvedShipsOf, countedFrom, startDatesJson } from "./reshipWindow";
+import { reviewedLinks } from "./shipLinks";
+import { entriesOfShip, shipsForJournal, unclearJournalMessage } from "./journalWindow";
+import { SubmissionHeldError } from "./submission-accounting";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
 
@@ -133,10 +138,16 @@ const ariSubmissionInclude = {
           title: true,
           content: true,
           entryDate: true,
+          createdAt: true,
           capturedSeconds: true,
           unrecordedSeconds: true,
           lapses: {
-            select: { lapseTimelapseId: true, durationSeconds: true, name: true },
+            select: {
+              lapseTimelapseId: true,
+              durationSeconds: true,
+              name: true,
+              createdAt: true,
+            },
           },
         },
       },
@@ -148,8 +159,62 @@ type AriSubmission = Prisma.SubmissionGetPayload<{
   include: typeof ariSubmissionInclude;
 }>;
 
+type SentEntries = NonNullable<AriSubmission["project"]>["journalEntries"];
+
+// buildAriJournals leaves other members' entries out anyway
+async function shippedJournalEntries(
+  submission: AriSubmission,
+  entries: SentEntries,
+): Promise<{ entries: SentEntries; unclear: boolean }> {
+  const until = submission.createdAt;
+  const isOwn = (entry: SentEntries[number]) => entry.userId === submission.userId;
+  const written = entries
+    .filter((entry) => !isOwn(entry) || entry.createdAt <= until)
+    .map((entry) => ({
+      ...entry,
+      lapses: entry.lapses.filter((clip) => clip.createdAt <= until),
+    }));
+  const own = written.filter(isOwn);
+  if (own.length === 0 || !submission.projectId) return { entries: written, unclear: false };
+  const ships = await shipsForJournal(prisma, submission.userId, submission.projectId);
+  const { counted, unclear } = entriesOfShip(own, ships, submission.id);
+  return {
+    entries: written.filter((entry) => !isOwn(entry) || counted.includes(entry)),
+    unclear: unclear.length > 0,
+  };
+}
+
+// the dates later than the program start that a reship's projects count from, as json
+async function reshipStartDates(submission: AriSubmission): Promise<string | null> {
+  const { projectId, hackatimeSourceUid } = submission;
+  if (submission.reshipBaselineHours == null || !projectId || !hackatimeSourceUid) return null;
+  const earlier = (await approvedShipsOf(prisma, projectId, submission.userId)).filter(
+    (ship) => ship.createdAt < submission.createdAt,
+  );
+  return startDatesJson(
+    submission.hackatimeSourceProjects.map((name) => ({
+      name,
+      from: countedFrom(earlier, hackatimeSourceUid, name),
+    })),
+  );
+}
+
+async function newHoursForNote(submission: AriSubmission): Promise<number | null> {
+  if (submission.reshipBaselineHours == null) return null;
+  try {
+    return await reshipHourLimit(prisma, submission);
+  } catch (error) {
+    if (error instanceof SubmissionHeldError) return null;
+    throw error;
+  }
+}
+
 async function buildAriPayload(submission: AriSubmission, update: boolean) {
-  const { user, project } = submission;
+  const { user } = submission;
+  const project = submission.project && {
+    ...submission.project,
+    ...reviewedLinks(submission, submission.project),
+  };
   const fail = (error: string) => ({ ok: false as const, error });
   if (!user.email || !user.slackId) {
     return fail("Link your Slack account and email before submitting.");
@@ -161,9 +226,14 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
     projectId: submission.projectId
   });
   if (repoConflict) return fail(repoConflict);
+  const { entries: journalEntries, unclear } = await shippedJournalEntries(
+    submission,
+    project.journalEntries ?? [],
+  );
+  if (unclear) return fail(unclearJournalMessage);
   if (projectTrackIsHardware(project.track)) {
     // hardware shipped before journals were required still carries hackatime
-    const embassyJournalTime = journalSeconds(project.journalEntries ?? []);
+    const embassyJournalTime = journalSeconds(journalEntries);
     if (
       submission.hackatimeWaived &&
       !journalSnapshotEntry(submission) &&
@@ -202,7 +272,7 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
   const snapshotEntry = journalSnapshotEntry(submission);
   // the snapshot is appended after the cap, so it needs its own slot
   const journalResult = buildAriJournals(
-    project.journalEntries ?? [],
+    journalEntries,
     { projectId: submission.projectId ?? "", userId: submission.userId },
     snapshotEntry ? 1 : 0,
   );
@@ -261,7 +331,12 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
   );
   const isShared = collaborators.length > 0;
 
-  const reshipNote = reshipReviewerNote(submission);
+  const reshipNote = reshipReviewerNote(
+    submission.reshipBaselineHours,
+    await newHoursForNote(submission),
+    submission.hackatimeWaived && submission.measuredJournalSeconds == null,
+  );
+  const countedFromDates = await reshipStartDates(submission);
   const payload = {
     external_id: submission.id,
     title: submission.title,
@@ -307,6 +382,7 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
         : {}),
       ...(journalNote ? { journals_note: journalNote } : {}),
       ...(reshipNote ? { reship_note: reshipNote.slice(0, 500) } : {}),
+      ...(countedFromDates ? { hackatime_counted_from: countedFromDates } : {}),
       ...(projectTrackIsHardware(project.track) && project.journalUrl
         ? { journal_url: project.journalUrl }
         : {}),
@@ -332,10 +408,13 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
           }
         : {}),
     },
-    ...(update
-      ? { is_update: true, update_message: updateMessage }
-      : reshipNote
-        ? { is_update: true, update_message: reshipNote.slice(0, 500) }
+    ...(reshipNote
+      ? {
+          is_update: true,
+          update_message: (update ? `${updateMessage}\n\n${reshipNote}` : reshipNote).slice(0, 500),
+        }
+      : update
+        ? { is_update: true, update_message: updateMessage }
         : {}),
   };
   return { ok: true as const, payload };

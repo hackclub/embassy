@@ -13,8 +13,9 @@ let rows: Row[] = [];
 let unrecorded: number | null = null;
 let entryExists = true;
 let priorShipAt: Date | null = null;
+let shipStatus = "ACCEPTED";
+let onLock = () => {};
 let windowRows: unknown[] = [];
-let windowWhere: { createdAt?: unknown } | null = null;
 
 type ClipWhere = {
   journalEntryId: string;
@@ -46,30 +47,48 @@ const clipTable = {
   },
 };
 const entryTable = {
-  findFirst: async () => (entryExists ? { id: "entry1" } : null),
-  findMany: async ({ where }: { where: { createdAt?: unknown } }) => {
-    windowWhere = where;
-    return windowRows;
-  },
+  findFirst: async () =>
+    entryExists
+      ? { id: "entry1", projectId: "p1", createdAt: new Date("2026-12-02T00:00:00Z") }
+      : null,
+  findMany: async () => windowRows,
   update: async ({ data }: { data: { unrecordedSeconds: number } }) => {
     unrecorded = data.unrecordedSeconds;
   },
 };
 
+const submissionTable = {
+  findMany: async () =>
+    priorShipAt
+      ? [
+          {
+            id: "prior",
+            createdAt: priorShipAt,
+            status: shipStatus,
+            creditsAwarded: null,
+            reshipBaselineHours: null,
+            countedShipIds: [],
+          },
+        ]
+      : [],
+};
 mock.module("@/lib/prisma", () => ({
   prisma: {
     journalEntry: entryTable,
     journalEntryLapse: clipTable,
-    submission: { findFirst: async () => (priorShipAt ? { createdAt: priorShipAt } : null) },
+    submission: submissionTable,
     $transaction: async (run: (tx: unknown) => unknown) =>
-      run({ journalEntry: entryTable, journalEntryLapse: clipTable }),
+      run({ journalEntry: entryTable, journalEntryLapse: clipTable, submission: submissionTable }),
   },
 }));
 mock.module("@/lib/lapse", () => ({
   lapseMaxClipsPerEntry: 10,
   listOwnTimelapses: async () => listResult,
 }));
-mock.module("@/lib/submission-accounting", () => ({ minimumShipSeconds: 7200 }));
+mock.module("@/lib/submission-accounting", () => ({
+  minimumShipSeconds: 7200,
+  lockSubmissionUser: async () => onLock(),
+}));
 
 const {
   attachLapsesToEntry,
@@ -90,8 +109,9 @@ beforeEach(() => {
   unrecorded = null;
   entryExists = true;
   priorShipAt = null;
+  shipStatus = "ACCEPTED";
+  onLock = () => {};
   windowRows = [];
-  windowWhere = null;
 });
 
 const attach = (timelapseIds: string[], unrecordedSeconds = 0) =>
@@ -148,6 +168,19 @@ describe("attachLapsesToEntry uniqueness and edits", () => {
     expect(unrecorded).toBe(60);
   });
 
+  it("refuses when a ship lands between the check and the write", async () => {
+    rows = [{ journalEntryId: "entry1", lapseTimelapseId: "a", durationSeconds: 1800, name: "first" }];
+    for (const status of ["SUBMITTED", "ACCEPTED"]) {
+      shipStatus = status;
+      priorShipAt = null;
+      onLock = () => {
+        priorShipAt = new Date("2026-12-03T00:00:00Z");
+      };
+      expect((await attach(["b"])).ok).toBe(false);
+      expect(rows.map((row) => row.lapseTimelapseId)).toEqual(["a"]);
+    }
+  });
+
   it("turns a unique violation race into the same clear error", async () => {
     const { Prisma } = await import("@/generated/prisma/client");
     clipTable.create = async () => {
@@ -186,19 +219,23 @@ describe("hardware shippable time", () => {
   it("adds lapse and unrecorded time of entries in the ship window", async () => {
     priorShipAt = new Date("2026-12-01T00:00:00Z");
     windowRows = [
-      { unrecordedSeconds: 600, lapses: [{ durationSeconds: 3600 }] },
-      { unrecordedSeconds: 0, lapses: [{ durationSeconds: 3000 }] }
+      { createdAt: new Date("2026-11-01"), updatedAt: new Date("2026-11-01"), unrecordedSeconds: 9000, lapses: [] },
+      { createdAt: new Date("2026-12-05"), updatedAt: new Date("2026-12-05"), unrecordedSeconds: 600, lapses: [{ durationSeconds: 3600, createdAt: new Date("2026-12-05") }] },
+      { createdAt: new Date("2026-12-06"), updatedAt: new Date("2026-12-06"), unrecordedSeconds: 0, lapses: [{ durationSeconds: 3000, createdAt: new Date("2026-12-05") }] }
     ];
     const result = await hardwareJournalSeconds("u1", "p1");
-    expect(result).toEqual({ seconds: 7200, entries: 2 });
-    expect(windowWhere?.createdAt).toEqual({ gt: priorShipAt });
+    expect(result).toEqual({
+      seconds: 7200,
+      entries: 2,
+      unclear: false,
+      newestAt: new Date("2026-12-06"),
+    });
     expect(shortOfMinimumJournalTime(result.seconds)).toBeNull();
   });
 
   it("falls short of the minimum without enough journal time", async () => {
-    windowRows = [{ unrecordedSeconds: 600, lapses: [{ durationSeconds: 3000 }] }];
+    windowRows = [{ createdAt: new Date("2026-12-05"), updatedAt: new Date("2026-12-05"), unrecordedSeconds: 600, lapses: [{ durationSeconds: 3000, createdAt: new Date("2026-12-05") }] }];
     const result = await hardwareJournalSeconds("u1", "p1");
-    expect(windowWhere?.createdAt).toBeUndefined();
     expect(shortOfMinimumJournalTime(result.seconds)).toContain("1h 0m");
   });
 });

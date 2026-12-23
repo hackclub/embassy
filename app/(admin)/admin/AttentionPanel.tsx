@@ -1,3 +1,4 @@
+import Link from "next/link";
 import StatusBadge from "@/components/console/status-badge";
 import {
   Card,
@@ -10,6 +11,7 @@ import type {
   AttentionFinding,
   AttentionPanelResult,
 } from "@/lib/services/admin-attention-panel";
+import { projectToolsHref } from "@/lib/services/attentionHours";
 
 function checkedLabel(checkedAt: string): string {
   const at = new Date(checkedAt);
@@ -35,6 +37,15 @@ function FindingRow({ finding }: { finding: AttentionFinding }) {
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{finding.detail}</p>
       </div>
+      {/* the pages behind the other findings live in thesis now */}
+      {finding.href === projectToolsHref && (
+        <Link
+          href={finding.href}
+          className="inline-flex min-h-11 shrink-0 items-center self-start text-sm font-medium underline underline-offset-4 hover:no-underline"
+        >
+          {finding.linkLabel}
+        </Link>
+      )}
     </li>
   );
 }

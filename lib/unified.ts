@@ -10,7 +10,9 @@ import {
 } from "@/lib/unifiedThesisSections";
 import { decryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
 import { isUploadPrefix, uploadPrefixes } from "@/lib/upload-prefixes";
-import { fetchProjectDateRanges, getLinkedAccount } from "@/lib/hackatime";
+import { getLinkedAccount } from "@/lib/hackatime";
+import { fetchCountedRanges } from "@/lib/countedRanges";
+import { reviewedLinks, takeBackShipLinks } from "@/lib/shipLinks";
 import { splitPreferredName } from "@/lib/split-preferred-name";
 import { isPubliclyRoutableHost } from "@/lib/public-host";
 import { findDoubleDip, isEmbassyEntry, type DoubleDipMatch } from "@/lib/double-dip";
@@ -995,6 +997,7 @@ async function rejectDoubleDip(
         );
       }
 
+      await takeBackShipLinks(tx, submission);
       await tx.submission.update({
         where: { id: submission.id },
         data: {
@@ -1127,7 +1130,10 @@ export async function pushFinalSubmission(
     : [];
   const projectRows = submission.projectId
     ? await prisma.submission.findMany({
-        where: { projectId: submission.projectId },
+        where: {
+          // counted ships can sit on a deleted project this one was made again from
+          OR: [{ projectId: submission.projectId }, { id: { in: submission.countedShipIds } }],
+        },
         select: { id: true, userId: true, unifiedAirtableRecordId: true, unifiedSentAt: true },
       })
     : [];
@@ -1138,10 +1144,11 @@ export async function pushFinalSubmission(
     projectRows.some((row) => row.unifiedAirtableRecordId || row.unifiedSentAt);
   const isOwnRecord = (match: DoubleDipMatch): boolean =>
     ownRecordExists && isEmbassyEntry(match.ysws);
+  const links = reviewedLinks(submission, submission.project);
   const foreignDips = (
     await findDoubleDip({
       codeUrl: submission.project?.githubUrl ?? null,
-      demoUrl: submission.project?.demoUrl ?? null,
+      demoUrl: links.demoUrl,
     })
   ).filter((match) => !isOwnRecord(match));
   const [dip] = foreignDips;
@@ -1176,7 +1183,7 @@ export async function pushFinalSubmission(
     ? (submission.journalUrl ?? submission.project?.journalUrl ?? null)
     : null;
   // hardware has nothing to play, so its readme stands in for the demo
-  const demoUrl = submission.project?.demoUrl ?? null;
+  const demoUrl = links.demoUrl;
   const playableUrl =
     hardware && isBlank(demoUrl) ? repoReadmeUrl(submission.project?.githubUrl ?? null) : demoUrl;
   const hasHackatimeSource =
@@ -1234,6 +1241,7 @@ export async function pushFinalSubmission(
     ? null
     : submission.ariHackatimeProjects;
 
+  let rangedProjects = submission.hackatimeSourceProjects;
   const readHackatimeRanges = async (): Promise<HackatimeRanges | null> => {
     if (!isBlank(reviewerHackatimeProjects)) return null;
     const uid = submission.hackatimeSourceUid;
@@ -1257,7 +1265,9 @@ export async function pushFinalSubmission(
           `refuses on the same gap.`,
       };
     }
-    return fetchProjectDateRanges(token, uid, projects, startDate);
+    const counted = await fetchCountedRanges(token, uid, projects, startDate, submission);
+    rangedProjects = counted.names;
+    return counted.result;
   };
 
   const [hackatimeRanges, ageOverrideRead] = await Promise.all([
@@ -1289,6 +1299,10 @@ export async function pushFinalSubmission(
             .join(" "),
         }
       : { approvedHours: reviewedHours, deflationReason: submission.ariDeflationReason };
+  // the stored match can be about a demo link another ship brought in
+  const staleDemoMatch =
+    submission.project?.doubleDipMatchedOn === "demo_url" &&
+    links.demoUrl !== submission.project.demoUrl;
   const input = {
     email: submission.user.email,
     firstName: nameParts?.firstName ?? maker.firstName,
@@ -1304,13 +1318,13 @@ export async function pushFinalSubmission(
     codeUrl: submission.project?.githubUrl ?? null,
     playableUrl,
     journalUrl,
-    screenshotUrl: resolvePublicImageUrl(submission.project?.thumbnailUrl ?? null) ?? null,
+    screenshotUrl: resolvePublicImageUrl(links.thumbnailUrl) ?? null,
     description: submission.description ?? submission.project?.description ?? null,
     githubUsername: submission.user.hackatimeGithubUsername,
     discoverySource: submission.user.discoverySource,
     discoveryDetail: submission.user.discoveryDetail,
     hackatimeUid: submission.hackatimeSourceUid,
-    hackatimeProjects: submission.hackatimeSourceProjects,
+    hackatimeProjects: rangedProjects,
     hackatimeRanges,
     reviewerHackatimeProjects,
     technicalFeatures: submission.ariTechnicalFeatures,
@@ -1325,7 +1339,8 @@ export async function pushFinalSubmission(
     approvedHours: cappedHours.approvedHours,
     deflationReason: cappedHours.deflationReason,
     doubleDipYsws:
-      ownRecordExists && isEmbassyEntry(submission.project?.doubleDipYsws ?? null)
+      (ownRecordExists && isEmbassyEntry(submission.project?.doubleDipYsws ?? null)) ||
+      staleDemoMatch
         ? null
         : (submission.project?.doubleDipYsws ?? null),
     doubleDipMatchedOn: submission.project?.doubleDipMatchedOn ?? null,

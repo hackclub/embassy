@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { httpUrlSchema } from "@/lib/http-url";
 import { attachLapsesToEntry } from "@/lib/journal-lapse";
-import { projectEditState } from "@/lib/journal-entries";
+import { entryLock } from "@/lib/journal-entries";
+import { lockSubmissionUser } from "@/lib/submission-accounting";
 import { lapseMaxClipsPerEntry } from "@/lib/lapse";
 import { projectTrackIsHardware } from "@/lib/project-track";
 
@@ -48,11 +50,6 @@ const updateSchema = z.object({ entryId: z.string().min(1), ...entryFields });
 export type JournalEntryInput = z.input<typeof createSchema>;
 export type JournalEntryUpdateInput = z.input<typeof updateSchema>;
 
-const lockedMessage =
-  "This project is under review, so its journal can't be changed right now.";
-const shippedMessage =
-  "This entry was already part of a submission, so it can't be changed.";
-
 function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Check the entry and try again.";
 }
@@ -84,13 +81,18 @@ export async function createJournalEntry(
   if (!projectTrackIsHardware(project.track))
     return { error: "Journal entries are only for hardware projects." };
 
-  const state = await projectEditState(project.id);
-  if (state.underReview) return { error: lockedMessage };
-
-  const entry = await prisma.journalEntry.create({
-    data: { ...fields, userId: user.id, projectId: project.id },
-    select: { id: true },
+  const written = await prisma.$transaction(async (tx) => {
+    await lockSubmissionUser(tx, user.id);
+    const locked = await entryLock(tx, { projectId: project.id });
+    if (locked) return { error: locked };
+    return tx.journalEntry.create({
+      // dated under the lock, so it can't land before a ship that didn't count it
+      data: { ...fields, userId: user.id, projectId: project.id, createdAt: new Date() },
+      select: { id: true },
+    });
   });
+  if ("error" in written) return { error: written.error };
+  const entry = written;
   const attached = await attachLapsesToEntry({
     userId: user.id,
     entryId: entry.id,
@@ -121,12 +123,22 @@ async function loadOwnEntry(entryId: string, userId: string) {
     select: { id: true, projectId: true, createdAt: true },
   });
   if (!entry?.projectId) return { error: "Entry not found." } as const;
-  const state = await projectEditState(entry.projectId);
-  if (state.underReview) return { error: lockedMessage } as const;
-  if (state.shippedAt && entry.createdAt <= state.shippedAt) {
-    return { error: shippedMessage } as const;
-  }
+  const locked = await entryLock(prisma, entry);
+  if (locked) return { error: locked } as const;
   return { entry } as const;
+}
+
+async function writeUnlessShipped(
+  userId: string,
+  entry: { projectId: string | null; createdAt: Date },
+  write: (tx: Prisma.TransactionClient) => Promise<unknown>,
+): Promise<string | null> {
+  return prisma.$transaction(async (tx) => {
+    await lockSubmissionUser(tx, userId);
+    const locked = await entryLock(tx, entry);
+    if (!locked) await write(tx);
+    return locked;
+  });
 }
 
 export async function updateJournalEntry(
@@ -150,10 +162,10 @@ export async function updateJournalEntry(
   });
   if (!attached.ok) return { error: attached.error };
 
-  await prisma.journalEntry.update({
-    where: { id: loaded.entry.id },
-    data: fields,
-  });
+  const locked = await writeUnlessShipped(user.id, loaded.entry, (tx) =>
+    tx.journalEntry.update({ where: { id: loaded.entry.id }, data: fields }),
+  );
+  if (locked) return { error: locked };
 
   refresh();
   return { ok: "Entry saved.", entryId: loaded.entry.id };
@@ -168,7 +180,10 @@ export async function deleteJournalEntry(
   const loaded = await loadOwnEntry(String(entryId ?? ""), user.id);
   if ("error" in loaded) return { error: loaded.error };
 
-  await prisma.journalEntry.delete({ where: { id: loaded.entry.id } });
+  const locked = await writeUnlessShipped(user.id, loaded.entry, (tx) =>
+    tx.journalEntry.delete({ where: { id: loaded.entry.id } }),
+  );
+  if (locked) return { error: locked };
 
   refresh();
   return { ok: "Entry deleted." };

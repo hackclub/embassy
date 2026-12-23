@@ -51,6 +51,8 @@ export function registerReinstateTools(
           hackatimeSourceProjects: true,
           unifiedAirtableRecordId: true,
           unifiedSentAt: true,
+          shippedDemoUrl: true,
+          countedShipIds: true,
           project: { select: { githubUrl: true, demoUrl: true } },
         },
       });

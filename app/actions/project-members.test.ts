@@ -75,6 +75,10 @@ const submissionFindFirst = mock<
 const claimDeleteMany = mock<(args?: unknown) => Promise<unknown>>(
   async () => ({ count: 0 }),
 );
+// the member's own ships on the project that still count
+const submissionFindMany = mock<(args?: unknown) => Promise<unknown[]>>(
+  async () => [],
+);
 const rawQuery = mock<(args?: unknown) => Promise<unknown[]>>(async () => []);
 const audit = mock<(...args: unknown[]) => Promise<void>>(
   async () => undefined,
@@ -88,8 +92,11 @@ const db = {
     create: memberCreate,
     delete: memberDelete,
   },
-  submission: { findFirst: submissionFindFirst },
-  projectHackatimeClaim: { deleteMany: claimDeleteMany },
+  submission: { findFirst: submissionFindFirst, findMany: submissionFindMany },
+  projectHackatimeClaim: {
+    findMany: async () => [{ name: "alpha" }],
+    deleteMany: claimDeleteMany,
+  },
   user: { findUnique: mock(async () => ({ displayName: "Alice" })) },
   $queryRaw: rawQuery,
 };
@@ -122,6 +129,8 @@ beforeEach(() => {
   project.mockImplementation(async () => joinProject());
   submissionFindFirst.mockReset();
   submissionFindFirst.mockImplementation(async () => null);
+  submissionFindMany.mockReset();
+  submissionFindMany.mockImplementation(async () => []);
 });
 
 describe("generateInviteAction", () => {
@@ -238,7 +247,7 @@ function claimsDeletedFor(userId: string) {
   return claimDeleteMany.mock.calls.some(
     (call) =>
       JSON.stringify((call[0] as { where: unknown }).where) ===
-      JSON.stringify({ projectId: "p1", userId }),
+      JSON.stringify({ projectId: "p1", userId, name: { in: ["alpha"] } }),
   );
 }
 
@@ -323,13 +332,11 @@ describe("departing members", () => {
     expect(claimsDeletedFor("u1")).toBe(true);
   });
 
-  it("leave keeps the claim when the member has a submission", async () => {
+  it("leave keeps a name the member's own ship counted", async () => {
     memberFindUnique.mockImplementation(async () => collaboratorRow());
-    submissionFindFirst.mockImplementation(async (args) =>
-      (args as { where: { status?: unknown } }).where.status
-        ? null
-        : { id: "s9" },
-    );
+    submissionFindMany.mockImplementation(async () => [
+      { hackatimeWaived: false, hackatimeSourceProjects: ["alpha"] },
+    ]);
     const result = await actions.leaveProjectAction(leaveForm());
     expect(result.ok).toBeDefined();
     expect(update).toHaveBeenCalledWith(
@@ -347,24 +354,22 @@ describe("departing members", () => {
     expect(claimsDeletedFor("u2")).toBe(true);
   });
 
-  it("leave keeps the claim when the lead shipped the project", async () => {
+  it("leave frees a name no ship of the member counted", async () => {
     memberFindUnique.mockImplementation(async () => collaboratorRow());
-    submissionFindFirst.mockImplementation(async (args) => {
-      const where = (args as { where: { status?: unknown; userId?: unknown } })
-        .where;
-      return where.status || where.userId ? null : { id: "lead-ship" };
-    });
-    const result = await actions.leaveProjectAction(leaveForm());
-    expect(result.ok).toBeDefined();
-    expect(claimDeleteMany).not.toHaveBeenCalled();
-  });
-
-  it("remove keeps the claim when the member ever shipped", async () => {
     submissionFindFirst.mockImplementation(async (args) =>
       (args as { where: { status?: unknown } }).where.status
         ? null
-        : { id: "s9" },
+        : { id: "lead-ship" },
     );
+    const result = await actions.leaveProjectAction(leaveForm());
+    expect(result.ok).toBeDefined();
+    expect(claimsDeletedFor("u1")).toBe(true);
+  });
+
+  it("remove keeps a name the member's own ship counted", async () => {
+    submissionFindMany.mockImplementation(async () => [
+      { hackatimeWaived: false, hackatimeSourceProjects: ["alpha"] },
+    ]);
     const result = await actions.removeMemberAction(removeForm());
     expect(result.ok).toBeDefined();
     expect(claimDeleteMany).not.toHaveBeenCalled();

@@ -7,6 +7,8 @@ const {
   fetchClaimedDaySecondsCached,
   fetchProjectDateRanges,
   readTrackedTime,
+  readWindowProjectRows,
+  sumArchivedSeconds,
   sumClaimedSeconds,
 } = (await import(unmockedPath)) as typeof import("./hackatime");
 
@@ -457,6 +459,26 @@ describe("Hackatime ranges into the Airtable column format", () => {
     );
     expect(formatted.value).toBeNull();
     expect(formatted.missing).toEqual(["demo"]);
+  });
+});
+
+describe("archived projects", () => {
+  // hackatime leaves archived projects out unless it is asked for them
+  it("are asked for only when wanted", async () => {
+    respondWith({ projects: [] });
+    await readWindowProjectRows("token", "2026-10-01", "2026-10-05");
+    expect(new URL(seenUrl).searchParams.has("include_archived")).toBe(false);
+    await readWindowProjectRows("token", "2026-10-01", "2026-10-05", { includeArchived: true });
+    expect(new URL(seenUrl).searchParams.get("include_archived")).toBe("true");
+  });
+
+  it("are summed apart from the claimed time", () => {
+    const rows = [
+      { name: "Hub", total_seconds: 300, archived: true },
+      { name: "hub", total_seconds: 1200, archived: false },
+    ];
+    expect(sumArchivedSeconds(rows, ["hub"])).toBe(300);
+    expect(sumClaimedSeconds(rows, ["hub"])).toBe(1200);
   });
 });
 

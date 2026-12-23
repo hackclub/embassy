@@ -28,6 +28,7 @@ mock.module("@/lib/double-dip-foreign", () => ({
 }));
 mock.module("@/lib/double-dip-new-hours", () => ({
   judgeDoubleDip: async () => verdict,
+  trackingStartDay: () => "2026-07-10",
 }));
 const realSettle = await import("@/lib/services/settleApproved.service");
 mock.module("@/lib/services/settleApproved.service", () => ({

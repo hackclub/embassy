@@ -39,6 +39,9 @@ function matches(row: Row, where: Row = {}): boolean {
         matches(row, v),
       );
     if (key === "NOT") return !matches(row, value);
+    if (key === "submissions") {
+      return !submissions.some((ship) => ship.projectId === row.id && matches(ship, value.none));
+    }
     if (value && typeof value === "object") {
       if ("not" in value) return row[key] !== value.not;
       if ("in" in value) return value.in.includes(row[key]);
@@ -81,7 +84,6 @@ function materialize(row: Row | undefined): Row | null {
 }
 function client() {
   return {
-    appSetting: { findUnique: async () => null },
     project: {
       findFirst: async ({ where }: Row) =>
         projects.find((p) => matches(p, where)) ?? null,
@@ -399,6 +401,7 @@ function event(
 function seed(overrides: Row = {}) {
   submissions.push({
     id: "s1",
+    createdAt: new Date(Date.UTC(2026, 8, 10, 12 + submissions.length)),
     userId: "maker",
     projectId: "p1",
     title: "Fixture",

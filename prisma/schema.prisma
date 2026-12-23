@@ -699,6 +699,19 @@ model Submission {
   // and when the maker confirmed significant progress
   reshipBaselineHours Float?
   progressAttestedAt  DateTime?
+  // the approved ships that baseline is made of
+  countedShipIds      String[]  @default([])
+  // approved but not paid until an admin has checked the hours
+  hoursCheckAt        DateTime?
+  hoursHold           Json?
+  // counted names an admin has freed for use on another project
+  releasedHackatimeNames String[] @default([])
+
+  // journal time counted when this shipped; null when it was timed another way
+  measuredJournalSeconds Int?
+  // links this ship is reviewed with, when they differ from the project's
+  shippedDemoUrl         String?
+  shippedThumbnailUrl    String?
 
   teamLeadSubmissionId String?
   teamLead             Submission?  @relation("TeamSubmissions", fields: [teamLeadSubmissionId], references: [id], onDelete: SetNull)

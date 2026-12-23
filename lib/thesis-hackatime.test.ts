@@ -1,7 +1,7 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 import { createHmac } from "node:crypto";
 
-type Row = { name: string; total_seconds: number };
+type Row = { name: string; total_seconds: number; archived?: boolean };
 type WindowRead = { kind: "ok"; rows: Row[] } | { kind: "expired" } | { kind: "unavailable" };
 
 let storedUser: { id: string } | null = { id: "maker" };
@@ -13,6 +13,13 @@ let userQuery: unknown;
 let userByQuery: ((where: Record<string, unknown>) => { id: string } | null) | null = null;
 let windowReader: (start: string, end: string) => WindowRead = () => ({ kind: "ok", rows: [] });
 const readWindows: string[] = [];
+const archivedAsked: boolean[] = [];
+type Range = { first: string; last: string };
+type RangeRead =
+  | { ok: true; ranges: Map<string, Range> }
+  | { ok: false; error: string; found?: Map<string, Range> };
+let rangeRead: RangeRead = { ok: true, ranges: new Map() };
+const rangeReads: { names: string[]; start: string; end: string }[] = [];
 
 mock.module("@/lib/prisma", () => ({
   prisma: {
@@ -43,16 +50,38 @@ mock.module("@/lib/redis", () => ({
     }
   }
 }));
+function sumOf(rows: Row[], names: string[]): number {
+  return rows
+    .filter((row) => names.some((name) => name.toLowerCase() === row.name.toLowerCase()))
+    .reduce((sum, row) => sum + row.total_seconds, 0);
+}
+
 mock.module("@/lib/hackatime", () => ({
   getLinkedAccount: async () => linkedAccount,
-  readWindowProjectRows: async (_token: string, start: string, end: string) => {
+  readWindowProjectRows: async (
+    _token: string,
+    start: string,
+    end: string,
+    { includeArchived = false }: { includeArchived?: boolean } = {}
+  ) => {
     readWindows.push(`${start}..${end}`);
+    archivedAsked.push(includeArchived);
     return windowReader(start, end);
   },
+  fetchProjectDateRanges: async (
+    _token: string,
+    _uid: string,
+    names: string[],
+    start: string,
+    end: Date
+  ) => {
+    rangeReads.push({ names, start, end: end.toISOString() });
+    return rangeRead;
+  },
   sumClaimedSeconds: (rows: Row[], names: string[]) =>
-    rows
-      .filter((row) => names.some((name) => name.toLowerCase() === row.name.toLowerCase()))
-      .reduce((sum, row) => sum + row.total_seconds, 0)
+    sumOf(rows.filter((row) => !row.archived), names),
+  sumArchivedSeconds: (rows: Row[], names: string[]) =>
+    sumOf(rows.filter((row) => row.archived), names)
 }));
 
 const { POST } = await import("@/app/api/thesis/hackatime/route");
@@ -109,6 +138,9 @@ beforeEach(() => {
   linkedAccount = { hackatimeUid: "1", accessToken: "token" };
   windowReader = () => ({ kind: "ok", rows: [] });
   readWindows.length = 0;
+  archivedAsked.length = 0;
+  rangeReads.length = 0;
+  rangeRead = { ok: true, ranges: new Map() };
   userQuery = undefined;
   userByQuery = null;
 });
@@ -287,4 +319,108 @@ test("malformed json and oversized bodies are rejected", async () => {
   expect((await post(null, { rawBody: raw })).status).toBe(400);
   const huge = JSON.stringify({ ...goodPayload, pad: "x".repeat(20_000) });
   expect((await post(null, { rawBody: huge })).status).toBe(413);
+});
+
+test("without ranges the answer is unchanged and nothing extra is read", async () => {
+  windowReader = () => ({ kind: "ok", rows: [{ name: "Alpha", total_seconds: 600 }] });
+  const unchanged =
+    '{"state":"ok","projects":[{"name":"Alpha","seconds":600,"days":null,"ai_seconds":null}]}';
+  expect(await (await post(goodPayload)).text()).toBe(unchanged);
+  expect(await (await post({ ...goodPayload, ranges: false })).text()).toBe(unchanged);
+  expect(archivedAsked).toEqual([false, false]);
+  expect(rangeReads).toEqual([]);
+});
+
+test("with ranges each project carries its first and last time in whole seconds", async () => {
+  windowReader = () => ({ kind: "ok", rows: [{ name: "alpha", total_seconds: 600 }] });
+  rangeRead = {
+    ok: true,
+    ranges: new Map([
+      ["alpha", { first: "2026-09-01T08:00:00.900Z", last: "2026-09-03T21:30:10.999Z" }]
+    ])
+  };
+  const response = await post({ ...goodPayload, ranges: true });
+  expect(await response.json()).toEqual({
+    state: "ok",
+    projects: [
+      {
+        name: "Alpha",
+        seconds: 600,
+        days: null,
+        ai_seconds: null,
+        first_at: "2026-09-01T08:00:00Z",
+        last_at: "2026-09-03T21:30:10Z",
+        archived_seconds: 0
+      }
+    ]
+  });
+  expect(rangeReads).toEqual([
+    { names: ["alpha"], start: "2026-09-01", end: "2026-09-03T23:59:59.000Z" }
+  ]);
+});
+
+type TimedProject = { seconds: number; first_at: string | null; last_at: string | null };
+
+async function timedProjects(projects: string[]): Promise<TimedProject[]> {
+  const response = await post({ ...goodPayload, projects, ranges: true });
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { projects: TimedProject[] }).projects;
+}
+
+test("a failed range read gives nulls and keeps the seconds", async () => {
+  windowReader = () => ({ kind: "ok", rows: [{ name: "Alpha", total_seconds: 600 }] });
+  rangeRead = { ok: false, error: "down" };
+  expect(await timedProjects(["Alpha"])).toMatchObject([
+    { seconds: 600, first_at: null, last_at: null }
+  ]);
+});
+
+test("one project without a range leaves the others alone", async () => {
+  windowReader = () => ({
+    kind: "ok",
+    rows: [
+      { name: "Alpha", total_seconds: 600 },
+      { name: "Beta", total_seconds: 0 }
+    ]
+  });
+  rangeRead = {
+    ok: false,
+    error: "Beta has none",
+    found: new Map([["Alpha", { first: "2026-09-01T08:00:00Z", last: "2026-09-02T09:00:00Z" }]])
+  };
+  expect(await timedProjects(["Alpha", "Beta"])).toMatchObject([
+    { first_at: "2026-09-01T08:00:00Z", last_at: "2026-09-02T09:00:00Z" },
+    { seconds: 0, first_at: null, last_at: null }
+  ]);
+});
+
+test("times outside the asked days are not passed on", async () => {
+  windowReader = () => ({ kind: "ok", rows: [{ name: "Alpha", total_seconds: 600 }] });
+  rangeRead = {
+    ok: true,
+    ranges: new Map([["Alpha", { first: "2026-08-31T23:59:59Z", last: "2026-09-02T09:00:00Z" }]])
+  };
+  expect(await timedProjects(["Alpha"])).toMatchObject([{ first_at: null, last_at: null }]);
+});
+
+test("with ranges an archived project's time is told apart, in one read", async () => {
+  windowReader = () => ({
+    kind: "ok",
+    rows: [
+      { name: "Alpha", total_seconds: 600, archived: true },
+      { name: "Beta", total_seconds: 300 }
+    ]
+  });
+  const response = await post({ ...goodPayload, projects: ["Alpha", "Beta", "Gone"], ranges: true });
+  const { projects } = (await response.json()) as { projects: Record<string, unknown>[] };
+  expect(projects.map((project) => [project.seconds, project.archived_seconds])).toEqual([
+    [0, 600],
+    [300, 0],
+    [0, 0]
+  ]);
+  expect(archivedAsked).toEqual([true]);
+});
+
+test("ranges has to be a boolean", async () => {
+  expect((await post({ ...goodPayload, ranges: "yes" })).status).toBe(400);
 });
