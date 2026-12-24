@@ -71,6 +71,23 @@ const findMany = mock(async (query: { where: Where; select: Where }) => {
     }));
 });
 
+type Ship = { projectId: string; ariApprovedHours: number; project: { standoutAt: Date | null } };
+let ships: Ship[] = [];
+let shipWhere: unknown;
+const badgeTables = {
+  submission: {
+    findMany: async ({ where }: { where: unknown }) => {
+      shipWhere = where;
+      return ships;
+    }
+  },
+  user: { findUnique: async () => ({ hackatimeUid: '7' }) },
+  hackatimeDay: {
+    findMany: async () =>
+      ['2026-12-20', '2026-12-21', '2026-12-23'].map((day) => ({ day, seconds: 3600 }))
+  }
+};
+
 mock.module('@/lib/prisma', () => ({
   prisma: {
     makerProfile: {
@@ -78,6 +95,7 @@ mock.module('@/lib/prisma', () => ({
         where.username === 'pixel' ? maker : null
     },
     project: { findMany },
+    ...badgeTables,
     profileBadgePicture: {
       findMany: async () => [
         {
@@ -96,6 +114,7 @@ mock.module('../prisma', () => ({
         where.username === 'pixel' ? maker : null
     },
     project: { findMany },
+    ...badgeTables,
     profileBadgePicture: {
       findMany: async () => [
         {
@@ -144,6 +163,7 @@ function project(title: string, over: Partial<Row> = {}): Row {
 }
 
 beforeEach(() => {
+  ships = [];
   viewer = null;
   cached.clear();
   maker = {
@@ -172,6 +192,26 @@ beforeEach(() => {
 });
 
 describe('getPublicProfile', () => {
+  it('adds the badges earned with approved work to the ones given by hand', async () => {
+    const ship = (projectId: string, hours: number, standoutAt: Date | null = null) => ({
+      projectId,
+      ariApprovedHours: hours,
+      project: { standoutAt }
+    });
+    // 8 hours, one project and a 2 day streak are 15 points
+    ships = [ship('robot', 5), ship('robot', 3)];
+    const ids = async () => (await getPublicProfile('pixel'))?.badges.map(({ id }) => id);
+    expect(await ids()).toEqual(['consul', 'flake']);
+    // a standout and a second project make it 40
+    ships = [ship('robot', 5, new Date()), ship('robot', 3, new Date()), ship('game', 0)];
+    expect(await ids()).toEqual(['consul', 'envoy', 'attache', 'flake']);
+    expect(shipWhere).toEqual({
+      userId: 'user_secret',
+      status: 'ACCEPTED',
+      project: { is: { deletedAt: null, permanentlyRejectedAt: null } }
+    });
+  });
+
   it('returns exactly the public fields', async () => {
     expect(await getPublicProfile('Pixel')).toEqual({
       username: 'pixel',

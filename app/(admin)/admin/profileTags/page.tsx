@@ -5,15 +5,16 @@ import { prisma } from '@/lib/prisma';
 import BadgeSection from './BadgeSection';
 import CreateTagForm from './CreateTagForm';
 import EmojiBlocklist from './EmojiBlocklist';
+import StandoutSection from './StandoutSection';
 import { GiveTagForm, TakeTagButton } from './TagControls';
 
 export default async function ProfileTagsPage({
   searchParams
 }: {
-  searchParams: Promise<{ maker?: string }>;
+  searchParams: Promise<{ maker?: string; project?: string }>;
 }) {
   await requireAdminPage();
-  const { maker } = await searchParams;
+  const { maker, project } = await searchParams;
   // usernames only: this screen never needs to know who someone is
   const tags = await prisma.profileTag.findMany({
     orderBy: { createdAt: 'desc' },
@@ -35,6 +36,7 @@ export default async function ProfileTagsPage({
         description="Badges and tags shown on makers' public pages. Anyone can see them, so keep tags kind and never personal."
       />
       <BadgeSection query={typeof maker === 'string' ? maker.slice(0, 200) : ''} />
+      <StandoutSection query={typeof project === 'string' ? project.slice(0, 200) : ''} />
       <EmojiBlocklist />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>

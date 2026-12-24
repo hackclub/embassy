@@ -785,6 +785,9 @@ model Project {
 
   pinnedAt DateTime?
 
+  // marked by an admin for its quality, counts towards profile badges
+  standoutAt DateTime?
+
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   members        ProjectMember[]
   journalEntries JournalEntry[]
