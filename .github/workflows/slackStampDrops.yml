@@ -1,0 +1,43 @@
+name: Slack Stamp Drops
+
+# Posts a claimable stamp drop at a random interval and retries failed posts.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slackStampDrops
+  cancel-in-progress: false
+
+jobs:
+  drop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Generate Prisma client
+        run: bunx prisma generate
+        env:
+          DATABASE_URL: "postgresql://placeholder:5432/placeholder"
+
+      - name: Run stamp drops
+        run: bun run slack:drops
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_STAMP_DROP_CHANNEL_ID: ${{ secrets.SLACK_STAMP_DROP_CHANNEL_ID }}
+          SLACK_STAMP_DROP_AMOUNT: ${{ vars.SLACK_STAMP_DROP_AMOUNT }}
+          SLACK_STAMP_DROP_MIN_INTERVAL_MINUTES: ${{ vars.SLACK_STAMP_DROP_MIN_INTERVAL_MINUTES }}
+          SLACK_STAMP_DROP_MAX_INTERVAL_MINUTES: ${{ vars.SLACK_STAMP_DROP_MAX_INTERVAL_MINUTES }}

@@ -16,7 +16,12 @@ import {
 import { prisma } from "@/lib/prisma";
 import { handleCheer } from "@/lib/shoutouts/cheer";
 import { cheerAction } from "@/lib/shoutouts/cheerButton";
+import { claimStampDrop } from "@/lib/services/slackStampDropClaim.service";
 import { setSlackConsent } from "@/lib/services/slack-consent.service";
+import {
+	buildStampDropClaimedMessage,
+	stampDropClaimAction,
+} from "@/lib/slackStampDrop";
 import {
 	cancelReturn,
 	confirmReturn,
@@ -139,6 +144,104 @@ async function replaceMessage(
 	}
 }
 
+async function updateStoredMessage(
+	stored: { channelId: string | null; messageTs: string | null },
+	message: SlackMessage,
+): Promise<void> {
+	const token = process.env.SLACK_BOT_TOKEN?.trim();
+	if (!token || !stored.channelId || !stored.messageTs) return;
+	try {
+		await updateDm(token, stored.channelId, stored.messageTs, message);
+	} catch (error) {
+		interactivityLog.warn(
+			{ err: error instanceof Error ? error.message : String(error) },
+			"could not update the Slack message",
+		);
+	}
+}
+
+async function respondEphemeral(action: SlackBlockAction, text: string): Promise<void> {
+	try {
+		const response = await fetch(action.responseUrl, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				response_type: "ephemeral",
+				replace_original: false,
+				text,
+			}),
+			signal: AbortSignal.timeout(5000),
+		});
+		if (!response.ok) {
+			interactivityLog.warn(
+				{ status: response.status },
+				"could not respond to a Slack stamp drop claim",
+			);
+		}
+	} catch (error) {
+		interactivityLog.warn(
+			{ err: error instanceof Error ? error.message : String(error) },
+			"could not respond to a Slack stamp drop claim",
+		);
+	}
+}
+
+async function handleStampDropClaim(action: SlackBlockAction): Promise<void> {
+	const outcome = await claimStampDrop({
+		dropId: action.value,
+		slackId: action.userId,
+		channelId: action.channelId,
+		messageTs: action.messageTs,
+	});
+
+	if (outcome.kind === "claimed") {
+		await replaceMessage(action, buildStampDropClaimedMessage(outcome), {
+			channelId: outcome.channelId,
+			messageTs: outcome.messageTs,
+		});
+		await respondEphemeral(
+			action,
+			`You claimed ${outcome.amount} stamp${outcome.amount === 1 ? "" : "s"}! Your new balance is ${outcome.balance}.`,
+		);
+		return;
+	}
+
+	if (outcome.kind === "alreadyClaimed") {
+		if (outcome.winnerSlackId && outcome.messageTs) {
+			await updateStoredMessage(
+				{ channelId: outcome.channelId, messageTs: outcome.messageTs },
+				buildStampDropClaimedMessage({
+					amount: outcome.amount,
+					winnerSlackId: outcome.winnerSlackId,
+				}),
+			);
+		}
+		const text =
+			outcome.winnerSlackId === action.userId
+				? "You already claimed this stamp drop."
+				: outcome.winnerSlackId
+					? `Too late — <@${outcome.winnerSlackId}> already claimed this drop.`
+					: "Too late — this stamp drop was already claimed.";
+		await respondEphemeral(action, text);
+		return;
+	}
+
+	if (outcome.kind === "unlinked") {
+		await respondEphemeral(
+			action,
+			"Link your Hack Club account to Embassy before claiming stamp drops.",
+		);
+		return;
+	}
+
+	if (outcome.kind === "banned") {
+		await respondEphemeral(action, "That Embassy account is banned, so it can't claim stamps.");
+		return;
+	}
+
+	await respondEphemeral(action, "This stamp drop is no longer available.");
+}
+
 async function markUnreachable(userId: string, code: string): Promise<void> {
 	await prisma.user.update({
 		where: { id: userId },
@@ -174,6 +277,10 @@ async function handleProjectReturnAction(action: SlackBlockAction): Promise<void
 
 export async function handleBlockAction(action: SlackBlockAction): Promise<void> {
 	if (!action.value) return;
+	if (action.actionId === stampDropClaimAction) {
+		await handleStampDropClaim(action);
+		return;
+	}
 	if (isProjectReturnAction(action.actionId)) {
 		await handleProjectReturnAction(action);
 		return;
