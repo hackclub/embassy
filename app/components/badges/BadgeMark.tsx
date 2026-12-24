@@ -1,5 +1,5 @@
 import { awardBadgeNames, type AwardBadgeId } from '@/lib/profile/awardBadges';
-import Pennant from './Pennant';
+import BadgeLogo from './BadgeLogo';
 
 export type BadgeLook = { id: AwardBadgeId; pictureUrl: string | null; credit: string | null };
 
@@ -11,7 +11,6 @@ const popClass =
 
 export default function BadgeMark({ badge }: { badge: BadgeLook }) {
   const name = awardBadgeNames[badge.id];
-  if (!badge.pictureUrl) return <Pennant colour={badge.id} label={name} />;
   const credit = badge.credit ? `made by ${badge.credit}` : null;
   return (
     <span
@@ -20,15 +19,23 @@ export default function BadgeMark({ badge }: { badge: BadgeLook }) {
       aria-label={credit ? `${name} badge, ${credit}` : `${name} badge`}
       className={holderClass}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={badge.pictureUrl} alt="" className="h-12.5 w-auto max-w-20 object-contain" />
+      {badge.pictureUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={badge.pictureUrl} alt="" className="h-12.5 w-auto max-w-20 object-contain" />
+      ) : (
+        <BadgeLogo id={badge.id} className="h-12.5 w-auto max-w-20" />
+      )}
       <span aria-hidden="true" className={popClass}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={badge.pictureUrl}
-          alt=""
-          className="h-25 w-auto max-w-40 object-contain [image-rendering:pixelated]"
-        />
+        {badge.pictureUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={badge.pictureUrl}
+            alt=""
+            className="h-25 w-auto max-w-40 object-contain [image-rendering:pixelated]"
+          />
+        ) : (
+          <BadgeLogo id={badge.id} className="h-25 w-auto max-w-40" />
+        )}
         {name}
         {credit ? <span className="font-normal">{credit}</span> : null}
       </span>

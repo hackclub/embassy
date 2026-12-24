@@ -1,6 +1,5 @@
 import type { AwardBadgeId } from '@/lib/profile/awardBadges';
 
-// the whole look of a badge without a picture: swap this file to change it
 const colours: Record<AwardBadgeId | 'ship', string> = {
   ship: 'bg-[#d9d9de] text-[#0b0c0c] dark:bg-[#55555e] dark:text-white',
   flake: 'bg-[#cde8f7] text-[#0b0c0c]',

@@ -28,9 +28,7 @@ export function GiveBadgeForm({
             <BadgeMark badge={badge} />
             <span className="flex items-center gap-1">
               <input type="radio" name="badge" value={badge.id} required />
-              <span className={badge.pictureUrl ? undefined : 'sr-only'}>
-                {awardBadgeNames[badge.id]}
-              </span>
+              <span>{awardBadgeNames[badge.id]}</span>
             </span>
           </label>
         ))}
