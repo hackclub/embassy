@@ -1,13 +1,26 @@
 import BadgeMark from '@/app/components/badges/BadgeMark';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { prisma } from '@/lib/prisma';
-import { awardBadgeIds } from '@/lib/profile/awardBadges';
+import {
+  awardBadgeIds,
+  awardBadgeNames,
+  awardBadgeRules,
+  badgePoints,
+  countedStreakDays,
+  type AwardBadgeId
+} from '@/lib/profile/awardBadges';
 import { badgePictures } from '@/lib/profile/badgePictures';
 import { searchMakers } from '@/lib/profile/makerSearch';
 import { GiveBadgeForm, TakeBadgeButton } from './BadgeControls';
 import PictureForm from './PictureForm';
+
+function ruleText(id: AwardBadgeId): string {
+  const { points, standouts } = awardBadgeRules[id];
+  if (points === 0) return 'first approved project';
+  return standouts > 0 ? `${points} points and a standout project` : `${points} points`;
+}
 
 export default async function BadgeSection({ query }: { query: string }) {
   const [makers, looks, awards] = await Promise.all([
@@ -27,6 +40,10 @@ export default async function BadgeSection({ query }: { query: string }) {
       <Card>
         <CardHeader>
           <CardTitle>Give a badge</CardTitle>
+          <CardDescription>
+            Makers get badges by themselves from their approved work. Give one by hand only as an
+            extra.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <form method="get" className="flex gap-2">
@@ -48,14 +65,23 @@ export default async function BadgeSection({ query }: { query: string }) {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Who has them</CardTitle>
+          <CardTitle>Badges</CardTitle>
+          <CardDescription>
+            Points: {badgePoints.hour} for each approved hour, {badgePoints.project} for each
+            approved project, {badgePoints.standout} for each standout project and{' '}
+            {badgePoints.streakDay} for each day of their best streak, up to {countedStreakDays}.
+            Names listed here were given the badge by hand.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="divide-y">
             {[...badges].reverse().map((look) => (
               <li key={look.id} className="space-y-2 py-3">
-                <div className="flex">
+                <div className="flex items-center gap-3">
                   <BadgeMark badge={look} />
+                  <span className="text-sm">
+                    {awardBadgeNames[look.id]}: {ruleText(look.id)}
+                  </span>
                 </div>
                   <ul className="flex flex-wrap gap-2">
                     {awards.map(({ badge, user }) =>

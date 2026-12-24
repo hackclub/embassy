@@ -7,7 +7,8 @@ import { prisma } from '../prisma';
 import { isR2Enabled } from '../r2';
 import { imagePublicBase, resolvePublicImageUrl } from '../r2-public-url';
 import { isUploadPrefix } from '../upload-prefixes';
-import { sortAwardBadges, type AwardBadgeId } from './awardBadges';
+import { earnedAwardBadges, sortAwardBadges, type AwardBadgeId } from './awardBadges';
+import { badgeFacts } from './badgeFacts';
 import { badgePictures, type BadgePicture } from './badgePictures';
 import { bannerFrom, type Banner } from './banners';
 import { visibleEmoji } from './emoji';
@@ -108,7 +109,7 @@ export async function findVisibleMaker(input: string) {
       name: tag.name,
       color: accentFrom(tag.color)
     })),
-    badges: sortAwardBadges(profile.user.profileBadgeAwards.map(({ badge }) => badge)),
+    givenBadges: profile.user.profileBadgeAwards.map(({ badge }) => badge),
     // server only: the source address can embed a slack id
     avatarSource: resolveAvatarSource(profile.user)
   };
@@ -172,7 +173,9 @@ export async function getPublicProfile(input: string): Promise<PublicProfile | n
   const maker = await findVisibleMaker(input);
   if (!maker) return null;
   const rows = await listProfileProjects(maker.userId);
-  const looks = await badgePictures(maker.badges);
+  const earned = earnedAwardBadges(await badgeFacts(maker.userId));
+  const badges = sortAwardBadges([...maker.givenBadges, ...earned]);
+  const looks = await badgePictures(badges);
   // asked on every view, so a blocked emoji goes at once
   const emoji = await visibleEmoji(emojiNamesIn(maker.stickers));
   const path = `/u/${maker.username}`;
@@ -186,7 +189,7 @@ export async function getPublicProfile(input: string): Promise<PublicProfile | n
     banner: bannerFrom(maker.banner),
     font: maker.font,
     links: maker.links,
-    badges: maker.badges.map((id) => ({
+    badges: badges.map((id) => ({
       id,
       ...(looks.get(id) ?? { pictureUrl: null, credit: null })
     })),
