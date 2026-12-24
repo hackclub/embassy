@@ -1216,6 +1216,34 @@ model SlackChannelPost {
   @@index([channelId, createdAt])
 }
 
+model SlackStampDrop {
+  id               String              @id @default(cuid())
+  channelId        String
+  amount           Int                 @default(2)
+  status           SlackOutreachStatus @default(QUEUED)
+  scheduledAt      DateTime            @default(now())
+  attempts         Int                 @default(0)
+  errorCode        String?
+  messageTs        String?
+  claimedAt        DateTime?
+  claimedByUserId  String?
+  claimedBySlackId String?
+  createdAt        DateTime            @default(now())
+  lastAttemptAt    DateTime?
+  sentAt           DateTime?
+
+  @@index([status, scheduledAt])
+  @@index([channelId, createdAt])
+}
+
+model SlackStampDropSchedule {
+  channelId  String   @id
+  nextDropAt DateTime
+  updatedAt  DateTime @updatedAt
+
+  @@index([nextDropAt])
+}
+
 model StreakCelebration {
   id        String              @id @default(cuid())
   userId    String
