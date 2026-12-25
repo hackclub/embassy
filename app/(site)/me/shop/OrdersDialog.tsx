@@ -25,7 +25,7 @@ export default function OrdersDialog({
       >
         Your orders
       </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-black/10 bg-white p-5 font-polysans text-govuk-black ring-0 sm:max-w-xl dark:border-white/10 dark:bg-[#1c1c1f] dark:text-white">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-black/10 bg-panel p-5 font-polysans text-govuk-black ring-0 sm:max-w-xl dark:border-white/10 dark:text-white">
         <DialogHeader>
           <DialogTitle className="font-polysans text-xl font-medium text-govuk-black dark:text-white">
             Your orders

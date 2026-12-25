@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { onThemeChange } from "@/components/theme/ThemeToggle";
+import { inkOf } from "@/lib/pixel/inkOf";
 import {
   artPixel,
   atlasCell,
@@ -34,6 +36,10 @@ type Silhouette = {
   brightness: number;
   touchedAt: number;
 };
+
+type Box = { left: number; top: number; right: number; bottom: number };
+
+const emptyBox: Box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
 
 function readPixels(atlas: HTMLImageElement): Map<string, Pixel[]> {
   const canvas = document.createElement("canvas");
@@ -119,6 +125,56 @@ function step(silhouette: Silhouette, now: number): boolean {
   return restless;
 }
 
+function joinBoxes(a: Box, b: Box): Box {
+  return {
+    left: Math.min(a.left, b.left),
+    top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right),
+    bottom: Math.max(a.bottom, b.bottom),
+  };
+}
+
+// covers where these silhouettes rest and where their flecks are now, cut off at the canvas
+function boxAround(silhouettes: Silhouette[], width: number, height: number): Box {
+  let { left, top, right, bottom } = emptyBox;
+  for (const silhouette of silhouettes) {
+    left = Math.min(left, silhouette.left);
+    top = Math.min(top, silhouette.top);
+    right = Math.max(right, silhouette.left + atlasCell);
+    bottom = Math.max(bottom, silhouette.top + atlasCell);
+    for (const fleck of silhouette.flecks ?? []) {
+      const x = Math.round(silhouette.left + fleck.x + fleck.shiftX);
+      const y = Math.round(silhouette.top + fleck.y + fleck.shiftY);
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x + 1);
+      bottom = Math.max(bottom, y + 1);
+    }
+  }
+  return {
+    left: Math.max(left, 0),
+    top: Math.max(top, 0),
+    right: Math.min(right, width),
+    bottom: Math.min(bottom, height),
+  };
+}
+
+// lays one dot of ink over what is there; in these little-endian words alpha is the top byte
+function blend(
+  target: Uint32Array,
+  width: number,
+  x: number,
+  y: number,
+  alpha: number,
+  ink: number,
+) {
+  const index = y * width + x;
+  if (x < 0 || x >= width || index < 0 || index >= target.length) return;
+  const under = (target[index] ?? 0) >>> 24;
+  const over = Math.round(alpha * 255);
+  target[index] = ((under + over - Math.round((under * over) / 255)) << 24) | ink;
+}
+
 export default function PixelSilhouettes() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -134,36 +190,56 @@ export default function PixelSilhouettes() {
     let pointer: { x: number; y: number } | null = null;
     let frame = 0;
     let lastDraw = 0;
+    let image = context.createImageData(1, 1);
+    let shown = new Uint32Array(image.data.buffer);
+    // only the silhouettes at rest, so that they are not drawn again every frame
+    let resting = new Uint32Array(shown.length);
+    let lastBox = emptyBox;
+    let ink = 0;
+
+    const drawResting = () => {
+      resting.fill(0);
+      for (const { left, top, row, column, flecks } of silhouettes) {
+        if (flecks) continue;
+        for (const pixel of cells.get(`${row}-${column}`) ?? []) {
+          blend(resting, image.width, left + pixel.x, top + pixel.y, pixel.alpha * calmAlpha, ink);
+        }
+      }
+    };
 
     const draw = () => {
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      for (const { left, top, row, column, flecks, brightness } of silhouettes) {
+      const apart = silhouettes.filter((silhouette) => silhouette.flecks);
+      const box = boxAround(apart, image.width, image.height);
+      // what the last frame covered has to be wiped too
+      const dirty = joinBoxes(lastBox, box);
+      lastBox = box;
+      if (dirty.left >= dirty.right || dirty.top >= dirty.bottom) return;
+      for (let y = dirty.top; y < dirty.bottom; y++) {
+        const start = y * image.width;
+        shown.set(resting.subarray(start + dirty.left, start + dirty.right), start + dirty.left);
+      }
+      for (const { left, top, flecks, brightness } of apart) {
         const strength = calmAlpha + (1 - calmAlpha) * brightness;
-        if (!flecks) {
-          context.globalAlpha = strength;
-          context.drawImage(
-            atlas,
-            column * atlasCell,
-            row * atlasCell,
-            atlasCell,
-            atlasCell,
-            left,
-            top,
-            atlasCell,
-            atlasCell,
-          );
-          continue;
-        }
-        for (const fleck of flecks) {
-          context.globalAlpha = fleck.alpha * strength;
-          context.fillRect(
+        for (const fleck of flecks ?? []) {
+          blend(
+            shown,
+            image.width,
             Math.round(left + fleck.x + fleck.shiftX),
             Math.round(top + fleck.y + fleck.shiftY),
-            1,
-            1,
+            fleck.alpha * strength,
+            ink,
           );
         }
       }
+      context.putImageData(
+        image,
+        0,
+        0,
+        dirty.left,
+        dirty.top,
+        dirty.right - dirty.left,
+        dirty.bottom - dirty.top,
+      );
     };
 
     const tick = (now: number) => {
@@ -175,7 +251,9 @@ export default function PixelSilhouettes() {
       }
       lastDraw = now;
       let busy = false;
+      let changed = false;
       for (const silhouette of silhouettes) {
+        const wasApart = silhouette.flecks !== null;
         if (pointer) {
           const distance = Math.hypot(
             silhouette.left + atlasCell / 2 - pointer.x,
@@ -189,7 +267,9 @@ export default function PixelSilhouettes() {
           }
         }
         if (step(silhouette, now)) busy = true;
+        if (wasApart !== (silhouette.flecks !== null)) changed = true;
       }
+      if (changed) drawResting();
       draw();
       if (busy) frame = requestAnimationFrame(tick);
     };
@@ -204,7 +284,15 @@ export default function PixelSilhouettes() {
       canvas.style.width = `${canvas.width * artPixel}px`;
       canvas.style.height = `${canvas.height * artPixel}px`;
       silhouettes = layOut(canvas.width, canvas.height);
-      draw();
+      // an image cannot be zero wide, even when the window is
+      image = context.createImageData(canvas.width || 1, canvas.height || 1);
+      shown = new Uint32Array(image.data.buffer);
+      resting = new Uint32Array(shown.length);
+      ink = inkOf(canvas);
+      drawResting();
+      shown.set(resting);
+      context.putImageData(image, 0, 0);
+      lastBox = emptyBox;
     };
 
     const onMove = (event: PointerEvent) => {
@@ -221,9 +309,13 @@ export default function PixelSilhouettes() {
       pointer = null;
     };
 
+    let leaveTheme = () => {};
     atlas.onload = () => {
       cells = readPixels(atlas);
       resize();
+      leaveTheme = onThemeChange(() => {
+        if (inkOf(canvas) !== ink) resize();
+      });
       window.addEventListener("resize", resize);
       window.addEventListener("pointermove", onMove, { passive: true });
       document.documentElement.addEventListener("pointerleave", onLeave);
@@ -232,6 +324,7 @@ export default function PixelSilhouettes() {
 
     return () => {
       atlas.onload = null;
+      leaveTheme();
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
@@ -244,7 +337,7 @@ export default function PixelSilhouettes() {
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 [clip-path:inset(0)]">
       <canvas
         ref={canvasRef}
-        className="fixed top-0 left-0 max-w-none opacity-[0.24] [image-rendering:pixelated] dark:opacity-[0.32] dark:invert"
+        className="fixed top-0 left-0 max-w-none text-(--silhouette) opacity-[0.24] [image-rendering:pixelated] dark:opacity-[0.32]"
       />
     </div>
   );

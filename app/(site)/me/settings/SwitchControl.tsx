@@ -26,7 +26,7 @@ export default function SwitchControl({
     >
       <span
         aria-hidden="true"
-        className={`inline-block size-4.5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none dark:bg-[#1c1c1f] ${checked ? "translate-x-5.5" : "translate-x-0.5"} ${checked ? "dark:bg-[#1c1c1f]" : "dark:bg-white"}`}
+        className={`inline-block size-4.5 rounded-full bg-panel shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-5.5" : "translate-x-0.5"} ${checked ? "dark:bg-[#1c1c1f]" : "dark:bg-white"}`}
       />
     </button>
   );

@@ -1,5 +1,5 @@
 export const cardClass =
-  "relative isolate block rounded-2xl bg-[#d9d9d9] p-4 font-polysans text-govuk-black focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:bg-[#1c1c1c]";
+  "relative isolate block rounded-2xl bg-tile p-4 font-polysans text-govuk-black focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue";
 
 const metalSheen = [
   "linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.85) 34%, transparent 41%, transparent 56%, rgba(255, 255, 255, 0.55) 62%, transparent 68%)",
@@ -137,18 +137,18 @@ export function ClockIcon() {
 }
 
 export const slickPanelClass =
-  "rounded-2xl border border-black/10 bg-white/90 font-polysans text-govuk-black shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-[#1c1c1f]/90 dark:text-white";
+  "rounded-2xl border border-black/10 bg-panel/90 font-polysans text-govuk-black shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-white/10 dark:text-white";
 
 export const slickPillClass =
   "rounded-lg bg-black/[0.05] px-2.5 py-1 font-polysans text-xs font-medium text-govuk-black transition-colors hover:bg-black/[0.09] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:bg-white/[0.07] dark:text-white dark:hover:bg-white/[0.12]";
 
-export const slickSolidClass = "bg-govuk-black text-white dark:bg-[#ecebe8] dark:text-[#0b0c0c]";
+export const slickSolidClass = "bg-strong text-on-strong";
 
 export const tagSolidClass =
-  "border border-govuk-black bg-govuk-black text-white dark:border-[#ecebe8] dark:bg-[#ecebe8] dark:text-[#0b0c0c]";
+  "border border-strong bg-strong text-on-strong";
 
 export const tagPlainClass =
-  "border border-black/25 bg-white text-govuk-black dark:border-white/30 dark:bg-[#1c1c1f] dark:text-white";
+  "border border-black/25 bg-panel text-govuk-black dark:border-white/30 dark:text-white";
 
 export const slickFocusClass =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue";

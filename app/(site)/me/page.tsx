@@ -6,6 +6,8 @@ import MeNav from "./MeNav";
 import MeHeader from "./MeHeader";
 import HomeCards from "./HomeCards";
 import GoalCard from "./goal/GoalCard";
+import HolidayPresent from "./home/HolidayPresent";
+import { loadPresent, presentCookie } from "./home/loadPresent";
 
 export default async function MeHome() {
   const user = await getCurrentUserWithRole();
@@ -18,10 +20,20 @@ export default async function MeHome() {
   const slackId = profile?.slackId ?? null;
   const slackName = slackId ? (await slackNamesFor([slackId])).get(slackId) : null;
 
+  const present = await loadPresent(user.id, new Date());
+
+  const header = <MeHeader title={pickGreeting(new Date(), slackName ?? null)} />;
+
   return (
     <>
       <MeNav />
-      <MeHeader title={pickGreeting(new Date(), slackName ?? null)} />
+      {present ? (
+        <HolidayPresent freezes={present.freezes} cookie={presentCookie}>
+          {header}
+        </HolidayPresent>
+      ) : (
+        header
+      )}
       <GoalCard userId={user.id} className="mt-6" />
       <HomeCards userId={user.id} />
     </>

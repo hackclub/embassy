@@ -26,7 +26,7 @@ export default function CornerLinks() {
           href={link.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="pointer-events-auto rounded bg-white/80 px-1 text-govuk-grey-4 underline opacity-70 hover:opacity-100 focus:opacity-100 dark:bg-[#0b0c0c]/80 dark:text-white"
+          className="pointer-events-auto rounded bg-govuk-white/80 px-1 text-govuk-grey-4 underline opacity-70 hover:opacity-100 focus:opacity-100 dark:text-white"
         >
           {link.label}
         </a>

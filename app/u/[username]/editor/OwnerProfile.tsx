@@ -95,7 +95,7 @@ export default function OwnerProfile({
       {draft ? (
         <aside
           aria-label="Edit your page"
-          className="z-40 flex flex-col border-t border-black/10 bg-[#f7f5fc] text-govuk-black lg:fixed lg:inset-y-0 lg:right-0 lg:w-80 lg:border-t-0 lg:border-l dark:border-white/10 dark:bg-[#16141f] dark:text-white"
+          className="z-40 flex flex-col border-t border-black/10 bg-shell text-govuk-black lg:fixed lg:inset-y-0 lg:right-0 lg:w-80 lg:border-t-0 lg:border-l dark:border-white/10 dark:text-white"
         >
           <div className="flex flex-wrap items-center gap-2 p-3">
             <button type="button" onClick={save} disabled={saving} className={buttonClass}>

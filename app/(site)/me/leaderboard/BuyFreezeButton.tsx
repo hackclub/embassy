@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import FreezeIcon from "@/app/components/badges/FreezeIcon";
 import { slickPillClass } from "../cardFinish";
 import {
   buyStreakFreezeAction,
@@ -44,8 +45,9 @@ export default function BuyFreezeButton({
       <p
         className={`${slickPillClass} inline-flex shrink-0 items-center gap-2 py-1.5`}
       >
-        <span>
-          <span aria-hidden="true">❄️</span> Freeze active
+        <span className="inline-flex items-center gap-1.5">
+          <FreezeIcon className="-my-1 h-5.5 w-[19px]" />
+          Freeze active
         </span>
         <span
           aria-hidden="true"
@@ -65,13 +67,15 @@ export default function BuyFreezeButton({
             <button
               type="button"
               aria-label="Buy a streak freeze"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-govuk-black px-3 py-1.5 font-polysans text-xs font-medium text-white transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-strong px-3 py-1.5 font-polysans text-xs font-medium text-on-strong transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
             />
           }
         >
-          <span aria-hidden="true">❄️</span> Buy freeze
+          {/* a dark theme's button can be as blue as the flake */}
+          <FreezeIcon className="-my-1 h-5.5 w-[19px] [html.dark[data-theme]_&]:brightness-0" />
+          Buy freeze
         </DialogTrigger>
-        <DialogContent className="rounded-2xl border-black/10 bg-white/95 font-polysans text-govuk-black dark:border-white/10 dark:bg-[#1c1c1f]/95 dark:text-white">
+        <DialogContent className="rounded-2xl border-black/10 bg-panel/95 font-polysans text-govuk-black dark:border-white/10 dark:text-white">
           <DialogHeader>
             <DialogTitle className="font-pixel-hackers text-2xl leading-tight text-govuk-black dark:text-white">
               Buy a streak freeze
@@ -89,7 +93,7 @@ export default function BuyFreezeButton({
               <Button
                 type="submit"
                 disabled={pending || !affordable}
-                className="rounded-lg bg-govuk-black font-polysans text-white hover:opacity-85 dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
+                className="rounded-lg bg-strong font-polysans text-on-strong hover:opacity-85"
               >
                 {pending
                   ? "Buying…"

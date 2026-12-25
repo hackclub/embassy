@@ -11,6 +11,7 @@ import { STREAK_DAY_SECONDS } from "@/lib/daily-streak";
 import { LEADERBOARD_TAG } from "@/lib/constants";
 import { avatarProxyUrl } from "@/lib/avatar";
 import LeaderboardAvatar from "./LeaderboardAvatar";
+import FreezeIcon from "@/app/components/badges/FreezeIcon";
 import BuyFreezeButton from "./BuyFreezeButton";
 import TodayProgress from "./TodayProgress";
 import {
@@ -77,9 +78,9 @@ function Row({
           <span
             role="img"
             aria-label="streak freeze active"
-            className="shrink-0 text-xs"
+            className="shrink-0"
           >
-            ❄️
+            <FreezeIcon className="h-5.5 w-[19px]" />
           </span>
         )}
       </div>

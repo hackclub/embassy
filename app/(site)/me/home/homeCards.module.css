@@ -1,0 +1,19 @@
+/* a soft black, because pure black next to the white page glares */
+:global(.dark).cards {
+	--homeCard: var(--themeCard, #2b2c33);
+	--homeInner: var(--themeInner, #373840);
+	--govuk-black: var(--themeCardInk, #dcdcda);
+	background: transparent;
+}
+
+:global(html.dark) .cards.cards {
+	--homeCard: var(--themeCard, #1c1c20);
+	--homeInner: var(--themeInner, #27272c);
+}
+
+.pixels {
+	background: var(--homeCard);
+	box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+	/* the pixels are drawn in this */
+	color: var(--themePixel, #fff);
+}

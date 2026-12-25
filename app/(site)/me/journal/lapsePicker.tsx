@@ -188,7 +188,7 @@ export default function LapsePicker({
           </p>
           <a
             href={connectHref}
-            className="mt-2 inline-block rounded-xl bg-govuk-black px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
+            className="mt-2 inline-block rounded-xl bg-strong px-4 py-2.5 text-sm font-medium text-on-strong transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue"
           >
             {clips.expired ? "Reconnect Lapse" : "Connect Lapse"}
           </a>

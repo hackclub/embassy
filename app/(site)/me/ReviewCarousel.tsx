@@ -44,7 +44,7 @@ export default function ReviewCarousel({ slides }: { slides: ReviewSlide[] }) {
             aria-label={`${slideIndex + 1} of ${slides.length}`}
             className="flex w-full shrink-0 snap-start px-0.5"
           >
-            <div className="flex w-full flex-col rounded-xl bg-white/40 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+            <div className="flex w-full flex-col rounded-xl bg-[var(--homeInner)] px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span
                   className={`rounded-md px-1.5 py-0.5 font-medium ${slide.toneClass}`}

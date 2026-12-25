@@ -5,8 +5,8 @@
   margin: auto;
   width: min(32rem, calc(100vw - 1.5rem));
   max-height: calc(100dvh - 1.5rem);
-  background: #0b0c0c;
-  color: #0b0c0c;
+  background: var(--strong);
+  color: var(--govuk-black);
 }
 
 .dialog::backdrop {
@@ -18,7 +18,7 @@
 .panel {
   max-height: calc(100dvh - 1.5rem - 8px);
   overflow-y: auto;
-  background: #fff;
+  background: var(--panel);
 }
 
 /* a checkerboard that thins out downwards, like ordered dithering */
@@ -56,15 +56,6 @@
 .button:focus-visible {
   outline: 3px solid #1d70b8;
   outline-offset: -8px;
-}
-
-:global(.dark) .dialog {
-  background: #ecebe8;
-  color: #fff;
-}
-
-:global(.dark) .panel {
-  background: #1c1c1f;
 }
 
 :global(.dark) .preview {

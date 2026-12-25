@@ -98,7 +98,7 @@ export default function ClaimDialog() {
               spellCheck={false}
               aria-invalid={Boolean(error)}
               aria-describedby="claimStatus"
-              className="min-h-12 w-full bg-white px-3 text-base text-govuk-black outline-none dark:bg-[#101012] dark:text-white"
+              className="min-h-12 w-full bg-govuk-white px-3 text-base text-govuk-black outline-none"
             />
           </div>
           <p id="claimStatus" aria-live="polite" className="min-h-5 text-sm">
@@ -118,7 +118,7 @@ export default function ClaimDialog() {
               name="visibility"
               value="public"
               disabled={pending || !typed}
-              className={`${buttonClass} bg-govuk-black text-white dark:bg-[#ecebe8] dark:text-[#0b0c0c]`}
+              className={`${buttonClass} bg-strong text-on-strong`}
             >
               Claim and show my page
             </button>

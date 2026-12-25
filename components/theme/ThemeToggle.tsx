@@ -7,24 +7,27 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { hasPalette, isTheme, themeIds, themes, type Theme, type ThemePreference } from "./themes";
 
-export type Theme = "light" | "dark";
-export type ThemePreference = Theme | "system";
+export type { Theme, ThemePreference };
 
 export const THEME_STORAGE_KEY = "embassy-theme";
 
 export const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 
 export function resolveTheme(stored: string | null, prefersDark: boolean): Theme {
-  if (stored === "dark" || stored === "light") return stored;
+  if (isTheme(stored)) return stored;
   return prefersDark ? "dark" : "light";
 }
 
 export function readPreference(stored: string | null): ThemePreference {
-  return stored === "dark" || stored === "light" ? stored : "system";
+  return isTheme(stored) ? stored : "system";
 }
 
-export const THEME_INIT_SCRIPT = `(function(){try{var s=window.localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});var d=s==="dark"||(s!=="light"&&window.matchMedia(${JSON.stringify(DARK_MEDIA_QUERY)}).matches);var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light";}catch(_){}})();`;
+const darkById = Object.fromEntries(themeIds.map((id) => [id, themes[id].dark]));
+
+// runs before the first paint, and again when the system or another tab changes the look
+export const THEME_INIT_SCRIPT = `(function(){var t=${JSON.stringify(darkById)};var k=${JSON.stringify(THEME_STORAGE_KEY)};try{var q=window.matchMedia(${JSON.stringify(DARK_MEDIA_QUERY)});var run=function(){var s=null;try{s=window.localStorage.getItem(k)}catch(_){}if(!Object.prototype.hasOwnProperty.call(t,s))s=q.matches?"dark":"light";var e=document.documentElement;e.classList.toggle("dark",t[s]);if(s==="light"||s==="dark")e.removeAttribute("data-theme");else e.setAttribute("data-theme",s);e.style.colorScheme=t[s]?"dark":"light";};run();q.addEventListener("change",run);window.addEventListener("storage",function(e){if(e.key===k||e.key===null)run();});}catch(_){}})();`;
 
 const STORE_WRITE_FAILED =
   "The theme could not be saved, so it resets when you reload.";
@@ -43,8 +46,21 @@ function prefersDark(): boolean {
 
 export function applyTheme(theme: Theme): void {
   const root = document.documentElement;
-  root.classList.toggle("dark", theme === "dark");
-  root.style.colorScheme = theme;
+  const { dark } = themes[theme];
+  root.classList.toggle("dark", dark);
+  if (hasPalette(theme)) root.dataset.theme = theme;
+  else delete root.dataset.theme;
+  root.style.colorScheme = dark ? "dark" : "light";
+}
+
+// runs when the page got another look, whoever changed it
+export function onThemeChange(run: () => void): () => void {
+  const watched = new MutationObserver(run);
+  watched.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "data-theme"],
+  });
+  return () => watched.disconnect();
 }
 
 const preferenceListeners = new Set<() => void>();
@@ -82,6 +98,28 @@ export function setThemePreference(next: ThemePreference): boolean {
   applyTheme(resolveTheme(storedTheme(), prefersDark()));
   notifyPreference();
   return saved;
+}
+
+let turns = 0;
+
+// the same, with the new look coming in block by block
+export function turnTheme(next: ThemePreference): void {
+  const root = document.documentElement;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still || typeof document.startViewTransition !== "function") {
+    setThemePreference(next);
+    return;
+  }
+  const mine = ++turns;
+  root.dataset.themeTurn = "";
+  const turn = document.startViewTransition(() => {
+    setThemePreference(next);
+  });
+  // a second pick cuts the first one short, and only the last one cleans up
+  turn.ready.catch(() => {});
+  void turn.finished.finally(() => {
+    if (mine === turns) delete root.dataset.themeTurn;
+  });
 }
 
 export function useThemePreference(): ThemePreference {

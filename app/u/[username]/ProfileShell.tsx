@@ -12,7 +12,7 @@ export default function ProfileShell({
 }) {
   return (
     <main id="main-content" className="flex flex-1 flex-col">
-      <div className="flex-1 bg-[#f6f6f7] px-3 py-3 font-polysans text-govuk-black sm:px-4 dark:bg-[#111113] dark:text-white">
+      <div className="flex-1 bg-shell px-3 py-3 font-polysans text-govuk-black sm:px-4 dark:text-white">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
           <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
             <Link

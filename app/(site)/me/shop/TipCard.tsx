@@ -66,7 +66,7 @@ export default function TipCard({
   return (
     <section
       aria-labelledby="tipHeading"
-      className="flex h-full flex-col gap-3 rounded-lg border border-black/10 bg-white/90 p-4 font-polysans text-govuk-black dark:border-white/10 dark:bg-[#1c1c1f]/90 dark:text-white"
+      className="flex h-full flex-col gap-3 rounded-lg border border-black/10 bg-panel/90 p-4 font-polysans text-govuk-black dark:border-white/10 dark:text-white"
     >
       <h2 id="tipHeading" className="font-pixel-hackers text-xl leading-tight">
         Tip the reviewers
@@ -126,7 +126,7 @@ export default function TipCard({
                 maxLength={6}
                 value={givingAll ? String(balance) : typed}
                 onChange={(event) => pick(event.target.value.replace(/\D/g, ""))}
-                className={`min-h-11 w-full min-w-0 rounded-lg border border-black/15 bg-white px-3 tabular-nums dark:border-white/20 dark:bg-[#1c1c1f] ${slickFocusClass}`}
+                className={`min-h-11 w-full min-w-0 rounded-lg border border-black/15 bg-panel px-3 tabular-nums dark:border-white/20 ${slickFocusClass}`}
               />
             </label>
           </fieldset>

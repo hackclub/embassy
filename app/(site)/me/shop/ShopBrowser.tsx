@@ -40,7 +40,7 @@ function FilterGroup({
           className={`min-h-9 cursor-pointer rounded-full border px-3.5 pointer-coarse:min-h-11 ${slickFocusClass} ${
             option.value === active
               ? `border-transparent ${slickSolidClass}`
-              : "border-black/15 bg-white/90 hover:bg-black/[0.04] dark:border-white/20 dark:bg-[#1c1c1f]/90 dark:hover:bg-white/10"
+              : "border-black/15 bg-panel/90 hover:bg-black/[0.04] dark:border-white/20 dark:hover:bg-white/10"
           }`}
         >
           {option.label}
@@ -111,7 +111,7 @@ export default function ShopBrowser({
             <select
               value={sort}
               onChange={(event) => setFilter("sort", event.target.value)}
-              className={`min-h-9 cursor-pointer appearance-none rounded-lg border border-black/15 bg-white py-1 pr-9 pl-3 pointer-coarse:min-h-11 dark:border-white/20 dark:bg-[#1c1c1f] ${slickFocusClass}`}
+              className={`min-h-9 cursor-pointer appearance-none rounded-lg border border-black/15 bg-panel py-1 pr-9 pl-3 pointer-coarse:min-h-11 dark:border-white/20 ${slickFocusClass}`}
             >
               {shopSorts.map((option) => (
                 <option key={option.value} value={option.value}>

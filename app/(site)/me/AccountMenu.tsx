@@ -5,8 +5,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import ThemeMenuTiles from "@/components/theme/ThemeMenuTiles";
 
 const itemClass = "min-h-11 cursor-pointer px-3 text-base";
 
@@ -28,7 +30,7 @@ export default function AccountMenu({
       >
         {children}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-44 font-polysans">
+      <DropdownMenuContent align="end" className="min-w-56 font-polysans">
         <DropdownMenuItem
           className={itemClass}
           render={<Link href={username ? `/u/${username}` : "/me/settings"} />}
@@ -38,6 +40,8 @@ export default function AccountMenu({
         <DropdownMenuItem className={itemClass} render={<Link href="/me/settings" />}>
           Settings
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <ThemeMenuTiles />
       </DropdownMenuContent>
     </DropdownMenu>
   );

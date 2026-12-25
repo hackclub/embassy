@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { MetalFinish, asideMetal, cardClass, streakMetal } from "../cardFinish";
+import { cardClass } from "../cardFinish";
+import PixelFinish from "../home/PixelFinish";
 import styles from "./streakColumn.module.css";
 import type { StreakStats } from "./streakStats";
 
@@ -100,11 +101,11 @@ export default function StreakColumn({ stats }: { stats: StreakStats | null }) {
         className={`${cardClass} ${styles.compact} ${styles.head}`}
         onPointerEnter={() => setOpen(true)}
       >
-        <MetalFinish layers={streakMetal} />
+        <PixelFinish field="ripples" />
         <StreakTitle count={count} />
       </div>
       <div className={`${cardClass} ${styles.below}`}>
-        <MetalFinish layers={asideMetal} />
+        <PixelFinish field="diamonds" />
         <ShipSummary stats={stats} />
       </div>
 
@@ -116,7 +117,8 @@ export default function StreakColumn({ stats }: { stats: StreakStats | null }) {
             if (event.key === "Escape") setOpen(false);
           }}
         >
-          <MetalFinish layers={streakMetal} />
+          {/* the numbers move down once the height is known, so paint again around them */}
+          <PixelFinish key={topHeight} field="ripples" />
           <button
             type="button"
             aria-expanded={open}

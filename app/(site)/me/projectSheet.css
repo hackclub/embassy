@@ -80,9 +80,9 @@
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
 }
 .dark .project-sheet :is(.gl-btn-primary, .gl-btn-fill) {
-  background: #ecebe8;
-  border-color: #ecebe8;
-  color: #0b0c0c;
+  background: var(--strong);
+  border-color: var(--strong);
+  color: var(--onStrong);
 }
 .dark .project-sheet .gl-error {
   color: #ff8f85;
@@ -107,10 +107,6 @@
   color-scheme: dark;
 }
 .project-sheet select.gl-input option {
-  background: #fff;
+  background: var(--panel);
   color: var(--govuk-black);
-}
-.dark .project-sheet select.gl-input option {
-  background: #1c1c1f;
-  color: rgba(255, 255, 255, 0.92);
 }

@@ -1,0 +1,180 @@
+/* a theme only names its own few colors. the blocks at the end spread them over the site, so a new
+   one is a block here and a line in components/theme/themes.ts. light and dark are here for their
+   tile in the picker, the site itself has their colors in globals.css */
+[data-theme="light"] {
+  --themePage: #ffffff;
+  --themeCard: #2b2c33;
+  --themePixel: #ffffff;
+}
+
+[data-theme="dark"] {
+  --themePage: #0b0c0c;
+  --themeCard: #26262b;
+  --themePixel: #ffffff;
+}
+
+[data-theme="charcoal"] {
+  --themePage: #222326;
+  --themePanel: #2d2e33;
+  --themeInk: #e6e5e1;
+  --themeSoft: #b2b2b0;
+  --themeTint: #dcdbd6;
+  --themeOnTint: #222326;
+  --themeCard: #303137;
+  --themeInner: #3c3d45;
+  --themeCardInk: #e6e5e1;
+  --themePixel: #ffffff;
+}
+
+/* catppuccin, https://catppuccin.com/palette */
+[data-theme="latte"] {
+  --themePage: #eff1f5;
+  --themePanel: #fafbfd;
+  --themeInk: #4c4f69;
+  --themeSoft: #5c5f77;
+  --themeTint: #8839ef;
+  --themeOnTint: #ffffff;
+  --themeCard: #45475f;
+  --themeInner: #53556f;
+  --themeCardInk: #eceef6;
+  --themePixel: #cba6f7;
+}
+
+[data-theme="mocha"] {
+  --themePage: #1e1e2e;
+  --themePanel: #28283b;
+  --themeInk: #cdd6f4;
+  --themeSoft: #a6adc8;
+  --themeTint: #cba6f7;
+  --themeOnTint: #1e1e2e;
+  --themeCard: #2a2b3d;
+  --themeInner: #36384e;
+  --themeCardInk: #cdd6f4;
+  --themePixel: #cba6f7;
+}
+
+/* https://www.nordtheme.com */
+[data-theme="nord"] {
+  --themePage: #2e3440;
+  --themePanel: #3b4252;
+  --themeInk: #e5e9f0;
+  --themeSoft: #b9c2d0;
+  --themeTint: #88c0d0;
+  --themeOnTint: #2e3440;
+  --themeCard: #3b4252;
+  --themeInner: #475064;
+  --themeCardInk: #e5e9f0;
+  --themePixel: #88c0d0;
+}
+
+/* https://github.com/morhetz/gruvbox */
+[data-theme="gruvbox"] {
+  --themePage: #282828;
+  --themePanel: #35312f;
+  --themeInk: #ebdbb2;
+  --themeSoft: #bdae93;
+  --themeTint: #fabd2f;
+  --themeOnTint: #282828;
+  --themeCard: #3a3634;
+  --themeInner: #48423e;
+  --themeCardInk: #ebdbb2;
+  --themePixel: #fabd2f;
+}
+
+/* https://rosepinetheme.com */
+[data-theme="rose"] {
+  --themePage: #191724;
+  --themePanel: #242136;
+  --themeInk: #e0def4;
+  --themeSoft: #a5a1bf;
+  --themeTint: #ebbcba;
+  --themeOnTint: #191724;
+  --themeCard: #26233a;
+  --themeInner: #332f4c;
+  --themeCardInk: #e0def4;
+  --themePixel: #ebbcba;
+}
+
+/* the front page and the admin side keep their own colors */
+html[data-theme]:not(:has(.embassy-home, [data-console])),
+html.dark[data-theme]:not(:has(.embassy-home, [data-console])) .dark {
+  --govuk-white: var(--themePage);
+  --govuk-black: var(--themeInk);
+  --govuk-grey-1: var(--themePanel);
+  --govuk-grey-2: color-mix(in srgb, var(--themeInk) 24%, transparent);
+  --govuk-border: color-mix(in srgb, var(--themeInk) 24%, transparent);
+  --govuk-grey-4: var(--themeSoft);
+  --govuk-blue: var(--themeTint);
+  --govuk-blue-hover: color-mix(in srgb, var(--themeTint) 70%, var(--themeInk));
+  --govuk-focus: var(--themeTint);
+
+  --panel: var(--themePanel);
+  --tile: color-mix(in srgb, var(--themeInk) 14%, var(--themePage));
+  --shell: color-mix(in srgb, var(--themeInk) 4%, var(--themePage));
+  --strong: var(--themeTint);
+  --onStrong: var(--themeOnTint);
+  --silhouette: var(--themeTint);
+  --edge: color-mix(in srgb, var(--themeInk) 14%, var(--themePanel));
+
+  --background: var(--themePage);
+  --foreground: var(--themeInk);
+  --card: var(--themePanel);
+  --card-foreground: var(--themeInk);
+  --popover: var(--themePanel);
+  --popover-foreground: var(--themeInk);
+  --primary: var(--themeTint);
+  --primary-foreground: var(--themeOnTint);
+  --secondary: color-mix(in srgb, var(--themeInk) 10%, var(--themePage));
+  --secondary-foreground: var(--themeInk);
+  --muted: color-mix(in srgb, var(--themeInk) 10%, var(--themePage));
+  --muted-foreground: var(--themeSoft);
+  --accent: color-mix(in srgb, var(--themeInk) 14%, var(--themePage));
+  --accent-foreground: var(--themeInk);
+  --border: color-mix(in srgb, var(--themeInk) 20%, transparent);
+  --input: color-mix(in srgb, var(--themeInk) 32%, transparent);
+  --ring: var(--themeTint);
+}
+
+/* what is plain white or black in the classes: words and lines on dark, paper and ink on light */
+html.dark[data-theme]:not(:has(.embassy-home, [data-console])) {
+  --color-white: var(--themeInk);
+  --color-black: var(--themePage);
+  --button: var(--themeInk);
+  --buttonPixel: color-mix(in srgb, var(--themePage) 10%, var(--themeInk));
+  --onButton: var(--themePage);
+}
+
+html[data-theme]:not(.dark, :has(.embassy-home, [data-console])) {
+  --color-white: var(--themePanel);
+  --color-black: var(--themeInk);
+  --button: color-mix(in srgb, var(--themeTint) 20%, var(--themePage));
+  --buttonPixel: color-mix(in srgb, var(--themeTint) 30%, var(--themePage));
+  --onButton: var(--themeInk);
+}
+
+/* a picked theme comes in block by block */
+@property --themeBlock {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes themeBlocks {
+  to {
+    --themeBlock: 28px;
+  }
+}
+
+html[data-theme-turn]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme-turn]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  mask:
+    linear-gradient(90deg, #000 var(--themeBlock), transparent 0) 0 0 / 28px 28px,
+    linear-gradient(#000 var(--themeBlock), transparent 0) 0 0 / 28px 28px;
+  mask-composite: intersect;
+  animation: themeBlocks 450ms steps(7) both;
+}

@@ -1,0 +1,329 @@
+/* every move is in steps so it stays as blocky as the box */
+.present {
+	position: relative;
+	z-index: 10;
+	display: flex;
+	width: 100%;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.75rem;
+	/* 0.75rem under the title, since the header brings its own 1.5rem */
+	margin: -0.75rem 0 1.5rem;
+}
+
+/* room above the box for the flakes, made at the click */
+.present[data-open] .stage {
+	margin-top: 6rem;
+}
+
+.stage {
+	position: relative;
+	width: 76px;
+	height: 76px;
+}
+
+.box {
+	display: block;
+	width: 76px;
+	height: 76px;
+	cursor: pointer;
+	border-radius: 4px;
+}
+
+.present[data-open] .box {
+	cursor: default;
+	transform-origin: bottom;
+	animation: squash 240ms steps(1);
+}
+
+.hop {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	transform-origin: bottom;
+	animation: hop 4s steps(1) 1.2s infinite;
+}
+
+.present[data-open] .hop,
+.box:hover .hop,
+.box:focus-visible .hop {
+	animation: none;
+}
+
+.body {
+	position: absolute;
+	top: 20px;
+	left: 0;
+}
+
+.lid {
+	position: absolute;
+	top: 0;
+	left: 0;
+	transition: transform 120ms steps(2);
+}
+
+.box:hover .lid,
+.box:focus-visible .lid {
+	transform: translateY(-4px);
+}
+
+.present[data-open] .lid {
+	opacity: 0;
+	transform: translate(40px, -20px) rotate(90deg);
+	animation: fly 620ms 120ms backwards;
+}
+
+.burst {
+	position: absolute;
+	left: 50%;
+	pointer-events: none;
+}
+
+/* the flake is 38 by 44 squares, two pixels each */
+.gift {
+	--x: 0px;
+	--y: -72px;
+	position: absolute;
+	top: -44px;
+	left: -38px;
+	display: grid;
+	width: 76px;
+	height: 88px;
+	place-items: center;
+	transform: translate(var(--x), var(--y));
+	animation: shoot 520ms calc(200ms + var(--index, 1) * 140ms) backwards;
+}
+
+.gift img {
+	width: 76px;
+	height: 88px;
+	image-rendering: pixelated;
+}
+
+.left {
+	--x: -80px;
+	--y: -36px;
+	--index: 0;
+}
+
+.right {
+	--x: 80px;
+	--y: -36px;
+	--index: 2;
+}
+
+.float {
+	display: block;
+	animation: float 2.4s steps(1) calc(720ms + var(--index, 1) * 500ms) infinite;
+}
+
+.scrap {
+	position: absolute;
+	top: -2px;
+	left: -2px;
+	width: 4px;
+	height: 4px;
+	opacity: 0;
+	background: #84b3ca;
+	animation: burst 1100ms calc(160ms + var(--index) * 40ms) both;
+}
+
+.scrap:nth-of-type(3n) {
+	background: #d3ebf5;
+}
+
+.scrap:nth-of-type(3n + 1) {
+	background: #fff;
+	box-shadow: 0 0 0 1px #84b3ca;
+}
+
+.words {
+	text-align: center;
+	white-space: nowrap;
+}
+
+.pop {
+	display: block;
+	animation: pop 240ms 700ms steps(1) backwards;
+}
+
+/* stands on the card below: no height of its own, so the title row never moves */
+@media (min-width: 80rem) {
+	/* keeps the title out from under the words */
+	.row {
+		position: relative;
+		padding-right: 392px;
+		overflow-wrap: break-word;
+	}
+
+	.present {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		display: block;
+		width: 392px;
+		height: 0;
+		margin: 0;
+	}
+
+	.stage,
+	.present[data-open] .stage {
+		position: absolute;
+		right: 72px;
+		bottom: -24px;
+		margin: 0;
+	}
+
+	.words {
+		position: absolute;
+		right: 164px;
+		bottom: -4px;
+		text-align: right;
+	}
+
+	/* the words stand beside the box here, so the flakes go over them */
+	.gift {
+		--y: -112px;
+	}
+
+	.left,
+	.right {
+		--y: -84px;
+	}
+}
+
+@keyframes hop {
+	0% {
+		transform: none;
+	}
+	76% {
+		transform: scale(1.06, 0.92);
+	}
+	79% {
+		transform: translateY(-8px) scale(0.96, 1.04);
+	}
+	83% {
+		transform: translateY(-4px) rotate(-5deg);
+	}
+	86% {
+		transform: scale(1.06, 0.94);
+	}
+	89% {
+		transform: rotate(5deg);
+	}
+	92% {
+		transform: rotate(-4deg);
+	}
+	95% {
+		transform: rotate(2deg);
+	}
+	98% {
+		transform: none;
+	}
+}
+
+@keyframes squash {
+	0% {
+		transform: scale(1.1, 0.84);
+	}
+	50% {
+		transform: scale(0.94, 1.1);
+	}
+	100% {
+		transform: none;
+	}
+}
+
+@keyframes fly {
+	0% {
+		opacity: 1;
+		transform: none;
+		animation-timing-function: steps(4);
+	}
+	45% {
+		opacity: 1;
+		transform: translate(12px, -44px) rotate(20deg);
+		animation-timing-function: steps(4);
+	}
+	100% {
+		opacity: 0;
+		transform: translate(40px, -20px) rotate(90deg);
+	}
+}
+
+@keyframes shoot {
+	0% {
+		opacity: 0;
+		transform: translate(0, 8px) scale(0.3);
+		animation-timing-function: steps(4);
+	}
+	20% {
+		opacity: 1;
+	}
+	65% {
+		transform: translate(calc(var(--x) * 1.15), calc(var(--y) - 14px)) scale(1.15);
+		animation-timing-function: steps(3);
+	}
+	100% {
+		transform: translate(var(--x), var(--y));
+	}
+}
+
+@keyframes pop {
+	0% {
+		opacity: 0;
+	}
+	50% {
+		transform: translateY(-4px);
+	}
+}
+
+@keyframes float {
+	25% {
+		transform: translateY(-3px);
+	}
+	50% {
+		transform: translateY(-6px);
+	}
+	75% {
+		transform: translateY(-3px);
+	}
+}
+
+@keyframes burst {
+	0% {
+		opacity: 1;
+		transform: none;
+		animation-timing-function: steps(5);
+	}
+	45% {
+		opacity: 1;
+		transform: translate(var(--x), var(--up));
+		animation-timing-function: steps(6);
+	}
+	100% {
+		opacity: 0;
+		transform: translate(calc(var(--x) * 1.25), var(--fall));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.present[data-open] .box,
+	.present[data-open] .lid,
+	.hop,
+	.gift,
+	.float,
+	.pop {
+		animation: none;
+	}
+
+	.lid {
+		transition: none;
+	}
+
+	.scrap {
+		display: none;
+	}
+}

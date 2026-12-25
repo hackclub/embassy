@@ -29,7 +29,7 @@ export default function ProfileHeader({
         </div>
         <div className="flex flex-col gap-3 px-5 pb-4 sm:flex-row sm:gap-6 sm:px-6">
           <div
-            className={`relative -mt-12 flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white text-4xl font-bold sm:-mt-14 sm:size-28 dark:border-[#1a1a1d] ${accentSwatches[profile.accent]}`}
+            className={`relative -mt-12 flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-panel text-4xl font-bold sm:-mt-14 sm:size-28 ${accentSwatches[profile.accent]}`}
           >
             <span aria-hidden="true">{profile.username.charAt(0).toUpperCase()}</span>
             {profile.avatarUrl ? (

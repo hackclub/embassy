@@ -12,7 +12,7 @@ const introCopy =
 const lockedCopy =
   "This project is under review, so its journal can't be changed right now.";
 const addButtonClass =
-  "rounded-xl bg-govuk-black px-5 py-3 font-polysans text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue dark:bg-[#ecebe8] dark:text-[#0b0c0c]";
+  "rounded-xl bg-strong px-5 py-3 font-polysans text-sm font-medium text-on-strong shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue";
 
 export default function JournalPanel({
   projectId,

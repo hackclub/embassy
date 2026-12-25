@@ -27,7 +27,7 @@ export default function CommentsPanel({
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-full border-0 border-black/10 bg-white p-0 font-polysans text-govuk-black backdrop:bg-black/40 sm:w-96 sm:border-l dark:border-white/10 dark:bg-[#1a1a1d] dark:text-white"
+        className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-full border-0 border-black/10 bg-panel p-0 font-polysans text-govuk-black backdrop:bg-black/40 sm:w-96 sm:border-l dark:border-white/10 dark:text-white"
       >
         <div className="flex h-full flex-col gap-3 p-4">
           <div className="flex items-center justify-between gap-2">

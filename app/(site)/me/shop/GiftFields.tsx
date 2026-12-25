@@ -57,7 +57,7 @@ export default function GiftFields({
           required
           value={region}
           onChange={(event) => onRegionChange(event.target.value)}
-          className={`${giftFieldClass} h-11 dark:bg-[#1c1c1f]`}
+          className={`${giftFieldClass} h-11 dark:bg-panel`}
         >
           <option value="" disabled>
             Pick a place

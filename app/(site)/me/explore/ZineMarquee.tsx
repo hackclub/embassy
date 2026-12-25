@@ -10,7 +10,7 @@ const secondsPerCover = 5;
 function ZineCard({ zine, copy }: { zine: ExploreZine; copy: boolean }) {
   const content = (
     <>
-      <span className="block aspect-[3/4] overflow-hidden rounded-md border border-black/10 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.12)] dark:border-white/10 dark:bg-[#1c1c1f]">
+      <span className="block aspect-[3/4] overflow-hidden rounded-md border border-black/10 bg-panel shadow-[0_2px_8px_rgba(0,0,0,0.12)] dark:border-white/10">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={zine.zineUrl}
