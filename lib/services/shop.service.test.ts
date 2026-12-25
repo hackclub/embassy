@@ -117,3 +117,19 @@ describe("buyItemInTx order snapshot", () => {
     });
   });
 });
+
+describe("buyItemInTx price seen by the maker", () => {
+  const buy = (expected?: number) =>
+    buyItemInTx(fakeTx, "user-1", "item-1", 1, undefined, null, expected);
+
+  test("charges nothing when the price went up since the page loaded", async () => {
+    await expect(buy(40)).rejects.toMatchObject({ code: "price_changed" });
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(spendCredits).not.toHaveBeenCalled();
+  });
+
+  test("charges the current price when it is the same or lower", async () => {
+    expect((await buy(45)).creditsSpent).toBe(45);
+    expect((await buy(50)).creditsSpent).toBe(45);
+  });
+});
