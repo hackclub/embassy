@@ -64,9 +64,11 @@ export async function freezeDaysByUser(
 export function deservesFreeFreeze(
   qualifying: ReadonlySet<string>,
   missedDay: string,
+  frozenDays?: ReadonlySet<string>,
 ): boolean {
   if (qualifying.has(missedDay)) return false;
-  return currentStreak(qualifying, missedDay) > 0;
+  // a frozen day keeps the run alive, so the next missed day can be covered too
+  return currentStreak(qualifying, missedDay, frozenDays) > 0;
 }
 
 export type StreakFreezeCount = { remaining: number; used: number };
@@ -207,18 +209,19 @@ export async function ensureFreeFreeze(
   const missedDay = missedDayKey(now);
   try {
     const rows = await prisma.streakFreeze.findMany({
-      where: { userId, OR: [{ day: missedDay }, { type: FREE_FREEZE_TYPE }] },
-      select: { day: true },
+      where: { userId },
+      select: { day: true, type: true },
     });
-    if (rows.some((row) => row.day === missedDay)) return false;
-    const freeUsed = rows.length > 0;
+    const frozenDays = new Set(rows.map((row) => row.day));
+    if (frozenDays.has(missedDay)) return false;
+    const freeUsed = rows.some((row) => row.type === FREE_FREEZE_TYPE);
     if (freeUsed && !(await grantedBalances([userId])).get(userId)) {
       return false;
     }
 
     const secondsByDay = await queryUserSecondsByDay(userId);
     const qualifying = qualifyingDays(secondsByDay, STREAK_DAY_SECONDS);
-    if (!deservesFreeFreeze(qualifying, missedDay)) return false;
+    if (!deservesFreeFreeze(qualifying, missedDay, frozenDays)) return false;
 
     await prisma.streakFreeze.create({
       data: {
@@ -248,25 +251,22 @@ export async function applyFreeFreezes(
     if (byUser.size === 0) return 0;
 
     const userIds = [...byUser.keys()];
-    const [frozen, usedFree] = await Promise.all([
-      prisma.streakFreeze.findMany({
-        where: { userId: { in: userIds }, day: missedDay },
-        select: { userId: true },
-      }),
+    const [frozenByUser, usedFree] = await Promise.all([
+      freezeDaysByUser(userIds),
       prisma.streakFreeze.findMany({
         where: { userId: { in: userIds }, type: FREE_FREEZE_TYPE },
         select: { userId: true },
       }),
     ]);
-    const skip = new Set(frozen.map((row) => row.userId));
     const freeUsers = new Set(usedFree.map((row) => row.userId));
     const deserving = userIds.filter((userId) => {
-      if (skip.has(userId)) return false;
+      const frozenDays = frozenByUser.get(userId);
+      if (frozenDays?.has(missedDay)) return false;
       const qualifying = qualifyingDays(
         byUser.get(userId) ?? new Map<string, number>(),
         STREAK_DAY_SECONDS,
       );
-      return deservesFreeFreeze(qualifying, missedDay);
+      return deservesFreeFreeze(qualifying, missedDay, frozenDays);
     });
     const needGranted = deserving.filter((userId) => freeUsers.has(userId));
     const balances =

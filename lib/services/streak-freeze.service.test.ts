@@ -23,6 +23,26 @@ describe("free freeze", () => {
     ).toBe(false);
   });
 
+  it("saves a streak again when the day before was frozen", () => {
+    expect(
+      deservesFreeFreeze(
+        qualifying("2026-11-01", "2026-11-02"),
+        "2026-11-05",
+        new Set(["2026-11-03", "2026-11-04"]),
+      ),
+    ).toBe(true);
+  });
+
+  it("does not bring back a streak that ended before the frozen day", () => {
+    expect(
+      deservesFreeFreeze(
+        qualifying("2026-11-01"),
+        "2026-11-04",
+        new Set(["2026-11-03"]),
+      ),
+    ).toBe(false);
+  });
+
   it("does nothing for someone with no streak to save", () => {
     expect(deservesFreeFreeze(qualifying("2026-10-01"), "2026-11-03")).toBe(
       false,
