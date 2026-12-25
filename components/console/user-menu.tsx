@@ -86,7 +86,7 @@ export default function UserMenu({
               <ExternalLinkIcon />
               View site
             </DropdownMenuItem>
-            <DropdownMenuItem render={<Link href="/api/auth/signout" />}>
+            <DropdownMenuItem render={<Link href="/api/auth/signout?callbackUrl=/" />}>
               <LogOutIcon />
               Sign out
             </DropdownMenuItem>
