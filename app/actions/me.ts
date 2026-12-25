@@ -154,9 +154,8 @@ async function createProjectData(formData: FormData) {
       hackatimeProjects: parsed.data.hackatimeProjects,
       aiDeclaration: parsed.data.aiDeclaration ?? null,
       thumbnailUrl: parsed.data.thumbnailUrl ?? null,
-      ...(formData.has("zineUrl")
-        ? { zineUrl: parsed.data.zineUrl ?? null }
-        : {}),
+      // only the remove button clears a zine, so a stale tab cannot wipe a newer one
+      ...(parsed.data.zineUrl ? { zineUrl: parsed.data.zineUrl } : {}),
       track: parsed.data.track,
     },
     hackatimeProjectsReady: hackatime.ready,

@@ -23,6 +23,7 @@ type StoredProject = {
   deletedAt?: Date | null;
   githubUrl?: string | null;
   submissions?: { status: string }[];
+  zineUrl?: string | null;
 };
 const projects: StoredProject[] = [];
 const claims: { projectId: string; name: string }[] = [];
@@ -213,6 +214,46 @@ describe("updateProjectAction", () => {
   it("still locks an approved project", async () => {
     store("ACCEPTED");
     expect((await edit(repo))?.error).toContain("details are locked");
+  });
+});
+
+describe("the zine link on a project save", () => {
+  const base = "https://cdn.example.test";
+  process.env.R2_PUBLIC_URL = base;
+  const zine = `${base}/zines/u1/${"0".repeat(32)}.webp`;
+
+  async function save(zineUrl?: string) {
+    const formData = projectForm();
+    formData.set("projectId", "p1");
+    if (zineUrl !== undefined) formData.set("zineUrl", zineUrl);
+    return updateProjectAction(undefined, formData);
+  }
+
+  beforeEach(() => {
+    projects.push({ id: "p1", userId: "u1" });
+  });
+
+  it("stores an uploaded zine", async () => {
+    await save(zine);
+    expect(projects[0]!.zineUrl).toBe(zine);
+  });
+
+  it("keeps the zine when a stale tab saves without one", async () => {
+    projects[0]!.zineUrl = zine;
+    for (const stale of [undefined, "", "   "]) {
+      expect((await save(stale))?.ok).toBe("Project updated.");
+      expect(projects[0]!.zineUrl).toBe(zine);
+    }
+  });
+
+  it("refuses a link that was not uploaded as a zine", async () => {
+    for (const link of [
+      "https://example.test/zine.pdf",
+      `${base}/thumbnails/u1/${"0".repeat(32)}.webp`
+    ]) {
+      expect((await save(link))?.error).toBe("Upload your zine with the zine box.");
+    }
+    expect(projects[0]!.zineUrl).toBeUndefined();
   });
 });
 

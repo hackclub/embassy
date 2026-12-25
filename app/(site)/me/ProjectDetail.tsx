@@ -58,6 +58,11 @@ export default function ProjectDetail({
   const { toast } = useToast();
   const [thumbnailUrl, setThumbnailUrl] = useState(project.thumbnailUrl);
   const [zineUrl, setZineUrl] = useState(project.zineUrl);
+  const [savedZineUrl, setSavedZineUrl] = useState(project.zineUrl);
+  if (savedZineUrl !== project.zineUrl) {
+    setSavedZineUrl(project.zineUrl);
+    setZineUrl(project.zineUrl);
+  }
   const sheetRef = useRef<HTMLDivElement>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -236,7 +241,7 @@ export default function ProjectDetail({
                   track: project.track,
                 }}
                 thumbnailUrl={thumbnailUrl}
-                zineUrl={zineUrl}
+                zineUrl={zineUrl === project.zineUrl ? undefined : zineUrl}
                 onSuccess={() => router.refresh()}
               />
             )}
