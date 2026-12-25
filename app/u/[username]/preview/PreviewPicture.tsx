@@ -1,4 +1,4 @@
-import { frame, previewSize, shipLine, type nameLayout } from '@/lib/profile/preview/previewLayout';
+import { frame, previewSize, type nameLayout } from '@/lib/profile/preview/previewLayout';
 
 const ink = '#0a0618';
 
@@ -48,18 +48,15 @@ function PixelText({
 
 export default function PreviewPicture({
 	username,
-	ships,
 	backdrop,
 	showInitial,
 	layout
 }: {
 	username: string;
-	ships: number;
 	backdrop: string;
 	showInitial: boolean;
 	layout: ReturnType<typeof nameLayout>;
 }) {
-	const line = shipLine(ships);
 	return (
 		<div style={{ display: 'flex', width: '100%', height: '100%', fontFamily: 'PixelHackers' }}>
 			{/* eslint-disable-next-line @next/next/no-img-element */}
@@ -84,7 +81,6 @@ export default function PreviewPicture({
 				</div>
 			) : null}
 			<PixelText {...layout}>{username}</PixelText>
-			{line ? <PixelText {...layout.ships}>{line}</PixelText> : null}
 		</div>
 	);
 }

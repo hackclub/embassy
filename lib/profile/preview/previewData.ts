@@ -4,7 +4,7 @@ import { getBaseUrl } from '../../base-url';
 import { findVisibleMaker, getPublicProfile, type PublicProfile } from '../publicProfile';
 
 // raise it when the drawing changes, so chat apps fetch the picture again
-const layoutVersion = 3;
+const layoutVersion = 4;
 
 // the avatar's address can hold a slack id, and a plain hash of it could be guessed offline. so it
 // is only used under a secret
@@ -15,7 +15,6 @@ export function previewVersion(profile: PublicProfile, avatarSource: string | nu
 		profile.username,
 		profile.accent,
 		profile.banner,
-		profile.projects.length,
 		secret && avatarSource ? avatarRevision(avatarSource) : null
 	];
 	const hash = secret ? createHmac('sha256', secret) : createHash('sha256');

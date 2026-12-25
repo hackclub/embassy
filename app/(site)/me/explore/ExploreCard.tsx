@@ -1,3 +1,4 @@
+import MakerLink from "../MakerLink";
 import { formatTrackedHours } from "../ProjectCard";
 import ProjectTile from "../ProjectTile";
 import { tagPlainClass } from "../cardFinish";
@@ -21,7 +22,10 @@ export default function ExploreCard({ project }: { project: ExploreProject }) {
       }
       footer={
         <>
-          <span className="min-w-0 truncate">by @{project.author}</span>
+          {/* above the card's own link, so a tap on the name opens the maker */}
+          <MakerLink handle={project.authorHandle} className="relative z-10 min-w-0 truncate">
+            by @{project.author}
+          </MakerLink>
           <span className="shrink-0 tabular-nums">
             <span aria-hidden="true">⇧ </span>
             {project.votes}

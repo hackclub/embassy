@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { exploreRevalidateSeconds, exploreTag } from "@/lib/exploreCache";
 import { isHttpUrl } from "@/lib/avatar";
 import { normalizeProjectTrack, type ProjectTrack } from "@/lib/project-track";
+import { publicHandles } from "@/lib/profile/publicHandles";
 import { authorName, slackNamesFor } from "./slackAuthors";
 
 export type ExploreProject = {
@@ -15,6 +16,7 @@ export type ExploreProject = {
   githubUrl: string | null;
   track: ProjectTrack;
   author: string;
+  authorHandle: string | null;
   hours: number | null;
   votes: number;
 };
@@ -27,6 +29,7 @@ type ExploreRow = {
   demoUrl: string | null;
   githubUrl: string | null;
   track: string;
+  userId?: string;
   user: { slackId: string | null };
   submissions: { hackatimeHours: number | null; _count: { votes: number } }[];
 };
@@ -51,6 +54,7 @@ export function toExploreProject(
     githubUrl: httpOnly(row.githubUrl),
     track: normalizeProjectTrack(row.track),
     author: authorName(row.user, slackNames),
+    authorHandle: null,
     hours: hours == null ? null : Math.round(hours * 10) / 10,
     votes: row.submissions.reduce(
       (sum, submission) => sum + submission._count.votes,
@@ -80,11 +84,14 @@ export function toExplorePage(
   };
 }
 
+// owner ids sit beside the projects, never on them, and stay on the server
+type OwnedPage = { page: ExplorePage; ownerIds: string[] };
+
 async function queryExploreProjects(
   cursor: string | null,
   pageSize: number,
   only: Prisma.ProjectWhereInput = {},
-): Promise<ExplorePage> {
+): Promise<OwnedPage> {
   const rows = await prisma.project.findMany({
     where: {
       ...only,
@@ -103,6 +110,7 @@ async function queryExploreProjects(
       demoUrl: true,
       githubUrl: true,
       track: true,
+      userId: true,
       user: { select: { slackId: true } },
       submissions: {
         where: { status: { in: [...shippedStatuses] } },
@@ -114,10 +122,35 @@ async function queryExploreProjects(
   const slackNames = await slackNamesFor(
     rows.slice(0, pageSize).map((row) => row.user.slackId),
   );
-  return toExplorePage(rows, pageSize, slackNames);
+  return {
+    page: toExplorePage(rows, pageSize, slackNames),
+    ownerIds: rows.slice(0, pageSize).map((row) => row.userId),
+  };
 }
 
-const cachedExploreProjects = unstable_cache(queryExploreProjects, ["explore-projects"], {
+// asked on every request: a page turned private or a hidden project must lose its link at once
+async function linkAuthors({ page, ownerIds }: OwnedPage): Promise<ExplorePage> {
+  if (page.projects.length === 0) return page;
+  const [handles, hidden] = await Promise.all([
+    publicHandles([...new Set(ownerIds)]),
+    prisma.profileHiddenProject.findMany({
+      where: { projectId: { in: page.projects.map((project) => project.id) } },
+      select: { userId: true, projectId: true },
+    }),
+  ]);
+  return {
+    ...page,
+    projects: page.projects.map((project, at) => {
+      const ownerId = ownerIds[at]!;
+      const isHidden = hidden.some(
+        (row) => row.projectId === project.id && row.userId === ownerId,
+      );
+      return { ...project, authorHandle: isHidden ? null : (handles.get(ownerId) ?? null) };
+    }),
+  };
+}
+
+const cachedExploreProjects = unstable_cache(queryExploreProjects, ["explore-projects-owned"], {
   tags: [exploreTag],
   revalidate: exploreRevalidateSeconds,
 });
@@ -126,7 +159,7 @@ export function listExploreProjects(
   cursor: string | null = null,
   pageSize = explorePageSize,
 ): Promise<ExplorePage> {
-  return cachedExploreProjects(cursor, pageSize);
+  return cachedExploreProjects(cursor, pageSize).then(linkAuthors);
 }
 
 // never cached: a page turned private or a ban has to apply on the next load
@@ -142,5 +175,5 @@ export function listFollowingProjects(
       followers: { some: { followerId: viewerId } },
     },
     profileHiddenBy: { none: {} },
-  });
+  }).then(linkAuthors);
 }

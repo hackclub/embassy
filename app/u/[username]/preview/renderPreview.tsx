@@ -8,7 +8,7 @@ import { accentRamps, accentSwatches } from '../accentStyles';
 import PreviewPicture from './PreviewPicture';
 
 export async function renderPreview({ profile, avatarSource }: PreviewSource): Promise<Render> {
-	const { username, accent, banner, projects } = profile;
+	const { username, accent, banner } = profile;
 	const [font, avatar] = await Promise.all([
 		previewFont(),
 		avatarSource ? avatarPicture(avatarSource) : null
@@ -25,7 +25,6 @@ export async function renderPreview({ profile, avatarSource }: PreviewSource): P
 		(
 			<PreviewPicture
 				username={username}
-				ships={projects.length}
 				backdrop={`data:image/png;base64,${backdrop.toString('base64')}`}
 				showInitial={!avatar}
 				layout={nameLayout(font.lineWidth(username))}

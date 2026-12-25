@@ -22,20 +22,10 @@ async function withDeadline<Value>(work: Promise<Value>): Promise<Value | null> 
 	}
 }
 
-// a square with two pixel steps cut out of each corner
-function steppedSquare(size: number, fill: string): Buffer {
-	const one = frame.step;
-	const two = frame.step * 2;
-	const boxes = [
-		[two, 0, size - two * 2, size],
-		[one, one, size - one * 2, size - one * 2],
-		[0, two, size, size - two * 2]
-	].map(
-		([left, top, width, height]) =>
-			`<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${fill}"/>`
-	);
+function circle(size: number, fill: string): Buffer {
+	const half = size / 2;
 	return Buffer.from(
-		`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">${boxes.join('')}</svg>`
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${half}" cy="${half}" r="${half}" fill="${fill}"/></svg>`
 	);
 }
 
@@ -85,7 +75,7 @@ export async function backdropPicture({
 	})
 		.composite([
 			...(avatar ? [{ input: avatar }] : []),
-			{ input: steppedSquare(frame.picture, '#fff'), blend: 'dest-in' as const }
+			{ input: circle(frame.picture, '#fff'), blend: 'dest-in' as const }
 		])
 		.png()
 		.toBuffer();
@@ -98,7 +88,7 @@ export async function backdropPicture({
 		.resize(previewSize.width, previewSize.height, { kernel: 'nearest' })
 		.composite([
 			{
-				input: steppedSquare(frame.picture + frame.border * 2, '#fff'),
+				input: circle(frame.picture + frame.border * 2, '#fff'),
 				left: frame.left,
 				top: frame.top
 			},

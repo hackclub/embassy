@@ -2,12 +2,14 @@ import { cache } from 'react';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
+import { getCurrentUser } from '@/lib/org';
 import { clientIpFrom } from '@/lib/client-ip';
 import { getPublicProfile } from '@/lib/profile/publicProfile';
 import { profileMetadata } from '@/lib/profile/preview/previewMetadata';
 import { publicPageMetadata } from '@/lib/publicPageMetadata';
 import { RATE_LIMITS, rateLimitIdentifier } from '@/lib/rate-limit';
 import { commentsButton } from './commentsButton';
+import JoinButton from './JoinButton';
 import OwnerProfile from './editor/OwnerProfile';
 import { loadOwner } from './loadOwner';
 import ProfileShell from './ProfileShell';
@@ -47,8 +49,9 @@ export default async function ProfilePage({ params }: Props) {
   if (owner && profile !== 'limited') {
     return <OwnerProfile profile={profile} owner={owner} social={social} />;
   }
+  const canJoin = profile !== 'limited' && !profile.isPrivate && !(await getCurrentUser());
   return (
-    <ProfileShell>
+    <ProfileShell actions={canJoin ? <JoinButton username={profile.username} /> : undefined}>
       {profile === 'limited' ? (
         <p role="alert">Too many visits from your network. Try again in a minute.</p>
       ) : (

@@ -14,6 +14,7 @@ import {
 import { LEADERBOARD_TOP_N, YSWS_START_DATE } from "@/lib/constants";
 import { fetchSlackDisplayName } from "@/lib/slack-avatar";
 import { resolveAvatarSource } from "@/lib/avatar";
+import { publicHandles } from "@/lib/profile/publicHandles";
 import {
   activeFreezeSet,
   freezeDaysByUser,
@@ -330,6 +331,7 @@ export function chaseFor(
 
 export type BoardEntry = StreakLeaderboardEntry & {
   move: number;
+  handle?: string;
 };
 
 export type StreakBoard = {
@@ -356,34 +358,19 @@ export async function getStreakBoard(
     threshold,
   );
   // past the listed ones only our own database names anyone: no slack lookups
-  const handles = await publicHandles(ranked.slice(take).map((r) => r.userId));
+  const handles = await publicHandles(ranked.map((row) => row.userId));
   const top = await resolveLeaderboardEntries(ranked.slice(0, take), now);
   return {
     entries: top.map((entry, i) => ({
       ...entry,
       move: everyone[i]!.move,
+      handle: handles.get(entry.userId),
     })),
     everyone: everyone.map((row) => ({
       ...row,
       handle: handles.get(row.userId),
     })),
   };
-}
-
-async function publicHandles(
-  userIds: string[],
-): Promise<Map<string, string>> {
-  if (userIds.length === 0) return new Map();
-  const rows = await prisma.makerProfile.findMany({
-    where: {
-      userId: { in: userIds },
-      isPublic: true,
-      hiddenByStaffAt: null,
-      user: { is: { bannedAt: null } },
-    },
-    select: { userId: true, username: true },
-  });
-  return new Map(rows.map((row) => [row.userId, row.username]));
 }
 
 // a viewer who is not on the board still gets their own days

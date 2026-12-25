@@ -11,6 +11,7 @@ import {
 } from "@/lib/services/streak-leaderboard.service";
 import { getLatestPublished } from "@/lib/services/raffle.service";
 import { LEADERBOARD_TAG } from "@/lib/constants";
+import { publicHandles } from "@/lib/profile/publicHandles";
 import { avatarProxyUrl, resolveAvatarSource } from "@/lib/avatar";
 import { secondsUntilUtcMidnight } from "@/lib/streak-progress";
 import pixel from "@/app/components/pixel/pixel.module.css";
@@ -116,7 +117,9 @@ function OwnRow({
   place,
   need,
   avatar,
+  handle,
 }: {
+  handle?: string;
   place: BoardStanding | undefined;
   need: ReactNode;
   avatar: ReactNode;
@@ -128,6 +131,7 @@ function OwnRow({
       avatar={avatar}
       name="You"
       note={need}
+      handle={handle}
       current={place?.current ?? 0}
       isYou
       pinned
@@ -155,12 +159,15 @@ export default async function LeaderboardPage() {
 
   await ensureFreeFreeze(user.id);
 
-  const [board, latestWinner, balance, frozen] = await Promise.all([
+  const [board, latestWinner, balance, frozen, handles] = await Promise.all([
     getCachedBoard(),
     getLatestPublished(),
     getBalance(user.id),
     activeFreezeSet([user.id]),
+    // yours is asked apart from the board, which may not list you
+    publicHandles([user.id]),
   ]);
+  const ownHandle = handles.get(user.id);
   const { entries } = board;
   const own = loadOwn(user.id);
   const place = board.everyone.find((row) => row.userId === user.id);
@@ -223,7 +230,11 @@ export default async function LeaderboardPage() {
           ) : (
             <section aria-label="Streak leaderboard">
               <Skyline makers={makers}>
-                <TopThree entries={entries.slice(0, 3)} viewerId={user.id} />
+                <TopThree
+                  entries={entries.slice(0, 3)}
+                  viewerId={user.id}
+                  viewerHandle={ownHandle}
+                />
               </Skyline>
               {onPodium && (
                 <div id={YOUR_PLACE} className="mt-2 text-center">
@@ -254,6 +265,7 @@ export default async function LeaderboardPage() {
                           note={isYou ? need : undefined}
                           current={entry.current}
                           isYou={isYou}
+                          handle={isYou ? ownHandle : entry.handle}
                         />
                       </li>
                     );
@@ -307,6 +319,7 @@ export default async function LeaderboardPage() {
           <OwnRow
             place={place}
             need={need}
+            handle={ownHandle}
             avatar={<Face name="You" src={yourPicture} />}
           />
         </YouDock>

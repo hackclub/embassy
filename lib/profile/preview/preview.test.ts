@@ -61,6 +61,8 @@ mock.module('@/lib/prisma', () => ({
 					)
 					.map(({ title }) => ({ title, thumbnailUrl: null, githubUrl: null, demoUrl: null }))
 		},
+		submission: { findMany: async () => [] },
+		user: { findUnique: async () => null },
 		profileBadgePicture: { findMany: async () => [] },
 		profileEmojiBlock: { findMany: async () => [] }
 	}
@@ -73,11 +75,9 @@ mock.module('@/lib/rate-limit', () => ({
 }));
 
 let renders = 0;
-let drawnShips = 0;
 mock.module('../../../app/u/[username]/preview/renderPreview', () => ({
-	renderPreview: async ({ profile }: { profile: { projects: unknown[] } }) => {
+	renderPreview: async () => {
 		renders++;
-		drawnShips = profile.projects.length;
 		return { bytes: new Uint8Array([1, 2, 3]), complete: true };
 	}
 }));
@@ -153,7 +153,7 @@ describe('profile link preview', () => {
 		expect(metadata.robots).toEqual({ index: false, follow: false });
 	});
 
-	it('counts only the projects a visitor can see', async () => {
+	it('leaves ships out of the picture and counts only shown ones in words', async () => {
 		makers.set('pixel', { isPublic: true });
 		projects = [{ title: 'shown', status: 'ACCEPTED' }];
 		const { version } = (await loadPreview('pixel'))!;
@@ -162,12 +162,10 @@ describe('profile link preview', () => {
 			{ title: 'unshipped', status: 'DRAFT' }
 		);
 		expect((await loadPreview('pixel'))!.version).toBe(version);
-		await ask('pixel');
-		expect(drawnShips).toBe(1);
 		const metadata = await profileMetadata((await getPublicProfile('pixel'))!);
 		expect(metadata.description).toBe('pixel has shipped 1 project on Hack Club Embassy.');
 		projects.push({ title: 'second', status: 'SUBMITTED' });
-		expect((await loadPreview('pixel'))!.version).not.toBe(version);
+		expect((await loadPreview('pixel'))!.version).toBe(version);
 	});
 
 	it('uses the avatar in the version only under a secret', async () => {

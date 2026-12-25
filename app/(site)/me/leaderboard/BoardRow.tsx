@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import pixel from "@/app/components/pixel/pixel.module.css";
 import Move from "./Move";
+import MakerLink from "../MakerLink";
 
 // your row reaches a little past the others, so its words stay in line with theirs
 const mine = `${pixel.stepSmall} -mx-2 px-2 sm:-mx-3 sm:px-3`;
@@ -14,6 +15,7 @@ export default function BoardRow({
   current,
   isYou = false,
   pinned = false,
+  handle,
 }: {
   rank: number | null;
   move?: number;
@@ -23,6 +25,7 @@ export default function BoardRow({
   current: number;
   isYou?: boolean;
   pinned?: boolean;
+  handle?: string;
 }) {
   return (
     <div
@@ -41,9 +44,14 @@ export default function BoardRow({
       <span className="flex min-w-[22px] shrink-0">
         <Move by={move} />
       </span>
-      <span className="flex shrink-0">{avatar}</span>
+      {/* the name is the link a keyboard stops on, the picture only repeats it */}
+      <MakerLink handle={handle} className="flex shrink-0" tabIndex={-1} aria-hidden="true">
+        {avatar}
+      </MakerLink>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm leading-tight">{name}</span>
+        <MakerLink handle={handle} className="block w-fit max-w-full truncate text-sm leading-tight">
+          {name}
+        </MakerLink>
         {note}
       </span>
       <span className="w-9 shrink-0 text-right font-departure text-[11px] tabular-nums">

@@ -7,6 +7,8 @@ import ExploreFilter from "./ExploreFilter";
 import { listExploreProjects, listFollowingProjects } from "./exploreData";
 import ZineMarquee from "./ZineMarquee";
 import { listExploreZines } from "./zineData";
+import MakerSuggestions from "./MakerSuggestions";
+import { suggestedMakers } from "@/lib/profile/suggestedMakers";
 
 export default async function ExplorePage({
   searchParams,
@@ -17,10 +19,12 @@ export default async function ExplorePage({
   if (!user) return null;
 
   const following = (await searchParams).filter === "following";
-  const [firstPage, zines] = await Promise.all([
+  const [firstPage, zines, suggested] = await Promise.all([
     following ? listFollowingProjects(user.id) : listExploreProjects(),
     listExploreZines(),
+    following ? suggestedMakers(user.id) : [],
   ]);
+  const empty = firstPage.projects.length === 0;
 
   return (
     <>
@@ -32,14 +36,25 @@ export default async function ExplorePage({
 
       <ExploreFilter following={following} />
 
-      <Eyebrow>{following ? "from makers you follow" : "all projects"}</Eyebrow>
+      {following && <MakerSuggestions usernames={suggested} />}
 
-      {firstPage.projects.length === 0 ? (
-        <p className="text-sm text-govuk-text-muted">
-          {following ? "nothing yet. follow makers on their pages" : "nothing shipped yet, be the first"}
-        </p>
+      {!(empty && suggested.length > 0) && (
+        <Eyebrow>{following ? "from makers you follow" : "all projects"}</Eyebrow>
+      )}
+
+      {!empty ? (
+        // the feed keeps its own list, so a new follow has to start it again
+        <ExploreFeed
+          key={following ? firstPage.projects.map((project) => project.id).join() : "all"}
+          initialPage={firstPage}
+          following={following}
+        />
       ) : (
-        <ExploreFeed key={String(following)} initialPage={firstPage} following={following} />
+        suggested.length === 0 && (
+          <p className="text-sm text-govuk-text-muted">
+            {following ? "nothing yet. follow makers on their pages" : "nothing shipped yet, be the first"}
+          </p>
+        )
       )}
     </>
   );

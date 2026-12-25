@@ -14,7 +14,7 @@ mock.module('@/lib/profile/image', () => ({
 
 const { renderPreview } = await import('../../../app/u/[username]/preview/renderPreview');
 const { previewFont } = await import('./previewFont');
-const { logo, nameLayout, previewSize, shipLine } = await import('./previewLayout');
+const { logo, nameLayout, previewSize } = await import('./previewLayout');
 
 const profile = {
 	username: 'pixel',
@@ -26,8 +26,9 @@ const profile = {
 const render = (avatarSource: string | null) =>
 	renderPreview({ profile, avatarSource, userId: 'owner', version: 'one' });
 
-async function avatarCentre(bytes: Uint8Array) {
-	const spot = { left: 100, top: 100, width: 1, height: 1 };
+// inside the round picture and clear of the initial
+async function pixelAt(bytes: Uint8Array, left = 176, top = 90) {
+	const spot = { left, top, width: 1, height: 1 };
 	return [...(await sharp(bytes).extract(spot).removeAlpha().raw().toBuffer())];
 }
 
@@ -40,10 +41,6 @@ describe('profile preview picture', () => {
 			expect(layout.right).toBeLessThan(previewSize.width - 40);
 			expect(layout.right < logo.left || layout.bottom < logo.top).toBe(true);
 		}
-	});
-
-	it('names the ships, and says nothing without any', () => {
-		expect([0, 1, 3].map(shipLine)).toEqual([null, '1 ship', '3 ships']);
 	});
 
 	it('draws the avatar, and a placeholder without one or when it fails', async () => {
@@ -59,16 +56,19 @@ describe('profile preview picture', () => {
 			const size = await sharp(drawn.bytes).metadata();
 			expect([size.format, size.width, size.height]).toEqual(['png', 1200, 630]);
 			expect(drawn.complete).toBe(true);
-			expect(await avatarCentre(drawn.bytes)).toEqual([0, 255, 0]);
+			expect(await pixelAt(drawn.bytes)).toEqual([0, 255, 0]);
+			// round: the frame's corner shows the banner, not the white frame
+			expect(await pixelAt(drawn.bytes, 80, 72)).not.toEqual([255, 255, 255]);
+			expect(await pixelAt(drawn.bytes, 176, 62)).toEqual([255, 255, 255]);
 
 			const bare = await render(null);
 			expect(bare.complete).toBe(true);
-			expect(await avatarCentre(bare.bytes)).toEqual([0xc6, 0xb7, 0xee]);
+			expect(await pixelAt(bare.bytes)).toEqual([0xc6, 0xb7, 0xee]);
 
 			avatarStatus = 404;
 			const failed = await render('https://avatars.test/one');
 			expect(failed.complete).toBe(false);
-			expect(await avatarCentre(failed.bytes)).toEqual([0xc6, 0xb7, 0xee]);
+			expect(await pixelAt(failed.bytes)).toEqual([0xc6, 0xb7, 0xee]);
 			expect(fetched).not.toHaveBeenCalled();
 		} finally {
 			globalThis.fetch = realFetch;
