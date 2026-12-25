@@ -4,6 +4,7 @@ import type { PublicProfile } from '@/lib/profile/publicProfile';
 import { accentRamps, accentSwatches } from './accentStyles';
 import FitName from './FitName';
 import { profileFontClasses, profileFontSizes } from './fonts';
+import ProfilePicture from './ProfilePicture';
 import ProfileTags from './ProfileTags';
 import { buttonClass, panelClass } from './surfaces';
 
@@ -28,15 +29,11 @@ export default function ProfileHeader({
           />
         </div>
         <div className="flex flex-col gap-3 px-5 pb-4 sm:flex-row sm:gap-6 sm:px-6">
-          <div
-            className={`relative -mt-12 flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-panel text-4xl font-bold sm:-mt-14 sm:size-28 ${accentSwatches[profile.accent]}`}
-          >
-            <span aria-hidden="true">{profile.username.charAt(0).toUpperCase()}</span>
-            {profile.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={profile.avatarUrl} alt="" className="absolute inset-0 size-full object-cover" />
-            ) : null}
-          </div>
+          <ProfilePicture
+            url={profile.avatarUrl}
+            letter={profile.username.charAt(0).toUpperCase()}
+            accentClass={accentSwatches[profile.accent]}
+          />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:pt-2">
             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
               <div className="min-w-0 flex-1 basis-60">

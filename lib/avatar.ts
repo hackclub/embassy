@@ -404,7 +404,8 @@ export function avatarRevision(source: string): string {
 }
 
 export function avatarProxyUrl(userId: string, source: string): string {
-  return `/api/avatar/${encodeURIComponent(userId)}/${avatarRevision(source)}`;
+  // bump the version to make browsers holding an old copy ask again
+  return `/api/avatar/${encodeURIComponent(userId)}/${avatarRevision(`v2:${source}`)}`;
 }
 
 /** Compute a stable cache key for avatar caching */

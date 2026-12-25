@@ -18,8 +18,11 @@ const USER_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const REV = /^[a-f0-9]{10}$/;
 
 const MAX_BYTES = 512 * 1024;
+// the long ttl only keeps a copy to fall back on while the source is down
 const TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
-const CACHE_CONTROL = "private, max-age=2592000"; // 30 days, without immutable so ETag re-validation works
+const FRESH_MS = 60 * 60 * 1000;
+const RETRY_SECONDS = 5 * 60;
+const CACHE_CONTROL = "private, max-age=600"; // without immutable so ETag re-validation works
 
 // Raster only: SVG would run scripts on our origin once a viewer opens it
 // directly, so it is never proxied even though CSP blocks script execution.
@@ -32,7 +35,7 @@ const RASTER_TYPES = new Set([
   "image/bmp",
 ]);
 
-type CachedAvatar = { t: string; d: string; e: string };
+type CachedAvatar = { t: string; d: string; e: string; at?: number };
 
 function notFound() {
   return new NextResponse("Not found", { status: 404 });
@@ -56,6 +59,15 @@ async function writeCache(key: string, value: CachedAvatar): Promise<void> {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.warn({ err: message }, "avatar_cache_write_failed");
+  }
+}
+
+// only one request per pause asks the source again, the others get the kept copy
+async function claimRefresh(key: string): Promise<boolean> {
+  try {
+    return (await redis.set(`${key}:retry`, "1", "EX", RETRY_SECONDS, "NX")) === "OK";
+  } catch {
+    return false;
   }
 }
 
@@ -95,9 +107,19 @@ export async function GET(
   if (!source || !isFetchableImageUrl(source)) return notFound();
 
   const key = avatarCacheKey(userId, source);
+  const ifNoneMatch = request.headers.get("if-none-match");
   const cached = await readCache(key);
-  if (cached) return respond(cached, request.headers.get("if-none-match"));
+  const fresh = cached && Date.now() - (cached.at ?? 0) < FRESH_MS;
+  if (cached && (fresh || !(await claimRefresh(key)))) return respond(cached, ifNoneMatch);
 
+  const fetched = await fetchAvatar(source);
+  if (fetched instanceof Response) return cached ? respond(cached, ifNoneMatch) : fetched;
+  await writeCache(key, fetched);
+  return respond(fetched, ifNoneMatch);
+}
+
+// a response back means the source gave no usable picture
+async function fetchAvatar(source: string): Promise<CachedAvatar | Response> {
   let res: Response | null;
   try {
     res = await fetchPublicImage(source);
@@ -124,11 +146,10 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const avatar: CachedAvatar = {
+  return {
     t: type,
     d: bytes.toString("base64"),
     e: `"${avatarRevision(bytes.toString("base64"))}"`,
+    at: Date.now(),
   };
-  await writeCache(key, avatar);
-  return respond(avatar, request.headers.get("if-none-match"));
 }
