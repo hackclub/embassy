@@ -33,7 +33,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { dateLabel, datetimeLabel, relativeTime } from "@/lib/date-utils";
+import { relativeTime } from "@/lib/date-utils";
+import LocalDate, { shortDate, shortDateTime } from "@/components/console/local-date";
 
 const expiryOptions = [
   { value: "7", label: "7 days" },
@@ -245,7 +246,7 @@ function NewTokenCard({ token }: { token: NewToken }) {
             <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Expires
             </dt>
-            <dd className="mt-1">{datetimeLabel(token.expiresAt)}</dd>
+            <dd className="mt-1"><LocalDate value={token.expiresAt} options={shortDateTime} /></dd>
           </div>
         </dl>
 
@@ -273,7 +274,7 @@ function TokenRow({
       <TableCell>
         <div className="font-medium">{token.name}</div>
         <div className="text-xs text-muted-foreground">
-          Created {dateLabel(token.createdAt)}
+          Created <LocalDate value={token.createdAt} options={shortDate} />
         </div>
       </TableCell>
       {isSuperadmin && (
@@ -297,7 +298,11 @@ function TokenRow({
         </div>
       </TableCell>
       <TableCell className="text-sm">
-        {token.expiresAt ? dateLabel(token.expiresAt) : "Never"}
+        {token.expiresAt ? (
+          <LocalDate value={token.expiresAt} options={shortDate} />
+        ) : (
+          "Never"
+        )}
       </TableCell>
       <TableCell className="text-sm">
         {token.lastUsedAt ? relativeTime(token.lastUsedAt) : "Never"}

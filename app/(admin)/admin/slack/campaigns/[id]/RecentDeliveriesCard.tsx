@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import LocalDate, { numericDateTime } from "@/components/console/local-date";
 
 export type RecentDelivery = {
   id: string;
@@ -58,7 +59,7 @@ export default function RecentDeliveriesCard({
                     {delivery.skipReason || delivery.errorCode || "—"}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {new Date(delivery.createdAt).toLocaleString("en-GB")}
+                    <LocalDate value={delivery.createdAt} options={numericDateTime} />
                   </TableCell>
                 </TableRow>
               ))

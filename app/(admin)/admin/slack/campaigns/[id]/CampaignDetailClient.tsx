@@ -37,6 +37,7 @@ import {
   runCampaignBatchAction,
   sendCampaignAction,
 } from "@/app/actions/slack-campaigns";
+import LocalDate, { numericDateTime } from "@/components/console/local-date";
 
 const statusVariant: Record<string, StatusVariant> = {
   DRAFT: "awaiting",
@@ -147,7 +148,7 @@ export default function CampaignDetailClient({
               label={campaign.status.toLowerCase()}
             />
             <p className="text-sm text-muted-foreground">
-              created {new Date(campaign.createdAt).toLocaleDateString("en-GB")}{" "}
+              created <LocalDate value={campaign.createdAt} />{" "}
               by {campaign.createdByName} · audience{" "}
               {campaign.segments
                 ? campaign.segments
@@ -330,7 +331,7 @@ export default function CampaignDetailClient({
               </div>
               {campaign.finishedAt && (
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Finished {new Date(campaign.finishedAt).toLocaleString("en-GB")}
+                  Finished <LocalDate value={campaign.finishedAt} options={numericDateTime} />
                 </p>
               )}
             </CardContent>
