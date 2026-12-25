@@ -373,6 +373,17 @@ export async function deleteProjectAction(
     });
     if (!existing) return { error: "Project not found." } as const;
 
+    // a tab opened before the ship still shows the delete button
+    const reviewing = await tx.submission.findFirst({
+      where: { projectId: existing.id, status: { in: [...awaitingReviewStatuses] } },
+      select: { id: true },
+    });
+    if (reviewing) {
+      return {
+        error: "This project is in review, so it can't be deleted until there's a decision.",
+      } as const;
+    }
+
     const measured = await tx.journalEntry.findFirst({
       where: { projectId: existing.id, capturedSeconds: { gt: 0 } },
       select: { id: true },

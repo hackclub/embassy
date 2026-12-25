@@ -27,6 +27,7 @@ type StoredProject = {
 const projects: StoredProject[] = [];
 const claims: { projectId: string; name: string }[] = [];
 const measuredProjectIds = new Set<string>();
+const reviewingProjectIds = new Set<string>();
 
 const findCreated = (where: { userId_createKey: { userId: string; createKey: string } }) =>
   projects.find(
@@ -69,6 +70,10 @@ const transactionClient = {
     }
   },
   projectMember: { create: async () => ({}), count: async () => 1, findUnique: async () => null },
+  submission: {
+    findFirst: async (args: { where: { projectId: string } }) =>
+      reviewingProjectIds.has(args.where.projectId) ? { id: "s1" } : null
+  },
   journalEntry: {
     findFirst: async (args: { where: { projectId: string } }) =>
       measuredProjectIds.has(args.where.projectId) ? { id: "j1" } : null
@@ -127,6 +132,7 @@ beforeEach(() => {
   projects.length = 0;
   claims.length = 0;
   measuredProjectIds.clear();
+  reviewingProjectIds.clear();
   projectCreate.mockClear();
 });
 
@@ -231,6 +237,15 @@ describe("deleteProjectAction", () => {
     await deleteProjectAction(deleteForm("p1"));
 
     expect(claims).toEqual([{ projectId: "p2", name: "radio" }]);
+  });
+
+  it("keeps a project that is in review", async () => {
+    reviewingProjectIds.add("p1");
+    const result = await deleteProjectAction(deleteForm("p1"));
+
+    expect(result?.error).toContain("in review");
+    expect(projects[0]?.deletedAt).toBeUndefined();
+    expect(claims).toHaveLength(2);
   });
 
   it("treats an already deleted project as missing", async () => {
