@@ -9,12 +9,19 @@ import { safeNext } from "@/lib/safe-next";
 function DirectSignInInner() {
   const searchParams = useSearchParams();
   const raw = searchParams.get("callbackUrl") ?? "/me";
+  const failed = searchParams.has("error");
   const rawEmail = (searchParams.get("email") ?? "").trim();
   const emailHint = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(rawEmail)
     ? rawEmail
     : undefined;
 
   useEffect(() => {
+    // retrying a cancelled or failed login by itself loops
+    if (failed) {
+      if (window.opener) window.close();
+      window.location.replace("/");
+      return;
+    }
     const callbackUrl = safeNext(raw, "/me", {
       allowWelcome: true,
       origin: window.location.origin,
@@ -24,7 +31,7 @@ function DirectSignInInner() {
       { callbackUrl },
       emailHint ? { login_hint: emailHint } : undefined,
     );
-  }, [raw, emailHint]);
+  }, [raw, failed, emailHint]);
 
   return (
     <div className="grid min-h-svh place-items-center bg-muted/40 p-6">
