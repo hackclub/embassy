@@ -216,12 +216,16 @@ export async function exportGrantsWithAudit(
   markFulfilled: boolean,
   onlyIds?: readonly string[],
 ) {
-  const { csv, orderIds } = await buildGrantCsv(onlyIds);
+  let { csv, orderIds } = await buildGrantCsv(onlyIds);
   let dmQueued = 0;
   if (markFulfilled && orderIds.length > 0) {
     const { fulfilled } = await fulfillOrders(orderIds, {
       actorId: actor.userId,
     });
+    // another export or a refund can take an order first, and it must not be paid from this file
+    if (fulfilled.length < orderIds.length) {
+      ({ csv, orderIds } = await buildGrantCsv(fulfilled, "FULFILLED"));
+    }
     dmQueued = await notifyQuietly(
       fulfilled,
       "fulfilled-order DMs could not be queued",
