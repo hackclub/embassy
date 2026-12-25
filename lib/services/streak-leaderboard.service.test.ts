@@ -3,6 +3,11 @@ import { STREAK_DAY_SECONDS, recentDayKeys } from "@/lib/daily-streak";
 import {
   activeStreakScores,
   assignStreakRanks,
+  boardStandings,
+  chaseFor,
+  dayMarks,
+  yesterdayRanks,
+  type BoardStanding,
   dailyActivityFrom,
 } from "./streak-leaderboard.service";
 
@@ -113,5 +118,98 @@ describe("daily activity", () => {
       { day: "2026-03-14", makers: 0 },
       { day: "2026-03-15", makers: 1 },
     ]);
+  });
+});
+
+describe("day marks", () => {
+  const key = (ago: number) => recentDayKeys(NOW, 40)[ago]!;
+
+  it("shows thirty days with today open for a maker with nothing", () => {
+    expect(dayMarks(undefined, undefined, NOW)).toBe(`${"m".repeat(29)}o`);
+  });
+
+  it("reads oldest first, coded and frozen", () => {
+    expect(
+      dayMarks(days({ 0: HOUR, 1: HOUR }), new Set([key(2)]), NOW),
+    ).toBe(`${"m".repeat(27)}fcc`);
+  });
+
+  it("keeps today open under an hour", () => {
+    expect(dayMarks(days({ 0: HOUR - 1 }), undefined, NOW).at(-1)).toBe("o");
+  });
+
+  it("covers today with a freeze, and prefers coding over a freeze", () => {
+    const frozen = new Set([key(0)]);
+    expect(dayMarks(undefined, frozen, NOW).at(-1)).toBe("f");
+    expect(dayMarks(days({ 0: HOUR }), frozen, NOW).at(-1)).toBe("c");
+  });
+});
+
+describe("movement since yesterday", () => {
+  const standings = (byUser: Map<string, Map<string, number>>) =>
+    boardStandings(
+      byUser,
+      new Map(),
+      assignStreakRanks(activeStreakScores(byUser, NOW)),
+      NOW,
+    ).map((row) => [row.userId, row.rank, row.move]);
+
+  it("ranks yesterday without today's hours", () => {
+    const byUser = new Map([
+      ["today", days({ 0: HOUR, 1: HOUR })],
+      ["older", days({ 1: HOUR, 2: HOUR })],
+    ]);
+    expect([...yesterdayRanks(byUser, new Map(), NOW)]).toEqual([
+      ["older", 1],
+      ["today", 2],
+    ]);
+    expect(standings(byUser)).toEqual([
+      ["today", 1, 1],
+      ["older", 1, 0],
+    ]);
+  });
+
+  it("moves makers up when a streak above them broke", () => {
+    const byUser = new Map([
+      ["broke", days({ 2: HOUR, 3: HOUR, 4: HOUR })],
+      ["stayed", days({ 1: HOUR, 2: HOUR })],
+    ]);
+    expect(standings(byUser)).toEqual([["stayed", 1, 1]]);
+  });
+
+  it("marks no movement for a new arrival", () => {
+    expect(standings(new Map([["new", days({ 0: HOUR })]]))).toEqual([
+      ["new", 1, 0],
+    ]);
+  });
+
+  it("is empty when nobody is on the board", () => {
+    expect(yesterdayRanks(new Map(), new Map(), NOW).size).toBe(0);
+    expect(standings(new Map())).toEqual([]);
+  });
+});
+
+describe("own standing", () => {
+  const row = (userId: string, current: number): BoardStanding => ({
+    userId,
+    current,
+    rank: 1,
+    move: 0,
+  });
+  const everyone = [row("a", 9), row("b", 9), row("c", 7)];
+
+  it("says who is right above", () => {
+    expect(chaseFor(everyone, "a")).toEqual({ kind: "top" });
+    expect(chaseFor(everyone, "b")).toEqual({ kind: "level", userId: "a" });
+    expect(chaseFor(everyone, "c")).toEqual({
+      kind: "behind",
+      userId: "b",
+      days: 2,
+    });
+  });
+
+  it("has nothing for a maker off the board or an empty board", () => {
+    expect(chaseFor(everyone, "z")).toBeNull();
+    expect(chaseFor([], "a")).toBeNull();
   });
 });
