@@ -242,6 +242,23 @@ export async function ensureFreeFreeze(
   }
 }
 
+// synced time can lag behind, so a freeze may have been spent on a day that was coded
+async function releaseUnneededFreezes(
+  byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
+): Promise<void> {
+  const applied = await prisma.streakFreeze.findMany({
+    where: { userId: { in: [...byUser.keys()] }, isAutoApplied: true },
+    select: { id: true, userId: true, day: true },
+  });
+  const unneeded = applied.filter(
+    (row) => (byUser.get(row.userId)?.get(row.day) ?? 0) >= STREAK_DAY_SECONDS,
+  );
+  if (unneeded.length === 0) return;
+  await prisma.streakFreeze.deleteMany({
+    where: { id: { in: unneeded.map((row) => row.id) } },
+  });
+}
+
 export async function applyFreeFreezes(
   now: Date = new Date(),
 ): Promise<number> {
@@ -249,6 +266,7 @@ export async function applyFreeFreezes(
   try {
     const byUser = await querySecondsByUserDay();
     if (byUser.size === 0) return 0;
+    await releaseUnneededFreezes(byUser);
 
     const userIds = [...byUser.keys()];
     const [frozenByUser, usedFree] = await Promise.all([
@@ -300,6 +318,10 @@ export async function buyStreakFreeze(
   now: Date = new Date(),
 ): Promise<BuyFreezeResult> {
   const day = dayKeyUTC(now);
+  const secondsByDay = await queryUserSecondsByDay(userId);
+  if ((secondsByDay.get(day) ?? 0) >= STREAK_DAY_SECONDS) {
+    return { ok: false, error: "Today already counts, so you don't need a freeze." };
+  }
   try {
     await prisma.$transaction(async (tx) => {
       await spendCredits(
