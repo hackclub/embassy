@@ -437,6 +437,7 @@ export async function readTrackedTime(
   token: string,
   hackatimeProjects: string[],
   startDate?: string,
+  { secondsOnly = false }: { secondsOnly?: boolean } = {},
 ): Promise<HackatimeRead> {
   try {
     const filtered = await fetchProjectRows(
@@ -461,7 +462,8 @@ export async function readTrackedTime(
       } else candidates.push(n);
     });
 
-    if (candidates.length === 0 || !startDate) {
+    // telling missing and archived names apart costs a second call, and counts the same either way
+    if (candidates.length === 0 || !startDate || secondsOnly) {
       return { kind: "ok", seconds: hrs, missing: candidates, archived: [] };
     }
 
