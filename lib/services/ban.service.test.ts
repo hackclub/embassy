@@ -18,6 +18,9 @@ const transaction = {
     ]),
     updateMany: record("shopOrder.updateMany", { count: 1 }),
   },
+  shopGift: {
+    findUnique: mock(async (): Promise<Row | null> => null),
+  },
   shopItem: { updateMany: record("shopItem.updateMany") },
   passportOrder: { updateMany: record("passportOrder.updateMany", { count: 1 }) },
   project: { updateMany: record("project.updateMany", { count: 3 }) },
@@ -37,7 +40,11 @@ mock.module("@/lib/submission-accounting", () => ({
   lockSubmissionUser: record("lock"),
 }));
 const adjust = record("adjustCredits", 0);
-mock.module("@/lib/services/credits.service", () => ({ adjustCredits: adjust }));
+const refund = mock(async (input: Row) => input.amount);
+mock.module("@/lib/services/credits.service", () => ({
+  adjustCredits: adjust,
+  addCredits: refund,
+}));
 
 const { banUser, BanError } = await import("./ban.service");
 const { adminServiceActor } = await import("./serviceActor");
@@ -117,5 +124,16 @@ describe("banUser", () => {
     });
     expect(summary.shopOrdersCancelled).toBe(0);
     expect(calls.some((call) => call.startsWith("shopItem.updateMany"))).toBe(false);
+  });
+
+  it("gives a gift's sender the stamps back when its receiver is banned", async () => {
+    transaction.shopGift.findUnique.mockImplementationOnce(async () => ({
+      senderId: "u3",
+      creditsSpent: 30,
+    }));
+    await banUser({ actor: adminServiceActor("u1"), targetId: "u2", reason: "fraud" });
+    expect(refund.mock.calls.map((call) => call[0])).toMatchObject([
+      { userId: "u3", amount: 30, type: "REFUNDED", shopOrderId: "s1" },
+    ]);
   });
 });
