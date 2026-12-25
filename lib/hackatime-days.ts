@@ -85,8 +85,8 @@ export async function syncUserHackatimeDays(
   const days = dayKeysBetween(options.since, today);
   if (days.length === 0) return { fetched: 0, failed: 0, skipped: false };
 
-  const existing = await query<{ day: string; hackatimeUid: string }[]>(
-    `SELECT "day", "hackatimeUid" FROM "HackatimeDay" WHERE "userId" = $1 AND "day" = ANY($2)`,
+  const existing = await query<{ day: string; hackatimeUid: string; settled: boolean }[]>(
+    `SELECT "day", "hackatimeUid", "syncedAt" >= "day"::date + 1 AS "settled" FROM "HackatimeDay" WHERE "userId" = $1 AND "day" = ANY($2)`,
     [userId, days],
   );
   const have = new Set(
@@ -97,7 +97,13 @@ export async function syncUserHackatimeDays(
   const refresh = options.refreshAllDays
     ? new Set(days)
     : new Set(days.slice(-2));
-  const wanted = days.filter((day) => !have.has(day) || refresh.has(day));
+  // a day last read before it ended misses its later hours, if this job stopped for a while
+  const unfinished = new Set(
+    existing
+      .filter((row) => row.settled === false && days.slice(-7).includes(row.day) && !refresh.has(row.day))
+      .map((row) => row.day),
+  );
+  const wanted = days.filter((day) => !have.has(day) || refresh.has(day) || unfinished.has(day));
 
   let fetched = 0;
   for (const day of wanted) {
@@ -109,16 +115,28 @@ export async function syncUserHackatimeDays(
     if (seconds === null) return { fetched, failed: 1, skipped: false };
     // a broken hackatime window once zeroed every streak in a single run
     await query(
-      `INSERT INTO "HackatimeDay" ("id", "userId", "hackatimeUid", "day", "seconds")
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO "HackatimeDay" ("id", "userId", "hackatimeUid", "day", "seconds", "syncedAt")
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT ("userId", "day") DO UPDATE SET
          "hackatimeUid" = EXCLUDED."hackatimeUid",
+         "syncedAt" = EXCLUDED."syncedAt",
          "seconds" = CASE
+           WHEN EXCLUDED."hackatimeUid" = "HackatimeDay"."hackatimeUid" AND $7
+             THEN GREATEST("HackatimeDay"."seconds", EXCLUDED."seconds")
            WHEN EXCLUDED."hackatimeUid" = "HackatimeDay"."hackatimeUid" AND EXCLUDED."seconds" = 0
              THEN "HackatimeDay"."seconds"
            ELSE EXCLUDED."seconds"
          END`,
-      [randomUUID(), userId, linked.hackatimeUid, day, seconds],
+      [
+        randomUUID(),
+        userId,
+        linked.hackatimeUid,
+        day,
+        seconds,
+        (options.now ?? new Date()).toISOString(),
+        // names unlinked since then must not take time off an older day
+        unfinished.has(day),
+      ],
     );
     fetched++;
   }
