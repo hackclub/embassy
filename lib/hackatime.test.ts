@@ -281,6 +281,21 @@ describe("readTrackedTime missing-vs-zero", () => {
     expect(r.seconds.get("GitPurge")).toBe(0);
   });
 
+  it("asks once when only the seconds are wanted", async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      return new Response(JSON.stringify({ projects: [{ name: "Other", total_seconds: 100 }] }));
+    }) as unknown as typeof fetch;
+    const r = await readTrackedTime("token", ["GitPurge", "Other"], "2026-10-10", {
+      secondsOnly: true,
+    });
+    expect(calls).toBe(1);
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect([...r.seconds]).toEqual([["Other", 100]]);
+  });
+
   it("a name on neither list is still reported missing", async () => {
     respondTracked(
       { projects: [] },

@@ -173,7 +173,9 @@ export async function attachHackatimeHours(
         secondsByUser.set(userId, null);
         return;
       }
-      const read = await readTrackedTime(linked.accessToken, [...names], YSWS_START_DATE);
+      const read = await readTrackedTime(linked.accessToken, [...names], YSWS_START_DATE, {
+        secondsOnly: true,
+      });
       secondsByUser.set(userId, read.kind === "ok" ? read.seconds : null);
     }),
   );
