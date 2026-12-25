@@ -101,7 +101,7 @@ export function latestStreakRun(
       runs.push(run);
     }
     run.end = day;
-    if (!frozenDays.has(day)) run.days.push(day);
+    if (qualifying.has(day)) run.days.push(day);
   }
 
   const yesterday = shiftDay(today, -1);

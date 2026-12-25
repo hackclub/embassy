@@ -38,20 +38,24 @@ export function currentStreak(
   let cursor = qualifying.has(todayKey) ? todayKey : shiftDayKey(todayKey, -1);
   let streak = 0;
   while (qualifying.has(cursor) || frozenDays?.has(cursor)) {
-    // a frozen day keeps the run alive without adding to it
-    if (!frozenDays?.has(cursor)) streak++;
+    // a frozen day keeps the run alive, and still counts if it was coded anyway
+    if (qualifying.has(cursor)) streak++;
     cursor = shiftDayKey(cursor, -1);
   }
   return streak;
 }
 
-export function longestStreak(qualifying: ReadonlySet<string>): number {
-  const days = [...qualifying].sort();
+export function longestStreak(
+  qualifying: ReadonlySet<string>,
+  frozenDays: ReadonlySet<string> = new Set(),
+): number {
+  const days = [...new Set([...qualifying, ...frozenDays])].sort();
   let best = 0;
   let run = 0;
   let prev: string | null = null;
   for (const day of days) {
-    run = prev !== null && shiftDayKey(prev, 1) === day ? run + 1 : 1;
+    if (prev === null || shiftDayKey(prev, 1) !== day) run = 0;
+    if (qualifying.has(day)) run++;
     if (run > best) best = run;
     prev = day;
   }
@@ -76,7 +80,7 @@ export function summariseStreak(
   for (const day of qualifying) totalSeconds += secondsByDay.get(day) ?? 0;
   return {
     current: currentStreak(qualifying, todayKey, frozenDays),
-    longest: longestStreak(qualifying),
+    longest: longestStreak(qualifying, frozenDays),
     totalDays: qualifying.size,
     totalSeconds,
   };
