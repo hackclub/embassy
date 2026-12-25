@@ -12,18 +12,21 @@ import ThemeInitScript from "@/components/theme/themeInitScript";
 import VisitBeacon from "@/components/analytics/visitBeacon";
 import PlausibleScript from "@/components/analytics/plausibleScript";
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+// only fonts that most first screens use are preloaded
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans", preload: false });
 
 const departureMono = localFont({
   variable: "--font-departure",
   src: "./fonts/DepartureMono-Regular.woff2",
   display: "swap",
+  preload: false,
 });
 
 const zarathustra = localFont({
   variable: "--font-zarathustra",
-  src: "./fonts/zarathustra.otf",
+  src: "./fonts/zarathustra.woff2",
   display: "swap",
+  preload: false,
 });
 
 const runde = localFont({
@@ -46,6 +49,7 @@ const runde = localFont({
     },
   ],
   display: "swap",
+  preload: false,
 });
 
 const inter = Inter({
@@ -81,24 +85,6 @@ const inconsolata = localFont({
     },
   ],
   display: "swap",
-});
-
-const silkscreen = localFont({
-  variable: "--font-silkscreen",
-  src: [
-    {
-      path: "../node_modules/@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../node_modules/@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2",
-      weight: "700",
-      style: "normal",
-    },
-  ],
-  display: "swap",
-  adjustFontFallback: false,
 });
 
 const polysans = localFont({
@@ -148,7 +134,7 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, silkscreen.variable, polysans.variable, departureMono.variable, "font-sans", geist.variable)}
+      className={cn("h-full", "antialiased", inter.variable, zarathustra.variable, runde.variable, pixelHackers.variable, inconsolata.variable, polysans.variable, departureMono.variable, "font-sans", geist.variable)}
     >
       <head>
         <ThemeInitScript nonce={nonce} />

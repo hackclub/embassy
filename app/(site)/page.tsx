@@ -19,9 +19,12 @@ const items: {
   nudge: [number, number];
   drift: [number, number];
   dur: number;
+  // the file is no bigger than what the optimizer would send
+  asIs?: boolean;
 }[] = [
   {
     src: "/stuff/passport.png",
+    asIs: true,
     width: 550,
     height: 590,
     size: 150,
@@ -32,6 +35,7 @@ const items: {
   },
   {
     src: "/stuff/boarding_pass.png",
+    asIs: true,
     width: 610,
     height: 860,
     size: 128,
@@ -42,6 +46,7 @@ const items: {
   },
   {
     src: "/stuff/yubikey.webp",
+    asIs: true,
     width: 600,
     height: 600,
     size: 196,
@@ -52,6 +57,7 @@ const items: {
   },
   {
     src: "/java-card.avif",
+    asIs: true,
     width: 1018,
     height: 1024,
     size: 162,
@@ -62,6 +68,7 @@ const items: {
   },
   {
     src: "/stuff/casio.webp",
+    asIs: true,
     width: 500,
     height: 500,
     size: 138,
@@ -72,6 +79,7 @@ const items: {
   },
   {
     src: "/stuff/HAJ.webp",
+    asIs: true,
     width: 600,
     height: 419,
     size: 176,
@@ -219,6 +227,7 @@ export default function Home() {
         <div className="embassy-hero__logo">
           <Image
             src="/embassy-logo.png"
+            unoptimized
             alt="Hack Club Embassy logo"
             width={220}
             height={86}
@@ -300,6 +309,7 @@ export default function Home() {
               <div className="embassy-whatisbox-art" aria-hidden="true">
                 <Image
                   src="/embassy-passport.png"
+                  unoptimized
                   alt=""
                   width={550}
                   height={590}
@@ -347,6 +357,7 @@ export default function Home() {
                     decoding="async"
                     draggable={false}
                     sizes="(max-width: 768px) 40vw, 200px"
+                    unoptimized={item.asIs}
                   />
                 </DraggableSwag>
               ))}

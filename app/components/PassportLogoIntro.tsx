@@ -119,6 +119,7 @@ export default function PassportLogoIntro() {
       {!done && (
         <Image
           src="/embassy-passport.png"
+          unoptimized
           alt=""
           aria-hidden="true"
           width={550}

@@ -1,8 +1,8 @@
 "use client";
 
 import { CheckIcon } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
+import IntentLink from "@/app/components/IntentLink";
 import type { OnboardingStep } from "@/lib/onboarding";
 
 export const mainButtonClass =
@@ -27,9 +27,9 @@ function StepAction({ step }: { step: OnboardingStep }) {
     );
   }
   return (
-    <Link href={step.href} className={mainButtonClass}>
+    <IntentLink href={step.href} className={mainButtonClass}>
       {step.actionLabel}
-    </Link>
+    </IntentLink>
   );
 }
 

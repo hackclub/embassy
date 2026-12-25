@@ -1,4 +1,4 @@
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import { ClockIcon, slickPanelClass } from "./cardFinish";
 
 export const projectTileGridClass =
@@ -69,9 +69,9 @@ export default function ProjectTile({
                 {title}
               </a>
             ) : (
-              <Link href={href} className={titleLinkClass}>
+              <IntentLink href={href} className={titleLinkClass}>
                 {title}
-              </Link>
+              </IntentLink>
             )}
           </h2>
           {hours && (
