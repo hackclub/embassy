@@ -123,6 +123,20 @@ describe("safeNext", () => {
     expect(safeNext("/%5Cevil.com")).toBe("/%5Cevil.com");
   });
 
+  it("takes an absolute URL only when it is on the given origin", () => {
+    const opts = { origin: SITE };
+    expect(safeNext(`${SITE}/join/abc?x=1`, "/me", opts)).toBe("/join/abc?x=1");
+    for (const raw of [
+      SITE,
+      `${SITE}//evil.com`,
+      `${SITE}.evil.com/me`,
+      `${SITE}@evil.com/me`,
+      "https://evil.com/me",
+    ]) {
+      expect(safeNext(raw, "/me", opts)).toBe("/me");
+    }
+  });
+
   it("normalises dot segments instead of emitting them", () => {
     expect(safeNext("/../../etc")).toBe("/etc");
   });

@@ -15,11 +15,14 @@ function encodePath(pathname: string): string {
 }
 
 export function safeNext(
-  raw: string | null | undefined,
+  input: string | null | undefined,
   fallback = "/me",
-  opts?: { allowWelcome?: boolean },
+  opts?: { allowWelcome?: boolean; origin?: string },
 ): string {
-  if (!raw) return fallback;
+  if (!input) return fallback;
+  // auth.js hands our sign-in page an absolute callbackUrl
+  const raw =
+    opts?.origin && input.startsWith(`${opts.origin}/`) ? input.slice(opts.origin.length) : input;
   if (!raw.startsWith("/") || raw.startsWith("//")) return fallback;
   let url: URL;
   try {
