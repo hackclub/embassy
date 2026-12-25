@@ -29,7 +29,17 @@ export default async function ProjectPage({
   const { projectId } = await params;
   const projectRow = await prisma.project.findFirst({
     where: { id: projectId, deletedAt: null },
-    select: { userId: true, members: { select: { userId: true } } },
+    select: {
+      userId: true,
+      githubUrl: true,
+      permanentlyRejectedAt: true,
+      permanentlyRejectedReason: true,
+      members: { select: { userId: true } },
+      submissions: {
+        orderBy: { createdAt: "desc" },
+        select: { id: true, userId: true, status: true, ariPhase: true, reviewReason: true },
+      },
+    },
   });
   if (!projectRow) notFound();
   const access = decideProjectAccess({
@@ -43,60 +53,48 @@ export default async function ProjectPage({
   // a superadmin sees the project as its owner does, never as themselves
   const subjectUserId = readOnly ? projectRow.userId : user.id;
 
-  const [loadedProject] = await loadProjectCards(subjectUserId, projectId);
+  const approvedShippers = projectRow.submissions
+    .filter((row) => row.status === "ACCEPTED")
+    .map((row) => row.userId);
+  const latestSubmission = projectRow.submissions[0];
+
+  const [[loadedProject], viewerHasApprovedShip, earlierNotes, hcaRow] = await Promise.all([
+    loadProjectCards(subjectUserId, projectId),
+    approvedShippers.includes(subjectUserId) ||
+      paidShipsBeforeRemake(prisma, projectId, [subjectUserId], {
+        id: projectId,
+        githubUrl: projectRow.githubUrl,
+      }).then((ships) => ships.length > 0),
+    loadEarlierNotes(user.id, projectId, {
+      submissionId: latestSubmission?.id ?? null,
+      note: latestSubmission?.reviewReason ?? null,
+    }),
+    readOnly
+      ? null
+      : prisma.user.findUnique({
+          where: { id: user.id },
+          select: {
+            birthdate: true,
+            addressLine1: true,
+            addressCity: true,
+            addressCountry: true,
+          },
+        }),
+  ]);
   if (!loadedProject) notFound();
   const project = readOnly
     ? { ...loadedProject, viewerIsOwner: false }
     : loadedProject;
 
   const hardware = projectTrackIsHardware(project.track);
-  const journalOnly =
-    hardware && (await shipsJournalOnly(project, subjectUserId));
-  // hardware without a legacy journal url is timed by its Embassy journal entries
-  const embassyJournalSeconds =
+  const [journalOnly, embassyJournalSeconds] = await Promise.all([
+    hardware && shipsJournalOnly(project, subjectUserId),
+    // hardware without a legacy journal url is timed by its Embassy journal entries
     hardware && !project.journalUrl
-      ? (await hardwareJournalSeconds(subjectUserId, project.id)).seconds
-      : null;
+      ? hardwareJournalSeconds(subjectUserId, project.id).then((journal) => journal.seconds)
+      : null,
+  ]);
 
-  const shipHistory = await prisma.project.findUnique({
-    where: { id: project.id },
-    select: {
-      permanentlyRejectedAt: true,
-      permanentlyRejectedReason: true,
-      submissions: { where: { status: "ACCEPTED" }, select: { userId: true } },
-    },
-  });
-  const approvedShippers = (shipHistory?.submissions ?? []).map(
-    (row) => row.userId,
-  );
-
-  const viewerHasApprovedShip =
-    approvedShippers.includes(subjectUserId) ||
-    (await paidShipsBeforeRemake(prisma, project.id, [subjectUserId])).length >
-      0;
-
-  const latestSubmission = await prisma.submission.findFirst({
-    where: { projectId: project.id },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, ariPhase: true },
-  });
-
-  const earlierNotes = await loadEarlierNotes(user.id, project.id, {
-    submissionId: latestSubmission?.id ?? null,
-    note: project.reviewReason,
-  });
-
-  const hcaRow = readOnly
-    ? null
-    : await prisma.user.findUnique({
-        where: { id: user.id },
-        select: {
-          birthdate: true,
-          addressLine1: true,
-          addressCity: true,
-          addressCountry: true,
-        },
-      });
   const missingHcaDetails =
     !readOnly &&
     (!hcaRow?.birthdate ||
@@ -123,10 +121,8 @@ export default async function ProjectPage({
           projectHasApprovedShip={approvedShippers.length > 0}
           viewerHasApprovedShip={viewerHasApprovedShip}
           readOnly={readOnly}
-          permanentlyRejected={Boolean(shipHistory?.permanentlyRejectedAt)}
-          permanentlyRejectedReason={
-            shipHistory?.permanentlyRejectedReason ?? null
-          }
+          permanentlyRejected={Boolean(projectRow.permanentlyRejectedAt)}
+          permanentlyRejectedReason={projectRow.permanentlyRejectedReason}
           ariPhase={latestSubmission?.ariPhase ?? null}
           earlierNotes={<EarlierNotes notes={earlierNotes} />}
         />

@@ -18,9 +18,24 @@ export async function loadProjectCards(
       OR: [{ userId }, { members: { some: { userId } } }],
     },
     orderBy: { updatedAt: "desc" },
-    include: {
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      githubUrl: true,
+      demoUrl: true,
+      journalUrl: true,
+      hackatimeProjects: true,
+      unclaimedSeconds: true,
+      aiDeclaration: true,
+      thumbnailUrl: true,
+      zineUrl: true,
+      track: true,
       members: {
-        include: {
+        select: {
+          id: true,
+          userId: true,
+          role: true,
           user: { select: { slackId: true } },
         },
       },
