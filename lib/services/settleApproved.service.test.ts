@@ -273,6 +273,10 @@ describe("settleApproved and the zine bonus", () => {
         actor,
       });
       expect(addCredits.mock.calls[0]?.[0]).toMatchObject({ amount });
+      const accepted = auditLog.mock.calls.at(-1)?.[0] as { description: string };
+      expect(accepted.description.includes("not marked as valid")).toBe(
+        Boolean(url?.includes("/maker/")) && on && !ticked,
+      );
     });
   }
 });

@@ -18,6 +18,22 @@ export function isUploadedZineUrl(
   return ownerId === null || match[1] === ownerId;
 }
 
+type ZineProject = {
+  zineUrl: string | null;
+  userId: string;
+  members: { userId: string }[];
+};
+
+export function memberZineUrl(
+  project: ZineProject,
+  base: string | null = imagePublicBase(),
+): string | null {
+  const url = project.zineUrl?.trim();
+  if (!url) return null;
+  const uploaders = [project.userId, ...project.members.map((member) => member.userId)];
+  return uploaders.some((uploader) => isUploadedZineUrl(url, uploader, base)) ? url : null;
+}
+
 export async function projectHasZine(
   transaction: Prisma.TransactionClient,
   projectId: string | null,
@@ -29,7 +45,5 @@ export async function projectHasZine(
     select: { zineUrl: true, userId: true, members: { select: { userId: true } } },
   });
   if (!project) return false;
-  return [project.userId, ...project.members.map((member) => member.userId)].some((uploader) =>
-    isUploadedZineUrl(project.zineUrl, uploader, base),
-  );
+  return memberZineUrl(project, base) !== null;
 }

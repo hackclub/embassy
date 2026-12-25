@@ -61,7 +61,11 @@ mock.module('@/lib/services/credits.service', () => ({
 		paid.push(input);
 	}
 }));
-mock.module('@/lib/zineBonus', () => ({ zineBonusFor: async () => false }));
+mock.module('@/lib/zineBonus', () => ({
+	unmarkedZineNote: '',
+	zineBonusFor: async () => false,
+	zineLeftUnmarked: async () => false
+}));
 mock.module('@/lib/shipLinks', () => ({
 	publishShipLinks: async () => {},
 	takeBackShipLinks: async () => {}

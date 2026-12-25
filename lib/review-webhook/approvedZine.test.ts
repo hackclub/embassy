@@ -37,6 +37,8 @@ mock.module("@/lib/reshipCap", () => ({ ...realCap, awardHourLimit: async () => 
 mock.module("@/lib/shipLinks", () => ({ publishShipLinks: async () => undefined }));
 
 const { applyApproved } = await import("./approved");
+const { unmarkedZineNote } = await import("@/lib/zineBonus");
+const warnings: Row[] = [];
 
 function approve(id: string, hours: number, ticked = true) {
   const event = {
@@ -54,7 +56,7 @@ function approve(id: string, hours: number, ticked = true) {
   const context = {
     source: {},
     label: "Ari",
-    log: { warn: () => {}, error: () => {}, info: () => {} },
+    log: { warn: (entry: Row) => warnings.push(entry), error: () => {}, info: () => {} },
     delivered: {},
     sync: {},
     teammate: null,
@@ -68,6 +70,7 @@ beforeEach(() => {
   zineUrl = zineBy("maker");
   bonusOn = true;
   credits.length = 0;
+  warnings.length = 0;
   const row = {
     projectId: "p1",
     title: "Fixture",
@@ -100,6 +103,21 @@ describe("the zine bonus on an approval webhook", () => {
       await approve("s1", 5, ticked);
       expect(paid()).toEqual([["s1", amount]]);
       expect(rows.get("s1")!.zineBonus).toBe(amount === 55);
+    });
+  }
+
+  for (const [name, url, ticked, on, says] of [
+    ["a zine without a tick", zineBy("maker"), false, true, true],
+    ["a zine with a tick", zineBy("maker"), true, true, false],
+    ["no zine", null, false, true, false],
+    ["the bonus switched off", zineBy("maker"), false, false, false],
+  ] as const) {
+    test(`${name} ${says ? "says" : "does not say"} the zine was not marked`, async () => {
+      zineUrl = url;
+      bonusOn = on;
+      const audit = await approve("s1", 5, ticked);
+      expect(audit!.description!.includes(unmarkedZineNote)).toBe(says);
+      expect(warnings.some((entry) => entry.submissionId === "s1")).toBe(says);
     });
   }
 
