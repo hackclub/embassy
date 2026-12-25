@@ -9,19 +9,22 @@ import { safeNext } from "@/lib/safe-next";
 function DirectSignInInner() {
   const searchParams = useSearchParams();
   const raw = searchParams.get("callbackUrl") ?? "/me";
-  const callbackUrl = safeNext(raw, "/me", { allowWelcome: true });
   const rawEmail = (searchParams.get("email") ?? "").trim();
   const emailHint = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(rawEmail)
     ? rawEmail
     : undefined;
 
   useEffect(() => {
+    const callbackUrl = safeNext(raw, "/me", {
+      allowWelcome: true,
+      origin: window.location.origin,
+    });
     void signIn(
       HACKCLUB_PROVIDER_ID,
       { callbackUrl },
       emailHint ? { login_hint: emailHint } : undefined,
     );
-  }, [callbackUrl, emailHint]);
+  }, [raw, emailHint]);
 
   return (
     <div className="grid min-h-svh place-items-center bg-muted/40 p-6">
