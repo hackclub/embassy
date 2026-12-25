@@ -7,6 +7,7 @@ import {
   summariseStreak,
 } from "@/lib/daily-streak";
 import { querySecondsByUserDay } from "@/lib/hackatime-days";
+import { freezeDaysByUser } from "@/lib/services/streak-freeze.service";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { nameSelectFor, slackNamesFor } from "@/lib/viewerNames";
 
@@ -27,6 +28,7 @@ export async function getRaffleEntries(
 ): Promise<RaffleEntry[]> {
   const byUser = await querySecondsByUserDay();
   if (byUser.size === 0) return [];
+  const frozenByUser = await freezeDaysByUser([...byUser.keys()]);
   const todayKey = dayKeyUTC(now);
   const users = await prisma.user.findMany({
     where: { id: { in: [...byUser.keys()] } },
@@ -48,6 +50,7 @@ export async function getRaffleEntries(
         secondsByDay,
         todayKey,
         STREAK_DAY_SECONDS,
+        frozenByUser.get(userId),
       );
       return {
         userId,

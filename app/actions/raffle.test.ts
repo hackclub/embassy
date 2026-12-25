@@ -64,6 +64,9 @@ mock.module('@/lib/daily-streak', () => ({
 	dayKeyUTC: () => 'today',
 	summariseStreak: () => ({ current: 3 })
 }));
+mock.module('@/lib/services/streak-freeze.service', () => ({
+	freezeDaysByUser: async () => new Map()
+}));
 mock.module('@/lib/viewerNames', () => ({
 	nameSelectFor: () => ({}),
 	slackNamesFor: async () => new Map()
