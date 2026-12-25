@@ -4,6 +4,7 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import OrderList from "./OrderList";
 import OrdersDialog from "./OrdersDialog";
 import ShopBrowser from "./ShopBrowser";
+import EdgeFade from "./EdgeFade";
 import MainItems from "./MainItems";
 import TipCard from "./TipCard";
 import { loadOwnTipTotal } from "@/lib/services/reviewerTip.service";
@@ -50,7 +51,7 @@ export default async function ShopPage({
   const addressChanged = addressParam === "changed" && !wasHcaFetched(hca);
 
   return (
-    <>
+    <EdgeFade>
       <MeNav />
 
       <MeHeader
@@ -137,6 +138,6 @@ export default async function ShopPage({
           </div>
         </details>
       )}
-    </>
+    </EdgeFade>
   );
 }

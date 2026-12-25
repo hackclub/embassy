@@ -1,0 +1,33 @@
+.edge {
+  position: fixed;
+  inset-inline: 0;
+  /* over the items, under the corner links */
+  z-index: 5;
+  height: 5rem;
+  pointer-events: none;
+  opacity: 0;
+  backdrop-filter: blur(3px);
+  transition: opacity 200ms ease-out;
+}
+
+.edge[data-on="true"] {
+  opacity: 1;
+}
+
+.top {
+  top: 0;
+  background: linear-gradient(var(--color-govuk-white), transparent);
+  mask-image: linear-gradient(#000 25%, transparent);
+}
+
+.bottom {
+  bottom: 0;
+  background: linear-gradient(transparent, var(--color-govuk-white));
+  mask-image: linear-gradient(transparent, #000 75%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge {
+    transition: none;
+  }
+}
