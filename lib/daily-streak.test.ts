@@ -8,6 +8,7 @@ import {
   recentDayKeys,
   summariseStreak,
 } from "./daily-streak";
+import { latestStreakRun } from "./streak-events";
 
 const NOW = new Date("2026-03-15T12:00:00.000Z");
 const TODAY = dayKeyUTC(NOW);
@@ -137,5 +138,27 @@ describe("summary", () => {
       totalDays: 0,
       totalSeconds: 0,
     });
+  });
+});
+
+describe("a frozen day that was coded anyway", () => {
+  const coded = new Set(["2026-03-13", "2026-03-14", "2026-03-15"]);
+
+  it("still counts towards the current and longest streak", () => {
+    const frozen = new Set(["2026-03-14"]);
+    expect(currentStreak(coded, "2026-03-15", frozen)).toBe(3);
+    expect(longestStreak(coded, frozen)).toBe(3);
+  });
+
+  it("is counted by the celebration run too", () => {
+    const seconds = new Map([...coded].map((day) => [day, HOUR]));
+    const run = latestStreakRun(seconds, "2026-03-15", new Set(["2026-03-14"]));
+    expect(run?.length).toBe(3);
+  });
+
+  it("never leaves the longest streak below the current one across a freeze", () => {
+    const seconds = new Map([["2026-03-13", HOUR], ["2026-03-15", HOUR]]);
+    const summary = summariseStreak(seconds, "2026-03-15", HOUR, new Set(["2026-03-14"]));
+    expect(summary).toMatchObject({ current: 2, longest: 2 });
   });
 });
