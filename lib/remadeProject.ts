@@ -47,9 +47,10 @@ export function projectLink(db: Prisma.TransactionClient, projectId: string) {
 export async function paidShipsBeforeRemake(
 	db: Prisma.TransactionClient,
 	projectId: string,
-	userIds: string[]
+	userIds: string[],
+	known?: { id: string; githubUrl: string | null }
 ): Promise<{ id: string; userId: string }[]> {
-	const project = await projectLink(db, projectId);
+	const project = known ?? (await projectLink(db, projectId));
 	if (!project || !hasRepo({ project })) return [];
 	const paid = await paidOnDeletedProjects(db, { userIds });
 	return paid
