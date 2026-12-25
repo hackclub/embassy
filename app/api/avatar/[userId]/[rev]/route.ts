@@ -62,7 +62,7 @@ async function writeCache(key: string, value: CachedAvatar): Promise<void> {
   }
 }
 
-// only one request per pause asks the source again, the others get the kept copy
+// only one request per pause asks the source again, across both containers
 async function claimRefresh(key: string): Promise<boolean> {
   try {
     return (await redis.set(`${key}:retry`, "1", "EX", RETRY_SECONDS, "NX")) === "OK";
@@ -109,13 +109,22 @@ export async function GET(
   const key = avatarCacheKey(userId, source);
   const ifNoneMatch = request.headers.get("if-none-match");
   const cached = await readCache(key);
-  const fresh = cached && Date.now() - (cached.at ?? 0) < FRESH_MS;
-  if (cached && (fresh || !(await claimRefresh(key)))) return respond(cached, ifNoneMatch);
+  if (cached) {
+    // a slow or broken source must not hold up a picture we already have
+    if (Date.now() - (cached.at ?? 0) >= FRESH_MS) void refresh(key, source);
+    return respond(cached, ifNoneMatch);
+  }
 
   const fetched = await fetchAvatar(source);
-  if (fetched instanceof Response) return cached ? respond(cached, ifNoneMatch) : fetched;
+  if (fetched instanceof Response) return fetched;
   await writeCache(key, fetched);
   return respond(fetched, ifNoneMatch);
+}
+
+async function refresh(key: string, source: string): Promise<void> {
+  if (!(await claimRefresh(key))) return;
+  const fetched = await fetchAvatar(source);
+  if (!(fetched instanceof Response)) await writeCache(key, fetched);
 }
 
 // a response back means the source gave no usable picture
