@@ -9,8 +9,8 @@ import FilterBar from "@/components/console/filter-bar";
 import PageHeader from "@/components/console/page-header";
 import StatusBadge from "@/components/console/status-badge";
 import { mapOrderStateToVariant } from "@/components/console/status-variant";
-import { dateLabel } from "@/lib/date-utils";
 import { orderStateOptions } from "@/lib/constants";
+import LocalDate, { shortDate } from "@/components/console/local-date";
 
 type OrderRow = {
   id: string;
@@ -150,7 +150,7 @@ export default function AdminOverviewClient({
                 header: "When",
                 sortable: true,
                 className: "whitespace-nowrap",
-                render: (o: OrderRow) => dateLabel(o.createdAt),
+                render: (o: OrderRow) => <LocalDate value={o.createdAt} options={shortDate} />,
               },
               {
                 key: "recipientName",

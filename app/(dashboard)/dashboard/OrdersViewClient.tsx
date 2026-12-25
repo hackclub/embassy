@@ -13,8 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { dateLabel } from "@/lib/date-utils";
 import { orderStateOptions } from "@/lib/constants";
+import LocalDate, { shortDate } from "@/components/console/local-date";
 
 type Row = {
   id: string;
@@ -159,7 +159,7 @@ export default function OrdersViewClient({
             header: "Created",
             sortable: true,
             className: "whitespace-nowrap",
-            render: (o: Row) => dateLabel(o.createdAt),
+            render: (o: Row) => <LocalDate value={o.createdAt} options={shortDate} />,
           },
           {
             key: "note",

@@ -12,11 +12,15 @@ import type {
   AttentionPanelResult,
 } from "@/lib/services/admin-attention-panel";
 import { projectToolsHref } from "@/lib/services/attentionHours";
+import LocalDate, { numericDateTime } from "@/components/console/local-date";
 
-function checkedLabel(checkedAt: string): string {
-  const at = new Date(checkedAt);
-  if (Number.isNaN(at.getTime())) return "Checked just now";
-  return `Checked ${at.toLocaleString("en-GB")}`;
+function CheckedLabel({ checkedAt }: { checkedAt: string }) {
+  if (Number.isNaN(Date.parse(checkedAt))) return "Checked just now";
+  return (
+    <>
+      Checked <LocalDate value={checkedAt} options={numericDateTime} />
+    </>
+  );
 }
 
 function FindingRow({ finding }: { finding: AttentionFinding }) {
@@ -69,7 +73,7 @@ export default function AttentionPanel({
             Every check is clean. No approval paid nothing, every approved
             submission reached Unified, no balance disagrees with its own credit
             history, and the log has no blocked access attempts.{" "}
-            {checkedLabel(result.checkedAt)}.
+            <CheckedLabel checkedAt={result.checkedAt} />.
           </p>
         ) : (
           <>
@@ -79,7 +83,7 @@ export default function AttentionPanel({
               ))}
             </ul>
             <p className="mt-4 text-xs text-muted-foreground">
-              {checkedLabel(result.checkedAt)}.
+              <CheckedLabel checkedAt={result.checkedAt} />.
             </p>
           </>
         )}

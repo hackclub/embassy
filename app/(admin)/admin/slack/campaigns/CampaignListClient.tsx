@@ -24,6 +24,7 @@ import StatusBadge from "@/components/console/status-badge";
 import type { StatusVariant } from "@/components/console/status-variant";
 import { deleteCampaignAction, runCampaignBatchAction } from "@/app/actions/slack-campaigns";
 import type { CampaignRow } from "./page";
+import LocalDate from "@/components/console/local-date";
 
 const STATUS_VARIANT: Record<string, StatusVariant> = {
   DRAFT: "awaiting",
@@ -143,7 +144,7 @@ export default function CampaignListClient({
                         {row.name}
                       </Link>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(row.createdAt).toLocaleDateString("en-GB")}
+                        <LocalDate value={row.createdAt} />
                       </p>
                     </TableCell>
                     <TableCell>{row.audience}</TableCell>

@@ -15,6 +15,7 @@ import MetricTile from "@/components/console/MetricTile";
 import { Button } from "@/components/ui/button";
 import BreakdownCard from "@/components/console/BreakdownCard";
 import { orderStateOptions, needsAttentionStates } from "@/lib/constants";
+import LocalDate, { shortDate } from "@/components/console/local-date";
 
 type OrderRow = {
   id: string;
@@ -27,23 +28,13 @@ type OrderRow = {
   createdAt: string;
 };
 
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-function dateLabel(d: string) {
-  return dateFormatter.format(new Date(d));
-}
-
 const COLUMNS = [
   {
     key: "createdAt",
     header: "When",
     sortable: true,
     className: "whitespace-nowrap",
-    render: (o: OrderRow) => dateLabel(o.createdAt),
+    render: (o: OrderRow) => <LocalDate value={o.createdAt} options={shortDate} />,
   },
   {
     key: "recipientName",
