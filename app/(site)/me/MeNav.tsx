@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import { avatarProxyUrl, resolveAvatarSource } from "@/lib/avatar";
 import MeTabs from "./MeTabs";
 import LeaderboardAvatar from "./leaderboard/LeaderboardAvatar";
@@ -22,13 +22,13 @@ export default async function MeNav() {
 
   const adminLink =
     user && hasRole(user.role, "ADMIN") ? (
-      <Link
+      <IntentLink
         href="/admin"
         aria-label="Admin panel"
         className="me-admin-btn min-h-11 items-center"
       >
         <span className="me-admin-btn__label">admin</span>
-      </Link>
+      </IntentLink>
     ) : null;
 
   const avatar = user ? (

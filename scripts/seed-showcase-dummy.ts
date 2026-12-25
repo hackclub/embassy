@@ -166,7 +166,7 @@ const zineCovers = [
   "passport-page-1.webp",
   "passportPhoto.png",
   "embassy-passport.png",
-  "passportDataPage.png",
+  "passportDataPage.webp",
   "stuff/boarding_pass.png",
   "featured-find-a-job.png",
   "heidi-love.png",

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserWithRole } from "@/lib/org";
@@ -107,12 +107,12 @@ export default async function ProjectPage({
   return (
     <>
       <MeNav />
-      <Link
+      <IntentLink
         href="/me/projects"
         className="mt-2 inline-flex min-h-11 items-center gap-1 px-1 text-sm text-govuk-text-muted hover:text-govuk-black dark:hover:text-white"
       >
         <span aria-hidden="true">←</span> projects
-      </Link>
+      </IntentLink>
       <ToastProvider>
         <ProjectDetail
           project={project}

@@ -61,7 +61,7 @@ export default function MainPicture({
           src={src}
           alt=""
           fill
-          sizes="(min-width: 1024px) 420px, (min-width: 768px) 50vw, 100vw"
+          sizes="(min-width: 1024px) 420px, (min-width: 768px) 50vw, calc(100vw - 56px)"
           loading="eager"
           draggable={false}
           unoptimized={selfHosted}

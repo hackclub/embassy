@@ -12,7 +12,7 @@ const unfoldStep = 160;
 const unfoldDuration = 760;
 const unfoldTotal = unfoldStart + (pageCount - 2) * unfoldStep + unfoldDuration;
 const holdAfterUnfold = 450;
-const pageImage = { src: "/passportDataPage.png", width: 1416, height: 996 };
+const pageImage = { src: "/passportDataPage.webp", width: 1416, height: 996 };
 const pageSizes = "(min-width: 1024px) 400px, 70vw";
 
 type Phase = "idle" | "unfolding";
@@ -69,6 +69,7 @@ export default function PassportLaunch({
   children: React.ReactNode;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
+  const [warm, setWarm] = useState(false);
   const timers = useRef<number[]>([]);
 
   useEffect(() => {
@@ -85,6 +86,11 @@ export default function PassportLaunch({
   }, []);
 
   const leave = () => window.location.assign(passportsUrl);
+
+  const warmUp = () => {
+    addResourceHint("preconnect");
+    setWarm(true);
+  };
 
   const onClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
@@ -104,13 +110,15 @@ export default function PassportLaunch({
         href={passportsUrl}
         className={className}
         onClick={onClick}
-        onPointerEnter={() => addResourceHint("preconnect")}
-        onFocus={() => addResourceHint("preconnect")}
+        onPointerEnter={warmUp}
+        onFocus={warmUp}
       >
         {children}
       </a>
       {/* warms the image cache so the strip doesn't pop in blank */}
-      <Image {...pageImage} alt="" sizes={pageSizes} loading="eager" className="hidden" />
+      {warm && (
+        <Image {...pageImage} alt="" sizes={pageSizes} loading="eager" className="hidden" />
+      )}
 
       {phase !== "idle" &&
         createPortal(

@@ -24,6 +24,7 @@ export default function PublicShell({
           >
             <Image
               src="/embassy-logo.png"
+              unoptimized
               alt="Embassy"
               width={1510}
               height={590}

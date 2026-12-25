@@ -1,4 +1,4 @@
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import { LockIcon, StampIcon } from "lucide-react";
 import ItemPicture from "./ItemPicture";
 import PixelChain from "./PixelChain";
@@ -113,7 +113,7 @@ export default function ShopItemCard({
   const blocked = blocker.visible !== null || blocker.spoken !== null;
 
   return (
-    <Link
+    <IntentLink
       href={`/me/shop/${item.slug}`}
       className={`${slickPanelClass} ${slickFocusClass} group flex h-full w-full min-w-0 cursor-pointer select-none flex-col overflow-hidden text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
       aria-label={cardLabel({ item, blocker })}
@@ -123,7 +123,7 @@ export default function ShopItemCard({
           <ItemPicture
             src={item.imageUrl}
             alt=""
-            sizes="(min-width: 1024px) 290px, (min-width: 768px) 33vw, (min-width: 480px) 50vw, 100vw"
+            sizes="(min-width: 1024px) 290px, (min-width: 768px) 33vw, (min-width: 480px) 50vw, calc(100vw - 32px)"
             selfHosted={selfHosted}
             paddingClass="p-2.5"
             className="transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
@@ -159,6 +159,6 @@ export default function ShopItemCard({
           {item.price === null ? "Needs your address" : workHours(item.price)}
         </span>
       </span>
-    </Link>
+    </IntentLink>
   );
 }
