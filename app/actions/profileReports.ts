@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { auditLog } from '@/lib/audit';
 import { getCurrentUserWithRole, hasRole } from '@/lib/org';
+import { expireLeaderboard } from '@/lib/leaderboardCache';
 import { prisma } from '@/lib/prisma';
 import { normalizeUsername } from '@/lib/profile/username';
 import type { AdminFormState } from './admin';
@@ -99,6 +100,7 @@ export async function setPageHiddenAction(
     actorType: 'ADMIN',
     description: `${hide ? 'Hid' : 'Unlocked'} the public page of ${username}`
   });
+  expireLeaderboard();
   refresh();
   return {
     ok: hide

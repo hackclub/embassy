@@ -119,6 +119,12 @@ describe('profile actions', () => {
     ]);
   });
 
+  it('drops the leaderboard when a page changes its name or who can see it', async () => {
+    await setProfilePublicAction(form({ isPublic: 'false' }));
+    await claimUsernameAction({}, form({ username: 'pixel' }));
+    expect(expired).toEqual(['leaderboard', 'leaderboard']);
+  });
+
   it('only switches the caller’s own profile', async () => {
     await setProfilePublicAction(form({ isPublic: 'false', userId: 'victim' }));
     expect(writes).toEqual([{ where: { userId: 'owner' }, data: { isPublic: false } }]);

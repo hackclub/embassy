@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { getActiveUser } from '@/lib/active-user';
 import { expireExplore } from '@/lib/exploreCache';
+import { expireLeaderboard } from '@/lib/leaderboardCache';
 import { prisma } from '@/lib/prisma';
 import { claimUsername, isUsernameTaken, takenMessage } from '@/lib/profile/claim';
 import { validateUsername } from '@/lib/profile/username';
@@ -54,6 +55,7 @@ export async function claimUsernameAction(
     formData.get('visibility') === 'private' ? false : undefined
   );
   if (!result.ok) return { error: result.error };
+  expireLeaderboard();
   refresh();
   return { username: result.username };
 }
@@ -68,6 +70,7 @@ export async function setProfilePublicAction(formData: FormData): Promise<void> 
     where: { userId: user.id, ...(isPublic ? { hiddenByStaffAt: null } : {}) },
     data: { isPublic }
   });
+  expireLeaderboard();
   refresh();
 }
 

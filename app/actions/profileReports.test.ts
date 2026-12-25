@@ -4,7 +4,11 @@ let actor: { id: string; role: string } | null = null;
 const writes: string[] = [];
 const audits: string[] = [];
 
-mock.module('next/cache', () => ({ revalidatePath: () => {} }));
+const expired: string[] = [];
+mock.module('next/cache', () => ({
+  revalidatePath: () => {},
+  revalidateTag: (tag: string) => expired.push(tag)
+}));
 mock.module('next/navigation', () => ({
   redirect: () => {
     throw new Error('redirect');
@@ -57,6 +61,7 @@ function form() {
 beforeEach(() => {
   writes.length = 0;
   audits.length = 0;
+  expired.length = 0;
 });
 
 describe('profile report admin actions', () => {
@@ -69,6 +74,12 @@ describe('profile report admin actions', () => {
     }
     expect(writes).toHaveLength(0);
     expect(audits).toHaveLength(0);
+  });
+
+  it('takes a hidden page off the leaderboard at once', async () => {
+    actor = { id: 'boss', role: 'ADMIN' };
+    await setPageHiddenAction({}, form());
+    expect(expired).toEqual(['leaderboard']);
   });
 
   it('logs every removal, dismissal and clear', async () => {
