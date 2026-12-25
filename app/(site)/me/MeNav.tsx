@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { loadNavUser } from "@/lib/profile/navUser";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import IntentLink from "@/app/components/IntentLink";
 import { avatarProxyUrl, resolveAvatarSource } from "@/lib/avatar";
@@ -7,16 +7,7 @@ import LeaderboardAvatar from "./leaderboard/LeaderboardAvatar";
 
 export default async function MeNav() {
   const user = await getCurrentUserWithRole();
-  const profile = user
-    ? await prisma.user.findUnique({
-        where: { id: user.id },
-        select: {
-          image: true,
-          slackId: true,
-          makerProfile: { select: { username: true } },
-        },
-      })
-    : null;
+  const profile = user ? await loadNavUser(user.id) : null;
 
   const avatarSource = profile ? resolveAvatarSource(profile) : null;
 
