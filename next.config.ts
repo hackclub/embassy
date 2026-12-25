@@ -98,7 +98,7 @@ const nextConfig: NextConfig = {
     root: path.join(__dirname),
   },
   images: {
-    minimumCacheTTL: 7 * 24 * 60 * 60,
+    minimumCacheTTL: 24 * 60 * 60,
     dangerouslyAllowLocalIP: isLoopbackDeployment(),
     remotePatterns: [
       { protocol: "https", hostname: "*.hackclub.com" },
