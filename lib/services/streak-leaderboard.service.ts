@@ -2,11 +2,13 @@ import { prisma } from "@/lib/prisma";
 import {
   STREAK_DAY_SECONDS,
   dayKeyUTC,
+  recentDayKeys,
   summariseStreak,
   type StreakSummary,
 } from "@/lib/daily-streak";
 import {
   querySecondsByUserDay,
+  queryUserSecondsByDay,
   dayKeysBetween,
 } from "@/lib/hackatime-days";
 import { LEADERBOARD_TOP_N, YSWS_START_DATE } from "@/lib/constants";
@@ -225,5 +227,184 @@ export async function getStreakLeaderboardSnapshot(
     activeMakers: ranked.length,
     standings,
     activity: dailyActivityFrom(byUser, YSWS_START_DATE, now),
+  };
+}
+
+export const BOARD_DAYS = 30;
+
+// one letter a day, oldest first: c coded, f covered by a freeze, o today and
+// still open, m missed
+export type DayMark = "c" | "f" | "o" | "m";
+
+export function dayMarks(
+  secondsByDay: ReadonlyMap<string, number> | undefined,
+  frozenDays: ReadonlySet<string> | undefined,
+  now: Date,
+  threshold: number = STREAK_DAY_SECONDS,
+): string {
+  return recentDayKeys(now, BOARD_DAYS)
+    .map((day, ago): DayMark => {
+      if ((secondsByDay?.get(day) ?? 0) >= threshold) return "c";
+      if (frozenDays?.has(day)) return "f";
+      return ago === 0 ? "o" : "m";
+    })
+    .reverse()
+    .join("");
+}
+
+// the board as it stood when yesterday ended: nothing logged or frozen today
+export function yesterdayRanks(
+  byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  frozenByUser: ReadonlyMap<string, ReadonlySet<string>>,
+  now: Date,
+  threshold: number = STREAK_DAY_SECONDS,
+): Map<string, number> {
+  const todayKey = dayKeyUTC(now);
+  const before = new Map(
+    [...byUser].map(([userId, days]) => {
+      const past = new Map(days);
+      past.delete(todayKey);
+      return [userId, past] as const;
+    }),
+  );
+  const frozenBefore = new Map(
+    [...frozenByUser].map(([userId, days]) => {
+      const past = new Set(days);
+      past.delete(todayKey);
+      return [userId, past] as const;
+    }),
+  );
+  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  return new Map(
+    assignStreakRanks(
+      activeStreakScores(before, yesterday, threshold, frozenBefore),
+    ).map((row) => [row.userId, row.rank]),
+  );
+}
+
+export type BoardStanding = {
+  userId: string;
+  rank: number;
+  current: number;
+  // places gained since yesterday, negative when lost, 0 for a new arrival
+  move: number;
+  // the username of a public maker page, never a real name
+  handle?: string;
+};
+
+export function boardStandings(
+  byUser: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  frozenByUser: ReadonlyMap<string, ReadonlySet<string>>,
+  ranked: ReadonlyArray<StreakScoreRow & { rank: number }>,
+  now: Date,
+  threshold: number = STREAK_DAY_SECONDS,
+): BoardStanding[] {
+  const before = yesterdayRanks(byUser, frozenByUser, now, threshold);
+  return ranked.map(({ userId, rank, current }) => ({
+    userId,
+    rank,
+    current,
+    move: (before.get(userId) ?? rank) - rank,
+  }));
+}
+
+export type Chase =
+  | { kind: "top" }
+  | { kind: "level"; userId: string }
+  | { kind: "behind"; userId: string; days: number };
+
+// the maker right above, from the whole board in its own order
+export function chaseFor(
+  everyone: ReadonlyArray<BoardStanding>,
+  userId: string,
+): Chase | null {
+  const at = everyone.findIndex((row) => row.userId === userId);
+  if (at < 0) return null;
+  const above = everyone[at - 1];
+  if (!above) return { kind: "top" };
+  const days = above.current - everyone[at]!.current;
+  return days > 0
+    ? { kind: "behind", userId: above.userId, days }
+    : { kind: "level", userId: above.userId };
+}
+
+export type BoardEntry = StreakLeaderboardEntry & {
+  move: number;
+};
+
+export type StreakBoard = {
+  entries: BoardEntry[];
+  everyone: BoardStanding[];
+};
+
+export async function getStreakBoard(
+  options: { now?: Date; take?: number; threshold?: number } = {},
+): Promise<StreakBoard> {
+  const now = options.now ?? new Date();
+  const take = options.take ?? LEADERBOARD_TOP_N;
+  const threshold = options.threshold ?? STREAK_DAY_SECONDS;
+
+  const { byUser, frozenByUser, ranked } = await loadScoredBoard(
+    now,
+    threshold,
+  );
+  const everyone = boardStandings(
+    byUser,
+    frozenByUser,
+    ranked,
+    now,
+    threshold,
+  );
+  // past the listed ones only our own database names anyone: no slack lookups
+  const handles = await publicHandles(ranked.slice(take).map((r) => r.userId));
+  const top = await resolveLeaderboardEntries(ranked.slice(0, take), now);
+  return {
+    entries: top.map((entry, i) => ({
+      ...entry,
+      move: everyone[i]!.move,
+    })),
+    everyone: everyone.map((row) => ({
+      ...row,
+      handle: handles.get(row.userId),
+    })),
+  };
+}
+
+async function publicHandles(
+  userIds: string[],
+): Promise<Map<string, string>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await prisma.makerProfile.findMany({
+    where: {
+      userId: { in: userIds },
+      isPublic: true,
+      hiddenByStaffAt: null,
+    },
+    select: { userId: true, username: true },
+  });
+  return new Map(rows.map((row) => [row.userId, row.username]));
+}
+
+export async function getMakerName(userId: string): Promise<string> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { slackId: true },
+  });
+  const names = await resolveSlackNames([user?.slackId ?? null]);
+  return names.get(user?.slackId ?? "") || "Anonymous";
+}
+
+// a viewer who is not on the board still gets their own days
+export async function getOwnDays(
+  userId: string,
+  now: Date = new Date(),
+): Promise<{ days: string; todaySeconds: number }> {
+  const [secondsByDay, frozen] = await Promise.all([
+    queryUserSecondsByDay(userId),
+    freezeDaysByUser([userId]),
+  ]);
+  return {
+    days: dayMarks(secondsByDay, frozen.get(userId), now),
+    todaySeconds: secondsByDay.get(dayKeyUTC(now)) ?? 0,
   };
 }

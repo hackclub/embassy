@@ -1,0 +1,16 @@
+/* a dotted pixel line between rows */
+.list > li {
+  position: relative;
+}
+
+.list > li + li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--silhouette) 12%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+}
