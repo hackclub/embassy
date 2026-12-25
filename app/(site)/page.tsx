@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { preload } from "react-dom";
+import { embassyEndText } from "@/lib/embassyEnd";
 import StampButton from "./landing/StampButton";
 import LandingFaq from "./landing/LandingFaq";
 import KonamiEgg from "./landing/KonamiEgg";
@@ -123,7 +124,7 @@ const faqs: { question: string; answer: ReactNode }[] = [
   },
   {
     question: "When does Embassy end?",
-    answer: "Embassy ends on January 7th",
+    answer: `Embassy ends on ${embassyEndText()}`,
   },
   {
     question: "Can I move my project over from other ysws?",
