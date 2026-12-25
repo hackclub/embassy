@@ -271,8 +271,9 @@ export async function refundOrder(
     }
 
     if (order.item.stock !== null && order.item.stock >= 0) {
-      await tx.shopItem.update({
-        where: { id: order.item.id },
+      // guarded again: the item may have been made unlimited since the read
+      await tx.shopItem.updateMany({
+        where: { id: order.item.id, stock: { gte: 0 } },
         data: { stock: { increment: order.quantity } },
       });
     }

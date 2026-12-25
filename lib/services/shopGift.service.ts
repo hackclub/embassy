@@ -337,8 +337,8 @@ export async function cancelGift(input: { senderId: string; giftId: string }): P
 			});
 		}
 		if (gift.item.stock !== null && gift.item.stock >= 0) {
-			await tx.shopItem.update({
-				where: { id: gift.item.id },
+			await tx.shopItem.updateMany({
+				where: { id: gift.item.id, stock: { gte: 0 } },
 				data: { stock: { increment: gift.quantity } }
 			});
 		}
