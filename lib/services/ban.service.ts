@@ -3,7 +3,7 @@ import { auditLog } from "@/lib/audit";
 import { isSuperadminEmail } from "@/lib/superadmins";
 import { expireExplore } from "@/lib/exploreCache";
 import { lockSubmissionUser } from "@/lib/submission-accounting";
-import { adjustCredits } from "@/lib/services/credits.service";
+import { addCredits, adjustCredits } from "@/lib/services/credits.service";
 import { withAuditExtra, type ServiceActor } from "@/lib/services/serviceActor";
 import logger from "@/lib/logger";
 
@@ -97,6 +97,24 @@ export async function banUser(input: {
       });
       if (claimed.count === 0) continue;
       cancelled.push(order);
+      const gift = await transaction.shopGift.findUnique({
+        where: { shopOrderId: order.id },
+        select: { senderId: true, creditsSpent: true },
+      });
+      // the sender paid for it, and only the receiver is being banned
+      if (gift && gift.senderId !== targetId && gift.creditsSpent > 0) {
+        await addCredits(
+          {
+            userId: gift.senderId,
+            amount: gift.creditsSpent,
+            type: "REFUNDED",
+            shopOrderId: order.id,
+            description: "Refund for a gift that could not be delivered",
+            actor: { id: actor.auditActor, actorType: "ADMIN" },
+          },
+          transaction,
+        );
+      }
       await transaction.shopItem.updateMany({
         where: { id: order.itemId, stock: { gte: 0 } },
         data: { stock: { increment: order.quantity } },

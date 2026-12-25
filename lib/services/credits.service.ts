@@ -21,6 +21,7 @@ export interface AddCreditsInput {
   amount: number;
   type: "EARNED" | "ADJUSTED" | "REFUNDED";
   submissionId?: string;
+  shopOrderId?: string;
   description?: string;
   actor?: CreditActor;
 }
@@ -64,6 +65,7 @@ export async function addCredits(
       amount: input.amount,
       type: input.type,
       submissionId: input.submissionId ?? null,
+      shopOrderId: input.shopOrderId,
       description: input.description ?? null,
     },
   });
