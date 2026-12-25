@@ -1,0 +1,1 @@
+ALTER TABLE "ShopGift" ADD COLUMN "onceKey" TEXT;
