@@ -42,8 +42,9 @@ export default function JournalEntryList({
     if (!window.confirm(`Delete "${entry.title}"?`)) return;
     setDeleteError(null);
     setBusyId(entry.id);
-    const result = await deleteJournalEntry(entry.id);
-    setBusyId(null);
+    const result = await deleteJournalEntry(entry.id).finally(() =>
+      setBusyId(null),
+    );
     if (result.error) {
       setDeleteError({ id: entry.id, text: result.error });
       return;

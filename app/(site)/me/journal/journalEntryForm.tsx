@@ -56,10 +56,11 @@ export default function JournalEntryForm({
         : 0,
       timelapseIds,
     };
-    const result = entry
-      ? await updateJournalEntry({ entryId: entry.id, ...fields })
-      : await createJournalEntry({ projectId, ...fields });
-    setBusy(false);
+    const result = await (
+      entry
+        ? updateJournalEntry({ entryId: entry.id, ...fields })
+        : createJournalEntry({ projectId, ...fields })
+    ).finally(() => setBusy(false));
     if (result.error) {
       setError(result.error);
       return;
