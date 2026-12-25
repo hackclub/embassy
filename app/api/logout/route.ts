@@ -19,5 +19,5 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  return NextResponse.redirect(new URL("/api/auth/signout", request.url));
+  return NextResponse.redirect(new URL("/api/auth/signout?callbackUrl=/", request.url));
 }

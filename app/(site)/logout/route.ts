@@ -13,7 +13,7 @@ function clearOAuthCookies(res: NextResponse): NextResponse {
 // GET never signs anyone out; it bounces to Auth.js's CSRF-checked confirm page
 // so a cross-site <img src="/logout"> cannot log a victim out.
 export async function GET(request: NextRequest) {
-  return NextResponse.redirect(new URL("/api/auth/signout", request.url));
+  return NextResponse.redirect(new URL("/api/auth/signout?callbackUrl=/", request.url));
 }
 
 export async function POST(request: Request) {
