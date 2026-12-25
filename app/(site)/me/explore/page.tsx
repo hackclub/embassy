@@ -36,7 +36,8 @@ export default async function ExplorePage({
 
       <ExploreFilter following={following} />
 
-      {following && <MakerSuggestions usernames={suggested} />}
+      {/* one row once there is a feed to look at */}
+      {following && <MakerSuggestions makers={empty ? suggested : suggested.slice(0, 3)} />}
 
       {!(empty && suggested.length > 0) && (
         <Eyebrow>{following ? "from makers you follow" : "all projects"}</Eyebrow>

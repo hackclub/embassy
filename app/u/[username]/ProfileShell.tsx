@@ -35,14 +35,19 @@ export default function ProfileShell({
           </div>
           {children}
           <footer className="text-sm text-govuk-text-muted">
-            Embassy is a Hack Club program where you ship projects for real rewards.{' '}
-            <Link
-              href="/"
-              prefetch={false}
-              className={`underline underline-offset-4 ${slickFocusClass}`}
-            >
-              Make your own
-            </Link>
+            Embassy is a Hack Club program where you ship projects for real rewards.
+            {actions ? null : (
+              <>
+                {' '}
+                <Link
+                  href="/"
+                  prefetch={false}
+                  className={`underline underline-offset-4 ${slickFocusClass}`}
+                >
+                  Make your own
+                </Link>
+              </>
+            )}
           </footer>
         </div>
       </div>

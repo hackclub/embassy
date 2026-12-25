@@ -31,6 +31,10 @@ export default function LeaderboardAvatar({
         width={40}
         height={40}
         decoding="async"
+        // it can fail before hydration, where onError never fires
+        ref={(image) => {
+          if (image?.complete && image.naturalWidth === 0) setFailed(true);
+        }}
         onError={() => setFailed(true)}
         className={`${sizeClass} shrink-0 rounded-full bg-black/[0.06] dark:bg-white/10 object-cover`}
       />

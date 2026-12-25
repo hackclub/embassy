@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 
 const ship = (username: string, hiddenBy: string[] = []) => ({
 	project: {
+		title: `${username}'s ship`,
 		userId: `id-${username}`,
 		profileHiddenBy: hiddenBy.map((userId) => ({ userId })),
-		user: { makerProfile: { username } }
+		user: { makerProfile: { username, accent: 'nonsense', banner: 'stars' } }
 	}
 });
 
@@ -63,7 +64,15 @@ describe('suggestedMakers', () => {
 			ship('b', ['someone']),
 			...['c', 'd', 'e', 'f', 'g'].map((name) => ship(name))
 		];
-		expect(await suggestedMakers('viewer')).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+		const makers = await suggestedMakers('viewer');
+		expect(makers.map((maker) => maker.username)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+		// exactly what the browser gets: no user id
+		expect(makers[0]).toEqual({
+			username: 'a',
+			accent: 'violet',
+			banner: 'stars',
+			ship: "a's ship"
+		});
 	});
 
 	it('stops suggesting once three makers are followed', async () => {
