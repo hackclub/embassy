@@ -263,8 +263,9 @@ export default async function LeaderboardPage() {
               {/* the places that are only columns above, in words */}
               {board.everyone.length > entries.length && (
                 <ol className="sr-only">
-                  {board.everyone.slice(entries.length).map((row) => (
-                    <li key={row.userId}>
+                  {board.everyone.slice(entries.length).map((row, i) => (
+                    // a key reaches the browser, so never a maker's id
+                    <li key={i}>
                       place {row.rank},{" "}
                       {row.userId === user.id
                         ? "you, "
@@ -281,7 +282,7 @@ export default async function LeaderboardPage() {
         </div>
 
         {latestWinner && latestWinner.publishedAt && (
-          <aside className={`${panel} lg:self-start`}>
+          <aside className={`${panel} min-w-0 lg:self-start`}>
             <h2 className="font-departure text-[11px] text-govuk-text-muted">
               raffle winner
             </h2>

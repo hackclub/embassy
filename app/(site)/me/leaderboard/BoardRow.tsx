@@ -38,7 +38,7 @@ export default function BoardRow({
         <span className="sr-only">Place </span>
         {rank ?? "–"}
       </span>
-      <span className="flex w-[22px] shrink-0">
+      <span className="flex min-w-[22px] shrink-0">
         <Move by={move} />
       </span>
       <span className="flex shrink-0">{avatar}</span>
