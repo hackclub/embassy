@@ -605,6 +605,36 @@ await check("an unknown event name is acknowledged without side effects", async 
 });
 
 
+for (const [name, extra, expected] of [
+  ["true", { ai_project: true, ai_share: 0.9412 }, true],
+  ["absent", {}, false],
+  ["false", { ai_project: false }, false],
+  ["a string", { ai_project: "true" }, false],
+] as const) {
+  await check(`ai_project ${name} marks the ship only for a literal true`, async () => {
+    const row = seed({ aiProject: false });
+    const response = await post(`ai-${name}`, { ...fixture("v2-review-approved"), ...extra });
+    assert.equal(response.status, 204);
+    assert.equal(row.aiProject, expected);
+    assert.equal(row.status, "ACCEPTED");
+    assert.equal(row.ariApprovedHours, 7);
+    assert.equal(ledger.length, 1);
+    assert.deepEqual(notified, [EXTERNAL_ID]);
+    assert.deepEqual(auditActions(), ["SUBMISSION_ACCEPTED"]);
+  });
+}
+
+await check("a repeated ai approval is applied once and keeps the label", async () => {
+  const row = seed({ aiProject: false });
+  const body = { ...fixture("v2-review-approved"), ai_project: true };
+  await post("ai-once", body);
+  await post("ai-once", body);
+  await post("ai-again", body);
+  assert.equal(row.aiProject, true);
+  assert.equal(ledger.length, 1);
+  assert.deepEqual(notified, [EXTERNAL_ID]);
+});
+
 if (failures.length) {
   realWarn.call(console, failures.join("\n"));
   throw new Error(failures.join("\n"));

@@ -71,7 +71,12 @@ const findMany = mock(async (query: { where: Where; select: Where }) => {
     }));
 });
 
-type Ship = { projectId: string; ariApprovedHours: number; project: { standoutAt: Date | null } };
+type Ship = {
+	projectId: string;
+	ariApprovedHours: number;
+	aiProject?: boolean;
+	project: { standoutAt: Date | null };
+};
 let ships: Ship[] = [];
 let shipWhere: unknown;
 const badgeTables = {
@@ -202,6 +207,8 @@ describe('getPublicProfile', () => {
     ships = [ship('robot', 5), ship('robot', 3)];
     const ids = async () => (await getPublicProfile('pixel'))?.badges.map(({ id }) => id);
     expect(await ids()).toEqual(['consul', 'flake']);
+    ships = [{ ...ship('robot', 5), aiProject: true }, ship('robot', 3)];
+    expect(await ids()).toEqual(['consul', 'flake', 'claude']);
     // a standout and a second project make it 40
     ships = [ship('robot', 5, new Date()), ship('robot', 3, new Date()), ship('game', 0)];
     expect(await ids()).toEqual(['consul', 'envoy', 'attache', 'flake']);

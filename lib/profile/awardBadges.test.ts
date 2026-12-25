@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'bun:test';
-import { badgeScore, earnedAwardBadges, type BadgeFacts } from './awardBadges';
+import {
+  badgeScore,
+  earnedAwardBadges,
+  sortAwardBadges,
+  type BadgeFacts
+} from './awardBadges';
 
 const facts = (over: Partial<BadgeFacts>): BadgeFacts => ({
   projects: 1,
   hours: 0,
   standouts: 0,
   bestStreak: 0,
+  aiProjects: 0,
   ...over
 });
 
@@ -29,5 +35,18 @@ describe('award badges', () => {
   it('keeps the top badge for makers with a standout project', () => {
     expect(earnedAwardBadges(facts({ hours: 500 }))).not.toContain('ambassador');
     expect(earnedAwardBadges(facts({ hours: 125, standouts: 1 }))).toContain('ambassador');
+  });
+
+  it('gives Claude from the first approved AI project', () => {
+    expect(earnedAwardBadges(facts({ aiProjects: 0 }))).not.toContain('claude');
+    expect(earnedAwardBadges(facts({ aiProjects: 1 }))).toEqual(['flake', 'claude']);
+  });
+
+  it('keeps Claude out of the ladder', () => {
+    const plain = facts({ hours: 75 });
+    const labelled = { ...plain, aiProjects: 3 };
+    expect(badgeScore(labelled)).toBe(badgeScore(plain));
+    expect(earnedAwardBadges(labelled)).toEqual([...earnedAwardBadges(plain), 'claude']);
+    expect(sortAwardBadges(['claude', 'flake', 'consul'])).toEqual(['consul', 'flake', 'claude']);
   });
 });

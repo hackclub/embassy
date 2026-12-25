@@ -60,6 +60,7 @@ const submission = {
   creditsAwarded: null,
   hackatimeWaived: true,
   hackatimeHours: 2,
+  aiProject: false,
   ariSubmissionId: "ari-1",
 };
 

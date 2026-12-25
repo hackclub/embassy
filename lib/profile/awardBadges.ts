@@ -1,11 +1,9 @@
 // lowest to highest
-export const awardBadgeIds = [
-  'flake',
-  'attache',
-  'envoy',
-  'consul',
-  'ambassador'
-] as const;
+const rankBadgeIds = ['flake', 'attache', 'envoy', 'consul', 'ambassador'] as const;
+
+export const awardBadgeIds = [...rankBadgeIds, 'claude'] as const;
+
+type RankBadgeId = (typeof rankBadgeIds)[number];
 
 export type AwardBadgeId = (typeof awardBadgeIds)[number];
 
@@ -14,7 +12,8 @@ export const awardBadgeNames: Record<AwardBadgeId, string> = {
   attache: 'Attaché',
   envoy: 'Envoy',
   consul: 'Consul',
-  ambassador: 'Ambassador'
+  ambassador: 'Ambassador',
+  claude: 'Claude'
 };
 
 export type BadgeFacts = {
@@ -23,13 +22,14 @@ export type BadgeFacts = {
   // projects an admin marked for their quality
   standouts: number;
   bestStreak: number;
+  aiProjects: number;
 };
 
 export const badgePoints = { hour: 1, project: 5, standout: 20, streakDay: 1 };
 export const countedStreakDays = 30;
 
 // every badge also needs an approved project. an admin can still give any badge by hand
-export const awardBadgeRules: Record<AwardBadgeId, { points: number; standouts: number }> = {
+export const awardBadgeRules: Record<RankBadgeId, { points: number; standouts: number }> = {
   flake: { points: 0, standouts: 0 },
   attache: { points: 20, standouts: 0 },
   envoy: { points: 40, standouts: 0 },
@@ -37,7 +37,9 @@ export const awardBadgeRules: Record<AwardBadgeId, { points: number; standouts: 
   ambassador: { points: 150, standouts: 1 }
 };
 
-export function badgeScore({ projects, hours, standouts, bestStreak }: BadgeFacts): number {
+type ScoreFacts = Omit<BadgeFacts, 'aiProjects'>;
+
+export function badgeScore({ projects, hours, standouts, bestStreak }: ScoreFacts): number {
   return (
     hours * badgePoints.hour +
     projects * badgePoints.project +
@@ -49,10 +51,11 @@ export function badgeScore({ projects, hours, standouts, bestStreak }: BadgeFact
 export function earnedAwardBadges(facts: BadgeFacts): AwardBadgeId[] {
   if (facts.projects === 0) return [];
   const score = badgeScore(facts);
-  return awardBadgeIds.filter((id) => {
+  const ranks: AwardBadgeId[] = rankBadgeIds.filter((id) => {
     const rule = awardBadgeRules[id];
     return score >= rule.points && facts.standouts >= rule.standouts;
   });
+  return facts.aiProjects > 0 ? [...ranks, 'claude'] : ranks;
 }
 
 export function isAwardBadge(value: string): value is AwardBadgeId {
@@ -60,5 +63,6 @@ export function isAwardBadge(value: string): value is AwardBadgeId {
 }
 
 export function sortAwardBadges(stored: string[]): AwardBadgeId[] {
-  return [...awardBadgeIds].reverse().filter((id) => stored.includes(id));
+  const ranksFirst: AwardBadgeId[] = [...[...rankBadgeIds].reverse(), 'claude'];
+  return ranksFirst.filter((id) => stored.includes(id));
 }

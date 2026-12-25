@@ -21,6 +21,11 @@ export function permanentRejection(event: unknown): boolean {
   return asRecord(asRecord(event)?.rejection)?.permanent === true;
 }
 
+export function aiProjectLabel(event: unknown): boolean | null {
+  if (asRecord(event)?.ai_project === true) return true;
+  return eventSequence(event) === null ? null : false;
+}
+
 export function approvedReview(event: { review: AriReview }): AriReview {
   const review = event.review;
   if (review.justification) return review;

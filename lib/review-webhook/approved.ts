@@ -28,7 +28,7 @@ import {
   type AuditPayload,
   type EventContext,
 } from "./shared";
-import { approvedReview, eventSequence } from "./v2";
+import { aiProjectLabel, approvedReview, eventSequence } from "./v2";
 
 export async function applyApproved(
   tx: Prisma.TransactionClient,
@@ -48,7 +48,19 @@ export async function applyApproved(
     creditsAwarded: submission.creditsAwarded,
     ariSubmissionId: submission.ariSubmissionId,
   };
-  if (submission.creditsAwarded !== null || submission.status === "ACCEPTED") {
+  const settled = submission.creditsAwarded !== null || submission.status === "ACCEPTED";
+  const aiProject = aiProjectLabel(event);
+  if (
+    aiProject !== null &&
+    aiProject !== submission.aiProject &&
+    (settled || isAwaitingReview(submission.status))
+  ) {
+    await tx.submission.update({
+      where: { id: submission.id },
+      data: { aiProject },
+    });
+  }
+  if (settled) {
     const approvedHours = approvedHoursFrom(review as AriReviewWithSeconds, {
       payableProgramHours: journalProgramMinutes(submission) / 60,
     });
@@ -233,7 +245,7 @@ export async function applyApproved(
   const note = review.note_to_maker || approvedWithoutNote;
   const ceilingSuffix = overCreditCeiling
     ? ` ${round(creditedHours)}h was above our ${MAX_REVIEWABLE_HOURS}h ceiling for a single ` +
-      `award, so no credits were paid automatically. An admin will sort this out with you.`
+      `award, so no stamps were paid automatically. An admin will sort this out with you.`
     : "";
   const deflated =
     approvedHours != null &&

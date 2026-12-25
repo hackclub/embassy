@@ -6,7 +6,8 @@ const colours: Record<AwardBadgeId | 'ship', string> = {
   attache: 'bg-[#006b3f] text-white',
   envoy: 'bg-[#b3261e] text-white',
   consul: 'bg-[#1f3a8a] text-white',
-  ambassador: 'bg-[#6a2c91] text-white'
+  ambassador: 'bg-[#6a2c91] text-white',
+  claude: 'bg-[#d97757] text-[#0b0c0c]'
 };
 
 // the clip path would cut a border off, so the edge is a shadow around the clipped shape

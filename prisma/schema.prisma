@@ -648,6 +648,7 @@ model Submission {
   reviewPlatform  String?
   // highest webhook sequence applied for this ship
   reviewSequence  Int?
+  aiProject       Boolean @default(false)
 
   // legacy shadow-mirror state, no longer written
   thesisSentAt    DateTime?

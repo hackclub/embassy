@@ -5,7 +5,8 @@ const badgeLogos: Record<AwardBadgeId, string> = {
   attache: '/badges/attache.png',
   envoy: '/badges/envoy.png',
   consul: '/badges/consul.png',
-  ambassador: '/badges/ambassador.png'
+  ambassador: '/badges/ambassador.png',
+  claude: '/badges/claude.png'
 };
 
 export default function BadgeLogo({

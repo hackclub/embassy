@@ -9,6 +9,7 @@ import {
   awardBadgeRules,
   badgePoints,
   countedStreakDays,
+  sortAwardBadges,
   type AwardBadgeId
 } from '@/lib/profile/awardBadges';
 import { badgePictures } from '@/lib/profile/badgePictures';
@@ -17,6 +18,7 @@ import { GiveBadgeForm, TakeBadgeButton } from './BadgeControls';
 import PictureForm from './PictureForm';
 
 function ruleText(id: AwardBadgeId): string {
+  if (id === 'claude') return 'an approved AI project';
   const { points, standouts } = awardBadgeRules[id];
   if (points === 0) return 'first approved project';
   return standouts > 0 ? `${points} points and a standout project` : `${points} points`;
@@ -75,31 +77,34 @@ export default async function BadgeSection({ query }: { query: string }) {
         </CardHeader>
         <CardContent>
           <ul className="divide-y">
-            {[...badges].reverse().map((look) => (
-              <li key={look.id} className="space-y-2 py-3">
-                <div className="flex items-center gap-3">
-                  <BadgeMark badge={look} />
-                  <span className="text-sm">
-                    {awardBadgeNames[look.id]}: {ruleText(look.id)}
-                  </span>
-                </div>
-                  <ul className="flex flex-wrap gap-2">
-                    {awards.map(({ badge, user }) =>
-                      badge === look.id && user.makerProfile ? (
-                        <li key={user.makerProfile.username}>
-                          <TakeBadgeButton badge={look.id} username={user.makerProfile.username} />
-                        </li>
-                      ) : null
-                    )}
-                  </ul>
-                <details>
-                  <summary className="text-muted-foreground cursor-pointer text-sm">Picture</summary>
-                  <div className="pt-2">
-                    <PictureForm badge={look} />
+            {sortAwardBadges([...awardBadgeIds]).map((id) => {
+              const look = badges.find((badge) => badge.id === id)!;
+              return (
+                <li key={look.id} className="space-y-2 py-3">
+                  <div className="flex items-center gap-3">
+                    <BadgeMark badge={look} />
+                    <span className="text-sm">
+                      {awardBadgeNames[look.id]}: {ruleText(look.id)}
+                    </span>
                   </div>
-                </details>
-              </li>
-            ))}
+                    <ul className="flex flex-wrap gap-2">
+                      {awards.map(({ badge, user }) =>
+                        badge === look.id && user.makerProfile ? (
+                          <li key={user.makerProfile.username}>
+                            <TakeBadgeButton badge={look.id} username={user.makerProfile.username} />
+                          </li>
+                        ) : null
+                      )}
+                    </ul>
+                  <details>
+                    <summary className="text-muted-foreground cursor-pointer text-sm">Picture</summary>
+                    <div className="pt-2">
+                      <PictureForm badge={look} />
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
           </ul>
         </CardContent>
       </Card>
