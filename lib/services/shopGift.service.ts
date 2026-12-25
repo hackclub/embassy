@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { auditLog } from "@/lib/audit";
-import { encryptPII } from "@/lib/encryption";
+import { decryptPII, encryptPII } from "@/lib/encryption";
 import { itemNeedsShipping } from "@/lib/phone-number";
 import { prisma } from "@/lib/prisma";
 import { resolveInternalCost } from "@/lib/shop-cost";
@@ -78,8 +78,9 @@ export async function buyGift(input: {
 	region: string;
 	message?: string | null;
 	expectedPrice?: number;
+	onceKey?: string | null;
 }): Promise<{ code: string; quantity: number }> {
-	const { senderId, itemId, quantity, region } = input;
+	const { senderId, itemId, quantity, region, onceKey } = input;
 	if (!Number.isInteger(quantity) || quantity <= 0) {
 		throw new ShopError("invalid_quantity", "Quantity must be a positive whole number.");
 	}
@@ -97,9 +98,16 @@ export async function buyGift(input: {
 	const code = newShopGiftCode();
 	const codeEncrypted = await encryptPII(code);
 
-	await prisma.$transaction(async (tx) => {
+	const earlier = await prisma.$transaction(async (tx) => {
 		await lockUserPurchases(tx, senderId);
 		await lockUsers(tx, [senderId]);
+		if (onceKey) {
+			const sent = await tx.shopGift.findUnique({
+				where: { senderId_onceKey: { senderId, onceKey } },
+				select: { codeEncrypted: true, quantity: true }
+			});
+			if (sent) return sent;
+		}
 		const sender = await requireMember(tx, senderId);
 		requireTerms(sender.shopTermsVersion);
 
@@ -153,7 +161,8 @@ export async function buyGift(input: {
 				unitCostCents: resolveInternalCost(item, item.regionPrices, region),
 				message: message || null,
 				codeHash: hashCode(code),
-				codeEncrypted
+				codeEncrypted,
+				onceKey: onceKey ?? null
 			},
 			select: { id: true }
 		});
@@ -185,8 +194,13 @@ export async function buyGift(input: {
 			},
 			tx
 		);
+		return null;
 	});
 
+	if (earlier) {
+		const sentCode = await decryptPII(earlier.codeEncrypted);
+		return { code: formatShopGiftCode(sentCode), quantity: earlier.quantity };
+	}
 	return { code: formatShopGiftCode(code), quantity };
 }
 

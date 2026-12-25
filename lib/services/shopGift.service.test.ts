@@ -47,7 +47,9 @@ function withRelations(name: TableName, row: Row): Row {
 }
 
 function model(name: TableName) {
-	const find = (where: Row) => tables[name].find((row) => matches(row, where));
+	// a compound unique key arrives as one nested object
+	const flat = ({ senderId_onceKey: pair, ...rest }: Row): Row => ({ ...rest, ...(pair as Row) });
+	const find = (where: Row) => tables[name].find((row) => matches(row, flat(where)));
 	const read = async ({ where }: { where: Row }) => {
 		const row = find(where);
 		return row ? withRelations(name, row) : null;
@@ -203,6 +205,16 @@ beforeEach(() => {
 });
 
 describe("buyGift", () => {
+	it("returns the first gift when the same purchase is sent again", async () => {
+		const onceKey = "0f8b7d0e-3c1a-4a52-9c0d-2a4f1c9b7e11";
+		const first = await gifts.buyGift({ ...purchase, onceKey });
+		item().isActive = false;
+		expect(await gifts.buyGift({ ...purchase, onceKey })).toEqual(first);
+		expect(tables.shopGift).toHaveLength(1);
+		expect(balance("sender")).toBe(60);
+		expect(item().stock).toBe(3);
+	});
+
 	it("charges the friend's region price, not the sender's, and takes stock once", async () => {
 		await buy();
 		expect(balance("sender")).toBe(60);

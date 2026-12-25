@@ -42,6 +42,8 @@ import {
   ShopError,
 } from "@/lib/services/shop.service";
 import { loadMakerRegion } from "@/lib/services/shop-pricing.service";
+import { findEarlierPurchase } from "@/lib/services/shopReplay.service";
+import { readOnceKey } from "@/lib/onceKey";
 import {
   purchaseRefusal,
   readExpectedPrice,
@@ -444,6 +446,17 @@ async function ensureShopOrg(
 
 const PASSPORT_CATEGORY = "passport";
 
+function purchaseState(purchase: {
+  itemName: string;
+  creditsSpent: number;
+  trackToken: string | null;
+}): ShopFormState {
+  const spent = `You spent ${purchase.creditsSpent} stamps.`;
+  return purchase.trackToken
+    ? { ok: `${purchase.itemName} ordered. ${spent}`, trackUrl: `/track/${purchase.trackToken}` }
+    : { ok: `${purchase.itemName} purchased. ${spent}` };
+}
+
 export async function buyShopItemAction(
   _prev: ShopFormState,
   formData: FormData,
@@ -473,6 +486,11 @@ export async function buyShopItemAction(
   );
   if (!buyQuota.allowed)
     return { error: "Too many attempts. Try again later." };
+
+  // answered before the checks below: the price or stock may have moved since that order
+  const onceKey = readOnceKey(formData.get("onceKey"));
+  const sent = onceKey ? await findEarlierPurchase(prisma, user.id, onceKey) : null;
+  if (sent) return purchaseState(sent);
 
   const termsRow = await prisma.user.findUnique({
     where: { id: user.id },
@@ -513,6 +531,11 @@ export async function buyShopItemAction(
 
   try {
     const result = await prisma.$transaction(async (tx) => {
+      // first, so a second send of this purchase waits here and then finds the order
+      await lockUserPurchases(tx, user.id);
+      const earlier = onceKey ? await findEarlierPurchase(tx, user.id, onceKey) : null;
+      if (earlier) return earlier;
+
       if (shippingPhone?.ok && shippingPhone.changed) {
         await saveUserPhoneNumber(tx, user.id, shippingPhone.phoneNumber);
       }
@@ -523,7 +546,6 @@ export async function buyShopItemAction(
       } | null = null;
 
       if (isPassport) {
-        await lockUserPurchases(tx, user.id);
         const activeOrderCount = await tx.passportOrder.count({
           where: {
             recipientUserId: user.id,
@@ -596,6 +618,7 @@ export async function buyShopItemAction(
           : `Bought ${quantity} × ${item.name}`,
         shopVisitorId,
         readExpectedPrice(formData),
+        onceKey,
       );
 
       if (passport) {
@@ -606,22 +629,16 @@ export async function buyShopItemAction(
       }
 
       return {
-        passport,
-        shopOrderId: shop.orderId,
+        itemName: item.name,
         creditsSpent: shop.creditsSpent,
+        trackToken: passport?.recipientToken ?? null,
       };
     });
 
     revalidatePath("/me/shop");
     revalidatePath("/me/projects");
 
-    const total = result.creditsSpent;
-    return result.passport
-      ? {
-          ok: `${item.name} ordered. You spent ${total} stamps.`,
-          trackUrl: `/track/${result.passport.recipientToken}`,
-        }
-      : { ok: `${item.name} purchased. You spent ${total} stamps.` };
+    return purchaseState(result);
   } catch (err) {
     // reloads the price the form shows
     if (err instanceof ShopError && err.code === "price_changed") revalidatePath("/me/shop");

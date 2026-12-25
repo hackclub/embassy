@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createLogger } from "@/lib/logger";
+import { readOnceKey } from "@/lib/onceKey";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { ShopError } from "@/lib/services/shop.service";
@@ -62,7 +63,8 @@ export async function buyGiftAction(
 			quantity: Number(quantity),
 			region: formText(formData.get("region")) ?? "",
 			message: formText(formData.get("message")),
-			expectedPrice: readExpectedPrice(formData)
+			expectedPrice: readExpectedPrice(formData),
+			onceKey: readOnceKey(formData.get("onceKey"))
 		});
 		refreshGiftPages();
 		return { gift };
