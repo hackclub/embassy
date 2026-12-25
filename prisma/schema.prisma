@@ -994,6 +994,7 @@ model ShopOrder {
   cancelledById   String?
   batchId         String?
   visitorId       String?
+  onceKey         String?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -1010,6 +1011,7 @@ model ShopOrder {
   @@index([status])
   @@index([batchId])
   @@index([visitorId])
+  @@unique([userId, onceKey])
 }
 
 model OrderBatch {
@@ -1480,6 +1482,7 @@ model ShopGift {
   message       String?
   codeHash      String    @unique
   codeEncrypted String
+  onceKey       String?
   shopOrderId   String?   @unique
   createdAt     DateTime  @default(now())
   redeemedAt    DateTime?
@@ -1493,6 +1496,7 @@ model ShopGift {
   @@index([senderId])
   @@index([recipientId])
   @@index([itemId])
+  @@unique([senderId, onceKey])
 }
 
 model CommunityGoal {
