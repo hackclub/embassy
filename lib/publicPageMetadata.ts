@@ -7,17 +7,21 @@ export function publicPageMetadata({
   title,
   description,
   imageUrl = null,
+  imageSize,
 }: {
   title: string;
   description: string;
   imageUrl?: string | null;
+  // for a picture made to be shown large
+  imageSize?: { width: number; height: number; alt: string };
 }): Metadata {
   const flat = description.replace(/\s+/g, " ").trim();
   const summary =
     flat.length > descriptionLimit
       ? `${flat.slice(0, descriptionLimit - 1).trimEnd()}…`
       : flat;
-  const images = imageUrl ? [new URL(imageUrl, getBaseUrl()).toString()] : [];
+  const url = imageUrl ? new URL(imageUrl, getBaseUrl()).toString() : null;
+  const images = url ? [imageSize ? { url, ...imageSize } : url] : [];
   return {
     title,
     description: summary,

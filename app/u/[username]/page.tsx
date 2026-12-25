@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { clientIpFrom } from '@/lib/client-ip';
 import { getPublicProfile } from '@/lib/profile/publicProfile';
+import { profileMetadata } from '@/lib/profile/preview/previewMetadata';
 import { publicPageMetadata } from '@/lib/publicPageMetadata';
 import { RATE_LIMITS, rateLimitIdentifier } from '@/lib/rate-limit';
 import { commentsButton } from './commentsButton';
@@ -29,11 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const title = profile ? 'Try again soon' : 'Page not found';
     return publicPageMetadata({ title, description: title });
   }
-  return publicPageMetadata({
-    title: profile.username,
-    description: `Projects shipped by ${profile.username} on Hack Club Embassy.`,
-    imageUrl: profile.avatarUrl
-  });
+  return profileMetadata(profile);
 }
 
 export default async function ProfilePage({ params }: Props) {
