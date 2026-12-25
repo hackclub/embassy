@@ -9,6 +9,7 @@ import { storeHcaSignInTokens } from "@/lib/hcaAddressRefresh";
 import { JWT_MAX_AGE_DAYS } from "@/lib/constants";
 import { redis } from "@/lib/redis";
 import { auditLog } from "@/lib/audit";
+import { dropKeptAvatar } from "@/lib/avatarCache";
 import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
 import { encryptIfPlaintext, encryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
@@ -623,6 +624,8 @@ const authResult = NextAuth({
           "post_signin_profile_refresh_failed",
         );
       }
+      // not awaited: a login never waits on the picture
+      if (user.id) void dropKeptAvatar(user.id);
       // linkAccount blanks tokens on first link, so every sign-in keeps them (encrypted) for the address refetch
       try {
         if (user.id) {
