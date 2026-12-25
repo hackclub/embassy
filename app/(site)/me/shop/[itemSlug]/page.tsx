@@ -1,5 +1,5 @@
 import { ArrowLeftIcon } from "lucide-react";
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUserWithRole } from "@/lib/org";
 import { getBaseUrl } from "@/lib/base-url";
@@ -82,13 +82,13 @@ export default async function ShopItemPage({
     <>
       <MeNav />
 
-      <Link
+      <IntentLink
         href="/me/shop"
         className={`${slickFocusClass} mb-2 inline-flex min-h-11 items-center gap-1.5 rounded text-sm font-medium text-govuk-black hover:underline hover:underline-offset-4 dark:text-white`}
       >
         <ArrowLeftIcon aria-hidden="true" className="size-4" />
         shop
-      </Link>
+      </IntentLink>
 
       <MeHeader title={item.name} subtitle={details || undefined} />
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import AccountMenu from "./AccountMenu";
@@ -154,14 +154,14 @@ export default function MeTabs({
           const active = tab.href === activeHref;
           return (
             <li key={tab.href}>
-              <Link
+              <IntentLink
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
                 className={`pix-tab flex! min-h-11 items-center${active ? " pix-tab-active" : ""}`}
                 data-pixel-wash="on"
               >
                 {tab.label}
-              </Link>
+              </IntentLink>
             </li>
           );
         })}

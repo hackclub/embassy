@@ -1,5 +1,5 @@
 import { StampIcon } from "lucide-react";
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import { getCurrentUserWithRole } from "@/lib/org";
 import OrderList from "./OrderList";
 import OrdersDialog from "./OrdersDialog";
@@ -80,12 +80,12 @@ export default async function ShopPage({
         }
       >
         <div className="flex flex-wrap gap-2">
-          <Link
+          <IntentLink
             href="/me/gift"
             className={`${slickPanelClass} ${slickFocusClass} inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium hover:bg-black/[0.04] dark:hover:bg-white/10`}
           >
             Gifts
-          </Link>
+          </IntentLink>
           <OrdersDialog startOpen={ordersParam === "open"}>
             <OrderList userId={user.id} />
           </OrdersDialog>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import { relativeTime } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 import { tagPlainClass, tagSolidClass } from "./cardFinish";
@@ -56,12 +56,12 @@ export default async function ReviewNotices({ userId }: { userId: string }) {
   return (
     <>
       <ReviewCarousel slides={slides} />
-      <Link
+      <IntentLink
         href="/me/projects"
         className="mt-3 self-end text-xs font-medium underline-offset-4 hover:underline"
       >
         see all projects →
-      </Link>
+      </IntentLink>
     </>
   );
 }

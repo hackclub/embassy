@@ -72,6 +72,18 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: Object.entries(BASE_HEADERS).map(([key, value]) => ({ key, value })),
       },
+      // next/image adds ?dpl= to unoptimized public files, so each deploy gets new urls.
+      // only real files are listed: a pattern on the extension would also cache pages like /me/x.png
+      ...[
+        "/embassy-logo.png",
+        "/embassy-passport.png",
+        "/java-card.avif",
+        "/stuff/:file([^/]+\\.(?:png|jpg|webp))",
+      ].map((source) => ({
+        source,
+        has: [{ type: "query" as const, key: "dpl" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      })),
       // later entries win, so this tightens the base referrer policy
       {
         source: "/u/:path*",
@@ -86,6 +98,7 @@ const nextConfig: NextConfig = {
     root: path.join(__dirname),
   },
   images: {
+    minimumCacheTTL: 7 * 24 * 60 * 60,
     dangerouslyAllowLocalIP: isLoopbackDeployment(),
     remotePatterns: [
       { protocol: "https", hostname: "*.hackclub.com" },

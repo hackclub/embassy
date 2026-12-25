@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import { Suspense } from "react";
 import { cardClass } from "./cardFinish";
 import PixelFinish from "./home/PixelFinish";
@@ -44,7 +44,7 @@ export default function HomeCards({ userId }: { userId: string }) {
       )}
 
       <div className="grid min-w-0 gap-6 sm:grid-cols-[minmax(13rem,1fr)_2fr]">
-        <Link href="/guides" className={cardClass}>
+        <IntentLink href="/guides" className={cardClass}>
           <PixelFinish field="rings" />
           <h2 className="font-pixel-hackers text-xl leading-tight">Guides</h2>
           <p className="mt-2 text-sm">
@@ -59,7 +59,7 @@ export default function HomeCards({ userId }: { userId: string }) {
             className="pointer-events-none absolute -right-3 -top-4 h-9 w-9"
             style={iconStyle}
           />
-        </Link>
+        </IntentLink>
 
         <section className={`${cardClass} flex min-h-40 min-w-0 flex-col`}>
           <PixelFinish field="echo" />

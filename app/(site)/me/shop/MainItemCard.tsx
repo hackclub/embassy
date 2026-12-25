@@ -1,5 +1,5 @@
 import { slickFocusClass } from "../cardFinish";
-import Link from "next/link";
+import IntentLink from "@/app/components/IntentLink";
 import MainPicture from "./MainPicture";
 import PixelChain from "./PixelChain";
 import type { ShopEntry } from "./ShopBrowser";
@@ -12,7 +12,7 @@ export default function MainItemCard({ item, balance }: { item: ShopEntry; balan
   const isPassport = item.category === "passport";
 
   return (
-    <Link
+    <IntentLink
       href={`/me/shop/${item.slug}`}
       aria-label={cardLabel({ item, blocker })}
       className={`group flex min-w-0 select-none flex-col overflow-hidden rounded-lg bg-bottom bg-repeat-x p-4 font-polysans text-white [image-rendering:pixelated] ${slickFocusClass} ${
@@ -52,6 +52,6 @@ export default function MainItemCard({ item, balance }: { item: ShopEntry; balan
       <span className="mt-2 text-center text-xs text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">
         {item.price === null ? "Needs your address" : workHours(item.price)}
       </span>
-    </Link>
+    </IntentLink>
   );
 }

@@ -23,6 +23,7 @@ export default function ProfileShell({
             >
               <Image
                 src="/embassy-logo.png"
+                unoptimized
                 alt="Embassy"
                 width={1510}
                 height={590}

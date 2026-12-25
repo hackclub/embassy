@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import IntentLink from "./IntentLink";
 import { usePathname } from "next/navigation";
 
 export type NavLink = { label: string; href: string; external?: boolean };
@@ -23,13 +23,13 @@ function NavItems({ links, className }: { links: NavLink[]; className: string })
             {link.label}
           </a>
         ) : (
-          <Link
+          <IntentLink
             key={link.label}
             href={link.href}
             className={className.includes("mobile-menu") ? "mobile-menu__link" : linkClasses()}
           >
             {link.label}
-          </Link>
+          </IntentLink>
         ),
       )}
     </nav>

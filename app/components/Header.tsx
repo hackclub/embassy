@@ -1,4 +1,4 @@
-import Link from "next/link";
+import IntentLink from "./IntentLink";
 import Image from "next/image";
 import { getCurrentUserWithRole, hasRole } from "@/lib/org";
 import HeaderBehavior from "./HeaderBehavior";
@@ -27,20 +27,21 @@ export default async function Header() {
         className="fixed top-0 left-0 right-0 z-30 px-6 py-1 md:px-8 md:py-4 font-inconsolata"
       >
         <div className="flex items-center justify-between">
-          <Link
+          <IntentLink
             href="/"
             className="header-glider text-black inline-flex items-center transition-opacity hover:opacity-70"
             aria-label="Home"
           >
             <Image
               src="/embassy-logo.png"
+              unoptimized
               alt="Embassy"
               width={1510}
               height={590}
               priority
               className="h-[4.5rem] w-auto"
             />
-          </Link>
+          </IntentLink>
 
           <HeaderNav links={links} />
         </div>

@@ -310,7 +310,6 @@
 
   --font-pixel-hackers: var(--font-pixel-hackers), fantasy;
   --font-inconsolata: var(--font-inconsolata), monospace;
-  --font-silkscreen: var(--font-silkscreen), monospace;
   --font-polysans: var(--font-polysans), sans-serif;
   --font-departure: var(--font-departure), "Departure Mono", monospace;
 }
