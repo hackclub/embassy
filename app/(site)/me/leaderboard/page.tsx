@@ -4,7 +4,6 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { getLinkedAccount } from "@/lib/hackatime";
 import {
   chaseFor,
-  getMakerName,
   getOwnDays,
   getStreakBoard,
   type BoardStanding,
@@ -94,9 +93,12 @@ async function Need({
     const chase = chaseFor(board.everyone, userId);
     if (chase?.kind === "top") text = "top of the board";
     else if (chase) {
+      const above = board.everyone.find((row) => row.userId === chase.userId);
+      // past the listed ones only a public profile gives a name
       const name =
         board.entries.find((entry) => entry.userId === chase.userId)?.name ??
-        (await getMakerName(chase.userId));
+        above?.handle ??
+        `place ${above?.rank}`;
       text =
         chase.kind === "level"
           ? `level with ${name}`
