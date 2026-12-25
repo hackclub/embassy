@@ -7,6 +7,7 @@ import {
   summariseStreak,
 } from "@/lib/daily-streak";
 import { querySecondsByUserDay } from "@/lib/hackatime-days";
+import { freezeDaysByUser } from "@/lib/services/streak-freeze.service";
 import { YSWS_START_DATE } from "@/lib/constants";
 import { nameSelectFor, slackNamesFor } from "@/lib/viewerNames";
 
@@ -32,6 +33,7 @@ export async function getRaffleEntries(
     where: { id: { in: [...byUser.keys()] } },
     select: { id: true, slackId: true },
   });
+  const frozenByUser = await freezeDaysByUser([...byUser.keys()]);
   const slackNames = await slackNamesFor(users.map((u) => u.slackId));
   const nameById = new Map(
     users.map(
@@ -48,6 +50,7 @@ export async function getRaffleEntries(
         secondsByDay,
         todayKey,
         STREAK_DAY_SECONDS,
+        frozenByUser.get(userId),
       );
       return {
         userId,

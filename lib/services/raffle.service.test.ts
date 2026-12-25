@@ -7,6 +7,9 @@ mock.module("@/lib/prisma", () => ({
   prisma: { raffleDraw: { findFirst, update } }
 }));
 mock.module("@/lib/hackatime-days", () => ({ querySecondsByUserDay: async () => new Map() }));
+mock.module("@/lib/services/streak-freeze.service", () => ({
+  freezeDaysByUser: async () => new Map()
+}));
 mock.module("@/lib/viewerNames", () => ({
   nameSelectFor: () => ({}),
   slackNamesFor: async () => new Map()
