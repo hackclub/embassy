@@ -23,7 +23,9 @@ export default function CelebrationSwitch({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ enabled: next }),
       });
-      if (!response.ok) throw new Error("request failed");
+      if (!response.ok || response.redirected) {
+        throw new Error("request failed");
+      }
     } catch {
       setEnabled(!next);
       setFailed(true);
