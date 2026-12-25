@@ -7,7 +7,6 @@ import { isBanner } from '@/lib/profile/banners';
 import { listProfileProjects } from '@/lib/profile/publicProfile';
 import { emojiForSave } from '@/lib/profile/emojiSave';
 import { checkProfileInput } from '@/lib/profile/saveInput';
-import { funTagFor, pickFunTag, rollCutoff } from '@/lib/profile/tags';
 import { RATE_LIMITS, rateLimitIdentifier } from '@/lib/rate-limit';
 
 export type CustomiseState = { ok?: string; error?: string };
@@ -43,26 +42,4 @@ export async function saveProfileAction(input: ProfileInput): Promise<CustomiseS
   revalidatePath('/me/settings');
   revalidatePath('/u/[username]', 'page');
   return { ok: 'Saved.' };
-}
-
-export async function rerollFunTagAction(): Promise<CustomiseState> {
-  const user = await getActiveUser();
-  if (!user) return { error: signInAgain };
-  const profile = await prisma.makerProfile.findUnique({
-    where: { userId: user.id },
-    select: { funTag: true }
-  });
-  if (!profile) return { error: 'Claim a username first.' };
-  const now = new Date();
-  // the date condition is part of the write, so two clicks cannot both roll
-  const rolled = await prisma.makerProfile.updateMany({
-    where: {
-      userId: user.id,
-      OR: [{ funTagRolledAt: null }, { funTagRolledAt: { lte: rollCutoff(now) } }]
-    },
-    data: { funTag: pickFunTag(funTagFor(profile.funTag, user.id)), funTagRolledAt: now }
-  });
-  if (rolled.count === 0) return { error: 'One reroll a day. Come back tomorrow.' };
-  revalidatePath('/me/settings');
-  return { ok: 'New tag!' };
 }

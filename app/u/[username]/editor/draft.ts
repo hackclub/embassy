@@ -6,8 +6,6 @@ import type { StickerPlacement } from '@/lib/profile/stickers';
 
 export type OwnerData = {
   links: string[];
-  funTag: string;
-  canReroll: boolean;
   emojiSearch: boolean;
   projects: { id: string; title: string; hidden: boolean }[];
 };

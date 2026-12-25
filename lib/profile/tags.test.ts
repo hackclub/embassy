@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { bioMaxLength, validateBio, validateLinks } from './customise';
-import { earnedTags, funTagFor, funTags, nextRollAt, pickFunTag, validateTagName } from './tags';
+import { validateTagName } from './tags';
 
 describe('bio', () => {
   it('stores plain single line text and strips invisible characters', () => {
@@ -52,28 +52,6 @@ describe('links', () => {
 });
 
 describe('tags', () => {
-  it('rerolls to a different fun tag and falls back to a stable one', () => {
-    expect(pickFunTag(funTags[0], 0)).not.toBe(funTags[0]!);
-    expect(funTags).toContain(funTagFor(null, 'someone'));
-    expect(funTagFor(null, 'someone')).toBe(funTagFor(null, 'someone'));
-    expect(funTagFor('#otter', 'someone')).toBe('#otter');
-  });
-
-  it('allows one reroll per day', () => {
-    const now = new Date('2026-12-22T12:00:00Z');
-    expect(nextRollAt(null, now)).toBeNull();
-    expect(nextRollAt(new Date('2026-12-22T00:00:00Z'), now)).not.toBeNull();
-    expect(nextRollAt(new Date('2026-12-21T12:00:00Z'), now)).toBeNull();
-  });
-
-  it('earns tags from the public project count only', () => {
-    expect(earnedTags(0)).toEqual([]);
-    expect(earnedTags(1)).toEqual(['First ship']);
-    expect(earnedTags(5)).toEqual(['5 ships']);
-    expect(earnedTags(24)).toEqual(['10 ships']);
-    expect(earnedTags(25)).toEqual(['25 ships']);
-  });
-
   it('checks awarded tag names', () => {
     expect(validateTagName(' Early  bird ')).toEqual({ ok: true, name: 'Early bird' });
     expect(validateTagName('x').ok).toBe(false);

@@ -16,7 +16,6 @@ import { accentFrom, linkLabel, safeProfileLink, type Accent } from './customise
 import { fontFrom, type FontId } from './fonts';
 import { shippedProjectWhere } from './shipped';
 import { emojiNamesIn, storedStickers, type StickerPlacement } from './stickers';
-import { earnedTags, funTagFor } from './tags';
 import { isUsernameFormat, normalizeUsername } from './username';
 
 export const profileProjectLimit = 60;
@@ -39,11 +38,7 @@ export type PublicProfile = {
   font: FontId;
   links: { label: string; url: string }[];
   badges: ({ id: AwardBadgeId } & BadgePicture)[];
-  tags: {
-    fun: string;
-    earned: string[];
-    awarded: { name: string; color: Accent }[];
-  };
+  tags: { name: string; color: Accent }[];
   projects: PublicProject[];
   stickers: StickerPlacement[];
 };
@@ -72,7 +67,6 @@ export async function findVisibleMaker(input: string) {
       accent: true,
       banner: true,
       font: true,
-      funTag: true,
       stickers: true,
       user: {
         select: {
@@ -102,7 +96,6 @@ export async function findVisibleMaker(input: string) {
       const url = safeProfileLink(link);
       return url && !ownImageKey(url) ? [{ label: linkLabel(url), url }] : [];
     }),
-    funTag: funTagFor(profile.funTag, profile.userId),
     // raw: what may be shown depends on the ship count, so it is filtered with the projects
     stickers: profile.stickers,
     awarded: profile.user.profileTagAwards.map(({ tag }) => ({
@@ -193,11 +186,7 @@ export async function getPublicProfile(input: string): Promise<PublicProfile | n
       id,
       ...(looks.get(id) ?? { pictureUrl: null, credit: null })
     })),
-    tags: {
-      fun: maker.funTag,
-      earned: earnedTags(rows.length),
-      awarded: maker.awarded
-    },
+    tags: maker.awarded,
     stickers: storedStickers(maker.stickers, rows.length, new Set(emoji?.keys())),
     projects: rows.map((row) => {
       const key = canServePictures ? ownImageKey(row.thumbnailUrl) : null;

@@ -3,7 +3,6 @@ import { bannerFrom } from './banners';
 import { accentFrom } from './customise';
 import { fontFrom } from './fonts';
 import { shippedProjectWhere } from './shipped';
-import { funTagFor, nextRollAt } from './tags';
 
 export async function loadProfileSettings(userId: string) {
   const [profile, projects] = await Promise.all([
@@ -18,8 +17,6 @@ export async function loadProfileSettings(userId: string) {
         accent: true,
         banner: true,
         font: true,
-        funTag: true,
-        funTagRolledAt: true,
         commentsEnabled: true
       }
     }),
@@ -44,9 +41,7 @@ export async function loadProfileSettings(userId: string) {
       links: profile.links,
       accent: accentFrom(profile.accent),
       banner: bannerFrom(profile.banner),
-      font: fontFrom(profile.font),
-      funTag: funTagFor(profile.funTag, userId),
-      canReroll: nextRollAt(profile.funTagRolledAt) === null
+      font: fontFrom(profile.font)
     },
     projects: projects.map((project) => ({
       id: project.id,

@@ -1,9 +1,8 @@
 import { setProjectHiddenAction } from '@/app/actions/profile';
-import FunTagReroll from '@/app/(site)/me/profile/FunTagReroll';
 import { buttonClass, headingClass } from './controls';
 import type { OwnerData } from './draft';
 
-// these two save at once, unlike the rest of the panel
+// saves at once, unlike the rest of the panel
 export default function ProjectControls({ owner }: { owner: OwnerData }) {
   return (
     <>
@@ -30,9 +29,6 @@ export default function ProjectControls({ owner }: { owner: OwnerData }) {
           ))}
         </ul>
       )}
-      <div className="mt-3">
-        <FunTagReroll funTag={owner.funTag} canReroll={owner.canReroll} />
-      </div>
     </>
   );
 }

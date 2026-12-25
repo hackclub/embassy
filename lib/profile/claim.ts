@@ -1,5 +1,4 @@
 import type { Prisma } from '../../generated/prisma/client';
-import { pickFunTag } from './tags';
 import { validateUsername } from './username';
 
 export const usernameChangeDays = 30;
@@ -92,7 +91,7 @@ export async function claimUsername(
       await transaction.usernameHold.deleteMany({ where: { username } });
       if (!current) {
         await transaction.makerProfile.create({
-          data: { userId, username, funTag: pickFunTag(), ...hide }
+          data: { userId, username, ...hide }
         });
         return { ok: true, username };
       }

@@ -11,8 +11,6 @@ export async function loadOwner(username: string): Promise<OwnerData | null> {
   if (settings.profile?.username !== username) return null;
   return {
     links: settings.profile.links,
-    funTag: settings.profile.funTag,
-    canReroll: settings.profile.canReroll,
     projects: settings.projects,
     emojiSearch: emojiSearchOn()
   };

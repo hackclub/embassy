@@ -35,7 +35,6 @@ let maker: {
   accent: string;
   banner: string;
   font: string;
-  funTag: string | null;
   stickers: unknown;
   user: {
     bannedAt: Date | null;
@@ -179,7 +178,6 @@ beforeEach(() => {
     accent: 'blue',
     banner: 'stars',
     font: 'serif',
-    funTag: '#otter',
     stickers: [
       { sticker: 'heidi', x: 5, y: 5, rotate: 10, scale: 1, note: 'extra' },
       { sticker: 'heidi', x: 5, y: 5, rotate: 10, scale: 1 },
@@ -238,11 +236,7 @@ describe('getPublicProfile', () => {
         },
         { id: 'flake', pictureUrl: null, credit: null }
       ],
-      tags: {
-        fun: '#otter',
-        earned: ['First ship'],
-        awarded: [{ name: 'Helper', color: 'green' }]
-      },
+      tags: [{ name: 'Helper', color: 'green' }],
       // the unknown "note" key is gone and the unearned passport with it
       stickers: [
         { sticker: 'heidi', x: 5, y: 5, rotate: 10, scale: 1 },
