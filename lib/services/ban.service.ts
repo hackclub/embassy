@@ -83,9 +83,11 @@ export async function banUser(input: {
       where: { userId: targetId, status: "PENDING" },
       select: { id: true, itemId: true, quantity: true },
     });
+    const cancelled: typeof pendingShopOrders = [];
     for (const order of pendingShopOrders) {
-      await transaction.shopOrder.update({
-        where: { id: order.id },
+      // an admin can mark it delivered after the read above
+      const claimed = await transaction.shopOrder.updateMany({
+        where: { id: order.id, status: "PENDING" },
         data: {
           status: "CANCELLED",
           cancelledAt: now,
@@ -93,6 +95,8 @@ export async function banUser(input: {
           fulfillmentNote: "Cancelled: account banned.",
         },
       });
+      if (claimed.count === 0) continue;
+      cancelled.push(order);
       await transaction.shopItem.updateMany({
         where: { id: order.itemId, stock: { gte: 0 } },
         data: { stock: { increment: order.quantity } },
@@ -105,7 +109,7 @@ export async function banUser(input: {
         OR: [
           { createdByUserId: targetId },
           { recipientUserId: targetId },
-          { shopOrderId: { in: pendingShopOrders.map((order) => order.id) } },
+          { shopOrderId: { in: cancelled.map((order) => order.id) } },
         ],
       },
       data: { currentState: "CANCELLED", note: "Cancelled: account banned." },
@@ -138,7 +142,7 @@ export async function banUser(input: {
 
     const result: BanSummary = {
       creditsRevoked,
-      shopOrdersCancelled: pendingShopOrders.length,
+      shopOrdersCancelled: cancelled.length,
       passportOrdersCancelled: passportOrders.count,
       projectsFlagged: flagged.count,
       submissionsToWithdraw: forwarded.map((submission) => submission.id),

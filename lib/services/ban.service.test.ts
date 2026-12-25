@@ -16,7 +16,7 @@ const transaction = {
     findMany: record("shopOrder.findMany", [
       { id: "s1", itemId: "i1", quantity: 2 },
     ]),
-    update: record("shopOrder.update"),
+    updateMany: record("shopOrder.updateMany", { count: 1 }),
   },
   shopItem: { updateMany: record("shopItem.updateMany") },
   passportOrder: { updateMany: record("passportOrder.updateMany", { count: 1 }) },
@@ -104,5 +104,18 @@ describe("banUser", () => {
     await banUser({ actor: adminServiceActor("u1"), targetId: "u2", reason: "fraud" });
     const restock = calls.find((call) => call.startsWith("shopItem.updateMany"));
     expect(restock).toContain('"stock":{"gte":0}');
+  });
+
+
+  it("leaves an order alone that was delivered in the meantime", async () => {
+    calls.length = 0;
+    transaction.shopOrder.updateMany.mockImplementationOnce(async () => ({ count: 0 }));
+    const summary = await banUser({
+      actor: adminServiceActor("u1"),
+      targetId: "u2",
+      reason: "fraud",
+    });
+    expect(summary.shopOrdersCancelled).toBe(0);
+    expect(calls.some((call) => call.startsWith("shopItem.updateMany"))).toBe(false);
   });
 });
