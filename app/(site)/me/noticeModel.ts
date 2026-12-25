@@ -122,7 +122,7 @@ export function collectNotices(project: NoticeProject): Notice[] {
       action: "none",
       creditsSettled: project.creditsAwarded !== null,
       nextStep: project.creditsAwarded
-        ? "Your credits are yours. This does not affect what you were paid. If it has not cleared in a few days, ask us."
+        ? "Your stamps are yours. This does not affect what you were paid. If it has not cleared in a few days, ask us."
         : "We have not paid this out yet. If it has not cleared in a few days, ask us.",
       retry: false,
     });

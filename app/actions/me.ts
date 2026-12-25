@@ -602,14 +602,14 @@ export async function buyShopItemAction(
     const total = result.creditsSpent;
     return result.passport
       ? {
-          ok: `${item.name} ordered. You spent ${total} credits.`,
+          ok: `${item.name} ordered. You spent ${total} stamps.`,
           trackUrl: `/track/${result.passport.recipientToken}`,
         }
-      : { ok: `${item.name} purchased. You spent ${total} credits.` };
+      : { ok: `${item.name} purchased. You spent ${total} stamps.` };
   } catch (err) {
     if (err instanceof ShopError) return { error: err.message };
     if ((err as { code?: string } | null)?.code === "INSUFFICIENT_CREDITS") {
-      return { error: "You don't have enough credits for this." };
+      return { error: "You don't have enough stamps for this." };
     }
     return { error: "Something went wrong. Try again." };
   }

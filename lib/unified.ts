@@ -953,7 +953,7 @@ async function rejectDoubleDip(
   const matchedOn = dip.matchedOn === "demo_url" ? "demo URL" : "code URL";
   const error =
     `Double-dip: this project's ${matchedOn} already appears in an approved ${ysws} ` +
-    `submission, so it cannot also be claimed here. ${requirement} Its credits were reversed and ` +
+    `submission, so it cannot also be claimed here. ${requirement} Its stamps were reversed and ` +
     `it was not pushed to Unified.`;
 
   await prisma.$transaction(

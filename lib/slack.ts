@@ -237,7 +237,7 @@ export function buildRevertDm(input: RevertDmContent): SlackMessage {
         text:
           `*${escapeMrkdwn(title)} sent back for review*\n` +
           "Your project was approved before it reached the full review, so we've sent it back " +
-          "for another pass. Any credits it earned were held until the new decision — no " +
+          "for another pass. Any stamps it earned were held until the new decision — no " +
           "action needed from you.",
       },
     },

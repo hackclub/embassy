@@ -1,6 +1,6 @@
 # Start a project
 
-Embassy cards are earned by building things. Seven hours of tracked work gets you a Passport or an ID, fourteen gets you both. The hours are the easy part once you have an idea you actually want to finish.
+Embassy Passports and IDs are earned by building things. About eight hours of tracked work gets you a Passport, seven an ID, and fifteen gets you both. The hours are the easy part once you have an idea you actually want to finish.
 
 ## Pick something you would build anyway
 

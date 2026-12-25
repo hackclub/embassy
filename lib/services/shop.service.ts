@@ -123,7 +123,7 @@ export async function buyItemInTx(
     const shortfall = total - balance;
     throw new ShopError(
       "insufficient_credits",
-      `You need ${shortfall} more credit${shortfall === 1 ? "" : "s"} to buy ${quantity} × ${item.name}.`,
+      `You need ${shortfall} more stamp${shortfall === 1 ? "" : "s"} to buy ${quantity} × ${item.name}.`,
     );
   }
 

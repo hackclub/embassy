@@ -4,7 +4,7 @@ The last step is the one people rush. A good project submitted badly looks like 
 
 ## What you earn
 
-Seven tracked hours is enough for a Passport or an ID. Fourteen is enough for both. Accepted hours turn into credits you spend in the shop, and the card ships to the address you give when you order it.
+About eight tracked hours is enough for a Passport, seven for an ID. Fifteen is enough for both. Accepted hours turn into stamps you spend in the shop, and the card ships to the address you give when you order it.
 
 ## Submit
 
@@ -42,7 +42,7 @@ A rejection is not a ban. Fix the reason and submit again; the second review is 
 
 ## Ordering
 
-After your project is accepted, credits appear in your account. In the shop:
+After your project is accepted, stamps appear in your account. In the shop:
 
 1. Pick the Passport, the ID, or both.
 2. Confirm your shipping address. This is the address it goes to, so check the postal code and the apartment number.
