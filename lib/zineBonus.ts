@@ -13,3 +13,19 @@ export async function zineBonusFor(
     (await projectHasZine(transaction, projectId))
   );
 }
+
+export const unmarkedZineNote =
+  "The project has a zine, but it was not marked as valid, so the base rate was paid.";
+
+// true when the only thing missing for the zine rate was the reviewer's tick
+export async function zineLeftUnmarked(
+  transaction: Prisma.TransactionClient,
+  ticked: boolean,
+  projectId: string | null,
+): Promise<boolean> {
+  return (
+    !ticked &&
+    (await projectHasZine(transaction, projectId)) &&
+    (await getZineBonusEnabled(transaction))
+  );
+}

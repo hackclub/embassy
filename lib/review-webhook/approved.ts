@@ -15,7 +15,7 @@ import { addCredits } from "@/lib/services/credits.service";
 import { publishShipLinks } from "@/lib/shipLinks";
 import { isAwaitingReview } from "@/lib/submission-status";
 import { reviewMarksValidZine } from "@/lib/validZine";
-import { zineBonusFor } from "@/lib/zineBonus";
+import { unmarkedZineNote, zineBonusFor, zineLeftUnmarked } from "@/lib/zineBonus";
 import {
   SubmissionAccountingError,
   SubmissionHeldError,
@@ -279,6 +279,15 @@ export async function applyApproved(
     },
   });
   await publishShipLinks(tx, submission);
+  const zineUnmarked =
+    credits > 0 &&
+    (await zineLeftUnmarked(tx, reviewMarksValidZine(event.review.fields), submission.projectId));
+  if (zineUnmarked) {
+    log.warn(
+      { ...delivered, submissionId: submission.id },
+      "project has a zine the review did not mark as valid; paid the base rate",
+    );
+  }
   if (credits > 0)
     await addCredits(
       {
@@ -296,8 +305,10 @@ export async function applyApproved(
     description: overCreditCeiling
       ? `${label} approved submission "${submission.title}" with ${round(creditedHours)}h, above the ${MAX_REVIEWABLE_HOURS}h credit ceiling. Marked ACCEPTED and awarded NOTHING, so this needs a human to award it deliberately.`
       : deflated
-        ? `${label} approved submission "${submission.title}" with ${round(approvedHours)}h of ${round(recordedHours)}h tracked${unexplainedDeflation ? " and no stated reason" : ""}`
-        : `${label} approved submission "${submission.title}"`,
+        ? `${label} approved submission "${submission.title}" with ${round(approvedHours)}h of ${round(recordedHours)}h tracked${unexplainedDeflation ? " and no stated reason" : ""}${zineUnmarked ? `. ${unmarkedZineNote}` : ""}`
+        : `${label} approved submission "${submission.title}"${
+            zineUnmarked ? `. ${unmarkedZineNote}` : ""
+          }`,
     afterValue: {
       ...delivered,
       creditsAwarded: credits,

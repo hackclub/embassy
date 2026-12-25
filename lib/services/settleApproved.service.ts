@@ -10,7 +10,8 @@ import { isAwaitingReview } from "@/lib/submission-status";
 import { addCredits } from "@/lib/services/credits.service";
 import { auditLog } from "@/lib/audit";
 import { creditsForHours } from "@/lib/helpers";
-import { zineBonusFor } from "@/lib/zineBonus";
+import { unmarkedZineNote, zineBonusFor, zineLeftUnmarked } from "@/lib/zineBonus";
+import logger from "@/lib/logger";
 import {
   HoursHeldError,
   lockSubmissionUser,
@@ -284,7 +285,9 @@ export async function settleApproved(
           tx,
         );
       }
-      return { id: submission.id, title: submission.title, credits, aboveReview };
+      const zineUnmarked =
+        credits > 0 && (await zineLeftUnmarked(tx, validZine, submission.projectId));
+      return { id: submission.id, title: submission.title, credits, aboveReview, zineUnmarked };
     },
     { isolationLevel: "ReadCommitted" },
   );
@@ -296,7 +299,13 @@ export async function settleApproved(
     );
   }
 
-  const { aboveReview, ...paid } = settled;
+  const { aboveReview, zineUnmarked, ...paid } = settled;
+  if (zineUnmarked) {
+    logger.warn(
+      { submissionId: settled.id },
+      "project has a zine that was not marked as valid; paid the base rate",
+    );
+  }
   try {
     await auditLog({
       entityType: "Submission",
@@ -312,9 +321,10 @@ export async function settleApproved(
         ...(aboveReview === null ? {} : { aboveReviewedHours: aboveReview }),
       },
       description:
-        confirmedHours === undefined
+        (confirmedHours === undefined
           ? `${label} approved submission "${settled.title}"`
-          : `Paid held submission "${settled.title}" with ${confirmedHours}h confirmed by an admin${aboveReview === null ? "" : `, above the ${aboveReview}h the review approved`}`,
+          : `Paid held submission "${settled.title}" with ${confirmedHours}h confirmed by an admin${aboveReview === null ? "" : `, above the ${aboveReview}h the review approved`}`) +
+        (zineUnmarked ? `. ${unmarkedZineNote}` : ""),
     });
   } catch (error) {
     console.warn(

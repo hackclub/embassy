@@ -32,6 +32,7 @@ import { approvedShipsOf, countedFrom, startDatesJson } from "./reshipWindow";
 import { reviewedLinks } from "./shipLinks";
 import { entriesOfShip, shipsForJournal, unclearJournalMessage } from "./journalWindow";
 import { SubmissionHeldError } from "./submission-accounting";
+import { memberZineUrl } from "./zine";
 
 const ARI_JOURNAL_QUERY_WINDOW = 400;
 
@@ -128,6 +129,9 @@ const ariSubmissionInclude = {
       flaggedAt: true,
       flaggedReason: true,
       _count: { select: { members: true } },
+      zineUrl: true,
+      userId: true,
+      members: { select: { userId: true } },
       journalEntries: {
         orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
         take: ARI_JOURNAL_QUERY_WINDOW,
@@ -337,6 +341,7 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
     submission.hackatimeWaived && submission.measuredJournalSeconds == null,
   );
   const countedFromDates = await reshipStartDates(submission);
+  const zineUrl = memberZineUrl(project);
   const payload = {
     external_id: submission.id,
     title: submission.title,
@@ -380,6 +385,7 @@ async function buildAriPayload(submission: AriSubmission, update: boolean) {
       ...(project.aiDeclaration
         ? { ai_declaration: project.aiDeclaration.slice(0, 500) }
         : {}),
+      ...(zineUrl ? { zine_url: zineUrl } : {}),
       ...(journalNote ? { journals_note: journalNote } : {}),
       ...(reshipNote ? { reship_note: reshipNote.slice(0, 500) } : {}),
       ...(countedFromDates ? { hackatime_counted_from: countedFromDates } : {}),
