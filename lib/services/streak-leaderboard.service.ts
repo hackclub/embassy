@@ -379,19 +379,11 @@ async function publicHandles(
       userId: { in: userIds },
       isPublic: true,
       hiddenByStaffAt: null,
+      user: { is: { bannedAt: null } },
     },
     select: { userId: true, username: true },
   });
   return new Map(rows.map((row) => [row.userId, row.username]));
-}
-
-export async function getMakerName(userId: string): Promise<string> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { slackId: true },
-  });
-  const names = await resolveSlackNames([user?.slackId ?? null]);
-  return names.get(user?.slackId ?? "") || "Anonymous";
 }
 
 // a viewer who is not on the board still gets their own days
