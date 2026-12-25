@@ -72,6 +72,7 @@ export default function JournalPanel({
         >
           <div className="project-sheet">
             <JournalEntryForm
+              key={editing?.id ?? "new"}
               projectId={projectId}
               entry={editing}
               onDone={() => {
