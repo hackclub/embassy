@@ -62,6 +62,7 @@ function age(milliseconds: number) {
 }
 
 const twoHours = 2 * 60 * 60 * 1000;
+const refreshed = () => Bun.sleep(5);
 
 beforeEach(() => {
   kept.clear();
@@ -80,10 +81,12 @@ describe("the kept avatar", () => {
     expect(fetches).toBe(1);
   });
 
-  test("a stale copy is fetched again", async () => {
+  test("a stale copy is served at once and fetched again behind it", async () => {
     await ask();
     age(twoHours);
     upstream = picture("new");
+    expect(await (await ask()).text()).toBe("old");
+    await refreshed();
     expect(await (await ask()).text()).toBe("new");
     expect(fetches).toBe(2);
   });
@@ -94,6 +97,8 @@ describe("the kept avatar", () => {
     delete entry.at;
     kept.set(key, JSON.stringify(entry));
     upstream = picture("new");
+    await ask();
+    await refreshed();
     expect(await (await ask()).text()).toBe("new");
   });
 
@@ -113,9 +118,11 @@ describe("the kept avatar", () => {
       const response = await ask();
       expect(response.status).toBe(200);
       expect(await response.text()).toBe("old");
+      await refreshed();
     }
     expect(fetches).toBe(4);
     await ask();
+    await refreshed();
     expect(fetches).toBe(4);
   });
 
