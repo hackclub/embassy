@@ -61,7 +61,7 @@ export default function CollaboratorsPanel({
     form.set("projectId", projectId);
     const result = await leaveProjectAction(form);
     if (result.error) setError(result.error);
-    else router.refresh();
+    else router.replace("/me/projects");
   }
 
   async function copyLink() {
