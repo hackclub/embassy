@@ -10,6 +10,8 @@ import { hardwareJournalSeconds } from "@/lib/journal-lapse";
 import { paidShipsBeforeRemake } from "@/lib/remadeProject";
 import { loadProjectCards } from "../../loadProjectCards";
 import { decideProjectAccess } from "./projectAccess";
+import EarlierNotes from "./EarlierNotes";
+import { loadEarlierNotes } from "./loadEarlierNotes";
 import PilotCompanion from "../../home/PilotCompanion";
 import MeNav from "../../MeNav";
 import ProjectDetail from "../../ProjectDetail";
@@ -76,7 +78,12 @@ export default async function ProjectPage({
   const latestSubmission = await prisma.submission.findFirst({
     where: { projectId: project.id },
     orderBy: { createdAt: "desc" },
-    select: { ariPhase: true },
+    select: { id: true, ariPhase: true },
+  });
+
+  const earlierNotes = await loadEarlierNotes(user.id, project.id, {
+    submissionId: latestSubmission?.id ?? null,
+    note: project.reviewReason,
   });
 
   const hcaRow = readOnly
@@ -121,6 +128,7 @@ export default async function ProjectPage({
             shipHistory?.permanentlyRejectedReason ?? null
           }
           ariPhase={latestSubmission?.ariPhase ?? null}
+          earlierNotes={<EarlierNotes notes={earlierNotes} />}
         />
       </ToastProvider>
       {!readOnly && (

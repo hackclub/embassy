@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -38,6 +38,7 @@ export default function ProjectDetail({
   permanentlyRejectedReason = null,
   ariPhase = null,
   readOnly = false,
+  earlierNotes,
 }: {
   project: ProjectCardData;
   submissionsOpen: boolean;
@@ -50,6 +51,7 @@ export default function ProjectDetail({
   permanentlyRejectedReason?: string | null;
   ariPhase?: string | null;
   readOnly?: boolean;
+  earlierNotes?: ReactNode;
 }) {
   const router = useRouter();
   const ship = useShipProject(project.id);
@@ -117,7 +119,7 @@ export default function ProjectDetail({
           {project.title}
         </h1>
         {canShip && (
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-3 sm:justify-end">
             {embassyJournalSeconds !== null && (
               <p className="flex flex-col gap-1 text-xs text-govuk-text-muted">
                 time from your journal
@@ -152,7 +154,7 @@ export default function ProjectDetail({
               data-guide="ship"
               onClick={shipIt}
               disabled={ship.pending || (shipsAgain && !ship.progressAttested)}
-              className="rounded-xl bg-govuk-black px-5 py-3 font-polysans text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue disabled:opacity-50 dark:bg-[#ecebe8] dark:text-[#0b0c0c]"
+              className="rounded-xl bg-strong px-5 py-3 font-polysans text-sm font-medium text-on-strong shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-opacity hover:opacity-85 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-govuk-blue disabled:opacity-50"
             >
               {ship.pending
                 ? "Shipping…"
@@ -160,6 +162,9 @@ export default function ProjectDetail({
                   ? "Ship again"
                   : "Ship it"}
             </button>
+            <p className="basis-full text-xs text-govuk-text-muted sm:text-right">
+              Shipped projects show in Explore.
+            </p>
           </div>
         )}
       </div>
@@ -195,6 +200,7 @@ export default function ProjectDetail({
                 {project.reviewReason}
               </p>
             )}
+            {earlierNotes}
             {locked ? (
               <div className="space-y-3">
                 <p className="text-sm text-govuk-text-muted">
