@@ -101,6 +101,7 @@ const client = {
 	shopItem: model("shopItem"),
 	shopGift: model("shopGift"),
 	shopOrder: model("shopOrder"),
+	passportOrder: { updateMany: async () => ({ count: 0 }) },
 	creditTransaction: model("creditTransaction")
 };
 

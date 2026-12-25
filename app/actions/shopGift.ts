@@ -8,6 +8,7 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { rateLimitIdentifier, RATE_LIMITS } from "@/lib/rate-limit";
 import { ShopError } from "@/lib/services/shop.service";
 import { buyGift, cancelGift, redeemGift } from "@/lib/services/shopGift.service";
+import { readExpectedPrice } from "@/lib/shop-pricing";
 import { formText } from "@/lib/strip-nul";
 import { normalizeVisitorId, visitCookie } from "@/lib/visits";
 
@@ -60,11 +61,14 @@ export async function buyGiftAction(
 			itemId,
 			quantity: Number(quantity),
 			region: formText(formData.get("region")) ?? "",
-			message: formText(formData.get("message"))
+			message: formText(formData.get("message")),
+			expectedPrice: readExpectedPrice(formData)
 		});
 		refreshGiftPages();
 		return { gift };
 	} catch (error) {
+		// reloads the price the form shows
+		if (error instanceof ShopError && error.code === "price_changed") refreshGiftPages();
 		return { error: failureMessage(error) };
 	}
 }

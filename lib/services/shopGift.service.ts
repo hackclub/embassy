@@ -18,6 +18,7 @@ import { spendCredits } from "./credits.service";
 import {
 	assertInStock,
 	assertNotLocked,
+	assertPriceNotRaised,
 	assertWithinLimit,
 	lockUserPurchases,
 	reserveStock,
@@ -76,6 +77,7 @@ export async function buyGift(input: {
 	quantity: number;
 	region: string;
 	message?: string | null;
+	expectedPrice?: number;
 }): Promise<{ code: string; quantity: number }> {
 	const { senderId, itemId, quantity, region } = input;
 	if (!Number.isInteger(quantity) || quantity <= 0) {
@@ -115,6 +117,7 @@ export async function buyGift(input: {
 				`That item isn't available in ${shopRegionLabels[region]}.`
 			);
 		}
+		assertPriceNotRaised(item.name, resolution.price, input.expectedPrice);
 		assertInStock(item, quantity);
 		if (item.maxPerUser >= 0 && quantity > item.maxPerUser) {
 			throw new ShopError(

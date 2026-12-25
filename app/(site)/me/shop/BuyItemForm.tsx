@@ -132,6 +132,7 @@ export default function BuyItemForm({
     >
       <input type="hidden" name="itemId" value={item.id} />
       <input type="hidden" name="quantity" value={quantity} />
+      {price !== null && <input type="hidden" name="expectedPrice" value={price} />}
 
       <div className="min-w-0 lg:col-span-2">{picture}</div>
 

@@ -42,7 +42,11 @@ import {
   ShopError,
 } from "@/lib/services/shop.service";
 import { loadMakerRegion } from "@/lib/services/shop-pricing.service";
-import { purchaseRefusal, resolveItemPrice } from "@/lib/shop-pricing";
+import {
+  purchaseRefusal,
+  readExpectedPrice,
+  resolveItemPrice,
+} from "@/lib/shop-pricing";
 import { normalizeVisitorId, visitCookie } from "@/lib/visits";
 import { itemNeedsShipping } from "@/lib/phone-number";
 import { hasAcceptedShopTerms } from "@/lib/shop-terms";
@@ -591,6 +595,7 @@ export async function buyShopItemAction(
           ? `Bought ${quantity} × ${item.name}. Note: ${note}`
           : `Bought ${quantity} × ${item.name}`,
         shopVisitorId,
+        readExpectedPrice(formData),
       );
 
       if (passport) {
@@ -618,6 +623,8 @@ export async function buyShopItemAction(
         }
       : { ok: `${item.name} purchased. You spent ${total} stamps.` };
   } catch (err) {
+    // reloads the price the form shows
+    if (err instanceof ShopError && err.code === "price_changed") revalidatePath("/me/shop");
     if (err instanceof ShopError) return { error: err.message };
     if ((err as { code?: string } | null)?.code === "INSUFFICIENT_CREDITS") {
       return { error: "You don't have enough stamps for this." };

@@ -34,3 +34,8 @@ export function purchaseRefusal(
 	}
 	return null;
 }
+
+export function readExpectedPrice(formData: FormData): number | undefined {
+  const raw = formData.get("expectedPrice");
+  return typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : undefined;
+}

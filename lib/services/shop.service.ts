@@ -7,8 +7,6 @@ import { isItemLocked } from "./goalLock";
 import { spendCredits } from "./credits.service";
 import type { CreditActor } from "./credits.service";
 
-const PASSPORT_CATEGORY = "passport";
-
 export class ShopError extends Error {
   code: string;
   constructor(code: string, message: string) {
@@ -34,6 +32,15 @@ type StockedItem = { id: string; name: string; stock: number | null };
 export function assertInStock(item: StockedItem, quantity: number): void {
   if (item.stock !== null && item.stock >= 0 && item.stock < quantity) {
     throw new ShopError("out_of_stock", `Only ${item.stock} of "${item.name}" left in stock.`);
+  }
+}
+
+export function assertPriceNotRaised(name: string, price: number, expectedPrice?: number): void {
+  if (expectedPrice !== undefined && price > expectedPrice) {
+    throw new ShopError(
+      "price_changed",
+      `The price of "${name}" went up to ${price} stamps. Check it, then buy again.`,
+    );
   }
 }
 
@@ -84,6 +91,7 @@ export async function buyItemInTx(
   quantity = 1,
   description?: string,
   visitorId?: string | null,
+  expectedPrice?: number,
 ): Promise<BuyItemResult> {
   if (!Number.isInteger(quantity) || quantity <= 0) {
     throw new ShopError(
@@ -111,6 +119,7 @@ export async function buyItemInTx(
     throw new ShopError("unavailable", "That item isn't available right now.");
   }
 
+  assertPriceNotRaised(item.name, resolution.price, expectedPrice);
   const total = resolution.price * quantity;
 
   assertInStock(item, quantity);
@@ -266,18 +275,17 @@ export async function refundOrder(
       });
     }
 
-    if (order.item.category === PASSPORT_CATEGORY) {
-      await tx.passportOrder.updateMany({
-        where: {
-          shopOrderId: order.id,
-          currentState: { notIn: ["DELIVERED", "CANCELLED", "ERROR"] },
-        },
-        data: {
-          currentState: "CANCELLED",
-          note: "Cancelled and refunded from the Embassy shop.",
-        },
-      });
-    }
+    // matched by the order alone: the item's category may have been edited since the sale
+    await tx.passportOrder.updateMany({
+      where: {
+        shopOrderId: order.id,
+        currentState: { notIn: ["DELIVERED", "CANCELLED", "ERROR"] },
+      },
+      data: {
+        currentState: "CANCELLED",
+        note: "Cancelled and refunded from the Embassy shop.",
+      },
+    });
 
     return { creditsRefunded: order.creditsSpent };
   });
