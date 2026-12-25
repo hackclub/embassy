@@ -94,7 +94,7 @@ export async function banUser(input: {
         },
       });
       await transaction.shopItem.updateMany({
-        where: { id: order.itemId, stock: { not: null } },
+        where: { id: order.itemId, stock: { gte: 0 } },
         data: { stock: { increment: order.quantity } },
       });
     }

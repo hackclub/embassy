@@ -98,4 +98,11 @@ describe("banUser", () => {
     expect(calls.some((call) => call.startsWith("session.deleteMany"))).toBe(true);
     expect(calls.some((call) => call.startsWith("audit"))).toBe(true);
   });
+
+  it("returns stock only to items that count it, since -1 means unlimited", async () => {
+    calls.length = 0;
+    await banUser({ actor: adminServiceActor("u1"), targetId: "u2", reason: "fraud" });
+    const restock = calls.find((call) => call.startsWith("shopItem.updateMany"));
+    expect(restock).toContain('"stock":{"gte":0}');
+  });
 });
