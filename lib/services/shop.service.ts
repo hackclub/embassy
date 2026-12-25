@@ -92,6 +92,7 @@ export async function buyItemInTx(
   description?: string,
   visitorId?: string | null,
   expectedPrice?: number,
+  onceKey?: string | null,
 ): Promise<BuyItemResult> {
   if (!Number.isInteger(quantity) || quantity <= 0) {
     throw new ShopError(
@@ -147,6 +148,7 @@ export async function buyItemInTx(
       status: "PENDING",
       note: description ?? null,
       visitorId: visitorId ?? null,
+      onceKey: onceKey ?? null,
       region: makerRegion,
       unitCostCents: resolveInternalCost(item, item.regionPrices, makerRegion),
     },

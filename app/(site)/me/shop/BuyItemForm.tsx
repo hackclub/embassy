@@ -16,6 +16,7 @@ import type { MakerAddress } from "./HcaAddress";
 import QuantityPicker from "./QuantityPicker";
 import type { ShopItem } from "./ShopItemCard";
 import { stamps } from "./stamps";
+import { useOnceKey } from "./useOnceKey";
 
 function OrderResult({ state }: { state: ShopFormState }) {
   if (!state?.error && !state?.ok) return null;
@@ -79,6 +80,9 @@ export default function BuyItemForm({
   const [region, setRegion] = useState<string>(makerRegion ?? "");
   const [dismissedCode, setDismissedCode] = useState<string | null>(null);
 
+  // the whole objects, so two identical answers both count
+  const stampOnceKey = useOnceKey(state?.ok ? state : null, giftState.gift ?? null);
+
   const gifting = asGift && giftOptions !== null;
   const newGift = giftState.gift?.code === dismissedCode ? undefined : giftState.gift;
   const busy = pending || giftPending;
@@ -128,9 +132,11 @@ export default function BuyItemForm({
   return (
     <form
       action={gifting ? giftAction : action}
+      onSubmit={stampOnceKey}
       className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:grid-rows-[auto_1fr]"
     >
       <input type="hidden" name="itemId" value={item.id} />
+      <input type="hidden" name="onceKey" defaultValue="" />
       <input type="hidden" name="quantity" value={quantity} />
       {price !== null && <input type="hidden" name="expectedPrice" value={price} />}
 
