@@ -86,7 +86,7 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
   let response = NextResponse.next({ request: { headers: requestHeaders } });
 
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
   const blockedByMaintenance =
     isMaintenanceOn() &&
@@ -106,7 +106,7 @@ export async function proxy(request: NextRequest) {
     const session = await auth();
     if (!session?.user) {
       const signInUrl = new URL("/auth/signin", request.url);
-      signInUrl.searchParams.set("callbackUrl", pathname);
+      signInUrl.searchParams.set("callbackUrl", pathname + search);
       response = NextResponse.redirect(signInUrl);
     } else if (
       !session.user.discoverySource &&
@@ -114,7 +114,7 @@ export async function proxy(request: NextRequest) {
       !pathname.startsWith("/api/")
     ) {
       const welcomeUrl = new URL("/welcome", request.url);
-      welcomeUrl.searchParams.set("next", pathname);
+      welcomeUrl.searchParams.set("next", pathname + search);
       response = NextResponse.redirect(welcomeUrl);
     }
   }
