@@ -1,13 +1,24 @@
 import Link from "next/link";
 import { slickFocusClass } from "../cardFinish";
+import type { ExploreSort } from "./exploreData";
 
-export default function ExploreFilter({ following }: { following: boolean }) {
-  const options = [
-    { label: "everyone", href: "/me/explore", active: !following },
-    { label: "following", href: "/me/explore?filter=following", active: following },
-  ];
+function exploreHref(following: boolean, sort: ExploreSort) {
+  const params = new URLSearchParams();
+  if (following) params.set("filter", "following");
+  if (sort === "top") params.set("sort", sort);
+  const query = params.toString();
+  return query ? `/me/explore?${query}` : "/me/explore";
+}
+
+function Tabs({
+  label,
+  options,
+}: {
+  label: string;
+  options: { label: string; href: string; active: boolean }[];
+}) {
   return (
-    <nav aria-label="Filter projects" className="mb-4 flex gap-4 text-sm">
+    <nav aria-label={label} className="flex gap-4">
       {options.map((option) => (
         <Link
           key={option.href}
@@ -20,5 +31,32 @@ export default function ExploreFilter({ following }: { following: boolean }) {
         </Link>
       ))}
     </nav>
+  );
+}
+
+export default function ExploreFilter({
+  following,
+  sort,
+}: {
+  following: boolean;
+  sort: ExploreSort;
+}) {
+  return (
+    <div className="mb-4 flex flex-wrap justify-between gap-x-8 gap-y-2 text-sm">
+      <Tabs
+        label="Filter projects"
+        options={[
+          { label: "everyone", href: exploreHref(false, sort), active: !following },
+          { label: "following", href: exploreHref(true, sort), active: following },
+        ]}
+      />
+      <Tabs
+        label="Sort projects"
+        options={[
+          { label: "newest", href: exploreHref(following, "newest"), active: sort === "newest" },
+          { label: "most upvoted", href: exploreHref(following, "top"), active: sort === "top" },
+        ]}
+      />
+    </div>
   );
 }

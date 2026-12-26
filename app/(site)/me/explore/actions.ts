@@ -1,13 +1,23 @@
 "use server";
 
 import { getCurrentUserWithRole } from "@/lib/org";
-import { listExploreProjects, listFollowingProjects, type ExplorePage } from "./exploreData";
+import { parseExploreSort, type ExploreSort } from "./exploreData";
+import { castProjectVote, loadViewerPage, type ViewerPage, type VoteResult } from "./votes";
 
 export async function loadMoreExploreProjects(
   cursor: string,
   following = false,
-): Promise<ExplorePage> {
+  sort: ExploreSort = "newest",
+): Promise<ViewerPage> {
   const user = await getCurrentUserWithRole();
-  if (!user) return { projects: [], nextCursor: null };
-  return following ? listFollowingProjects(user.id, cursor) : listExploreProjects(cursor);
+  if (!user || typeof cursor !== "string") return { projects: [], nextCursor: null };
+  return loadViewerPage(user.id, {
+    following: following === true,
+    sort: parseExploreSort(sort),
+    cursor,
+  });
+}
+
+export async function setProjectVote(projectId: string, voted: boolean): Promise<VoteResult> {
+  return castProjectVote(projectId, voted);
 }

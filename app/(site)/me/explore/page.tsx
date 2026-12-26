@@ -4,7 +4,8 @@ import MeHeader from "../MeHeader";
 import Eyebrow from "../Eyebrow";
 import ExploreFeed from "./ExploreFeed";
 import ExploreFilter from "./ExploreFilter";
-import { listExploreProjects, listFollowingProjects } from "./exploreData";
+import { parseExploreSort } from "./exploreData";
+import { loadViewerPage } from "./votes";
 import ZineMarquee from "./ZineMarquee";
 import { listExploreZines } from "./zineData";
 import MakerSuggestions from "./MakerSuggestions";
@@ -13,14 +14,16 @@ import { suggestedMakers } from "@/lib/profile/suggestedMakers";
 export default async function ExplorePage({
   searchParams,
 }: {
-  searchParams: Promise<{ filter?: string | string[] }>;
+  searchParams: Promise<{ filter?: string | string[]; sort?: string | string[] }>;
 }) {
   const user = await getCurrentUserWithRole();
   if (!user) return null;
 
-  const following = (await searchParams).filter === "following";
+  const params = await searchParams;
+  const following = params.filter === "following";
+  const sort = parseExploreSort(params.sort);
   const [firstPage, zines, suggested] = await Promise.all([
-    following ? listFollowingProjects(user.id) : listExploreProjects(),
+    loadViewerPage(user.id, { following, sort, cursor: null }),
     listExploreZines(),
     following ? suggestedMakers(user.id) : [],
   ]);
@@ -34,7 +37,7 @@ export default async function ExplorePage({
 
       <ZineMarquee zines={zines} />
 
-      <ExploreFilter following={following} />
+      <ExploreFilter following={following} sort={sort} />
 
       {/* one row once there is a feed to look at */}
       {following && <MakerSuggestions makers={empty ? suggested : suggested.slice(0, 3)} />}
@@ -46,9 +49,10 @@ export default async function ExplorePage({
       {!empty ? (
         // the feed keeps its own list, so a new follow has to start it again
         <ExploreFeed
-          key={following ? firstPage.projects.map((project) => project.id).join() : "all"}
+          key={`${sort}.${following ? firstPage.projects.map((project) => project.id).join() : "all"}`}
           initialPage={firstPage}
           following={following}
+          sort={sort}
         />
       ) : (
         suggested.length === 0 && (

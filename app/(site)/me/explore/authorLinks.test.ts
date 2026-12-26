@@ -27,6 +27,7 @@ mock.module('@/lib/prisma', () => ({
 				row('quiet', 'secretPrivate')
 			]
 		},
+		submission: { findMany: async () => [] },
 		profileHiddenProject: {
 			findMany: async () => [
 				{ userId: 'secretOwner', projectId: 'tucked' },

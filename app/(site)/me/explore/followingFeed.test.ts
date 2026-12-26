@@ -51,6 +51,6 @@ describe("following filter", () => {
     await listFollowingProjects("visitor");
     await listFollowingProjects("visitor");
     expect(queries).toHaveLength(2);
-    expect(cached).toEqual(["explore-projects-owned"]);
+    expect(cached).toEqual(["explore-projects-sorted"]);
   });
 });

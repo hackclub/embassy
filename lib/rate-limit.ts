@@ -252,4 +252,5 @@ export const RATE_LIMITS = {
   profileComment: { windowMs: 10 * 60 * 1000, maxRequests: 5, keyPrefix: "profile-comment" },
   profileReport: { windowMs: 10 * 60 * 1000, maxRequests: 10, keyPrefix: "profile-report" },
   mcpToken: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "mcp-token" },
+  projectVote: { windowMs: 10 * 60 * 1000, maxRequests: 60, keyPrefix: "project-vote" },
 } as const;

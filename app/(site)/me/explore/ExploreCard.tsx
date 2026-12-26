@@ -2,9 +2,10 @@ import MakerLink from "../MakerLink";
 import { formatTrackedHours } from "../ProjectCard";
 import ProjectTile from "../ProjectTile";
 import { tagPlainClass } from "../cardFinish";
-import type { ExploreProject } from "./exploreData";
+import VoteButton from "./VoteButton";
+import type { ViewerProject } from "./votes";
 
-export default function ExploreCard({ project }: { project: ExploreProject }) {
+export default function ExploreCard({ project }: { project: ViewerProject }) {
   return (
     <ProjectTile
       title={project.title}
@@ -26,11 +27,20 @@ export default function ExploreCard({ project }: { project: ExploreProject }) {
           <MakerLink handle={project.authorHandle} className="relative z-10 min-w-0 truncate">
             by @{project.author}
           </MakerLink>
-          <span className="shrink-0 tabular-nums">
-            <span aria-hidden="true">⇧ </span>
-            {project.votes}
-            <span className="sr-only">{project.votes === 1 ? " upvote" : " upvotes"}</span>
-          </span>
+          {project.canVote ? (
+            <VoteButton
+              projectId={project.id}
+              title={project.title}
+              initialVoted={project.voted}
+              initialVotes={project.votes}
+            />
+          ) : (
+            <span className="shrink-0 tabular-nums">
+              <span aria-hidden="true">⇧ </span>
+              {project.votes}
+              <span className="sr-only">{project.votes === 1 ? " upvote" : " upvotes"}</span>
+            </span>
+          )}
         </>
       }
     />

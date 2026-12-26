@@ -733,6 +733,7 @@ model Vote {
   id           String @id @default(cuid())
   submissionId String
   userId       String
+  projectId    String?
 
   submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -740,6 +741,7 @@ model Vote {
   createdAt DateTime @default(now())
 
   @@unique([submissionId, userId])
+  @@unique([projectId, userId])
   @@index([userId])
 }
 
