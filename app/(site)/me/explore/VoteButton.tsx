@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { tagPlainClass, tagSolidClass } from "../cardFinish";
+import { tagPlainClass } from "../cardFinish";
 import { setProjectVote } from "./actions";
+import VoteArrow from "./VoteArrow";
 
 export default function VoteButton({
   projectId,
@@ -50,13 +51,15 @@ export default function VoteButton({
         onClick={toggle}
         aria-pressed={state.voted}
         aria-label={`upvote ${title}, ${state.votes} ${state.votes === 1 ? "upvote" : "upvotes"}`}
-        className="group/vote -mx-3 -my-3 cursor-pointer px-3 py-3 tabular-nums focus-visible:outline-none"
+        className="group/vote -mx-3 -my-4 flex cursor-pointer px-3 py-3 tabular-nums focus-visible:outline-none"
       >
         {/* the ring sits on what can be seen, not on the larger tap area */}
         <span
-          className={`-mx-1.5 rounded px-1.5 py-0.5 group-focus-visible/vote:outline-2 group-focus-visible/vote:outline-govuk-blue group-focus-visible/vote:outline-solid group-focus-visible/vote:outline-offset-2 ${state.voted ? `font-bold ${tagSolidClass}` : ""}`}
+          className={`flex items-center gap-1.5 rounded-md border px-2 py-0.5 transition-colors group-focus-visible/vote:outline-2 group-focus-visible/vote:outline-govuk-blue group-focus-visible/vote:outline-solid group-focus-visible/vote:outline-offset-2 ${state.voted ? "border-current bg-govuk-green-dark/10 text-govuk-green-dark" : "border-black/15 group-hover/vote:border-black/40 dark:border-white/15 dark:group-hover/vote:border-white/40"}`}
         >
-          <span aria-hidden="true">⇧ </span>
+          <span className="transition-transform duration-150 group-hover/vote:-translate-y-0.5 group-active/vote:translate-y-0 motion-reduce:transform-none">
+            <VoteArrow />
+          </span>
           {state.votes}
         </span>
       </button>

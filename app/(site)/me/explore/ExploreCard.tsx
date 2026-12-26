@@ -2,6 +2,7 @@ import MakerLink from "../MakerLink";
 import { formatTrackedHours } from "../ProjectCard";
 import ProjectTile from "../ProjectTile";
 import { tagPlainClass } from "../cardFinish";
+import VoteArrow from "./VoteArrow";
 import VoteButton from "./VoteButton";
 import type { ViewerProject } from "./votes";
 
@@ -36,8 +37,8 @@ export default function ExploreCard({ project }: { project: ViewerProject }) {
               initialVotes={project.votes}
             />
           ) : (
-            <span className="shrink-0 tabular-nums">
-              <span aria-hidden="true">⇧ </span>
+            <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+              <VoteArrow />
               {project.votes}
               <span className="sr-only">{project.votes === 1 ? " upvote" : " upvotes"}</span>
             </span>
