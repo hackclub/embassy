@@ -58,7 +58,7 @@ export default function VoteButton({
           className={`flex items-center gap-1.5 rounded-md border px-2 py-0.5 transition-colors group-focus-visible/vote:outline-2 group-focus-visible/vote:outline-govuk-blue group-focus-visible/vote:outline-solid group-focus-visible/vote:outline-offset-2 ${state.voted ? "border-current bg-govuk-green-dark/10 text-govuk-green-dark" : "border-black/15 group-hover/vote:border-black/40 dark:border-white/15 dark:group-hover/vote:border-white/40"}`}
         >
           <span className="transition-transform duration-150 group-hover/vote:-translate-y-0.5 group-active/vote:translate-y-0 motion-reduce:transform-none">
-            <VoteArrow />
+            <VoteArrow voted={state.voted} />
           </span>
           {state.votes}
         </span>
