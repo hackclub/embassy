@@ -1,9 +1,10 @@
-# Slack AI analyst
+# Embassy Diplomat Slack bot
 
-A workspace-wide Slack assistant. Everyone can chat with it; only Embassy
-superadmins can use its tools to look up channels, people, message stats and
-submission queues. It runs on the Hack Club AI chat completions API and reads
-Slack through the bot token, so data answers come from real tool results.
+A workspace-wide Slack assistant for Embassy. It answers questions about Embassy
+from a reviewed facts file, shows makers their own account in a DM, and refuses
+everything else. Superadmins also get tools for channels, people, message stats
+and submission queues. It runs on the Hack Club AI chat completions API with
+tool calling.
 
 ## Configuration
 
@@ -13,7 +14,7 @@ Set these in the deployment environment:
 | ---------------------------- | --------------------------------------------------------------------- |
 | `FEATURE_SLACK_AI`           | `true` turns the bot on.                                              |
 | `HACKCLUB_AI_API_KEY`        | API key from <https://ai.hackclub.com/dashboard>.                     |
-| `HACKCLUB_AI_MODEL`          | Model id, defaults to `z-ai/glm-4.7-flash`.                           |
+| `HACKCLUB_AI_MODEL`          | Model id, defaults to `anthropic/claude-sonnet-5.6`. Needs tools.     |
 | `SLACK_BOT_TOKEN`            | Bot token used for reads and replies.                                 |
 | `SLACK_SIGNING_SECRET`       | Verifies incoming Slack events.                                       |
 
@@ -35,15 +36,43 @@ returns `not_in_channel` otherwise, which the assistant reports back.
 
 ## What it can answer
 
-Everyone can ask general questions. Superadmins can also look up:
+- Embassy and basic Hack Club questions, from `lib/slackBot/knowledge.ts`. When a
+  rule or number changes on the site, check that file.
+- Off-topic requests get one short refusal. Unknown things are answered with
+  "I don't know" and a pointer to a human.
+- A message that sounds like danger or distress gets a fixed kind reply without
+  calling the model (`lib/slackBot/safety.ts`).
+- In a DM only: the sender's own stamps, streak, projects with review status and
+  orders.
+
+The scope and honesty rules are model instructions (`lib/slackBot/prompt.ts`), so
+check them against a real model after changing the prompt or the model.
+
+Superadmins can also look up:
 
 - Which channels the bot can see and whether it is a member.
 - Message count, active users and top posters for one channel over 1-30 days.
 - Recent messages in a channel.
 - Channel members and individual profiles.
 
-Each question allows at most four tool calls. Stats are computed from up to 200
+Each question allows at most four tool calls. Messages keep their line breaks and
+are cut at 12,000 characters; a threaded question carries the last 20 turns. Stats are computed from up to 200
 recent messages in the requested window, so very busy channels are approximate.
+
+## Own data
+
+The person is the sender of the signed Slack event, matched on `User.slackId`.
+The `my_*` tools take no arguments, and any the model sends are ignored. They are
+offered only for a `message.im` event and check that again when run. In a channel
+or thread the bot says it only shows this in DMs. They are read only and never
+select names, emails or reviewer notes. A banned or unlinked account gets
+nothing.
+
+## Replies
+
+Model text is sanitised before posting: broadcast and user group mentions are
+removed, only the sender can be mentioned, and links outside `hackclub.com` are
+shown with their real address.
 
 ## Access control
 
@@ -53,6 +82,7 @@ ignored and can be removed from existing deployments.
 Before every tool execution, the server looks up the signed Slack event's sender
 by `User.slackId` and requires their current database role to be `SUPERADMIN`.
 This check covers both Slack and Embassy tools, including injected tool runners.
+The lookup tools are also only offered to superadmins.
 Missing accounts, other roles (including `ADMIN`), and database lookup failures
 cannot execute tools. Model instructions and tool arguments cannot grant access.
 Superadmins must have their Slack account linked to their Embassy account.

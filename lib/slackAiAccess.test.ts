@@ -1,5 +1,14 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import type { ChatTurn } from '@/lib/slack-ai';
+import type { Completion } from '@/lib/slackBot/types';
+
+const say = (content: string): Completion => ({ content, toolCalls: [] });
+const call = (name: string, args: Record<string, unknown> = {}): Completion => ({
+	content: '',
+	toolCalls: [
+		{ id: 'call_1', type: 'function', function: { name, arguments: JSON.stringify(args) } }
+	]
+});
 
 const realPrisma = { ...(await import('@/lib/prisma')) };
 const findUser = mock<(query: { where: { slackId: string } }) => Promise<{ role: string } | null>>(
@@ -81,7 +90,7 @@ describe('Slack bot access', () => {
 		await handleSlackAiEvent(threaded, {
 			complete: async (messages) => {
 				seen = messages;
-				return '{"answer":"Hello!"}';
+				return say('Hello!');
 			}
 		});
 
@@ -95,10 +104,10 @@ describe('Slack bot access', () => {
 		expect(requester?.content).toContain('<@UWORKSPACE>');
 	});
 
-	it('lets an unregistered workspace member chat without a role lookup', async () => {
+	it('lets an unregistered workspace member chat when the role lookup fails', async () => {
 		findUser.mockRejectedValue(new Error('database unavailable'));
 
-		await handleSlackAiEvent(event, { complete: async () => '{"answer":"Hello!"}' });
+		await handleSlackAiEvent(event, { complete: async () => say('Hello!') });
 
 		expect(postedTexts).toEqual(['Hello!']);
 		expect(slackReads).toEqual([]);
@@ -108,13 +117,14 @@ describe('Slack bot access', () => {
 		for (const tool of ['slack_list_channels', 'embassy_queue_stats']) {
 			it(`refuses ${tool} for ${role ?? 'an unregistered member'}`, async () => {
 				findUser.mockResolvedValue(role ? { role } : null);
-				const replies = [`{"tool":"${tool}","args":{"role":"SUPERADMIN"}}`];
+				const replies = [call(tool, { role: 'SUPERADMIN' })];
 
 				await handleSlackAiEvent(event, {
-					complete: async (messages) => {
+					complete: async (messages, options) => {
+						expect(options.tools).toEqual([]);
 						if (replies.length) return replies.shift()!;
 						expect(messages.at(-1)?.content).toContain('superadmin');
-						return '{"answer":"Only superadmins can use tools."}';
+						return say('Only superadmins can use tools.');
 					}
 				});
 
@@ -130,13 +140,13 @@ describe('Slack bot access', () => {
 		findUser.mockImplementation(async (query) => {
 			return query.where.slackId === event.userId ? { role: 'SUPERADMIN' } : null;
 		});
-		const replies = ['{"tool":"slack_list_channels","args":{}}'];
+		const replies = [call('slack_list_channels')];
 
 		await handleSlackAiEvent(event, {
 			complete: async (messages) => {
 				if (replies.length) return replies.shift()!;
 				expect(messages.at(-1)?.content).toContain('general');
-				return '{"answer":"I can see general."}';
+				return say('I can see general.');
 			}
 		});
 
@@ -147,10 +157,10 @@ describe('Slack bot access', () => {
 	it('fails closed when the role lookup fails, including injected tool runners', async () => {
 		findUser.mockRejectedValue(new Error('database unavailable'));
 		const runTool = mock(async () => ({ secret: 'must not be read' }));
-		const replies = ['{"tool":"embassy_queue_stats","args":{}}'];
+		const replies = [call('embassy_queue_stats')];
 
 		await handleSlackAiEvent(event, {
-			complete: async () => replies.shift() ?? '{"answer":"The lookup failed."}',
+			complete: async () => replies.shift() ?? say('The lookup failed.'),
 			runTool
 		});
 
@@ -159,18 +169,22 @@ describe('Slack bot access', () => {
 	});
 
 	it("rechecks the sender's role for every tool call", async () => {
-		findUser.mockResolvedValueOnce({ role: 'SUPERADMIN' }).mockResolvedValue({ role: 'ADMIN' });
+		// the first read only decides which tools to offer
+		findUser
+			.mockResolvedValueOnce({ role: 'SUPERADMIN' })
+			.mockResolvedValueOnce({ role: 'SUPERADMIN' })
+			.mockResolvedValue({ role: 'ADMIN' });
 		const results: string[] = [];
 		const replies = [
-			'{"tool":"slack_list_channels","args":{}}',
-			'{"tool":"slack_list_channels","args":{}}',
-			'{"answer":"Tool access was revoked."}'
+			call('slack_list_channels'),
+			call('slack_list_channels'),
+			say('Tool access was revoked.')
 		];
 
 		await handleSlackAiEvent(event, {
 			complete: async (messages: ChatTurn[]) => {
 				results.push(messages.at(-1)?.content ?? '');
-				return replies.shift() ?? '';
+				return replies.shift()!;
 			}
 		});
 
@@ -182,7 +196,7 @@ describe('Slack bot access', () => {
 
 	it('answers a streak freeze grant request itself and refuses a non-superadmin', async () => {
 		findUser.mockResolvedValue({ role: 'ADMIN' });
-		const complete = mock(async () => '{"answer":"should not be asked"}');
+		const complete = mock(async () => say('should not be asked'));
 
 		await handleSlackAiEvent(
 			{ ...event, text: 'give <@UMUFEED> 1 streak freeze', mentions: ['UMUFEED'] },
@@ -197,7 +211,7 @@ describe('Slack bot access', () => {
 describe('stamp grant routing', () => {
 	it('answers a stamp grant request itself and refuses a non-superadmin', async () => {
 		findUser.mockResolvedValue({ role: 'ADMIN' });
-		const complete = mock(async () => '{"answer":"should not be asked"}');
+		const complete = mock(async () => say('should not be asked'));
 
 		await handleSlackAiEvent(
 			{ ...event, text: 'give <@UMUFEED> 1 stamp', mentions: ['UMUFEED'] },

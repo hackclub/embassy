@@ -2,12 +2,27 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   answerSlackQuestion,
   isSlackAiEnabled,
-  parseAssistantAction,
   parseSlackAiEvent,
   parseSlackChallenge,
   slackAiSystemPrompt,
   type ChatTurn,
 } from "@/lib/slack-ai";
+import type { Completion } from "@/lib/slackBot/types";
+
+const say = (content: string): Completion => ({ content, toolCalls: [] });
+const call = (
+  name: string,
+  args: Record<string, unknown> = {},
+): Completion => ({
+  content: "",
+  toolCalls: [
+    {
+      id: `call_${name}`,
+      type: "function",
+      function: { name, arguments: JSON.stringify(args) },
+    },
+  ],
+});
 
 const envKeys = [
   "FEATURE_SLACK_AI",
@@ -42,7 +57,27 @@ describe("parseSlackAiEvent", () => {
       channel: "D1",
       text: "how many messages in #general this week?",
       ts: "1700000000.000100",
+      isDm: true,
     });
+  });
+
+  it("keeps line breaks and collapses other whitespace", () => {
+    const event = parseSlackAiEvent(dm({ text: "a   b\n\n\n\nc \n d" }));
+    expect(event?.text).toBe("a b\n\nc\nd");
+  });
+
+  it("does not treat a mention in a channel as a direct message", () => {
+    const event = parseSlackAiEvent(
+      envelope({
+        type: "app_mention",
+        channel_type: "im",
+        user: "U1",
+        text: "<@U0BOT> my stamps",
+        ts: "1",
+        channel: "C1",
+      }),
+    );
+    expect(event?.isDm).toBeUndefined();
   });
 
   it("keeps the thread root for replies", () => {
@@ -142,37 +177,11 @@ describe("parseSlackChallenge", () => {
   });
 });
 
-describe("parseAssistantAction", () => {
-  it("reads an answer", () => {
-    expect(parseAssistantAction('{"answer":"42 messages"}')).toEqual({
-      kind: "answer",
-      text: "42 messages",
-    });
-  });
-
-  it("reads a tool call inside a code fence", () => {
-    expect(
-      parseAssistantAction(
-        '```json\n{"tool":"slack_channel_stats","args":{"channel":"#general","days":7}}\n```',
-      ),
-    ).toEqual({
-      kind: "tool",
-      tool: "slack_channel_stats",
-      args: { channel: "#general", days: 7 },
-    });
-  });
-
-  it("returns null for prose and empty answers", () => {
-    expect(parseAssistantAction("I think it is 42")).toBeNull();
-    expect(parseAssistantAction('{"answer":"  "}')).toBeNull();
-  });
-});
-
 describe("answerSlackQuestion", () => {
   it("runs a tool and answers with the result", async () => {
     const replies = [
-      '{"tool":"slack_channel_stats","args":{"channel":"#general","days":7}}',
-      '{"answer":"42 messages from 6 people"}',
+      call("slack_channel_stats", { channel: "#general", days: 7 }),
+      say("42 messages from 6 people"),
     ];
     const seen: ChatTurn[][] = [];
     const toolCalls: Array<{ tool: string; args: Record<string, unknown> }> =
@@ -183,8 +192,8 @@ describe("answerSlackQuestion", () => {
       history: [{ role: "user", content: "earlier question" }],
       deps: {
         complete: async (messages) => {
-          seen.push(messages);
-          return replies.shift() ?? "";
+          seen.push([...messages]);
+          return replies.shift()!;
         },
         runTool: async (tool, args) => {
           toolCalls.push({ tool, args });
@@ -197,24 +206,17 @@ describe("answerSlackQuestion", () => {
     expect(toolCalls).toEqual([
       { tool: "slack_channel_stats", args: { channel: "#general", days: 7 } },
     ]);
-    expect(
-      seen[1]?.some((turn) => turn.content.includes('"messages":42')),
-    ).toBe(true);
-  });
-
-  it("returns raw text when the model ignores the json protocol", async () => {
-    const answer = await answerSlackQuestion({
-      question: "hello",
-      history: [],
-      deps: { complete: async () => "hi there", runTool: async () => ({}) },
+    expect(seen[1]?.at(-1)).toEqual({
+      role: "tool",
+      tool_call_id: "call_slack_channel_stats",
+      content: '{"messages":42,"activeUsers":6}',
     });
-    expect(answer).toBe("hi there");
   });
 
   it("tells the model about a tool failure and lets it recover", async () => {
     const replies = [
-      '{"tool":"slack_channel_stats","args":{"channel":"#secret"}}',
-      '{"answer":"I cannot read #secret."}',
+      call("slack_channel_stats", { channel: "#secret" }),
+      say("I cannot read #secret."),
     ];
     const seen: ChatTurn[][] = [];
 
@@ -223,8 +225,8 @@ describe("answerSlackQuestion", () => {
       history: [],
       deps: {
         complete: async (messages) => {
-          seen.push(messages);
-          return replies.shift() ?? "";
+          seen.push([...messages]);
+          return replies.shift()!;
         },
         runTool: async () => {
           throw new Error("not_in_channel");
@@ -236,13 +238,17 @@ describe("answerSlackQuestion", () => {
     expect(seen[1]?.at(-1)?.content).toContain("not_in_channel");
   });
 
-  it("gives up after four tool calls", async () => {
+  it("stops running tools after four and tells the model to answer", async () => {
     let toolCalls = 0;
+    const choices: string[] = [];
     const answer = await answerSlackQuestion({
       question: "loop forever",
       history: [],
       deps: {
-        complete: async () => '{"tool":"slack_list_channels","args":{}}',
+        complete: async (_messages, options) => {
+          choices.push(options.toolChoice);
+          return call("slack_list_channels");
+        },
         runTool: async () => {
           toolCalls += 1;
           return { channels: [] };
@@ -251,7 +257,29 @@ describe("answerSlackQuestion", () => {
     });
 
     expect(toolCalls).toBe(4);
+    expect(choices.at(-1)).toBe("none");
     expect(answer).toContain("couldn't finish");
+  });
+
+  it("keeps the last twenty turns of history", async () => {
+    let seen: ChatTurn[] = [];
+    await answerSlackQuestion({
+      question: "and now?",
+      history: Array.from({ length: 30 }, (_, index) => ({
+        role: "user" as const,
+        content: `turn ${index}`,
+      })),
+      deps: {
+        complete: async (messages) => {
+          seen = messages;
+          return say("ok");
+        },
+        runTool: async () => ({}),
+      },
+    });
+    const turns = seen.filter((turn) => turn.content.startsWith("turn "));
+    expect(turns).toHaveLength(20);
+    expect(turns[0]?.content).toBe("turn 10");
   });
 });
 
@@ -301,7 +329,7 @@ describe("slack AI configuration", () => {
     const prompt = slackAiSystemPrompt();
     expect(prompt).toContain("available to everyone in the workspace");
     expect(prompt).toContain(new Date().toISOString().slice(0, 10));
-    expect(prompt).toContain("slack_channel_stats");
+    expect(prompt).toContain("Never guess");
   });
 });
 
@@ -315,7 +343,7 @@ describe("requester identity", () => {
       deps: {
         complete: async (messages) => {
           seen.push(messages);
-          return '{"answer":"hello"}';
+          return say("hello");
         },
         runTool: async () => ({}),
       },
@@ -336,7 +364,7 @@ describe("requester identity", () => {
       deps: {
         complete: async (messages) => {
           seen.push(messages);
-          return '{"answer":"hello"}';
+          return say("hello");
         },
         runTool: async () => ({}),
       },
