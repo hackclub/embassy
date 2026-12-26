@@ -7,7 +7,10 @@ const leaves = new Set<string>();
 const posts: string[] = [];
 let pending: Promise<unknown>[] = [];
 
+const nextServer = await import('next/server');
+
 mock.module('next/server', () => ({
+	...nextServer,
 	after: (run: () => Promise<unknown>) => {
 		pending.push(run());
 	}
