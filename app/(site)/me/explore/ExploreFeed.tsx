@@ -4,18 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { projectTileGridClass } from "../ProjectTile";
 import ExploreCard from "./ExploreCard";
 import { loadMoreExploreProjects } from "./actions";
-import type { ExploreSort } from "./exploreData";
 import type { ViewerPage } from "./votes";
 
-export default function ExploreFeed({
-  initialPage,
-  following = false,
-  sort = "newest",
-}: {
-  initialPage: ViewerPage;
-  following?: boolean;
-  sort?: ExploreSort;
-}) {
+export default function ExploreFeed({ initialPage }: { initialPage: ViewerPage }) {
   const [projects, setProjects] = useState(initialPage.projects);
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
   const [loading, setLoading] = useState(false);
@@ -32,7 +23,7 @@ export default function ExploreFeed({
         loadingRef.current = true;
         setLoading(true);
         try {
-          const page = await loadMoreExploreProjects(nextCursor, following, sort);
+          const page = await loadMoreExploreProjects(nextCursor);
           setProjects((current) => {
             const seen = new Set(current.map((project) => project.id));
             return [
@@ -52,7 +43,7 @@ export default function ExploreFeed({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [nextCursor, failed, following, sort]);
+  }, [nextCursor, failed]);
 
   return (
     <>

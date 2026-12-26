@@ -9,9 +9,7 @@ let allowed: boolean;
 let raceLost: boolean;
 let ships: { id: string; status: string }[];
 let votes: Vote[];
-let ranked: { id: string; votes: number }[];
 const projectWheres: Row[] = [];
-const rawValues: unknown[][] = [];
 const cacheCalls: { args: unknown[]; value: unknown }[] = [];
 const limits: unknown[] = [];
 
@@ -52,18 +50,12 @@ mock.module("./slackAuthors", () => ({
 }));
 mock.module("@/lib/prisma", () => ({
   prisma: {
-    $queryRaw: async (_strings: TemplateStringsArray, ...values: unknown[]) => {
-      rawValues.push(values);
-      return ranked;
-    },
     project: {
       findFirst: async ({ where }: { where: Row }) => {
         projectWheres.push(where);
         return votable ? { id: where.id } : null;
       },
-      // hydration comes back in no particular order
-      findMany: async ({ where }: { where: { id?: { in: string[] } } }) =>
-        [...(where.id?.in ?? ["project1"])].sort().map(projectRow),
+      findMany: async () => [projectRow("project1")],
     },
     profileHiddenProject: { findMany: async () => [] },
     submission: {
@@ -105,7 +97,6 @@ mock.module("@/lib/prisma", () => ({
 }));
 
 const { castProjectVote, loadViewerPage } = await import("./votes");
-const { listExploreProjects } = await import("./exploreData");
 
 beforeEach(() => {
   user = { id: "voter" };
@@ -117,9 +108,7 @@ beforeEach(() => {
     { id: "shipped2", status: "SUBMITTED" },
   ];
   votes = [];
-  ranked = [];
   projectWheres.length = 0;
-  rawValues.length = 0;
   cacheCalls.length = 0;
   limits.length = 0;
 });
@@ -206,40 +195,11 @@ describe("voting", () => {
 describe("viewer state", () => {
   it("is laid over a cached page without entering the cache", async () => {
     votes = [{ userId: "voter", projectId: "project1", submissionId: "shipped1" }];
-    const page = await loadViewerPage("voter", { following: false, sort: "newest", cursor: null });
+    const page = await loadViewerPage("voter");
     expect(page.projects[0]).toMatchObject({ voted: true, canVote: true, votes: 1 });
     expect(cacheCalls).toHaveLength(1);
-    expect(cacheCalls[0]!.args).toEqual([null, 24, "newest"]);
+    expect(cacheCalls[0]!.args).toEqual([null, 24]);
     const stored = JSON.stringify(cacheCalls[0]!.value);
     for (const word of ["voter", "voted", "canVote"]) expect(stored).not.toContain(word);
-  });
-});
-
-describe("most upvoted", () => {
-  it("keeps the ranked order and hands back a count cursor", async () => {
-    ranked = [
-      { id: "zeta", votes: 9 },
-      { id: "alpha", votes: 4 },
-      { id: "mid", votes: 1 },
-    ];
-    const page = await listExploreProjects(null, 2, "top");
-    expect(page.projects.map((project) => project.id)).toEqual(["zeta", "alpha"]);
-    expect(page.nextCursor).toBe("4.alpha");
-  });
-
-  it("passes a valid cursor to the query as parameters", async () => {
-    await listExploreProjects("4.alpha", 2, "top");
-    expect(rawValues[0]).toContain("alpha");
-    expect(rawValues[0]).toContain(4);
-  });
-
-  it("gives an empty page for a bad cursor", async () => {
-    for (const cursor of ["alpha", "-1.alpha", "1.", "1.a'; drop", "9999999999.alpha"]) {
-      expect(await listExploreProjects(cursor, 2, "top")).toEqual({
-        projects: [],
-        nextCursor: null,
-      });
-    }
-    expect(rawValues).toHaveLength(0);
   });
 });

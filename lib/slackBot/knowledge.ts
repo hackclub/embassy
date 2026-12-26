@@ -55,7 +55,7 @@ COMMUNITY GOALS
 Community goals are timed challenges where everyone's tracked hours count together toward a target: hours logged, and sometimes hours shipped too. Some goals lock a shop item until the community reaches the target. The goal card on /me and on the item page shows the deadline and the minutes you added yourself.
 
 EXPLORE AND PROFILES
-/me/explore shows what everyone shipped. You can upvote projects that are not yours and sort by newest or most upvoted; votes do not change reviews or stamps. Makers can have a public profile page with their projects and medals, and you can follow makers to see their new projects in Explore.
+/me/explore shows what everyone shipped. You can upvote projects that are not yours; votes do not change reviews or stamps. Makers can have a public profile page with their projects and medals, and you can follow makers. Explore suggests a few makers above the projects.
 
 WHERE TO GET HELP
 The guides at /guides cover starting a project, Git and GitHub, writing a README, building a website, Flask, Godot, GameMaker, hardware, submitting, and more resources. The Embassy channel here on Slack is the help place, and it is where the people who review projects also answer questions: ask with a link to the repo and the exact error text, not a screenshot of a screenshot. Account settings, including your Hackatime link, are at /me/settings.`;

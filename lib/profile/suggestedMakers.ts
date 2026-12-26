@@ -3,17 +3,14 @@ import { bannerFrom, type Banner } from './banners';
 import { accentFrom, type Accent } from './customise';
 import { shippedStatuses } from './shipped';
 
-const followedEnough = 3;
-const suggestionLimit = 6;
-// far enough back to find six different makers
+const suggestionLimit = 3;
+// far enough back to find that many different makers
 const shipScanLimit = 200;
 
 // goes to the browser, so never a user id
 export type SuggestedMaker = { username: string; accent: Accent; banner: Banner; ship: string };
 
 export async function suggestedMakers(viewerId: string): Promise<SuggestedMaker[]> {
-	const following = await prisma.makerFollow.count({ where: { followerId: viewerId } });
-	if (following >= followedEnough) return [];
 	const ships = await prisma.submission.findMany({
 		where: {
 			status: { in: [...shippedStatuses] },

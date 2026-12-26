@@ -3,13 +3,10 @@ import { getCurrentUserWithRole } from "@/lib/org";
 import { prisma } from "@/lib/prisma";
 import { RATE_LIMITS, rateLimitIdentifier } from "@/lib/rate-limit";
 import {
-  explorePageSize,
   listExploreProjects,
-  listFollowingProjects,
   shippedStatuses,
   type ExplorePage,
   type ExploreProject,
-  type ExploreSort,
 } from "./exploreData";
 
 export type ViewerProject = ExploreProject & {
@@ -72,12 +69,9 @@ async function withViewerVotes(page: ExplorePage, userId: string): Promise<Viewe
 
 export async function loadViewerPage(
   viewerId: string,
-  { following, sort, cursor }: { following: boolean; sort: ExploreSort; cursor: string | null },
+  cursor: string | null = null,
 ): Promise<ViewerPage> {
-  const page = following
-    ? await listFollowingProjects(viewerId, cursor, explorePageSize, sort)
-    : await listExploreProjects(cursor, explorePageSize, sort);
-  return withViewerVotes(page, viewerId);
+  return withViewerVotes(await listExploreProjects(cursor), viewerId);
 }
 
 async function addVote(projectId: string, userId: string) {

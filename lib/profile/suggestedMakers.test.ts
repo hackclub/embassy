@@ -9,13 +9,11 @@ const ship = (username: string, hiddenBy: string[] = []) => ({
 	}
 });
 
-let following = 0;
 let ships: ReturnType<typeof ship>[] = [];
 let asked: { where: unknown; orderBy: unknown; take: number }[] = [];
 
 mock.module('../prisma', () => ({
 	prisma: {
-		makerFollow: { count: async () => following },
 		submission: {
 			findMany: async (args: (typeof asked)[number]) => {
 				asked.push(args);
@@ -28,7 +26,6 @@ mock.module('../prisma', () => ({
 const { suggestedMakers } = await import('./suggestedMakers');
 
 beforeEach(() => {
-	following = 0;
 	ships = [];
 	asked = [];
 });
@@ -56,7 +53,7 @@ describe('suggestedMakers', () => {
 		});
 	});
 
-	it('gives six different makers, skipping ships hidden from their page', async () => {
+	it('gives three different makers, skipping ships hidden from their page', async () => {
 		ships = [
 			ship('tucked', ['id-tucked']),
 			ship('a'),
@@ -65,7 +62,7 @@ describe('suggestedMakers', () => {
 			...['c', 'd', 'e', 'f', 'g'].map((name) => ship(name))
 		];
 		const makers = await suggestedMakers('viewer');
-		expect(makers.map((maker) => maker.username)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+		expect(makers.map((maker) => maker.username)).toEqual(['a', 'b', 'c']);
 		// exactly what the browser gets: no user id
 		expect(makers[0]).toEqual({
 			username: 'a',
@@ -73,12 +70,5 @@ describe('suggestedMakers', () => {
 			banner: 'stars',
 			ship: "a's ship"
 		});
-	});
-
-	it('stops suggesting once three makers are followed', async () => {
-		following = 3;
-		ships = [ship('a')];
-		expect(await suggestedMakers('viewer')).toEqual([]);
-		expect(asked).toHaveLength(0);
 	});
 });

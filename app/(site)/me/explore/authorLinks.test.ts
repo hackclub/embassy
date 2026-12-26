@@ -45,7 +45,7 @@ mock.module('./slackAuthors', () => ({
 	authorName: () => 'a maker'
 }));
 
-const { listExploreProjects, listFollowingProjects } = await import('./exploreData');
+const { listExploreProjects } = await import('./exploreData');
 const { loadMoreExploreProjects } = await import('./actions');
 
 describe('explore author links', () => {
@@ -57,9 +57,7 @@ describe('explore author links', () => {
 	it('hands the client no user ids, on first load or load more', async () => {
 		const pages = await Promise.all([
 			listExploreProjects(),
-			listFollowingProjects('viewer'),
-			loadMoreExploreProjects('shown'),
-			loadMoreExploreProjects('shown', true)
+			loadMoreExploreProjects('shown')
 		]);
 		const sent = JSON.stringify(pages);
 		expect(sent).toContain('ada');

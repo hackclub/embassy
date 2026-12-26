@@ -74,11 +74,9 @@ export default function MakerSuggestions({ makers }: { makers: SuggestedMaker[] 
 	if (shown.length === 0) return null;
 	return (
 		<section className="mb-8 font-polysans text-govuk-black dark:text-white">
-			<h2 className="mb-4 font-inconsolata text-xs tracking-[0.08em] text-govuk-text-muted uppercase">
-				Makers to follow
-			</h2>
-			{/* two columns on a phone, where an odd last card would leave a hole */}
-			<ul className="grid grid-cols-2 gap-3 md:grid-cols-3 max-md:[&>li:last-child:nth-child(odd):not(:first-child)]:hidden">
+			<h2 className="sr-only">Makers to follow</h2>
+			{/* always one row, so the projects stay close */}
+			<ul className="grid grid-cols-2 gap-3 md:grid-cols-3 max-md:[&>li:nth-child(n+3)]:hidden">
 				{shown.map((maker) => (
 					<Suggestion key={maker.username} {...maker} />
 				))}
