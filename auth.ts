@@ -271,7 +271,7 @@ if (providers.length !== 1 || providers[0]?.id !== "hackclub") {
 const REVOKED_PREFIX = "auth:revoked:";
 const REVOCATION_TTL_SECONDS = JWT_MAX_AGE_DAYS * 24 * 60 * 60;
 
-const JTI_RE = /^[0-9a-f]{32}$/;
+const sessionIdPattern = /^[0-9a-f]{32}$/;
 
 function newSessionId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
@@ -279,10 +279,10 @@ function newSessionId(): string {
   ).join("");
 }
 
-export async function revokeSession(jti: string | undefined): Promise<boolean> {
-  if (!jti || !JTI_RE.test(jti)) return false;
+export async function revokeSession(sid: unknown): Promise<boolean> {
+  if (typeof sid !== "string" || !sessionIdPattern.test(sid)) return false;
   try {
-    await redis.set(`${REVOKED_PREFIX}${jti}`, "1", "EX", REVOCATION_TTL_SECONDS);
+    await redis.set(`${REVOKED_PREFIX}${sid}`, "1", "EX", REVOCATION_TTL_SECONDS);
     return true;
   } catch (e) {
     authLogger.error(
@@ -310,16 +310,17 @@ export async function currentSessionEpochSeconds(): Promise<number> {
   }
 }
 
-export async function isSessionRevoked(jti: string | undefined): Promise<boolean> {
-  if (!jti || !JTI_RE.test(jti)) return false;
+export async function isSessionRevoked(sid: unknown): Promise<boolean> {
+  if (typeof sid !== "string" || !sessionIdPattern.test(sid)) return false;
   try {
-    return (await redis.exists(`${REVOKED_PREFIX}${jti}`)) === 1;
+    return (await redis.exists(`${REVOKED_PREFIX}${sid}`)) === 1;
   } catch (e) {
     authLogger.error(
       { err: e instanceof Error ? e.message : String(e) },
       "session_revocation_check_failed",
     );
-    return true;
+    // a redis blip must not sign everyone out
+    return false;
   }
 }
 
@@ -513,7 +514,7 @@ const authResult = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        token.jti = newSessionId();
+        token.sid = newSessionId();
         const slackId = (user as { slackId?: string | null }).slackId;
         if (slackId !== undefined) token.slackId = slackId;
       }
@@ -538,7 +539,10 @@ const authResult = NextAuth({
         }
       }
 
-      if (await isSessionRevoked(token.jti) || (await isSessionSuperseded(token.iat))) {
+      // auth.js rewrites jti on every encode, so sessions carry their own id
+      token.sid ??= newSessionId();
+
+      if (await isSessionRevoked(token.sid) || (await isSessionSuperseded(token.iat))) {
         authLogger.warn({ userId: token.id }, "rejected_revoked_session");
         return null;
       }
@@ -700,14 +704,12 @@ const authResult = NextAuth({
     },
 
     async signOut(event) {
-      const token =
-        "token" in event && event.token
-          ? event.token
-          : ({ id: undefined, jti: undefined } as { id?: string; jti?: string });
-      const jti = typeof token.jti === "string" ? token.jti : undefined;
+      const token: { id?: unknown; sid?: unknown } =
+        "token" in event && event.token ? event.token : {};
+      const sid = typeof token.sid === "string" ? token.sid : undefined;
       const userId = typeof token.id === "string" ? token.id : "unknown";
-      const revoked = await revokeSession(jti);
-      authLogger.info({ userId, jti: jti ?? undefined, revoked }, "auth_sign_out");
+      const revoked = await revokeSession(sid);
+      authLogger.info({ userId, sid, revoked }, "auth_sign_out");
       try {
         await auditLog({
           entityType: "User",
