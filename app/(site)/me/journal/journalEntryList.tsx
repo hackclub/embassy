@@ -4,8 +4,10 @@ import { useState } from "react";
 import JournalMarkdown from "@/app/(admin)/admin/journals/JournalMarkdown";
 import { slickPanelClass as panelClass } from "../cardFinish";
 import { formatSeconds } from "./formatSeconds";
+import { runJournalAction } from "./runJournalAction";
 import type { JournalEntryData } from "./journalTypes";
 import { deleteJournalEntry } from "@/app/actions/journal";
+import { signedOutDeleteMessage } from "@/lib/journalSignedOut";
 
 function ClipChips({ entry }: { entry: JournalEntryData }) {
   return (
@@ -42,9 +44,11 @@ export default function JournalEntryList({
     if (!window.confirm(`Delete "${entry.title}"?`)) return;
     setDeleteError(null);
     setBusyId(entry.id);
-    const result = await deleteJournalEntry(entry.id).finally(() =>
-      setBusyId(null),
-    );
+    const result = await runJournalAction(() => deleteJournalEntry(entry.id), {
+      failed: "Could not delete. Try again.",
+      signedOut: signedOutDeleteMessage,
+    });
+    setBusyId(null);
     if (result.error) {
       setDeleteError({ id: entry.id, text: result.error });
       return;
@@ -66,7 +70,7 @@ export default function JournalEntryList({
       {entries.map((entry) => (
         <li key={entry.id} className={`${panelClass} p-5 sm:p-7`}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold">{entry.title}</h2>
+            <h2 className="min-w-0 text-lg font-bold break-words">{entry.title}</h2>
             <span className="text-sm tabular-nums text-govuk-text-muted">
               {entry.entryDateLabel}
             </span>

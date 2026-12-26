@@ -5,8 +5,10 @@ import AutoGrowTextarea from "../AutoGrowTextarea";
 import ImageUpload from "../ImageUpload";
 import PendingLabel from "../PendingLabel";
 import LapsePicker from "./lapsePicker";
+import { runJournalAction } from "./runJournalAction";
 import type { JournalEntryData } from "./journalTypes";
 import { createJournalEntry, updateJournalEntry } from "@/app/actions/journal";
+import { signedOutSaveMessage } from "@/lib/journalSignedOut";
 
 const maxImages = 8;
 const maxUnrecordedMinutes = 24 * 60;
@@ -56,11 +58,17 @@ export default function JournalEntryForm({
         : 0,
       timelapseIds,
     };
-    const result = await (
-      entry
-        ? updateJournalEntry({ entryId: entry.id, ...fields })
-        : createJournalEntry({ projectId, ...fields })
-    ).finally(() => setBusy(false));
+    const result = await runJournalAction(
+      () =>
+        entry
+          ? updateJournalEntry({ entryId: entry.id, ...fields })
+          : createJournalEntry({ projectId, ...fields }),
+      {
+        failed: "Could not save. Try again.",
+        signedOut: signedOutSaveMessage,
+      },
+    );
+    setBusy(false);
     if (result.error) {
       setError(result.error);
       return;

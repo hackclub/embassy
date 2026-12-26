@@ -237,3 +237,23 @@ describe("a ship landing between the check and the write", () => {
     expect(deleted).not.toHaveBeenCalled();
   });
 });
+
+describe("expired session", () => {
+  it("answers with a message instead of redirecting", async () => {
+    actor.mockImplementationOnce(async () => null as never);
+    expect(await createJournalEntry(validInput)).toEqual({
+      error: "You're signed out. Sign in and save again.",
+    });
+    actor.mockImplementationOnce(async () => null as never);
+    expect(await updateJournalEntry({ ...validInput, entryId: "e1" })).toEqual({
+      error: "You're signed out. Sign in and save again.",
+    });
+    actor.mockImplementationOnce(async () => null as never);
+    expect(await deleteJournalEntry("e1")).toEqual({
+      error: "You're signed out. Sign in and delete again.",
+    });
+    expect(created).not.toHaveBeenCalled();
+    expect(updated).not.toHaveBeenCalled();
+    expect(deleted).not.toHaveBeenCalled();
+  });
+});

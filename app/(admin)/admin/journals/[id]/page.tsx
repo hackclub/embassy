@@ -28,7 +28,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 	return (
 		<div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-govuk-border py-2 last:border-b-0">
 			<dt className="text-sm text-muted-foreground">{label}</dt>
-			<dd className="max-w-md text-right text-sm font-medium break-words">{children}</dd>
+			<dd className="max-w-md min-w-0 text-right text-sm font-medium break-words">{children}</dd>
 		</div>
 	);
 }
@@ -146,7 +146,7 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 				actions={<StatusPill tone={stage.tone}>{stage.label}</StatusPill>}
 			/>
 
-			<div className="grid gap-6 lg:grid-cols-12">
+			<div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
 				<div className="space-y-4 lg:col-span-7">
 					<Card>
 						<CardHeader>
@@ -233,7 +233,7 @@ export default async function JournalReviewPage({ params }: { params: Promise<{ 
 									{entries.map((entry) => (
 										<li key={entry.id} className="space-y-1 py-3 text-sm">
 											<div className="flex flex-wrap items-baseline justify-between gap-2">
-												<span className="font-semibold">{entry.title}</span>
+												<span className="min-w-0 font-semibold break-words">{entry.title}</span>
 												<span className="text-xs text-muted-foreground">
 													{entry.entryDate.toLocaleDateString('en-GB')}
 												</span>

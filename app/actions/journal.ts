@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -12,8 +11,11 @@ import { entryLock } from "@/lib/journal-entries";
 import { lockSubmissionUser } from "@/lib/submission-accounting";
 import { lapseMaxClipsPerEntry } from "@/lib/lapse";
 import { projectTrackIsHardware } from "@/lib/project-track";
+import {
+  signedOutDeleteMessage,
+  signedOutSaveMessage,
+} from "@/lib/journalSignedOut";
 
-const signInUrl = "/api/auth/signin?callbackUrl=/me";
 const maxImages = 8;
 const maxUnrecordedSeconds = 24 * 60 * 60;
 
@@ -63,7 +65,7 @@ export async function createJournalEntry(
   input: JournalEntryInput,
 ): Promise<JournalActionResult> {
   const user = await getCurrentUserWithRole();
-  if (!user) redirect(signInUrl);
+  if (!user) return { error: signedOutSaveMessage };
 
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { error: firstIssue(parsed.error) };
@@ -145,7 +147,7 @@ export async function updateJournalEntry(
   input: JournalEntryUpdateInput,
 ): Promise<JournalActionResult> {
   const user = await getCurrentUserWithRole();
-  if (!user) redirect(signInUrl);
+  if (!user) return { error: signedOutSaveMessage };
 
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) return { error: firstIssue(parsed.error) };
@@ -175,7 +177,7 @@ export async function deleteJournalEntry(
   entryId: string,
 ): Promise<JournalActionResult> {
   const user = await getCurrentUserWithRole();
-  if (!user) redirect(signInUrl);
+  if (!user) return { error: signedOutDeleteMessage };
 
   const loaded = await loadOwnEntry(String(entryId ?? ""), user.id);
   if ("error" in loaded) return { error: loaded.error };

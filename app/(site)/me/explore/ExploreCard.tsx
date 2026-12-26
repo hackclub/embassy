@@ -8,6 +8,7 @@ import type { ViewerProject } from "./votes";
 export default function ExploreCard({ project }: { project: ViewerProject }) {
   return (
     <ProjectTile
+      className="min-w-0"
       title={project.title}
       href={project.demoUrl ?? project.githubUrl}
       external
