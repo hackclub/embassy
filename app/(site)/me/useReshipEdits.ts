@@ -1,6 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  browserStore,
+  clearReshipDraft,
+  readReshipDraft,
+  saveReshipDraft,
+  type ReshipDraft,
+} from "./reshipDraft";
 
 export type ReshipDefaults = {
   hackatimeProjects: string[];
@@ -16,39 +23,56 @@ const noDefaults: ReshipDefaults = {
   thumbnailUrl: null,
 };
 
-// an approved project only changes together with its next ship
-export function useReshipEdits(defaults: ReshipDefaults | null) {
+const noEdits: ReshipDraft = {
+  hackatimeProjects: null,
+  demoUrl: null,
+  thumbnailUrl: null,
+};
+
+// an approved project only changes together with its next ship, so until then
+// the edits are kept in this browser
+export function useReshipEdits(projectId: string, defaults: ReshipDefaults | null) {
   const start = defaults ?? noDefaults;
-  const [pickedProjects, setHackatimeProjects] = useState<string[] | null>(null);
-  const [typedDemoUrl, setDemoUrl] = useState<string | null>(null);
-  const [newThumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
-  const demoUrl = typedDemoUrl ?? start.demoUrl ?? "";
-  const thumbnailUrl = newThumbnailUrl ?? start.thumbnailUrl;
+  const [edits, setEdits] = useState<ReshipDraft>(noEdits);
+  const defaultsRef = useRef(defaults);
+  const demoUrl = edits.demoUrl ?? start.demoUrl ?? "";
+  const thumbnailUrl = edits.thumbnailUrl ?? start.thumbnailUrl;
+
+  useEffect(() => {
+    if (!defaultsRef.current) return;
+    const kept = readReshipDraft(browserStore(), projectId, defaultsRef.current);
+    if (kept) setEdits(kept);
+  }, [projectId]);
+
+  function change(part: Partial<ReshipDraft>) {
+    const next = { ...edits, ...part };
+    setEdits(next);
+    if (defaults) saveReshipDraft(browserStore(), projectId, defaults, next);
+  }
 
   function addTo(formData: FormData) {
     if (!defaults) return;
     if (demoUrl.trim()) formData.set("demoUrl", demoUrl.trim());
     if (thumbnailUrl) formData.set("thumbnailUrl", thumbnailUrl);
     // left out unless touched, so a stale tab never unlinks a newer project
-    if (!pickedProjects) return;
+    if (!edits.hackatimeProjects) return;
     formData.set("hackatimeProjectsReady", "1");
-    for (const name of pickedProjects) formData.append("hackatimeProject", name);
+    for (const name of edits.hackatimeProjects) formData.append("hackatimeProject", name);
   }
 
   function clear() {
-    setHackatimeProjects(null);
-    setDemoUrl(null);
-    setThumbnailUrl(null);
+    setEdits(noEdits);
+    clearReshipDraft(browserStore(), projectId);
   }
 
   return {
-    hackatimeProjects: pickedProjects ?? start.hackatimeProjects,
+    hackatimeProjects: edits.hackatimeProjects ?? start.hackatimeProjects,
     lockedProjects: start.lockedProjects,
-    setHackatimeProjects,
+    setHackatimeProjects: (names: string[]) => change({ hackatimeProjects: names }),
     demoUrl,
-    setDemoUrl,
+    setDemoUrl: (url: string) => change({ demoUrl: url }),
     thumbnailUrl,
-    setThumbnailUrl,
+    setThumbnailUrl: (url: string | null) => change({ thumbnailUrl: url }),
     addTo,
     clear,
   };

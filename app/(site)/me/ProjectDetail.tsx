@@ -59,7 +59,7 @@ export default function ProjectDetail({
 }) {
   const router = useRouter();
   const ship = useShipProject(project.id);
-  const edits = useReshipEdits(reship);
+  const edits = useReshipEdits(project.id, reship);
   const { toast } = useToast();
   const [thumbnailUrl, setThumbnailUrl] = useState(project.thumbnailUrl);
   const [zineUrl, setZineUrl] = useState(project.zineUrl);
