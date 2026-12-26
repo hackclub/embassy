@@ -4,11 +4,21 @@ import { accentFrom, type Accent } from './customise';
 import { shippedStatuses } from './shipped';
 
 const suggestionLimit = 3;
-// far enough back to find that many different makers
+// recent enough to be active, wide enough to vary
 const shipScanLimit = 200;
 
 // goes to the browser, so never a user id
 export type SuggestedMaker = { username: string; accent: Accent; banner: Banner; ship: string };
+
+// other makers on every load
+function pickSome<Item>(items: Item[], count: number): Item[] {
+	const left = [...items];
+	const picked: Item[] = [];
+	while (picked.length < count && left.length > 0) {
+		picked.push(...left.splice(Math.floor(Math.random() * left.length), 1));
+	}
+	return picked;
+}
 
 export async function suggestedMakers(viewerId: string): Promise<SuggestedMaker[]> {
 	const ships = await prisma.submission.findMany({
@@ -51,7 +61,6 @@ export async function suggestedMakers(viewerId: string): Promise<SuggestedMaker[
 			banner: bannerFrom(maker.banner),
 			ship: project.title
 		});
-		if (found.size === suggestionLimit) break;
 	}
-	return [...found.values()];
+	return pickSome([...found.values()], suggestionLimit);
 }

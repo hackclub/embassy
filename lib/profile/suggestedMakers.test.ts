@@ -62,9 +62,23 @@ describe('suggestedMakers', () => {
 			...['c', 'd', 'e', 'f', 'g'].map((name) => ship(name))
 		];
 		const makers = await suggestedMakers('viewer');
-		expect(makers.map((maker) => maker.username)).toEqual(['a', 'b', 'c']);
-		// exactly what the browser gets: no user id
-		expect(makers[0]).toEqual({
+		const names = makers.map((maker) => maker.username);
+		expect(new Set(names).size).toBe(3);
+		expect(['a', 'b', 'c', 'd', 'e', 'f', 'g']).toEqual(expect.arrayContaining(names));
+	});
+
+	it('changes the makers between loads and shows each of them sooner or later', async () => {
+		ships = ['a', 'b', 'c', 'd', 'e'].map((name) => ship(name));
+		const seen = new Set<string>();
+		for (let load = 0; load < 200; load += 1) {
+			for (const maker of await suggestedMakers('viewer')) seen.add(maker.username);
+		}
+		expect([...seen].sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+	});
+
+	it('gives the browser no user id', async () => {
+		ships = [ship('a')];
+		expect((await suggestedMakers('viewer'))[0]).toEqual({
 			username: 'a',
 			accent: 'violet',
 			banner: 'stars',
