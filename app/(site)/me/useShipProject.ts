@@ -13,7 +13,9 @@ export function useShipProject(projectId: string) {
   const [journalHours, setJournalHours] = useState("");
   const [progressAttested, setProgressAttested] = useState(false);
 
-  async function submit(): Promise<NonNullable<SubmitFormState>> {
+  async function submit(
+    addTo?: (formData: FormData) => void,
+  ): Promise<NonNullable<SubmitFormState>> {
     setPending(true);
     try {
       const formData = new FormData();
@@ -21,6 +23,7 @@ export function useShipProject(projectId: string) {
       const hours = journalHours.trim();
       if (hours) formData.set("journalHours", hours);
       if (progressAttested) formData.set("progressAttested", "true");
+      addTo?.(formData);
       return (await submitProjectAction(undefined, formData)) ?? {};
     } catch {
       return { error: offlineError };

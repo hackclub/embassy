@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import CollaboratorsPanel from "./CollaboratorsPanel";
 import ProjectForm from "./ProjectForm";
 import ReshipConsent from "./ReshipConsent";
+import ReshipFields from "./ReshipFields";
+import { useReshipEdits, type ReshipDefaults } from "./useReshipEdits";
 import type { ProjectCardData } from "./ProjectCard";
 import { useShipProject } from "./useShipProject";
 import ThumbnailBand from "./ThumbnailBand";
@@ -37,6 +39,7 @@ export default function ProjectDetail({
   permanentlyRejected = false,
   permanentlyRejectedReason = null,
   ariPhase = null,
+  reship = null,
   readOnly = false,
   earlierNotes,
 }: {
@@ -50,11 +53,13 @@ export default function ProjectDetail({
   permanentlyRejected?: boolean;
   permanentlyRejectedReason?: string | null;
   ariPhase?: string | null;
+  reship?: ReshipDefaults | null;
   readOnly?: boolean;
   earlierNotes?: ReactNode;
 }) {
   const router = useRouter();
   const ship = useShipProject(project.id);
+  const edits = useReshipEdits(reship);
   const { toast } = useToast();
   const [thumbnailUrl, setThumbnailUrl] = useState(project.thumbnailUrl);
   const [zineUrl, setZineUrl] = useState(project.zineUrl);
@@ -84,6 +89,7 @@ export default function ProjectDetail({
     !inReview &&
     (!approved || viewerHasApprovedShip);
   const shipsAgain = canShip && viewerHasApprovedShip;
+  const editsWithShip = locked && shipsAgain && reship !== null;
   const reviewStage = inReview ? makerReviewStage(ariPhase) : null;
   const status = project.submissionStatus
     ? (reviewStage?.label ?? statusCopy[project.submissionStatus])
@@ -91,7 +97,7 @@ export default function ProjectDetail({
   const inReviewNotice = `This project is ${status ?? "in review"}, so it can't be edited right now.`;
 
   async function shipIt() {
-    const result = await ship.submit();
+    const result = await ship.submit(editsWithShip ? edits.addTo : undefined);
     if (result.error) {
       toast({
         title: "Couldn't ship",
@@ -100,6 +106,7 @@ export default function ProjectDetail({
       });
       return;
     }
+    edits.clear();
     toast({
       title: "Shipped",
       description: missingHcaDetails
@@ -176,17 +183,23 @@ export default function ProjectDetail({
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section
           aria-label="Project details"
-          className={`${panelClass} overflow-hidden`}
+          className={panelClass}
         >
-          <ThumbnailBand
-            url={thumbnailUrl}
-            editable={!locked}
-            onChange={(url) => {
-              // render the hidden field first so the save carries the new url
-              flushSync(() => setThumbnailUrl(url));
-              sheetRef.current?.querySelector("form")?.requestSubmit();
-            }}
-          />
+          <div className="overflow-hidden rounded-t-[inherit]">
+            <ThumbnailBand
+              url={editsWithShip ? edits.thumbnailUrl : thumbnailUrl}
+              editable={!locked || editsWithShip}
+              onChange={(url) => {
+                if (editsWithShip) {
+                  edits.setThumbnailUrl(url);
+                  return;
+                }
+                // render the hidden field first so the save carries the new url
+                flushSync(() => setThumbnailUrl(url));
+                sheetRef.current?.querySelector("form")?.requestSubmit();
+              }}
+            />
+          </div>
           <div ref={sheetRef} className="project-sheet p-5 sm:p-7">
             {permanentlyRejected && (
               <p
@@ -218,11 +231,20 @@ export default function ProjectDetail({
                           ? `${reviewStage.detail} ${inReviewNotice}`
                           : inReviewNotice
                         : shipsAgain
-                          ? "This project has an approved ship, so its details are locked. Kept building? Tick the box above and ship again: you're paid for the new hours only."
+                          ? "Kept building? Update these, then ship again. You're paid for the new hours only."
                           : "This project has an approved ship, so its details are locked."}
                 </p>
                 {(project.description ?? project.github?.description) && (
                   <p>{project.description ?? project.github?.description}</p>
+                )}
+                {editsWithShip && (
+                  <div className="pt-3">
+                    <ReshipFields
+                      edits={edits}
+                      projectTitle={project.title}
+                      hardware={project.track === "hardware"}
+                    />
+                  </div>
                 )}
               </div>
             ) : (

@@ -8,6 +8,8 @@ import { projectTrackIsHardware } from "@/lib/project-track";
 import { shipsJournalOnly } from "@/lib/team-submission";
 import { hardwareJournalSeconds } from "@/lib/journal-lapse";
 import { paidShipsBeforeRemake } from "@/lib/remadeProject";
+import { reshipSelection } from "@/lib/reshipSelection";
+import { reviewedLinks } from "@/lib/shipLinks";
 import { loadProjectCards } from "../../loadProjectCards";
 import { decideProjectAccess } from "./projectAccess";
 import EarlierNotes from "./EarlierNotes";
@@ -32,12 +34,13 @@ export default async function ProjectPage({
     select: {
       userId: true,
       githubUrl: true,
+      hackatimeProjects: true,
       permanentlyRejectedAt: true,
       permanentlyRejectedReason: true,
       members: { select: { userId: true } },
       submissions: {
         orderBy: { createdAt: "desc" },
-        select: { id: true, userId: true, status: true, ariPhase: true, reviewReason: true },
+        select: { id: true, userId: true, status: true, ariPhase: true, reviewReason: true, shippedDemoUrl: true, shippedThumbnailUrl: true },
       },
     },
   });
@@ -95,6 +98,20 @@ export default async function ProjectPage({
       : null,
   ]);
 
+  const reship =
+    viewerHasApprovedShip && !readOnly
+      ? await reshipSelection(
+          { id: projectId, hackatimeProjects: projectRow.hackatimeProjects },
+          user.id,
+          undefined,
+        ).then(({ selected, locked }) => ({
+          hackatimeProjects: selected,
+          lockedProjects: locked,
+          // links sent back with changes requested are kept for the next try
+          ...reviewedLinks(latestSubmission?.status === "REJECTED" ? latestSubmission : {}, project),
+        }))
+      : null;
+
   const missingHcaDetails =
     !readOnly &&
     (!hcaRow?.birthdate ||
@@ -120,6 +137,7 @@ export default async function ProjectPage({
           embassyJournalSeconds={embassyJournalSeconds}
           projectHasApprovedShip={approvedShippers.length > 0}
           viewerHasApprovedShip={viewerHasApprovedShip}
+          reship={reship}
           readOnly={readOnly}
           permanentlyRejected={Boolean(projectRow.permanentlyRejectedAt)}
           permanentlyRejectedReason={projectRow.permanentlyRejectedReason}

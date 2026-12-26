@@ -13,6 +13,7 @@ export default function HackatimeProjectPicker({
 	optional,
 	projectTitle,
 	selected,
+	locked = [],
 	onChange,
 	onLink,
 	labelClass,
@@ -23,6 +24,7 @@ export default function HackatimeProjectPicker({
 	optional: boolean;
 	projectTitle: string;
 	selected: string[];
+	locked?: string[];
 	onChange: (names: string[]) => void;
 	onLink: () => void;
 	labelClass: string;
@@ -183,7 +185,7 @@ export default function HackatimeProjectPicker({
 															<input
 																type="checkbox"
 																checked={checked}
-																disabled={!checked && atLimit}
+																disabled={checked ? locked.includes(name) : atLimit}
 																onChange={(event) => {
 																	const next = event.target.checked
 																		? [...selected, name]
@@ -191,7 +193,12 @@ export default function HackatimeProjectPicker({
 																	onChange(next);
 																}}
 															/>
-															<span className="wrap-anywhere">{name}</span>
+															<span className="wrap-anywhere">
+																{name}
+																{locked.includes(name) && (
+																	<span className="opacity-60"> (already shipped)</span>
+																)}
+															</span>
 														</label>
 													</li>
 												);
