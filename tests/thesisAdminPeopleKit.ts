@@ -206,6 +206,10 @@ db.shopOrder = {
   findMany: rows(() => world.shopOrders),
   update: record("shopOrder.update"),
 };
+db.shopGift = {
+  findMany: async () => [],
+  updateMany: record("shopGift.updateMany"),
+};
 db.shopItem = { updateMany: record("shopItem.updateMany") };
 db.passportOrder = { updateMany: record("passportOrder.updateMany") };
 db.referral = { findUnique: async () => null, count: async () => 0 };

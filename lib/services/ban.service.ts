@@ -23,6 +23,7 @@ export type BanActor = ServiceActor;
 export interface BanSummary {
   creditsRevoked: number;
   shopOrdersCancelled: number;
+  giftsCancelled: number;
   passportOrdersCancelled: number;
   projectsFlagged: number;
   submissionsToWithdraw: string[];
@@ -121,6 +122,26 @@ export async function banUser(input: {
       });
     }
 
+    // unopened gifts go the same way: stock returns, stamps do not
+    const open = { redeemedAt: null, canceledAt: null };
+    const openGifts = await transaction.shopGift.findMany({
+      where: { senderId: targetId, ...open },
+      select: { id: true, itemId: true, quantity: true },
+    });
+    let giftsCancelled = 0;
+    for (const gift of openGifts) {
+      const claimed = await transaction.shopGift.updateMany({
+        where: { id: gift.id, ...open },
+        data: { canceledAt: now },
+      });
+      if (claimed.count === 0) continue;
+      giftsCancelled += 1;
+      await transaction.shopItem.updateMany({
+        where: { id: gift.itemId, stock: { gte: 0 } },
+        data: { stock: { increment: gift.quantity } },
+      });
+    }
+
     const passportOrders = await transaction.passportOrder.updateMany({
       where: {
         currentState: { notIn: [...finalOrderStates] },
@@ -161,6 +182,7 @@ export async function banUser(input: {
     const result: BanSummary = {
       creditsRevoked,
       shopOrdersCancelled: cancelled.length,
+      giftsCancelled,
       passportOrdersCancelled: passportOrders.count,
       projectsFlagged: flagged.count,
       submissionsToWithdraw: forwarded.map((submission) => submission.id),
@@ -177,6 +199,7 @@ export async function banUser(input: {
           reason,
           creditsRevoked: result.creditsRevoked,
           shopOrdersCancelled: result.shopOrdersCancelled,
+          giftsCancelled: result.giftsCancelled,
           passportOrdersCancelled: result.passportOrdersCancelled,
           projectsFlagged: result.projectsFlagged,
         }),

@@ -104,7 +104,12 @@ const client = {
 	shopGift: model("shopGift"),
 	shopOrder: model("shopOrder"),
 	passportOrder: { updateMany: async () => ({ count: 0 }) },
-	creditTransaction: model("creditTransaction")
+	creditTransaction: model("creditTransaction"),
+	project: { updateMany: async () => ({ count: 0 }) },
+	mcpToken: { updateMany: async () => ({ count: 0 }) },
+	mcpOAuthRefreshToken: { updateMany: async () => ({ count: 0 }) },
+	session: { deleteMany: async () => ({ count: 0 }) },
+	submission: { findMany: async () => [] }
 };
 
 // one transaction at a time stands in for the row locks, and a throw rolls back
@@ -151,7 +156,11 @@ mock.module("./shop-phone.service", () => ({
 	saveUserPhoneNumber: async () => undefined
 }));
 
+mock.module("@/lib/exploreCache", () => ({ expireExplore: () => undefined }));
+
 const gifts = await import("./shopGift.service");
+const { banUser, unbanUser } = await import("./ban.service");
+const { adminServiceActor } = await import("./serviceActor");
 const { refundOrder } = await import("./shop.service");
 
 const user = (id: string) => byId("user", id) as Row;
@@ -394,6 +403,34 @@ describe("cancelGift", () => {
 		await redeem(code);
 		await expect(cancel()).rejects.toThrow("can't be canceled");
 		expect(balance("sender")).toBe(60);
+		expect(item().stock).toBe(3);
+	});
+});
+
+describe("gifts of a banned sender", () => {
+	const actor = adminServiceActor("staff");
+
+	it("are voided once, so nothing can be redeemed or reclaimed after an unban", async () => {
+		const code = await buy();
+		const summary = await banUser({ actor, targetId: "sender", reason: "test" });
+		expect(summary.giftsCancelled).toBe(1);
+		expect(tables.shopGift[0]?.canceledAt).toBeInstanceOf(Date);
+		expect(item().stock).toBe(5);
+		expect(balance("sender")).toBe(0);
+
+		await unbanUser({ actor, targetId: "sender" });
+		await expect(redeem(code)).rejects.toThrow(gifts.unusableCodeMessage);
+		await expect(cancel()).rejects.toThrow("can't be canceled");
+		expect(balance("sender")).toBe(0);
+		expect(item().stock).toBe(5);
+		expect(tables.creditTransaction.filter((row) => row.type === "REFUNDED")).toHaveLength(0);
+	});
+
+	it("leaves a redeemed gift with its receiver", async () => {
+		await redeem(await buy());
+		const summary = await banUser({ actor, targetId: "sender", reason: "test" });
+		expect(summary.giftsCancelled).toBe(0);
+		expect(tables.shopOrder[0]?.status).toBe("PENDING");
 		expect(item().stock).toBe(3);
 	});
 });

@@ -20,6 +20,8 @@ const transaction = {
   },
   shopGift: {
     findUnique: mock(async (): Promise<Row | null> => null),
+    findMany: record("shopGift.findMany", []),
+    updateMany: record("shopGift.updateMany", { count: 1 }),
   },
   shopItem: { updateMany: record("shopItem.updateMany") },
   passportOrder: { updateMany: record("passportOrder.updateMany", { count: 1 }) },
