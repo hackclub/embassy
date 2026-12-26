@@ -2,8 +2,6 @@ import { prisma } from "@/lib/prisma";
 import {
   decryptPII,
   encryptPII,
-  encryptPIIFields,
-  USER_PII_FIELDS,
 } from "@/lib/encryption";
 import { createLogger } from "@/lib/logger";
 import {
@@ -11,6 +9,8 @@ import {
   mapHcaContactClaims,
   type HcaContactFields,
 } from "@/lib/hcaProfile";
+import { saveHcaUserData } from "@/lib/services/shopAddress.service";
+import { addressHeldMessage } from "@/lib/shopAddressHeld";
 
 const refreshLogger = createLogger({ component: "hca-address-refresh" });
 
@@ -31,6 +31,7 @@ export interface RefreshedAddress {
 
 export type HcaAddressRefreshResult =
   | { status: "ok"; address: RefreshedAddress | null }
+  | { status: "held"; message: string }
   | { status: "needs_reauth" }
   | { status: "upstream_error" };
 
@@ -222,10 +223,7 @@ async function writeContact(userId: string, fields: HcaContactFields) {
   const data: Record<string, string | null> = {};
   for (const [column] of addressColumns) data[column] = fields[column] ?? null;
   if (fields.phoneNumber) data.phoneNumber = fields.phoneNumber;
-  await prisma.user.update({
-    where: { id: userId },
-    data: await encryptPIIFields(data, USER_PII_FIELDS),
-  });
+  return saveHcaUserData(userId, data);
 }
 
 function toRefreshedAddress(fields: HcaContactFields): RefreshedAddress | null {
@@ -304,6 +302,7 @@ export async function refreshHcaAddress(
   if (userinfo.kind === "upstream_error") return { status: "upstream_error" };
 
   const fields = mapHcaContactClaims(userinfo.claims);
-  await writeContact(userId, fields);
+  const { held } = await writeContact(userId, fields);
+  if (held) return { status: "held", message: addressHeldMessage };
   return { status: "ok", address: toRefreshedAddress(fields) };
 }

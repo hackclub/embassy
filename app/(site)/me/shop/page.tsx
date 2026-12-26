@@ -20,6 +20,7 @@ import MeNav from "../MeNav";
 import MeHeader from "../MeHeader";
 import MeNotice from "../MeNotice";
 import ShopTermsGate, { ShopTermsList } from "./ShopTermsGate";
+import AddressHeldNotice from "./AddressHeldNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -100,6 +101,8 @@ export default async function ShopPage({
           alert={banner.variant === "error"}
         />
       )}
+
+      <AddressHeldNotice />
 
       {termsAccepted && (makerRegion === null || addressChanged) && (
         <HcaDetailsPrompt redirectTo={shopPath} addAddressHref={addAddressHref}>

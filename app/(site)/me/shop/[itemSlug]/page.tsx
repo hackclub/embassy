@@ -11,6 +11,7 @@ import HcaDetailsPrompt from "../../HcaDetailsPrompt";
 import MeHeader from "../../MeHeader";
 import MeNav from "../../MeNav";
 import GoalCard from "../../goal/GoalCard";
+import AddressHeldNotice from "../AddressHeldNotice";
 import BuyItemForm from "../BuyItemForm";
 import ItemPicture from "../ItemPicture";
 import PixelChain from "../PixelChain";
@@ -91,6 +92,8 @@ export default async function ShopItemPage({
       </IntentLink>
 
       <MeHeader title={item.name} subtitle={details || undefined} />
+
+      <AddressHeldNotice />
 
       {termsAccepted && addressChanged && (
         <HcaDetailsPrompt redirectTo={returnPath}>

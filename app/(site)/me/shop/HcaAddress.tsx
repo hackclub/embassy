@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { slickFocusClass } from "../cardFinish";
 import HcaDetailsPrompt from "../HcaDetailsPrompt";
+import { addressHeldMessage } from "@/lib/shopAddressHeld";
 
 export interface MakerAddress {
   line1: string | null;
@@ -14,7 +15,7 @@ export interface MakerAddress {
   country: string | null;
 }
 
-type CheckState = "idle" | "checking" | "needsReauth" | "failed";
+type CheckState = "idle" | "checking" | "needsReauth" | "failed" | "held";
 
 const recheckAfterMs = 30_000;
 
@@ -74,6 +75,10 @@ export function HcaAddress({
         setCheckState("needsReauth");
         return;
       }
+      if (result.status === "held") {
+        setCheckState("held");
+        return;
+      }
       if (result.status !== "ok") {
         setCheckState("failed");
         return;
@@ -101,9 +106,11 @@ export function HcaAddress({
       ? "Checking Hack Club Auth…"
       : checkState === "failed"
         ? "Could not reach Hack Club Auth, so this is the address we have saved."
-        : lines.length === 0
-          ? "Add one on Hack Club Auth, then fetch it."
-          : "This is where we'll post it.";
+        : checkState === "held"
+          ? addressHeldMessage
+          : lines.length === 0
+            ? "Add one on Hack Club Auth, then fetch it."
+            : "This is where we'll post it.";
 
   return (
     <div>

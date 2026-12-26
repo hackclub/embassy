@@ -14,8 +14,14 @@ const userUpdates: Record<string, unknown>[] = [];
 mock.module("@/lib/active-user", () => ({
   getActiveUser: async () => session.user,
 }));
+const shopOrders = { current: [] as unknown[] };
 mock.module("@/lib/prisma", () => ({
   prisma: {
+    $transaction(run: (tx: unknown) => unknown) {
+      return run(this);
+    },
+    $executeRaw: async () => 0,
+    shopOrder: { findMany: async () => shopOrders.current },
     account: {
       findFirst: async () => accountRow.current,
       update: async (args: { data: Record<string, unknown> }) => {
@@ -25,6 +31,7 @@ mock.module("@/lib/prisma", () => ({
       updateMany: async () => ({ count: 1 }),
     },
     user: {
+      findUnique: async () => null,
       update: async (args: { data: Record<string, unknown> }) => {
         userUpdates.push(args.data);
         return {};

@@ -10,6 +10,7 @@ import { isShopRegion } from "@/lib/shop-regions";
 import { slackNamesFor } from "@/lib/viewerNames";
 import HcaDetailsPrompt from "../../HcaDetailsPrompt";
 import MeNav from "../../MeNav";
+import AddressHeldNotice from "../../shop/AddressHeldNotice";
 import { addAddressHrefFor, loadShopViewer } from "../../shop/loadShopViewer";
 import ShopTermsGate from "../../shop/ShopTermsGate";
 import GiftCard, { type OpenGiftView } from "./GiftCard";
@@ -65,6 +66,8 @@ export default async function OpenGiftPage({
   return (
     <>
       <MeNav />
+
+      <AddressHeldNotice />
 
       {canRedeem && addressChanged && (
         <HcaDetailsPrompt redirectTo={returnPath}>

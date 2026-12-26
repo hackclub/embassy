@@ -18,7 +18,7 @@ export async function GET() {
   const limit = await rateLimitIdentifier(user.id, RATE_LIMITS.addressRefresh);
   if (limit.allowed) {
     const result = await refreshHcaAddress(user.id).catch(() => null);
-    if (result?.status === "ok") redirect(markHcaFetched(shopPath));
+    if (result?.status === "ok" || result?.status === "held") redirect(markHcaFetched(shopPath));
   }
   await signIn(
     "hackclub",

@@ -12,7 +12,8 @@ import { auditLog } from "@/lib/audit";
 import { dropKeptAvatar } from "@/lib/avatarCache";
 import { getClientInfo } from "@/lib/request-id";
 import { createLogger } from "@/lib/logger";
-import { encryptIfPlaintext, encryptPIIFields, USER_PII_FIELDS } from "@/lib/encryption";
+import { encryptIfPlaintext } from "@/lib/encryption";
+import { saveHcaUserData } from "@/lib/services/shopAddress.service";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
 import { resolveHcaBaseScopes, resolveHcaExtendedScopes } from "@/lib/hca-scopes";
 import {
@@ -617,10 +618,7 @@ const authResult = NextAuth({
         const emailVerified = p.email_verified === true;
         if (emailVerified) data.emailVerified = new Date();
         if (Object.keys(data).length > 0) {
-          await prisma.user.update({
-            where: { id: user.id },
-            data: await encryptPIIFields(data, USER_PII_FIELDS),
-          });
+          await saveHcaUserData(user.id!, data);
         }
       } catch (e) {
         authLogger.warn(
