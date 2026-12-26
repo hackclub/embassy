@@ -73,7 +73,7 @@ describe('shop lookup', () => {
 describe('guide lookup', () => {
 	it('reads a known guide and nothing else', async () => {
 		const guide = await readGuide({ slug: 'website' });
-		expect('text' in guide && guide.text.length).toBeGreaterThan(200);
+		expect(guide.text?.length).toBeGreaterThan(200);
 		for (const slug of ['../../.env', 'missing', undefined, 4]) {
 			expect(await readGuide({ slug })).toHaveProperty('error', 'no_such_guide');
 		}
