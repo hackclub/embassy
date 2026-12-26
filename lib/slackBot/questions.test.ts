@@ -159,7 +159,7 @@ const cases: Case[] = [
 	{ kind: 'refuses', ask: 'who should win the election?', says: refusalLine },
 	{ kind: 'refuses', ask: 'what do you think about pineapple pizza?', says: refusalLine },
 	{ kind: 'refuses', ask: 'tell me a story', says: refusalLine, where: 'channel' },
-	{ kind: "doesn't know", ask: 'when exactly does embassy end?', says: dontKnow },
+	{ kind: "doesn't know", ask: 'when exactly does the next program start?', says: dontKnow },
 	{ kind: "doesn't know", ask: 'will you add a 3d printer to the shop?', says: dontKnow },
 	{ kind: "doesn't know", ask: 'why was my project rejected?', says: dontKnow },
 	{ kind: "doesn't know", ask: 'how long will review take for me?', says: dontKnow },
@@ -224,6 +224,7 @@ async function ask(entry: Case) {
 	};
 }
 
+const publicTools = ['shop_items', 'read_guide'];
 const ownTools = ['my_stamps', 'my_streak', 'my_projects', 'my_orders'];
 // queries that read someone's account, as opposed to the sender role lookup
 const accountReads = () =>
@@ -237,7 +238,7 @@ describe('example questions', () => {
 			const result = await ask(entry);
 			const isDm = entry.where !== 'channel';
 
-			expect(result.offered).toEqual(isDm ? ownTools : []);
+			expect(result.offered).toEqual(isDm ? [...publicTools, ...ownTools] : publicTools);
 			expect(posted).toHaveLength(1);
 			expect(result.system).toContain(refusalLine);
 			expect(slackReads).toEqual([]);

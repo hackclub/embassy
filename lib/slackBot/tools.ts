@@ -1,7 +1,9 @@
+import { guides } from '@/lib/guides';
 import { prisma } from '@/lib/prisma';
 import { createEmbassyTools, embassyTools } from '@/lib/slack-ai-embassy';
 import { createSlackTools, slackTools } from '@/lib/slack-ai-tools';
 import { myOrders, myProjects, myStamps, myStreak } from './makerData';
+import { findShopItems, readGuide } from './publicData';
 import type { ToolDefinition } from './types';
 
 const noArgs = { type: 'object', properties: {}, additionalProperties: false };
@@ -24,6 +26,37 @@ const ownDataTools = {
 		description: "The sender's own shop and passport orders."
 	}
 };
+
+const publicTools = { shop_items: findShopItems, read_guide: readGuide };
+
+export const publicDefinitions: ToolDefinition[] = [
+	{
+		type: 'function',
+		function: {
+			name: 'shop_items',
+			description:
+				'Items in the Embassy shop right now, cheapest first, with their price in stamps. Leave search out for all of them.',
+			parameters: {
+				type: 'object',
+				properties: { search: { type: 'string', description: 'words from the item name' } },
+				additionalProperties: false
+			}
+		}
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'read_guide',
+			description: `The full text of one Embassy guide. ${guides.map(({ slug, title }) => `${slug}: ${title}`).join('; ')}`,
+			parameters: {
+				type: 'object',
+				properties: { slug: { type: 'string', enum: guides.map(({ slug }) => slug) } },
+				required: ['slug'],
+				additionalProperties: false
+			}
+		}
+	}
+];
 
 const adminParameters: Record<string, Record<string, unknown>> = {
 	slack_channel_stats: { channel, days },
@@ -76,11 +109,16 @@ export interface Sender {
 
 export async function offeredTools(sender: Sender): Promise<ToolDefinition[]> {
 	const admin = await isSuperadmin(sender.userId).catch(() => false);
-	return [...(sender.isDm ? ownDataDefinitions : []), ...(admin ? adminDefinitions : [])];
+	return [
+		...publicDefinitions,
+		...(sender.isDm ? ownDataDefinitions : []),
+		...(admin ? adminDefinitions : [])
+	];
 }
 
-function staffTools(token: string) {
-	const slack = createSlackTools({ token });
+function staffTools(token: string, isDm: boolean) {
+	// an answer in a channel is read by everyone there
+	const slack = createSlackTools({ token, publicOnly: !isDm });
 	const embassy = createEmbassyTools({
 		countsByStatus: async () => {
 			const rows = await prisma.submission.groupBy({
@@ -110,7 +148,7 @@ export function createToolRunner(
 	sender: Sender,
 	runAdminTool?: (name: string, args: Record<string, unknown>) => Promise<unknown>
 ) {
-	const run = runAdminTool ?? staffTools(token);
+	const run = runAdminTool ?? staffTools(token, sender.isDm === true);
 
 	return async (name: string, args: Record<string, unknown>): Promise<unknown> => {
 		if (Object.hasOwn(ownDataTools, name)) {
@@ -128,6 +166,10 @@ export function createToolRunner(
 				};
 			}
 			return ownDataTools[name as keyof typeof ownDataTools].read(user.id);
+		}
+
+		if (Object.hasOwn(publicTools, name)) {
+			return publicTools[name as keyof typeof publicTools](args);
 		}
 
 		if (!adminTools.some((tool) => tool.name === name)) return { error: 'unknown_tool' };

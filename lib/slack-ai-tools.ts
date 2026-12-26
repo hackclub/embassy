@@ -137,6 +137,7 @@ export function slackDisplayName(
 
 export function createSlackTools(options: {
   token: string;
+  publicOnly?: boolean;
   call?: SlackApiCall;
   members?: (channelId: string) => Promise<Set<string>>;
 }) {
@@ -194,6 +195,8 @@ export function createSlackTools(options: {
       channels.find((channel) => channel.id === raw.trim()) ??
       channels.find((channel) => channel.name.toLowerCase() === wanted);
     if (!match) throw new Error("channel_not_found");
+    if (options.publicOnly && match.isPrivate)
+      throw new Error("private channels are only shown in a direct message");
     return match;
   }
 
@@ -250,7 +253,10 @@ export function createSlackTools(options: {
       if (name === "slack_list_channels") {
         const channels = await listChannels();
         return {
-          channels: channels.slice(0, 100).map((channel) => ({
+          channels: channels
+            .filter((channel) => !options.publicOnly || !channel.isPrivate)
+            .slice(0, 100)
+            .map((channel) => ({
             id: channel.id,
             name: channel.name,
             private: channel.isPrivate,

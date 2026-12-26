@@ -59,6 +59,8 @@ const nextConfig: NextConfig = {
   deploymentId: process.env.NEXT_DEPLOYMENT_ID || `build-${Date.now()}`,
   outputFileTracingIncludes: {
     "/guides/**": ["./content/guides/**"],
+    // the Slack bot answers from the guides
+    "/api/webhooks/slack/events": ["./content/guides/**"],
     // read from disk by the link preview picture
     "/u/**": ["./lib/profile/preview/fonts/**"],
   },

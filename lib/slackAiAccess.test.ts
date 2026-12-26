@@ -30,6 +30,7 @@ mock.module('@/lib/slack-avatar', () => ({
 	fetchSlackDisplayName: async () => 'Pixel'
 }));
 const { handleSlackAiEvent } = await import('@/lib/slack-ai');
+const { publicDefinitions } = await import('@/lib/slackBot/tools');
 
 afterAll(() => {
 	mock.module('@/lib/prisma', () => realPrisma);
@@ -121,7 +122,7 @@ describe('Slack bot access', () => {
 
 				await handleSlackAiEvent(event, {
 					complete: async (messages, options) => {
-						expect(options.tools).toEqual([]);
+						expect(options.tools).toEqual(publicDefinitions);
 						if (replies.length) return replies.shift()!;
 						expect(messages.at(-1)?.content).toContain('superadmin');
 						return say('Only superadmins can use tools.');

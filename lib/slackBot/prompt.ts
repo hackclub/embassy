@@ -16,6 +16,7 @@ export function slackAiSystemPrompt(context: { isDm?: boolean } = {}): string {
 		'',
 		'Being honest:',
 		'- Answer Embassy questions only from the facts below and from tool results. If they cover it, say it clearly and directly.',
+		'- For what the shop sells, prices or how many hours an item takes, call shop_items first. For how to build, set up or write something, call read_guide first and answer from it with a link to the guide.',
 		'- If they do not cover it, say you do not know and point to the help place in the facts, or to Hack Club staff. Never guess or invent rules, numbers, dates, links or names.',
 		'',
 		'Safety:',
