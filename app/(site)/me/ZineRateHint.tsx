@@ -19,5 +19,10 @@ export default function ZineRateHint({
   } else {
     text = `add a zine to earn ${zineCreditsPerHour} stamps/h instead of ${CREDITS_PER_HOUR}`;
   }
-  return <p className="text-sm text-govuk-text-muted">{text}</p>;
+  return (
+    <div className="text-sm text-govuk-text-muted">
+      <p>{text}</p>
+      {!approved && <p>made by you, not AI. PDF in your repo, picture in your README</p>}
+    </div>
+  );
 }
