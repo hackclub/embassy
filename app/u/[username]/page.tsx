@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProfilePage({ params }: Props) {
   const profile = await load((await params).username);
   if (!profile) notFound();
-  const owner = profile === 'limited' ? null : await loadOwner(profile.username);
+  const owner = profile === 'limited' ? null : await loadOwner(profile);
   const social = profile === 'limited' ? null : await profileSocial(profile.username);
   if (owner && profile !== 'limited') {
     return <OwnerProfile profile={profile} owner={owner} social={social} />;

@@ -1,12 +1,14 @@
 import type { ProfileInput } from '@/app/actions/profileCustomise';
 import { linkLabel, linkMaxCount, safeProfileLink } from '@/lib/profile/customise';
 import type { Theme } from '@/lib/profile/decor';
+import type { MedalToGo } from '@/lib/profile/medalLines';
 import type { PublicProfile } from '@/lib/profile/publicProfile';
 import type { StickerPlacement } from '@/lib/profile/stickers';
 
 export type OwnerData = {
   links: string[];
   emojiSearch: boolean;
+  medalsToGo: MedalToGo[];
   projects: { id: string; title: string; hidden: boolean }[];
 };
 

@@ -1,18 +1,10 @@
 import type { PublicProfile } from '@/lib/profile/publicProfile';
 import { accentSwatches } from './accentStyles';
-import AwardBadges from './AwardBadges';
 
-export default function ProfileTags({
-  tags,
-  badges
-}: {
-  tags: PublicProfile['tags'];
-  badges: PublicProfile['badges'];
-}) {
-  if (badges.length === 0 && tags.length === 0) return null;
+export default function ProfileTags({ tags }: { tags: PublicProfile['tags'] }) {
+  if (tags.length === 0) return null;
   return (
     <ul aria-label="Badges" className="flex flex-wrap items-center gap-2">
-      <AwardBadges badges={badges} />
       {tags.map((tag) => (
         <li
           key={tag.name}

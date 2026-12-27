@@ -1,6 +1,6 @@
 import type { AwardBadgeId } from '@/lib/profile/awardBadges';
 
-const badgeLogos: Record<AwardBadgeId, string> = {
+export const badgeLogos: Record<AwardBadgeId, string> = {
   flake: '/badges/flake.png',
   attache: '/badges/attache.png',
   envoy: '/badges/envoy.png',

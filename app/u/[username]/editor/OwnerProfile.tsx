@@ -70,6 +70,7 @@ export default function OwnerProfile({
         <ProfileView
           profile={shown}
           social={social}
+          medalsToGo={owner.medalsToGo}
           stickerLayer={
             draft ? (
               <EditableStickers

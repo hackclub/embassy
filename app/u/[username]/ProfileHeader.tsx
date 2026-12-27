@@ -1,7 +1,9 @@
 import BannerCanvas from '@/app/components/pixel/BannerCanvas';
+import type { MedalToGo } from '@/lib/profile/medalLines';
 import type { PublicProfile } from '@/lib/profile/publicProfile';
 import { accentRamps, accentSwatches } from './accentStyles';
 import FitName from './FitName';
+import MedalCase from './MedalCase';
 import { profileFontClasses, profileFontSizes } from './fonts';
 import ProfilePicture from './ProfilePicture';
 import ProfileTags from './ProfileTags';
@@ -10,10 +12,12 @@ import { buttonClass, panelClass } from './surfaces';
 export default function ProfileHeader({
   profile,
   onAddBio,
-  social
+  social,
+  medalsToGo
 }: {
   profile: PublicProfile;
   social?: React.ReactNode;
+  medalsToGo?: MedalToGo[];
   // only the maker gets one
   onAddBio?: () => void;
 }) {
@@ -33,24 +37,27 @@ export default function ProfileHeader({
             letter={profile.username.charAt(0).toUpperCase()}
             accentClass={accentSwatches[profile.accent]}
           />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:pt-2">
-            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-              <div className="min-w-0 flex-1 basis-60">
-                <FitName
-                  name={profile.username}
-                  className={`${profileFontClasses[profile.font]} ${profileFontSizes[profile.font].name} pb-1 leading-none`}
-                />
-                {profile.bio ? (
-                  <p className="mt-1 max-w-2xl text-[0.95rem] break-words">{profile.bio}</p>
-                ) : null}
-              </div>
-              <div className="max-sm:[&_a]:px-2.5 max-sm:[&_button]:px-2.5">
+          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-1.5 sm:relative sm:pt-2 @min-[60rem]:grid-cols-[minmax(0,1fr)_auto] @min-[60rem]:gap-x-6">
+            <div className="min-w-0 sm:pr-36 @min-[60rem]:col-span-2">
+              <FitName
+                name={profile.username}
+                className={`${profileFontClasses[profile.font]} ${profileFontSizes[profile.font].name} pb-1 leading-none`}
+              />
+            </div>
+            {profile.bio ? (
+              <p className="max-w-2xl text-[0.95rem] break-words @min-[60rem]:col-start-1">
+                {profile.bio}
+              </p>
+            ) : null}
+            {social ? (
+              <div className="flex max-sm:[&_a]:px-2.5 max-sm:[&_button]:px-2.5 sm:absolute sm:top-2 sm:right-0">
                 {social}
               </div>
-            </div>
-            <ProfileTags tags={profile.tags} badges={profile.badges} />
+            ) : null}
+            <MedalCase badges={profile.badges} medalsToGo={medalsToGo} />
+            <ProfileTags tags={profile.tags} />
             {profile.links.length > 0 || (!profile.bio && onAddBio) ? (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm @min-[60rem]:col-start-1">
                 {!profile.bio && onAddBio ? (
                   <button type="button" onClick={onAddBio} className={buttonClass}>
                     Add a bio
