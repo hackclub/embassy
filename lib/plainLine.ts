@@ -36,11 +36,11 @@ export function plainLine(raw: string | null | undefined, limit = longest): stri
 		.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
 		.replace(/<@[^>]*>/g, ' ')
 		.replace(/<\/?[a-z][^>]*>/gi, ' ')
+		.replace(/[*`~|\\]+/g, '')
 		.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '(link removed)')
 		.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '(email removed)')
 		.replace(phoneNumber, '(number removed)')
 		.replace(streetName, '(address removed)')
-		.replace(/[*`~|\\]+/g, '')
 		.replace(/^[#>\s-]+/, '');
 	return oneLine(text, limit);
 }

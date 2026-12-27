@@ -140,6 +140,10 @@ test('maker text cannot open a section, link out or carry contact details', () =
 	expect(plainLine('ask me at heidi@example.test or +1 (802) 555-0142')).toBe(
 		'ask me at (email removed) or (number removed)'
 	);
+	expect(plainLine('at h*ttps://evil.example now')).toBe('at (link removed) now');
+	expect(plainLine('ask heidi*@example.test or 802*-555-0142')).toBe(
+		'ask (email removed) or (number removed)'
+	);
 	expect(plainLine('Parts sent to 15 Falls Road today')).toBe(
 		'Parts sent to (address removed) today'
 	);
