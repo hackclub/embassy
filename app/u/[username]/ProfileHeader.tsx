@@ -1,5 +1,4 @@
 import BannerCanvas from '@/app/components/pixel/BannerCanvas';
-import ShareButton from '@/app/components/publicPage/ShareButton';
 import type { PublicProfile } from '@/lib/profile/publicProfile';
 import { accentRamps, accentSwatches } from './accentStyles';
 import FitName from './FitName';
@@ -45,14 +44,8 @@ export default function ProfileHeader({
                   <p className="mt-1 max-w-2xl text-[0.95rem] break-words">{profile.bio}</p>
                 ) : null}
               </div>
-              <div className="flex flex-wrap items-start gap-2 min-[360px]:flex-nowrap max-sm:[&_a]:px-2.5 max-sm:[&_button]:px-2.5 [&>div]:items-end">
+              <div className="max-sm:[&_a]:px-2.5 max-sm:[&_button]:px-2.5">
                 {social}
-                <ShareButton
-                  url={`/u/${profile.username}`}
-                  label="Share"
-                  shareTitle={profile.username}
-                  className={buttonClass}
-                />
               </div>
             </div>
             <ProfileTags tags={profile.tags} badges={profile.badges} />

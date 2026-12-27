@@ -27,7 +27,7 @@ export default async function ProfileReportsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Profile reports"
-        description="Comments on makers' public pages that someone reported. Only signed-in makers can see comments."
+        description="Comments are no longer shown on makers' pages. Reports from before can still be settled here."
       />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>

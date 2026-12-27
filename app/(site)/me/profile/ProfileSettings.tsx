@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import ShareButton from '@/app/components/publicPage/ShareButton';
 import { setProfilePublicAction } from '@/app/actions/profile';
-import { setCommentsEnabledAction } from '@/app/actions/profileComments';
 import { loadProfileSettings } from '@/lib/profile/settings';
 import { slickFocusClass, slickPillClass } from '../cardFinish';
 import SettingRow from '../settings/SettingRow';
@@ -30,12 +29,6 @@ export default async function ProfileSettings({ userId }: { userId: string }) {
             <form action={setProfilePublicAction}>
               <input type="hidden" name="isPublic" value={String(!profile.isPublic)} />
               <SwitchControl type="submit" checked={profile.isPublic} label="Profile page" />
-            </form>
-          </SettingRow>
-          <SettingRow title="Comments" description="Signed-in makers only">
-            <form action={setCommentsEnabledAction}>
-              <input type="hidden" name="commentsEnabled" value={String(!profile.commentsEnabled)} />
-              <SwitchControl type="submit" checked={profile.commentsEnabled} label="Comments" />
             </form>
           </SettingRow>
             <div className="flex flex-wrap items-start gap-2 py-2">

@@ -25,17 +25,6 @@ async function changeSocial(
 }
 
 // the wanted state is passed in, so a repeated call changes nothing
-export async function setLikeAction(username: string, liked: boolean): Promise<SocialState> {
-  return changeSocial(username, (likerId, profileUserId) =>
-    liked === true
-      ? prisma.profileLike.createMany({
-          data: [{ likerId, profileUserId }],
-          skipDuplicates: true
-        })
-      : prisma.profileLike.deleteMany({ where: { likerId, profileUserId } })
-  );
-}
-
 export async function setFollowAction(username: string, followed: boolean): Promise<SocialState> {
   return changeSocial(username, (followerId, followedId) =>
     followed === true

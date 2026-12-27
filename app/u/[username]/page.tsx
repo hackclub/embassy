@@ -8,7 +8,6 @@ import { getPublicProfile } from '@/lib/profile/publicProfile';
 import { profileMetadata } from '@/lib/profile/preview/previewMetadata';
 import { publicPageMetadata } from '@/lib/publicPageMetadata';
 import { RATE_LIMITS, rateLimitIdentifier } from '@/lib/rate-limit';
-import { commentsButton } from './commentsButton';
 import JoinButton from './JoinButton';
 import OwnerProfile from './editor/OwnerProfile';
 import { loadOwner } from './loadOwner';
@@ -39,13 +38,7 @@ export default async function ProfilePage({ params }: Props) {
   const profile = await load((await params).username);
   if (!profile) notFound();
   const owner = profile === 'limited' ? null : await loadOwner(profile.username);
-  const social =
-    profile === 'limited' ? null : (
-      <>
-        {await profileSocial(profile.username)}
-        {await commentsButton(profile.username)}
-      </>
-    );
+  const social = profile === 'limited' ? null : await profileSocial(profile.username);
   if (owner && profile !== 'limited') {
     return <OwnerProfile profile={profile} owner={owner} social={social} />;
   }
