@@ -1,0 +1,145 @@
+.frame {
+	position: relative;
+	overflow: hidden;
+	background: #f0f1e8;
+}
+
+.frame video {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 16 / 9;
+	cursor: pointer;
+}
+
+.controls {
+	position: absolute;
+	inset: auto 0 0;
+	padding: 48px 18px 10px;
+	background: linear-gradient(transparent, rgb(0 0 0 / 0.7) 45%, rgb(0 0 0 / 0.85));
+	color: #fff;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.15s;
+}
+
+.controls > * {
+	pointer-events: auto;
+}
+
+.frame:not([data-state='playing']) .controls,
+.frame[data-near='true'] .controls,
+.frame:has(:focus-visible) .controls {
+	opacity: 1;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.button {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 44px;
+	margin: 0 -6px;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+.last {
+	margin-left: auto;
+}
+
+.button:focus-visible,
+.bar:has(input:focus-visible) {
+	outline: 3px solid #fff;
+	outline-offset: -2px;
+}
+
+.time {
+	font-family: var(--font-pixel-hackers), monospace;
+	font-size: 24px;
+	line-height: 1;
+}
+
+.bar {
+	--at: calc(var(--played) * (100% - 12px));
+	position: relative;
+	height: 32px;
+}
+
+.bar::before,
+.bar::after {
+	content: '';
+	position: absolute;
+}
+
+.bar::before {
+	inset: 10px 0;
+	background: linear-gradient(#fff, #fff) no-repeat 0 0 / var(--at) 100% rgb(255 255 255 / 0.35);
+}
+
+.bar::after {
+	top: 4px;
+	left: var(--at);
+	width: 12px;
+	height: 24px;
+	background: #fff;
+}
+
+.bar input {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.frame:fullscreen {
+	background: #0b0c0c;
+}
+
+.frame:fullscreen video {
+	height: 100%;
+	object-fit: contain;
+}
+
+@media (max-width: 480px) {
+	.controls {
+		padding: 14px 10px 0;
+	}
+
+	.button {
+		height: 36px;
+	}
+
+	.button svg {
+		scale: 0.8;
+	}
+
+	.time {
+		font-size: 18px;
+	}
+
+	.bar {
+		height: 28px;
+	}
+
+	.bar::before {
+		inset: 9px 0;
+	}
+
+	.bar::after {
+		height: 20px;
+	}
+}

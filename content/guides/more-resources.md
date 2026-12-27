@@ -37,3 +37,5 @@ When a guide here stops being enough, these are worth the reading time.
 ## Asking for help
 
 The Embassy Slack is where the people who review projects also answer questions. Ask with a link to the repo and the exact error text, not a screenshot of a screenshot. You will get an answer much faster.
+
+Laptop photo: [Jared C. Benedict, CC BY-SA 3.0](https://commons.wikimedia.org/wiki/File:MacBook_white.png)

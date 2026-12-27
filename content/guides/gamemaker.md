@@ -93,11 +93,11 @@ Collectibles are the same shape: an `obj_coin` with a Collision event for `obj_p
 
 ## Playtest rhythm
 
-Run the game (green play button) after every change that affects how it feels. Tweak jump height and speed until they feel right — those two numbers are most of the fun.
+Run the game (green play button) after every change that affects how it feels. Tweak jump height and speed until they feel right. Those two numbers are most of the fun.
 
 ## Before submitting
 
 - the game runs from a fresh copy of the repo (GameMaker projects open in the free editor)
 - the exported web build (Project → Export → Web) runs on itch.io
 - the README says which keys to press
-- the journal has screenshots of early, rough versions — reviewers like seeing the project was built, not conjured
+- the repo has more than one commit, so reviewers can see the project was built, not conjured

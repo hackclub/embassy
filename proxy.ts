@@ -23,6 +23,7 @@ const publicPaths = [
   "/api/visits",
   "/api/orders",
   "/guides",
+  "/docs",
   "/api/webhooks/ari",
   "/api/webhooks/thesis",
   "/api/thesis/hackatime",

@@ -1,0 +1,123 @@
+Most projects get returned for the reasons on this page. We’re going to quickly explain what each reason means, and how/why you should fix it.
+
+> **These are not arbitrary metrics.** We’re here to help create **real, shipped** projects. Don’t know what that means? You should probably read our page on [what is Shipping](/docs/whatIsShipping).
+
+## Your repo
+
+<Reason id="privateRepo" title="Private repo, or a 404">
+It must be public, accessible to anyone without authentication.
+</Reason>
+
+<Reason id="missingFiles" title="Missing project files">
+This means you are missing the source files for your project! It's _really_ important you have these, since it means that other people (hint: this includes reviewers) can actually review your projects
+
+STLs, OBJs, 3MFs, or other mesh formats etc are not valid files for 3D models. They don’t preserve the original model’s information, and are super difficult to work off of.
+
+You should post a source file for the respective program (i.e `.f3d`, link to Onshape, etc) and a `.STEP` file.
+
+For PCBs, please include `.kicad_pro`, `.kicad_sch`, and `.kicad_pcb` files too. Similar to 3D models, gerbers are not enough since it doesn’t preserve the original design, and are super difficult to work off of.
+</Reason>
+
+<Reason id="poorReadme" title="Poor Quality README">
+This one is a pretty easy fix. Usually, it's because you're missing things described in the requirements for [software](/docs/shippingSoftware#a-good-readme) or [hardware](/docs/shippingHardware#a-good-readme).
+
+It's really important you have these because it makes your project understandable. Otherwise, whoever is looking at your project is going to spend a _lot_ of time trying to figure the above out!
+
+Do it not just for your reviewer, but also for yourself. It'll help you so much when you want to share your project to someone else, or when you look back on this project in 2-3 years and have forgotten the details.
+</Reason>
+
+<Reason id="noSteps" title="No install steps">
+Add the commands, test them on a clean folder. If step 2 fails, the review stops at step 2.
+</Reason>
+
+<Reason id="aiReadme" title="README looks AI-generated">
+Rewrite it in your own words, disclose AI use.
+</Reason>
+
+## Your demo
+
+<Reason id="noDemo" title="Nothing to look at">
+Add a demo link and screenshots. For software, it must be a publicly accessible link where anyone can experience the project without requiring significant technical knowledge. See [what to link](/docs/shippingSoftware#somewhere-to-try-it).
+
+For hardware, add pictures and a demo video if you've built it.
+</Reason>
+
+<Reason id="deadDemo" title="The demo link is broken">
+Your demo link is broken or not able to be publicly experienced. Fix it, then open it in a private window.
+</Reason>
+
+<Reason id="doesNotRun" title="Project does not run">
+It doesn't run, or it does not work as described (ex. project description claims Google OAuth support but no option is shown during login). Fix it, then resubmit.
+</Reason>
+
+## Your hours
+
+<Reason id="unclearHours" title="Hours unverified">
+For software, link the [Hackatime](/docs/hackatime) project and keep the editor plugin running.
+
+For hardware, write [journal entries](/docs/journaling) and attach your [Lapses](/docs/lapse). Hours with no Lapse can get [deflated heavily](/docs/journaling#deflation).
+</Reason>
+
+## Your design
+
+<Reason id="incompleteModel" title="Incomplete 3D model">
+This means your CAD model is missing parts that are crucial to your assembly. Just having the case isn't enough! You should also include any electronics (Raspberry Pis, Screens, Motors, etc) that you'll use.
+
+Adding all the electronics & components is really, _really_, important. Not only for yourself, but also because it helps you avoid errors when you're actually assembling your project together.
+
+Unlike software, errors in hardware can be very expensive, not just in money, but also time. One wrong part can set you back multiple weeks. You really want to avoid that.
+
+Fortunately, there is a solution to this! Tools like Fusion360 and Onshape allow you to create 1:1 models of your designs vs real life. That means that as long as everything matches up in your 3D model, everything will match in real life too!
+</Reason>
+
+<Reason id="missingFirmware" title="Incomplete firmware">
+This likely means your firmware is too simple, is missing libraries, or instructions to compile. It’s really easy to overlook the firmware of the project. Make sure you have as much firmware as you can without the physical hardware. Firmware to “test” to make sure all components are working is not enough, you need to have put in an attempt to code the logic of your project.
+
+E.g. almost the entirety of any keyboard's firmware can be generated purely from the schematic, and this also goes for many other projects too.
+</Reason>
+
+<Reason id="unclearWiring" title="Unclear wiring diagram">
+This means your wiring diagram is too confusing, or incomplete. Singular lines connecting screenshots of parts is not a wiring diagram. You need to clearly label each connection between components.
+</Reason>
+
+## Lack of polish
+
+What the heck is project polish?
+
+Polishing your project is the process of turning your project from a minimum technical demo to a completed project. The easiest way to think of polishing your design is adding detail to it!
+
+Take a look at Orpheuspad, the example macropad Alex made for Hack Club’s Hackpad. Here's what it looked like as a purely functional prototype:
+
+![Orpheuspad before polish](/guides/fallout/orpheuspad-before.webp)
+
+Looks decent, but could be _way_ better. Here's what it looks like after Alex polished it a ton!
+
+![Orpheuspad after polish](/guides/fallout/orpheuspad-after.webp)
+
+Notice the details? Alex added the following:
+
+- Embossed triangle pattern in the middle
+- 5 degree tilt at the bottom
+- Rounded corners
+- Chamfers across the entire case
+- Embossed Hack Club "h" logo in the top right
+- First layer colour change
+- Different heights on the acrylic
+
+There's more, but what we want you to notice is how _none_ of those changes are required for the function of the macropad, yet they made the project way better & cooler. Alex turned Orpheuspad from a plain rectangular block, to a sharp, tech-themed desk gadget.
+
+## Plagiarism or fraud
+
+<Reason id="tutorialCopy" title="Tutorial copy">
+Make it yours: new features, art, levels, or logic.
+</Reason>
+
+The following is NOT okay:
+
+<Dont>
+- Following tutorials almost exactly 1:1
+- Submitting projects designed by other people as your own
+- Having an AI generate the whole thing and presenting it as your work
+- Leaving your timelapse running while not doing anything
+- Attempting to inflate the amount of time tracked, through both automated and manual means
+</Dont>

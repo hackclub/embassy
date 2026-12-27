@@ -12,13 +12,19 @@ const cornerLinks = [
 
 export default function CornerLinks() {
   const pathname = usePathname();
+  const inDocs = pathname === "/docs" || pathname.startsWith("/docs/");
   const footerHidden =
     pathname === "/me" || pathname.startsWith("/me/") || isGuidesPath(pathname);
   if (!footerHidden) return null;
   return (
     <nav
       aria-label="Legal"
-      className="pointer-events-none fixed bottom-1 right-1 z-10 flex max-w-[calc(100vw-0.5rem)] flex-wrap justify-end gap-x-2 text-[11px] leading-4 sm:bottom-2 sm:right-2"
+      // the docs have text at their foot that floating links would cover
+      className={
+        inDocs
+          ? "flex h-8 items-center justify-center gap-x-2 text-[11px] leading-4"
+          : "pointer-events-none fixed bottom-1 right-1 z-10 flex max-w-[calc(100vw-0.5rem)] flex-wrap justify-end gap-x-2 text-[11px] leading-4 sm:bottom-2 sm:right-2"
+      }
     >
       {cornerLinks.map((link) => (
         <a

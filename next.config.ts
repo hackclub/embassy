@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import createMDX from "@next/mdx";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import { imagePublicBase } from "./lib/r2-public-url";
 
@@ -59,8 +60,8 @@ const nextConfig: NextConfig = {
   deploymentId: process.env.NEXT_DEPLOYMENT_ID || `build-${Date.now()}`,
   outputFileTracingIncludes: {
     "/guides/**": ["./content/guides/**"],
-    // the Slack bot answers from the guides
-    "/api/webhooks/slack/events": ["./content/guides/**"],
+    // the Slack bot answers from the guides and docs
+    "/api/webhooks/slack/events": ["./content/guides/**", "./content/docs/**"],
     // read from disk by the link preview picture
     "/u/**": ["./lib/profile/preview/fonts/**"],
   },
@@ -69,6 +70,13 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "6mb",
     },
+  },
+  async redirects() {
+    return [
+      { source: "/guides/start-a-project", destination: "/docs", permanent: false },
+      { source: "/guides/hardware", destination: "/docs/shippingHardware", permanent: false },
+      { source: "/guides/shipping", destination: "/docs/whatIsShipping", permanent: false },
+    ];
   },
   async headers() {
     return [
@@ -121,7 +129,10 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withSentryConfig(nextConfig, {
+// turbopack only takes plugins by name
+const withMDX = createMDX({ options: { remarkPlugins: ["remark-gfm"] } });
+
+export default withSentryConfig(withMDX(nextConfig), {
 
   org: process.env.SENTRY_ORG ?? "",
 

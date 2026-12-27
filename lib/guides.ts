@@ -14,19 +14,11 @@ const guideDir = join(process.cwd(), 'content', 'guides');
 
 export const guides: Guide[] = [
 	{
-		slug: 'start-a-project',
-		title: 'Start a project',
-		description: 'Pick an idea you will not get bored of, set up a repo, and log the hours.',
-		minutes: 6,
-		order: 1,
-		credit: 'Topics from the Horizons guides and the Embassy review gates.'
-	},
-	{
 		slug: 'git-and-github',
 		title: 'Git and GitHub',
 		description: 'Clone a repo, commit like a person who will read their own history, and push.',
 		minutes: 7,
-		order: 2,
+		order: 1,
 		credit: 'Inspired by the Horizons git guide by Phthallo (originally for HCTG).'
 	},
 	{
@@ -34,7 +26,7 @@ export const guides: Guide[] = [
 		title: 'Write a README that ships',
 		description: 'The file reviewers read first, and the most common reason a project comes back.',
 		minutes: 6,
-		order: 3,
+		order: 2,
 		credit: 'Inspired by the Horizons README guide by Violet.'
 	},
 	{
@@ -42,7 +34,7 @@ export const guides: Guide[] = [
 		title: 'Build a website',
 		description: 'HTML, CSS and somewhere to host it, from a blank file to a link people can open.',
 		minutes: 8,
-		order: 4,
+		order: 3,
 		credit: 'Inspired by the Horizons Tribute guide by Phthallo.'
 	},
 	{
@@ -50,7 +42,7 @@ export const guides: Guide[] = [
 		title: 'A web app with Flask',
 		description: 'Routes, templates and CSS in Python, then somewhere to run it.',
 		minutes: 9,
-		order: 5,
+		order: 4,
 		credit: 'Inspired by the Horizons Flask guide by Mustafa.'
 	},
 	{
@@ -58,7 +50,7 @@ export const guides: Guide[] = [
 		title: 'A platformer in Godot',
 		description: 'Scenes, a player, tiles and a camera, then an export for itch.io.',
 		minutes: 10,
-		order: 6,
+		order: 5,
 		credit: 'Inspired by the Horizons Godot guide by Estella Gu (originally for Jumpstart).'
 	},
 	{
@@ -66,33 +58,16 @@ export const guides: Guide[] = [
 		title: 'A game in GameMaker',
 		description: 'Sprites, objects, rooms and collisions without drowning in menus.',
 		minutes: 10,
-		order: 7,
+		order: 6,
 		credit:
 			'Inspired by the Horizons GameMaker guide by Rishabh Agarwal (Campfire Overdrive), transcribed by JakeOJeff.'
-	},
-	{
-		slug: 'hardware',
-		title: 'Hardware projects',
-		description: 'What counts, how to log build time, and what to ship for a review.',
-		minutes: 7,
-		order: 8,
-		credit: 'Inspired by the Horizons hardware guidelines and the Highway journal template (acon).'
-	},
-	{
-		slug: 'shipping',
-		title: 'Submit and get it sent',
-		description:
-			'The Embassy review, the things that get projects rejected, and how shipping works.',
-		minutes: 8,
-		order: 9,
-		credit: 'Topics from the Horizons shipping guide, rewritten for Embassy.'
 	},
 	{
 		slug: 'more-resources',
 		title: 'More resources',
 		description: 'Extra reading for games, graphics and hardware when a guide is not enough.',
 		minutes: 3,
-		order: 10,
+		order: 7,
 		credit: 'Inspired by the Horizons more resources page, compiled by Violet and noob.'
 	}
 ];

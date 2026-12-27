@@ -1,3 +1,4 @@
 export function isGuidesPath(pathname: string): boolean {
-  return pathname === "/guides" || pathname.startsWith("/guides/");
+  // the docs share the guide pages' layout
+  return ["/guides", "/docs"].some((root) => pathname === root || pathname.startsWith(root + "/"));
 }

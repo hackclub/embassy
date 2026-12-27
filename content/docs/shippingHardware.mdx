@@ -1,0 +1,103 @@
+Embassy wants you to create [**real, shipped projects**](/docs/whatIsShipping).
+
+Read through all of them! It’s easy to miss one.
+
+You need at least 2 hours in your [journal](/docs/journaling) to ship. Record them with [Lapse](/docs/lapse) when you can, because hours without a Lapse can get [cut a lot](/docs/journaling#deflation).
+
+## 1. A Good README
+
+Your README is people’s first impression. Make it awesome! Someone landing on your repository for the first time should understand:
+
+- What your project is
+- What it does
+- Why it exists
+- How much AI you used and where, if any
+
+If they have to open even a single file, your README is not doing its job. At minimum, your `README.md` file must include an explanation of what your project is:
+
+<Do>
+- Short description of what your project is! Highlight what makes it unique
+- How do you use it? Be detailed! Others can’t read your mind.
+- Why did you make it? Be personal! Are you solving a problem? Trying to make something smaller than previously thought possible?
+</Do>
+
+Add images! A picture is worth a thousand words. Include:
+
+<Do>
+- Screenshots of a full 3D model of your project fully assembled, if you have one
+- Screenshots of your PCB with components, if you have one
+- A clear wiring diagram, if you’re not using a PCB
+- Anything else that makes it clear what your project is and what it’s for
+</Do>
+
+## 2. A fully finished design
+
+Whoa… A lot at first glance! Breathe. You got this. It’s simpler than it seems!
+
+For a design to be 100% finished, someone else should be able to read your repo, understand, and replicate it… i.e. You need to include all files and instructions!
+
+A project that only you can make is not [**shipped**](/docs/whatIsShipping). It only lives in your head.
+
+The design should also reasonably actually work! Of course, you can’t be sure until building it, but stuff like floating parts, incomplete firmware, or parts attached with “magic” is a no-go.
+
+### At minimum, your project should be
+
+<Do>
+- Original, custom design by you. **Not a direct copy of a kit, a tutorial, or someone else.**
+- If it has a case or 3D parts, has a complete CAD assembly, with all components (including electronics).
+- Have a concrete way to attach components (including electronics). Use screws, clips, etc. It should feel solid, and not held up by tape, glue, and dreams.
+- Has firmware if applicable, even if it’s untested. If you have a microcontroller, you should probably have firmware.
+</Do>
+
+Get someone else to sanity check your design! It’s EASY to miss things. Ask a friend, or in #embassy, and fix them before submitting!
+
+### Your repository needs all your project files
+
+<Do>
+- A BOM (Bill of Materials), with links! Even if you own a part, still include it. Someone else needs to be able to build what you’ve designed
+- The source files of your PCB, if you have one (`.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `.epro`, `gerbers.zip`, etc)
+- If you have 3D models, `.step` files of your project’s 3D CAD and the source design file (`.f3d`, `FCStd`, or a link to onshape)
+- Your firmware files, if applicable. Make sure to include the source code
+- ANY other files that are part of your project (libraries, references, etc.)
+- Make sure your repository is well organized. Use and name folders and files clearly
+</Do>
+
+## 3. What you can submit
+
+One of:
+
+<Do>
+- A working prototype that does the thing
+- A finished build
+- For larger projects, a polished design package: clean code, CAD, schematics, wiring diagram, BOM, and a plan you could hand to a fab. Say so in the README if that is what you are submitting
+</Do>
+
+If you’ve built it, include:
+
+<Do>
+- Pictures of your project, finished and IRL
+- A demo video showing it off and how it works. Share it on YouTube or Reddit!
+</Do>
+
+## You shouldn’t have
+
+<Dont>
+- AI-generated journal entries or README prose. Using AI is allowed when you disclose it
+- Designs copied from other people. It’s okay to reference or use parts of other’s work. Make sure to credit it. Never present others’ work as your own.
+- Missing files! Check the above
+- The same project in another Hack Club program (Blueprint, Stasis, Fallout, and so on). One project, one program
+</Dont>
+
+> Any project that includes stolen content, something generated wholesale by an AI and presented as your work, or other fraudulent/dishonest material may be permanently rejected and could result in a ban from Embassy and other Hack Club programs.
+
+## Examples
+
+Here are some examples of well-shipped projects made by Hack Clubbers! Notice how their READMEs are clear, organized repositories, and clear journals.
+
+<Pictures>
+![NotARoomba’s Cyberboard](/guides/fallout/cyberboard.webp)
+![KOEGlike’s Split Keyboard](/guides/fallout/split-keyboard.webp)
+![Kai’s Cheetah MX4 Mini](/guides/fallout/cheetah-mx4.webp)
+</Pictures>
+
+[NotARoomba’s Cyberboard](https://github.com/notaroomba/cyberboard), [KOEGlike’s Split Keyboard](https://github.com/KOEGlike/mito) and [Kai’s Cheetah MX4 Mini](https://github.com/KaiPereira/Cheetah-MX4-Mini).

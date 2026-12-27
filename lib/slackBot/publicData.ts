@@ -1,6 +1,7 @@
 import { itemSlugs } from '@/app/(site)/me/shop/itemSlugs';
 import { getBaseUrl } from '@/lib/base-url';
 import { CREDITS_PER_HOUR } from '@/lib/constants';
+import { docs, findDoc, readDocBody } from '@/lib/docs';
 import { findGuide, guides, readGuideBody } from '@/lib/guides';
 import { prisma } from '@/lib/prisma';
 import { getLockedItemIds } from '@/lib/services/communityGoal.service';
@@ -68,8 +69,16 @@ export async function findShopItems(args: Record<string, unknown>) {
 }
 
 export async function readGuide(args: Record<string, unknown>) {
-	const guide = typeof args.slug === 'string' ? findGuide(args.slug) : undefined;
-	const body = guide && readGuideBody(guide.slug);
-	if (!guide || !body) return { error: 'no_such_guide', slugs: guides.map(({ slug }) => slug) };
-	return { title: guide.title, page: `${getBaseUrl()}/guides/${guide.slug}`, text: body.slice(0, maxGuideChars) };
+	const slug = typeof args.slug === 'string' ? args.slug : '';
+	const doc = findDoc(slug);
+	const page = doc ?? findGuide(slug);
+	const body = doc ? readDocBody(slug) : readGuideBody(slug);
+	if (!page || !body) {
+		return { error: 'no_such_guide', slugs: [...docs, ...guides].map((known) => known.slug) };
+	}
+	return {
+		title: page.title,
+		page: `${getBaseUrl()}/${doc ? 'docs' : 'guides'}/${slug}`,
+		text: body.slice(0, maxGuideChars)
+	};
 }

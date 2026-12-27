@@ -80,4 +80,4 @@ Whatever you pick, put the live link at the top of your README. A reviewer shoul
 - the live link works in a private window
 - the repo has the source, not only a build output
 - the README says what it is and how to run it locally
-- the journal shows the days between the first commit and the last
+- the Hackatime project is linked, so your hours count

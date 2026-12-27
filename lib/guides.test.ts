@@ -63,8 +63,8 @@ describe('guides', () => {
 	});
 
 	it('finds guides by slug', () => {
-		const guide = findGuide('shipping');
-		expect(guide?.title).toBe('Submit and get it sent');
+		const guide = findGuide('readme');
+		expect(guide?.title).toBe('Write a README that ships');
 		expect(findGuide('nope')).toBeUndefined();
 	});
 });

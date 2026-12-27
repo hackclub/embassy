@@ -91,7 +91,7 @@ Keep data in a JSON file or SQLite (`import sqlite3`) until you know what it sho
 
 ## Deploy
 
-- **Render** or **Fly.io**: connect the repo, they detect Flask, free tiers exist.
+- **Railway** or **Vercel**: connect the repo. Skip Render, it takes too long to wake up when a reviewer opens it.
 - **PythonAnywhere**: upload, no command line after setup.
 - **A small VPS**: `gunicorn app:app`, then a reverse proxy. Only if you want to learn it.
 
@@ -106,4 +106,4 @@ pip freeze > requirements.txt
 - no secrets in the repo (`.env` in `.gitignore`, keys in environment variables)
 - a `README` section that lists the install commands you actually ran
 - the deployed link works in a private window
-- the journal has what broke along the way, not just the finished result
+- the Hackatime project is linked, so your hours count

@@ -58,5 +58,5 @@ EXPLORE AND PROFILES
 /me/explore shows what everyone shipped. You can upvote projects that are not yours; votes do not change reviews or stamps. Makers can have a public profile page with their projects and medals, and you can follow makers. Explore suggests a few makers above the projects.
 
 WHERE TO GET HELP
-The guides at /guides cover starting a project, Git and GitHub, writing a README, building a website, Flask, Godot, GameMaker, hardware, submitting, and more resources. The Embassy channel here on Slack is the help place, and it is where the people who review projects also answer questions: ask with a link to the repo and the exact error text, not a screenshot of a screenshot. Account settings, including your Hackatime link, are at /me/settings.`;
+The docs at /docs cover what shipping is, shipping software and hardware, Hackatime, journaling, Lapse, why projects come back, stamps, medals and common questions. The guides at /guides cover Git and GitHub, writing a README, building a website, Flask, Godot, GameMaker, and more resources. The Embassy channel here on Slack is the help place, and it is where the people who review projects also answer questions: ask with a link to the repo and the exact error text, not a screenshot of a screenshot. Account settings, including your Hackatime link, are at /me/settings.`;
 }

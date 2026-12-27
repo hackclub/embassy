@@ -1,0 +1,92 @@
+Generally, a shipped project:
+
+<Do>
+- Works (as a minimum viable product, even if it's not fully complete yet)
+- Has its full code published to a site like GitHub
+- Is able to be experienced by anyone with minimal technical knowledge
+- Requires less than 2 minutes of setup
+- Is reproducible
+</Do>
+
+You need at least 2 hours on [Hackatime](/docs/hackatime) to ship. You don't need a journal, that's only for [hardware](/docs/shippingHardware).
+
+## 1. A Good README
+
+Your README is people’s first impression. Make it awesome! Someone landing on your repository for the first time should understand:
+
+- What your project is
+- What it does
+- Why it exists
+- How much AI you used and where, if any
+
+If they have to open even a single file, your README is not doing its job. The [README guide](/guides/readme) has one you can copy.
+
+## 2. Your code
+
+The code link must point to a version-control repository, preferably on GitHub, though other providers (GitLab, Bitbucket, etc.) are permitted.
+
+<Do>
+- It must be **public**, accessible to anyone without authentication.
+- It must contain a **README**. The README should explain what the project is, how to set it up, and how to run it.
+- It should have **multiple commits** that reflect the development progress of the project. The commit history should tell the story of how the project was built over time.
+- A license is not required but is a good practice and we highly encourage it!
+</Do>
+
+## 3. Somewhere to try it
+
+The demo link must be a publicly accessible link where anyone can experience the project without requiring significant technical knowledge.
+
+The project does not need to run on every platform. As long as it can be experienced on at least one platform (e.g. Windows, macOS, Linux, or the web), it satisfies this requirement.
+
+> Although appreciated as a form of showcase, **video demos are not allowed as the playable link for software projects**, including games.
+
+### Websites and web apps
+
+Must be published to a public URL, and must not be gated behind credentials (you need to provide demo login information).
+
+### Games
+
+A web game must be hosted either on a web host (e.g., GitHub Pages, Vercel) or on itch.io as a play-in-browser game. A downloadable game must have a build for at least one of the major operating systems (no source code dumps!)
+
+### Desktop apps
+
+Must have a build for one or more of the major platforms (Windows, Mac, and Linux), like a GitHub release with an installer/executable file.
+
+### Mobile apps
+
+A Play Store or App Store release, a test release (via TestFlight for iOS), or a signed APK or IPA build with sideloading instructions.
+
+### Command line tools
+
+Must be released as either a package on a package host (PyPI, crates.io, npm, etc.) or an executable file.
+
+### Libraries
+
+Must be released as a package on a package host, with documentation such that other users will be able to use it. It doesn't need to be insanely detailed, but should cover all the functions.
+
+### Browser extensions
+
+Must be published to one or both of the Firefox and Chrome stores.
+
+### Discord and Slack bots
+
+Must have a functional invite link with proper scopes, and an invite link to a test server or channel where users can see the bot functioning.
+
+### Mods and plugins
+
+Must be fully published to the respective platform's mod hosting site (Modrinth, Curseforge, Steam Workshop, VS Code Extensions Store, etc.)
+
+## Where to host it
+
+Don't use a platform that has a lengthy (more than 30 seconds) spin-up time. Would you patronize a website that takes 30s to load each time you visit it?
+
+<Dont>
+- Streamlit
+- Render
+</Dont>
+
+<Do>
+- Nest
+- Railway
+- Vercel
+</Do>

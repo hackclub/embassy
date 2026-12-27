@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { findGuide, guides, type Guide } from '@/lib/guides';
+import { guides, type Guide } from '@/lib/guides';
 import { ClockIcon, slickPanelClass, slickPillClass } from '../me/cardFinish';
 
 export const metadata: Metadata = {
@@ -48,7 +48,6 @@ function GuideCard({ guide }: { guide: Guide }) {
 
 export default function GuidesPage() {
 	const [firstGuide, ...restGuides] = guides;
-	const submitGuide = findGuide('shipping');
 
 	return (
 		<div className="relative z-10 mx-auto w-full max-w-5xl px-4 py-12 sm:px-6">
@@ -58,20 +57,11 @@ export default function GuidesPage() {
 					Guides
 				</h1>
 				<p className="mt-4 max-w-2xl font-polysans text-govuk-text-muted">
-					Everything between &ldquo;I have an idea&rdquo; and &ldquo;a card arrived in the
-					post&rdquo;. Read the first one before you start and{' '}
-					{submitGuide ? (
-						<Link
-							href={`/guides/${submitGuide.slug}`}
-							className="text-govuk-black underline underline-offset-4 dark:text-white"
-						>
-							{submitGuide.title.toLowerCase()}
-						</Link>
-					) : (
-						'the last one'
-					)}{' '}
-					before you submit.
+					Read the docs before you submit.
 				</p>
+				<Link href="/docs" className={`${slickPillClass} mt-3 inline-block no-underline`}>
+					docs →
+				</Link>
 			</header>
 
 			{firstGuide && (

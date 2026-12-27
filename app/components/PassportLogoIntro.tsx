@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { isGuidesPath } from "./chromelessPaths";
 
 const SEEN_KEY = "embassy:logo-intro-seen";
 
@@ -11,7 +12,8 @@ export default function PassportLogoIntro() {
   const [done, setDone] = useState(false);
   const pathname = usePathname() ?? "";
 
-  const isLanding = pathname === "/";
+  // it flies into the header logo, which these pages do not have
+  const isHeaderless = pathname === "/" || isGuidesPath(pathname);
 
   const finish = useCallback(() => {
     try {
@@ -33,14 +35,12 @@ export default function PassportLogoIntro() {
   }, []);
 
   useEffect(() => {
-    if (!mounted || done || isLanding) return;
+    if (!mounted || done || isHeaderless) return;
     const t = setTimeout(finish, 2600);
     return () => clearTimeout(t);
-  }, [mounted, done, isLanding, finish]);
+  }, [mounted, done, isHeaderless, finish]);
 
-  if (isLanding || !mounted) return null;
-
-  if (isLanding) return null;
+  if (isHeaderless || !mounted) return null;
 
   return (
     <>

@@ -94,6 +94,7 @@ describe('embassyKnowledge covers every topic in the brief', () => {
 		['GIFTS AND TIPS', '/me/gift'],
 		['REFERRALS', '/me/referrals'],
 		['COMMUNITY GOALS', 'lock a shop item'],
+		['WHERE TO GET HELP', '/docs'],
 		['WHERE TO GET HELP', '/guides'],
 	];
 

@@ -83,5 +83,4 @@ Test the uploaded build in a private window. If it shows a black box, the zip us
 - the exported web build runs, with sound and controls working
 - the repo has the project folder, plus your assets or their sources
 - the README says how to open it in Godot and how to play
-- the journal shows what you changed between sessions, with screenshots of levels
 - the hours in Hackatime match the days you actually worked

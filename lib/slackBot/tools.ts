@@ -1,3 +1,4 @@
+import { docs } from '@/lib/docs';
 import { guides } from '@/lib/guides';
 import { prisma } from '@/lib/prisma';
 import { createEmbassyTools, embassyTools } from '@/lib/slack-ai-embassy';
@@ -27,6 +28,8 @@ const ownDataTools = {
 	}
 };
 
+const readable = [...docs, ...guides];
+
 const publicTools = { shop_items: findShopItems, read_guide: readGuide };
 
 export const publicDefinitions: ToolDefinition[] = [
@@ -47,10 +50,10 @@ export const publicDefinitions: ToolDefinition[] = [
 		type: 'function',
 		function: {
 			name: 'read_guide',
-			description: `The full text of one Embassy guide. ${guides.map(({ slug, title }) => `${slug}: ${title}`).join('; ')}`,
+			description: `The full text of one Embassy docs page or guide. ${readable.map(({ slug, title }) => `${slug}: ${title}`).join('; ')}`,
 			parameters: {
 				type: 'object',
-				properties: { slug: { type: 'string', enum: guides.map(({ slug }) => slug) } },
+				properties: { slug: { type: 'string', enum: readable.map(({ slug }) => slug) } },
 				required: ['slug'],
 				additionalProperties: false
 			}
