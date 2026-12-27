@@ -9,10 +9,12 @@ const avatarBytes = await sharp({
 	.png()
 	.toBuffer();
 mock.module('@/lib/profile/image', () => ({
-	proxyAvatar: async () => new Response(new Uint8Array(avatarBytes), { status: avatarStatus })
+	proxyAvatar: async () => new Response(new Uint8Array(avatarBytes), { status: avatarStatus }),
+	proxyStoredImage: async () => new Response(new Uint8Array(avatarBytes), { status: avatarStatus })
 }));
 
 const { renderPreview } = await import('../../../app/u/[username]/preview/renderPreview');
+const { projectPreview } = await import('./previewImages');
 const { previewFont } = await import('./previewFont');
 const { logo, nameLayout, previewSize } = await import('./previewLayout');
 
@@ -73,5 +75,21 @@ describe('profile preview picture', () => {
 		} finally {
 			globalThis.fetch = realFetch;
 		}
+	});
+
+	it('frames the project picture on the banner, or gives up without one', async () => {
+		const drawing = {
+			banner: 'sunset',
+			ramp: ['#140f2e', '#2c1f5c', '#5b3f9e', '#a35cb4', '#f08aa0', '#ffd08a', '#fff1c9'],
+			seedText: 'pixel',
+			pictureKey: 'thumbnails/owner/one.webp'
+		} as const;
+		avatarStatus = 200;
+		const drawn = (await projectPreview(drawing))!;
+		const size = await sharp(drawn).metadata();
+		expect([size.width, size.height]).toEqual([1200, 630]);
+		expect(await pixelAt(drawn, 600, 315)).toEqual([0, 255, 0]);
+		avatarStatus = 404;
+		expect(await projectPreview(drawing)).toBeNull();
 	});
 });

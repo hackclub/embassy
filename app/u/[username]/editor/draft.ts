@@ -34,6 +34,7 @@ export function previewOf(profile: PublicProfile, draft: Draft): PublicProfile {
     ...draft.theme,
     bio: draft.bio || null,
     stickers: draft.stickers,
+    projects: profile.projects.map((project) => ({ ...project, pageUrl: null })),
     links: draft.links.flatMap((link) => {
       const url = safeProfileLink(link.trim());
       return url ? [{ label: linkLabel(url), url }] : [];

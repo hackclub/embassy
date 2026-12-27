@@ -14,6 +14,7 @@ import { bannerFrom, type Banner } from './banners';
 import { visibleEmoji } from './emoji';
 import { accentFrom, linkLabel, safeProfileLink, type Accent } from './customise';
 import { fontFrom, type FontId } from './fonts';
+import { projectSlug } from './projectPath';
 import { shippedProjectWhere } from './shipped';
 import { emojiNamesIn, storedStickers, type StickerPlacement } from './stickers';
 import { isUsernameFormat, normalizeUsername } from './username';
@@ -25,6 +26,8 @@ export type PublicProject = {
   pictureUrl: string | null;
   codeUrl: string | null;
   demoUrl: string | null;
+  // null in the editor, where a click must not leave the page
+  pageUrl: string | null;
 };
 
 export type PublicProfile = {
@@ -117,6 +120,7 @@ async function queryProfileProjects(userId: string) {
     orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     take: profileProjectLimit,
     select: {
+      id: true,
       title: true,
       thumbnailUrl: true,
       githubUrl: true,
@@ -127,7 +131,7 @@ async function queryProfileProjects(userId: string) {
 
 export const listProfileProjects = unstable_cache(
   queryProfileProjects,
-  ['profile-projects-shown'],
+  ['profile-projects-listed'],
   {
   tags: [exploreTag],
   revalidate: exploreRevalidateSeconds
@@ -156,7 +160,7 @@ export function pictureToken(key: string): string {
   return createHash('sha256').update(key).digest('hex').slice(0, 24);
 }
 
-function publicLink(url: string | null): string | null {
+export function publicLink(url: string | null): string | null {
   if (!url || !isHttpUrl(url) || ownImageKey(url)) return null;
   const parsed = new URL(url);
   return parsed.username || parsed.password ? null : url;
@@ -194,7 +198,8 @@ export async function getPublicProfile(input: string): Promise<PublicProfile | n
         name: row.title,
         pictureUrl: key ? `${path}/picture/${pictureToken(key)}` : null,
         codeUrl: publicLink(row.githubUrl),
-        demoUrl: publicLink(row.demoUrl)
+        demoUrl: publicLink(row.demoUrl),
+        pageUrl: `${path}/${projectSlug(row.title, row.id)}`
       };
     })
   };

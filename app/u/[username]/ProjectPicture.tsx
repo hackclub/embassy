@@ -2,13 +2,21 @@
 
 import { useState } from 'react';
 
-export default function ProjectPicture({ url, name }: { url: string | null; name: string }) {
+export default function ProjectPicture({
+  url,
+  name,
+  whole = false
+}: {
+  url: string | null;
+  name: string;
+  whole?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   if (!url || failed) {
     return (
       <span
         aria-hidden="true"
-        className="flex size-full items-center justify-center bg-black/[0.05] text-5xl font-bold text-black/30 dark:bg-white/[0.06] dark:text-white/30"
+        className={`flex w-full items-center justify-center bg-black/[0.05] text-5xl font-bold text-black/30 dark:bg-white/[0.06] dark:text-white/30 ${whole ? 'aspect-[16/10]' : 'h-full'}`}
       >
         {name.charAt(0).toUpperCase()}
       </span>
@@ -24,7 +32,7 @@ export default function ProjectPicture({ url, name }: { url: string | null; name
       src={url}
       alt=""
       onError={() => setFailed(true)}
-      className="size-full object-cover"
+      className={whole ? 'max-h-[34rem] w-full object-contain' : 'size-full object-cover'}
     />
   );
 }

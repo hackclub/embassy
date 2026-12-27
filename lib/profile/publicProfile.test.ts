@@ -15,6 +15,7 @@ mock.module('next/cache', () => ({
 
 type Where = Record<string, unknown>;
 type Row = {
+  id: string;
   title: string;
   thumbnailUrl: string | null;
   githubUrl: string | null;
@@ -62,7 +63,8 @@ const findMany = mock(async (query: { where: Where; select: Where }) => {
         statuses.includes(row.status) &&
         !(row.hidden && hides === row.userId)
     )
-    .map(({ title, thumbnailUrl, githubUrl, demoUrl }) => ({
+    .map(({ id, title, thumbnailUrl, githubUrl, demoUrl }) => ({
+      id,
       title,
       thumbnailUrl,
       githubUrl,
@@ -142,6 +144,7 @@ mock.module('../active-user', () => activeUser);
 mock.module('@/lib/active-user', () => activeUser);
 
 const { getPublicProfile, pictureToken } = await import('./publicProfile');
+const { projectSlug } = await import('./projectPath');
 const avatarRoute = await import('../../app/u/[username]/avatar/route');
 const pictureRoute = await import('../../app/u/[username]/picture/[token]/route');
 const avatarLibrary = await import('../avatar');
@@ -152,6 +155,7 @@ const ownPicture = `https://images.example.test/thumbnails/user_secret/${fileNam
 
 function project(title: string, over: Partial<Row> = {}): Row {
   return {
+    id: 'project_secret',
     title,
     thumbnailUrl: ownPicture,
     githubUrl: 'https://github.com/example/repo',
@@ -247,13 +251,15 @@ describe('getPublicProfile', () => {
           name: 'Shown',
           pictureUrl: `/u/pixel/picture/${pictureToken(`thumbnails/user_secret/${fileName}`)}`,
           codeUrl: 'https://github.com/example/repo',
-          demoUrl: 'https://demo.example.test'
+          demoUrl: 'https://demo.example.test',
+          pageUrl: `/u/pixel/${projectSlug('Shown', 'project_secret')}`
         }
       ]
     });
     expect(Object.keys(lastSelect).sort()).toEqual([
       'demoUrl',
       'githubUrl',
+      'id',
       'thumbnailUrl',
       'title'
     ]);
@@ -268,6 +274,7 @@ describe('getPublicProfile', () => {
     const payload = JSON.stringify(await getPublicProfile('pixel'));
     expect(payload).not.toContain('user_secret');
     expect(payload).not.toContain('U123SECRET');
+    expect(payload).not.toContain('project_secret');
   });
 
   it('drops hidden, deleted, permanently rejected and unshipped projects', async () => {
@@ -315,7 +322,8 @@ describe('getPublicProfile', () => {
       name: 'Outside',
       pictureUrl: null,
       codeUrl: null,
-      demoUrl: null
+      demoUrl: null,
+      pageUrl: `/u/pixel/${projectSlug('Outside', 'project_secret')}`
     });
   });
 
