@@ -113,7 +113,7 @@ const items: {
 const faqs: { question: string; answer: ReactNode }[] = [
   {
     question: "How many stamps do I get per hour?",
-    answer: "10 stamps per hour.",
+    answer: "10 stamps per hour, or 11 if your reviewer accepts your zine.",
   },
   {
     question: "How much work does each reward take?",

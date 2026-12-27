@@ -110,8 +110,9 @@ describe('embassyKnowledge covers every topic in the brief', () => {
 	});
 
 	test('keeps the hour facts for the cards', () => {
-		expect(knowledge).toContain('Seven tracked hours is enough for a Passport or an ID');
-		expect(knowledge).toContain('Fourteen is enough for both');
+		expect(knowledge).toContain('eight tracked hours is enough for a Passport, seven for an ID');
+		expect(knowledge).toContain('fifteen for both');
+		expect(knowledge).toContain('Journals are only for hardware');
 	});
 });
 
