@@ -28,6 +28,14 @@ export function oneLine(raw: string | null | undefined, limit = longest): string
 	return shorten(text, limit);
 }
 
+function hidePrivate(text: string): string {
+	return text
+		.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '(link removed)')
+		.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '(email removed)')
+		.replace(phoneNumber, '(number removed)')
+		.replace(streetName, '(address removed)');
+}
+
 export function plainLine(raw: string | null | undefined, limit = longest): string {
 	const text = (raw ?? '')
 		.slice(0, mostRead)
@@ -35,12 +43,8 @@ export function plainLine(raw: string | null | undefined, limit = longest): stri
 		.replace(/\p{Cf}/gu, '')
 		.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
 		.replace(/<@[^>]*>/g, ' ')
-		.replace(/<\/?[a-z][^>]*>/gi, ' ')
-		.replace(/[*`~|\\]+/g, '')
-		.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '(link removed)')
-		.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '(email removed)')
-		.replace(phoneNumber, '(number removed)')
-		.replace(streetName, '(address removed)')
-		.replace(/^[#>\s-]+/, '');
-	return oneLine(text, limit);
+		.replace(/<\/?[a-z][^>]*>/gi, ' ');
+	// markup can sit beside a link or inside it, so look before and after it goes
+	const plain = hidePrivate(hidePrivate(text).replace(/[*`~|\\]+/g, ''));
+	return oneLine(plain.replace(/^[#>\s-]+/, ''), limit);
 }
