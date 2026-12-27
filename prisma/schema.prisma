@@ -217,6 +217,8 @@ model User {
   commentsReceived      ProfileComment[]       @relation("profileComments")
   commentsWritten       ProfileComment[]       @relation("authoredComments")
   commentReports        ProfileCommentReport[]
+  guestbookReceived     GuestbookSticker[]     @relation("guestbookReceived")
+  guestbookLeft         GuestbookSticker[]     @relation("guestbookLeft")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1603,6 +1605,7 @@ model MakerProfile {
   showcases         Json?
   stickers          Json?
   commentsEnabled   Boolean   @default(true)
+  guestbookEnabled  Boolean   @default(true)
   // set by an admin. the maker cannot turn the page back on while it is there
   hiddenByStaffAt   DateTime?
 
@@ -1697,6 +1700,28 @@ model MakerFollow {
 
   @@id([followerId, followedId])
   @@index([followedId])
+}
+
+model GuestbookSticker {
+  id            String    @id @default(cuid())
+  profileUserId String
+  visitorId     String
+  art           String
+  // percent of the room a sticker has to move in, so it fits at any width
+  x             Float
+  y             Float
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  // the row stays when the page's owner or staff take it off, so it cannot come back
+  removedAt     DateTime?
+  removedById   String?
+
+  profileUser User @relation("guestbookReceived", fields: [profileUserId], references: [id], onDelete: Cascade)
+  visitor     User @relation("guestbookLeft", fields: [visitorId], references: [id], onDelete: Cascade)
+
+  @@unique([profileUserId, visitorId])
+  @@index([profileUserId, createdAt])
+  @@index([visitorId])
 }
 
 model ProfileComment {

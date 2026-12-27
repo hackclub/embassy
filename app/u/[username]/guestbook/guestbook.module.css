@@ -1,0 +1,83 @@
+.wall {
+	--sticker: 60px;
+	position: relative;
+	height: 176px;
+	margin-bottom: 20px;
+}
+
+.spot {
+	position: absolute;
+	left: calc((100% - var(--sticker)) * var(--across) / 100);
+	top: calc((100% - var(--sticker)) * var(--down) / 100);
+	width: var(--sticker);
+	height: var(--sticker);
+}
+
+.spot:hover,
+.spot:focus-visible,
+.spot:focus-within,
+.spot:has(.asked) {
+	z-index: 3;
+}
+
+/* a hard edge in the page's own colour keeps the name readable over other stickers */
+.name {
+	--edge: var(--shell);
+	position: absolute;
+	top: 100%;
+	left: 50%;
+	display: none;
+	font-family: var(--font-pixel-hackers), monospace;
+	font-size: 18px;
+	line-height: 1;
+	white-space: nowrap;
+	pointer-events: none;
+	text-shadow:
+		2px 0 var(--edge),
+		-2px 0 var(--edge),
+		0 2px var(--edge),
+		0 -2px var(--edge),
+		2px 2px var(--edge),
+		-2px 2px var(--edge),
+		2px -2px var(--edge),
+		-2px -2px var(--edge);
+	transform: translateX(-50%);
+}
+
+.atStart .name {
+	left: 0;
+	transform: none;
+}
+
+.atEnd .name {
+	right: 0;
+	left: auto;
+	transform: none;
+}
+
+.name.asked,
+.spot:hover .name,
+.spot:focus-visible .name {
+	display: block;
+}
+
+@media (max-width: 639px) {
+	.wall {
+		--sticker: 52px;
+		height: 220px;
+	}
+
+	.wall.bare {
+		height: 132px;
+	}
+
+	.extra {
+		display: none;
+	}
+}
+
+@media (min-width: 640px) {
+	.wall.bare {
+		height: 112px;
+	}
+}

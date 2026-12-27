@@ -4,14 +4,13 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { cutOut, preparePicture, type Cutout, type Picture } from './pixelLevels';
 import { createResolver, type Resolver, type Spot } from './resolve';
 
-// one block size for every picture, so a small one just has fewer blocks
-const block = 4;
 const arriving = 550;
 const leaving = 400;
 
 function spotOn(
 	canvas: HTMLCanvasElement,
 	{ columns, rows }: Picture,
+	block: number,
 	pointer?: Spot | null
 ): Spot {
 	if (!pointer) return { x: columns / 2, y: rows / 2 };
@@ -45,12 +44,14 @@ export default function PixelPhoto({
 	real,
 	pointer,
 	share,
+	block = 4,
 	className
 }: {
 	src: string;
 	real: boolean;
 	pointer?: RefObject<Spot | null>;
 	share?: number;
+	block?: number;
 	className?: string;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -105,10 +106,10 @@ export default function PixelPhoto({
 			Math.floor((box.height - picture.height) / 2)
 		);
 		const resolver = createResolver(context, picture);
-		resolver.aim(spotOn(canvas, picture));
+		resolver.aim(spotOn(canvas, picture, block));
 		resolver.draw(timeRef.current);
 		resolverRef.current = resolver;
-	}, [box, picture]);
+	}, [block, box, picture]);
 
 	// one clock walking to its goal, so turning round half way never jumps
 	useEffect(() => {
@@ -118,7 +119,7 @@ export default function PixelPhoto({
 		if (!canvas || !resolver || !picture || timeRef.current === goal) return;
 		const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (timeRef.current === 0 || timeRef.current === 1) {
-			resolver.aim(spotOn(canvas, picture, pointer?.current));
+			resolver.aim(spotOn(canvas, picture, block, pointer?.current));
 		}
 		let before: number | null = null;
 		let frame = requestAnimationFrame(function step(now) {
@@ -133,7 +134,7 @@ export default function PixelPhoto({
 			if (timeRef.current !== goal) frame = requestAnimationFrame(step);
 		});
 		return () => cancelAnimationFrame(frame);
-	}, [picture, pointer, real]);
+	}, [block, picture, pointer, real]);
 
 	return (
 		<canvas

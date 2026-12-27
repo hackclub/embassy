@@ -18,11 +18,13 @@ import ThemeControls from './ThemeControls';
 export default function OwnerProfile({
   profile,
   owner,
-  social
+  social,
+  guestbook
 }: {
   profile: PublicProfile;
   owner: OwnerData;
   social?: React.ReactNode;
+  guestbook?: React.ReactNode;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -92,6 +94,7 @@ export default function OwnerProfile({
             ) : undefined
           }
         />
+        {guestbook}
       </ProfileShell>
       {draft ? (
         <aside

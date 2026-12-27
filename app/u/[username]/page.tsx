@@ -13,9 +13,13 @@ import OwnerProfile from './editor/OwnerProfile';
 import { loadOwner } from './loadOwner';
 import ProfileShell from './ProfileShell';
 import ProfileView from './ProfileView';
+import { guestbookSection } from './guestbook/guestbookSection';
 import { profileSocial } from './profileSocial';
 
-type Props = { params: Promise<{ username: string }> };
+type Props = {
+  params: Promise<{ username: string }>;
+  searchParams: Promise<{ guestbook?: string | string[] }>;
+};
 
 // per request only, so metadata and page share one quota hit and one read
 const load = cache(async (username: string) => {
@@ -34,13 +38,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return profileMetadata(profile);
 }
 
-export default async function ProfilePage({ params }: Props) {
+export default async function ProfilePage({ params, searchParams }: Props) {
   const profile = await load((await params).username);
   if (!profile) notFound();
   const owner = profile === 'limited' ? null : await loadOwner(profile);
   const social = profile === 'limited' ? null : await profileSocial(profile.username);
+  const guestbook =
+    profile === 'limited'
+      ? null
+      : await guestbookSection(profile, (await searchParams).guestbook);
   if (owner && profile !== 'limited') {
-    return <OwnerProfile profile={profile} owner={owner} social={social} />;
+    return <OwnerProfile profile={profile} owner={owner} social={social} guestbook={guestbook} />;
   }
   const canJoin = profile !== 'limited' && !profile.isPrivate && !(await getCurrentUser());
   return (
@@ -48,7 +56,10 @@ export default async function ProfilePage({ params }: Props) {
       {profile === 'limited' ? (
         <p role="alert">Too many visits from your network. Try again in a minute.</p>
       ) : (
-        <ProfileView profile={profile} social={social} />
+        <>
+          <ProfileView profile={profile} social={social} />
+          {guestbook}
+        </>
       )}
     </ProfileShell>
   );

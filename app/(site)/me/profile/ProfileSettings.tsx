@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ShareButton from '@/app/components/publicPage/ShareButton';
+import { setGuestbookEnabledAction } from '@/app/actions/guestbook';
 import { setProfilePublicAction } from '@/app/actions/profile';
 import { loadProfileSettings } from '@/lib/profile/settings';
 import { slickFocusClass, slickPillClass } from '../cardFinish';
@@ -29,6 +30,12 @@ export default async function ProfileSettings({ userId }: { userId: string }) {
             <form action={setProfilePublicAction}>
               <input type="hidden" name="isPublic" value={String(!profile.isPublic)} />
               <SwitchControl type="submit" checked={profile.isPublic} label="Profile page" />
+            </form>
+          </SettingRow>
+          <SettingRow title="Guestbook" description="Makers can leave one sticker on your page">
+            <form action={setGuestbookEnabledAction}>
+              <input type="hidden" name="guestbookEnabled" value={String(!profile.guestbookEnabled)} />
+              <SwitchControl type="submit" checked={profile.guestbookEnabled} label="Guestbook" />
             </form>
           </SettingRow>
             <div className="flex flex-wrap items-start gap-2 py-2">

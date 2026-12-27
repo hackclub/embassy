@@ -16,7 +16,8 @@ export async function loadProfileSettings(userId: string) {
         links: true,
         accent: true,
         banner: true,
-        font: true
+        font: true,
+        guestbookEnabled: true
       }
     }),
     prisma.project.findMany({
@@ -35,6 +36,7 @@ export async function loadProfileSettings(userId: string) {
       username: profile.username,
       isPublic: profile.isPublic,
       hiddenByStaff: profile.hiddenByStaffAt !== null,
+      guestbookEnabled: profile.guestbookEnabled,
       bio: profile.bio ?? '',
       links: profile.links,
       accent: accentFrom(profile.accent),

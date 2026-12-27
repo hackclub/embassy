@@ -249,6 +249,7 @@ export const RATE_LIMITS = {
   // chat apps fetch these from a few shared addresses
   profilePreviews: { windowMs: 60 * 1000, maxRequests: 600, keyPrefix: "profile-previews" },
   profileSocial: { windowMs: 10 * 60 * 1000, maxRequests: 60, keyPrefix: "profile-social" },
+  guestbook: { windowMs: 10 * 60 * 1000, maxRequests: 40, keyPrefix: "guestbook" },
   mcpToken: { windowMs: 60 * 1000, maxRequests: 60, keyPrefix: "mcp-token" },
   projectVote: { windowMs: 10 * 60 * 1000, maxRequests: 60, keyPrefix: "project-vote" },
 } as const;
