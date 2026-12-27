@@ -19,6 +19,9 @@ import { findDoubleDip, isEmbassyEntry, type DoubleDipMatch } from "@/lib/double
 import { judgeDoubleDip } from "@/lib/double-dip-new-hours";
 import { auditLog } from "@/lib/audit";
 import { projectTrackIsHardware } from "@/lib/project-track";
+import { journalForUnified, type ShipJournal } from "@/lib/journalForUnified";
+import { journalTracking } from "@/lib/unifiedJournal";
+import { platformHolding, platformLabel } from "@/lib/review-platform";
 import {
   ARI_ACTOR,
   lockSubmissionUser,
@@ -246,7 +249,9 @@ export interface UnifiedFinalInput {
   journalUrl: string | null;
   journalHours?: number | null;
   aiDeclaration?: string | null;
+  shipJournal?: ShipJournal | null;
   reviewedOnEmbassy?: boolean;
+  reviewedOn?: string;
   screenshotUrl: string | null;
   description: string | null;
   githubUsername: string | null;
@@ -380,27 +385,28 @@ function deflationCut(
   return cut >= hoursEpsilon ? cut : null;
 }
 
-function alternateTrackingMethod(input: {
-  hackatimeRangeValue: string | null;
-  journalUrl?: string | null;
-  journalHours?: number | null;
-  reviewedOnEmbassy?: boolean;
-}): string | null {
-  if (isBlank(input.journalUrl)) return null;
-  const where = input.reviewedOnEmbassy ? "in Embassy's review panel" : "in Ari";
-  const journal = `a build journal kept in the project repository (${input.journalUrl!.trim()})`;
-  const reported =
-    input.journalHours != null && input.journalHours > 0
-      ? `The maker reported ${formatHours(input.journalHours)} hours of build time ` +
-        `${isBlank(input.hackatimeRangeValue) ? "" : "outside Hackatime "}on Embassy at ` +
-        `submission, taken from ${journal}; Embassy saved the journal as it was at that time.`
-      : `Build time ${isBlank(input.hackatimeRangeValue) ? "" : "outside Hackatime "}is ` +
-        `logged by the maker in ${journal}.`;
-  return isBlank(input.hackatimeRangeValue)
-    ? `No Hackatime. ${reported} The reviewer read the journal manually and set the ` +
-      `approved hours ${where} from it.`
-    : `Hackatime covers the tracked time above. ${reported} The reviewer read the ` +
-      `journal manually and added that time to the approved hours ${where}.`;
+const airtableTextLimit = 100_000;
+
+function journalTrackingOf(
+  input: UnifiedFinalInput,
+  hackatimeRangeValue: string | null,
+  room?: number,
+): string | null {
+  return journalTracking(
+    {
+      hasHackatime: !isBlank(hackatimeRangeValue),
+      reviewedIn: input.reviewedOnEmbassy
+        ? "in Embassy's review panel"
+        : `in ${input.reviewedOn ?? "Ari"}`,
+      journalUrl: isBlank(input.journalUrl) ? null : input.journalUrl,
+      journalHours: (input.shipJournal ? input.shipJournal.repoHours : input.journalHours) ?? null,
+      sections: input.shipJournal?.sections ?? [],
+      embassy: input.shipJournal?.embassy ?? null,
+      trackingNote: input.shipJournal?.trackingNote ?? null,
+      isUpdate: input.reshipBaselineHours != null,
+    },
+    room,
+  );
 }
 
 function hoursSummary(input: {
@@ -508,10 +514,9 @@ export function formatOverrideHoursJustification(input: {
   ageJustification?: string | null;
   lapseLinks?: string | null;
   fraudReview?: UnifiedFraudReview | null;
-  journalUrl?: string | null;
   journalHours?: number | null;
+  trackingMethod?: string | null;
   aiDeclaration?: string | null;
-  reviewedOnEmbassy?: boolean;
   teamNote?: string | null;
 }): string {
   const sections: string[] = [];
@@ -553,9 +558,8 @@ export function formatOverrideHoursJustification(input: {
     const declared = input.aiDeclaration!.replace(/\s+/g, " ").trim().slice(0, 500);
     sections.push(`[AI USAGE (DECLARED BY THE MAKER)]\n${declared}`);
   }
-  const method = alternateTrackingMethod(input);
-  if (method) {
-    sections.push(`[ALTERNATE TRACKING METHOD]\n${method}`);
+  if (!isBlank(input.trackingMethod)) {
+    sections.push(`[ALTERNATE TRACKING METHOD]\n${input.trackingMethod}`);
   }
   if (!isBlank(input.duplicateJustification)) {
     sections.push(`[DUPLICATE JUSTIFICATION]\n${input.duplicateJustification!.trim()}`);
@@ -787,15 +791,6 @@ export function buildUnifiedFields(
   if (!isBlank(input.deflationReason)) {
     fields["Justification - Deflation Justification"] = input.deflationReason!.trim();
   }
-  const trackingMethod = alternateTrackingMethod({
-    hackatimeRangeValue,
-    journalUrl: input.journalUrl,
-    journalHours: input.journalHours,
-    reviewedOnEmbassy: input.reviewedOnEmbassy,
-  });
-  if (trackingMethod) {
-    fields["Justification - Alternate Tracking Method"] = trackingMethod;
-  }
   const teammates = input.teammates ?? [];
   const makerName = `${input.firstName ?? ""} ${input.lastName ?? ""}`.trim();
   const duplicateReasons = [
@@ -833,7 +828,7 @@ export function buildUnifiedFields(
     fields["Justification - Lapse Links, comma-separated"] = lapseLinks.join(", ");
   }
   fields["Optional - Override Hours Spent"] = Math.round(input.approvedHours! * 100) / 100;
-  fields["Optional - Override Hours Spent Justification"] = formatOverrideHoursJustification({
+  const justification = {
     hackatimeRangeValue,
     hackatimeUid: input.hackatimeUid,
     technicalFeatures: input.technicalFeatures,
@@ -841,10 +836,8 @@ export function buildUnifiedFields(
     approvedHours: input.approvedHours!,
     deflationReason: input.deflationReason,
     hoursReasoning: input.hoursReasoning,
-    journalUrl: input.journalUrl,
     journalHours: input.journalHours,
     aiDeclaration: input.aiDeclaration,
-    reviewedOnEmbassy: input.reviewedOnEmbassy,
     additionalJustification: input.additionalJustification,
     hoursJustification: input.hoursJustification,
     duplicateJustification: duplicateText,
@@ -859,6 +852,22 @@ export function buildUnifiedFields(
       teammates.length > 0
         ? formatTeamNote({ makerName, hackatimeUid: input.hackatimeUid, teammates })
         : null,
+  };
+  const withoutEntries = formatOverrideHoursJustification({
+    ...justification,
+    trackingMethod: journalTrackingOf(input, hackatimeRangeValue, 0),
+  });
+  const trackingMethod = journalTrackingOf(
+    input,
+    hackatimeRangeValue,
+    airtableTextLimit - withoutEntries.length,
+  );
+  if (trackingMethod) {
+    fields["Justification - Alternate Tracking Method"] = trackingMethod;
+  }
+  fields["Optional - Override Hours Spent Justification"] = formatOverrideHoursJustification({
+    ...justification,
+    trackingMethod,
   });
   if (!isBlank(input.githubUsername)) {
     fields["GitHub Username"] = input.githubUsername;
@@ -1179,9 +1188,11 @@ export async function pushFinalSubmission(
     );
   }
   const hardware = projectTrackIsHardware(submission.project?.track);
-  const journalUrl = hardware
-    ? (submission.journalUrl ?? submission.project?.journalUrl ?? null)
-    : null;
+  // a ship timed by its embassy entries had no journal link when it shipped
+  const journalUrl =
+    hardware && submission.measuredJournalSeconds == null
+      ? (submission.journalUrl ?? submission.project?.journalUrl ?? null)
+      : null;
   // hardware has nothing to play, so its readme stands in for the demo
   const demoUrl = links.demoUrl;
   const playableUrl =
@@ -1190,15 +1201,18 @@ export async function pushFinalSubmission(
     Boolean(submission.hackatimeSourceUid) &&
     submission.hackatimeSourceProjects.filter(Boolean).length > 0 &&
     Boolean(submission.hackatimeSourceStartDate);
-  if (!hasHackatimeSource && hardware && submission.hackatimeWaived && !journalUrl) {
+  const shipJournal = hardware ? await journalForUnified(submission) : null;
+  const hasJournal = Boolean(journalUrl) || (shipJournal?.embassy?.entries.length ?? 0) > 0;
+  if (!hasHackatimeSource && hardware && submission.hackatimeWaived && !hasJournal) {
     return fail(
       "This hardware submission shipped without Hackatime and has no build journal, so " +
-        "nothing shows how the approved hours were reached. Add the journal.md link from the " +
-        "maker's GitHub repo to the project, then re-run the push. " +
+        "nothing shows how the approved hours were reached. It counts no journal entries on " +
+        "Embassy, so add the journal.md link from the maker's GitHub repo to the project, then " +
+        "re-run the push. " +
         `Record id: ${submissionId}.`,
     );
   }
-  if (!hasHackatimeSource && !(hardware && submission.hackatimeWaived && journalUrl)) {
+  if (!hasHackatimeSource && !(hardware && submission.hackatimeWaived && hasJournal)) {
     return fail(
       "This submission needs its original Hackatime source verified before it goes to " +
         "Unified. Set the Hackatime source UID, at least one Hackatime source project and the " +
@@ -1299,6 +1313,13 @@ export async function pushFinalSubmission(
             .join(" "),
         }
       : { approvedHours: reviewedHours, deflationReason: submission.ariDeflationReason };
+  const countedSeconds = shipJournal?.embassySeconds ?? 0;
+  const embassySeconds =
+    countedSeconds > 0 ? countedSeconds : (submission.measuredJournalSeconds ?? 0);
+  const journalHours =
+    submission.journalHours ??
+    (hardware && submission.hackatimeWaived && embassySeconds > 0 ? embassySeconds / 3600 : null);
+  const platform = platformHolding(submission);
   // the stored match can be about a demo link another ship brought in
   const staleDemoMatch =
     submission.project?.doubleDipMatchedOn === "demo_url" &&
@@ -1329,13 +1350,16 @@ export async function pushFinalSubmission(
     reviewerHackatimeProjects,
     technicalFeatures: submission.ariTechnicalFeatures,
     claimedHours:
-      submission.journalHours != null
-        ? (submission.hackatimeHours ?? 0) + submission.journalHours
+      journalHours != null
+        ? (submission.hackatimeHours ?? 0) + journalHours
         : submission.hackatimeHours,
-    journalHours: submission.journalHours,
+    journalHours,
+    shipJournal,
     aiDeclaration: submission.project?.aiDeclaration ?? null,
-    // ari never records an embassy reviewer, so one being set means the admin panel decided
-    reviewedOnEmbassy: submission.reviewedById != null,
+    // paying a held ship clears the reviewer, so a saved journal no platform has is ours too
+    reviewedOnEmbassy:
+      submission.reviewedById != null || (submission.journalMarkdown != null && platform === null),
+    ...(platform ? { reviewedOn: platformLabel(platform) } : {}),
     approvedHours: cappedHours.approvedHours,
     deflationReason: cappedHours.deflationReason,
     doubleDipYsws:
@@ -1352,7 +1376,9 @@ export async function pushFinalSubmission(
     hoursJustification: submission.ariHoursJustification,
     duplicateJustification: submission.ariDuplicateJustification,
     ageJustification: submission.ariAgeJustification,
-    lapseLinks: submission.ariLapseLinks,
+    lapseLinks: [submission.ariLapseLinks, ...(shipJournal?.lapseLinks ?? [])]
+      .filter((link) => !isBlank(link))
+      .join("\n"),
     fraudReview: {
       outcome: submission.ariFraudOutcome,
       trustScore: submission.ariFraudReviewTrustScore,

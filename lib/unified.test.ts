@@ -270,7 +270,7 @@ describe("buildUnifiedFields", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.fields["Optional - Override Hours Spent Justification"]).toContain(
-      `[ALTERNATE TRACKING METHOD]\nHackatime covers the tracked time above. Build time outside Hackatime is logged by the maker in a build journal kept in the project repository (${journalUrl}). The reviewer read the journal manually and added that time to the approved hours in Ari.`,
+      `[ALTERNATE TRACKING METHOD]\nHackatime covers the tracked time above. The maker also has a build journal kept in the project repository (${journalUrl}) and claimed no extra hours from it. The reviewer read the journal next to Hackatime and set the approved hours in Ari.`,
     );
   });
 

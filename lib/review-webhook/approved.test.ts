@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { Prisma } from "@/generated/prisma/client";
 
 type Row = Record<string, unknown>;
 
@@ -207,6 +208,23 @@ describe("approval webhook justification fields", () => {
       ariFraudCreditedHours: 2,
       ariFraudClaimedHours: 3,
     });
+  });
+
+  test("stores the entries the reviewer lowered, and clears them on the next approval", async () => {
+    const cut = { index: 0, claimed_seconds: 7200, credited_seconds: 3600, reason: "Too long." };
+    const event = {
+      ...approval(1),
+      stages: [{ stage: "t2", hours: { journal_entries: [cut] } }, { stage: "t3" }],
+    };
+    await applyApproved(tx as never, event as never, submission as never, context as never);
+    expect(updates[0]).toMatchObject({
+      status: "ACCEPTED",
+      journalEvidence: {
+        cuts: [{ index: 0, claimedSeconds: 7200, creditedSeconds: 3600, reason: "Too long." }],
+      },
+    });
+    await run(2);
+    expect(updates[1]?.journalEvidence).toBe(Prisma.DbNull);
   });
 
   test("an old payload without the fields still applies and sets none of them", async () => {

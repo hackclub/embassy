@@ -8,6 +8,7 @@ import {
   type AriReviewWithSeconds,
 } from "@/lib/ari-review-fields";
 import { MAX_REVIEWABLE_HOURS } from "@/lib/constants";
+import { journalEvidenceUpdate } from "@/lib/journalEvidence";
 import { creditsForHours } from "@/lib/helpers";
 import { capToReshipHours } from "@/lib/reship";
 import { awardHourLimit, recordHoursHold } from "@/lib/reshipCap";
@@ -42,6 +43,10 @@ export async function applyApproved(
     event.collaborators,
     teammate,
   );
+  const captured = {
+    ...reviewerJustification(review),
+    ...journalEvidenceUpdate(event, teammate !== null),
+  };
   const read = {
     ...delivered,
     status: submission.status,
@@ -78,7 +83,7 @@ export async function applyApproved(
       where: { id: submission.id },
       data: {
         ariLastSyncAt: new Date(),
-        ...reviewerJustification(review),
+        ...captured,
       },
     });
     return {
@@ -150,7 +155,7 @@ export async function applyApproved(
         error,
         "platform",
         reviewMarksValidZine(event.review.fields),
-        reviewerJustification(review),
+        captured,
       );
       return holdApproval(tx, submission, event, context, error.message);
     }
@@ -166,7 +171,7 @@ export async function applyApproved(
       where: { id: submission.id },
       data: {
         ariLastSyncAt: new Date(),
-        ...reviewerJustification(review),
+        ...captured,
         status: "REJECTED",
         reviewedById: null,
         reviewedAt: new Date(),
@@ -202,7 +207,7 @@ export async function applyApproved(
       where: { id: submission.id },
       data: {
         ariLastSyncAt: new Date(),
-        ...reviewerJustification(review),
+        ...captured,
       },
     });
     return {
@@ -265,7 +270,7 @@ export async function applyApproved(
     where: { id: submission.id },
     data: {
       ...sync,
-      ...reviewerJustification(review),
+      ...captured,
       status: "ACCEPTED",
       creditsAwarded: credits,
       zineBonus: zineBonus && credits > 0,

@@ -19,6 +19,7 @@ let missingRecordOn: "get" | "patch" | null;
 let patchFault: string | null;
 let doubleDipMatches: Row[];
 let creditTransactions: Row[];
+let journalEntries: Row[];
 let projectUpdates: Row[] = [];
 const realFetch = globalThis.fetch;
 
@@ -74,6 +75,15 @@ function client() {
         creditTransactions.push(data);
         return { ...data, id: "ct-1" };
       },
+    },
+    journalEntry: {
+      findMany: async ({ where }: Row) =>
+        journalEntries.filter(
+          (entry) =>
+            entry.projectId === where.projectId &&
+            entry.userId === where.userId &&
+            entry.createdAt <= where.createdAt.lte,
+        ),
     },
     submission: {
       findMany: async ({ where }: Row) =>
@@ -174,6 +184,7 @@ beforeEach(() => {
   patchFault = null;
   doubleDipMatches = [];
   creditTransactions = [];
+  journalEntries = [];
   projectUpdates = [];
   process.env.FEATURE_UNIFIED = "true";
   process.env.UNIFIED_AIRTABLE_API_KEY = "test-only-key";
@@ -805,7 +816,7 @@ test("an approved hardware ship carries its journal into the hours justification
   expect(result).toEqual({ ok: true, recordId: "rec1", updated: false });
   const fields = calls[0]!.body.records[0].fields;
   expect(fields["Optional - Override Hours Spent Justification"]).toContain(
-    `[ALTERNATE TRACKING METHOD]\nHackatime covers the tracked time above. Build time outside Hackatime is logged by the maker in a build journal kept in the project repository (${journalUrl}). The reviewer read the journal manually and added that time to the approved hours in Ari.`,
+    `[ALTERNATE TRACKING METHOD]\nHackatime covers the tracked time above. The maker also has a build journal kept in the project repository (${journalUrl}) and claimed no extra hours from it. The reviewer read the journal next to Hackatime and set the approved hours in Ari.`,
   );
 });
 
@@ -917,6 +928,186 @@ test("a software ship with no demo is still refused for a missing playable url",
   expect(result.ok).toBe(false);
   if (result.ok) return;
   expect(result.error).toContain("Playable URL");
+  expect(created).toBe(0);
+});
+
+function embassyEntry(overrides: Row = {}): Row {
+  return {
+    id: "entry1",
+    userId: "maker",
+    projectId: "p1",
+    title: "Soldered the charger board",
+    content: "Reflowed the USB-C connector.",
+    entryDate: new Date("2026-12-01T00:00:00Z"),
+    createdAt: new Date("2026-12-01T18:00:00Z"),
+    imageUrls: ["https://img.example.test/one.webp"],
+    unrecordedSeconds: 1800,
+    lapses: [
+      {
+        lapseTimelapseId: "clip-aaaa",
+        durationSeconds: 3600,
+        name: "bench",
+        createdAt: new Date("2026-12-01T18:01:00Z"),
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function embassyHardware(overrides: Row = {}): Row {
+  const hardware = acceptedRow({
+    ...journalOnlyHardware,
+    reviewPlatform: "thesis",
+    createdAt: new Date("2026-12-10T12:00:00Z"),
+    measuredJournalSeconds: 12_600,
+    ariApprovedHours: 2.5,
+    ariDeflationReason: "T2: the wiring session is overstated.",
+    ...overrides,
+  });
+  hardware.project = { ...hardware.project, track: "hardware", journalUrl: null };
+  return hardware;
+}
+
+async function pushedFields(): Promise<Row> {
+  const result = await pushFinalSubmission("s1");
+  expect(result).toMatchObject({ ok: true });
+  return calls.at(-1)!.body.records[0].fields;
+}
+
+test("a ship timed only by Embassy entries reaches Unified with each entry listed", async () => {
+  submissions.push(
+    embassyHardware({
+      journalEvidence: {
+        cuts: [
+          { index: 1, claimedSeconds: 7200, creditedSeconds: 3600, reason: "Two photos, one hour." },
+        ],
+      },
+    }),
+  );
+  journalEntries = [
+    embassyEntry(),
+    embassyEntry({
+      id: "entry2",
+      title: "Wired the display",
+      entryDate: new Date("2026-12-04T00:00:00Z"),
+      createdAt: new Date("2026-12-04T18:00:00Z"),
+      imageUrls: [],
+      unrecordedSeconds: 7200,
+      lapses: [],
+    }),
+    embassyEntry({ id: "entry3", title: "After the ship", createdAt: new Date("2026-12-11T00:00:00Z") }),
+  ];
+  const fields = await pushedFields();
+  const justification = fields["Optional - Override Hours Spent Justification"];
+  expect(justification).toContain(
+    "[HOURS]\nThe maker reported 3.5 hours in their build journal; 2.5 hours approved.",
+  );
+  expect(justification).toContain(
+    "[DEFLATION JUSTIFICATION]\nDeflated from 3.5 hours to 2.5 hours.\nT2: the wiring session is overstated.",
+  );
+  expect(justification).toContain("2 entries counted for this ship dated 1 Dec 2026 to 4 Dec 2026.");
+  expect(justification).toContain("set the approved hours in Thesis from it.");
+  expect(justification).toContain(
+    "- 1 Dec 2026, 1.5 hours: Soldered the charger board. Lapse https://lapse.hackclub.com/timelapse/clip-aaaa, 1 picture\n" +
+      "- 4 Dec 2026, 2 hours, lowered to 1 hour in review (Two photos, one hour.): Wired the display",
+  );
+  expect(justification).not.toContain("After the ship");
+  expect(fields["Justification - Lapse Links, comma-separated"]).toBe(
+    "https://lapse.hackclub.com/timelapse/clip-aaaa",
+  );
+  expect(justification).toContain(fields["Justification - Alternate Tracking Method"]);
+});
+
+test("entries next to Hackatime are listed without changing the Hackatime hours", async () => {
+  const hardware = acceptedRow({ createdAt: new Date("2026-12-10T12:00:00Z") });
+  hardware.project = { ...hardware.project, track: "hardware" };
+  submissions.push(hardware);
+  journalEntries = [embassyEntry({ unrecordedSeconds: 0, lapses: [] })];
+  const justification = (await pushedFields())["Optional - Override Hours Spent Justification"];
+  expect(justification).toContain("[HOURS]\nHackatime tracked 2 hours; 2 hours approved.");
+  expect(justification).toContain("The maker also kept a build journal on Embassy, with 1 entry");
+  expect(justification).toContain("- 1 Dec 2026, no time given: Soldered the charger board");
+});
+
+test("a second ship lists only the entries written since the first", async () => {
+  submissions.push(
+    embassyHardware({ reshipBaselineHours: 1.5, countedShipIds: ["s0"], measuredJournalSeconds: 5400 }),
+    embassyHardware({ id: "s0", createdAt: new Date("2026-12-02T00:00:00Z"), ariApprovedHours: 1.5 }),
+  );
+  journalEntries = [
+    embassyEntry(),
+    embassyEntry({
+      id: "entry2",
+      title: "Printed the case",
+      createdAt: new Date("2026-12-05T00:00:00Z"),
+      lapses: [],
+    }),
+  ];
+  const justification = (await pushedFields())["Optional - Override Hours Spent Justification"];
+  expect(justification).toContain("1 entry counted for this ship");
+  expect(justification).toContain("Entries counted on an earlier ship are not included.");
+  expect(justification).toContain("Printed the case");
+  expect(justification).not.toContain("Soldered the charger board");
+});
+
+test("entries the review left out are not claimed, so nothing looks deflated", async () => {
+  submissions.push(
+    embassyHardware({
+      measuredJournalSeconds: 10_800,
+      ariApprovedHours: 1.5,
+      ariDeflationReason: null,
+      journalEvidence: { notCounted: [0] },
+    }),
+  );
+  journalEntries = [
+    embassyEntry({ id: "early", title: "Before the window", entryDate: new Date("2026-10-01T00:00:00Z") }),
+    embassyEntry({
+      lapses: [{ ...embassyEntry().lapses[0], lapseTimelapseId: "clip-bbbb" }],
+    }),
+  ];
+  const justification = (await pushedFields())["Optional - Override Hours Spent Justification"];
+  expect(justification).toContain("[HOURS]\nThe maker reported 1.5 hours in their build journal; 1.5 hours approved.");
+  expect(justification).toContain("1 more entry (1.5 hours) fell outside the dates the review counts");
+  expect(justification).not.toContain("[DEFLATION JUSTIFICATION]");
+  expect(justification).not.toContain("Before the window");
+});
+
+test("a journal link added after shipping is not named as the source of Embassy time", async () => {
+  const hardware = embassyHardware();
+  hardware.project.journalUrl = "https://github.com/hackclub/demo/blob/main/journal.md";
+  submissions.push(hardware);
+  journalEntries = [embassyEntry()];
+  const justification = (await pushedFields())["Optional - Override Hours Spent Justification"];
+  expect(justification).not.toContain("journal.md");
+  expect(justification).toContain("Soldered the charger board");
+});
+
+test("a teammate with no entries points at the journal of the maker who shipped", async () => {
+  submissions.push(
+    embassyHardware({ userId: "mate", teamLeadSubmissionId: "lead", measuredJournalSeconds: null }),
+    embassyHardware({ id: "lead" }),
+  );
+  journalEntries = [embassyEntry()];
+  const fields = await pushedFields();
+  const justification = fields["Optional - Override Hours Spent Justification"];
+  expect(fields["Justification - Lapse Links, comma-separated"]).toBeUndefined();
+  expect(justification).toContain("[HOURS]\n2.5 hours approved.");
+  expect(justification).toContain("The teammate who shipped for the team kept a build journal");
+});
+
+test("a software ship with entries keeps them out of the hours justification", async () => {
+  submissions.push(acceptedRow({ createdAt: new Date("2026-12-10T12:00:00Z") }));
+  journalEntries = [embassyEntry()];
+  const justification = (await pushedFields())["Optional - Override Hours Spent Justification"];
+  expect(justification).not.toContain("Soldered");
+});
+
+test("a hardware ship whose entries all count elsewhere is refused before Airtable", async () => {
+  submissions.push(embassyHardware());
+  journalEntries = [embassyEntry({ createdAt: new Date("2026-12-11T00:00:00Z") })];
+  const result = await pushFinalSubmission("s1");
+  expect(result.ok).toBe(false);
+  if (!result.ok) expect(result.error).toContain("no build journal");
   expect(created).toBe(0);
 });
 

@@ -320,6 +320,7 @@ export async function revertSubmission(input: {
               ariSendError: null,
               hoursCheckAt: null,
               hoursHold: Prisma.DbNull,
+              journalEvidence: Prisma.DbNull,
             },
           });
           done.push(candidate);

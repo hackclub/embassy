@@ -165,6 +165,7 @@ export async function applyEvent(
           ariDecision: reopened ? null : "changes",
           hoursCheckAt: null,
           hoursHold: Prisma.DbNull,
+          journalEvidence: Prisma.DbNull,
         },
       });
       return {

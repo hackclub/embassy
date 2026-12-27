@@ -43,6 +43,8 @@ export type AriJournalSkipReason =
 
 export type AriJournalsResult = {
   journals: AriJournalWithLapse[];
+  // same order as journals
+  entryIds: string[];
   skipped: Record<AriJournalSkipReason, number>;
   considered: number;
 };
@@ -95,7 +97,7 @@ export function buildAriJournals(
   const limit = Math.max(0, ARI_JOURNAL_LIMIT - reservedSlots);
   const skipped = emptySkipped();
   if (!entries || entries.length === 0) {
-    return { journals: [], skipped, considered: 0 };
+    return { journals: [], entryIds: [], skipped, considered: 0 };
   }
 
   const candidates: AriJournalSource[] = [];
@@ -108,7 +110,7 @@ export function buildAriJournals(
     candidates.push(entry);
   }
 
-  const kept: AriJournalWithLapse[] = [];
+  const kept: { id: string; journal: AriJournalWithLapse }[] = [];
   for (const entry of mostRecent(candidates)) {
     if (kept.length >= limit) {
       skipped.over_limit += 1;
@@ -128,21 +130,27 @@ export function buildAriJournals(
     }
 
     kept.push({
-      at,
-      minutes: 0,
-      text: clipText(text),
-      markdown: clipText(text),
-      ...lapsePayload(entry),
+      id: entry.id,
+      journal: {
+        at,
+        minutes: 0,
+        text: clipText(text),
+        markdown: clipText(text),
+        ...lapsePayload(entry),
+      },
     });
   }
 
-  kept.sort((a, b) => {
-    const left = a.at instanceof Date ? a.at.getTime() : new Date(a.at).getTime();
-    const right = b.at instanceof Date ? b.at.getTime() : new Date(b.at).getTime();
-    return left - right;
-  });
+  kept.sort(
+    (first, second) => +new Date(first.journal.at) - +new Date(second.journal.at),
+  );
 
-  return { journals: kept, skipped, considered: candidates.length };
+  return {
+    journals: kept.map((row) => row.journal),
+    entryIds: kept.map((row) => row.id),
+    skipped,
+    considered: candidates.length,
+  };
 }
 
 export function skippedTotal(skipped: Record<AriJournalSkipReason, number>): number {
