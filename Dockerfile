@@ -4,7 +4,7 @@
 # the Bun version CI used) with no diff in this repo. 1.4.2-alpine is also the
 # version in /.bun-version, which every workflow reads via
 # `bun-version-file`, keep the three in sync when bumping.
-FROM oven/bun:1.4.2-alpine@sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f AS base
+FROM oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS base
 WORKDIR /app
 
 # openssl/libc++: prisma engines + sharp. curl: the runner healthcheck.
