@@ -23,6 +23,7 @@ function findDuePeople(userId: string | null, limit: number): Promise<DuePerson[
 		JOIN "SlackCampaign" c ON c.id = d."campaignId" AND c."givesFirstStamps"
 		JOIN "User" u ON u.id = d."userId"
 		WHERE d.status = 'SENT'
+			AND NOT d."noReward"
 			AND (${userId}::text IS NULL OR u.id = ${userId}::text)
 			AND u."bannedAt" IS NULL
 			AND u."slackId" IS NOT NULL

@@ -1174,6 +1174,8 @@ model SlackCampaignDelivery {
   lastAttemptAt DateTime?
   sentAt        DateTime?
   pressedAt     DateTime?
+  // staff and reviewers can get the message but never the stamps
+  noReward      Boolean             @default(false)
 
   campaign          SlackCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
