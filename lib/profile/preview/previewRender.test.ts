@@ -19,7 +19,6 @@ const { logo, nameLayout, previewSize } = await import('./previewLayout');
 const profile = {
 	username: 'pixel',
 	accent: 'violet',
-	banner: 'sunset',
 	projects: []
 } as unknown as PublicProfile;
 
@@ -27,7 +26,7 @@ const render = (avatarSource: string | null) =>
 	renderPreview({ profile, avatarSource, userId: 'owner', version: 'one' });
 
 // inside the round picture and clear of the initial
-async function pixelAt(bytes: Uint8Array, left = 176, top = 90) {
+async function pixelAt(bytes: Uint8Array, left = 190, top = 220) {
 	const spot = { left, top, width: 1, height: 1 };
 	return [...(await sharp(bytes).extract(spot).removeAlpha().raw().toBuffer())];
 }
@@ -37,9 +36,9 @@ describe('profile preview picture', () => {
 		const { lineWidth } = await previewFont();
 		for (const name of ['zoe', 'quietbytes', 'jumpy-piggy-puppy', 'w'.repeat(20), 'm'.repeat(20)]) {
 			const layout = nameLayout(lineWidth(name));
-			expect(layout.size).toBeGreaterThanOrEqual(60);
+			expect(layout.size).toBeGreaterThanOrEqual(40);
 			expect(layout.right).toBeLessThan(previewSize.width - 40);
-			expect(layout.right < logo.left || layout.bottom < logo.top).toBe(true);
+			expect(layout.bottom).toBeLessThan(logo.top);
 		}
 	});
 
@@ -57,9 +56,8 @@ describe('profile preview picture', () => {
 			expect([size.format, size.width, size.height]).toEqual(['png', 1200, 630]);
 			expect(drawn.complete).toBe(true);
 			expect(await pixelAt(drawn.bytes)).toEqual([0, 255, 0]);
-			// round: the frame's corner shows the banner, not the white frame
-			expect(await pixelAt(drawn.bytes, 80, 72)).not.toEqual([255, 255, 255]);
-			expect(await pixelAt(drawn.bytes, 176, 62)).toEqual([255, 255, 255]);
+			// round, so the corner shows the dark ground
+			expect(await pixelAt(drawn.bytes, 82, 207)).toEqual([0x1d, 0x1d, 0x22]);
 
 			const bare = await render(null);
 			expect(bare.complete).toBe(true);

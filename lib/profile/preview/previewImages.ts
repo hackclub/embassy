@@ -1,10 +1,8 @@
 import path from 'node:path';
 import sharp from 'sharp';
-import { bannerPatterns, seedFrom } from '../bannerPatterns';
-import type { Banner } from '../banners';
 import { proxyAvatar } from '../image';
-import { paintInto, rampWords, withHalfSteps } from '../pixelPaint';
-import { bannerCell, frame, logo, previewSize } from './previewLayout';
+import { paintDots } from './previewDots';
+import { avatar as spot, logo, previewSize } from './previewLayout';
 
 // unfurlers give up after a few seconds, so a slow avatar is left out instead
 const pictureDeadlineMs = 3500;
@@ -37,7 +35,7 @@ export async function avatarPicture(source: string): Promise<Buffer | null> {
 	try {
 		// only the first frame of an animation is read
 		return await sharp(bytes, { limitInputPixels: maxInputPixels })
-			.resize(frame.picture, frame.picture, { fit: 'cover' })
+			.resize(spot.size, spot.size, { fit: 'cover' })
 			.png()
 			.toBuffer();
 	} catch {
@@ -45,54 +43,31 @@ export async function avatarPicture(source: string): Promise<Buffer | null> {
 	}
 }
 
-// everything but the words: the banner over the whole picture, the framed avatar and the logo
-export async function backdropPicture({
-	banner,
-	ramp,
-	seedText,
-	avatar,
-	placeholder
-}: {
-	banner: Banner;
-	ramp: readonly string[];
-	seedText: string;
-	avatar: Buffer | null;
-	placeholder: string;
-}): Promise<Buffer> {
-	const width = previewSize.width / bannerCell;
-	const height = previewSize.height / bannerCell;
-	const values = new Float32Array(width * height);
-	bannerPatterns[banner]({ width, height, seed: seedFrom(seedText) }, values);
-	const pixels = new Uint32Array(values.length);
-	paintInto(values, rampWords(withHalfSteps(ramp)), pixels);
+// everything but the words: the dots, the round avatar and the logo
+export async function backdropPicture(avatar: Buffer | null, placeholder: string): Promise<Buffer> {
 	const face = await sharp({
 		create: {
-			width: frame.picture,
-			height: frame.picture,
+			width: spot.size,
+			height: spot.size,
 			channels: 4,
 			background: avatar ? '#ffffff' : placeholder
 		}
 	})
 		.composite([
 			...(avatar ? [{ input: avatar }] : []),
-			{ input: circle(frame.picture, '#fff'), blend: 'dest-in' as const }
+			{ input: circle(spot.size, '#fff'), blend: 'dest-in' as const }
 		])
 		.png()
 		.toBuffer();
 	const logoArt = await sharp(path.join(process.cwd(), 'public', 'embassy-logo.png'))
-		.resize(logo.width, logo.height, { fit: 'fill', kernel: 'nearest' })
+		.resize(logo.width, logo.height, { fit: 'fill' })
 		.png()
 		.toBuffer()
 		.catch(() => null);
-	return sharp(Buffer.from(pixels.buffer), { raw: { width, height, channels: 4 } })
-		.resize(previewSize.width, previewSize.height, { kernel: 'nearest' })
+	const { width, height } = previewSize;
+	return sharp(paintDots(), { raw: { width, height, channels: 3 } })
 		.composite([
-			{
-				input: circle(frame.picture + frame.border * 2, '#fff'),
-				left: frame.left,
-				top: frame.top
-			},
-			{ input: face, left: frame.left + frame.border, top: frame.top + frame.border },
+			{ input: face, left: spot.left, top: spot.top },
 			...(logoArt ? [{ input: logoArt, left: logo.left, top: logo.top }] : [])
 		])
 		.png()

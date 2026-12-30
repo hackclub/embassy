@@ -138,12 +138,9 @@ describe('profile link preview', () => {
 		makers.set('pixel', { isPublic: true, accent: 'red' });
 		const second = (await loadPreview('pixel'))!.version;
 		expect(second).not.toBe(first);
-		makers.set('pixel', { isPublic: true, accent: 'red', banner: 'stars' });
-		const third = (await loadPreview('pixel'))!.version;
-		expect(third).not.toBe(second);
 		// not drawn, so the same picture
 		makers.set('pixel', { isPublic: true, accent: 'red', banner: 'stars', bio: 'new' });
-		expect((await loadPreview('pixel'))!.version).toBe(third);
+		expect((await loadPreview('pixel'))!.version).toBe(second);
 
 		const metadata = await profileMetadata((await getPublicProfile('pixel'))!);
 		expect(JSON.stringify(metadata.openGraph)).toContain(

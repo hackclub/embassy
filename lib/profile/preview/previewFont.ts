@@ -6,7 +6,7 @@ let loaded: Promise<{ data: Buffer; lineWidth: (text: string) => number }> | und
 
 // next.config.ts names the folder too, so the file is part of the standalone build
 export function previewFont() {
-	loaded ??= readFile(path.join(process.cwd(), 'lib/profile/preview/fonts/PixelHackers.ttf')).then(
+	loaded ??= readFile(path.join(process.cwd(), 'lib/profile/preview/fonts/PolySansNames.otf')).then(
 		(data) => ({ data, lineWidth: readLineWidth(data) })
 	);
 	loaded.catch(() => (loaded = undefined));

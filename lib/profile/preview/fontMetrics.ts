@@ -1,4 +1,4 @@
-// the width of one line, as a share of the font size. reads a truetype file's own tables
+// the width of one line, as a share of the font size. reads a font file's own tables
 export function readLineWidth(file: Buffer): (text: string) => number {
 	const table = (name: string) => {
 		for (let index = 0; index < file.readUInt16BE(4); index++) {
