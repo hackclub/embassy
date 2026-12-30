@@ -5,12 +5,16 @@ const sessionUser = { id: "user1", email: null as string | null };
 const storedUser = { email: null as string | null, slackId: null as string | null };
 const hackatimeSlack = { id: undefined as string | undefined };
 const hackatimeEmails = { list: [] as string[] };
+const ownProject = { found: null as { id: string } | null };
 const linkUser = mock(async () => undefined);
 const logLinkRejection = mock(async () => undefined);
 
 mock.module("@/lib/org", () => ({ getCurrentUser: async () => sessionUser }));
 mock.module("@/lib/prisma", () => ({
-  prisma: { user: { findUnique: async () => storedUser } }
+  prisma: {
+    user: { findUnique: async () => storedUser },
+    project: { findFirst: async () => ownProject.found }
+  }
 }));
 mock.module("@/lib/rate-limit", () => ({
   rateLimit: async () => ({ allowed: true }),
@@ -34,14 +38,15 @@ mock.module("next/server", () => ({ ...nextServer, after: (task: () => unknown) 
 
 const { GET } = await import("./route");
 
-const callback = async () => {
+const landing = async () => {
   const request = new nextServer.NextRequest(
     "http://localhost/api/hackatime/callback?code=code1&state=state1",
     { headers: { cookie: "hackatimeState=bound" } }
   );
   const response = await GET(request);
-  return new URL(response.headers.get("location") ?? "").searchParams.get("hackatime");
+  return new URL(response.headers.get("location") ?? "").searchParams;
 };
+const callback = async () => (await landing()).get("hackatime");
 
 beforeEach(() => {
   linkUser.mockClear();
@@ -50,6 +55,7 @@ beforeEach(() => {
   storedUser.slackId = null;
   hackatimeSlack.id = undefined;
   hackatimeEmails.list = [];
+  ownProject.found = null;
 });
 
 describe("hackatime callback email check", () => {
@@ -96,5 +102,24 @@ describe("hackatime callback email check", () => {
   it("rejects when the account has no email", async () => {
     hackatimeEmails.list = ["new@example.com"];
     expect(await callback()).toBe("email_mismatch");
+  });
+});
+
+describe("page after linking", () => {
+  it("opens the new project form for someone without a project", async () => {
+    storedUser.email = "maker@example.com";
+    hackatimeEmails.list = ["maker@example.com"];
+    expect((await landing()).get("ship")).toBe("1");
+  });
+
+  it("shows the projects of someone who has one", async () => {
+    storedUser.email = "maker@example.com";
+    hackatimeEmails.list = ["maker@example.com"];
+    ownProject.found = { id: "project1" };
+    expect((await landing()).has("ship")).toBe(false);
+  });
+
+  it("does not open the form when linking failed", async () => {
+    expect((await landing()).has("ship")).toBe(false);
   });
 });

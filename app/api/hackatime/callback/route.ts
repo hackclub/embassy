@@ -14,8 +14,9 @@ import {
 import { payFirstStamps } from "@/lib/services/firstStamps.service";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
-function redirectTo(status: string): NextResponse {
-  const res = NextResponse.redirect(new URL(`/me/projects?hackatime=${status}`, getBaseUrl()));
+function redirectTo(status: string, openNewProject = false): NextResponse {
+  const query = `hackatime=${status}${openNewProject ? "&ship=1" : ""}`;
+  const res = NextResponse.redirect(new URL(`/me/projects?${query}`, getBaseUrl()));
   res.cookies.delete(stateCookieName());
   return res;
 }
@@ -93,5 +94,9 @@ export async function GET(request: NextRequest) {
   }
 
   after(() => payFirstStamps(user.id));
-  return redirectTo("linked");
+  const project = await prisma.project.findFirst({
+    where: { userId: user.id, deletedAt: null },
+    select: { id: true },
+  });
+  return redirectTo("linked", !project);
 }
