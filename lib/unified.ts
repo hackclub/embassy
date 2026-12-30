@@ -879,7 +879,7 @@ export function buildUnifiedFields(
   return { ok: true, fields };
 }
 
-async function airtableRequest(
+export async function airtableRequest(
   method: string,
   path: string,
   body?: unknown,

@@ -11,6 +11,10 @@ export async function register() {
     // the list takes about ten seconds to load, so the first visitor should not wait for it
     const { slackCustomEmoji } = await import("@/lib/slack-emoji");
     void slackCustomEmoji();
+    if (process.env.SIGNUPS_TABLE_ID) {
+      const { startSignupSync } = await import("@/lib/signupSync");
+      startSignupSync();
+    }
   }
 }
 

@@ -157,6 +157,7 @@ const envSchema = z.object({
   UNIFIED_AIRTABLE_API_KEY: externalCredential("UNIFIED_AIRTABLE_API_KEY").optional(),
   UNIFIED_AIRTABLE_BASE_ID: z.string().optional(),
   UNIFIED_SUBMISSIONS_TABLE_ID: z.string().optional(),
+  SIGNUPS_TABLE_ID: z.string().optional(),
 
   R2_ACCOUNT_ID: z.string().optional(),
   R2_ACCESS_KEY_ID: z.string().optional(),
