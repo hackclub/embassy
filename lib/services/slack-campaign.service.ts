@@ -4,24 +4,24 @@ import { prisma } from "@/lib/prisma";
 import { slackNamesFor } from "@/lib/viewerNames";
 import { createLogger } from "@/lib/logger";
 import type { SlackBlock, SlackMessage } from "@/lib/slack";
-import { buildSlackBlocks, type BuilderBlock } from "@/lib/slack-blocks";
+import { hasUnsubscribeLink, linkButtonAction, storedSlackBlocks } from "@/lib/slack-blocks";
 import { textToSlackBlocks } from "@/lib/slack-text";
 import { openDm, postDm, SlackApiError } from "@/lib/slack-api";
+import { superadminEmailList } from "@/lib/superadmins";
 import {
   outreachAllowlist,
   outreachAllowed,
   outreachDenyAction,
 } from "@/lib/slack-outreach";
 import {
-  ALL_SEGMENT,
   audienceBySegment,
   audienceRowsForSegments,
   daysBetween,
   renderCampaignBlocks,
   renderCampaignMessage,
+  type AudienceGroup,
   type AudienceRow,
   type CampaignAudience,
-  type Segment,
 } from "@/lib/slack-campaigns";
 
 const campaignLog = createLogger({ component: "slack-campaign" });
@@ -44,6 +44,7 @@ type AudienceQueryRow = {
   shipped: boolean;
   rejected: boolean;
   lastActivityAt: Date;
+  canBeStarter: boolean;
 };
 
 const AUDIENCE_SQL = `
@@ -57,7 +58,15 @@ const AUDIENCE_SQL = `
     COALESCE(GREATEST(
       (SELECT max(p."createdAt") FROM "Project" p WHERE p."userId" = u.id),
       (SELECT max(s."createdAt") FROM "Submission" s WHERE s."userId" = u.id)
-    ), u."createdAt") AS "lastActivityAt"
+    ), u."createdAt") AS "lastActivityAt",
+    (
+      u."bannedAt" IS NULL
+      AND u.role = 'PARTICIPANT'
+      AND lower(COALESCE(u.email, '')) <> ALL($1::text[])
+      AND NOT EXISTS (SELECT 1 FROM "Project" p WHERE p."userId" = u.id)
+      AND NOT EXISTS (SELECT 1 FROM "ProjectMember" m WHERE m."userId" = u.id)
+      AND NOT EXISTS (SELECT 1 FROM "Submission" s WHERE s."userId" = u.id)
+    ) AS "canBeStarter"
   FROM "User" u
   WHERE u."slackId" IS NOT NULL
     AND u."slackId" <> ''
@@ -66,7 +75,10 @@ const AUDIENCE_SQL = `
 `;
 
 export async function loadAudienceRows(): Promise<AudienceRow[]> {
-  const rows = await prisma.$queryRawUnsafe<AudienceQueryRow[]>(AUDIENCE_SQL);
+  // superadmins listed in the environment are still participants in the database
+  const rows = await prisma.$queryRawUnsafe<AudienceQueryRow[]>(AUDIENCE_SQL, [
+    ...superadminEmailList(),
+  ]);
   return rows.map((row) => ({
     id: row.id,
     slackId: row.slackId,
@@ -75,6 +87,7 @@ export async function loadAudienceRows(): Promise<AudienceRow[]> {
     shipped: row.shipped,
     rejected: row.rejected,
     lastActivityAt: row.lastActivityAt,
+    canBeStarter: row.canBeStarter,
   }));
 }
 
@@ -169,8 +182,8 @@ export type SegmentSample = {
 };
 
 export type AudienceView = {
-  counts: Record<Segment | typeof ALL_SEGMENT, number>;
-  samples: Partial<Record<Segment | typeof ALL_SEGMENT, SegmentSample>>;
+  counts: Record<CampaignAudience, number>;
+  samples: Partial<Record<CampaignAudience, SegmentSample>>;
 };
 
 const audienceCache = new Map<string, { at: number; view: AudienceView }>();
@@ -214,9 +227,9 @@ export async function audienceView(options?: { fresh?: boolean }): Promise<Audie
     }
   }
 
-  const counts = {} as Record<Segment | typeof ALL_SEGMENT, number>;
-  const samples = {} as Partial<Record<Segment | typeof ALL_SEGMENT, SegmentSample>>;
-  for (const segment of Object.keys(grouped) as Segment[]) {
+  const counts = {} as Record<CampaignAudience, number>;
+  const samples = {} as Partial<Record<CampaignAudience, SegmentSample>>;
+  for (const segment of Object.keys(grouped) as AudienceGroup[]) {
     const group = grouped[segment];
     counts[segment] = group.length;
     const first = group[0];
@@ -256,6 +269,26 @@ type SendOutcome =
   | { ok: true; channelId: string; messageTs: string }
   | { ok: false; failureClass: "permanent" | "config" | "unknown" | "transient"; code: string };
 
+// slack reports link presses too, and the value says which delivery was pressed
+function tagLinkButtons(block: SlackBlock, deliveryId: string): SlackBlock {
+  if (block.type !== "actions" || !Array.isArray(block.elements)) return block;
+  return {
+    ...block,
+    elements: block.elements.map((element: Record<string, unknown>) =>
+      String(element.action_id ?? "").startsWith(linkButtonAction)
+        ? { ...element, value: deliveryId }
+        : element,
+    ),
+  };
+}
+
+export async function recordCampaignPress(deliveryId: string, slackId: string): Promise<void> {
+  await prisma.slackCampaignDelivery.updateMany({
+    where: { id: deliveryId, pressedAt: null, user: { slackId } },
+    data: { pressedAt: new Date() },
+  });
+}
+
 export async function sendCampaignDm(input: {
   slackId: string;
   deliveryId: string;
@@ -273,23 +306,26 @@ export async function sendCampaignDm(input: {
         : derived.length > 0
           ? derived
           : [{ type: "section", text: { type: "mrkdwn", text: input.message } }];
+    const tracked = body.map((block) => tagLinkButtons(block, input.deliveryId));
     const message: SlackMessage = {
       text: input.message,
-      blocks: [
-        ...body,
-        {
-          type: "actions",
-          elements: [
+      blocks: hasUnsubscribeLink(body)
+        ? tracked
+        : [
+            ...tracked,
             {
-              type: "button",
-              action_id: outreachDenyAction,
-              style: "danger",
-              text: { type: "plain_text", text: "Stop update DMs" },
-              value: input.deliveryId,
+              type: "actions",
+              elements: [
+                {
+                  type: "button",
+                  action_id: outreachDenyAction,
+                  style: "danger",
+                  text: { type: "plain_text", text: "Stop update DMs" },
+                  value: input.deliveryId,
+                },
+              ],
             },
           ],
-        },
-      ],
     };
     const messageTs = await postDm(token, channelId, message, input.deliveryId);
     return { ok: true, channelId, messageTs };
@@ -520,13 +556,7 @@ export async function drainCampaignDeliveriesBatch(maxRows = 30): Promise<DrainC
       daysSinceSignup: user.daysSinceSignup,
     };
     const message = renderCampaignMessage(campaign.message, context);
-    const builderBlocks = Array.isArray(campaign.blocks)
-      ? (campaign.blocks as BuilderBlock[])
-      : [];
-    const blocks =
-      builderBlocks.length > 0
-        ? buildSlackBlocks(renderCampaignBlocks(builderBlocks, context))
-        : [];
+    const blocks = storedSlackBlocks(renderCampaignBlocks(campaign.blocks, context));
 
     const outcome = await sendCampaignDm({
       slackId: user.slackId!,

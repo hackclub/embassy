@@ -16,6 +16,8 @@ import {
 import { prisma } from "@/lib/prisma";
 import { handleCheer } from "@/lib/shoutouts/cheer";
 import { cheerAction } from "@/lib/shoutouts/cheerButton";
+import { recordCampaignPress } from "@/lib/services/slack-campaign.service";
+import { linkButtonAction } from "@/lib/slack-blocks";
 import { setSlackConsent } from "@/lib/services/slack-consent.service";
 import {
 	cancelReturn,
@@ -184,6 +186,10 @@ export async function handleBlockAction(action: SlackBlockAction): Promise<void>
 	}
 	// the route no longer checks the outreach flag, so outreach buttons are gated here
 	if (!slackOutreachFlagOn()) return;
+	if (action.actionId.startsWith(linkButtonAction)) {
+		await recordCampaignPress(action.value, action.userId);
+		return;
+	}
 
 	const select = {
 		id: true,

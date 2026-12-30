@@ -4,6 +4,7 @@ import { createLogger } from "@/lib/logger";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { isUniqueViolation } from "@/lib/db-retry";
@@ -35,6 +36,7 @@ import {
   releaseHackatimeNames,
 } from "@/lib/hackatimeClaims";
 import { assertNamesNotReserved } from "@/lib/reservedNames";
+import { payFirstStamps } from "@/lib/services/firstStamps.service";
 import { awaitingReviewStatuses } from "@/lib/submission-status";
 import {
   buyItemInTx,
@@ -241,6 +243,7 @@ export async function createProjectAction(
     return { error: "Couldn't create project. Try again." };
   }
 
+  after(() => payFirstStamps(user.id));
   revalidatePath("/me/projects");
   return { ok: "Project added.", savedId: newId };
 }

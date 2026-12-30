@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { getActiveUser } from "@/lib/active-user";
 import { prisma } from "@/lib/prisma";
 import {
@@ -11,6 +11,7 @@ import {
   readBoundState,
   stateCookieName,
 } from "@/lib/hackatime";
+import { payFirstStamps } from "@/lib/services/firstStamps.service";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
 function redirectTo(status: string): NextResponse {
@@ -91,5 +92,6 @@ export async function GET(request: NextRequest) {
     return reject(request, "token_error", user.id);
   }
 
+  after(() => payFirstStamps(user.id));
   return redirectTo("linked");
 }

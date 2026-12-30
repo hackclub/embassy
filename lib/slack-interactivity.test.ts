@@ -37,12 +37,15 @@ const fetchMock = mock(async (input: RequestInfo | URL, init?: RequestInit): Pro
 });
 const realFetch = globalThis.fetch;
 
+const updateManyDelivery = mock(async (_args: unknown) => ({ count: 1 }));
+
 mock.module("@/lib/prisma", () => ({
 	prisma: {
 		slackOutreach: { findUnique: findUniqueOutreach },
 		user: { findUnique: findUniqueUser, update: updateUser },
 		auditLog: { create: auditCreate },
 		slackShoutout: { findUnique: findUniqueShoutout },
+		slackCampaignDelivery: { updateMany: updateManyDelivery },
 	},
 }));
 
@@ -210,6 +213,23 @@ describe("parseBlockActions", () => {
 
 	it("returns null when the payload is missing", () => {
 		expect(parseBlockActions("")).toBeNull();
+	});
+});
+
+describe("campaign link presses", () => {
+	it("records the press only for the person who got the message", async () => {
+		process.env.FEATURE_SLACK_OUTREACH = "true";
+		await handleBlockAction({
+			userId: "U1",
+			actionId: "compose_link_2_0",
+			value: "delivery1",
+			responseUrl: "https://hooks.slack.com/x",
+		});
+		restoreEnv("FEATURE_SLACK_OUTREACH", originalFeature);
+		expect(updateManyDelivery).toHaveBeenCalledTimes(1);
+		expect(updateManyDelivery.mock.calls[0]?.[0]).toMatchObject({
+			where: { id: "delivery1", pressedAt: null, user: { slackId: "U1" } },
+		});
 	});
 });
 

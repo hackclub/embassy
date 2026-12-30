@@ -6,6 +6,7 @@ import {
   campaignMessageProblems,
   audienceBySegment,
   audienceRowsFor,
+  audienceRowsForSegments,
   CAMPAIGN_MESSAGE_MAX_LENGTH,
   type AudienceRow,
 } from "@/lib/slack-campaigns";
@@ -20,6 +21,7 @@ function row(overrides: Partial<AudienceRow>): AudienceRow {
     shipped: false,
     rejected: false,
     lastActivityAt: now,
+    canBeStarter: false,
     ...overrides,
   };
 }
@@ -83,6 +85,26 @@ describe("audienceBySegment", () => {
     expect(grouped.PROJECT_NO_JOURNAL.map((r) => r.id)).toEqual(["c", "d"]);
     expect(grouped.NEVER_STARTED.map((r) => r.id)).toEqual(["e"]);
     expect(grouped.LAPSED.map((r) => r.id)).toEqual(["f"]);
+  });
+});
+
+describe("no project audience", () => {
+  const rows = [
+    row({ id: "new", canBeStarter: true, createdAt: daysAgo(0.5) }),
+    row({ id: "week", canBeStarter: true, createdAt: daysAgo(7), lastActivityAt: daysAgo(7) }),
+    row({ id: "old", canBeStarter: true, createdAt: daysAgo(60), lastActivityAt: daysAgo(60) }),
+    row({ id: "maker", projectCount: 1, createdAt: daysAgo(7) }),
+  ];
+  const grouped = audienceBySegment(rows);
+
+  it("holds everyone without a project after their first day, lapsed or not", () => {
+    expect(audienceRowsFor("NO_PROJECT", grouped).map((r) => r.id)).toEqual(["week", "old"]);
+  });
+
+  it("does not add anyone twice to everyone or to a mixed audience", () => {
+    expect(audienceRowsFor("ALL", grouped)).toHaveLength(rows.length);
+    const mixed = audienceRowsForSegments(["LAPSED", "NO_PROJECT"], grouped).map((r) => r.id);
+    expect(mixed.sort()).toEqual(["old", "week"]);
   });
 });
 

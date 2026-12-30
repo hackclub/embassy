@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
-import { NextRequest } from "next/server";
+import * as nextServer from "next/server";
 
 const sessionUser = { id: "user1", email: null as string | null };
 const storedUser = { email: null as string | null, slackId: null as string | null };
@@ -28,10 +28,14 @@ mock.module("@/lib/hackatime", () => ({
   stateCookieName: () => "hackatimeState"
 }));
 
+const payFirstStamps = mock(async (_userId: string) => 0);
+mock.module("@/lib/services/firstStamps.service", () => ({ payFirstStamps }));
+mock.module("next/server", () => ({ ...nextServer, after: (task: () => unknown) => task() }));
+
 const { GET } = await import("./route");
 
 const callback = async () => {
-  const request = new NextRequest(
+  const request = new nextServer.NextRequest(
     "http://localhost/api/hackatime/callback?code=code1&state=state1",
     { headers: { cookie: "hackatimeState=bound" } }
   );

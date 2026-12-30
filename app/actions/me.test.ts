@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const realOrg = await import("@/lib/org");
+const nextServer = await import("next/server");
+
 mock.module("@/lib/org", () => ({
   ...realOrg,
   getCurrentUserWithRole: async () => ({ id: "u1", role: "PARTICIPANT" }),
@@ -115,6 +117,9 @@ mock.module("@/lib/prisma", () => ({
       callback(transactionClient)
   }
 }));
+
+mock.module("next/server", () => ({ ...nextServer, after: (task: () => unknown) => task() }));
+mock.module("@/lib/services/firstStamps.service", () => ({ payFirstStamps: async () => 0 }));
 
 const { createProjectAction, deleteProjectAction, updateProjectAction } = await import("./me");
 

@@ -6,9 +6,11 @@ import { prisma } from "@/lib/prisma";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
 import { segmentLabels, type CampaignAudience } from "@/lib/slack-campaigns";
 import { audienceView } from "@/lib/services/slack-campaign.service";
-import type { BuilderBlock } from "@/lib/slack-blocks";
+import { campaignResults } from "@/lib/services/campaignResults.service";
+import { readBuilderBlocks } from "@/lib/slack-blocks";
 import PageHeader from "@/components/console/page-header";
 import CampaignDetailClient from "./CampaignDetailClient";
+import CampaignResultsCard from "./CampaignResultsCard";
 
 function describeSegments(campaign: { segment: string; segments: string[] }): string {
   return segmentLabels(campaign.segments as CampaignAudience[]).join(" + ");
@@ -45,6 +47,7 @@ export default async function CampaignDetailPage({
       segments: true,
       status: true,
       cancelRequestedAt: true,
+      givesFirstStamps: true,
       createdAt: true,
       startedAt: true,
       finishedAt: true,
@@ -60,6 +63,8 @@ export default async function CampaignDetailPage({
   });
   const bucket: Record<string, number> = {};
   for (const group of groups) bucket[group.status] = group._count._all;
+
+  const results = await campaignResults(id);
 
   const recent = await prisma.slackCampaignDelivery.findMany({
     where: { campaignId: id },
@@ -95,15 +100,16 @@ export default async function CampaignDetailPage({
         backHref="/admin/slack/campaigns"
         backLabel="Campaigns"
       />
+      {results.sent > 0 && (
+        <CampaignResultsCard results={results} givesStamps={campaign.givesFirstStamps} />
+      )}
       <CampaignDetailClient
         enabled={enabled}
         campaign={{
           id: campaign.id,
           name: campaign.name,
           message: campaign.message,
-          blocks: Array.isArray(campaign.blocks)
-            ? (campaign.blocks as unknown as BuilderBlock[])
-            : [],
+          blocks: readBuilderBlocks(campaign.blocks),
           segment: campaign.segment,
           segments: campaign.segments,
           status: campaign.status,

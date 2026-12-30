@@ -160,6 +160,7 @@ mock.module("@/lib/slack-outreach", () => ({
   nextSpacingMs: () => 0,
 }));
 
+const { storedSlackBlocks } = await import("@/lib/slack-blocks");
 const { queueCampaign, drainCampaignDeliveriesBatch, drainCampaignDeliveriesBurst, sendCampaignDm } =
   await import("@/lib/services/slack-campaign.service");
 
@@ -403,6 +404,18 @@ describe("sendCampaignDm", () => {
       }),
       "hd1",
     );
+  });
+
+  it("leaves out the button when the message links to unsubscribe, and tags link buttons", async () => {
+    postDm.mockClear();
+    const blocks = storedSlackBlocks([
+      { kind: "actions", buttons: [{ label: "Go", url: "https://example.com/go", style: "primary" }] },
+      { kind: "context", text: "<https://example.com/unsubscribe|unsubscribe>" },
+    ]);
+    await sendCampaignDm({ slackId: "U1", deliveryId: "hd1", message: "hi", blocks });
+    const sent = JSON.stringify(postDm.mock.calls[0]);
+    expect(sent).not.toContain("Stop update DMs");
+    expect(sent).toContain('"value":"hd1"');
   });
 
   it("reports config when no bot token is set", async () => {

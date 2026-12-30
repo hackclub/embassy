@@ -7,20 +7,19 @@ import { requireRole } from "@/lib/guards";
 import { auditLog } from "@/lib/audit";
 import { isSlackOutreachEnabled } from "@/lib/slack-outreach";
 import {
-  buildSlackBlocks,
   blocksFallbackText,
   validateBuilderBlocks,
+  type BuilderBlock,
 } from "@/lib/slack-blocks";
-import type { SlackBlock } from "@/lib/slack";
 import { Prisma } from "@/generated/prisma/client";
 import {
   ALL_SEGMENT,
   CAMPAIGN_MESSAGE_MAX_LENGTH,
   campaignMessageProblems,
   expandSegments,
+  noProjectAudience,
   SEGMENTS,
   type CampaignAudience,
-  type Segment,
   type SegmentSelection,
 } from "@/lib/slack-campaigns";
 import {
@@ -49,6 +48,7 @@ const campaignDraftSchema = z.object({
         values.every(
           (value) =>
             value === ALL_SEGMENT ||
+            value === noProjectAudience ||
             (SEGMENTS as readonly string[]).includes(value),
         ),
       "One of the audience segments is not valid.",
@@ -57,7 +57,7 @@ const campaignDraftSchema = z.object({
 
 function legacySegment(selection: SegmentSelection): CampaignAudience {
   const expanded = expandSegments(selection);
-  return expanded.length === 1 ? (expanded[0] as Segment) : ALL_SEGMENT;
+  return expanded.length === 1 ? (expanded[0] ?? ALL_SEGMENT) : ALL_SEGMENT;
 }
 
 export type CampaignDraftResult = {
@@ -89,13 +89,13 @@ function validatedDraft(input: {
 
 function validatedBlocks(
   input: unknown,
-): { ok: true; blocks?: SlackBlock[]; fallback?: string } | { ok: false; error: string } {
+): { ok: true; blocks?: BuilderBlock[]; fallback?: string } | { ok: false; error: string } {
   if (input === undefined || input === null) return { ok: true };
   const parsed = validateBuilderBlocks(input);
   if (!parsed.ok) return parsed;
   return {
     ok: true,
-    blocks: buildSlackBlocks(parsed.value),
+    blocks: parsed.value,
     fallback: blocksFallbackText(parsed.value),
   };
 }

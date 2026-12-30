@@ -44,6 +44,7 @@ enum SlackCampaignSegment {
   SHIPPED
   REJECTED
   LAPSED
+  NO_PROJECT
 }
 
 enum SlackCampaignStatus {
@@ -152,6 +153,7 @@ model User {
   streakFreezes    StreakFreeze[]
   streakFreezeGrants StreakFreezeGrant[]
   stampGrants        StampGrant[]
+  firstStampsReward  FirstStampsReward?
   giftsSent          ShopGift[]          @relation("ShopGiftsSent")
   giftsReceived      ShopGift[]          @relation("ShopGiftsReceived")
   reviewerTips       ReviewerTip[]
@@ -1146,6 +1148,7 @@ model SlackCampaign {
   segments          SlackCampaignSegment[] @default([ALL])
   status            SlackCampaignStatus    @default(DRAFT)
   cancelRequestedAt DateTime?
+  givesFirstStamps  Boolean                @default(false)
   createdById       String
   createdAt         DateTime               @default(now())
   startedAt         DateTime?
@@ -1170,9 +1173,11 @@ model SlackCampaignDelivery {
   createdAt     DateTime            @default(now())
   lastAttemptAt DateTime?
   sentAt        DateTime?
+  pressedAt     DateTime?
 
-  campaign SlackCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign          SlackCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstStampsReward FirstStampsReward?
 
   @@unique([campaignId, userId])
   @@index([campaignId, status])
@@ -1278,6 +1283,19 @@ model StampGrant {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model FirstStampsReward {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  // one hackatime account relinked across embassy accounts is still one person
+  hackatimeUid String   @unique
+  deliveryId   String?  @unique
+  amount       Int
+  createdAt    DateTime @default(now())
+
+  user     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  delivery SlackCampaignDelivery? @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
 }
 
 model UserStamps {

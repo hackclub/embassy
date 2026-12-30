@@ -18,6 +18,8 @@ import {
 import {
   ALL_SEGMENT,
   SEGMENTS,
+  noProjectAudience,
+  type CampaignAudience,
   SEGMENT_LABELS,
   SEGMENT_DESCRIPTIONS,
   type Segment,
@@ -70,6 +72,7 @@ export default async function AdminSlackPage() {
       SHIPPED: 0,
       REJECTED: 0,
       LAPSED: 0,
+      NO_PROJECT: 0,
     },
     samples: {},
   };
@@ -142,9 +145,9 @@ export default async function AdminSlackPage() {
   const statusCount = (value: string) =>
     statusGroups.find((group) => group.status === value)?._count._all ?? 0;
 
-  const segmentViews: Array<{ segment: typeof ALL_SEGMENT | Segment; count: number }> = [
+  const segmentViews: Array<{ segment: CampaignAudience; count: number }> = [
     { segment: ALL_SEGMENT, count: audience.counts.ALL ?? 0 },
-    ...SEGMENTS.map((segment) => ({
+    ...([...SEGMENTS, noProjectAudience] as const).map((segment) => ({
       segment,
       count: audience.counts[segment],
     })),

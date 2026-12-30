@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { SlackBlock } from "@/lib/slack";
 
 export const MAX_BLOCKS = 40;
+export const linkButtonAction = "compose_link_";
 const HEADER_MAX = 150;
 const SECTION_MAX = 3000;
 const BUTTON_LABEL_MAX = 75;
@@ -110,7 +111,7 @@ export function buildSlackBlocks(blocks: BuilderBlock[]): SlackBlock[] {
           type: "actions",
           elements: block.buttons.map((button, buttonIndex) => ({
             type: "button",
-            action_id: `compose_link_${index}_${buttonIndex}`,
+            action_id: `${linkButtonAction}${index}_${buttonIndex}`,
             text: { type: "plain_text", text: button.label, emoji: true },
             url: button.url,
             ...(button.style === "default" ? {} : { style: button.style }),
@@ -118,6 +119,21 @@ export function buildSlackBlocks(blocks: BuilderBlock[]): SlackBlock[] {
         };
     }
   });
+}
+
+// campaigns saved before december 2026 hold finished slack blocks instead of builder blocks
+export function storedSlackBlocks(stored: unknown): SlackBlock[] {
+  if (!Array.isArray(stored)) return [];
+  const builderBlocks = readBuilderBlocks(stored);
+  if (builderBlocks.length > 0) return buildSlackBlocks(builderBlocks);
+  return stored.filter((block) => typeof block?.type === "string") as SlackBlock[];
+}
+
+const unsubscribeLink = /https?:\/\/[^\s|<>"/]+\/unsubscribe(?=[\s|<>"?#]|$)/;
+
+// matched by path, because the job that sends campaigns does not know the site address
+export function hasUnsubscribeLink(content: string | SlackBlock[]): boolean {
+  return unsubscribeLink.test(typeof content === "string" ? content : JSON.stringify(content));
 }
 
 export function blocksFallbackText(blocks: BuilderBlock[]): string {

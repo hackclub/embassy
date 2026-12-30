@@ -2,6 +2,7 @@
 
 import { drainConsentDmBatch } from "../lib/services/slack-outreach.service";
 import { drainCampaignDeliveriesBurst } from "../lib/services/slack-campaign.service";
+import { payMissedFirstStamps } from "../lib/services/firstStamps.service";
 import { drainDirectDmsBatch } from "../lib/services/slack-direct.service";
 import { drainChannelPostsBatch } from "../lib/services/slack-channel.service";
 import {
@@ -18,6 +19,7 @@ const invites = isChannelInviteEnabled()
   ? await drainChannelInvitesBurst({ deadlineMs: 120_000 })
   : {};
 const campaigns = await drainCampaignDeliveriesBurst({ deadlineMs: 10 * 60_000 });
+const firstStampsPaid = await payMissedFirstStamps();
 const directDms = await drainDirectDmsBatch(10);
 const channelPosts = await drainChannelPostsBatch(10);
 
@@ -28,6 +30,7 @@ console.log(
     `${invites.error ? `, error: ${invites.error}` : ""}` +
     `; campaigns ${campaigns.sent ?? 0} sent, ${campaigns.claimed ?? 0} claimed` +
     `${campaigns.error ? `, error: ${campaigns.error}` : ""}` +
+    `; first stamps ${firstStampsPaid} paid` +
     `; direct dms ${directDms.sent ?? 0} sent, ${directDms.claimed ?? 0} claimed` +
     `${directDms.error ? `, error: ${directDms.error}` : ""}` +
     `; channel posts ${channelPosts.sent ?? 0} sent, ${channelPosts.claimed ?? 0} claimed` +

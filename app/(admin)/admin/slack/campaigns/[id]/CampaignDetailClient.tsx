@@ -29,7 +29,7 @@ import {
   renderCampaignBlocks,
   renderCampaignMessage,
 } from "@/lib/slack-campaigns";
-import type { BuilderBlock } from "@/lib/slack-blocks";
+import { hasUnsubscribeLink, type BuilderBlock } from "@/lib/slack-blocks";
 import {
   cancelCampaignAction,
   deleteCampaignAction,
@@ -298,9 +298,11 @@ export default function CampaignDetailClient({
                   </div>
                 </>
               )}
-              <p className="text-xs text-muted-foreground">
-                A “Stop update DMs” button is appended automatically.
-              </p>
+              {!hasUnsubscribeLink(JSON.stringify(campaign.blocks)) && (
+                <p className="text-xs text-muted-foreground">
+                  A “Stop update DMs” button is appended automatically.
+                </p>
+              )}
             </CardContent>
           </Card>
 

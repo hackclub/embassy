@@ -95,6 +95,7 @@ export const SEGMENT_LABELS: Record<string, string> = {
   SHIPPED: "Shipped",
   REJECTED: "Rejected",
   LAPSED: "Lapsed",
+  NO_PROJECT: "No project yet",
 };
 
 export const SEGMENT_DESCRIPTIONS: Record<string, string> = {
@@ -108,6 +109,8 @@ export const SEGMENT_DESCRIPTIONS: Record<string, string> = {
     "Had a project rejected, and has never shipped anything accepted.",
   LAPSED:
     "Joined at least 30 days ago and has had no activity for 30 days. Never shipped.",
+  NO_PROJECT:
+    "Signed up more than a day ago and never had a project, however long ago they joined. Leaves out banned people and staff.",
 };
 
 export type Segment =
@@ -119,24 +122,30 @@ export type Segment =
 
 export const ALL_SEGMENT = "ALL";
 
-export type CampaignAudience = Segment | typeof ALL_SEGMENT;
+// overlaps never started and lapsed, so it stays out of SEGMENTS and out of everyone
+export const noProjectAudience = "NO_PROJECT";
 
-export type SegmentSelection = (Segment | typeof ALL_SEGMENT)[];
+export type AudienceGroup = Segment | typeof noProjectAudience;
 
-export function expandSegments(selection: SegmentSelection): Segment[] {
+export type CampaignAudience = AudienceGroup | typeof ALL_SEGMENT;
+
+export type SegmentSelection = CampaignAudience[];
+
+export function expandSegments(selection: SegmentSelection): AudienceGroup[] {
   if (selection.length === 0) return [];
   if (selection.includes(ALL_SEGMENT)) return [...SEGMENTS];
-  return SEGMENTS.filter((segment) => selection.includes(segment));
+  const groups: AudienceGroup[] = [...SEGMENTS, noProjectAudience];
+  return groups.filter((segment) => selection.includes(segment));
 }
 
-export function segmentLabels(values: readonly (Segment | typeof ALL_SEGMENT)[]): string[] {
+export function segmentLabels(values: readonly CampaignAudience[]): string[] {
   const expanded = expandSegments([...values]);
   return expanded.map((segment) => SEGMENT_LABELS[segment] ?? segment);
 }
 
 export function audienceRowsForSegments(
   selection: SegmentSelection,
-  grouped: Record<Segment, AudienceRow[]>,
+  grouped: Record<AudienceGroup, AudienceRow[]>,
 ): AudienceRow[] {
   const expanded = expandSegments(selection);
   const seen = new Set<string>();
@@ -167,6 +176,7 @@ export type AudienceRow = {
   shipped: boolean;
   rejected: boolean;
   lastActivityAt: Date;
+  canBeStarter: boolean;
 };
 
 const LAPSED_DAYS = 30;
@@ -190,13 +200,15 @@ export function daysBetween(start: Date, end: Date): number {
   return Math.max(0, Math.floor((end.getTime() - start.getTime()) / (24 * 3600 * 1000)));
 }
 
-export function audienceBySegment(rows: AudienceRow[]): Record<Segment, AudienceRow[]> {
-  const grouped: Record<Segment, AudienceRow[]> = {
+export function audienceBySegment(rows: AudienceRow[]): Record<AudienceGroup, AudienceRow[]> {
+  const now = new Date();
+  const grouped: Record<AudienceGroup, AudienceRow[]> = {
     NEVER_STARTED: [],
     PROJECT_NO_JOURNAL: [],
     SHIPPED: [],
     REJECTED: [],
     LAPSED: [],
+    NO_PROJECT: rows.filter((row) => row.canBeStarter && daysBetween(row.createdAt, now) >= 1),
   };
   for (const row of rows) {
     grouped[classifyUser(row)].push(row);
@@ -206,7 +218,7 @@ export function audienceBySegment(rows: AudienceRow[]): Record<Segment, Audience
 
 export function audienceRowsFor(
   segment: CampaignAudience,
-  grouped: Record<Segment, AudienceRow[]>,
+  grouped: Record<AudienceGroup, AudienceRow[]>,
 ): AudienceRow[] {
   if (segment === ALL_SEGMENT) {
     return SEGMENTS.flatMap((key) => grouped[key]);
