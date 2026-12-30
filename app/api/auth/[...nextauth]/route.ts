@@ -1,5 +1,6 @@
 import { type NextRequest } from "next/server";
 import { handlers } from "@/auth";
+import { retryBrokenSignIn } from "@/lib/signInRetry";
 import { rateLimit, RATE_LIMITS, createRateLimitResponse } from "@/lib/rate-limit";
 
 const SIGNIN_FLOW = /\/api\/auth\/(signin|callback)/;
@@ -14,7 +15,7 @@ async function guard(req: NextRequest): Promise<Response | null> {
 export async function GET(req: NextRequest) {
   const blocked = await guard(req);
   if (blocked) return blocked;
-  return handlers.GET(req);
+  return retryBrokenSignIn(req, await handlers.GET(req));
 }
 
 export async function POST(req: NextRequest) {
