@@ -171,6 +171,7 @@ export const RATE_LIMITS = {
     keyPrefix: "upload-user",
   },
   images: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "images" },
+  optimizedImages: { windowMs: 60 * 1000, maxRequests: 3000, keyPrefix: "optimized-images" },
   avatars: { windowMs: 60 * 1000, maxRequests: 120, keyPrefix: "avatars" },
   hackatimeProjects: {
     windowMs: 60 * 1000,
