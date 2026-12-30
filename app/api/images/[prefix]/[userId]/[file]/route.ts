@@ -12,8 +12,11 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ prefix: string; userId: string; file: string }> },
 ) {
-  const rl = await rateLimit(request, RATE_LIMITS.images);
-  if (!rl.allowed) return createRateLimitResponse(rl);
+  // next's image optimizer calls this route itself without a host, for every visitor at once
+  if (request.headers.has("host")) {
+    const rl = await rateLimit(request, RATE_LIMITS.images);
+    if (!rl.allowed) return createRateLimitResponse(rl);
+  }
   const { prefix, userId, file } = await params;
   if (!isUploadPrefix(prefix) || !SEGMENT.test(userId) || !/^[a-f0-9]{32}\.webp$/.test(file)) {
     return new NextResponse("Not found", { status: 404 });
