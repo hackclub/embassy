@@ -25,6 +25,40 @@ describe("normaliseRepoUrl", () => {
     expect(a).not.toBe(c);
   });
 
+  it("tells projects apart when only the query names them", () => {
+    const pairs = [
+      [
+        "https://marketplace.visualstudio.com/items?itemName=Some-Maker.key-finder",
+        "https://marketplace.visualstudio.com/items?itemName=other-maker.themes",
+      ],
+      ["https://www.youtube.com/watch?v=aaaaaaaaaaa", "https://www.youtube.com/watch?v=bbbbbbbbbbb"],
+      [
+        "https://discord.com/oauth2/authorize?client_id=111",
+        "https://discord.com/oauth2/authorize?client_id=222",
+      ],
+    ] as const;
+    for (const [first, second] of pairs) {
+      expect(normaliseRepoUrl(first)).not.toBe(normaliseRepoUrl(second));
+    }
+  });
+
+  it("still matches the same item when other query values differ", () => {
+    expect(
+      normaliseRepoUrl(
+        "https://marketplace.visualstudio.com/items?itemName=Some-Maker.key-finder&ssr=false",
+      ),
+    ).toBe(
+      normaliseRepoUrl(
+        "https://marketplace.visualstudio.com/items?utm_source=x&itemName=some-maker.key-finder",
+      ),
+    );
+    expect(normaliseRepoUrl("https://github.com/a/b?tab=readme-ov-file")).toBe("github.com/a/b");
+  });
+
+  it("never matches on a shared slack channel", () => {
+    expect(normaliseRepoUrl("https://app.slack.com/client/T000/C000?skip_today=1")).toBeNull();
+  });
+
   it("returns null for absent or unusable input", () => {
     for (const bad of [null, "", "   ", "https://", "not a url", "https://github.com/"]) {
       expect(normaliseRepoUrl(bad)).toBeNull();

@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { auditLog } from "@/lib/audit";
 import { judgeDoubleDip } from "@/lib/double-dip-new-hours";
+import { loadYswsEntries } from "@/lib/double-dip";
 import { findForeignDoubleDips } from "@/lib/double-dip-foreign";
 import { prisma } from "@/lib/prisma";
 import {
@@ -23,7 +24,7 @@ export function registerReinstateTools(
     "reinstate_double_dip_submission",
     {
       description:
-        "Reinstate a submission that was rejected as a double-dip under the old rule, when the project has since been judged allowed (enough new tracked time since the other YSWS approval). " +
+        "Reinstate a submission that was rejected as a double-dip but is allowed: either it has enough new tracked time since the other YSWS approval, or the match was wrong and no longer exists. " +
         "Refused, with nothing changed, unless the submission is REJECTED with no credits, its reason starts with Double-dip:, Ari approved it, and the double-dip check now passes. " +
         "Settles the credits from Ari's approved hours and pushes to Unified. Superadmin only.",
       inputSchema: z.object({ submissionId: z.string().min(1) }),
@@ -67,14 +68,23 @@ export function registerReinstateTools(
         );
       }
 
-      const foreignDips = await findForeignDoubleDips(submission);
-      if (foreignDips.length === 0) {
-        throw new Error(
-          "Refused: no double-dip match remains for this project.",
-        );
+      // an unreachable list also gives no matches, which must not pass as a cleared one
+      if ((await loadYswsEntries()).length === 0) {
+        throw new Error("Refused: the list of approved YSWS projects could not be read.");
       }
-      const verdict = await judgeDoubleDip(submission, foreignDips);
-      if (!verdict.allowed) throw new Error(`Refused: ${verdict.error}`);
+      const foreignDips = await findForeignDoubleDips(submission);
+      const verdict = foreignDips.length > 0 ? await judgeDoubleDip(submission, foreignDips) : null;
+      if (verdict && !verdict.allowed) throw new Error(`Refused: ${verdict.error}`);
+      const newHours = verdict?.newHours ?? null;
+      const since = verdict?.since ?? null;
+
+      // the push inside settleApproved refuses a project that still carries the flag
+      if (!verdict && submission.projectId) {
+        await prisma.project.update({
+          where: { id: submission.projectId },
+          data: { doubleDipYsws: null, doubleDipMatchedOn: null, doubleDipCheckedAt: new Date() },
+        });
+      }
 
       let settled;
       try {
@@ -108,8 +118,8 @@ export function registerReinstateTools(
         afterValue: {
           status: "ACCEPTED",
           creditsAwarded: settled.credits,
-          newHours: verdict.newHours,
-          since: verdict.since,
+          newHours,
+          since,
           via: "mcp",
         },
         description: `Reinstated double-dip rejection for submission "${submission.title}"`,
@@ -117,8 +127,8 @@ export function registerReinstateTools(
 
       return toolResult({
         submissionId,
-        newHours: verdict.newHours,
-        since: verdict.since,
+        newHours,
+        since,
         credits: settled.credits,
         unified: settled.unified,
       });

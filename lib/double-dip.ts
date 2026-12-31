@@ -24,6 +24,21 @@ export type DoubleDipMatch = {
   approvedAt: number | null;
 };
 
+// on these hosts the path is the same for every project and the query says which one it is
+const identifyingParams = new Map([
+  ["marketplace.visualstudio.com", "itemName"],
+  ["play.google.com", "id"],
+  ["youtube.com", "v"],
+  ["www.youtube.com", "v"],
+  ["m.youtube.com", "v"],
+  ["discord.com", "client_id"],
+  ["hackclub.slack.com", "app"],
+  ["sprig.hackclub.com", "raw"],
+]);
+
+// a channel link names a place many projects share, never one project
+const sharedPlaceHosts = new Set(["app.slack.com"]);
+
 export function normaliseRepoUrl(raw: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -40,7 +55,12 @@ export function normaliseRepoUrl(raw: string | null): string | null {
   let path = url.pathname.replace(/\/+$/, "");
   path = path.replace(/\.git$/i, "");
   if (!path || path === "/") return null;
-  return `${url.host.toLowerCase()}${path.toLowerCase()}`;
+  const host = url.host.toLowerCase();
+  if (sharedPlaceHosts.has(host)) return null;
+  const param = identifyingParams.get(host);
+  const value = param ? url.searchParams.get(param) : null;
+  const query = value ? `?${param}=${value}` : "";
+  return `${host}${path}${query}`.toLowerCase();
 }
 
 export function toEntries(value: unknown): YswsEntry[] {
