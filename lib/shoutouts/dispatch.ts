@@ -10,6 +10,8 @@ const maxAttempts = 5;
 const minuteMs = 60 * 1000;
 const dayMs = 24 * 60 * minuteMs;
 const shipExpiryMs = 3 * dayMs;
+// every ship posting the moment it lands buried the channel
+const shipGapMs = 10 * 60 * minuteMs;
 const streakExpiryMs = 2 * dayMs;
 const stuckAfterMs = 10 * minuteMs;
 const heldRetryMs = 60 * minuteMs;
@@ -66,7 +68,9 @@ export type ShipContext = {
 
 export type ShoutoutStore = {
 	failStuck: (claimedBefore: Date) => Promise<void>;
-	loadDue: (now: Date, limit: number) => Promise<ShoutoutRow[]>;
+	loadDue: (now: Date, limit: number, kind: ShoutoutRow['kind']) => Promise<ShoutoutRow[]>;
+	lastShipSentAt: () => Promise<Date | null>;
+	expireShips: (createdBefore: Date) => Promise<void>;
 	loadShip: (submissionId: string) => Promise<ShipContext | null>;
 	loadPerson: (userId: string) => Promise<ShoutoutPerson | null>;
 	lastStreakText: () => Promise<string | null>;
@@ -216,7 +220,13 @@ export async function runShoutouts(options: ShoutoutOptions): Promise<ShoutoutRe
 	const random = options.random ?? Math.random;
 
 	await store.failStuck(new Date(now().getTime() - stuckAfterMs));
-	const rows = await store.loadDue(now(), fetchLimit);
+	await store.expireShips(new Date(now().getTime() - shipExpiryMs));
+	const lastShip = await store.lastShipSentAt();
+	const shipsOpen = !lastShip || now().getTime() - lastShip.getTime() >= shipGapMs;
+	const rows = [
+		...(shipsOpen ? await store.loadDue(now(), fetchLimit, 'SHIP') : []),
+		...(await store.loadDue(now(), fetchLimit, 'STREAK'))
+	];
 	let posts = 0;
 
 	for (const row of rows) {

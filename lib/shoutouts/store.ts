@@ -11,13 +11,27 @@ export const prismaShoutoutStore: ShoutoutStore = {
 			data: { status: 'FAILED', errorCode: 'stuck_sending' }
 		});
 	},
-	loadDue: (now, limit) =>
+	loadDue: (now, limit, kind) =>
 		prisma.slackShoutout.findMany({
-			where: { status: 'QUEUED', nextAttemptAt: { lte: now } },
-			// SHIP comes first in the enum, and a new project is worth more than a streak
-			orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
+			where: { kind, status: 'QUEUED', nextAttemptAt: { lte: now } },
+			// ships wait for their turn, so the newest goes out while it is still news
+			orderBy: { createdAt: kind === 'SHIP' ? 'desc' : 'asc' },
 			take: limit
 		}),
+	lastShipSentAt: async () => {
+		const last = await prisma.slackShoutout.findFirst({
+			where: { kind: 'SHIP', status: 'SENT', sentAt: { not: null } },
+			orderBy: { sentAt: 'desc' },
+			select: { sentAt: true }
+		});
+		return last?.sentAt ?? null;
+	},
+	expireShips: async (createdBefore) => {
+		await prisma.slackShoutout.updateMany({
+			where: { kind: 'SHIP', status: 'QUEUED', createdAt: { lt: createdBefore } },
+			data: { status: 'SKIPPED' }
+		});
+	},
 	loadShip: async (submissionId) => {
 		const lead = await prisma.submission.findUnique({
 			where: { id: submissionId },

@@ -17,6 +17,7 @@ type State = ShoutoutRow & {
 	nextAttemptAt: Date;
 	errorCode?: string;
 	message?: SlackMessage;
+	sentAt?: Date;
 };
 
 let rows: State[];
@@ -24,6 +25,7 @@ let ship: ShipContext;
 let posts: SlackMessage[];
 let failures: unknown[];
 let lastText: string | null;
+let clock: Date;
 
 function person(userId: string, overrides: Partial<ShoutoutPerson> = {}): ShoutoutPerson {
 	return {
@@ -59,8 +61,32 @@ function find(id: string): State {
 
 const store: ShoutoutStore = {
 	failStuck: async () => {},
-	loadDue: async (at) =>
-		rows.filter((item) => item.status === 'QUEUED' && item.nextAttemptAt <= at),
+	loadDue: async (at, _limit, kind) =>
+		rows
+			.filter(
+				(item) => item.kind === kind && item.status === 'QUEUED' && item.nextAttemptAt <= at
+			)
+			.sort(
+				(first, second) =>
+					(first.createdAt.getTime() - second.createdAt.getTime()) *
+					(kind === 'SHIP' ? -1 : 1)
+			),
+	lastShipSentAt: async () =>
+		rows
+			.filter((item) => item.kind === 'SHIP' && item.status === 'SENT' && item.sentAt)
+			.map((item) => item.sentAt!)
+			.sort((first, second) => second.getTime() - first.getTime())[0] ?? null,
+	expireShips: async (createdBefore) => {
+		for (const item of rows) {
+			if (
+				item.kind === 'SHIP' &&
+				item.status === 'QUEUED' &&
+				item.createdAt < createdBefore
+			) {
+				item.status = 'SKIPPED';
+			}
+		}
+	},
 	loadShip: async () => ship,
 	loadPerson: async (userId) => ship.people.find((item) => item.userId === userId) ?? null,
 	lastStreakText: async () => lastText,
@@ -76,7 +102,7 @@ const store: ShoutoutStore = {
 		find(id).nextAttemptAt = nextAttemptAt;
 	},
 	markSent: async (id, sent) => {
-		Object.assign(find(id), { status: 'SENT', message: sent.message });
+		Object.assign(find(id), { status: 'SENT', message: sent.message, sentAt: sent.sentAt });
 	},
 	markFailed: async (id, errorCode) => {
 		Object.assign(find(id), { status: 'FAILED', errorCode });
@@ -97,13 +123,14 @@ function run(channelId: string | undefined = 'C1') {
 			posts.push(message);
 			return `ts${posts.length}`;
 		},
-		now: () => now,
+		now: () => clock,
 		random: () => 0
 	});
 }
 
 beforeEach(() => {
 	rows = [row('so1')];
+	clock = now;
 	posts = [];
 	failures = [];
 	lastText = null;
@@ -204,11 +231,51 @@ describe('runShoutouts', () => {
 	});
 
 	test('posts one per run', async () => {
-		rows = [row('so1'), row('so2')];
+		rows = [
+			row('so1', { kind: 'STREAK', streak: 3 }),
+			row('so2', { kind: 'STREAK', streak: 4, userId: 'u2' })
+		];
+		ship.people = [person('u1'), person('u2')];
 		await run();
 		expect(posts).toHaveLength(1);
 		await run();
 		expect(posts).toHaveLength(2);
+	});
+
+	test('leaves ten hours between ship posts', async () => {
+		rows = [row('so1'), row('so2')];
+		await run();
+		clock = new Date(now.getTime() + 10 * hourMs - 1);
+		await run();
+		expect(posts).toHaveLength(1);
+		clock = new Date(now.getTime() + 10 * hourMs);
+		await run();
+		expect(posts).toHaveLength(2);
+	});
+
+	test('posts a streak while ships wait', async () => {
+		rows = [row('so1'), row('so2'), row('so3', { kind: 'STREAK', streak: 3 })];
+		await run();
+		await run();
+		expect(posts).toHaveLength(2);
+		expect(find('so2').status).toBe('QUEUED');
+		expect(find('so3').status).toBe('SENT');
+	});
+
+	test('posts the newest waiting ship', async () => {
+		rows = [row('so1', { createdAt: new Date(now.getTime() - 5 * hourMs) }), row('so2')];
+		await run();
+		expect(find('so2').status).toBe('SENT');
+		expect(find('so1').status).toBe('QUEUED');
+	});
+
+	test('drops a ship that waited past three days without posting it', async () => {
+		rows = [row('so1'), row('so2')];
+		await run();
+		clock = new Date(now.getTime() + 73 * hourMs);
+		await run();
+		expect(posts).toHaveLength(1);
+		expect(find('so2').status).toBe('SKIPPED');
 	});
 
 	test('does not repeat the last streak line for someone else', async () => {
