@@ -344,6 +344,11 @@ async function emailBelongsToAnotherIdentity(
 const authResult = NextAuth({
   adapter: {
     ...prismaAdapter,
+    // auth.js only asks for the signed-in user to link a new login onto them; a shared
+    // browser then ties one person's identity to another's account.
+    async getUser() {
+      return null;
+    },
     async createUser(user) {
       const extra = user as {
         displayName?: string | null;
